@@ -320,11 +320,11 @@ export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
   if (s.seasonStarted === false || seasonOver(s)) return 0;
   if (!s.nextMatchAt) { s.nextMatchAt = now + MATCH_INTERVAL_MS; return 0; }
   let n = 0;
-  while (n < max && now >= s.nextMatchAt && !seasonOver(s)) {
+  while (n < max && now >= (s.nextMatchAt as number) && !seasonOver(s)) {
     const f = myFixture(s); if (!f) break;
-    const due = s.nextMatchAt; repairLineup(s); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = due + MATCH_INTERVAL_MS; n++;
+    const due: number = s.nextMatchAt!; repairLineup(s); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = due + MATCH_INTERVAL_MS; n++;
   }
-  if (n === max && now >= s.nextMatchAt) s.nextMatchAt = now + MATCH_INTERVAL_MS;
+  if (n === max && now >= (s.nextMatchAt as number)) s.nextMatchAt = now + MATCH_INTERVAL_MS;
   return n;
 }
 export function starUp(s: Save, id: string) {
