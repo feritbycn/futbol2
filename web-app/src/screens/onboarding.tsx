@@ -112,10 +112,8 @@ export function ClubCreate() {
       </div>
       <div className="card"><h3>{t('club.design')}</h3><p className="sm mut">{t('club.designInfo')}</p>
         <label>{t('club.colors')} 1</label><Pick v={c1} set={setC1} /><label>{t('club.colors')} 2</label><Pick v={c2} set={setC2} />
-        {logo === '' && <>
         <label>{t('club.shape')}</label><div className="optrow">{[0, 1, 2, 3, 4, 5].map((i) => <button key={i} className={`opt ${shape === i ? 'on' : ''}`} onClick={() => { setShape(i); setLogo(''); }}><Emblem club={{ colors, emblem: { shape: i, icon, pattern } }} size={46} /></button>)}</div>
         <label>{t('club.pattern')}</label><div className="optrow">{[0, 1, 2, 3, 4].map((i) => <button key={i} className={`opt ${pattern === i ? 'on' : ''}`} onClick={() => { setPattern(i); setLogo(''); }}><Emblem club={{ colors, emblem: { shape, icon, pattern: i } }} size={46} /></button>)}</div>
-        </>}
         <label>{t('club.home')}</label><div className="optrow">{[0, 1, 2, 3, 4].map((i) => <button key={i} className={`opt ${kp === i ? 'on' : ''}`} onClick={() => setKp(i)}><Jersey c1={c1} c2={c2} pattern={i} size={50} /></button>)}</div>
       </div>
       <div className="card">

@@ -1972,7 +1972,7 @@
  "v2.weekly.users": "Bireysel",
  "v2.weekly.first": "Haftanın 1.si",
  "v2.weekly.second": "Haftanın 2.si",
- "club.designInfo": "Renkler forma ve özel logo içindir. Biçim ve desen yalnızca \"özel tasarım\" (ilk kutu) seçiliyken görünür; hazır logoda yukarıda seçtiğin logo kullanılır.",
+ "club.designInfo": "Biçim veya desene dokunursan logon özel tasarıma geçer ve önizlemede görünür. Renkler forma ve özel logo içindir. Hazır logo için yukarıdan seç.",
  "v2.recovery.title": "Kurtarma kodun",
  "v2.recovery.note": "Bu kod hesabını kurtarmanın tek yolu. Güvenli bir yere kaydet; bir daha gösterilmez.",
  "v2.recovery.saved": "Kaydettim, devam et",
