@@ -67,7 +67,7 @@ export const SAT_ICONS: Record<SatLevel, string> = { adore: 'crown', happy: 'hea
 export function satCoef(v: number, cfg = clubCfg()): number { for (const [min, c] of cfg.satCoef) if (v >= min) return c; return cfg.satCoef[cfg.satCoef.length - 1][1]; }
 
 export type CatId = 'normal' | 'behind' | 'marathon' | 'family' | 'premium' | 'vip' | 'box';
-export type BizId = 'jersey' | 'scarf' | 'food' | 'drink' | 'restaurant' | 'cafe' | 'vipbox' | 'parking' | 'museum' | 'tour' | 'fanzone' | 'digital';
+export type BizId = 'jersey' | 'scarf' | 'food' | 'drink' | 'restaurant' | 'cafe' | 'vipbox' | 'parking' | 'museum' | 'tour' | 'fanzone' | 'digital' | 'hotel' | 'fun';
 export type ProdId = 'home' | 'away' | 'third' | 'gk' | 'special' | 'star' | 'scarf' | 'flag' | 'cap' | 'collect' | 'champ';
 export type SlotId = 'main' | 'sleeve' | 'back' | 'stadium' | 'training' | 'digital' | 'transport' | 'equipment' | 'store';
 

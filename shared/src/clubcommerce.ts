@@ -102,6 +102,8 @@ export const BIZ: BizDef[] = [
   { id: 'museum', icon: 'museum', stage: 3, lvl: 8, build: 48000, staff: 80, maint: 50, cap: 160, spend: 5, use: 0, weekly: true, days: 4 },
   { id: 'fanzone', icon: 'fanzone', stage: 4, lvl: 9, build: 60000, staff: 120, maint: 70, cap: 300, spend: 4, use: 0.1, days: 4 },
   { id: 'vipbox', icon: 'box', stage: 4, lvl: 10, build: 80000, staff: 150, maint: 90, cap: 0, spend: 0, use: 0, days: 5 },
+  { id: 'fun', icon: 'fanzone', stage: 5, lvl: 11, build: 95000, staff: 140, maint: 80, cap: 350, spend: 6, use: 0.05, days: 5 },
+  { id: 'hotel', icon: 'building', stage: 6, lvl: 12, build: 150000, staff: 220, maint: 120, cap: 120, spend: 22, use: 0, weekly: true, days: 7 },
 ];
 export const bizOf = (id: string) => BIZ.find((b) => b.id === id) as BizDef;
 export const BIZ_MAX = 5;
@@ -127,7 +129,7 @@ export function bizWeekly(e: Eco, b: BizDef, o: { fans: number; sat: number; tie
   const staff = b.staff * lvl * sc * clubCfg().costMult.biz * (e.austerity ? 0.85 : 1) * 0.5, maint = b.maint * Math.pow(1.3, lvl - 1) * lvl * sc * clubCfg().costMult.maint * 0.5;
   return { id: b.id, lvl, customers, gross: Math.round(gross), staff: Math.round(staff), maint: Math.round(maint), net: Math.round(gross - staff - maint), capacity: cap };
 }
-export const bizCat = (id: BizId) => (id === 'jersey' ? 'jerseys' : id === 'scarf' ? 'merch' : id === 'parking' ? 'parking' : id === 'vipbox' ? 'vip' : id === 'museum' || id === 'tour' ? 'museum' : 'food');
+export const bizCat = (id: BizId) => (id === 'jersey' ? 'jerseys' : id === 'scarf' ? 'merch' : id === 'parking' ? 'parking' : id === 'vipbox' ? 'vip' : id === 'museum' || id === 'tour' ? 'museum' : id === 'hotel' ? 'hotel' : id === 'fun' ? 'fun' : 'food');
 
 // ------------------------------------------------------------------ STADYUM GİDERLERİ
 export const RUN_COSTS: [string, number][] = [['electricity', 0.012], ['water', 0.004], ['pitch', 0.006], ['security', 0.015], ['cleaning', 0.01], ['tribune', 0.008], ['staff', 0.01], ['facility', 0.006], ['org', 0.02]];

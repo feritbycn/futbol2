@@ -243,7 +243,7 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
   for (const sp of e.sponsors.active) if (sp.seasonsLeft > 0) book(s, { cat: 'sponsor', amt: sponsorPayment(sp), key: `sp:${sp.id}:${s.season}:${R}`, note: sp.brand });
   const shop = shopWeek(e, { sat: e.sat, tier: lg.tier, rep: e.rep, mgr: s.managerLevel, hasStar: hasStarPlayer(s), round: R, promo: e.shop.hypeLeft > 0 }); if (e.shop.hypeLeft > 0) e.shop.hypeLeft--;
   book(s, { cat: 'jerseys', amt: shop.kits, key: `kits:${s.season}:${R}` }); book(s, { cat: 'merch', amt: shop.goods, key: `goods:${s.season}:${R}` });
-  for (const b of BIZ) if (b.weekly) { const r = bizWeekly(e, b, { fans: e.fans, sat: e.sat, tier: lg.tier, rep: e.rep }); if (r.lvl) { book(s, { cat: 'museum', amt: r.gross, key: `bizw:${b.id}:${s.season}:${R}` }); book(s, { cat: 'biz', amt: -(r.staff + r.maint), key: `bizwc:${b.id}:${s.season}:${R}` }); } }
+  for (const b of BIZ) if (b.weekly) { const r = bizWeekly(e, b, { fans: e.fans, sat: e.sat, tier: lg.tier, rep: e.rep }); if (r.lvl) { book(s, { cat: bizCat(b.id), amt: r.gross, key: `bizw:${b.id}:${s.season}:${R}` }); book(s, { cat: 'biz', amt: -(r.staff + r.maint), key: `bizwc:${b.id}:${s.season}:${R}` }); } }
   const wages = s.players.reduce((a, p) => a + p.contract.salary, 0), staff = Math.round(Object.values(s.staff).reduce((a, b) => a + b * 150, 0) * cfg.costMult.staff * (e.austerity ? 0.85 : 1));
   book(s, { cat: 'wages', amt: -wages, key: `wages:${s.season}:${R}` }); if (staff) book(s, { cat: 'staff', amt: -staff, key: `staff:${s.season}:${R}` });
   const run = stadiumRunCosts(e, s.stadiumStage, lg.tier, myHome); book(s, { cat: 'maint', amt: -run.total, key: `run:${s.season}:${R}` });

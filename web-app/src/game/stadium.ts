@@ -8,7 +8,8 @@ import { jobsOf, active } from './jobs';
 
 /** 19/64 Stadyum modeli: model + kalite yıldızı + genel seviye (stadiumStage, sınırsız) ayrı tutulur. Takım düzeyindedir (menajer anahtarı değil). */
 export interface StadLog { at: number; kind: 'buy' | 'migrate'; model: string; from?: string; paid: number; credit: number; season: number }
-export interface Stad { model: string; invested: number; sys: Record<string, number>; log: StadLog[]; traded: boolean }
+export interface StadLook { tribune: string; seat: string; led: string; choreo: 'none' | 'stripes' | 'checker' | 'wave' | 'flag' }
+export interface Stad { look?: StadLook; model: string; invested: number; sys: Record<string, number>; log: StadLog[]; traded: boolean }
 
 const investedClassic = (stage: number) => { let t = 0; for (let i = 0; i < Math.min(stage, 100000); i++) t += S.stadiumUpgradeCost(i); return t; };
 /** Eski kayıt: mevcut kapasiteyi kayıpsız karşılayan en küçük modele geçirir; yatırım geçmiş yükseltmelerin toplamıdır. */
@@ -67,4 +68,18 @@ export function startSystem(s: Save, id: string): { ok: true; cost: number } | {
   if (active(s, 'stadsys').length) return { ok: false, err: 'job_exists' }; const cost = S.sysCost(d.model, def, lv); if (s.money < cost) return { ok: false, err: 'transfer.noMoney' };
   C.book(s, { cat: 'upgrades', amt: -cost, note: `stadsys:${id}:${lv + 1}` }); if (!S.isPortable(id)) d.invested += cost; /* taşınabilir ekipman takas değerine girmez */ const h = S.sysHours(lv);
   jobsOf(s).push({ id: `ss${s.season}-${s.round}-${id}-${lv + 1}`, kind: 'stadsys', label: `${id} ${lv + 1}`, total: h, left: h, ads: 0, prods: 0, done: false, round: s.round, meta: { sys: id, level: lv + 1 } }); return { ok: true, cost };
+}
+
+// ---------------------------------------------------------------- 23/64 görünüm (stadyum adı, tribün/koltuk renkleri, LED yazısı, koreografi, arma)
+export const LOOK_COLORS = ['#1e6b3a', '#1d4ed8', '#b91c1c', '#7c3aed', '#c2410c', '#0f172a', '#facc15', '#e5e7eb'];
+export const CHOREOS: StadLook['choreo'][] = ['none', 'stripes', 'checker', 'wave', 'flag'];
+export const DEFAULT_LOOK: StadLook = { tribune: '#1e6b3a', seat: '#e5e7eb', led: '', choreo: 'none' };
+export const lookOf = (s: Save): StadLook => ({ ...DEFAULT_LOOK, ...((s as any).stad?.look || {}) });
+const cleanText = (v: string, n: number) => String(v || '').replace(/[^\p{L}\p{N} .\-!&]/gu, '').slice(0, n).trim();
+/** Ad/LED/renk/koreografi doğrulanır; durum kalıcıdır ve StadiumArt aynı veriyi çizer (gerçek görünüş). Ücretsizdir; spor avantajı yoktur. */
+export function setLook(s: Save, patch: Partial<StadLook> & { name?: string }): { ok: true } | { ok: false; err: string } {
+  if (patch.tribune !== undefined && !LOOK_COLORS.includes(patch.tribune)) return { ok: false, err: 'invalid_color' }; if (patch.seat !== undefined && !LOOK_COLORS.includes(patch.seat)) return { ok: false, err: 'invalid_color' };
+  if (patch.choreo !== undefined && !CHOREOS.includes(patch.choreo)) return { ok: false, err: 'invalid_choreo' }; if (patch.name !== undefined && cleanText(patch.name, 24).length < 3) return { ok: false, err: 'invalid_name' };
+  const d = ensureStad(s); const cur = { ...DEFAULT_LOOK, ...(d.look || {}) }; if (patch.tribune !== undefined) cur.tribune = patch.tribune; if (patch.seat !== undefined) cur.seat = patch.seat; if (patch.choreo !== undefined) cur.choreo = patch.choreo; if (patch.led !== undefined) cur.led = cleanText(patch.led, 16);
+  d.look = cur; if (patch.name !== undefined) s.club.stadiumName = cleanText(patch.name, 24); return { ok: true };
 }
