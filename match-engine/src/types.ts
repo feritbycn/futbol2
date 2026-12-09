@@ -6,6 +6,11 @@ export const other = (s: Side): Side => (s === 'home' ? 'away' : 'home');
 export interface LineupEntry { player: Player; pos: Position; x: number; y: number; role: RoleId }
 export interface SetPieceTakers { captain: string; penalty: string; freeKick: string; cornerLeft: string; cornerRight: string }
 export type ManageMode = 'auto' | 'manual' | 'mixed';
+/** Otomatik teknik direktör kuralları (11/64): her biri ayrı açılıp kapanır; varsayılan hepsi açık. Her müdahale olay günlüğüne `data.rule` ile yazılır. */
+export const AUTO_RULE_KEYS = ['unavailableStarter', 'injurySub', 'lowFitnessSub', 'redCardReshape', 'trailingAttack', 'leadingDefend', 'takerFix'] as const;
+export type AutoRuleKey = (typeof AUTO_RULE_KEYS)[number];
+export type AutoRules = Record<AutoRuleKey, boolean>;
+export const DEFAULT_AUTO_RULES: AutoRules = { unavailableStarter: true, injurySub: true, lowFitnessSub: true, redCardReshape: true, trailingAttack: true, leadingDefend: true, takerFix: true };
 
 export interface TeamSetup {
   clubId: string; name: string; short: string; color: string; gender: Gender;
@@ -18,6 +23,7 @@ export interface TeamSetup {
   staffBonus: number; // 0..0.04 teknik ekip katkısı (toplam)
   isBot?: boolean;
   mode: ManageMode;
+  autoRules?: Partial<AutoRules>;
 }
 export interface MatchRules {
   maxSubs: number; extraTime: boolean; penalties: boolean; homeAdvantage: number; halfTicks: number;

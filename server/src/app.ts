@@ -17,7 +17,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { Server as IO, Socket } from 'socket.io';
 import { generateBotSquad, ClubDef, createRng, Player } from '@fi/shared';
-import { MatchEngine, replayMatch, buildSetup, MatchResult, Side, TeamSetup, Command } from '@fi/match-engine';
+import { MatchEngine, replayMatch, buildSetup, MatchResult, Side, TeamSetup, Command, AUTO_RULE_KEYS, DEFAULT_AUTO_RULES } from '@fi/match-engine';
 import { Store, ClubRec } from './store';
 import { registerSkorx } from './skorx';
 import { ClanService } from './clan';
@@ -85,6 +85,11 @@ export function createApp(store: Store, cfg: Cfg) {
     const u = (req as any).user; const p = z.object({ password: z.string() }).safeParse(req.body); if (!p.success || !(await bcrypt.compare(p.data.password, u.passHash))) return res.status(401).json({ error: 'bad_credentials' });
     const r: any = await clans.deleteAccountData(u.id); if (r.error) return res.status(409).json(r); await store.delUser(u.id); kick(u.id); for (const k of [`tv:${u.id}`, `rec:${u.id}`, `level:${u.id}`, `warxp:${u.id}`]) await store.kvDel(k); res.json({ ok: true });
   });
+  // 11/64 otomatik TD kuralları: kullanıcıya ait, sunucuda doğrulanır; çevrimiçi maçta bu kurallar uygulanır (bağlantı kopsa da).
+  const RuleBody = z.object(Object.fromEntries(AUTO_RULE_KEYS.map((k) => [k, z.boolean()])) as Record<string, z.ZodBoolean>).partial().strict();
+  const assistRules = async (uid: number) => ({ ...DEFAULT_AUTO_RULES, ...(((await store.kvGet(`asst:${uid}`)) as any) || {}) });
+  app.get('/api/assistant/rules', auth, async (req, res) => res.json(await assistRules((req as any).user.id)));
+  app.put('/api/assistant/rules', auth, async (req, res) => { const p = RuleBody.safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' }); const uid = (req as any).user.id; await store.kvPut(`asst:${uid}`, { ...(await assistRules(uid)), ...p.data }); res.json(await assistRules(uid)); });
   app.get('/api/me', auth, async (req, res) => { const u = (req as any).user; clans.checkin(u.id).catch(() => undefined); res.json({ id: u.id, username: u.username, club: (await store.clubOf(u.id)) || null }); });
   const Club = z.object({ name: z.string().min(2).max(28), short: z.string().min(2).max(4), country: z.string().length(2), gender: z.enum(['M', 'F']), colors: z.tuple([z.string(), z.string()]), emblem: z.object({ shape: z.number(), icon: z.number(), pattern: z.number() }) });
   app.post('/api/club', auth, async (req, res) => {
@@ -134,10 +139,11 @@ export function createApp(store: Store, cfg: Cfg) {
       if (engine.tick % 20 === 0) persistLive(l).catch(() => undefined);
     }, tickMs);
   }
-  function startLive(a: { sock: Socket; uid: number }, b: { sock?: Socket; uid?: number }, cA: ClubRec | null, cB: ClubRec | null) {
+  async function startLive(a: { sock: Socket; uid: number }, b: { sock?: Socket; uid?: number }, cA: ClubRec | null, cB: ClubRec | null) {
     const id = `${Date.now().toString(36)}-${a.uid}`;
     const home = setupFor(cA, { name: 'AI', seedKey: `ai${a.uid}`, gender: 'M' });
     const away = b.uid && cB ? setupFor(cB) : setupFor(null, { name: 'Yapay Zekâ FK', seedKey: `ai-${id}`, gender: cA?.gender || 'M' });
+    if (cA) home.autoRules = await assistRules(a.uid); if (b.uid && cB) away.autoRules = await assistRules(b.uid);
     const engine = new MatchEngine({ id, seed: id, home, away });
     const l: Live = { id, engine, sockets: { home: a.sock.id }, users: { home: a.uid }, vsBot: !b.uid, commands: 0, home, away };
     if (b.uid && b.sock) { l.sockets.away = b.sock.id; l.users.away = b.uid; }
@@ -171,8 +177,8 @@ export function createApp(store: Store, cfg: Cfg) {
       if (byUser.has(uid) || queue.some((q) => q.uid === uid)) return;
       const club = (await store.clubOf(uid)) || null; if (!club) return sock.emit('queue:error', 'no_club');
       const peer = queue.shift();
-      if (peer) { const cB = await store.clubOf(peer.uid); startLive({ sock: peer.sock, uid: peer.uid }, { sock, uid }, cB || null, club); }
-      else { queue.push({ sock, uid, at: Date.now() }); sock.emit('queue:waiting'); setTimeout(async () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) { queue.splice(i, 1); startLive({ sock, uid }, {}, club, null); } }, cfg.botWaitMs ?? 8000); } // 8 sn rakip yoksa AI (açıkça etiketli)
+      if (peer) { const cB = await store.clubOf(peer.uid); await startLive({ sock: peer.sock, uid: peer.uid }, { sock, uid }, cB || null, club); }
+      else { queue.push({ sock, uid, at: Date.now() }); sock.emit('queue:waiting'); setTimeout(async () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) { queue.splice(i, 1); await startLive({ sock, uid }, {}, club, null); } }, cfg.botWaitMs ?? 8000); } // 8 sn rakip yoksa AI (açıkça etiketli)
     });
     sock.on('cmd', async (cmd: Command) => {
       if (!cmdRate.allow() || !(await stillValid())) return;

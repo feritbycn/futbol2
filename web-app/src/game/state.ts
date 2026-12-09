@@ -42,7 +42,7 @@ export interface Save {
   stats: { played: number; won: number; drawn: number; lost: number; gf: number; ga: number; cleanSheets: number; trained: number; bought: number };
   claimed: string[]; adsToday: number; adsDay: number; exemptionCards: number;
   mode: 'auto' | 'manual' | 'mixed'; watch: 'fast' | 'summary' | 'normal' | 'detailed';
-  settings: Settings; tutorialDone: boolean; watchlist?: string[]; offers?: Offer[]; setPieces?: Partial<SetPieceTakers>; kits?: { home: Kit; away: Kit; third: Kit }; pending?: { opp: string; home: boolean } | null; eco?: Eco;
+  autoRules?: Partial<Record<string, boolean>>; settings: Settings; tutorialDone: boolean; watchlist?: string[]; offers?: Offer[]; setPieces?: Partial<SetPieceTakers>; kits?: { home: Kit; away: Kit; third: Kit }; pending?: { opp: string; home: boolean } | null; eco?: Eco;
 }
 
 let _world: World | null = null;
@@ -149,6 +149,9 @@ export const myRank = (s: Save) => standings(s).findIndex((r) => r.id === MY_ID)
 export function staffBonus(s: Save) { return clamp(Object.values(s.staff).reduce((a, b) => a + b * 0.004, 0), 0, 0.04); }
 
 export function mySetup(s: Save, over: Partial<{ mode: Save['mode']; tactics: Tactics }> = {}): TeamSetup {
+  const st = mySetupBase(s, over); if (s.autoRules) st.autoRules = s.autoRules as any; return st;
+}
+function mySetupBase(s: Save, over: Partial<{ mode: Save['mode']; tactics: Tactics }> = {}): TeamSetup {
   const players = s.players.filter((p) => !(p as any)._loanedOut);
   const b = s.boosts;
   return buildSetup({

@@ -5,7 +5,7 @@ import {
 import { TUNING } from './tuning';
 import {
   Command, CommandResult, Frame, FramePlayer, HEAT_COLS, HEAT_ROWS, LoggedCommand, MatchConfig, MatchEvent, MatchResult, MatchRules,
-  PlayerMatchStat, Side, TeamSetup, TeamStats, EventType, other,
+  PlayerMatchStat, Side, TeamSetup, TeamStats, EventType, other, AutoRules, DEFAULT_AUTO_RULES,
 } from './types';
 
 interface Live {
@@ -20,7 +20,7 @@ interface Agg { A: number; M: number; D: number; K: number; ctrl: number; press:
 interface SideState {
   side: Side; setup: TeamSetup; tactics: Tactics; formationId: string; live: Live[]; subsUsed: number;
   lastTacticTick: number; disruption: number; encUntil: number; calmUntil: number; mgrUses: number;
-  auto: boolean; lastManual: number; changes: number; lastAutoTick: number;
+  auto: boolean; lastManual: number; changes: number; lastAutoTick: number; rules: AutoRules;
   stats: TeamStats; score: number; takers: TeamSetup['setPieces']; agg: Agg;
 }
 
@@ -64,13 +64,25 @@ export class MatchEngine {
     this.halfLen = this.rules.halfTicks;
     this.rng = createRng(cfg.seed);
     this.vrng = createRng(`v:${cfg.seed}`);
-    this.sides = { home: this.mkSide('home', cfg.home), away: this.mkSide('away', cfg.away) };
+    const pre: { side: Side; out: Player; inn: Player }[] = [];
+    this.sides = { home: this.mkSide('home', this.fixUnavailable('home', cfg.home, pre)), away: this.mkSide('away', this.fixUnavailable('away', cfg.away, pre)) };
+    this.preAuto = pre;
     this.poss = this.rng.chance(0.5) ? 'home' : 'away';
     this.kickoffSide = this.poss;
     this.depth = 0.45; this.lane = 1;
     for (const s of ['home', 'away'] as Side[]) this.layout(s, true);
     this.emit('kickoff', this.poss);
+    for (const x of this.preAuto) this.emit('tactic', x.side, { playerId: x.inn.id, playerName: x.inn.name, otherId: x.out.id, otherName: x.out.name, data: { kind: 'auto', rule: 'unavailableStarter' } });
     this.updateBall();
+  }
+  private preAuto: { side: Side; out: Player; inn: Player }[] = [];
+  /** Sakat/cezalı ilk 11 oyuncusu, otomatik TD açıksa en uygun uygun yedekle değiştirilir (değişiklik hakkı harcanmaz). */
+  private fixUnavailable(side: Side, setup: TeamSetup, log: { side: Side; out: Player; inn: Player }[]): TeamSetup {
+    const rules = { ...DEFAULT_AUTO_RULES, ...(setup.autoRules || {}) }; if (setup.mode === 'manual' || !rules.unavailableStarter) return setup;
+    const bad = (p: Player) => !!p.injury || p.suspension > 0; if (!setup.lineup.some((l) => bad(l.player))) return setup;
+    let bench = setup.bench.filter((p) => !bad(p)); const used = new Set<string>(); const lineup = setup.lineup.map((l) => { if (!bad(l.player)) return l; const cand = bench.filter((p) => !used.has(p.id)).sort((x, y) => y.ovr * positionFit(y, l.pos) - x.ovr * positionFit(x, l.pos))[0]; if (!cand) return l; used.add(cand.id); log.push({ side, out: l.player, inn: cand }); return { ...l, player: cand }; });
+    const outs = new Set(log.filter((x) => x.side === side).map((x) => x.out.id)); bench = setup.bench.filter((p) => !used.has(p.id)); const takers = { ...setup.setPieces } as any; for (const k of Object.keys(takers)) if (outs.has(takers[k])) takers[k] = lineup.filter((l) => l.pos !== 'GK').sort((x, y) => y.player.ovr - x.player.ovr)[0]?.player.id || takers[k];
+    return { ...setup, lineup, bench, setPieces: takers };
   }
 
   // ---------- kurulum ----------
@@ -92,7 +104,7 @@ export class MatchEngine {
     setup.bench.forEach((p, i) => live.push(this.mkLive(p, -1, p.position, 0.5, 0.5, 'none', false, 12 + i)));
     return {
       side, setup, tactics: { ...DEFAULT_TACTICS, ...setup.tactics }, formationId: setup.formationId, live, subsUsed: 0,
-      lastTacticTick: -999, disruption: 0, encUntil: -1, calmUntil: -1, mgrUses: 0, auto: setup.mode !== 'manual', lastManual: -9999, changes: 0, lastAutoTick: -999,
+      lastTacticTick: -999, disruption: 0, encUntil: -1, calmUntil: -1, mgrUses: 0, auto: setup.mode !== 'manual', lastManual: -9999, changes: 0, lastAutoTick: -999, rules: { ...DEFAULT_AUTO_RULES, ...(setup.autoRules || {}) },
       stats: emptyTS(), score: 0, takers: { ...setup.setPieces }, agg: { A: 60, M: 60, D: 60, K: 60, ctrl: 60, press: 60, cohesion: 1, sumWA: REF.a },
     };
   }
@@ -267,7 +279,7 @@ export class MatchEngine {
     this.extraTicks += 3;
     // oyuncu çıkması gerekir: otomatik asistan yoksa 10 kişi devam eder (oyuncu hâlâ sahada ama %60 etkin)
     l.fit = Math.min(l.fit, 35);
-    if (s.auto) this.autoSub(s, l, true);
+    if (s.auto && s.rules.injurySub) this.autoSub(s, l, true, 'injurySub');
     else { l.active = false; l.offTick = this.tick; }
   }
 
@@ -532,34 +544,36 @@ export class MatchEngine {
       // kaleci kırmızı: yedek kaleci gir, bir saha oyuncusu çık
       const gk = s.live.find((x) => !x.active && !x.sentOff && x.p.position === 'GK');
       const out = this.active(s).filter((x) => x.pos !== 'GK').sort((a, b) => a.p.ovr - b.p.ovr)[0];
-      if (gk && out) { this.doSub(s, out, gk, true); gk.pos = 'GK'; }
+      if (gk && out) { this.doSub(s, out, gk, true, 'redCardReshape'); gk.pos = 'GK'; }
     }
+    if (s.auto && s.rules.takerFix) for (const k of ['captain', 'penalty', 'freeKick', 'cornerLeft', 'cornerRight'] as const) if (s.takers[k] === l.p.id) { s.takers[k] = this.bestTaker(s, k); this.emit('tactic', s.side, { data: { kind: 'auto', rule: 'takerFix', taker: k, playerId: s.takers[k] } }); }
+    if (s.auto && s.rules.redCardReshape && l.pos !== 'GK') { this.layout(s.side); this.emit('tactic', s.side, { data: { kind: 'auto', rule: 'redCardReshape', out: l.p.id } }); }
   }
 
   // ---------- oyuncu değişikliği / komutlar ----------
-  private doSub(s: SideState, out: Live, inn: Live, silent = false) {
+  private doSub(s: SideState, out: Live, inn: Live, silent = false, rule?: string) {
     out.active = false; out.offTick = this.tick; inn.active = true; inn.onTick = this.tick; inn.slot = out.slot; inn.pos = out.pos; inn.lat = out.lat; inn.dep = out.dep; inn.role = out.role;
     inn.cx = out.cx; inn.cy = out.cy; inn.fit = Math.max(inn.fit, inn.p.fitness);
     s.subsUsed++; this.extraTicks += 1;
     for (const k of ['captain', 'penalty', 'freeKick', 'cornerLeft', 'cornerRight'] as const) if (s.takers[k] === out.p.id) s.takers[k] = this.bestTaker(s, k);
     if (this.carrier === out) this.carrier = null;
-    this.emit('sub', s.side, { ...this.nm(inn), otherId: out.p.id, otherName: out.p.name, data: { silent } });
+    this.emit('sub', s.side, { ...this.nm(inn), otherId: out.p.id, otherName: out.p.name, data: rule ? { silent, auto: true, rule } : { silent } });
   }
   private bestTaker(s: SideState, k: keyof TeamSetup['setPieces']): string {
     const act = this.active(s).filter((l) => l.pos !== 'GK');
     const key: AttrKey = k === 'penalty' ? 'penalties' : k === 'freeKick' ? 'freeKick' : k === 'captain' ? 'leadership' : 'crossing';
     return act.sort((a, b) => b.p.attrs[key] - a.p.attrs[key])[0]?.p.id || '';
   }
-  private autoSub(s: SideState, out: Live, injured = false): boolean {
+  private autoSub(s: SideState, out: Live, injured = false, rule = 'lowFitnessSub'): boolean {
     if (s.subsUsed >= this.rules.maxSubs) return false;
     const bench = s.live.filter((l) => !l.active && !l.sentOff && !l.injured && l.offTick < 0 && !l.started);
     if (!bench.length) return false;
     const pos = out.pos;
     const best = bench.map((b) => ({ b, sc: b.p.ovr * positionFit(b.p, pos) * (0.9 + b.p.fitness / 1000) })).sort((x, y) => y.sc - x.sc)[0].b;
-    if (pos === 'GK' && best.p.position !== 'GK' && bench.some((b) => b.p.position === 'GK')) return this.doSubOk(s, out, bench.find((b) => b.p.position === 'GK') as Live);
-    return this.doSubOk(s, out, best);
+    if (pos === 'GK' && best.p.position !== 'GK' && bench.some((b) => b.p.position === 'GK')) return this.doSubOk(s, out, bench.find((b) => b.p.position === 'GK') as Live, rule);
+    return this.doSubOk(s, out, best, rule);
   }
-  private doSubOk(s: SideState, out: Live, inn: Live) { this.doSub(s, out, inn); return true; }
+  private doSubOk(s: SideState, out: Live, inn: Live, rule?: string) { this.doSub(s, out, inn, false, rule); return true; }
 
   command(side: Side, cmd: Command): CommandResult {
     const s = this.sides[side];
@@ -635,18 +649,18 @@ export class MatchEngine {
       const mixedBusy = s.setup.mode === 'mixed' && this.tick - s.lastManual < 300;
       s.lastAutoTick = this.tick;
       // yorgun / sakat değişiklik
-      if (this.minute >= 55 && s.subsUsed < this.rules.maxSubs && !mixedBusy) {
+      if (s.rules.lowFitnessSub && this.minute >= 55 && s.subsUsed < this.rules.maxSubs && !mixedBusy) {
         const tired = this.active(s).filter((l) => l.pos !== 'GK' && l.fit < 42).sort((a, b) => a.fit - b.fit)[0];
-        if (tired && (this.minute >= 70 || s.subsUsed < this.rules.maxSubs - 1)) this.autoSub(s, tired);
+        if (tired && (this.minute >= 70 || s.subsUsed < this.rules.maxSubs - 1)) this.autoSub(s, tired, false, 'lowFitnessSub');
       }
       // gol yedikten sonra / öndeyken
       const diff = s.score - this.sides[other(sd)].score;
       if (!mixedBusy && this.tick - s.lastTacticTick > 80 && this.minute >= 60) {
-        if (diff < 0 && this.minute >= 70 && s.tactics.mentality !== 'veryAttacking') {
+        if (s.rules.trailingAttack && diff < 0 && this.minute >= 70 && s.tactics.mentality !== 'veryAttacking') {
           const ment = diff <= -2 && this.minute >= 78 ? 'veryAttacking' : 'attacking';
-          if (s.tactics.mentality !== ment) { s.tactics = { ...s.tactics, mentality: ment, press: s.tactics.press === 'low' ? 'normal' : s.tactics.press }; s.lastTacticTick = this.tick; s.changes++; this.emit('tactic', sd, { data: { kind: 'auto' } }); }
-        } else if (diff > 0 && this.minute >= 78 && !['defensive', 'veryDefensive'].includes(s.tactics.mentality)) {
-          s.tactics = { ...s.tactics, mentality: 'defensive', timeWasting: this.minute >= 85 }; s.lastTacticTick = this.tick; s.changes++; this.emit('tactic', sd, { data: { kind: 'auto' } });
+          if (s.tactics.mentality !== ment) { s.tactics = { ...s.tactics, mentality: ment, press: s.tactics.press === 'low' ? 'normal' : s.tactics.press }; s.lastTacticTick = this.tick; s.changes++; this.emit('tactic', sd, { data: { kind: 'auto', rule: 'trailingAttack', to: ment } }); }
+        } else if (s.rules.leadingDefend && diff > 0 && this.minute >= 78 && !['defensive', 'veryDefensive'].includes(s.tactics.mentality)) {
+          s.tactics = { ...s.tactics, mentality: 'defensive', timeWasting: this.minute >= 85 }; s.lastTacticTick = this.tick; s.changes++; this.emit('tactic', sd, { data: { kind: 'auto', rule: 'leadingDefend' } });
         }
       }
     }

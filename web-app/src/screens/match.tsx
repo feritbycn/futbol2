@@ -40,7 +40,9 @@ export function PreMatch() {
   );
 }
 
+import { autoLine } from '../game/assistant';
 function commentary(ev: MatchEvent, home: string, away: string): string | null {
+  { const al = autoLine(ev, getLang(), ev.side === 'home' ? home : away); if (al) return al; }
   const key = ev.type === 'goal' && ev.assistName ? 'comm.goalAssist' : `comm.${ev.type}`;
   if (!tCount(key)) return null;
   const team = ev.side === 'home' ? home : away, oth = ev.side === 'home' ? away : home;
