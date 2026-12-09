@@ -61,7 +61,8 @@ export function playMine(s: Save, edId: string, o: { auto?: boolean; force?: boo
   const cs = cupsOf(s), ed = cs.eds.find((e) => e.id === edId); if (!ed) return { ok: false, reason: 'no_cup' }; const f = myNext(ed); if (!f) return { ok: false, reason: 'no_fixture' };
   if (!o.force && f.day > calRead(s).day) return { ok: false, reason: 'not_yet' };
   const res = simulateMatch(matchConfig(s, fixLike(f) as any, o.auto ? { mode: 'auto' } : undefined)); const r = applyMine(s, f, res);
-  S.settle(ed, f, res.score[0], res.score[1], !!o.auto); prizeFor(s, ed, f, r.won); runOthers(s, ed, f.day); finalize(s, ed); return { ok: true, ...r, fix: f };
+  S.settle(ed, f, res.score[0], res.score[1], !!o.auto); prizeFor(s, ed, f, r.won);
+  if (o.auto) S.pushNews(C.ensureEco(s), { tone: r.won ? 'pos' : r.gf === r.ga ? 'neu' : 'neg', icon: 'trophy', key: 'news.cupAuto', cat: 'cups', go: 'cups', p: { cup: CUP_NAME_TR[ed.cup], opp: clubDef(s, f.home === MY_ID ? f.away : f.home).name, score: `${r.gf}–${r.ga}` }, ev: `cupauto:${f.id}` }, s.season, s.round, true); runOthers(s, ed, f.day); finalize(s, ed); return { ok: true, ...r, fix: f };
 }
 /** Sezon/maç akışı: tarihi geçen oynanmamış kupa maçları (oyuncununkiler 'auto'), botlar arası maçlar. */
 export function settleOverdue(s: Save, uptoDay: number) {

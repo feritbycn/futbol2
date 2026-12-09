@@ -13,6 +13,7 @@ import * as Cal from './calendar';
 import * as Cups from './cups';
 import * as WN from './worldNews';
 import * as Press from './press';
+import * as Away from './away';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
@@ -477,6 +478,7 @@ export function notifications(s: Save): Notif[] {
   const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });
   const f = myFixture(s); if (f) out.push({ icon: 'ball', key: 'notif.match', go: 'matches' });
   if (seasonOver(s)) out.push({ icon: 'trophy', key: 'notif.seasonEnd', go: 'seasonEnd' });
+  if (Away.unreadCount(s) > 0) out.push({ icon: 'clock', key: 'notif.away', go: 'away' });
   if (Press.openQuestion(s)) out.push({ icon: 'press', key: 'notif.pressOpen', go: 'press' });
   if (Cups.dueCupFixtures(s).length) out.push({ icon: 'trophy', key: 'notif.cupDue', go: 'cups' });
   const off = C.ensureEco(s).notifOff || {}; for (const n of C.clubNotifs(s)) if (!off[n.type]) out.push({ icon: n.icon, key: n.key, p: n.p, go: n.go });
