@@ -349,6 +349,12 @@ export class ClanService {
   }
   async userEffect(uid: number, lowDevice = false) { const list = ((await this.store.kvGet(`effects:${uid}`)) as S.Effect[] | undefined) || []; return S.activeEffect(list, { inClan: !!(await this.clanIdOf(uid)), lowDevice }); }
 
+
+  // ---------------------------------------------------------------- zamanlanmış işler (jobs.ts)
+  async driftAll() { return this.lock(async () => { for (const c of await this.listClans()) { c.motivation = S.motivationDrift(c.motivation); await this.putClan(c); } }); }
+  async autoLock(now: number) { return this.lock(async () => { for (const tr of await this.listTournaments()) if (tr.status === 'open' && now > tr.locksAt) { tr.status = 'locked'; for (const r of Object.values<any>(tr.regs)) for (const m of r.roster) { r.assigned[m] = r.assigned[m] ?? 1; r.played[m] = r.played[m] ?? 0; } await this.store.kvPut(`tour:${tr.id}`, tr); await this.audit('scheduler', 'tournament_lock', { tid: tr.id }); } }); }
+  async expireProposals() { return this.lock(async () => { for (const c of await this.listClans()) { let ch = false; for (const p of c.proposals) if (p.status === 'open') { await this.settleProposal(c, p); if (p.status !== 'open') ch = true; } if (ch) await this.putClan(c); } }); }
+
   // ---------------------------------------------------------------- haber + sohbet
   async news(clanId: number, type: string, data: any) { const key = `clannews:${clanId}`; const list: any[] = (await this.store.kvGet(key)) || []; list.push({ id: list.length + 1, ts: this.now(), type, data }); if (list.length > 300) list.shift(); await this.store.kvPut(key, list); }
   async newsList(uid: number): Promise<any[] | Err> { const id = await this.clanIdOf(uid); if (!id) return { error: 'no_clan' }; return [...((await this.store.kvGet(`clannews:${id}`)) || [])].reverse().slice(0, 50); }

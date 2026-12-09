@@ -12,7 +12,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   const send = (res: express.Response, r: any) => (r && r.error ? res.status(code(r.error)).json(r) : res.json(r));
   const uid = (req: express.Request) => (req as any).user.id as number; const uname = (req: express.Request) => (req as any).user.username as string;
   const S1 = (x: z.ZodTypeAny, req: express.Request, res: express.Response) => { const p = x.safeParse(req.body); if (!p.success) { res.status(400).json({ error: 'invalid' }); return null; } return p.data; };
-  const brief = (c: any) => ({ id: c.id, name: c.name, tag: c.tag, desc: c.desc, crest: c.crest, joinMode: c.joinMode, members: Object.keys(c.members).length, cap: S.memberCap(c.centerLevel), prestige: c.prestige, prestigeTier: S.prestigeTier(c.prestige).name, fans: c.fans, fanTitle: S.fanTitle(c.fans).name, centerLevel: c.centerLevel });
+  const brief = (c: any) => ({ id: c.id, name: c.name, tag: c.tag, desc: c.desc, crest: c.crest, joinMode: c.joinMode, memberCount: Object.keys(c.members).length, cap: S.memberCap(c.centerLevel), prestige: c.prestige, prestigeTier: S.prestigeTier(c.prestige).name, fans: c.fans, fanTitle: S.fanTitle(c.fans).name, centerLevel: c.centerLevel });
 
   R.get('/clans', async (_q, res) => res.json((await svc.listClans()).filter((c) => Object.keys(c.members).length).map(brief)));
   R.get('/clan/me', async (req, res) => {

@@ -1,0 +1,22 @@
+// Çevrimiçi hesap oturumu ve sunucu istemcisi. Yerel (çevrimdışı) kayıt ile sunucu kayıtları AYRIDIR; sunucu verisi asla yerel kayda yazılmaz.
+import { useStore } from './store';
+const K = 'fi.online.session';
+export interface Sess { url: string; token: string; username: string; id: number }
+export const getSess = (): Sess | null => { try { return JSON.parse(localStorage.getItem(K) || 'null'); } catch { return null; } };
+export const setSess = (s: Sess | null) => { try { s ? localStorage.setItem(K, JSON.stringify(s)) : localStorage.removeItem(K); } catch { /* depolama kapalı */ } };
+export const serverUrl = () => (useStore.getState().save?.settings.serverUrl || getSess()?.url || '').replace(/\/$/, '');
+export interface ApiRes<T = any> { ok: boolean; status: number; data: T }
+export async function api<T = any>(method: 'GET' | 'POST', path: string, body?: any, urlOverride?: string): Promise<ApiRes<T>> {
+  const base = (urlOverride ?? serverUrl()); if (!base) return { ok: false, status: 0, data: { error: 'no_server' } as any };
+  try {
+    const sess = getSess(); const r = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...(sess ? { authorization: `Bearer ${sess.token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    let data: any = null; try { data = await r.json(); } catch { /* boş */ }
+    if (r.status === 401 && sess) setSess(null); // süresi dolmuş/iptal oturum
+    return { ok: r.ok, status: r.status, data };
+  } catch { return { ok: false, status: 0, data: { error: 'offline' } as any }; }
+}
+export async function login(url: string, username: string, password: string, register: boolean, country?: string) {
+  const base = url.replace(/\/$/, ''); const r = await api<any>('POST', register ? '/api/register' : '/api/login', register ? { username, password, country } : { username, password }, base);
+  if (r.ok) setSess({ url: base, token: r.data.token, username: r.data.user.username, id: r.data.user.id }); return r;
+}
+export const money = (n: number) => `${Math.round(n).toLocaleString('tr-TR')} TL`;

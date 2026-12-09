@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app';
+import { clanJobs, Scheduler } from './jobs';
 import { MemoryStore, PgStore, Store } from './store';
 
 const secret = process.env.JWT_SECRET || '';
@@ -11,6 +12,7 @@ if (process.env.DATABASE_URL) {
   await pgs.init(readFileSync(fileURLToPath(new URL('../sql/schema.sql', import.meta.url)), 'utf8'));
   store = pgs; console.log('PostgreSQL bağlı');
 } else console.warn('DATABASE_URL yok → bellek içi depo (yeniden başlatınca veriler silinir; sadece geliştirme).');
-const { server } = createApp(store, { jwtSecret: secret || 'dev-secret-change-me', adminToken: process.env.ADMIN_TOKEN || '' });
+const { server, clans } = createApp(store, { jwtSecret: secret || 'dev-secret-change-me', adminToken: process.env.ADMIN_TOKEN || '' });
+const sched = clanJobs(new Scheduler(store), clans, store); setInterval(() => sched.runDue(Date.now()).catch((e) => console.error('job', e)), 30_000); // VPS'te kalıcı iş zamanlayıcı
 const port = Number(process.env.PORT || 3000);
 server.listen(port, () => console.log(`Sunucu :${port}`));

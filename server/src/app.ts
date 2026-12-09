@@ -114,5 +114,5 @@ export function createApp(store: Store, cfg: Cfg) {
     sock.on('chat', (m: { room?: string; body?: string }) => { const body = String(m?.body || '').slice(0, 200).trim(); if (body) io.emit('chat', { user: u.username, body, at: Date.now() }); });
     sock.on('disconnect', () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) queue.splice(i, 1); /* maç sunucuda devam eder; yeniden bağlanınca match:resume */ });
   });
-  return { app, server, io, lives };
+  return { app, server, io, lives, clans };
 }

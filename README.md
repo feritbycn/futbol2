@@ -1,4 +1,6 @@
 # FUTBOL İMPARATORLUĞU – TEKNİK DİREKTÖR
+
+> **V2 durumu:** şartnamenin (docs/v2) tüm 65 maddesi uygulanmadı. Ne yapıldığı ve eksikler `docs/V2_DURUM.md` dosyasında. APK: GitHub → Actions → *Android (APK + AAB)* veya Releases → `latest-android`.
 **TAKIMINI KUR. TAKTİĞİNİ BELİRLE. EFSANE OL.**
 
 Futbolcuyu değil **takımı** yönettiğin bir teknik direktör oyunu. Bu sürüm **v0.1 (Faz 1–3 çalışıyor, çevrimiçi kısım iskelet)**. Neyin çalıştığı ve neyin eksik olduğu **dürüstçe** `docs/DURUM.md` dosyasında.

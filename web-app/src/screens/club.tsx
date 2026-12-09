@@ -1,3 +1,4 @@
+import { prestigeTier, fanTitle } from '@fi/shared';
 import React, { useMemo, useState } from 'react';
 import {
   SAT_COLORS, SAT_ICONS, satLevel, fanGroups, activeFans, loyalFans, fansDelta30, repClass, CATS, catRef, curPrice, capacities, unlockedCats, stadiumCapacity, BIZ, bizOf, bizBuildCost, bizUnlocked, bizMatchDay, bizWeekly, BIZ_MAX,
@@ -40,6 +41,7 @@ export function Fans() {
   const start = (id: string, ad: boolean) => { if (ad && !C.claimAd(s, 'eventHelp').ok) return notify(t('store.adLimit')); const r = mut((x: G.Save) => C.startFanEvent(x, id, ad)); notify(r.ok ? t('common.success') : errMsg(r.err)); };
   return (
     <Page title={t('fans.title')} back>
+      <div className="card"><div className="row sm"><span>{t('v2.fanTitleLabel')}</span><span className="sp" /><b className="gold">{t(`v2.ft.${fanTitle(e.fans).id}`)}</b><small className="mut">&nbsp;· {Math.round(e.fans).toLocaleString('tr-TR')}</small></div></div>
       <div className="card"><div className="gauge"><SatGauge v={e.sat} />
         <div className="sp"><div className="row2"><Icon name={SAT_ICONS[lv]} size={22} style={{ color: SAT_COLORS[lv] }} /><b style={{ color: SAT_COLORS[lv], fontSize: 17 }}>{t(`sat.${lv}`)}</b></div>
           <small className="mut">{t('fans.satisfaction')}</small><Crowd level={lv} /></div></div>
@@ -203,7 +205,7 @@ export function Reputation() {
     <Page title={t('menu.rep')} back>
       <div className="card center"><div className="repbadge"><svg viewBox="0 0 120 132"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3a8" /><stop offset=".5" stopColor="#e8b923" /><stop offset="1" stopColor="#7a5400" /></linearGradient></defs>
         <path d="M60 4 112 22v44c0 30-22 52-52 62C30 118 8 96 8 66V22Z" fill="url(#rg)" /><path d="M60 14 102 28v38c0 24-18 43-42 52-24-9-42-28-42-52V28Z" fill="#0a1330" /></svg><b>{Math.round(e.rep)}</b></div>
-        <h2 className="gold" style={{ margin: '6px 0 0' }}>{t(`rep.${cls}`)}</h2><div className="sm mut">{t('rep.scale')}</div></div>
+        <h2 className="gold" style={{ margin: '6px 0 0' }}>{t(`v2.pt.${prestigeTier(e.rep).id}`)}</h2><div className="sm mut">{t('rep.scale')}</div></div>
       <div className="card"><h3>{t('rep.parts')}</h3>{Object.entries(e.repParts).map(([k, v]) => <div key={k} style={{ marginBottom: 6 }}><div className="row sm"><span>{t(`rep.p.${k}`)}</span><span className="sp" /><b>{Math.round(v)}</b></div><Bar v={v} kind={v >= 60 ? 'g' : v >= 35 ? 'y' : 'r'} /></div>)}</div>
       <div className="card"><h3>{t('rep.effects')}</h3>{['sponsor', 'fans', 'transfer', 'shop', 'intl'].map((k) => <div key={k} className="sm plist"><Icon name="check" size={13} style={{ color: '#34d27a' }} /> {t(`rep.e.${k}`)}</div>)}<p className="sm mut">{t('rep.noPower')}</p></div>
       <div className="card"><h3>{t('rep.classes')}</h3>{REP_CLASSES.map((c, i) => <div key={c} className="row sm plist" style={{ opacity: c === cls ? 1 : 0.55 }}><span className="sp">{t(`rep.${c}`)}</span><span className="mut">{[0, 20, 40, 60, 75, 90][i]}+</span></div>)}</div>

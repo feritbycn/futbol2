@@ -214,3 +214,19 @@ describe('SSV imzası ve HTTP (57, 60)', () => {
     server.close();
   });
 });
+import { Scheduler, clanJobs } from '../server/src/jobs';
+describe('zamanlayıcı (59)', () => {
+  it('iş periyodu başına bir kez çalışır; yeniden başlatma (yeni Scheduler) tekrar çalıştırmaz; hata kuyruğa düşer', async () => {
+    const { svc, st, clock, cid } = await setup(3); const c = await st.kvGet(`clan:${cid}`); c.motivation = 90; await st.kvPut(`clan:${cid}`, c);
+    const a = clanJobs(new Scheduler(st, 'A'), svc, st); expect(await a.runDue(clock.t)).toContain('clan-motivation-drift'); const m1 = (await st.kvGet(`clan:${cid}`)).motivation; expect(m1).toBe(86);
+    const b = clanJobs(new Scheduler(st, 'B'), svc, st); expect(await b.runDue(clock.t)).not.toContain('clan-motivation-drift'); expect((await st.kvGet(`clan:${cid}`)).motivation).toBe(86);
+    expect(await b.runDue(clock.t + DAY)).toContain('clan-motivation-drift'); expect((await st.kvGet(`clan:${cid}`)).motivation).toBeLessThan(86);
+    let n = 0; const bad = new Scheduler(st, 'C', 1000, 2).add({ name: 'boom', periodKey: () => 'x', run: async () => { n++; throw new Error('x'); } }); await bad.runDue(1); await bad.runDue(2); await bad.runDue(3); expect(n).toBe(2); expect((await bad.errors()).length).toBe(2);
+  });
+  it('kilit süresi dolan turnuva otomatik kilitlenir; lease başka işçiyi engeller', async () => {
+    const { svc, st, clock, ids } = await setup(20); await (svc as any).post(await st.kvGet(`clan:1`), { dir: 'in', source: 'admin', amount: 100000, actor: null, ref: 't', key: 'f' }); clock.t += DAY;
+    const t: any = await svc.createTournament({ kind: 'amateur', teamSize: 20, season: '1', opensAt: clock.t - 1, locksAt: clock.t + 1000 }, 'a'); await svc.register(ids[0], t.id, ids);
+    const s1 = clanJobs(new Scheduler(st, 'A'), svc, st); await s1.runDue(clock.t + 2000); expect((await svc.tournament(t.id)).status).toBe('locked');
+    const lease = new Scheduler(st, 'L', 60_000).add({ name: 'x', periodKey: () => 'p', run: async () => undefined }); await st.kvPut('job:x', { leaseUntil: 99_999_999_999_999, owner: 'other' }); expect(await lease.runDue(5)).toEqual([]);
+  });
+});

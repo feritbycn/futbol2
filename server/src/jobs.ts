@@ -1,0 +1,31 @@
+import * as S from '@fi/shared';
+import { Store } from './store';
+import { ClanService } from './clan';
+
+/** Kalıcı iş zamanlayıcı: işler store'da (PostgreSQL'de kv tablosu) tutulur; yeniden başlatmada kaldığı yerden devam eder.
+ *  Lease/lock ile aynı işi iki süreç aynı anda çalıştırmaz; her işin 'periyot anahtarı' bir kez çalışır; hatalar kuyruğa yazılır ve yeniden denenir. */
+export interface JobDef { name: string; periodKey: (now: number) => string; run: (now: number, periodKey: string) => Promise<void> }
+export class Scheduler {
+  constructor(private store: Store, private owner = `w${Math.random().toString(36).slice(2, 8)}`, private leaseMs = 60_000, private maxRetries = 5) {}
+  private jobs: JobDef[] = [];
+  add(j: JobDef) { this.jobs.push(j); return this; }
+  async runDue(now: number): Promise<string[]> {
+    const ran: string[] = [];
+    for (const j of this.jobs) {
+      const key = `job:${j.name}`; const st = ((await this.store.kvGet(key)) as { lastKey?: string; leaseUntil?: number; owner?: string; fails?: number } | undefined) || {}; const pk = j.periodKey(now);
+      if (st.lastKey === pk) continue; if (st.leaseUntil && st.leaseUntil > now && st.owner !== this.owner) continue; if ((st.fails || 0) >= this.maxRetries) continue;
+      await this.store.kvPut(key, { ...st, leaseUntil: now + this.leaseMs, owner: this.owner });
+      const again = (await this.store.kvGet(key)) as typeof st; if (again.owner !== this.owner) continue; // çakışma: diğer işçi kazandı
+      try { await j.run(now, pk); await this.store.kvPut(key, { lastKey: pk, fails: 0 }); ran.push(j.name); }
+      catch (e: any) { await this.store.kvPut(key, { ...st, leaseUntil: 0, fails: (st.fails || 0) + 1 }); const q: any[] = (await this.store.kvGet('job:errors')) || []; q.push({ job: j.name, at: now, error: String(e?.message || e) }); await this.store.kvPut('job:errors', q.slice(-100)); }
+    }
+    return ran;
+  }
+  async errors(): Promise<any[]> { return (await this.store.kvGet('job:errors')) || []; }
+}
+export function clanJobs(sch: Scheduler, svc: ClanService, store: Store) {
+  sch.add({ name: 'clan-motivation-drift', periodKey: (n) => String(S.istDay(n)), run: async () => { await svc.driftAll(); } });
+  sch.add({ name: 'tournament-lock', periodKey: (n) => String(Math.floor(n / 60_000)), run: async (n) => { await svc.autoLock(n); } });
+  sch.add({ name: 'proposal-expiry', periodKey: (n) => String(Math.floor(n / 600_000)), run: async () => { await svc.expireProposals(); } });
+  void store; return sch;
+}
