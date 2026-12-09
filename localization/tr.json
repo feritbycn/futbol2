@@ -1972,5 +1972,9 @@
  "v2.weekly.users": "Bireysel",
  "v2.weekly.first": "Haftanın 1.si",
  "v2.weekly.second": "Haftanın 2.si",
- "club.designInfo": "Hazır logo seçmek yerine ilk kutudaki özel tasarımı kullan: renk, biçim, simge ve desene dokununca logon bu şekilde değişir."
+ "club.designInfo": "Hazır logo seçmek yerine ilk kutudaki özel tasarımı kullan: renk, biçim, simge ve desene dokununca logon bu şekilde değişir.",
+ "tix.selling": "Satılıyor…",
+ "league.tabTable": "Puan durumu",
+ "league.tabFixtures": "Fikstür",
+ "league.current": "bu hafta"
 }

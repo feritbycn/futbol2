@@ -87,7 +87,7 @@ export function TicketsPanel() {
       <div className="card"><div className="row2"><b className="sp">{od.name}</b>{C.isDerby(s, opp) ? <Tag c="r">{t('tix.derby')}</Tag> : imp > 1 ? <Tag c="y">{t('tix.race')}</Tag> : <Tag>{t('tix.normal')}</Tag>}</div>
         <div className="sm mut">{t('tix.week', { n: f.round })} · {t('tix.in', { n: Math.max(0, f.round - s.round) })} · {t('tix.importance')} ×{imp.toFixed(2)}</div>
         <div className="kgrid" style={{ marginTop: 8 }}>
-          <Kpi l={t('tix.capacity')} v={money(stadiumCapacity(s.stadiumStage))} /><Kpi l={t('tix.sold')} v={money(sold)} /><Kpi l={t('tix.left')} v={money(Math.max(0, total - sold))} />
+          <Kpi l={t('tix.capacity')} v={money(stadiumCapacity(s.stadiumStage))} /><Kpi l={t('tix.sold')} v={`${money(sold)}/${money(total)}`} /><Kpi l={t('tix.left')} v={money(Math.max(0, total - sold))} />
           <Kpi l={t('tix.combine')} v={money(ctx.combineSeats)} /><Kpi l={t('tix.forecastOcc')} v={`%${Math.round(fc.occ * 100)}`} /><Kpi l={t('fans.satisfaction')} v={Math.round(e.sat)} />
         </div>
         <div className="row2" style={{ marginTop: 8 }}><span className="sp sm mut">{t('tix.forecastRev')}</span><b className="gold">{money(fc.revenue)}</b>{dirty && <b className={fc.revenue >= fc0.revenue ? '' : ''} style={{ color: fc.revenue >= fc0.revenue ? 'var(--green)' : 'var(--red)' }}>({sgn(fc.revenue - fc0.revenue)})</b>}</div>
@@ -109,11 +109,11 @@ function CombineCard() {
   const ref = combineRefPrice(lg.tier), pf = C.combineForecast(s), lim = C.combineLimitOf(s);
   return (
     <div className="card"><h3>{t('tix.season')}</h3>
-      <div className="kgrid"><Kpi l={t('tix.seasonSold')} v={money(c.sold)} /><Kpi l={t('tix.prevSold')} v={money(c.prevSold)} /><Kpi l={t('tix.forecastSale')} v={c.booked ? money(c.sold) : money(pf)} /></div>
+      <div className="kgrid"><Kpi l={t('tix.seasonSold')} v={c.startedAt && !c.booked ? `${money(c.sold)}/${money(c.target || 0)}` : money(c.sold)} /><Kpi l={t('tix.prevSold')} v={money(c.prevSold)} /><Kpi l={t('tix.forecastSale')} v={c.booked ? money(c.sold) : money(pf)} /></div>
       <div className="row2" style={{ marginTop: 8 }}><span className="sp sm">{t('tix.seasonPrice')} <span className="mut">({t('tix.rec')} {ref})</span></span><span className="step"><button disabled={c.booked} onClick={() => mut((x: G.Save) => C.setCombinePrice(x, c.price - Math.max(1, Math.round(ref * 0.1))))}>−</button><b>{c.price}</b><button disabled={c.booked} onClick={() => mut((x: G.Save) => C.setCombinePrice(x, c.price + Math.max(1, Math.round(ref * 0.1))))}>+</button></span></div>
       <div className="sm mut">{t('tix.seasonRev')}: {money((c.booked ? c.sold : pf) * c.price)} · {t('tix.seatLimit')}: {money(lim)}</div>
       <div className="grid2" style={{ marginTop: 8 }}>
-        <button className="btn sm" disabled={c.booked || s.round > 3} onClick={() => { const r = mut((x: G.Save) => C.sellCombine(x)); notify(r.ok ? t('tix.seasonDone', { n: r.sold || 0 }) : errMsg(r.err)); }}>{c.booked ? t('tix.sold') : t('tix.startSale')}</button>
+        <button className="btn sm" disabled={c.booked || !!c.startedAt || s.round > 3} onClick={() => { const r = mut((x: G.Save) => C.sellCombine(x)); notify(r.ok ? t('tix.seasonDone', { n: r.sold || 0 }) : errMsg(r.err)); }}>{c.booked ? t('tix.sold') : c.startedAt ? t('tix.selling') : t('tix.startSale')}</button>
         <button className="btn sec sm" disabled={c.booked || c.renewalUsed} onClick={() => { const r = mut((x: G.Save) => C.renewalCampaign(x)); notify(r.ok ? t('common.success') : errMsg(r.err)); }}>{t('tix.renewal')}</button></div>
       <p className="sm mut">{t('tix.seasonNote')}</p></div>
   );

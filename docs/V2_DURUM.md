@@ -92,3 +92,8 @@ AdMob uygulama/reklam birimi ve SSV; Firebase/FCM; Google Play Billing; imza ana
 | Otomatik maç | Kısmen: sezon başlayınca 3 saatte bir maç otomatik oynanır; uygulama kapalıyken geçen süre açılışta en çok 8 maç telafi edilir. Gerçek arka plan servisi (WorkManager/FCM) YAPILMADI, cihaz testi gerekir |
 | Haftalık klan + bireysel sıralama, 1 hafta süren altın/gümüş/bronz efekt, haftanın 1./2.si etiketi | Sunucuda tamamlandı + test (tests/weekly-rank.test.ts): haftalık kapanış işi, efekt yeni birinciye geçer, 8 günde süresi dolar. Bireysel puan = klanda sayılan galibiyet. Arayüz klan "Genel" sekmesinde |
 | Diğer 15 dilde yeni metinler | İngilizce yedek metin; çeviri yapılmadı |
+
+| Bilet satışı kademeli (maça kadar süreye yayılır, ör. 21/666) | Tamamlandı + test: gerçek zamanlı sezonda ilk maç 12 saat sonra, satış pencereyle birlikte artar; sezon başlamadan satış yok. Eski kayıtlar eski (hafta bazlı) mantıkla devam eder |
+| Kombine bilet kampanyası kademeli (6 saat) | Tamamlandı + test; gelir bitince bir kez işlenir |
+| Lig ekranında Fikstür sekmesi (hafta hafta, skor ve tahmini saat) | Tamamlandı; cihazda denenmedi |
+| Olay akışında sarı/kırmızı kart ve ikinci sarıda üst üste sarı+kırmızı simge | Tamamlandı (CSS), ekran görüntüsüyle henüz doğrulanmadı |

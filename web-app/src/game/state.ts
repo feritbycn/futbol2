@@ -15,7 +15,7 @@ export interface ClubInfo {
   id: string; name: string; short: string; country: string; leagueId: string; gender: Gender; colors: [string, string];
   emblem: { shape: number; icon: number; pattern: number }; logo?: string; stadiumName: string; slogan: string; awayColors: [string, string];
 }
-export interface HistoryItem { seasonStarted?: boolean; nextMatchAt?: number; season: number; round: number; opp: string; home: boolean; gf: number; ga: number; xp: number; money: number; motm: string }
+export interface HistoryItem { seasonStarted?: boolean; rt?: boolean; nextMatchAt?: number; season: number; round: number; opp: string; home: boolean; gf: number; ga: number; xp: number; money: number; motm: string }
 export interface Offer { id: string; playerId: string; club: string; price: number }
 export interface Kit { c1: string; c2: string; pattern: number }
 export interface Settings {
@@ -27,7 +27,7 @@ export interface Save {
   club: ClubInfo; players: Player[]; market: Player[]; marketSeed: number;
   formationId: string; tactics: Tactics; lineupIds: string[]; benchIds: string[]; roles: Record<string, RoleId>;
   chemistry: number; morale: number; tactical: number;
-  seasonStarted?: boolean; nextMatchAt?: number; season: number; round: number; fixtures: Fixture[]; table: Record<string, Row>; leagueId: string; clubsInLeague: string[];
+  seasonStarted?: boolean; rt?: boolean; nextMatchAt?: number; season: number; round: number; fixtures: Fixture[]; table: Record<string, Row>; leagueId: string; clubsInLeague: string[];
   history: HistoryItem[]; trophies: number; titles: number;
   stadiumStage: number; fans: number; ticketPrice: number; lastAttendance: number;
   purchases: Record<string, { cost: number; value: number }>;
@@ -131,7 +131,7 @@ export function startSeason(s: Save) {
   const rng = createRng(`fx:${s.season}:${lg.id}:${s.username}`);
   s.fixtures = roundRobin(ids, rng);
   s.table = Object.fromEntries(ids.map((id) => [id, emptyRow(id)]));
-  s.round = 1; s.seasonStarted = true; s.nextMatchAt = Date.now() + MATCH_INTERVAL_MS;
+  s.round = 1; s.seasonStarted = true; s.nextMatchAt = Date.now() + 4 * MATCH_INTERVAL_MS; // ilk maç 12 saat sonra: bilet satışı o süreye yayılır
 }
 
 export const myFixture = (s: Save): Fixture | undefined => s.fixtures.find((f) => f.round === s.round && (f.home === MY_ID || f.away === MY_ID));
@@ -315,14 +315,14 @@ export function trainSquad(s: Save, tid: TrainingId): { ok: boolean; err?: strin
 }
 /** Otomatik maç: sezon başladıysa her MATCH_INTERVAL_MS'de bir sıradaki maç mevcut diziliş/taktikle otomatik oynanır.
  *  Uygulama kapalı/arka plandayken geçen süre, uygulama açılınca (en çok 8 maç) telafi edilir. Gerçek arka plan servisi (FCM/WorkManager) cihaz testi gerektirir. */
-export const MATCH_INTERVAL_MS = 3 * 3600_000;
+export const MATCH_INTERVAL_MS = C.MATCH_INTERVAL_MS;
 export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
   if (s.seasonStarted === false || seasonOver(s)) return 0;
   if (!s.nextMatchAt) { s.nextMatchAt = now + MATCH_INTERVAL_MS; return 0; }
   let n = 0;
   while (n < max && now >= (s.nextMatchAt as number) && !seasonOver(s)) {
     const f = myFixture(s); if (!f) break;
-    const due: number = s.nextMatchAt!; repairLineup(s); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = due + MATCH_INTERVAL_MS; n++;
+    const due: number = s.nextMatchAt!; C.ensureSales(s, due); C.tickCombine(s, due); C.beginMatch(s, f); repairLineup(s); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = due + MATCH_INTERVAL_MS; n++;
   }
   if (n === max && now >= (s.nextMatchAt as number)) s.nextMatchAt = now + MATCH_INTERVAL_MS;
   return n;

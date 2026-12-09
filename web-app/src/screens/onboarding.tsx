@@ -59,7 +59,7 @@ export function Auth() {
     // Kariyer (hesap) şimdi oluşur; takım, oyuna girdikten sonra "Takım" sekmesine basınca kurulur.
     const country = navigator.language.toLowerCase().startsWith('tr') ? 'TR' : 'GB'; const lg = world().leagues.filter((l) => l.country === country && l.gender === 'M').sort((a, b) => b.tier - a.tier)[0];
     const nm = `${name} FK`; const sv = newSave({ lang: getLang(), username: name, guest, email: em, club: { name: nm, short: shortOf(nm), country, leagueId: lg.id, gender: 'M', colors: ['#1f3a93', '#f1c40f'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: `${nm} Arena`, slogan: '' } });
-    sv.avatar = '01'; sv.avatarChanges = 0; sv.pendingClub = true; taken.push(norm(name)); localStorage.setItem('fi-usernames', JSON.stringify(taken)); setSave(sv); root('home');
+    sv.rt = true; sv.avatar = '01'; sv.avatarChanges = 0; sv.pendingClub = true; taken.push(norm(name)); localStorage.setItem('fi-usernames', JSON.stringify(taken)); setSave(sv); root('home');
   };
   return (
     <div className="content" style={{ paddingTop: 24 }}>
@@ -89,7 +89,7 @@ export function ClubCreate() {
   const start = () => {
     const nm = name.trim() || 'Yeni FK';
     const s = newSave({ lang: getLang(), username: P.username, guest: P.guest, email: P.email,
-      club: { name: nm, short: (tag.length >= 2 ? tag : shortOf(nm)).toUpperCase().slice(0, 4), country, leagueId: lg.id, gender, colors, emblem, stadiumName: stadium || `${nm} Arena`, slogan } }); s.club.logo = logo || undefined; s.logoChanges = 0;
+      club: { name: nm, short: (tag.length >= 2 ? tag : shortOf(nm)).toUpperCase().slice(0, 4), country, leagueId: lg.id, gender, colors, emblem, stadiumName: stadium || `${nm} Arena`, slogan } }); s.rt = true; s.club.logo = logo || undefined; s.logoChanges = 0;
     if (fromTeam) { s.settings = old.settings; s.clanCrest = old.clanCrest; } else { const u = JSON.parse(localStorage.getItem('fi-usernames') || '[]'); u.push(norm(P.username)); localStorage.setItem('fi-usernames', JSON.stringify(u)); }
     setSave(s); root('home');
   };

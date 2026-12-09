@@ -7,7 +7,13 @@ import * as G from '../game/state';
 import * as C from '../game/club';
 import { setCrowdEnabled, playEvent, setSfxEnabled, unlockSfx } from '../ui/sfx';
 import { Bar, Emblem, HeatMap, Modal, Nav, Tag, TopBar, Icon } from '../ui/common';
-const EvIcon = ({ t }: { t: string }) => { const m: Record<string, string> = { goal: 'ball', yellow: 'warn', red: 'redcard', secondYellow: 'redcard', injury: 'injury', sub: 'swap' }; return m[t] ? <Icon name={m[t]} size={13} style={{ marginInlineEnd: 5, color: t === 'yellow' ? '#ffd24a' : t === 'goal' ? '#fff' : undefined }} /> : null; };
+const EvIcon = ({ t }: { t: string }) => {
+  if (t === 'yellow') return <span className="cardi"><i className="cd y" /></span>;
+  if (t === 'red') return <span className="cardi"><i className="cd r" /></span>;
+  if (t === 'secondYellow') return <span className="cardi two"><i className="cd y" /><i className="cd r" /></span>;
+  const m: Record<string, string> = { goal: 'ball', injury: 'injury', sub: 'swap' };
+  return m[t] ? <Icon name={m[t]} size={13} style={{ marginInlineEnd: 5, color: t === 'goal' ? '#fff' : undefined }} /> : null;
+};
 import { Page, TacticsPanel } from './main';
 
 const SPEED: Record<string, number> = { summary: 14, normal: 4, detailed: 2 }; // tick/sn → ~75 sn / 4 dk / 8 dk
@@ -117,7 +123,7 @@ export function Live() {
           <div className="stat"><b>{st.home.xg.toFixed(2)}</b><span>{t('match.xg')}<div className="b"><i style={{ width: `${(st.home.xg / Math.max(0.01, st.home.xg + st.away.xg)) * 100}%`, background: home.color }} /><i style={{ width: `${(st.away.xg / Math.max(0.01, st.home.xg + st.away.xg)) * 100}%`, background: away.color }} /></div></span><b>{st.away.xg.toFixed(2)}</b></div>
         </div>
         {att && <div className="card"><div className="row2 sm"><Icon name="crowd" size={16} /><b>{att.att.toLocaleString()}</b><span className="mut">/ {att.cap.toLocaleString()} · %{Math.round(att.fill * 100)}</span><span className="sp" /><Tag c={att.fill >= 0.95 ? 'g' : att.fill < 0.4 ? 'r' : undefined}>{t(att.fill >= 0.95 ? 'atm.full' : att.fill >= 0.7 ? 'atm.good' : att.fill >= 0.4 ? 'atm.half' : 'atm.empty')}</Tag></div></div>}
-        <div className="card"><h3>{t('match.timeline')}</h3><div className="tl">{events.map((e, i) => <div className={`tl-i ${['goal', 'penaltyScored'].includes(e.type) ? 'goal' : ['red', 'yellow'].includes(e.type) ? 'card' : ''}`} key={i}><span className="tl-m">{e.minute}{e.extra ? `+${e.extra}` : ''}'</span><span className="tl-t">{<EvIcon t={e.type} />}{commentary(e, home.name, away.name)}</span></div>)}</div></div>
+        <div className="card"><h3>{t('match.timeline')}</h3><div className="tl">{events.map((e, i) => <div className={`tl-i ${['goal', 'penaltyScored'].includes(e.type) ? 'goal' : ['red', 'yellow', 'secondYellow'].includes(e.type) ? 'card' : ''}`} key={i}><span className="tl-m">{e.minute}{e.extra ? `+${e.extra}` : ''}'</span><span className="tl-t">{<EvIcon t={e.type} />}{commentary(e, home.name, away.name)}</span></div>)}</div></div>
       </div>
       {panel === 'tactics' && <Modal onClose={() => setPanel('')}><h3 className="gold">{t('match.intervene')}</h3><p className="sm mut">{t('tactic.warnDisruption')}</p>
         <TacticsPanel tactics={snap.tactics[mySide] as Tactics} onChange={(patch) => cmd({ type: 'tactics', patch })} />

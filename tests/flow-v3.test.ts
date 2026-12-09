@@ -22,3 +22,25 @@ describe('sezon başlatma ve otomatik maç', () => {
     expect(s.history.length).toBeGreaterThanOrEqual(2);
   });
 });
+
+import * as C from '../web-app/src/game/club';
+import { soldTotal } from '@fi/shared';
+describe('kademeli bilet satışı', () => {
+  it('gerçek zamanlı sezonda satış maça kadar yavaş yavaş artar, tek seferde dolmaz', () => {
+    const s = mkSave('M-TR-4'); s.seasonStarted = true; const t0 = 1_800_000_000_000; s.nextMatchAt = t0 + 4 * C.MATCH_INTERVAL_MS; C.ensureEco(s).tickets = {};
+    const f = C.myHomeFixtures(s).sort((a, b) => a.round - b.round)[0]; const kick = s.nextMatchAt + (f.round - s.round) * C.MATCH_INTERVAL_MS, span = 4 * C.MATCH_INTERVAL_MS;
+    const at = (frac: number) => { C.ensureSales(s, kick - span + frac * span); return soldTotal(C.ensureEco(s).tickets[f.id] || { sold: {} } as any); };
+    const z = at(0), a = at(0.03), b = at(0.2), c = at(0.95); expect(z).toBe(0); expect(a).toBeGreaterThan(0); expect(b).toBeGreaterThan(a); expect(c).toBeGreaterThanOrEqual(b); expect(a).toBeLessThan(c / 2);
+  });
+  it('kombine satışı 6 saatte kademeli ilerler, bitince gelir bir kez işlenir', () => {
+    const s = mkSave('M-TR-4'); s.seasonStarted = true; s.nextMatchAt = Date.now() + 99 * 3600_000; const e = C.ensureEco(s);
+    const r = C.sellCombine(s); expect(r.ok).toBe(true); expect(e.combine.booked).toBe(false); const t0 = e.combine.startedAt as number, tgt = e.combine.target as number; expect(tgt).toBeGreaterThan(10);
+    const m0 = s.money; C.tickCombine(s, t0 + C.COMBINE_MS / 2); expect(e.combine.sold).toBeGreaterThan(0); expect(e.combine.sold).toBeLessThan(tgt); expect(s.money).toBe(m0);
+    C.tickCombine(s, t0 + C.COMBINE_MS); expect(e.combine.booked).toBe(true); expect(e.combine.sold).toBe(tgt); expect(s.money).toBeGreaterThan(m0);
+    const m1 = s.money; C.tickCombine(s, t0 + 2 * C.COMBINE_MS); expect(s.money).toBe(m1); expect(C.sellCombine(s).ok).toBe(false);
+  });
+});
+
+describe('sezon başlamadan satış yok', () => {
+  it('rt kayıtta sezon başlamadan bilet satılmaz', () => { const s = mkSave('M-TR-4'); s.rt = true; s.seasonStarted = false; C.ensureEco(s).tickets = {}; C.ensureSales(s); expect(Object.keys(C.ensureEco(s).tickets).length).toBe(0); });
+});

@@ -92,7 +92,7 @@ export interface Eco {
   satLog: { k: string; r: number }[]; roundGain: { r: number; g: number };
   rep: number; repParts: Record<string, number>;
   tickets: Record<string, SaleRec>; prices: Partial<Record<CatId, number>>;
-  combine: { season: number; sold: number; price: number; prevSold: number; booked: boolean; renewalUsed: boolean };
+  combine: { season: number; sold: number; price: number; prevSold: number; booked: boolean; renewalUsed: boolean; target?: number; startedAt?: number };
   biz: Partial<Record<BizId, number>>;
   shop: { prices: Partial<Record<ProdId, number>>; stock: Partial<Record<ProdId, number>>; hype: number; hypeLeft: number; hypeSeen: Record<string, number>; prod: { prod: ProdId; qty: number; doneRound: number }[]; champRounds: number; lastSold: Partial<Record<ProdId, number>>; lastRev: number };
   sponsors: { active: Sponsor[]; offers: Record<string, Sponsor[]>; seed: number; boostOffers: number; seeded?: boolean };

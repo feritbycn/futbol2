@@ -78,12 +78,19 @@ export function saleCtx(s: Save, f: { home: string; away: string; id: string }):
   return { stage: s.stadiumStage, tier: lg.tier, maint: e.maint, combineSeats: e.combine.booked ? e.combine.sold : 0, demand };
 }
 /** Maç yaklaştıkça kademeli satış: yalnızca satış penceresi içindeki, henüz başlamamış iç saha maçları. */
-export function ensureSales(s: Save) {
+export const MATCH_INTERVAL_MS = 3 * 3600_000;
+export const COMBINE_MS = 6 * 3600_000;
+/** Gerçek zamanlı sezonda bilet satışı maça kadar geçen süreye yayılır (satış penceresi = saleWindow × maç aralığı). */
+const realtime = (s: Save) => s.seasonStarted === true && !!s.nextMatchAt;
+export const saleProgressAt = (s: Save, round: number, now = Date.now()) => { const span = clubCfg().saleWindow * MATCH_INTERVAL_MS, kick = (s.nextMatchAt as number) + (round - s.round) * MATCH_INTERVAL_MS; return Math.max(0, Math.min(1, 1 - (kick - now) / span)); };
+export function ensureSales(s: Save, now = Date.now()) {
+  if (s.rt && s.seasonStarted === false) return; // sezon başlamadan bilet satışı yok
   const e = ensureEco(s), win = clubCfg().saleWindow;
   for (const f of myHomeFixtures(s)) {
-    const left = f.round - s.round; if (left >= win || left < 0) continue;
+    const left = f.round - s.round; if (left < 0) continue; if (!realtime(s) && left >= win) continue;
+    const pr = realtime(s) ? saleProgressAt(s, f.round, now) : (win - left) / win; if (realtime(s) && pr <= 0) continue;
     const rec = (e.tickets[f.id] ||= newSale()); if (rec.closed) continue;
-    advanceSales(e, rec, (win - left) / win, saleCtx(s, f));
+    advanceSales(e, rec, pr, saleCtx(s, f));
   }
 }
 export function nextHome(s: Save) { return S.myFixture(s)?.home === S.MY_ID ? S.myFixture(s) : myHomeFixtures(s).sort((a, b) => a.round - b.round)[0]; }
@@ -118,10 +125,19 @@ export const combineLimitOf = (s: Save) => combineLimit(s.stadiumStage, ensureEc
 export const combineForecast = (s: Save) => combineDemand(ensureEco(s), combineCtx(s));
 export function sellCombine(s: Save): { ok: boolean; err?: string; sold?: number } {
   const e = ensureEco(s); if (e.combine.booked) return { ok: false, err: 'combine.done' }; if (s.round > 3) return { ok: false, err: 'combine.closed' };
-  const sold = Math.min(combineLimit(s.stadiumStage, e.maint), combineDemand(e, combineCtx(s))); e.combine.sold = sold; e.combine.booked = true;
+  const sold = Math.min(combineLimit(s.stadiumStage, e.maint), combineDemand(e, combineCtx(s)));
+  if (s.seasonStarted === true) { if (e.combine.startedAt) return { ok: false, err: 'combine.done' }; e.combine.target = sold; e.combine.startedAt = Date.now(); e.combine.sold = 0; return { ok: true, sold: 0 }; } // gerçek zamanlı: kademeli satış, tickCombine tamamlar
+  e.combine.sold = sold; e.combine.booked = true;
   book(s, { cat: 'combine', amt: Math.round(sold * e.combine.price), key: `combine:${s.season}`, note: String(sold) });
   pushNews(e, { tone: sold > e.combine.prevSold ? 'pos' : 'neu', icon: 'ticket', key: 'news.combine', p: { n: sold } }, s.season, s.round);
   return { ok: true, sold };
+}
+/** Kombine kampanyası: hedefe COMBINE_MS içinde yavaş yavaş ulaşır; bitince gelir bir kez işlenir ve koltuklar ayrılır. */
+export function tickCombine(s: Save, now = Date.now()): boolean {
+  const e = ensureEco(s), c = e.combine; if (c.booked || !c.startedAt) return false;
+  const frac = Math.min(1, (now - c.startedAt) / COMBINE_MS), tgt = c.target || 0; c.sold = Math.floor(tgt * frac); if (frac < 1) return true;
+  c.sold = tgt; c.booked = true; book(s, { cat: 'combine', amt: Math.round(tgt * c.price), key: `combine:${s.season}`, note: String(tgt) });
+  pushNews(e, { tone: tgt > c.prevSold ? 'pos' : 'neu', icon: 'ticket', key: 'news.combine', p: { n: tgt } }, s.season, s.round); return true;
 }
 export function setCombinePrice(s: Save, price: number) { const e = ensureEco(s); if (e.combine.booked) return false; const ref = combineRefPrice(S.leagueOf(s.leagueId).tier); e.combine.price = Math.round(Math.min(ref * 4, Math.max(ref * 0.3, price))); return true; }
 export function renewalCampaign(s: Save): { ok: boolean; err?: string } {
