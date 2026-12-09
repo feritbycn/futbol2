@@ -1931,5 +1931,22 @@
  "v2.war.moveRule": "Haftalık: ilk %25 yükselir, son %25 düşer.",
  "v2.war.history": "Son savaşlar",
  "stadium.level": "Seviye",
- "stadium.ext": "Sınırsız geliştirme: kapasite fiziksel tavana yaklaştıkça artış yavaşlar; her seviye bakım giderlerini azaltır (şu an {eff}%)."
+ "stadium.ext": "Sınırsız geliştirme: kapasite fiziksel tavana yaklaştıkça artış yavaşlar; her seviye bakım giderlerini azaltır (şu an {eff}%).",
+ "club.tag": "Kısa ad (3 harf)",
+ "club.tagInfo": "Örn. GS, FB, BJK. Boş bırakırsan kulüp adından üretilir.",
+ "club.design": "Logo ve forma tasarımı",
+ "training.squad": "Toplu antrenman",
+ "training.squadInfo": "Seçilen antrenman sakat olmayan tüm oyunculara uygulanır; toplam ücret oyuncu sayısı × birim ücrettir.",
+ "training.squadDone": "{n} oyuncu antrenman yaptı · {paid} altın ödendi · {inj} sakatlık",
+ "season.start": "Sezonu Başlat",
+ "season.fixturesTitle": "Fikstür – maç günleri",
+ "season.notStarted": "Sezon henüz başlamadı. Fikstürü incele, hazır olunca başlat.",
+ "season.day": "{n}. hafta",
+ "v2.weekly.title": "Haftalık sıralama",
+ "v2.weekly.info": "Her hafta yenilenir. İlk 3 efekti bir hafta taşır; sonra yeni sıralamaya geçer.",
+ "v2.weekly.none": "Henüz kapanmış hafta yok.",
+ "v2.weekly.clans": "Klanlar",
+ "v2.weekly.users": "Bireysel",
+ "v2.weekly.first": "Haftanın 1.si",
+ "v2.weekly.second": "Haftanın 2.si"
 }

@@ -18,7 +18,7 @@ function usePulse(v: number) { const prev = useRef(v); const [k, setK] = useStat
 
 
 export function Home() {
-  const s = useSave(), go = useStore((x) => x.go), root = useStore((x) => x.root);
+  const s = useSave(), go = useStore((x) => x.go), root = useStore((x) => x.root), mut = useStore((x) => x.mutate);
   const f = G.myFixture(s), over = G.seasonOver(s);
   const my = G.mySetup(s), pw = G.setupPower(my);
   const opp = f ? G.clubDef(s, f.home === G.MY_ID ? f.away : f.home) : null;
@@ -39,7 +39,10 @@ export function Home() {
               <div className="center"><b className="big">VS</b><div><Tag>{f.home === G.MY_ID ? t('match.home') : t('match.away')}</Tag></div></div>
               <div className="center"><Emblem club={f.home === G.MY_ID ? opp : s.club} size={54} /><div className="sm bold">{f.home === G.MY_ID ? opp.short : s.club.short}</div><small className="mut">{t('home.power')} {f.home === G.MY_ID ? oppPw?.effective : pw.effective}</small></div>
             </div>
-            <button className="btn full" onClick={() => go('prematch')}>{t('home.prepare')} ›</button></>)}
+            {s.seasonStarted === false ? <><p className="sm mut center">{t('season.notStarted')}</p>
+              <div className="fxl">{s.fixtures.filter((x) => x.home === G.MY_ID || x.away === G.MY_ID).sort((a, b) => a.round - b.round).map((x) => { const o = G.clubDef(s, x.home === G.MY_ID ? x.away : x.home); return <div key={x.round} className="row sm"><b className="gold" style={{ width: 74 }}>{t('season.day', { n: x.round })}</b><Emblem club={o} size={20} /><span className="sp">{o.short}</span><Tag>{x.home === G.MY_ID ? t('match.home') : t('match.away')}</Tag></div>; })}</div>
+              <button className="btn full" style={{ marginTop: 8 }} onClick={() => mut((x: G.Save) => { x.seasonStarted = true; x.nextMatchAt = Date.now() + G.MATCH_INTERVAL_MS; })}>{t('season.start')} ›</button></>
+              : <button className="btn full" onClick={() => go('prematch')}>{t('home.prepare')} ›</button>}</>)}
         </div>
       </div>
       <div className="grid3 hstats"><div className="kpi"><b className="gold">{pw.effective}</b><small>{t('home.power')}</small></div><div className="kpi"><b>{G.myRank(s)}.</b><small>{t('home.rank')}</small></div><div className="kpi"><b>%{Math.round(s.morale)}</b><small>{t('home.morale')}</small></div></div>
@@ -373,6 +376,8 @@ export function Training() {
     <Page title={t('training.title')} back>
       <div className="card"><label>{t('training.pickPlayer')}</label><select value={p.id} onChange={(e) => setPid(e.target.value)}>{s.players.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.ovr}/{x.potential})</option>)}</select>
         <div className="row" style={{ marginTop: 10 }}><PlayerCard p={p} variant="medium" /><div className="sp sm"><div>{t('player.fitness')}</div><Bar v={p.fitness} kind={p.fitness < 40 ? 'r' : 'g'} /><div className="mut" style={{ marginTop: 4 }}>{t('player.potential')}: {p.potential} · {t('player.level')} {p.level} · {t('player.devPoints')} {p.devPoints}</div>{p.fitness < 35 && <div style={{ color: 'var(--red)' }}><Icon name="warn" size={13} /> {t('training.overtrain')}</div>}</div></div></div>
+      <div className="card"><h3>{t('training.squad')}</h3><p className="sm mut">{t('training.squadInfo')}</p>
+        <div className="col">{TRAININGS.filter((tr) => !tr.team && tr.id !== 'gkReflex').map((tr) => { const n = G.squadTrainTargets(s, tr.id).length, cost = G.squadTrainCost(s, tr.id); return <button key={tr.id} className="trow2" disabled={!n || s.money < cost} onClick={() => { const r = mut((x: G.Save) => G.trainSquad(x, tr.id)); notify(r.ok ? t('training.squadDone', { n: r.n || 0, paid: (r.paid || 0).toLocaleString(), inj: r.injured || 0 }) : t(r.err || 'common.error')); }}><div className="sp"><b>{t(`training.${tr.id === 'recovery' ? 'recoveryName' : tr.id}`)}</b><small>{n} × {tr.cost.toLocaleString()}</small></div><b className="gold">{cost.toLocaleString()}</b></button>; })}</div></div>
       <div className="card"><h3>{t('training.boost')}</h3>{Object.entries(s.boosts).filter(([, v]) => v > 0).map(([k, v]) => <Tag key={k} c="g">{t(`boost.${k}`)} · {v}</Tag>)}<p className="sm mut">{t('boost.noStack')}</p></div>
       <div className="grid2">{TRAININGS.filter((tr) => (p.position === 'GK' ? true : tr.id !== 'gkReflex')).map((tr) => <div className="card" key={tr.id} style={{ margin: 0 }}><div className="bold sm">{t(`training.${tr.id === 'recovery' ? 'recoveryName' : tr.id}`)}</div><div className="sm mut">{t('training.cost')}: {tr.cost} · −{tr.fitnessCost}%</div>{tr.team ? <Tag>{t('training.team')}</Tag> : tr.temp ? <Tag c="y">{t('training.temp')}</Tag> : <Tag>{t('training.permanent')}</Tag>}<button className="btn sm full" style={{ marginTop: 6 }} disabled={s.money < tr.cost} onClick={() => run(tr.id)}>{t('training.start')}</button></div>)}</div>
     </Page>

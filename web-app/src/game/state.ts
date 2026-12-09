@@ -15,7 +15,7 @@ export interface ClubInfo {
   id: string; name: string; short: string; country: string; leagueId: string; gender: Gender; colors: [string, string];
   emblem: { shape: number; icon: number; pattern: number }; logo?: string; stadiumName: string; slogan: string; awayColors: [string, string];
 }
-export interface HistoryItem { season: number; round: number; opp: string; home: boolean; gf: number; ga: number; xp: number; money: number; motm: string }
+export interface HistoryItem { seasonStarted?: boolean; nextMatchAt?: number; season: number; round: number; opp: string; home: boolean; gf: number; ga: number; xp: number; money: number; motm: string }
 export interface Offer { id: string; playerId: string; club: string; price: number }
 export interface Kit { c1: string; c2: string; pattern: number }
 export interface Settings {
@@ -27,7 +27,7 @@ export interface Save {
   club: ClubInfo; players: Player[]; market: Player[]; marketSeed: number;
   formationId: string; tactics: Tactics; lineupIds: string[]; benchIds: string[]; roles: Record<string, RoleId>;
   chemistry: number; morale: number; tactical: number;
-  season: number; round: number; fixtures: Fixture[]; table: Record<string, Row>; leagueId: string; clubsInLeague: string[];
+  seasonStarted?: boolean; nextMatchAt?: number; season: number; round: number; fixtures: Fixture[]; table: Record<string, Row>; leagueId: string; clubsInLeague: string[];
   history: HistoryItem[]; trophies: number; titles: number;
   stadiumStage: number; fans: number; ticketPrice: number; lastAttendance: number;
   purchases: Record<string, { cost: number; value: number }>;
@@ -116,7 +116,7 @@ export function newSave(o: NewGameOpts): Save {
     settings: { sound: true, vibration: true, reduceMotion: false, quality: 'high', colorblind: false, serverUrl: '', theme: 'dark' },
   };
   base.market = genMarket(base, 1);
-  startSeason(base);
+  startSeason(base); base.seasonStarted = false;
   C.ensureEco(base); C.ensureSales(base);
   return base;
 }
@@ -131,7 +131,7 @@ export function startSeason(s: Save) {
   const rng = createRng(`fx:${s.season}:${lg.id}:${s.username}`);
   s.fixtures = roundRobin(ids, rng);
   s.table = Object.fromEntries(ids.map((id) => [id, emptyRow(id)]));
-  s.round = 1;
+  s.round = 1; s.seasonStarted = true; s.nextMatchAt = Date.now() + MATCH_INTERVAL_MS;
 }
 
 export const myFixture = (s: Save): Fixture | undefined => s.fixtures.find((f) => f.round === s.round && (f.home === MY_ID || f.away === MY_ID));
@@ -235,7 +235,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     applyResult(s.table, o.home, o.away, o.hg, o.ag, { home: r.stats.home.yellow, away: r.stats.away.yellow });
     C.skxSettle(s, o.id, summarize(r));
   }
-  s.round++;
+  s.round++; s.nextMatchAt = Date.now() + MATCH_INTERVAL_MS;
   // loans tick
   for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) s.players = s.players.filter((x) => x.id !== p.id); } }
   if (s.round % 4 === 0) { s.market = genMarket(s, ++s.marketSeed); genOffers(s); }
@@ -302,6 +302,30 @@ export function trainPlayer(s: Save, playerId: string, tid: TrainingId): { ok: b
   addXp(s, 3);
   p.marketValue = marketValue(p.ovr, p.age, p.potential, p.contract.seasonsLeft, p.form);
   return { ok: true, gained: Object.keys(r.gained), injured: r.injured };
+}
+/** Toplu antrenman: seçilen antrenman uygun oyunculara uygulanır; toplam ücret önceden hesaplanır ve oyuncu başına düşülür. */
+export function squadTrainTargets(s: Save, tid: TrainingId) { const t = getTraining(tid); if (t.team) return []; return s.players.filter((p) => !p.injury && (tid !== 'gkReflex' || p.position === 'GK')); }
+export const squadTrainCost = (s: Save, tid: TrainingId) => (getTraining(tid).team ? getTraining(tid).cost : getTraining(tid).cost * squadTrainTargets(s, tid).length);
+export function trainSquad(s: Save, tid: TrainingId): { ok: boolean; err?: string; n?: number; paid?: number; gained?: number; injured?: number } {
+  const t = getTraining(tid); const targets = t.team ? [s.players[0]] : squadTrainTargets(s, tid); if (!targets.length || !targets[0]) return { ok: false, err: 'none' };
+  const total = squadTrainCost(s, tid); if (s.money < total) return { ok: false, err: 'common.insufficient' };
+  const m0 = s.money; let gained = 0, injured = 0, n = 0;
+  for (const p of targets) { const r = trainPlayer(s, p.id, tid); if (!r.ok) break; n++; gained += r.gained?.length || 0; if (r.injured) injured++; }
+  return { ok: n > 0, n, paid: m0 - s.money, gained, injured };
+}
+/** Otomatik maç: sezon başladıysa her MATCH_INTERVAL_MS'de bir sıradaki maç mevcut diziliş/taktikle otomatik oynanır.
+ *  Uygulama kapalı/arka plandayken geçen süre, uygulama açılınca (en çok 8 maç) telafi edilir. Gerçek arka plan servisi (FCM/WorkManager) cihaz testi gerektirir. */
+export const MATCH_INTERVAL_MS = 3 * 3600_000;
+export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
+  if (s.seasonStarted === false || seasonOver(s)) return 0;
+  if (!s.nextMatchAt) { s.nextMatchAt = now + MATCH_INTERVAL_MS; return 0; }
+  let n = 0;
+  while (n < max && now >= s.nextMatchAt && !seasonOver(s)) {
+    const f = myFixture(s); if (!f) break;
+    const due = s.nextMatchAt; repairLineup(s); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = due + MATCH_INTERVAL_MS; n++;
+  }
+  if (n === max && now >= s.nextMatchAt) s.nextMatchAt = now + MATCH_INTERVAL_MS;
+  return n;
 }
 export function starUp(s: Save, id: string) {
   const p = s.players.find((x) => x.id === id); if (!p) return false;

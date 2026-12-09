@@ -49,6 +49,25 @@ export class ClanService {
   async rollPublic(c: Clan) { await this.roll(c); }
   private async getClan(id: number): Promise<Clan | undefined> { return this.store.kvGet(`clan:${id}`); }
   private async putClan(c: Clan) { await this.store.kvPut(`clan:${c.id}`, c); }
+  /** Bireysel haftalık puan (galibiyet sayısı); haftalık sıralamada kullanılır. */
+  async bumpUserWeek(uid: number, pts: number) { const wk = S.weekKey(this.now()); const cur = ((await this.store.kvGet(`userweek:${uid}`)) as { key: number; pts: number } | undefined); const v = cur && cur.key === wk ? cur : { key: wk, pts: 0 }; v.pts += pts; await this.store.kvPut(`userweek:${uid}`, v); }
+  /** Haftalık sıralama kapanışı: geçen haftanın klan ve bireysel ilk 10'u belirlenir; efektler (altın/gümüş/bronz…) tam bir hafta sahipte kalır, sonra yeni sıralamaya geçer. Aynı hafta için tekrar çalışması ek etki yaratmaz. */
+  async closeRankWeek(curWeek: number): Promise<{ week: number; clans: number; users: number } | null> {
+    return this.lock(async () => {
+      const prev = curWeek - 1; const done = await this.store.kvGet('rank:closed') as number | undefined; if (done && done >= curWeek) return null;
+      const t = this.now(); const clans = (await this.listClans()).filter((c) => c.week.key === prev && c.week.wins > 0).sort((a, b) => b.week.wins - a.week.wins || a.id - b.id);
+      const uidsAll = new Set<number>(); const nameOf: Record<number, string> = {}; for (const c of await this.listClans()) for (const m of Object.values(c.members)) { uidsAll.add(m.userId); nameOf[m.userId] = m.name; }
+      const users: { userId: number; pts: number }[] = []; for (const uid of uidsAll) { const v = (await this.store.kvGet(`userweek:${uid}`)) as { key: number; pts: number } | undefined; if (v && v.key === prev && v.pts > 0) users.push({ userId: uid, pts: v.pts }); }
+      users.sort((a, b) => b.pts - a.pts || a.userId - b.userId);
+      const clanRank = new Map(clans.map((c, i) => [c.id, i + 1])); const userRank = new Map(users.map((u, i) => [u.userId, i + 1]));
+      for (const c of await this.listClans()) { const r = clanRank.get(c.id); const eff = r && r <= 10 ? { kind: S.effectForRank(r), tournament: 'weekly-clan', rank: r, from: t } : undefined; const fresh = S.supersedeEffects(c.effects, 'weekly-clan', eff); if (JSON.stringify(fresh) !== JSON.stringify(c.effects)) { c.effects = fresh; await this.putClan(c); }
+        for (const m of Object.values(c.members)) { const ue = ((await this.store.kvGet(`effects:${m.userId}`)) as S.Effect[] | undefined) || []; const nx = S.supersedeEffects(ue, 'weekly-clan', eff); if (JSON.stringify(nx) !== JSON.stringify(ue)) await this.store.kvPut(`effects:${m.userId}`, nx); } }
+      for (const uid of uidsAll) { const r = userRank.get(uid); const eff = r && r <= 10 ? { kind: S.effectForRank(r), tournament: 'weekly-user', rank: r, from: t } : undefined; const ue = ((await this.store.kvGet(`effects:${uid}`)) as S.Effect[] | undefined) || []; const nx = S.supersedeEffects(ue, 'weekly-user', eff); if (JSON.stringify(nx) !== JSON.stringify(ue)) await this.store.kvPut(`effects:${uid}`, nx); }
+      const board = { week: prev, closedAt: t, clans: clans.slice(0, 10).map((c, i) => ({ rank: i + 1, id: c.id, name: c.name, score: c.week.wins })), users: users.slice(0, 10).map((u, i) => ({ rank: i + 1, userId: u.userId, name: nameOf[u.userId] || '?', score: u.pts })) };
+      await this.store.kvPut('rank:weekly', board); await this.store.kvPut('rank:closed', curWeek); return { week: prev, clans: clans.length, users: users.length };
+    });
+  }
+  async weeklyBoard() { return ((await this.store.kvGet('rank:weekly')) as any) || { week: 0, clans: [], users: [] }; }
   async clanIdOf(uid: number): Promise<number | undefined> { return this.store.kvGet(`userclan:${uid}`); }
   async clanOf(uid: number) { const id = await this.clanIdOf(uid); return id ? this.getClan(id) : undefined; }
   async getPublic(id: number) { return this.getClan(id); }
@@ -194,7 +213,7 @@ export class ClanService {
     {
       const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); const cfg = await this.cfg();
       if (c.day.winIds.includes(matchId)) return { counted: false }; c.day.winIds.push(matchId); if (c.day.winIds.length > 300) c.day.winIds.shift();
-      await this.markClaim(uid, c); c.day.wins++; c.week.wins++; c.stats.wins++; c.stats.streak = Math.max(1, c.stats.streak + 1);
+      await this.markClaim(uid, c); await this.bumpUserWeek(uid, 1); c.day.wins++; c.week.wins++; c.stats.wins++; c.stats.streak = Math.max(1, c.stats.streak + 1);
       if (!c.day.winsPaid && c.day.wins >= cfg.tasks.wins.goal) { c.day.winsPaid = true; await this.taskReward(c, cfg.tasks.wins.reward, `wins:${c.id}:${c.day.key}`, `wins:${c.day.key}`, 'Günlük 10 galibiyet'); }
       if (!c.week.winsPaid && c.week.wins >= cfg.tasks.weeklyWins.goal) { c.week.winsPaid = true; await this.taskReward(c, cfg.tasks.weeklyWins.reward, `wwins:${c.id}:${c.week.key}`, `wwins:${c.week.key}`, 'Haftalık 50 galibiyet', 'weekly'); }
       if (events) S.applyClanEvents(c, `w:${matchId}`, ['win']); await this.putClan(c); return { counted: true };
@@ -354,7 +373,7 @@ export class ClanService {
       tour.status = 'done'; await this.store.kvPut(`tour:${tid}`, tour); await this.audit(actor, 'tournament_settle', { tid, results }); return { ok: true as const, paid };
     });
   }
-  async userEffect(uid: number, lowDevice = false) { const list = ((await this.store.kvGet(`effects:${uid}`)) as S.Effect[] | undefined) || []; return S.activeEffect(list, { inClan: !!(await this.clanIdOf(uid)), lowDevice }); }
+  async userEffect(uid: number, lowDevice = false) { const list = ((await this.store.kvGet(`effects:${uid}`)) as S.Effect[] | undefined) || []; return S.activeEffect(list, { inClan: !!(await this.clanIdOf(uid)), lowDevice, now: this.now() }); }
 
 
   // ---------------------------------------------------------------- zamanlanmış işler (jobs.ts)

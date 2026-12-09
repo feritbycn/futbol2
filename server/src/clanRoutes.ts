@@ -15,6 +15,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   const S1 = (x: z.ZodTypeAny, req: express.Request, res: express.Response) => { const p = x.safeParse(req.body); if (!p.success) { res.status(400).json({ error: 'invalid' }); return null; } return p.data; };
   const brief = (c: any) => ({ id: c.id, name: c.name, tag: c.tag, desc: c.desc, crest: c.crest, joinMode: c.joinMode, memberCount: Object.keys(c.members).length, cap: S.memberCap(c.centerLevel), prestige: c.prestige, prestigeTier: S.prestigeTier(c.prestige).name, fans: c.fans, fanTitle: S.fanTitle(c.fans).name, centerLevel: c.centerLevel });
 
+  R.get('/rankings/weekly', async (_q, res) => res.json(await svc.weeklyBoard()));
   R.get('/clans', async (_q, res) => res.json((await svc.listClans()).filter((c) => Object.keys(c.members).length).map(brief)));
   R.get('/clan/me', async (req, res) => {
     const c = await svc.clanOf(uid(req)); if (!c) return res.json({ clan: null, wallet: await svc.wallet(uid(req)) }); const me = c.members[uid(req)]; const full = S.can(me.role, 'viewFinanceDetail');

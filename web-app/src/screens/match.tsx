@@ -182,7 +182,7 @@ export function Matches() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go);
   return (
     <Page title={t('nav.matches')} nav>
-      <button className="btn full" disabled={G.seasonOver(s)} onClick={() => go('prematch')}>{<Icon name="ball" size={18} />} {t('home.playMatch')}</button>
+      <button className="btn full" disabled={G.seasonOver(s) || s.seasonStarted === false} onClick={() => go('prematch')}>{<Icon name="ball" size={18} />} {t('home.playMatch')}</button>
       <div className="card" style={{ marginTop: 12 }}><h3>{t('league.results')}</h3>{s.history.length === 0 && <span className="mut">-</span>}{s.history.map((h, i) => <div key={i} className="row plist sm"><span>{t('league.round')} {h.round}</span><span className="sp">{h.home ? s.club.short : G.clubDef(s, h.opp).short} - {h.home ? G.clubDef(s, h.opp).short : s.club.short}</span><b>{h.home ? `${h.gf}-${h.ga}` : `${h.ga}-${h.gf}`}</b><Tag c={h.gf > h.ga ? 'g' : h.gf < h.ga ? 'r' : 'y'}>{t(h.gf > h.ga ? 'result.W' : h.gf < h.ga ? 'result.L' : 'result.D')}</Tag></div>)}</div>
       <button className="btn sec full" onClick={() => go('league')}>{t('more.table')}</button>
     </Page>

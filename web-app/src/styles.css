@@ -242,3 +242,11 @@ html,body{max-width:100vw;overflow-x:hidden}.app{width:100%;min-width:0}.card{mi
 .fxp.purple{border-color:#9b5de5;background:#9b5de52a;box-shadow:0 0 8px #9b5de588}
 .fxp.blue{border-color:#3b82f6;background:#3b82f62a;box-shadow:0 0 8px #3b82f688}
 .reduce .fxp,.q-low .fxp{animation:none!important}
+
+/* açılır dil menüsü, ülke seçici, tasarım seçenekleri */
+.dd{position:relative}.dd-b,.pick-btn{display:flex;align-items:center;gap:10px;width:100%;padding:14px 16px;border-radius:14px;border:1px solid #234a9f;background:linear-gradient(180deg,#10285e,#08173c);color:var(--txt);font-size:16px;font-weight:600;text-align:start}.dd-b i,.pick-btn i{opacity:.7;font-style:normal;margin-inline-start:auto}
+.dd-l{margin-top:6px;max-height:46vh;overflow-y:auto;border:1px solid #234a9f;border-radius:14px;background:#08173c;padding:4px}.dd-l button,.cty-l button{display:flex;align-items:center;gap:10px;width:100%;padding:12px 12px;border-radius:10px;background:transparent;color:var(--txt);font-size:15px;text-align:start}
+.dd-l button.on,.cty-l button.on{background:#f3c14b22;color:var(--gold)}.cty-l{margin-top:8px;max-height:52vh;overflow-y:auto}.pk-f{font-size:22px}
+.optrow{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}.optrow::-webkit-scrollbar{display:none}
+.opt{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:62px;height:62px;border-radius:14px;border:2px solid #234a9f;background:linear-gradient(180deg,#10285e,#08173c)}.opt.on{border-color:var(--gold);box-shadow:0 0 12px #ffcb2f66}
+.fxl{max-height:200px;overflow-y:auto;margin-top:6px;display:flex;flex-direction:column;gap:6px;padding:6px 4px;background:#0006;border-radius:12px}

@@ -60,5 +60,22 @@
  "_meta": {
   "coverage": "core-ui",
   "note": "Eksik anahtarlar İngilizceye düşer / Missing keys fall back to English"
- }
+ },
+ "club.tag": "Short tag (3 letters)",
+ "club.tagInfo": "E.g. GS, FB, BJK. Left empty it is derived from the club name.",
+ "club.design": "Logo & kit design",
+ "training.squad": "Squad training",
+ "training.squadInfo": "Applies to all fit players; total cost = players × unit cost.",
+ "training.squadDone": "{n} players trained · {paid} gold paid · {inj} injuries",
+ "season.start": "Start Season",
+ "season.fixturesTitle": "Fixtures – match days",
+ "season.notStarted": "Season has not started. Review fixtures, then start.",
+ "season.day": "Matchday {n}",
+ "v2.weekly.title": "Weekly ranking",
+ "v2.weekly.info": "Refreshes weekly. Top 3 keep their effect for one week, then it passes to the new leaders.",
+ "v2.weekly.none": "No closed week yet.",
+ "v2.weekly.clans": "Clans",
+ "v2.weekly.users": "Individual",
+ "v2.weekly.first": "Week #1",
+ "v2.weekly.second": "Week #2"
 }

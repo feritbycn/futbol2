@@ -71,9 +71,9 @@ export const EFFECT_PRIORITY: EffectKind[] = ['gold', 'silver', 'bronze', 'purpl
 export const ANIMATED: Record<EffectKind, boolean> = { gold: true, silver: true, bronze: true, purple: false, blue: false, none: false };
 export interface Effect { kind: EffectKind; tournament: string; rank: number; from: number }
 /** Birden fazla aktif ödülde en prestijli; düşük donanımda animasyonsuz. Üye ayrılırsa klan görünümü gider. */
-export function activeEffect(list: Effect[], opts: { inClan: boolean; lowDevice?: boolean }): { kind: EffectKind; animated: boolean } {
+export function activeEffect(list: Effect[], opts: { inClan: boolean; lowDevice?: boolean; now?: number }): { kind: EffectKind; animated: boolean } {
   if (!opts.inClan) return { kind: 'none', animated: false };
-  const best = [...list].sort((a, b) => EFFECT_PRIORITY.indexOf(a.kind) - EFFECT_PRIORITY.indexOf(b.kind))[0];
+  const best = [...list].filter((e) => !(opts.now && e.tournament.startsWith('weekly-') && opts.now - e.from > 8 * 86_400_000)).sort((a, b) => EFFECT_PRIORITY.indexOf(a.kind) - EFFECT_PRIORITY.indexOf(b.kind))[0];
   if (!best) return { kind: 'none', animated: false }; return { kind: best.kind, animated: ANIMATED[best.kind] && !opts.lowDevice };
 }
 /** Efekt, aynı turnuva türünün sonraki sonucu gelene kadar sürer. */

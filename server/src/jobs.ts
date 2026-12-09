@@ -30,6 +30,7 @@ export function clanJobs(sch: Scheduler, svc: ClanService, store: Store, war?: W
     sch.add({ name: 'war-advance', periodKey: (n) => String(Math.floor(n / 30_000)), run: async () => { await war.advance(); } });
     sch.add({ name: 'clan-league-week', periodKey: (n) => String(S.weekKey(n)), run: async (n) => { await war.closeWeek(S.weekKey(n)); } });
   }
+  sch.add({ name: 'weekly-ranking', periodKey: (n) => String(S.weekKey(n)), run: async (n) => { await svc.closeRankWeek(S.weekKey(n)); } });
   sch.add({ name: 'clan-motivation-drift', periodKey: (n) => String(S.istDay(n)), run: async () => { await svc.driftAll(); } });
   sch.add({ name: 'tournament-lock', periodKey: (n) => String(Math.floor(n / 60_000)), run: async (n) => { await svc.autoLock(n); } });
   sch.add({ name: 'proposal-expiry', periodKey: (n) => String(Math.floor(n / 600_000)), run: async () => { await svc.expireProposals(); } });

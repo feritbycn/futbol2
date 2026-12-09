@@ -87,6 +87,15 @@ function NoClan({ wallet, onChange }: { wallet: any; onChange: () => void }) {
       {list.d?.map((c) => <div className="plist" key={c.id}><span className="sp"><b>{c.name}</b> [{c.tag}]<br /><small className="mut">{c.memberCount}/{c.cap} · {c.prestigeTier} · {c.fanTitle}</small></span><button className="btn sm" onClick={() => act('/api/clan/join', { clanId: c.id })}>{c.joinMode === 'open' ? t('v2.join') : t('v2.apply')}</button></div>)}</div>
     <p className="sm mut">{t('v2.myWallet')}: {money(wallet?.balance || 0)} · 💎 {wallet?.diamonds || 0}</p></>;
 }
+const MEDAL = ['🥇', '🥈', '🥉'];
+function WeeklyBoard({ clanId }: { clanId?: number }) {
+  const w = useApi<any>('/api/rankings/weekly', []); const d = w.d; const [k, setK] = useState<'clans' | 'users'>('clans');
+  if (!d) return null; const list: any[] = d[k] || [];
+  return <div className="card"><h3>{t('v2.weekly.title')}</h3><p className="sm mut">{d.week ? t('v2.weekly.info') : t('v2.weekly.none')}</p>
+    <div className="seg"><button className={k === 'clans' ? 'on' : ''} onClick={() => setK('clans')}>{t('v2.weekly.clans')}</button><button className={k === 'users' ? 'on' : ''} onClick={() => setK('users')}>{t('v2.weekly.users')}</button></div>
+    {list.map((r) => <div key={r.rank} className="row sm" style={{ padding: '4px 0', ...(k === 'clans' && r.id === clanId ? { color: 'var(--gold)' } : {}) }}><b style={{ width: 28 }}>{MEDAL[r.rank - 1] || r.rank}</b><span className="sp">{r.name}</span>{r.rank <= 2 && <Tag c="y">{t(r.rank === 1 ? 'v2.weekly.first' : 'v2.weekly.second')}</Tag>}<b>{r.score}</b></div>)}
+  </div>;
+}
 function Overview({ clan, wallet, effect }: { clan: any; wallet: any; effect: any }) {
   const pt = S.prestigeTier(clan.prestige), ft = S.fanTitle(clan.fans); const go = useStore((x) => x.go);
   const tr = getTestRank(); const kind: S.EffectKind = tr ? S.effectForRank(tr) : effect?.kind || 'none'; const animated = tr ? S.ANIMATED[kind] : !!effect?.animated;
@@ -96,6 +105,7 @@ function Overview({ clan, wallet, effect }: { clan: any; wallet: any; effect: an
       <div className="row sm"><span>{t('v2.prestige')}</span><span className="sp" /><b>{Math.round(clan.prestige)} · {pt.name}</b></div><Bar v={clan.prestige} kind="y" />
       <div className="row sm" style={{ marginTop: 6 }}><span>{t('v2.motivation')}</span><span className="sp" /><b>{Math.round(clan.motivation)}</b></div><Bar v={clan.motivation} kind="g" />
       <div className="row sm" style={{ marginTop: 6 }}><span>{t('v2.fanPower')}</span><span className="sp" /><b>{clan.fans.toLocaleString('tr-TR')} · {ft.name}</b></div></div></EffectFrame>
+    <WeeklyBoard clanId={clan.id} />
     <div className="card"><h3>{t('v2.vault')}</h3><div className="gold" style={{ fontSize: 22, fontWeight: 700 }}>{money(clan.balance)}</div><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => go('clanLedger')}>{t('v2.ledger')}</button><button className="btn full" style={{ marginTop: 6 }} onClick={() => go('clanTasks')}>{t('v2.tasksFinance')}</button></div>
     <div className="card"><h3>{t('v2.record')}</h3><p className="sm">{t('v2.winsTotal')}: <b>{clan.stats.wins}</b></p><p className="sm mut">{t('v2.myWallet')}: {money(wallet.balance)} · 💎 {wallet.diamonds}</p></div></>;
 }

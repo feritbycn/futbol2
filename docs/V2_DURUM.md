@@ -77,3 +77,18 @@ Simülasyonda (30 gün, %60 izleme) reklam AÇIK modunda 20 üyeli klan ~43.800 
 
 ## Harici anahtar/hesap bekleyenler
 AdMob uygulama/reklam birimi ve SSV; Firebase/FCM; Google Play Billing; imza anahtarı (GitHub Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` — yoksa geçici test anahtarıyla imzalanır); GitHub Pages'in repo ayarlarından etkinleştirilmesi.
+
+
+## Güncelleme: kurulum/oyun akışı düzeltmeleri (son oturum)
+
+| Madde | Durum |
+|---|---|
+| Dil seçimi açılır menü | Tamamlandı, 360px ekran görüntüsüyle doğrulandı |
+| Takım kur: isimler kaldırıldı, profil logosu seçimi kaldırıldı, modern aranabilir ülke seçici, şekil/simge/desen/forma önizlemeli seçim | Tamamlandı (ekran görüntüsü alındı); cihazda dokunma testi yapılmadı |
+| 3 harfli kulüp kısa adı (GS gibi) | Kulüp için tamamlandı. Klan etiketi sunucuda zaten 2–4 harf kabul ediyor, ek değişiklik yok |
+| Klansız misafirde klan logosu | Düzeltildi (Profil ekranı eski alanı okuyordu) |
+| Toplu antrenman (toplam ücret = oyuncu × birim) | Tamamlandı + test (tests/flow-v3.test.ts) |
+| Sezonu Başlat + fikstür/maç günleri | Tamamlandı: yeni kulüpte sezon başlamaz, fikstür listelenir; eski kayıtlar etkilenmez |
+| Otomatik maç | Kısmen: sezon başlayınca 3 saatte bir maç otomatik oynanır; uygulama kapalıyken geçen süre açılışta en çok 8 maç telafi edilir. Gerçek arka plan servisi (WorkManager/FCM) YAPILMADI, cihaz testi gerekir |
+| Haftalık klan + bireysel sıralama, 1 hafta süren altın/gümüş/bronz efekt, haftanın 1./2.si etiketi | Sunucuda tamamlandı + test (tests/weekly-rank.test.ts): haftalık kapanış işi, efekt yeni birinciye geçer, 8 günde süresi dolar. Bireysel puan = klanda sayılan galibiyet. Arayüz klan "Genel" sekmesinde |
+| Diğer 15 dilde yeni metinler | İngilizce yedek metin; çeviri yapılmadı |
