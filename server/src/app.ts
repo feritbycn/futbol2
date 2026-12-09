@@ -9,6 +9,8 @@ import { ClanSponsors } from './clanSponsors';
 import { ClanMuseum } from './clanMuseum';
 import { AwayService } from './away';
 import { registerAway } from './awayRoutes';
+import { SocialService } from './social';
+import { registerSocial } from './socialRoutes';
 import { registerClanFacilities } from './clanFacilitiesRoutes';
 import { registerClanStadium } from './clanStadiumRoutes';
 import { registerWar } from './warRoutes';
@@ -61,8 +63,9 @@ export function createApp(store: Store, cfg: Cfg) {
   const sha = (x: string) => createHash('sha256').update(x).digest('hex');
   const newRecovery = async (id: number) => { const code = randomBytes(10).toString('hex').toUpperCase().match(/.{5}/g)!.join('-'); await store.kvPut(`rec:${id}`, sha(code)); return code; };
   const authLimit = rateLimit({ windowMs: 15 * 60_000, limit: 100, standardHeaders: true, legacyHeaders: false }); const recLimit = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false });
+  let socialSvc: SocialService | undefined;
   const auth: express.RequestHandler = async (req, res, next) => {
-    try { const tk = (req.headers.authorization || '').replace('Bearer ', ''); const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || u.banned || (p.tv ?? 0) !== (await tvOf(p.id))) return res.status(401).json({ error: 'unauthorized' }); (req as any).user = u; next(); }
+    try { const tk = (req.headers.authorization || '').replace('Bearer ', ''); const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || u.banned || (p.tv ?? 0) !== (await tvOf(p.id))) return res.status(401).json({ error: 'unauthorized' }); (req as any).user = u; socialSvc?.touch(u.id).catch(() => undefined); next(); }
     catch { res.status(401).json({ error: 'unauthorized' }); }
   };
   app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0' }));
@@ -117,6 +120,9 @@ export function createApp(store: Store, cfg: Cfg) {
   const disc = new DiscService(store, cfg.now || Date.now, async (uid) => { const c = await clans.clanOf(uid); if (!c) return false; return (await war.listWars(c.id)).some((w: any) => w.status !== 'done' && ((w.rosterA || []).includes(uid) || (w.rosterB || []).includes(uid))); }, (f) => clans.run(f)); registerCloud(app, new CloudSave(store, cfg.now || Date.now), auth);
   registerDisc(app, disc, auth, admin, { testMode: process.env.DISC_ADS_TEST === '1' || !!cfg.discTest });
   registerAway(app, new AwayService(clans, store), auth);
+  // 38/64 arkadaşlar/mesajlar: dostluk/rövanş maçı GERÇEK motorla sunucuda koşulur (iki kulüp de kayıtlı olmalı); ödül/lig etkisi yok.
+  socialSvc = new SocialService(store, clans, cfg.now || Date.now, (uids, ev, p) => { for (const u of uids) io.to(`u:${u}`).emit(ev, p); }, async (a, b, seed) => { const cA = await store.clubOf(a), cB = await store.clubOf(b); if (!cA || !cB) return null; const r = new MatchEngine({ id: seed, seed, home: setupFor(cA), away: setupFor(cB) }).runToEnd(); return { score: [r.score[0], r.score[1]] as [number, number] }; });
+  registerSocial(app, socialSvc, auth, admin);
   const cstad = new ClanStadiums(clans, store, cfg.now || Date.now); registerClanStadium(app, cstad, auth); registerClanFacilities(app, new ClanFacilities(clans, store, cfg.now || Date.now), auth, new ClanStaff(clans, store, cfg.now || Date.now), new ClanSponsors(clans, store, cfg.now || Date.now), new ClanMuseum(clans, store));
   registerClanCal(app, new ClanCalendar(clans, war, cfg.now || Date.now), auth); // /api/clan/calendar (registerClan'dan önce: ':id' kalıplarıyla çakışmasın)
   registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '' });

@@ -1,0 +1,137 @@
+// 38/64 arkadaşlar ve mesajlar: istek/kabul/red/engel, yalnız iki alıcılı DM, klan duyurusu (yalnız GÜNCEL üyeler), davet, şikayet + moderasyon, son aktif (gizlilik), ezeli rakip/dostluk/rövanş, haftalık rapor.
+// Sunucu otoriterdir: yetkisiz alıcıya mesaj gitmez, klan üyeliği bitince klan duyurularına erişim kapanır. Hiçbir ödül/ekonomi etkisi yoktur.
+import * as S from '@fi/shared';
+import type { Store } from './store';
+import type { ClanService } from './clan';
+
+export type Err = { error: string };
+export interface Friend { id: number; since: number }
+export interface Privacy { lastSeen: 'all' | 'friends' | 'nobody'; showOnline: boolean; dm: 'friends' | 'nobody' }
+export interface SocUser { friends: Friend[]; reqIn: { from: number; at: number }[]; reqOut: { to: number; at: number }[]; rivals: number[]; privacy: Privacy; seen: number }
+export interface DmMsg { id: number; from: number; body: string; at: number }
+export interface Challenge { id: string; from: number; to: number; kind: 'friendly' | 'rematch'; at: number; status: 'open' | 'played' | 'declined' | 'cancelled'; score?: [number, number] }
+export interface H2H { a: number; b: number; aw: number; bw: number; d: number; log: { id: string; at: number; kind: string; score: [number, number]; home: number }[] }
+export const FRIEND_MAX = 50, PENDING_MAX = 20, DM_MAX = 300, DM_KEEP = 200, RIVAL_MAX = 3, TOUCH_MS = 60_000, ONLINE_MS = 120_000, MUTE_MS = 24 * 3600_000;
+const wkKey = (t: number) => S.weekKey(t);
+const pair = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`);
+export const newSoc = (): SocUser => ({ friends: [], reqIn: [], reqOut: [], rivals: [], privacy: { lastSeen: 'friends', showOnline: true, dm: 'friends' }, seen: 0 });
+
+export class SocialService {
+  private chain: Promise<unknown> = Promise.resolve(); private touched = new Map<number, number>();
+  constructor(private store: Store, private clans: ClanService, private now: () => number = Date.now, private emit: (uids: number[], ev: string, p: any) => void = () => undefined, private simulate?: (a: number, b: number, seed: string) => Promise<{ score: [number, number] } | null>) {}
+  private lock<T>(fn: () => Promise<T>): Promise<T> { const r = this.chain.then(fn, fn); this.chain = r.catch(() => undefined); return r; }
+  private soc = async (uid: number): Promise<SocUser> => { const v = (await this.store.kvGet(`soc:${uid}`)) as SocUser | undefined; return { ...newSoc(), ...(v || {}), privacy: { ...newSoc().privacy, ...(v?.privacy || {}) } }; };
+  private put = (uid: number, v: SocUser) => this.store.kvPut(`soc:${uid}`, v);
+  private blocks = async (uid: number): Promise<number[]> => ((await this.store.kvGet(`blocks:${uid}`)) as number[]) || []; // klan sohbetiyle aynı engel listesi
+  private blockedEither = async (a: number, b: number) => (await this.blocks(a)).includes(b) || (await this.blocks(b)).includes(a);
+  private isMuted = async (uid: number) => (((await this.store.kvGet(`soc:mute:${uid}`)) as number | undefined) || 0) > this.now();
+  private bump = async (uid: number, k: string, n = 1) => { const key = `soc:wk:${uid}:${wkKey(this.now())}`; await this.store.kvUpdate(key, (c: any) => { const o = c || {}; o[k] = (o[k] || 0) + n; return o; }); };
+
+  /** Gerçek oturum etkinliği: auth ara katmanı çağırır (dakikada en fazla bir yazım). */
+  async touch(uid: number) { const t = this.now(); if (t - (this.touched.get(uid) || 0) < TOUCH_MS) return; this.touched.set(uid, t); const u = await this.soc(uid); u.seen = t; await this.put(uid, u); }
+  async setPrivacy(uid: number, p: Partial<Privacy>) { return this.lock(async () => { const u = await this.soc(uid); if (p.lastSeen && ['all', 'friends', 'nobody'].includes(p.lastSeen)) u.privacy.lastSeen = p.lastSeen; if (typeof p.showOnline === 'boolean') u.privacy.showOnline = p.showOnline; if (p.dm && ['friends', 'nobody'].includes(p.dm)) u.privacy.dm = p.dm; await this.put(uid, u); return { ok: true as const, privacy: u.privacy }; }); }
+  /** Görüntüleyenin göreceği durum: online | {minutes} | hidden. Gizlilik ve arkadaşlığa göre. */
+  private presenceOf(viewer: number, target: number, tu: SocUser, friends: boolean): { state: 'online' | 'recent' | 'hidden' | 'offline'; minutes?: number } {
+    if (viewer !== target) { const p = tu.privacy.lastSeen; if (p === 'nobody' || (p === 'friends' && !friends)) return { state: 'hidden' }; }
+    if (!tu.seen) return { state: 'offline' }; const d = this.now() - tu.seen; if (d < ONLINE_MS && (viewer === target || tu.privacy.showOnline)) return { state: 'online' }; return { state: 'recent', minutes: Math.max(1, Math.round(d / 60_000)) };
+  }
+  async list(uid: number) {
+    const me = await this.soc(uid); const bl = await this.blocks(uid); const out: any[] = [];
+    for (const f of me.friends) { const u = await this.store.byId(f.id); if (!u || u.banned) continue; const tu = await this.soc(f.id); out.push({ id: f.id, name: u.username, since: f.since, rival: me.rivals.includes(f.id), presence: this.presenceOf(uid, f.id, tu, true), unread: await this.unread(uid, f.id) }); }
+    const nm = async (id: number) => (await this.store.byId(id))?.username || '?';
+    return { friends: out, requests: await Promise.all(me.reqIn.map(async (r) => ({ from: r.from, name: await nm(r.from), at: r.at }))), sent: await Promise.all(me.reqOut.map(async (r) => ({ to: r.to, name: await nm(r.to), at: r.at }))), blocked: bl, privacy: me.privacy };
+  }
+  /** Arkadaş isteği: kullanıcı adı ile. Karşı taraf zaten istek göndermişse otomatik kabul. */
+  async request(uid: number, name: string): Promise<{ ok: true; status: 'sent' | 'friends' } | Err> {
+    return this.lock(async () => {
+      const t = await this.store.byName(String(name || '').trim()); if (!t || t.banned) return { error: 'not_found' }; if (t.id === uid) return { error: 'self' }; if (await this.blockedEither(uid, t.id)) return { error: 'blocked' };
+      const me = await this.soc(uid), them = await this.soc(t.id); if (me.friends.some((f) => f.id === t.id)) return { error: 'already_friends' }; if (me.reqOut.some((r) => r.to === t.id)) return { error: 'pending' };
+      if (me.reqIn.some((r) => r.from === t.id)) { this.makeFriends(me, them, uid, t.id); await this.put(uid, me); await this.put(t.id, them); return { ok: true as const, status: 'friends' as const }; }
+      if (me.reqOut.length >= PENDING_MAX) return { error: 'too_many_requests' }; if (me.friends.length >= FRIEND_MAX || them.friends.length >= FRIEND_MAX) return { error: 'friend_limit' };
+      me.reqOut.push({ to: t.id, at: this.now() }); them.reqIn.push({ from: uid, at: this.now() }); await this.put(uid, me); await this.put(t.id, them); this.emit([t.id], 'friend:request', { from: uid }); return { ok: true as const, status: 'sent' as const };
+    });
+  }
+  private makeFriends(me: SocUser, them: SocUser, a: number, b: number) { const t = this.now(); me.reqIn = me.reqIn.filter((r) => r.from !== b); me.reqOut = me.reqOut.filter((r) => r.to !== b); them.reqIn = them.reqIn.filter((r) => r.from !== a); them.reqOut = them.reqOut.filter((r) => r.to !== a); if (!me.friends.some((f) => f.id === b)) me.friends.push({ id: b, since: t }); if (!them.friends.some((f) => f.id === a)) them.friends.push({ id: a, since: t }); }
+  async respond(uid: number, from: number, accept: boolean): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const me = await this.soc(uid), them = await this.soc(from); if (!me.reqIn.some((r) => r.from === from)) return { error: 'no_request' }; if (await this.blockedEither(uid, from)) { me.reqIn = me.reqIn.filter((r) => r.from !== from); them.reqOut = them.reqOut.filter((r) => r.to !== uid); await this.put(uid, me); await this.put(from, them); return { error: 'blocked' }; }
+      if (accept) { if (me.friends.length >= FRIEND_MAX || them.friends.length >= FRIEND_MAX) return { error: 'friend_limit' }; this.makeFriends(me, them, uid, from); } else { me.reqIn = me.reqIn.filter((r) => r.from !== from); them.reqOut = them.reqOut.filter((r) => r.to !== uid); }
+      await this.put(uid, me); await this.put(from, them); if (accept) this.emit([from], 'friend:accepted', { by: uid }); return { ok: true as const }; });
+  }
+  async cancel(uid: number, to: number): Promise<{ ok: true } | Err> { return this.lock(async () => { const me = await this.soc(uid), them = await this.soc(to); me.reqOut = me.reqOut.filter((r) => r.to !== to); them.reqIn = them.reqIn.filter((r) => r.from !== uid); await this.put(uid, me); await this.put(to, them); return { ok: true as const }; }); }
+  async unfriend(uid: number, other: number): Promise<{ ok: true } | Err> { return this.lock(async () => { const me = await this.soc(uid), them = await this.soc(other); me.friends = me.friends.filter((f) => f.id !== other); them.friends = them.friends.filter((f) => f.id !== uid); me.rivals = me.rivals.filter((x) => x !== other); them.rivals = them.rivals.filter((x) => x !== uid); await this.put(uid, me); await this.put(other, them); return { ok: true as const }; }); }
+  /** Engelle: arkadaşlık/istekler kalkar, iki yönde DM ve istek kapanır; klan sohbeti engel listesini de kullanır. */
+  async block(uid: number, target: number): Promise<{ ok: true } | Err> {
+    if (target === uid) return { error: 'self' }; await this.clans.block(uid, target); await this.unfriend(uid, target);
+    return this.lock(async () => { const me = await this.soc(uid), them = await this.soc(target); me.reqIn = me.reqIn.filter((r) => r.from !== target); me.reqOut = me.reqOut.filter((r) => r.to !== target); them.reqIn = them.reqIn.filter((r) => r.from !== uid); them.reqOut = them.reqOut.filter((r) => r.to !== uid); await this.put(uid, me); await this.put(target, them); return { ok: true as const }; });
+  }
+  async unblock(uid: number, target: number) { const l = (await this.blocks(uid)).filter((x) => x !== target); await this.store.kvPut(`blocks:${uid}`, l); return { ok: true as const }; }
+
+  // ---- DM: yalnız iki alıcı ----
+  private async canDm(a: number, b: number): Promise<Err | null> {
+    if (a === b) return { error: 'self' }; if (await this.isMuted(a)) return { error: 'muted' }; if (await this.blockedEither(a, b)) return { error: 'blocked' };
+    const me = await this.soc(a), them = await this.soc(b); if (!me.friends.some((f) => f.id === b) || !them.friends.some((f) => f.id === a)) return { error: 'not_friends' }; if (them.privacy.dm === 'nobody') return { error: 'dm_closed' }; return null;
+  }
+  async send(uid: number, to: number, body: string): Promise<{ ok: true; id: number } | Err> {
+    const b = String(body || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, DM_MAX); if (!b) return { error: 'empty' };
+    return this.lock(async () => { const e = await this.canDm(uid, to); if (e) return e; const key = `dm:${pair(uid, to)}`; let id = 0; let rate = false;
+      await this.store.kvUpdate(key, (c: { seq: number; msgs: DmMsg[] } | undefined) => { const cur = c || { seq: 0, msgs: [] }; const last = [...cur.msgs].reverse().find((m) => m.from === uid); if (last && this.now() - last.at < 800) { rate = true; return cur; } id = ++cur.seq; cur.msgs.push({ id, from: uid, body: b, at: this.now() }); if (cur.msgs.length > DM_KEEP) cur.msgs.splice(0, cur.msgs.length - DM_KEEP); return cur; });
+      if (rate) return { error: 'rate_limit' }; await this.bump(uid, 'dmSent'); await this.bump(to, 'dmRecv'); this.emit([uid, to], 'dm', { from: uid, to, id, body: b, at: this.now() }); return { ok: true as const, id }; });
+  }
+  /** Konuşma yalnız iki katılımcıya aittir (anahtar uid+other'dan türer: başkasının konuşması okunamaz). Okundu işaretlenir. Arkadaşlık bitse de eski mesajlar kalır ama yeni mesaj gitmez. */
+  async thread(uid: number, other: number, after = 0): Promise<{ msgs: DmMsg[]; canSend: boolean; reason?: string } | Err> {
+    if (!(await this.store.byId(other))) return { error: 'not_found' }; const c = ((await this.store.kvGet(`dm:${pair(uid, other)}`)) as { seq: number; msgs: DmMsg[] } | undefined) || { seq: 0, msgs: [] };
+    const bl = await this.blocks(uid); const msgs = c.msgs.filter((m) => m.id > after && !(bl.includes(m.from))); if (c.seq) await this.store.kvPut(`dmread:${uid}:${other}`, c.seq); const e = await this.canDm(uid, other); return { msgs, canSend: !e, reason: e?.error };
+  }
+  private async unread(uid: number, other: number) { const c = (await this.store.kvGet(`dm:${pair(uid, other)}`)) as { seq: number; msgs: DmMsg[] } | undefined; if (!c) return 0; const r = ((await this.store.kvGet(`dmread:${uid}:${other}`)) as number | undefined) || 0; return c.msgs.filter((m) => m.id > r && m.from === other).length; }
+  async inbox(uid: number) { const me = await this.soc(uid); const out: any[] = []; for (const f of me.friends) { const c = (await this.store.kvGet(`dm:${pair(uid, f.id)}`)) as { msgs: DmMsg[] } | undefined; if (!c?.msgs.length) continue; const last = c.msgs[c.msgs.length - 1]; out.push({ with: f.id, name: (await this.store.byId(f.id))?.username, last: { body: last.body, at: last.at, mine: last.from === uid }, unread: await this.unread(uid, f.id) }); } return out.sort((a, b) => b.last.at - a.last.at); }
+
+  // ---- Klan duyurusu / davet (yalnız GÜNCEL üyeler) ----
+  async announce(uid: number, p: { title: string; body: string; audience?: 'all' | 'officers' }): Promise<{ ok: true; id: number } | Err> {
+    return this.lock(async () => { const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'announce')) return { error: 'forbidden' }; const title = String(p.title || '').trim().slice(0, 60), body = String(p.body || '').trim().slice(0, 400); if (!title || !body) return { error: 'empty' };
+      let id = 0; await this.store.kvUpdate(`clanann:${c.id}`, (cur: any[] | undefined) => { const l = cur || []; id = (l[l.length - 1]?.id || 0) + 1; l.push({ id, title, body, by: uid, byName: c.members[uid].name, at: this.now(), audience: p.audience === 'officers' ? 'officers' : 'all' }); if (l.length > 50) l.shift(); return l; });
+      for (const m of Object.keys(c.members)) if (Number(m) !== uid) this.emit([Number(m)], 'clan:announce', { clan: c.id, id }); return { ok: true as const, id }; });
+  }
+  /** Erişim anlık üyeliğe bağlıdır: klandan çıkan/atılan kişi liste alamaz; yalnız-yetkili duyuruyu sıradan üye görmez. */
+  async announcements(uid: number): Promise<any[] | Err> { const c = await this.clans.clanOf(uid); if (!c || !c.members[uid]) return { error: 'no_clan' }; const officer = S.can(c.members[uid].role, 'invite'); const l = ((await this.store.kvGet(`clanann:${c.id}`)) as any[]) || []; return l.filter((a) => a.audience === 'all' || officer).slice(-30).reverse(); }
+  async inviteFriend(uid: number, friend: number): Promise<{ ok: true } | Err> { const me = await this.soc(uid); if (!me.friends.some((f) => f.id === friend)) return { error: 'not_friends' }; const r = await this.clans.invite(uid, friend); if ('error' in r) return r; this.emit([friend], 'clan:invite', { from: uid }); return { ok: true as const }; }
+
+  // ---- Şikayet + moderasyon ----
+  async report(uid: number, p: { target: number; kind: 'user' | 'dm' | 'announce'; reason: string }): Promise<{ ok: true; id: number } | Err> {
+    return this.lock(async () => { if (p.target === uid) return { error: 'self' }; if (!(await this.store.byId(p.target))) return { error: 'not_found' }; const reason = String(p.reason || '').trim().slice(0, 200); if (!reason) return { error: 'empty' };
+      const evidence = p.kind === 'dm' ? (((await this.store.kvGet(`dm:${pair(uid, p.target)}`)) as { msgs: DmMsg[] } | undefined)?.msgs || []).filter((m) => m.from === p.target).slice(-5) : undefined; // yalnız raporlayanın kendi konuşmasından
+      let id = 0; await this.store.kvUpdate('soc:reports', (cur: any[] | undefined) => { const l = cur || []; if (l.some((r) => r.by === uid && r.target === p.target && r.status === 'open' && r.kind === p.kind)) { id = -1; return l; } id = (l[l.length - 1]?.id || 0) + 1; l.push({ id, by: uid, target: p.target, kind: p.kind, reason, evidence, at: this.now(), status: 'open' }); return l.slice(-500); });
+      return id < 0 ? { error: 'duplicate' } : { ok: true as const, id }; });
+  }
+  async reports(status?: string) { const l = ((await this.store.kvGet('soc:reports')) as any[]) || []; return status ? l.filter((r) => r.status === status) : l; }
+  /** Moderatör kararı: dismiss | warn | mute (24 sa DM/sohbet) | ban. Rapor tek kez sonuçlanır. */
+  async resolve(id: number, action: 'dismiss' | 'warn' | 'mute' | 'ban', actor: string): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const l = (((await this.store.kvGet('soc:reports')) as any[]) || []); const r = l.find((x) => x.id === id); if (!r) return { error: 'not_found' }; if (r.status !== 'open') return { error: 'already_resolved' };
+      if (action === 'mute') await this.store.kvPut(`soc:mute:${r.target}`, this.now() + MUTE_MS); else if (action === 'ban') await this.store.ban(r.target, true); else if (action === 'warn') await this.store.kvUpdate(`soc:warn:${r.target}`, (c: number | undefined) => (c || 0) + 1);
+      r.status = 'resolved'; r.action = action; r.by_admin = actor; r.resolvedAt = this.now(); await this.store.kvPut('soc:reports', l); await this.clans.audit(actor, 'social.report', { id, action, target: r.target }); return { ok: true as const }; });
+  }
+
+  // ---- Ezeli rakip / dostluk maçı / rövanş ----
+  async setRival(uid: number, friend: number, on: boolean): Promise<{ ok: true } | Err> { return this.lock(async () => { const me = await this.soc(uid); if (!me.friends.some((f) => f.id === friend)) return { error: 'not_friends' }; me.rivals = me.rivals.filter((x) => x !== friend); if (on) { if (me.rivals.length >= RIVAL_MAX) return { error: 'rival_limit' }; me.rivals.push(friend); } await this.put(uid, me); return { ok: true as const }; }); }
+  async h2h(a: number, b: number): Promise<H2H> { return ((await this.store.kvGet(`h2h:${pair(a, b)}`)) as H2H | undefined) || { a: Math.min(a, b), b: Math.max(a, b), aw: 0, bw: 0, d: 0, log: [] }; }
+  async challenge(uid: number, to: number, kind: 'friendly' | 'rematch'): Promise<{ ok: true; id: string } | Err> {
+    return this.lock(async () => { const e = await this.canDm(uid, to); if (e) return e; if (kind === 'rematch' && !(await this.h2h(uid, to)).log.length) return { error: 'no_previous_match' }; const open = ((await this.store.kvGet(`chal:${pair(uid, to)}`)) as Challenge | undefined); if (open && open.status === 'open') return { error: 'pending' };
+      const c: Challenge = { id: `ch${this.now().toString(36)}-${uid}`, from: uid, to, kind, at: this.now(), status: 'open' }; await this.store.kvPut(`chal:${pair(uid, to)}`, c); this.emit([to], 'friend:challenge', { id: c.id, from: uid, kind }); return { ok: true as const, id: c.id }; });
+  }
+  async challengeOf(uid: number, other: number) { const c = (await this.store.kvGet(`chal:${pair(uid, other)}`)) as Challenge | undefined; return c && c.status === 'open' ? c : null; }
+  /** Kabul: karşı taraf kabul edince GERÇEK motor maçı sunucuda koşulur; sonuç baş-başa kaydına yazılır. Ödül/ekonomi/lig etkisi yok. */
+  async accept(uid: number, other: number): Promise<{ ok: true; score: [number, number]; winner: number | null } | Err> {
+    return this.lock(async () => { const c = (await this.store.kvGet(`chal:${pair(uid, other)}`)) as Challenge | undefined; if (!c || c.status !== 'open' || c.to !== uid) return { error: 'no_challenge' }; const e = await this.canDm(uid, other); if (e) return e; if (!this.simulate) return { error: 'unavailable' };
+      const sim = await this.simulate(c.from, c.to, c.id); if (!sim) return { error: 'no_club' }; c.status = 'played'; c.score = sim.score; await this.store.kvPut(`chal:${pair(uid, other)}`, c);
+      const h = await this.h2h(c.from, c.to); const homeWin = sim.score[0] > sim.score[1], awayWin = sim.score[1] > sim.score[0]; const winner = homeWin ? c.from : awayWin ? c.to : null; if (winner === h.a) h.aw++; else if (winner === h.b) h.bw++; else h.d++; h.log.unshift({ id: c.id, at: this.now(), kind: c.kind, score: sim.score, home: c.from }); h.log = h.log.slice(0, 20); await this.store.kvPut(`h2h:${pair(c.from, c.to)}`, h);
+      for (const [u, f] of [[c.from, winner === c.from ? 'w' : winner === null ? 'd' : 'l'], [c.to, winner === c.to ? 'w' : winner === null ? 'd' : 'l']] as [number, string][]) await this.bump(u, `fr_${f}`); this.emit([c.from, c.to], 'friend:result', { id: c.id, score: sim.score });
+      return { ok: true as const, score: sim.score, winner }; });
+  }
+  async decline(uid: number, other: number): Promise<{ ok: true } | Err> { return this.lock(async () => { const c = (await this.store.kvGet(`chal:${pair(uid, other)}`)) as Challenge | undefined; if (!c || c.status !== 'open') return { error: 'no_challenge' }; c.status = c.to === uid ? 'declined' : 'cancelled'; await this.store.kvPut(`chal:${pair(uid, other)}`, c); return { ok: true as const }; }); }
+
+  /** Haftalık rapor: gerçek kayıtlardan (yeni arkadaş, mesaj sayıları, dostluk maçı sonuçları, bekleyen istek/duyuru). */
+  async weekly(uid: number) {
+    const me = await this.soc(uid), wk = wkKey(this.now()); const c = ((await this.store.kvGet(`soc:wk:${uid}:${wk}`)) as Record<string, number> | undefined) || {}; const since = this.now() - 7 * 86400_000;
+    const cl = await this.clans.clanOf(uid); const ann = cl ? (((await this.store.kvGet(`clanann:${cl.id}`)) as any[]) || []).filter((a) => a.at >= since).length : 0;
+    return { week: wk, newFriends: me.friends.filter((f) => f.since >= since).length, friends: me.friends.length, dmSent: c.dmSent || 0, dmRecv: c.dmRecv || 0, friendly: { w: c.fr_w || 0, d: c.fr_d || 0, l: c.fr_l || 0 }, pendingRequests: me.reqIn.length, clanAnnouncements: ann };
+  }
+}

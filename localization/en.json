@@ -1445,6 +1445,7 @@
   "news.autoFill": "Squad shortfall: {name} signed from free agents (1 season).",
   "menu.academy": "Academy & scouts",
   "menu.locker": "Locker room",
+  "menu.friends": "Friends & messages",
   "notif.contractWarn": "Some players' contracts are about to expire.",
   "menu.contracts": "Contract center",
   "contract.low": "Offer is below the player's demand.",
