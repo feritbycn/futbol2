@@ -2,6 +2,7 @@ import * as S from '@fi/shared';
 import { Store } from './store';
 import { ClanService } from './clan';
 import { WarService } from './war';
+import { TourneyService } from './tourney';
 
 /** Kalıcı iş zamanlayıcı: işler store'da (PostgreSQL'de kv tablosu) tutulur; yeniden başlatmada kaldığı yerden devam eder.
  *  Lease/lock ile aynı işi iki süreç aynı anda çalıştırmaz; her işin 'periyot anahtarı' bir kez çalışır; hatalar kuyruğa yazılır ve yeniden denenir. */
@@ -24,7 +25,8 @@ export class Scheduler {
   }
   async errors(): Promise<any[]> { return (await this.store.kvGet('job:errors')) || []; }
 }
-export function clanJobs(sch: Scheduler, svc: ClanService, store: Store, war?: WarService) {
+export function clanJobs(sch: Scheduler, svc: ClanService, store: Store, war?: WarService, tourney?: TourneyService) {
+  if (tourney) sch.add({ name: 'tourney-advance', periodKey: (n) => String(Math.floor(n / 30_000)), run: async () => { await tourney.advance(); } });
   if (war) {
     sch.add({ name: 'war-matchmake', periodKey: (n) => String(Math.floor(n / 30_000)), run: async () => { await war.matchmake(); } });
     sch.add({ name: 'war-advance', periodKey: (n) => String(Math.floor(n / 30_000)), run: async () => { await war.advance(); } });

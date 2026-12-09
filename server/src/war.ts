@@ -125,14 +125,21 @@ export class WarService {
     }
     w.status = 'locked'; w.locked = true; await this.store.kvPut(`war:${w.id}`, w);
   }
-  private async playWar(w: War) {
-    const ca = (await this.clans.getPublic(w.a))!, cb = (await this.clans.getPublic(w.b))!; const order = async (c: Clan, r: number[]) => (await Promise.all(r.map(async (u) => ({ u, r: await this.rating(u) })))).sort((x, y) => y.r - x.r || x.u - y.u).map((x) => x.u);
-    const ra = await order(ca, w.rosterA), rb = await order(cb, w.rosterB); w.matches = [];
-    for (let i = 0; i < w.size; i++) {
-      const seed = `${w.id}:${i}`; const res = simulateMatch({ id: seed, seed, home: await this.squadFor(ra[i], ca.members[ra[i]]?.name || `U${ra[i]}`), away: await this.squadFor(rb[i], cb.members[rb[i]]?.name || `U${rb[i]}`) });
-      const [ga, gb] = res.score; w.matches.push({ a: ra[i], b: rb[i], ga, gb, pa: S.matchPoints(ga, gb), pb: S.matchPoints(gb, ga), seed });
+  /** İki klanın temsilci maçları: kadrolar rating sırasıyla eşleşir, gerçek maç motoru; durum yazmaz (savaş ve turnuva ortak kullanır). */
+  async playFixture(ca: Clan, cb: Clan, rosterA: number[], rosterB: number[], seedPrefix: string) {
+    const order = async (r: number[]) => (await Promise.all(r.map(async (u) => ({ u, r: await this.rating(u) })))).sort((x, y) => y.r - x.r || x.u - y.u).map((x) => x.u);
+    const ra = await order(rosterA), rb = await order(rosterB); const n = Math.min(ra.length, rb.length); const matches: WarMatch[] = [];
+    for (let i = 0; i < n; i++) {
+      const seed = `${seedPrefix}:${i}`; const res = simulateMatch({ id: seed, seed, home: await this.squadFor(ra[i], ca.members[ra[i]]?.name || `U${ra[i]}`), away: await this.squadFor(rb[i], cb.members[rb[i]]?.name || `U${rb[i]}`) });
+      const [ga, gb] = res.score; matches.push({ a: ra[i], b: rb[i], ga, gb, pa: S.matchPoints(ga, gb), pb: S.matchPoints(gb, ga), seed });
     }
-    const r = S.clanMatchResult(w.matches.map((m) => m.pa), w.matches.map((m) => m.pb)); w.result = { a: r.a, b: r.b, winner: r.winner, tablePointsA: r.tablePointsA, tablePointsB: r.tablePointsB }; w.status = 'done';
+    const result = S.clanMatchResult(matches.map((m) => m.pa), matches.map((m) => m.pb)); return { matches, result };
+  }
+  /** Ayrılan temsilcinin yerine en iyi yedek; sayı korunur. */
+  async effectiveRoster(c: Clan, roster: number[]): Promise<number[]> { const keep = roster.filter((u) => c.members[u]); if (keep.length < roster.length) keep.push(...(await this.bestMembers(c, roster.length - keep.length, keep))); return keep; }
+  private async playWar(w: War) {
+    const ca = (await this.clans.getPublic(w.a))!, cb = (await this.clans.getPublic(w.b))!;
+    const fx = await this.playFixture(ca, cb, w.rosterA, w.rosterB, w.id); w.matches = fx.matches; const r = fx.result; w.result = { a: r.a, b: r.b, winner: r.winner, tablePointsA: r.tablePointsA, tablePointsB: r.tablePointsB }; w.status = 'done';
     await this.store.kvPut(`war:${w.id}`, w);
     // 1) temsilci galibiyetleri ve XP (görev sayaçları gerçek resmi sonuçlardan)
     for (const [i, m] of w.matches.entries()) for (const [uid, won, drew] of [[m.a, m.ga > m.gb, m.ga === m.gb], [m.b, m.gb > m.ga, m.ga === m.gb]] as [number, boolean, boolean][]) {

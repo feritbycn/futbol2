@@ -331,6 +331,7 @@ export class ClanService {
       const tour = { id, kind: t.kind, name: t.name || S.TOURNAMENT_NAMES[t.kind], teamSize: t.teamSize, season: t.season, fee: S.tournamentFee(t.kind, cfg.fees), opensAt: t.opensAt, locksAt: t.locksAt, status: 'open' as 'open' | 'locked' | 'done', regs: {} as Record<string, any>, rulesPublished: S.KNOCKOUT_RULES }; // ücret ilan anında dondurulur (geriye dönük değişmez)
       await this.store.kvPut(`tour:${id}`, tour); await this.audit(actor, 'tournament_create', tour); return tour; });
   }
+  async putTour(t: any) { await this.store.kvPut(`tour:${t.id}`, t); }
   async tournament(id: string): Promise<any> { return this.store.kvGet(`tour:${id}`); }
   async listTournaments(): Promise<any[]> { return (await this.store.kvList('tour:')).map((x) => x.value); }
   async register(uid: number, tid: string, members: number[]): Promise<{ ok: true; fee: number; reward: number } | Err> {
@@ -356,8 +357,9 @@ export class ClanService {
   async lockTournament(tid: string, actor: string) { return this.lock(async () => { const tour = await this.tournament(tid); if (!tour) return { error: 'not_found' } as Err; tour.status = 'locked'; for (const r of Object.values<any>(tour.regs)) { for (const m of r.roster) { r.assigned[m] = r.assigned[m] ?? 1; r.played[m] = r.played[m] ?? 0; } } await this.store.kvPut(`tour:${tid}`, tour); await this.audit(actor, 'tournament_lock', { tid }); return { ok: true as const }; }); }
   async reportPlayed(tid: string, clanId: number, userId: number, played: number, assigned: number) { return this.lock(async () => { const tour = await this.tournament(tid); const r = tour?.regs?.[clanId]; if (!r || !r.roster.includes(userId) || tour.status === 'done') return { error: 'invalid' } as Err; r.played[userId] = played; r.assigned[userId] = assigned; await this.store.kvPut(`tour:${tid}`, tour); return { ok: true as const }; }); }
   /** Sunucu ödülü TEK KEZ dağıtır: %90 hak kazananların kişisel ONLINE hesabına eşit, %10 klan kasasına; efekt ve elmas. */
-  async settle(tid: string, results: { clanId: number; rank: number }[], actor: string): Promise<{ ok: true; paid: any[] } | Err> {
-    return this.lock(async () => {
+  async settle(tid: string, results: { clanId: number; rank: number }[], actor: string): Promise<{ ok: true; paid: any[] } | Err> { return this.lock(() => this.settleU(tid, results, actor)); }
+  async settleU(tid: string, results: { clanId: number; rank: number }[], actor: string): Promise<{ ok: true; paid: any[] } | Err> {
+    {
       const tour = await this.tournament(tid); if (!tour) return { error: 'not_found' }; if (tour.status === 'done') return { error: 'already_settled' }; if (tour.status === 'open') return { error: 'not_locked' };
       const paid: any[] = []; const t = this.now();
       for (const res of results) {
@@ -371,7 +373,7 @@ export class ClanService {
         await this.news(c.id, 'tournament_result', { tid, rank: res.rank, perPerson: st.perPerson }); paid.push({ clanId: c.id, rank: res.rank, ...st });
       }
       tour.status = 'done'; await this.store.kvPut(`tour:${tid}`, tour); await this.audit(actor, 'tournament_settle', { tid, results }); return { ok: true as const, paid };
-    });
+    }
   }
   async userEffect(uid: number, lowDevice = false) { const list = ((await this.store.kvGet(`effects:${uid}`)) as S.Effect[] | undefined) || []; return S.activeEffect(list, { inClan: !!(await this.clanIdOf(uid)), lowDevice, now: this.now() }); }
 
