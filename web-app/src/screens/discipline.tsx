@@ -1,0 +1,64 @@
+import React, { useState } from 'react';
+import * as S from '@fi/shared';
+import { getLang } from '../i18n';
+import { useStore } from '../game/store';
+import * as G from '../game/state';
+import * as D from '../game/discipline';
+import { Icon, Modal } from '../ui/common';
+import { Page } from './main';
+
+const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
+const KIND_TXT: Record<S.PenaltyKind, [string, string]> = { yellowAcc: ['Sarı kart birikimi', 'Yellow card accumulation'], secondYellow: ['İkinci sarıdan kırmızı', 'Second yellow'], redNormal: ['Doğrudan kırmızı', 'Straight red'], redSevere: ['Ağır kırmızı kart', 'Severe red card'], board: ['Disiplin kurulu cezası', 'Disciplinary board'] };
+const PROD: Record<S.ProductId, { tr: string; en: string; dtr: string; den: string; color: string }> = {
+  yellowPardon: { tr: 'Sarı Kart Affı', en: 'Yellow Card Pardon', dtr: 'Sarı kart birikiminden gelen 1 maçlık cezayı kaldırır.', den: 'Removes a 1-match ban from accumulated yellows.', color: '#f5c518' },
+  redReduce: { tr: 'Kırmızı Kart İndirimi', en: 'Red Card Reduction', dtr: 'Normal kırmızı cezasını 1 maç azaltır. Ağır cezalarda çalışmaz.', den: 'Cuts a normal red-card ban by 1 match. Not for severe bans.', color: '#e11d48' },
+  defenseFile: { tr: 'Savunma Dosyası', en: 'Defense File', dtr: 'Ücretsiz itirazına kanıt ekler (kabul şansını artırır; sonucu garanti etmez).', den: 'Adds evidence to the free appeal (improves odds, no guarantee).', color: '#6366f1' },
+  disciplinePack: { tr: 'Disiplin Paketi', en: 'Discipline Pack', dtr: '3 Sarı Kart Affı + 1 Kırmızı Kart İndirimi içerir (tasarruf).', den: 'Contains 3 Yellow Pardons + 1 Red Reduction (saves diamonds).', color: '#10b981' },
+};
+export const ProdIcon = ({ id, size = 44 }: { id: S.ProductId; size?: number }) => {
+  const c = PROD[id].color;
+  return (<svg width={size} height={size} viewBox="0 0 48 48" aria-hidden><path d="M24 3l17 6v14c0 11-7.5 18.5-17 22C14.5 41.500 7 34 7 23V9z" fill="#0f1b3d" stroke={c} strokeWidth="2.500" />
+    {id === 'yellowPardon' && <rect x="18" y="14" width="12" height="17" rx="2" fill="#f5c518" />}{id === 'redReduce' && <rect x="18" y="14" width="12" height="17" rx="2" fill="#e11d48" />}
+    {id === 'defenseFile' && <g fill="none" stroke="#c7d2fe" strokeWidth="2.500"><rect x="15" y="18" width="18" height="13" rx="2" /><path d="M20 18v-3h8v3" /></g>}
+    {id === 'disciplinePack' && <g><rect x="14" y="15" width="9" height="14" rx="1.500" fill="#f5c518" /><rect x="25" y="15" width="9" height="14" rx="1.500" fill="#e11d48" /></g>}</svg>);
+};
+const errTxt = (e?: string) => ({ ads_disabled: L('Reklam sağlayıcısı bu hesapta kapalı.', 'Ads are disabled.'), total_limit: L('Günlük toplam reklam hakkın bitti (10).', 'Daily ad limit reached (10).'), category_limit: L('Disiplin reklam hakkın bugün bitti (5).', 'Discipline ad limit reached (5).'), player_limit: L('Bugün en fazla 2 oyuncunun cezası reklamla azaltılabilir.', 'Max 2 players per day.'), not_enough_daily_ads: L('Bugünkü kalan reklam hakkın bu cezayı tamamlamaya yetmiyor.', 'Not enough daily ads left to finish this penalty.'), not_removable_by_ad: L('Bu ceza reklamla kaldırılamaz.', 'This cannot be removed with ads.'), penalty_daily_limit: L('Bu ceza için bugün zaten azaltma yapıldı.', 'Already reduced today.'), appeal_used: L('Bu ceza için itiraz hakkı kullanıldı.', 'Appeal already used.'), none_owned: L('Envanterinde bu ürün yok.', 'You do not own this item.'), severe: L('Ağır cezada kullanılamaz.', 'Not usable on severe bans.'), wrong_kind: L('Bu ürün bu ceza türüne uygun değil.', 'Wrong penalty type.'), official_clan: L('Resmi klan maçında kullanılamaz.', 'Not allowed in official clan matches.'), 'common.insufficient': L('Yetersiz elmas.', 'Not enough diamonds.'), no_penalty: L('Oyuncunun cezası yok.', 'No penalty.') } as Record<string, string>)[e || ''] || e || '';
+
+export function Discipline({ focus }: { focus?: string }) {
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
+  const [sel, setSel] = useState<string | null>(focus || null); const [ad, setAd] = useState<{ pid: string; left: number } | null>(null); const [confirm, setConfirm] = useState<{ pid: string; kind: 'prod' | 'appeal'; prod?: S.ProductId } | null>(null); const [tab, setTab] = useState<'list' | 'store' | 'inv' | 'hist'>('list');
+  const d = D.disc(s), cfg = D.cfgOf(s), u = D.todayUse(s), sus = D.suspended(s); const hrs = Math.ceil(S.resetInMs(Date.now()) / 3600_000);
+  const run = (f: (x: G.Save) => D.R, ok?: (r: D.R) => string) => { const r = mut((x: G.Save) => f(x)) as D.R; notify(r.ok ? (ok ? ok(r) : 'OK') : errTxt(r.err)); return r; };
+  const start = (pid: string) => { const a = D.activeOf(s, pid)!; const chk = S.canComplete(u, pid, a.kind, d.ads[a.id] || 0, cfg); if (!chk.ok) return notify(errTxt(chk.reason)); setAd({ pid, left: 5 }); const iv = setInterval(() => setAd((v) => { if (!v) { clearInterval(iv); return v; } if (v.left <= 1) { clearInterval(iv); const r = mut((x: G.Save) => D.adWatched(x, pid)) as D.R; notify(r.ok ? (r.info.reduced ? L('Ceza 1 maç azaldı', 'Penalty reduced by 1 match') : `${r.info.watched}/${r.info.need}`) : errTxt(r.err)); return null; } return { ...v, left: v.left - 1 }; }), 1000); };
+  const pl = (id: string) => s.players.find((p) => p.id === id)!;
+  const card = (pid: string) => { const p = pl(pid), a = D.activeOf(s, pid)!, need = S.adsNeeded(a.kind, cfg), w = d.ads[a.id] || 0, un = d.appealsUsed.includes(a.id); const canAd = S.canComplete(u, pid, a.kind, w, cfg);
+    return (<div key={pid} className="card" style={{ borderColor: S.KIND_COLOR[a.kind] === 'red' ? 'var(--red)' : '#f5c518' }}>
+      <div className="row" style={{ gap: 8 }}><span style={{ width: 14, height: 20, borderRadius: 3, background: S.KIND_COLOR[a.kind] === 'red' ? '#e11d48' : '#f5c518', display: 'inline-block' }} /><div className="sp"><b>{p.name}</b><div className="sm mut">{p.position} · {L(KIND_TXT[a.kind][0], KIND_TXT[a.kind][1])}</div></div><b>{p.suspension} {L('maç', 'match')}</b></div>
+      <div className="sm mut" style={{ marginTop: 4 }}>{a.opponent ? `${L('Rakip', 'Opponent')}: ${a.opponent} · ${L('Hafta', 'Week')} ${a.round}${a.minute ? ` · ${a.minute}'` : ''}` : L('Eski kayıt', 'Legacy record')} · {L('Toplam', 'Total')}: {a.total}</div>
+      <div className="sm mut">{L('Ceza yalnızca resmi maçlar oynandıkça azalır; arkadaşlık maçı ve gün geçmesi saymaz.', 'Reduces only with official matches; friendlies and days do not count.')}</div>
+      {need > 0 ? <div className="sm" style={{ marginTop: 4 }}>{L('Reklam ilerlemesi', 'Ad progress')}: {w}/{need}</div> : <div className="sm" style={{ marginTop: 4, color: 'var(--gold)' }}>{L('Bu ceza reklamla kaldırılamaz.', 'Not removable by ads.')}</div>}
+      <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+        {need > 0 && <button className="btn sm" disabled={!canAd.ok && w === 0} onClick={() => start(pid)}><Icon name="ads" size={14} /> {L('Reklam izle', 'Watch ad')} ({canAd.remainingAds})</button>}
+        {!un && <button className="btn sm sec" onClick={() => setConfirm({ pid, kind: 'appeal' })}>{L('Ücretsiz itiraz', 'Free appeal')}</button>}
+        {(['yellowPardon', 'redReduce'] as S.ProductId[]).filter((k) => (d.inv[k] || 0) > 0).map((k) => <button key={k} className="btn sm sec" onClick={() => setConfirm({ pid, kind: 'prod', prod: k })}>{L(PROD[k].tr, PROD[k].en)} ×{d.inv[k]}</button>)}
+      </div>{!canAd.ok && need > 0 && w === 0 && <div className="sm mut" style={{ marginTop: 4 }}>{errTxt(canAd.reason)}</div>}</div>); };
+  const cp = confirm ? pl(confirm.pid) : null;
+  return (
+    <Page title={L('Disiplin Merkezi', 'Discipline Center')} back>
+      <div className="card"><div className="row" style={{ justifyContent: 'space-between' }}><b>{L('Bugünkü reklam hakkı', 'Daily ad quota')}</b><span className="sm mut">{L('Yenilenme', 'Resets in')}: {hrs} {L('sa (00:00 İstanbul)', 'h (00:00 Istanbul)')}</span></div>
+        <div className="sm" style={{ marginTop: 4 }}>{L('Disiplin', 'Discipline')} {u.cat}/{cfg.catAdsPerDay} · {L('Toplam', 'Total')} {u.total}/{cfg.totalAdsPerDay} · {L('Oyuncu', 'Players')} {u.players.length}/{cfg.playersPerDay}</div>
+        <div className="sm mut">{L('Sarı 1, ikinci sarı 2, normal kırmızı 3 reklam. Reklam sağlayıcısı test modunda.', 'Yellow 1, second yellow 2, red 3 ads. Ad provider is in TEST mode.')}</div></div>
+      <div className="seg">{(['list', 'store', 'inv', 'hist'] as const).map((k) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{({ list: L('Cezalılar', 'Suspended'), store: L('Mağaza', 'Store'), inv: L('Envanter', 'Items'), hist: L('Geçmiş', 'History') } as any)[k]}</button>)}</div>
+      {tab === 'list' && (sus.length === 0 ? <div className="card center"><p>{L('Cezalı oyuncun yok.', 'No suspended players.')}</p></div> : sus.map((p) => card(p.id)))}
+      {tab === 'store' && <div className="card">{(Object.keys(PROD) as S.ProductId[]).filter((k) => cfg.enabled[k]).map((k) => <div key={k} className="plist"><ProdIcon id={k} /><div className="sp"><div className="bold">{L(PROD[k].tr, PROD[k].en)}</div><div className="sm mut">{L(PROD[k].dtr, PROD[k].den)}</div></div><button className="btn sm" disabled={s.diamonds < cfg.prices[k]} onClick={() => run((x) => D.buyProduct(x, k), () => L('Satın alındı', 'Purchased'))}><Icon name="gem" size={14} /> {cfg.prices[k]}</button></div>)}<p className="sm mut">{L('Elmas ile alınır; sunucu doğrulamalı gerçek para ödemesi bu sürümde yok.', 'Bought with diamonds; no server-verified real-money payment in this build.')}</p></div>}
+      {tab === 'inv' && <div className="card">{(Object.keys(PROD) as S.ProductId[]).map((k) => <div key={k} className="plist"><ProdIcon id={k} size={36} /><div className="sp bold">{L(PROD[k].tr, PROD[k].en)}</div><b>×{d.inv[k] || 0}</b>{k === 'disciplinePack' && (d.inv[k] || 0) > 0 && <button className="btn sm" onClick={() => run((x) => D.openPack(x), () => L('Paket açıldı: 3 Sarı Af + 1 Kırmızı İndirim', 'Pack opened'))}>{L('Aç', 'Open')}</button>}</div>)}</div>}
+      {tab === 'hist' && <div className="card">{d.hist.length === 0 && <p className="sm mut">{L('Kayıt yok.', 'No records.')}</p>}{d.hist.map((h, i) => <div key={i} className="sm" style={{ padding: '4px 0', borderBottom: '1px solid #ffffff14' }}>{new Date(h.t).toLocaleString()} · {h.ty} · {h.name || ''} · {h.msg}{h.p?.after !== undefined ? ` (${h.p.before}→${h.p.after})` : ''}</div>)}</div>}
+      {ad && <Modal onClose={() => undefined}><h3 style={{ marginTop: 0 }}>{L('TEST reklamı', 'TEST ad')}</h3><p className="sm mut">{L('Gerçek reklam SDK’sı bağlı değil; süre dolana kadar kapatma. Yarım kalırsa ödül verilmez.', 'No real ad SDK; do not close early. No reward if incomplete.')}</p><div className="big center">{ad.left}</div></Modal>}
+      {confirm && cp && <Modal onClose={() => setConfirm(null)}><h3 style={{ marginTop: 0 }}>{confirm.kind === 'appeal' ? L('Ücretsiz itiraz', 'Free appeal') : L(PROD[confirm.prod!].tr, PROD[confirm.prod!].en)}</h3>
+        <p className="sm">{cp.name} · {cp.suspension} {L('maç ceza', 'match ban')}. {confirm.kind === 'prod' ? L('Ürün envanterinden 1 adet kullanılacak ve ceza 1 maç azalacak. Onaylıyor musun?', '1 item will be used and the ban cut by 1 match. Confirm?') : L('Ceza başına tek hak. Sonuç tamamen kabul, kısmen kabul veya red olabilir. Savunma Dosyası varsa kullanılabilir.', 'One appeal per penalty. Outcome: accepted, partial or rejected.')}</p>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><button className="btn sec" onClick={() => setConfirm(null)}>{L('Vazgeç', 'Cancel')}</button>
+          <button className="btn" onClick={() => { const c = confirm; setConfirm(null); if (c.kind === 'prod') run((x) => D.useProduct(x, c.prod!, c.pid), (r) => `${L('Kalan ceza', 'Remaining')}: ${r.info.left}`); else { const r = mut((x: G.Save) => D.appealPenalty(x, c.pid, false)) as D.R; notify(r.ok ? ({ accepted: L('İtiraz kabul edildi', 'Appeal accepted'), partial: L('Kısmen kabul: 1 maç düştü', 'Partly accepted: -1 match'), rejected: L('İtiraz reddedildi', 'Appeal rejected') } as any)[r.info.result] : errTxt(r.err)); } }}>{L('Onayla', 'Confirm')}</button>
+          {confirm.kind === 'appeal' && (d.inv.defenseFile || 0) > 0 && <button className="btn sm sec" onClick={() => { const c = confirm; setConfirm(null); const r = mut((x: G.Save) => D.appealPenalty(x, c.pid, true)) as D.R; notify(r.ok ? ({ accepted: L('İtiraz kabul edildi', 'Appeal accepted'), partial: L('Kısmen kabul: 1 maç düştü', 'Partly accepted: -1 match'), rejected: L('İtiraz reddedildi', 'Appeal rejected') } as any)[r.info.result] : errTxt(r.err)); }}>{L('Savunma Dosyasıyla', 'With Defense File')}</button>}</div></Modal>}
+    </Page>
+  );
+}

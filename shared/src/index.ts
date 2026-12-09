@@ -21,3 +21,4 @@ export * from './v2/stadiums';
 export * from './v2/clanRules';
 export * from './v2/tournaments';
 export * from './v2/cups';
+export * from './v2/discipline';

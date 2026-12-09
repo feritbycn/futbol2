@@ -29,4 +29,23 @@ describe('oyun döngüsü', () => {
     const s2 = mk(); const f2 = G.myFixture(s2)!; const r2: any = simulateMatch(G.matchConfig(s2, f2)); const ps2 = r2.players.find((x: any) => x.side === (f2.home === G.MY_ID ? 'home' : 'away') && x.started); const p2 = s2.players.find((x) => x.id === ps2.id)!;
     r2.suspensions = r2.suspensions.filter((x: any) => x.playerId !== ps2.id); ps2.yellow = 1; p2.suspension = 0; p2.yAcc = 0; G.finishMyMatch(s2, f2, r2); expect(p2.suspension).toBe(0); expect(p2.yAcc).toBe(1);
   });
+  it('disiplin: ceza kaydı oluşur, reklam/ürün/itiraz cezaya doğru uygulanır, günlük sınırlar çalışır', async () => {
+    const D = await import('../web-app/src/game/discipline');
+    const s = mk(); const f = G.myFixture(s)!; const r: any = simulateMatch(G.matchConfig(s, f)); const side = f.home === G.MY_ID ? 'home' : 'away';
+    const ps = r.players.find((x: any) => x.side === side && x.started); const p = s.players.find((x) => x.id === ps.id)!; r.suspensions = r.suspensions.filter((x: any) => x.playerId !== ps.id); ps.yellow = 1; p.suspension = 0; p.yAcc = 2;
+    G.finishMyMatch(s, f, r); expect(p.suspension).toBe(1); const rec = D.activeOf(s, p.id)!; expect(rec.kind).toBe('yellowAcc'); expect(rec.total).toBe(1); expect(D.disc(s).hist[0].ty).toBe('penalty');
+    // reklam: sarı için 1 reklam → ceza 0; ilerleme kaydı ve sayaçlar
+    const a = D.adWatched(s, p.id); expect(a.ok).toBe(true); expect(p.suspension).toBe(0); expect(D.todayUse(s).total).toBe(1);
+    // kırmızı (3 reklam): ilerleme tutulur, 3. reklamda 1 maç düşer
+    const q = s.players.find((x) => x.id !== p.id)!; q.suspension = 2; D.recordPenalty(s, q.id, { kind: 'redNormal', total: 2, matchId: 'm', opponent: 'X', comp: 'league', round: 1, minute: 40, reason: 'red' });
+    expect(D.adWatched(s, q.id).info.reduced).toBe(false); expect(D.disc(s).ads[D.activeOf(s, q.id)!.id]).toBe(1); D.adWatched(s, q.id); expect(D.adWatched(s, q.id).info.reduced).toBe(true); expect(q.suspension).toBe(1);
+    // üçüncü oyuncu bugün reddedilir (günde 2 oyuncu)
+    const w = s.players.find((x) => x.id !== p.id && x.id !== q.id)!; w.suspension = 1; D.recordPenalty(s, w.id, { kind: 'yellowAcc', total: 1, matchId: 'm2', opponent: 'X', comp: 'league', round: 2, minute: 3, reason: 'y' }); expect(D.adWatched(s, w.id)).toMatchObject({ ok: false, err: 'player_limit' });
+    // ürün: envanter yoksa reddedilir; alınca kullanılır; elmas düşer
+    expect(D.useProduct(s, 'redReduce', q.id)).toMatchObject({ ok: false, err: 'none_owned' }); s.diamonds = 100; expect(D.buyProduct(s, 'redReduce').ok).toBe(true); expect(s.diamonds).toBe(80); expect(D.useProduct(s, 'redReduce', q.id).ok).toBe(true); expect(q.suspension).toBe(0);
+    // paket: 3 af + 1 indirim; ağır ceza ürünle azalmaz; itiraz tek hak
+    D.buyProduct(s, 'disciplinePack'); expect(D.openPack(s).ok).toBe(true); expect(D.disc(s).inv.yellowPardon).toBe(3);
+    const z = s.players.find((x) => ![p.id, q.id, w.id].includes(x.id))!; z.suspension = 4; D.recordPenalty(s, z.id, { kind: 'redSevere', total: 4, matchId: 'm3', opponent: 'X', comp: 'league', round: 3, minute: 9, reason: 'red' }); expect(D.useProduct(s, 'redReduce', z.id)).toMatchObject({ ok: false, err: 'severe' });
+    const ap = D.appealPenalty(s, z.id, false); expect(ap.ok).toBe(true); expect(z.suspension).toBeGreaterThanOrEqual(3); expect(D.appealPenalty(s, z.id, false)).toMatchObject({ ok: false, err: 'appeal_used' });
+  });
 });
