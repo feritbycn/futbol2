@@ -7,6 +7,7 @@ import type { Save } from './state';
 import { MY_ID, world, leagueOf, matchConfig, botSetup, clubDef, standings, YELLOW_LIMIT } from './state';
 import { recordPenalty, onSuspensionsTick } from './discipline';
 import * as C from './club';
+import * as Career from './careerHist';
 import { calRead } from './calendar';
 
 export interface CupRecord { id: string; cup: S.CupKind | 'league'; season: number; place: 'champion' | 'final' | 'semi' | 'quarter' | 'knockout' | 'group'; opp?: string; score?: string; day: number; rank?: number; squad?: { id: string; name: string; pos: string }[]; scorers?: { name: string; goals: number; assists: number }[]; league?: { rank: number; pts: number } }
@@ -48,10 +49,10 @@ function simBots(s: Save, ed: S.CupEdition, f: S.CupFix) { const r = simulateMat
 function runOthers(s: Save, ed: S.CupEdition, uptoDay: number) {
   for (let guard = 0; guard < 400; guard++) { const f = ed.fixtures.filter((x) => !x.played && x.day <= uptoDay && x.home !== MY_ID && x.away !== MY_ID).sort((a, b) => a.day - b.day)[0]; if (!f) return; if (ed.fixtures.some((x) => !x.played && x.day < f.day && (x.home === MY_ID || x.away === MY_ID))) return; simBots(s, ed, f); }
 }
-function applyMine(s: Save, f: S.CupFix, res: MatchResult) {
+function applyMine(s: Save, f: S.CupFix, res: MatchResult, cup: S.CupKind = 'national') {
   const side = f.home === MY_ID ? 'home' : 'away'; const byId = new Map(s.players.map((p) => [p.id, p])); const gf = res.score[side === 'home' ? 0 : 1], ga = res.score[side === 'home' ? 1 : 0]; const won = gf > ga;
-  for (const ps of res.players.filter((x) => x.side === side)) { const p = byId.get(ps.id); if (!p) continue; const st = p.stats; st.apps++; if (ps.started) st.starts++; st.goals += ps.goals; st.assists += ps.assists; st.shots += ps.shots; st.shotsOnTarget += ps.onTarget; st.passes += ps.passes; st.passesOk += ps.passesOk; st.tackles += ps.tackles; st.saves += ps.saves; st.yellow += ps.yellow; st.red += ps.red; st.ratingSum += ps.rating; p.fitness = S.clamp(ps.fitnessEnd, 0, 100); p.form = S.clamp(p.form + (ps.rating - 6.5) * 4, 10, 95); p.morale = S.clamp(p.morale + (won ? 4 : gf === ga ? 0 : -4), 10, 100); }
-  for (const inj of res.injuries.filter((x) => x.side === side)) { const p = byId.get(inj.playerId); if (p) p.injury = { type: inj.type as any, matchesLeft: inj.matches }; }
+  for (const ps of res.players.filter((x) => x.side === side)) { const p = byId.get(ps.id); if (!p) continue; Career.recordMatch(s, cup, p, ps, ga === 0 && (ps.pos === 'GK' || ps.pos === 'CB') && ps.minutes >= 60); const st = p.stats; st.apps++; if (ps.started) st.starts++; st.goals += ps.goals; st.assists += ps.assists; st.shots += ps.shots; st.shotsOnTarget += ps.onTarget; st.passes += ps.passes; st.passesOk += ps.passesOk; st.tackles += ps.tackles; st.saves += ps.saves; st.yellow += ps.yellow; st.red += ps.red; st.ratingSum += ps.rating; p.fitness = S.clamp(ps.fitnessEnd, 0, 100); p.form = S.clamp(p.form + (ps.rating - 6.5) * 4, 10, 95); p.morale = S.clamp(p.morale + (won ? 4 : gf === ga ? 0 : -4), 10, 100); }
+  for (const inj of res.injuries.filter((x) => x.side === side)) { const p = byId.get(inj.playerId); if (p) { Career.recordInjury(s, p, String(inj.type), inj.matches); p.injury = { type: inj.type as any, matchesLeft: inj.matches }; } }
   // 41/64 disiplin: kupa da RESMİ maçtır → bekleyen ceza oynanmayan her kupa maçıyla düşer; yeni kartlar sebep/organizasyon (kupa) ile kayda geçer.
   const matchId = `${s.season}-cup-${f.id}`, opp = f.home === MY_ID ? f.away : f.home, played = new Set(res.players.filter((x) => x.side === side).map((x) => x.id)); const susBefore = s.players.filter((p) => p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id)).map((p) => p.id);
   for (const p of s.players) if (p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id) && !played.has(p.id)) p.suspension--;
@@ -67,7 +68,7 @@ function prizeFor(s: Save, ed: S.CupEdition, f: S.CupFix, won: boolean) { const 
 export function playMine(s: Save, edId: string, o: { auto?: boolean; force?: boolean } = {}): { ok: boolean; reason?: string; gf?: number; ga?: number; won?: boolean; fix?: S.CupFix } {
   const cs = cupsOf(s), ed = cs.eds.find((e) => e.id === edId); if (!ed) return { ok: false, reason: 'no_cup' }; const f = myNext(ed); if (!f) return { ok: false, reason: 'no_fixture' };
   if (!o.force && f.day > calRead(s).day) return { ok: false, reason: 'not_yet' };
-  const res = simulateMatch(matchConfig(s, fixLike(f) as any, o.auto ? { mode: 'auto' } : undefined)); const r = applyMine(s, f, res);
+  const res = simulateMatch(matchConfig(s, fixLike(f) as any, o.auto ? { mode: 'auto' } : undefined)); const r = applyMine(s, f, res, ed.cup);
   S.settle(ed, f, res.score[0], res.score[1], !!o.auto); prizeFor(s, ed, f, r.won);
   if (o.auto) S.pushNews(C.ensureEco(s), { tone: r.won ? 'pos' : r.gf === r.ga ? 'neu' : 'neg', icon: 'trophy', key: 'news.cupAuto', cat: 'cups', go: 'cups', p: { cup: CUP_NAME_TR[ed.cup], opp: clubDef(s, f.home === MY_ID ? f.away : f.home).name, score: `${r.gf}–${r.ga}` }, ev: `cupauto:${f.id}` }, s.season, s.round, true); runOthers(s, ed, f.day); finalize(s, ed); return { ok: true, ...r, fix: f };
 }

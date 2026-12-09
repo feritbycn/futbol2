@@ -230,6 +230,7 @@ export function PlayerDetail({ p, onClose, ctx = 'squad', extra }: { p: Player; 
         {isMine && <button className="btn sec" onClick={() => { onClose(); go('skills', { pid: p.id }); }}><Icon name="skill" size={16} /> {t('detail.teachSkill')}</button>}
         {isMine && !loan && <button className="btn sec" onClick={() => { const r = mut((x: G.Save) => G.extendContract(x, p.id)); notify(r.ok ? t('common.success') : t(r.err || 'common.error')); }}><Icon name="clipboard" size={16} /> {t('detail.extend')} · {money(p.contract.salary * 10)}</button>}
         {isMine && !inXI && <button className="btn sec" onClick={() => { mut((x: G.Save) => G.addToXI(x, p.id)); onClose(); }}><Icon name="kadro" size={16} /> {t('detail.addXI')}</button>}
+        <button className="btn sec" onClick={() => { onClose(); go('careerHist', { pid: p.id }); }}><Icon name="trend" size={16} /> {getLang() === 'tr' ? 'Kariyer' : 'Career'}</button>
         <button className="btn sec" onClick={() => mut((x: G.Save) => G.toggleWatch(x, p.id))}><Icon name={watched ? 'heartFill' : 'heart'} size={16} /> {t(watched ? 'detail.unwatch' : 'detail.watch')}</button>
         {isMine && !loan && <button className="btn danger" onClick={() => { const r = mut((x: G.Save) => G.sell(x, p.id)); if (r.ok) { useStore.getState().celebrate({ kind: 'sell', title: 'fx.sell', sub: `+${money(r.net)}` }); onClose(); } else notify(t(r.err || 'common.error')); }}><Icon name="coin" size={16} /> {t('transfer.sell')} · {money(G.salePrice(s, p))}</button>}
       </div>

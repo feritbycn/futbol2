@@ -2106,5 +2106,6 @@
   "news.board.recovered": "Recovery target met; the board’s confidence rose.",
   "news.board.recoveryFailed": "Recovery target missed; the board stayed patient but kept its expectations.",
   "news.board.seasonGood": "The board judged the season a success: {met}/{total} goals met.",
-  "news.board.seasonBad": "The board is unhappy with the season: {met}/{total} goals met."
+  "news.board.seasonBad": "The board is unhappy with the season: {met}/{total} goals met.",
+  "menu.careerHist": "Player Careers"
 }
