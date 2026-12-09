@@ -121,12 +121,12 @@ export function applyProduct(s: Save, product: S.ProductId, playerId?: string, t
   if (def.cat === 'health') { if (!p!.injury) return { ok: false, err: 'no_injury' }; { const b0 = p!.injury.matchesLeft; const a0 = S.reduceInjury(b0, val, p!.injury.type); if (a0 === b0) return { ok: false, err: 'min_reached' }; p!.injury.matchesLeft = a0; } if (p!.injury.matchesLeft <= 0) { p!.injury = null; discNews(s, 'news.disc.healed', { name: p!.name }, 'pos'); } changed = 1; }
   else if (def.cat === 'energy') { for (const x of list) { const n = Math.min(100, x.fitness + val); if (n > x.fitness) { x.fitness = n; changed++; } } if (!changed) return { ok: false, err: 'already_full' }; if (def.target === 'team') discNews(s, 'news.disc.fitness', { n: changed }, 'pos'); }
   else { for (const x of list) { const n = Math.min(Math.max(x.morale, cfg.moraleProdCap), x.morale + val); if (n > x.morale) { x.morale = n; changed++; } } if (!changed) return { ok: false, err: 'already_full' }; } // ürünle moral tavanı: kötü yönetim ürünle tamamen çözülmez
-  d.inv[product]--; txMark(s, tx); const after = p ? (def.cat === 'health' ? p.injury?.matchesLeft ?? 0 : def.cat === 'energy' ? p.fitness : p.morale) : changed; log(s, { ty: 'product', pid: p?.id, name: p?.name || 'team', msg: product, p: { before, after, n: changed } }); return { ok: true, info: { before, after, n: changed } };
+  d.inv[product]--; txMark(s, tx); const after = p ? (def.cat === 'health' ? p.injury?.matchesLeft ?? 0 : def.cat === 'energy' ? p.fitness : p.morale) : changed; log(s, { ty: 'product', pid: p?.id, name: p?.name || 'team', msg: product, p: { before, after, n: changed } }); return { ok: true, info: { before, after, n: changed, name: p?.name || '' } };
 }
 
 /** Çevrimiçi hesapta yönetim panelindeki ayarlar (fiyat, limit, etki, açık/kapalı) sunucudan alınıp kayda işlenir. Çevrimdışıysa son bilinen ayar kullanılır. */
 export async function syncCfg(): Promise<S.DiscCfg | null> {
-  const { api, getSess } = await on(); if (!getSess()) return null; const r = await api('GET', '/api/disc/cfg'); if (!r.ok) return null; const c = S.mergeDiscCfg(r.data); const { useStore } = await import('./store'); useStore.getState().mutate((x: Save) => { disc(x).cfg = c; }); void restoreBackup(); return c;
+  const { api, getSess } = await on(); if (!getSess()) return null; void syncInventory().catch(() => false); const r = await api('GET', '/api/disc/cfg'); if (!r.ok) return null; const c = S.mergeDiscCfg(r.data); const { useStore } = await import('./store'); useStore.getState().mutate((x: Save) => { disc(x).cfg = c; }); void restoreBackup(); return c;
 }
 
 // ---- Sunucu yedeği (çevrimiçi hesap): envanter + geçmiş cihaz değişiminde geri yüklenir. İçerik doğrulanmamıştır (istemci bildirimli).
@@ -148,6 +148,19 @@ export async function shopTx(kind: 'buy' | 'use' | 'pack', product: S.ProductId,
   const tx = newTx(); let srv: any = null;
   try { const { api, getSess } = await on(); if (getSess()) { if (kind !== 'buy') await pushBackup().catch(() => false); const path = kind === 'pack' ? '/api/shop/pack' : kind === 'buy' ? '/api/shop/buy' : '/api/shop/use'; srv = await api('POST', path, kind === 'pack' ? { tx } : kind === 'buy' ? { tx, product, price } : { tx, product }); if (!srv.ok && srv.status && srv.status < 500 && srv.status !== 401) return { ok: false, err: (srv.data && srv.data.error) || 'server_rejected' }; if (!srv.ok) srv = null; } } catch { srv = null; }
   const r = doLocal(tx);
-  if (srv && kind === 'use') { try { const { api } = await on(); await api('POST', r.ok ? '/api/shop/use/confirm' : '/api/shop/use/cancel', { tx }); } catch { /* sunucu bekleyen kaydı sonra düzeltilir */ } }
+  if (!srv && r.ok && kind === 'buy' && !(r.info && r.info.replay)) { const { useStore } = await import('./store'); useStore.getState().mutate((x: Save) => { const l: any[] = (((disc(x) as any).offlineBuys) ||= []); if (!l.some((o) => o.tx === tx)) l.push({ tx, product, price }); }); } // çevrimdışı alım: bağlanınca ID'siyle sunucuya işlenir
+  if (srv && kind === 'use') { try { const { api } = await on(); await api('POST', r.ok ? '/api/shop/use/confirm' : '/api/shop/use/cancel', { tx, meta: r.ok ? { target: r.info?.name, before: r.info?.before, after: r.info?.after, effect: product } : undefined }); } catch { /* sunucu bekleyen kaydı sonra düzeltilir */ } }
   return r;
+}
+
+/** Sunucu envanteri GERÇEK kaynaktır: cihaz değişince/giriş yapınca önce çevrimdışı alımlar işlenir, sonra yerel envanter sunucununkiyle değiştirilir. */
+export async function syncInventory(): Promise<boolean> {
+  const { api, getSess } = await on(); if (!getSess()) return false; const { useStore } = await import('./store'); const sv0 = useStore.getState().save as Save | null; if (!sv0) return false;
+  const pend: any[] = [...(((disc(sv0) as any).offlineBuys) || [])]; if (pend.length) { const r = await api('POST', '/api/shop/offline', { list: pend.slice(0, 40) }); if (r.ok) useStore.getState().mutate((x: Save) => { (disc(x) as any).offlineBuys = ((disc(x) as any).offlineBuys || []).filter((o: any) => !pend.slice(0, 40).some((p) => p.tx === o.tx)); }); }
+  const m = await api('GET', '/api/shop/me'); if (!m.ok) return false; useStore.getState().mutate((x: Save) => { const d = disc(x); const left: any[] = (d as any).offlineBuys || []; const inv = { ...d.inv }; for (const k of Object.keys(inv)) (inv as any)[k] = ((m.data.inv || {})[k] || 0) + left.filter((o) => o.product === k).length; d.inv = inv as any; }); return true;
+}
+/** Kalıcı sayfalı işlem geçmişi (sunucu). Çevrimdışıysa yerel (son 80) kayıt gösterilir. */
+export async function loadHistory(before?: number): Promise<{ items: any[]; next: number | null; total: number; local: boolean }> {
+  try { const { api, getSess } = await on(); if (getSess()) { const r = await api('GET', `/api/shop/history?limit=30${before ? `&before=${before}` : ''}`); if (r.ok) return { ...r.data, local: false }; } } catch { /* yerel */ }
+  const { useStore } = await import('./store'); const h = disc(useStore.getState().save as Save).hist; return { items: h.map((x, i) => ({ n: h.length - i, t: x.t, ty: x.ty, product: x.msg, target: x.name, before: x.p?.before, after: x.p?.after, verified: false })), next: null, total: h.length, local: true };
 }

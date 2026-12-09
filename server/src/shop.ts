@@ -8,7 +8,9 @@ import type { Store } from './store';
 type Err = { error: string };
 type Inv = Record<string, number>;
 interface Tx { id: string; type: 'buy' | 'use' | 'pack'; product: string; price?: number; status: 'done' | 'pending' | 'cancelled'; t: number }
-interface Shop { inv: Inv; tx: Record<string, Tx>; spent: number; order: string[]; seeded: boolean }
+interface Shop { inv: Inv; tx: Record<string, Tx>; spent: number; order: string[]; seeded: boolean; hn: number; off: { day: number; n: number } }
+export interface HistEntry { n: number; t: number; tx?: string; ty: 'buy' | 'use' | 'pack' | 'cancel' | 'migrate' | 'offline'; product: string; price?: number; target?: string; before?: number; after?: number; effect?: string; verified: boolean }
+const HPAGE = 50; const SEED_CAP = 20;
 export interface PlayVerdict { valid: boolean; state: 'purchased' | 'pending' | 'canceled' | 'refunded' }
 export interface PlayVerifier { verify(sku: string, token: string): Promise<PlayVerdict>; acknowledge(token: string): Promise<void>; consume(token: string): Promise<void> }
 interface Purchase { token: string; uid: number; sku: string; orderId: string; diamonds: number; state: 'granted' | 'acknowledged' | 'consumed' | 'refunded'; grantId: string; t: number }
@@ -20,11 +22,28 @@ export class ShopService {
   private lock<T>(f: () => Promise<T>): Promise<T> { const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; }
   private async load(uid: number): Promise<Shop> {
     const cur = (await this.store.kvGet(`shop:${uid}`)) as Shop | undefined; if (cur) return cur;
-    const bak = (await this.store.kvGet(`discbak:${uid}`)) as any; const inv: Inv = {}; for (const k of Object.keys(S.DISC_PRODUCTS)) { const v = bak?.inv?.[k]; if (Number.isInteger(v) && v > 0) inv[k] = Math.min(v, 999); } // yedekten tohum (doğrulanmamış başlangıç stoğu)
-    return { inv, tx: {}, spent: 0, order: [], seeded: !!bak };
+    // Tek seferlik güvenli migration: sunucuda hesap envanteri yokken eski (doğrulanmamış) istemci yedeği ürün başına SEED_CAP ile alınır ve
+    // 'migrate' kaydıyla işaretlenir. Sonraki yedekler envanteri ARTIRMAZ (sahte/şişirilmiş eski ürün hesaba taşınamaz).
+    const bak = (await this.store.kvGet(`discbak:${uid}`)) as any; const inv: Inv = {}; const s: Shop = { inv, tx: {}, spent: 0, order: [], seeded: !!bak, hn: 0, off: { day: 0, n: 0 } };
+    for (const k of Object.keys(S.DISC_PRODUCTS)) { const v = bak?.inv?.[k]; if (Number.isInteger(v) && v > 0) { inv[k] = Math.min(v, SEED_CAP); await this.hist(uid, s, { ty: 'migrate', product: k, after: inv[k], effect: 'seed', verified: false }); } }
+    return s;
   }
-  /** Ödül/çevrimdışı alımla gelen stok sunucu aynasında yoksa, istemcinin en son yedeğindeki (doğrulanmamış) stok benimsenir. */
-  private async reconcile(uid: number, s: Shop, product: string) { if ((s.inv[product] || 0) > 0) return; const bak = (await this.store.kvGet(`discbak:${uid}`)) as any; const v = bak?.inv?.[product]; if (Number.isInteger(v) && v > 0) s.inv[product] = Math.min(v, 999); }
+  /** Kalıcı, sayfalı işlem geçmişi (80 kayıt sınırı yok): 50'lik sayfalar halinde saklanır. */
+  private async hist(uid: number, s: Shop, e: Omit<HistEntry, 'n' | 't'>) { const n = ++s.hn, key = `shophist:${uid}:${Math.floor((n - 1) / HPAGE)}`; const pg = ((await this.store.kvGet(key)) || []) as HistEntry[]; pg.push({ n, t: this.now(), ...e }); await this.store.kvPut(key, pg); }
+  async history(uid: number, o: { before?: number; limit?: number } = {}): Promise<{ items: HistEntry[]; next: number | null; total: number }> {
+    const s = await this.load(uid), lim = Math.max(1, Math.min(100, o.limit || 30)); let top = Math.min(o.before ? o.before - 1 : s.hn, s.hn); const items: HistEntry[] = [];
+    while (top >= 1 && items.length < lim) { const pg = ((await this.store.kvGet(`shophist:${uid}:${Math.floor((top - 1) / HPAGE)}`)) || []) as HistEntry[]; const e = pg.find((x) => x.n === top); if (e) items.push(e); top--; }
+    return { items, next: top >= 1 ? top + 1 : null, total: s.hn };
+  }
+  async adLog(uid: number) { return (((await this.store.kvGet(`disc:${uid}`)) as any)?.log || []) as any[]; }
+  /** Çevrimdışı alımlar bağlanınca kendi ID'leriyle (tek kez) sunucuya işlenir; günlük üst sınır, geçmişte doğrulanmamış etiketi. Elmas yerel olduğundan doğrulanamaz. */
+  async syncOffline(uid: number, list: { tx: string; product: string; price?: number }[]): Promise<{ ok: true; applied: number; skipped: number } | Err> {
+    return this.lock(async () => {
+      const s = await this.load(uid), day = S.istDay(this.now()); if (s.off.day !== day) s.off = { day, n: 0 }; let applied = 0, skipped = 0;
+      for (const o of list.slice(0, 40)) { if (!this.known(o.product) || s.tx[o.tx] || s.off.n >= 40) { skipped++; continue; } s.off.n++; s.inv[o.product] = (s.inv[o.product] || 0) + 1; s.tx[o.tx] = { id: o.tx, type: 'buy', product: o.product, price: o.price || 0, status: 'done', t: this.now() }; s.order.push(o.tx); await this.hist(uid, s, { ty: 'offline', tx: o.tx, product: o.product, price: o.price, verified: false }); applied++; }
+      await this.save(uid, s); return { ok: true, applied, skipped };
+    });
+  }
   private async save(uid: number, s: Shop) { while (s.order.length > 400) delete s.tx[s.order.shift()!]; await this.store.kvPut(`shop:${uid}`, s); }
   private known = (p: string): p is S.ProductId => Object.prototype.hasOwnProperty.call(S.DISC_PRODUCTS, p);
   async catalog() { const c = await this.cfg(); return { products: (Object.keys(S.DISC_PRODUCTS) as S.ProductId[]).map((id) => ({ id, price: c.prices[id], enabled: c.enabled[id], cat: S.DISC_PRODUCTS[id].cat, target: S.DISC_PRODUCTS[id].target })), skus: await this.skus() }; }
@@ -35,28 +54,28 @@ export class ShopService {
     return this.lock(async () => {
       if (!this.known(product)) return { error: 'unknown_product' }; const c = await this.cfg(), s = await this.load(uid), r = await this.replay(s, txId, 'buy', product); if (r) return 'error' in r ? r : { ok: true, price: r.tx.price!, inv: s.inv, replay: true };
       if (!c.enabled[product]) return { error: 'disabled' }; const price = c.prices[product]; if (claimedPrice !== undefined && claimedPrice !== price) return { error: 'price_mismatch' };
-      s.inv[product] = (s.inv[product] || 0) + 1; s.spent += price; s.tx[txId] = { id: txId, type: 'buy', product, price, status: 'done', t: this.now() }; s.order.push(txId); await this.save(uid, s); return { ok: true, price, inv: s.inv };
+      s.inv[product] = (s.inv[product] || 0) + 1; s.spent += price; s.tx[txId] = { id: txId, type: 'buy', product, price, status: 'done', t: this.now() }; s.order.push(txId); await this.hist(uid, s, { ty: 'buy', tx: txId, product, price, after: s.inv[product], verified: true }); await this.save(uid, s); return { ok: true, price, inv: s.inv };
     });
   }
   /** Paket açma: Disiplin Paketi 1 adet düşer, içeriği eklenir (tek tx). */
   async openPack(uid: number, txId: string): Promise<{ ok: true; inv: Inv; replay?: boolean } | Err> {
     return this.lock(async () => {
       const s = await this.load(uid), r = await this.replay(s, txId, 'pack', 'disciplinePack'); if (r) return 'error' in r ? r : { ok: true, inv: s.inv, replay: true };
-      await this.reconcile(uid, s, 'disciplinePack'); if ((s.inv.disciplinePack || 0) <= 0) return { error: 'none_owned' }; s.inv.disciplinePack--; for (const [k, n] of Object.entries(S.PACK_CONTENT)) s.inv[k] = (s.inv[k] || 0) + (n as number);
-      s.tx[txId] = { id: txId, type: 'pack', product: 'disciplinePack', status: 'done', t: this.now() }; s.order.push(txId); await this.save(uid, s); return { ok: true, inv: s.inv };
+      if ((s.inv.disciplinePack || 0) <= 0) return { error: 'none_owned' }; s.inv.disciplinePack--; for (const [k, n] of Object.entries(S.PACK_CONTENT)) s.inv[k] = (s.inv[k] || 0) + (n as number);
+      s.tx[txId] = { id: txId, type: 'pack', product: 'disciplinePack', status: 'done', t: this.now() }; s.order.push(txId); await this.hist(uid, s, { ty: 'pack', tx: txId, product: 'disciplinePack', effect: 'open', verified: true }); await this.save(uid, s); return { ok: true, inv: s.inv };
     });
   }
   /** 1. aşama: ürün rezerve edilir (stoktan düşer). */
   async use(uid: number, txId: string, product: string): Promise<{ ok: true; inv: Inv; replay?: boolean } | Err> {
     return this.lock(async () => {
       if (!this.known(product)) return { error: 'unknown_product' }; const s = await this.load(uid), r = await this.replay(s, txId, 'use', product); if (r) return 'error' in r ? r : { ok: true, inv: s.inv, replay: true };
-      await this.reconcile(uid, s, product); if ((s.inv[product] || 0) <= 0) return { error: 'none_owned' }; s.inv[product]--; s.tx[txId] = { id: txId, type: 'use', product, status: 'pending', t: this.now() }; s.order.push(txId); await this.save(uid, s); return { ok: true, inv: s.inv };
+      if ((s.inv[product] || 0) <= 0) return { error: 'none_owned' }; s.inv[product]--; s.tx[txId] = { id: txId, type: 'use', product, status: 'pending', t: this.now() }; s.order.push(txId); await this.save(uid, s); return { ok: true, inv: s.inv };
     });
   }
-  async confirm(uid: number, txId: string): Promise<{ ok: true } | Err> { return this.lock(async () => { const s = await this.load(uid), t = s.tx[txId]; if (!t || t.type !== 'use') return { error: 'unknown_tx' }; if (t.status === 'cancelled') return { error: 'cancelled' }; t.status = 'done'; await this.save(uid, s); return { ok: true }; }); }
+  async confirm(uid: number, txId: string, meta: { target?: string; before?: number; after?: number; effect?: string } = {}): Promise<{ ok: true; replay?: boolean } | Err> { return this.lock(async () => { const s = await this.load(uid), t = s.tx[txId]; if (!t || t.type !== 'use') return { error: 'unknown_tx' }; if (t.status === 'cancelled') return { error: 'cancelled' }; if (t.status === 'done') return { ok: true, replay: true }; t.status = 'done'; const num = (v: any) => (typeof v === 'number' && isFinite(v) ? Math.round(v) : undefined); await this.hist(uid, s, { ty: 'use', tx: txId, product: t.product, target: String(meta?.target || '').slice(0, 40) || undefined, before: num(meta?.before), after: num(meta?.after), effect: String(meta?.effect || '').slice(0, 40) || undefined, verified: true }); await this.save(uid, s); return { ok: true }; }); }
   /** Etki uygulanamadıysa ürün geri verilir; yalnız bekleyen (pending) kullanım iptal edilebilir, tekrar çağrı ikinci iade yapmaz. */
   async cancel(uid: number, txId: string): Promise<{ ok: true; inv: Inv } | Err> {
-    return this.lock(async () => { const s = await this.load(uid), t = s.tx[txId]; if (!t || t.type !== 'use') return { error: 'unknown_tx' }; if (t.status === 'cancelled') return { ok: true, inv: s.inv }; if (t.status === 'done') return { error: 'already_done' }; s.inv[t.product] = (s.inv[t.product] || 0) + 1; t.status = 'cancelled'; await this.save(uid, s); return { ok: true, inv: s.inv }; });
+    return this.lock(async () => { const s = await this.load(uid), t = s.tx[txId]; if (!t || t.type !== 'use') return { error: 'unknown_tx' }; if (t.status === 'cancelled') return { ok: true, inv: s.inv }; if (t.status === 'done') return { error: 'already_done' }; s.inv[t.product] = (s.inv[t.product] || 0) + 1; t.status = 'cancelled'; await this.hist(uid, s, { ty: 'cancel', tx: txId, product: t.product, verified: true }); await this.save(uid, s); return { ok: true, inv: s.inv }; });
   }
   // ---- Google Play Billing (gerçek anahtar gelene kadar kapalı)
   async skus(): Promise<Record<string, number>> { return ((await this.store.kvGet('shopskus')) || {}) as Record<string, number>; }
