@@ -12,6 +12,7 @@ import { recordPenalty, onSuspensionsTick } from './discipline';
 import * as Cal from './calendar';
 import * as Board from './board';
 import * as Career from './careerHist';
+import * as Awards from './awards';
 import * as Cups from './cups';
 import * as WN from './worldNews';
 import * as Press from './press';
@@ -262,7 +263,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
 }
 
 const S_matchDay = (r: number) => 6 + (r - 1) * 7;
-export interface SeasonSummary { rank: number; champion: boolean; promoted: boolean; relegated: boolean; prize: number; newLeagueId: string }
+export interface SeasonSummary { awards?: import('./awards').AwardSet; rank: number; champion: boolean; promoted: boolean; relegated: boolean; prize: number; newLeagueId: string }
 export function endSeason(s: Save): SeasonSummary {
   Cups.completeAll(s); // 28/64: açık kupalar tamamlanır (şampiyon/kayıt/ödül bir kez)
   const st = standings(s); const rank = st.findIndex((r) => r.id === MY_ID) + 1;
@@ -276,8 +277,8 @@ export function endSeason(s: Save): SeasonSummary {
   if (promoted) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier - 1}`;
   else if (relegated) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier + 1}`;
   if (!world().leagues.some((l) => l.id === newLeagueId)) newLeagueId = s.leagueId;
-  Board.settleSeason(s, rank); C.onSeasonEnd(s, { rank, champion, promoted, relegated }); Cups.grantRights(s); Cups.recordLeague(s, champion);
-  return { rank, champion, promoted, relegated, prize, newLeagueId };
+  Board.settleSeason(s, rank); const awards = Awards.settle(s, rank); C.onSeasonEnd(s, { rank, champion, promoted, relegated }); Cups.grantRights(s); Cups.recordLeague(s, champion);
+  return { awards, rank, champion, promoted, relegated, prize, newLeagueId };
 }
 export function startNextSeason(s: Save, sum: SeasonSummary) {
   s.leagueId = sum.newLeagueId; s.season++; s.clubsInLeague = [];

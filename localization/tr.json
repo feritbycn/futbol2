@@ -2108,5 +2108,11 @@
   "news.board.seasonGood": "Yönetim kurulu sezonu başarılı buldu: {met}/{total} hedef tamamlandı.",
   "news.board.seasonBad": "Yönetim kurulu sezondan memnun değil: {met}/{total} hedef tamamlandı.",
   "menu.careerHist": "Futbolcu Kariyeri",
-  "v2.war.prepare": "Taktik hazırla"
+  "v2.war.prepare": "Taktik hazırla",
+  "menu.awards": "Sezon Ödülleri",
+  "news.award.boot": "Altın Ayakkabı: {name}",
+  "news.award.glove": "Altın Eldiven: {name}",
+  "news.award.player": "Yılın Futbolcusu: {name}",
+  "news.award.young": "Yılın Genç Yeteneği: {name}",
+  "news.award.manager": "Yılın Menajeri ödülünü kazandınız"
 }

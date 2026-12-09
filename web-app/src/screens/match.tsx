@@ -42,6 +42,7 @@ export function PreMatch() {
 }
 
 import { autoLine } from '../game/assistant';
+import { Ceremony } from './awards';
 function commentary(ev: MatchEvent, home: string, away: string): string | null {
   { const al = autoLine(ev, getLang(), ev.side === 'home' ? home : away); if (al) return al; }
   const key = ev.type === 'goal' && ev.assistName ? 'comm.goalAssist' : `comm.${ev.type}`;
@@ -178,6 +179,7 @@ export function SeasonEnd() {
     <Page title={t('league.seasonEnd')}>
       <div className="card center"><div className="big gold">{sum.rank}.</div>{sum.champion && <h2><Icon name="trophy" size={22} /> {t('league.champion')}</h2>}{sum.promoted && <h3 style={{ color: 'var(--green)' }}>{t('league.promoted')}</h3>}{sum.relegated && <h3 style={{ color: 'var(--red)' }}>{t('league.relegated')}</h3>}
         <p>{t('transfer.price')}: <Icon name="coin" size={14} /> {sum.prize.toLocaleString()}</p></div>
+      {sum.awards && <Ceremony set={sum.awards} />}
       <button className="btn full" onClick={go}>{t('league.newSeason')}</button>
     </Page>
   );

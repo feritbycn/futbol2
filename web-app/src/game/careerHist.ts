@@ -56,6 +56,8 @@ export interface Honour { season: number; kind: string; cup: string }
 export function honours(s: Save, id: string): Honour[] {
   const arch = ((s as any).cups?.archive || []) as { cup: string; season: number; place: string; squad?: { id: string }[] }[]; const c = careerOf(s, id); const out: Honour[] = [];
   for (const a of arch) { if (a.place !== 'champion') continue; const inSquad = !!a.squad?.some((x) => x.id === id); const played = !!c?.rows.some((r) => r.season === a.season && r.club === MY_ID && r.apps > 0 && (a.cup === 'league' ? r.comp === 'league' : r.comp === a.cup)); if (inSquad || played) out.push({ season: a.season, kind: a.cup === 'league' ? 'league' : 'cup', cup: a.cup }); }
+  const aw = ((s as any).awards || {}) as Record<number, { season: number; awards: { id: string; winner: { id: string } | null }[] }>;
+  for (const set of Object.values(aw)) for (const x of set.awards) if (x.id !== 'manager' && x.winner?.id === id) out.push({ season: set.season, kind: 'award', cup: x.id }); // 53/64 sezon ödülleri
   return out.sort((x, y) => x.season - y.season);
 }
 export interface Listed { id: string; name: string; pos: string; active: boolean; apps: number }

@@ -2108,5 +2108,11 @@
   "news.board.seasonGood": "The board judged the season a success: {met}/{total} goals met.",
   "news.board.seasonBad": "The board is unhappy with the season: {met}/{total} goals met.",
   "menu.careerHist": "Player Careers",
-  "v2.war.prepare": "Prepare tactics"
+  "v2.war.prepare": "Prepare tactics",
+  "menu.awards": "Season Awards",
+  "news.award.boot": "Golden Boot: {name}",
+  "news.award.glove": "Golden Glove: {name}",
+  "news.award.player": "Player of the Year: {name}",
+  "news.award.young": "Young Talent of the Year: {name}",
+  "news.award.manager": "You won Manager of the Year"
 }
