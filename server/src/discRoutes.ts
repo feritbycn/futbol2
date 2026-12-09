@@ -11,5 +11,6 @@ export function registerDisc(app: express.Express, svc: DiscService, auth: expre
   R.post('/ad/commit', async (q, res) => { if (!opts.testMode) return res.status(403).json({ error: 'ssv_required' }); const b = z.object({ nonce: z.string().min(8).max(64), tx: z.string().max(80).optional() }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.commit(uid(q), b.data.nonce, b.data.tx)); });
   R.post('/penalty/close', async (q, res) => { const b = z.object({ pen: z.string().max(120) }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); res.json(await svc.closePenalty(uid(q), b.data.pen)); });
   app.use('/api/disc', R);
+  app.get('/admin/disc-stats', admin, async (_q, r) => r.json(await svc.stats())); app.get('/admin/disc-suspects', admin, async (_q, r) => r.json(await svc.suspects()));
   app.get('/admin/disc-cfg', admin, async (_q, r) => r.json(await svc.cfg())); app.put('/admin/disc-cfg', admin, async (q, r) => r.json(await svc.setCfg(q.body || {})));
 }

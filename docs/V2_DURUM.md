@@ -107,3 +107,13 @@ AdMob uygulama/reklam birimi ve SSV; Firebase/FCM; Google Play Billing; imza ana
 | Sarı kart birikimi: 3 sarıda 1 maç ceza | Diğer oturumun uygulaması (tests/game.test.ts testi var); benim kopya kodum çakıştığı için kaldırıldı |
 | Maç raporunda maç anlatımı | Diğer oturumun uygulaması |
 | Canlı maçtan çıkış ve devam | Diğer oturumun uygulaması (web-app/src/game/live.ts); cihazda denenmedi |
+
+## Disiplin Merkezi, reklam ödülleri ve mağaza güncellemesi (Aralık 2026)
+
+**Tamamlanan (testli):** ceza kayıtları (tür, maç, rakip, dakika, faul gerekçesi) ve resmi lig maçıyla azalma; Disiplin Merkezi (özet, oyuncu kartı, takvim/dönüş maçı, ilerleme çubuğu); cezalı oyuncunun ilk 11'e eklenememesi ve uyarı; reklamla ceza azaltma (1/2/3 reklam, ağır ceza hariç), günlük limitler; ücretsiz itiraz (etkenli, deterministik) + haber/bildirim; sağlık merkezi ve sağlık/enerji/moral ürünleri; süreli antrenman/stadyum/gözlemci + reklam ve saat ürünleriyle hızlandırma; kategorili mağaza, envanter, 18 ürün illüstrasyonu; işlem numaralı geçmiş; sunucu `DiscService` (gerçek sunucu günü, nonce, tek ödül, resmi klan reddi, istatistik, şüpheli işlemler); admin ayar/istatistik uçları ve panel bölümü.
+
+**Kısmen:** elmas bakiyesi, ürün envanteri ve satın alma yerel kayıttadır (sunucu transaction'ı yok); sunucu doğrulaması reklam hakları ve ilerleme için vardır; reklam ödülü yalnız test modunda (`DISC_ADS_TEST=1`) istemciden commit edilebilir; kupa/klan cezası ayrı takip edilmez; takım antrenmanı süreli değildir; yalnız TR/EN metin.
+
+**Harici yapılandırma gerekir:** gerçek AdMob ödüllü reklam birimi ve SSV bağlantısı (disc akışına henüz bağlanmadı), Google Play Billing, reklam sağlayıcısı politika onayı (`adsEnabled` varsayılan kapalı).
+
+**Yapılmadı:** Gözlemci Paketi ürünü, sunucuda ürün/elmas transaction'ı, cihaz değişince envanterin korunması (yerel kayıt), admin panelinde ürün bazlı görsel arayüz (ham JSON düzenleme), kupa/turnuva içi resmi ayrım denetimi (yalnız klan savaşı kadrosu doğrulanır).

@@ -116,4 +116,9 @@ describe('savaş HTTP uçları (gerçek sunucu)', () => {
     const tab = await call('GET', '/api/war/table', users[0][2].tok); expect(tab.j.rows.length).toBe(2); expect((await call('GET', `/api/war/${id}/analysis`, users[0][2].tok)).j.clan.id).toBe(cid[1]);
     server.close();
   });
+  it('resmi klan kadrosu yalnız sunucu XP\'sinden gelir; kişisel reklam/ürün/envanter durumu kadroyu etkilemez', async () => {
+    const { DiscService } = await import('../server/src/disc'); const w = await world([2]); const uid = w.clans[0].users[0]; const before = JSON.stringify(await w.war.squadFor(uid, 'X'));
+    const d = new DiscService(w.st, () => T0); await d.setCfg({ adsEnabled: true }); const s: any = await d.start(uid, { cat: 'fitness', pid: 'p1' }); await d.commit(uid, s.nonce); await w.st.kvPut(`disc:${uid}:inv`, { energyTeam: 9, moraleMeeting: 9 });
+    expect(JSON.stringify(await w.war.squadFor(uid, 'X'))).toBe(before); const x0 = await w.war.xp(uid); expect(await w.war.xp(uid)).toBe(x0);
+  });
 });

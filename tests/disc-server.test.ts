@@ -44,3 +44,17 @@ describe('sunucu reklam hakları', () => {
     await watch(d, 1, { cat: 'fitness', pid: 'a' }); expect(await watch(d, 1, { cat: 'fitness', pid: 'b' })).toMatchObject({ error: 'category_limit' });
   });
 });
+
+describe('resmi klan ayrımı ve yönetim istatistiği', () => {
+  it('sunucu, kullanıcı resmi klan savaşındaysa sportif reklamı reddeder (istemci bayrağı gerekmez); kişisel kategori etkilenmez', async () => {
+    const st = new MemoryStore(); const clock = { t: T0 }; const official = new Set<number>([7]); const d = new DiscService(st, () => clock.t, async (u) => official.has(u)); await d.setCfg({ adsEnabled: true });
+    for (const cat of ['penalty', 'health', 'fitness', 'morale', 'training'] as const) expect(await d.start(7, { cat, pid: 'a', pen: 'a:1', kind: 'yellowAcc' })).toMatchObject({ error: 'official_forbidden' });
+    expect(await d.start(7, { cat: 'stadium', pid: 'x' })).toHaveProperty('nonce'); expect(await d.start(8, { cat: 'fitness', pid: 'a' })).toHaveProperty('nonce'); official.delete(7); expect(await d.start(7, { cat: 'fitness', pid: 'a' })).toHaveProperty('nonce');
+  });
+  it('istatistik: tamamlanma oranı, kategori sayıları, azaltılan ceza; şüpheli denemeler listelenir', async () => {
+    const { d } = await mk(); await watch(d, 1, { cat: 'penalty', pid: 'a', pen: 'a:1', kind: 'yellowAcc' }); await watch(d, 1, { cat: 'fitness', pid: 'b' }); await d.start(2, { cat: 'health', pid: 'h' }); // tamamlanmayan
+    await d.commit(1, 'z'.repeat(16)); await d.commit(1, 'y'.repeat(16)); const st = await d.stats();
+    expect(st.today.starts).toBe(3); expect(st.today.commits).toBe(2); expect(st.today.completionRate).toBe(67); expect(st.today.reduced).toBe(1); expect(st.today.cats).toMatchObject({ penalty: 1, fitness: 1 }); expect(st.month.commits).toBe(2); expect(st.today.rejects).toBe(2);
+    const sus = await d.suspects(); expect(sus[0]).toMatchObject({ uid: 1, n: 2 }); expect(st.note).toContain('yerel');
+  });
+});

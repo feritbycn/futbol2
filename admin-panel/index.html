@@ -7,6 +7,7 @@
 <section><h3>Klan kasası</h3><input id="cid" placeholder="Klan ID" size="8"> <button onclick="verify()">Defter zincirini doğrula</button> <input id="eid" placeholder="Kayıt ID (K1-3)" size="12"> <input id="note" placeholder="Gerekçe" size="18"> <button onclick="reverse()">Ters kayıt oluştur</button><pre id="out1"></pre></section>
 <section><h3>Kişisel online hesap düzeltmesi (ek kayıt)</h3><input id="wu" placeholder="Kullanıcı ID" size="8"> <input id="wa" type="number" placeholder="Tutar (+/-)"> <input id="wk" placeholder="Benzersiz anahtar"> <button onclick="adj()">Uygula</button></section>
 <section><h3>Klan turnuvası aç</h3><select id="tk"><option>amateur</option><option>rising</option><option>continents</option><option>europe</option><option>champions</option><option>world</option></select> <select id="ts"><option>10</option><option>20</option></select> <input id="ss" placeholder="Sezon" size="6" value="1"> açılış (gün sonra) <input id="to" type="number" value="0" size="3"> kilit (gün sonra) <input id="tl" type="number" value="3" size="3"> <button onclick="mkTour()">Aç</button><pre id="out2"></pre></section>
+<section><h3>Reklam ve Avantaj Yönetimi</h3><p class="warn">Kategori limitleri, gereken reklam sayıları, ödül/etki değerleri, ürün fiyatları ve her ürünün açık/kapalı durumu. adsEnabled VARSAYILAN KAPALI; reklam sağlayıcısı politika uygunluğu doğrulanmadan üretimde açma. Oyun içi ödül değerleri gerçek reklam gelirinden bağımsızdır.</p><textarea id="dcfg" rows="14" style="width:100%"></textarea><br><button onclick="dload()">Yükle</button> <button onclick="dsave()">Kaydet</button> <button onclick="dstats()">İstatistik</button> <button onclick="dsus()">Şüpheli/tekrarlanan işlemler</button><pre id="dout"></pre></section>
 <section><h3>Şikâyetler / Denetim kaydı</h3><button onclick="rep()">Şikâyetler</button> <button onclick="aud()">Denetim kaydı (zincirli)</button><pre id="out3"></pre></section>
 <section><h3>Kullanıcılar</h3><table id="tb"></table></section>
 <script>
@@ -22,6 +23,10 @@ async function verify(){try{$('out1').textContent=J(await api('/admin/clan/'+$('
 async function reverse(){try{$('out1').textContent=J(await api('/admin/clan/'+$('cid').value+'/ledger/'+$('eid').value+'/reverse',{method:'POST',body:JSON.stringify({note:$('note').value})}))}catch(e){$('out1').textContent=e.message}}
 async function adj(){try{alert(J(await api('/admin/wallet/'+$('wu').value+'/adjust',{method:'POST',body:JSON.stringify({amount:Number($('wa').value),key:$('wk').value})})))}catch(e){alert(e.message)}}
 async function mkTour(){const d=864e5,n=Date.now();try{$('out2').textContent=J(await api('/admin/tournaments',{method:'POST',body:JSON.stringify({kind:$('tk').value,teamSize:Number($('ts').value),season:$('ss').value,opensAt:n+Number($('to').value)*d,locksAt:n+Number($('tl').value)*d})}))}catch(e){$('out2').textContent=e.message}}
+async function dload(){try{$('dcfg').value=J(await api('/admin/disc-cfg'))}catch(e){$('dout').textContent=e.message}}
+async function dsave(){try{$('dcfg').value=J(await api('/admin/disc-cfg',{method:'PUT',body:$('dcfg').value}));$('dout').textContent='Kaydedildi (yalnız yeni işlemler için geçerli).'}catch(e){$('dout').textContent=e.message}}
+async function dstats(){try{$('dout').textContent=J(await api('/admin/disc-stats'))}catch(e){$('dout').textContent=e.message}}
+async function dsus(){try{$('dout').textContent=J(await api('/admin/disc-suspects'))}catch(e){$('dout').textContent=e.message}}
 async function rep(){try{$('out3').textContent=J(await api('/admin/reports'))}catch(e){$('out3').textContent=e.message}}
 async function aud(){try{$('out3').textContent=J((await api('/admin/audit')).slice(-50))}catch(e){$('out3').textContent=e.message}}
 </script></html>
