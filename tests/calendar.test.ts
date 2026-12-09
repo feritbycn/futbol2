@@ -33,7 +33,7 @@ describe('6/64 kariyer takvimi', () => {
     play(s); expect(Cal.calRead(s).day).toBe(md); const nx = Cal.goToNextMatch(s); expect(nx.to).toBe(S.matchDay(f.round + 1)); expect(nx.reason).toBe('match_due');
   });
   it('gün atlamada para/sponsor/ceza/reklam-klan tarihi DEĞİŞMEZ (iki sponsor ödemesi yok); ceza yalnız oynanan maçla azalır', () => {
-    const s = mk(); const p = s.players[3]; p.suspension = 2; D.recordPenalty(s, p.id, { kind: 'redNormal', total: 2, matchId: 'x', opponent: 'X', comp: 'league', round: 1, minute: 30, reason: 'r' });
+    const s = mk(); const p = s.players[3]; p.suspension = 2; D.recordPenalty(s, p.id, { kind: 'redNormal', total: 2, matchId: 'x', opponent: 'X', comp: 'league', round: 1, minute: 30, reason: 'r' }); G.autoPick(s); expect(s.lineupIds.includes(p.id)).toBe(false); expect(s.benchIds.includes(p.id)).toBe(false); // cezalı oyuncu kadroda olamaz (aksi halde maçta oynar ve ceza düşmez)
     const snap = () => JSON.stringify({ money: s.money, diamonds: s.diamonds, sus: s.players.map((q) => q.suspension), adsDay: s.adsDay, adsToday: s.adsToday, use: D.disc(s).use, hist: s.history.length, fans: s.fans });
     const before = snap(); const md = S.matchDay(Cal.nextMatch(s)!.round); Cal.goToDay(s, md); expect(Cal.calRead(s).day).toBe(md); expect(snap()).toBe(before); // gün atlama hiçbir ekonomik/ceza/reklam değerine dokunmaz
     const moneyBefore = s.money; play(s); expect(s.players[3].suspension).toBeLessThan(2); expect(s.history.length).toBe(1); expect(s.money).not.toBe(moneyBefore); // maç sonucu ekonomiyi bir kez işler
