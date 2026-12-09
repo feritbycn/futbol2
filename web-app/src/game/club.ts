@@ -52,7 +52,7 @@ export function book(s: Save, f: Flow): boolean {
 }
 /** Para zaten değiştirilmişse yalnızca deftere işler. */
 export function note(s: Save, f: Flow) { const e = ensureEco(s); if (f.amt) ledgerAdd(e, f, s.season, s.round); }
-export const roundCost = (s: Save) => s.players.reduce((a, p) => a + p.contract.salary, 0) + Object.values(s.staff).reduce((a, b) => a + b * 150, 0);
+export const roundCost = (s: Save) => s.players.reduce((a, p) => a + p.contract.salary, 0) + S.crewWages(s);
 
 // ------------------------------------------------------------------ bilet
 export const myHomeFixtures = (s: Save) => s.fixtures.filter((f) => f.home === S.MY_ID && !f.played);
@@ -249,7 +249,7 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
   const shop = shopWeek(e, { sat: e.sat, tier: lg.tier, rep: e.rep, mgr: s.managerLevel, hasStar: hasStarPlayer(s), round: R, promo: e.shop.hypeLeft > 0 }); if (e.shop.hypeLeft > 0) e.shop.hypeLeft--;
   book(s, { cat: 'jerseys', amt: shop.kits, key: `kits:${s.season}:${R}` }); book(s, { cat: 'merch', amt: shop.goods, key: `goods:${s.season}:${R}` });
   for (const b of BIZ) if (b.weekly) { const r = bizWeekly(e, b, { fans: e.fans, sat: e.sat, tier: lg.tier, rep: e.rep }); if (r.lvl) { book(s, { cat: bizCat(b.id), amt: r.gross, key: `bizw:${b.id}:${s.season}:${R}` }); book(s, { cat: 'biz', amt: -(r.staff + r.maint), key: `bizwc:${b.id}:${s.season}:${R}` }); } }
-  const wages = s.players.reduce((a, p) => a + p.contract.salary, 0), staff = Math.round(Object.values(s.staff).reduce((a, b) => a + b * 150, 0) * cfg.costMult.staff * (e.austerity ? 0.85 : 1));
+  const wages = s.players.reduce((a, p) => a + p.contract.salary, 0), staff = Math.round(S.crewWages(s) * cfg.costMult.staff * (e.austerity ? 0.85 : 1));
   book(s, { cat: 'wages', amt: -wages, key: `wages:${s.season}:${R}` }); if (staff) book(s, { cat: 'staff', amt: -staff, key: `staff:${s.season}:${R}` });
   const run = stadiumRunCosts(e, s.stadiumStage, lg.tier, myHome); book(s, { cat: 'maint', amt: -run.total, key: `run:${s.season}:${R}` });
   if (e.debt) { const pay = Math.min(e.debt.per, e.debt.left); book(s, { cat: 'loans', amt: -pay, key: `debt:${s.season}:${R}` }); e.debt.left -= pay; if (e.debt.left <= 0) e.debt = null; }
@@ -311,6 +311,7 @@ export function seasonFacts(s: Save, rank: number, promoted: boolean): SeasonFac
 }
 export function onSeasonEnd(s: Save, o: { rank: number; champion: boolean; promoted: boolean; relegated: boolean }) {
   const e = ensureEco(s), lg = S.leagueOf(s.leagueId), facts = seasonFacts(s, o.rank, o.promoted);
+  for (const m of S.expireCrew(s)) pushNews(e, { tone: 'neu', icon: 'staff', key: 'news.staffLeft', p: { name: m.name || m.role, role: m.role } }, s.season, s.round, false); // 26/64: sözleşmesi biten personel ayrılır
   for (const sp of e.sponsors.active) {
     if (sp.seasonsLeft <= 0) continue;
     sp.conds.forEach((c, i) => { const key = `cond:${sp.id}:${s.season}:${i}`; if (condMet(c, facts)) { if (book(s, { cat: 'sponsor', amt: c.bonus, key, note: sp.brand })) pushNews(e, { tone: 'pos', icon: 'handshake', key: 'news.sponsorBonus', p: { brand: sp.brand } }, s.season, s.round, false); } else sp.penaltyMult = Math.max(0.7, sp.penaltyMult - sp.penalty); });

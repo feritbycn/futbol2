@@ -30,7 +30,8 @@ export class ClanFacilities {
     if (wk - d.paidWeek > 8) d.paidWeek = wk - 8; return changed;
   }
   async fx(clanId: number): Promise<{ practice: number; repair: number; analysis: number; media: number; slots: number; demand: number; sponsor: number; suspended: boolean }> {
-    const d = await this.doc(clanId); this.settleJob(d); const L = (k: string) => (d.unpaid > 0 ? 0 : d.levels[k] || 0); return { practice: 1 + 0.04 * L('training'), repair: 1 - 0.03 * L('medical'), analysis: L('analysis'), media: 1 + 0.05 * L('media'), slots: 3 + Math.floor(L('hall') / 2), demand: 1 + 0.02 * L('fan'), sponsor: 1 + 0.03 * L('sponsor'), suspended: d.unpaid > 0 };
+    const d = await this.doc(clanId); this.settleJob(d); const L = (k: string) => (d.unpaid > 0 ? 0 : d.levels[k] || 0); const st: Record<string, number> = (await (this.clans as any).staffStars?.(clanId)) || {}; // personel: yıldız başına küçük ekonomik/hizmet çarpanı
+    return { practice: 1 + 0.04 * L('training'), repair: (1 - 0.03 * L('medical')) * (1 - 0.04 * (st.stadium || 0)), analysis: L('analysis') + (st.analysis || 0), media: 1 + 0.05 * L('media') + 0.03 * (st.press || 0), slots: 3 + Math.floor(L('hall') / 2), demand: (1 + 0.02 * L('fan')) * (1 + 0.02 * (st.fan || 0)), sponsor: (1 + 0.03 * L('sponsor')) * (1 + 0.03 * (st.sponsor || 0)), suspended: d.unpaid > 0 };
   }
   async view(uid: number): Promise<any | Err> {
     const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id); const a = this.settleJob(d); const b = await this.upkeep(c, d); if (a || b) { await this.put(c.id, d); if (b) await this.clans.savePublic(c); }

@@ -1388,6 +1388,7 @@
   "biz.hotel": "Otel",
   "ledger.fun": "Eğlence",
   "ledger.hotel": "Otel",
+  "news.staffLeft": "{name} ({role}) sözleşmesi bitti ve ayrıldı.",
   "biz.vipbox": "VIP loca",
   "cost.electricity": "Elektrik",
   "cost.water": "Su",

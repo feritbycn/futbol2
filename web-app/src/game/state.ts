@@ -36,7 +36,7 @@ export interface Save {
   seasonStarted?: boolean; rt?: boolean; nextMatchAt?: number; season: number; round: number; fixtures: Fixture[]; table: Record<string, Row>; leagueId: string; clubsInLeague: string[];
   history: HistoryItem[]; trophies: number; titles: number;
   stadiumStage: number; stad?: { model: string; invested: number; sys: Record<string, number>; log: any[]; traded: boolean }; fans: number; ticketPrice: number; lastAttendance: number;
-  purchases: Record<string, { cost: number; value: number }>;
+  purchases: Record<string, { cost: number; value: number }>; crew?: StaffMember[];
   staff: Record<string, number>; facilities: Record<string, number>;
   boosts: { shot: number; pass: number; fitness: number; morale: number; chemistry: number };
   stats: { played: number; won: number; drawn: number; lost: number; gf: number; ga: number; cleanSheets: number; trained: number; bought: number };
@@ -389,11 +389,24 @@ export function upgradeStadium(s: Save): { ok: boolean; err?: string } {
   const c = stadiumUpgradeCost(s.stadiumStage); if (s.money < c) return { ok: false, err: 'transfer.noMoney' };
   C.book(s, { cat: 'upgrades', amt: -c, note: 'stadium' }); if (s.stad) s.stad.invested += c; s.stadiumStage++; /* stad yoksa ensureStad klasik geçmişten hesaplar */ if (s.stadiumStage <= STADIUM_STAGES.length - 1) addXp(s, 15); C.onStadiumUp(s); return { ok: true };
 }
+/** 26/64 personel: s.staff[rol] = o roldeki personelin yıldızı (mevcut etkiler bu değeri okur); maaş ve sözleşme crew listesindedir. */
+export interface StaffMember { id: string; role: string; name: string; age: number; exp: number; stars: number; salary: number; seasonsLeft: number; portrait: number; hiredSeason: number }
+export const staffSalary = (stars: number, exp: number) => Math.round(150 * stars * (1 + Math.min(10, Math.max(0, exp)) * 0.02));
+export function crewOf(s: Save): StaffMember[] {
+  if (!s.crew) { s.crew = []; for (const [role, lv] of Object.entries(s.staff || {})) if (lv > 0) s.crew.push({ id: `mig-${role}`, role, name: '', age: 40, exp: 0, stars: lv, salary: lv * 150, seasonsLeft: 2, portrait: 0, hiredSeason: s.season }); }
+  return s.crew;
+}
+/** Sezon sonu: deneyim +1, sözleşme −1; biten personel ayrılır (rolün yıldızı 0'a düşer). Ayrılanları döner. */
+export function expireCrew(s: Save): StaffMember[] {
+  const crew = crewOf(s); const gone: StaffMember[] = []; for (const m of crew) { m.exp++; m.seasonsLeft--; m.salary = staffSalary(m.stars, m.exp); if (m.seasonsLeft <= 0) gone.push(m); }
+  s.crew = crew.filter((m) => !gone.includes(m)); for (const m of gone) if (!s.crew.some((x) => x.role === m.role)) s.staff[m.role] = 0; return gone;
+}
+export const crewWages = (s: Save) => crewOf(s).reduce((a, m) => a + m.salary, 0);
 export const STAFF_ROLES = ['assistant', 'attack', 'defense', 'keeper', 'fitness', 'youth', 'scout', 'doctor', 'physio', 'psych', 'analyst', 'director'] as const;
 export const FACILITIES = ['training', 'academy', 'medical', 'rehab', 'gym', 'housing', 'analysis', 'scout', 'shop', 'hq', 'press', 'fan'] as const;
 export const staffCost = (lvl: number) => 8000 * Math.pow(2.2, lvl);
 export function hireStaff(s: Save, role: string) {
-  const l = s.staff[role] || 0; if (l >= 5) return false; const c = staffCost(l); if (s.money < c) return false; C.book(s, { cat: 'staff', amt: -c, note: role }); s.staff[role] = l + 1; return true;
+  const crew = crewOf(s); const l = s.staff[role] || 0; if (l >= 5) return false; const c = staffCost(l); if (s.money < c) return false; C.book(s, { cat: 'staff', amt: -c, note: role }); s.staff[role] = l + 1; const m = crew.find((x) => x.role === role); if (m) { m.stars = l + 1; m.salary = staffSalary(m.stars, m.exp); } else crew.push({ id: `mig-${role}-${s.season}`, role, name: '', age: 40, exp: 0, stars: l + 1, salary: (l + 1) * 150, seasonsLeft: 2, portrait: 0, hiredSeason: s.season }); return true;
 }
 export function upgradeFacility(s: Save, f: string) {
   const l = s.facilities[f] || 0; if (l >= 10) return false; const c = Math.round(20000 * Math.pow(1.9, l)); if (s.money < c) return false; C.book(s, { cat: 'upgrades', amt: -c, note: f }); s.facilities[f] = l + 1; return true;

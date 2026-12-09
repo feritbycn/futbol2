@@ -1388,6 +1388,7 @@
   "biz.hotel": "Hotel",
   "ledger.fun": "Entertainment",
   "ledger.hotel": "Hotel",
+  "news.staffLeft": "{name} ({role}) contract ended and left.",
   "biz.vipbox": "VIP box",
   "cost.electricity": "Electricity",
   "cost.water": "Water",
