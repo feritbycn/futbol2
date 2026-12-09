@@ -1,0 +1,68 @@
+import * as S from '@fi/shared';
+import type { Save } from './state';
+import { LIVE } from './live';
+import { advanceJobs, jobsOf } from './jobs';
+
+/** Kariyer takvimi durumu. day: sezon başından beri geçen kurgusal gün; credit: bu tur haftasında işlere zaten işlenmiş saat (çift sayım yok). */
+export interface Cal { season: number; day: number; credit: number }
+export const calOf = (s: Save): Cal => { const a = s as any; if (!a.cal || a.cal.season !== s.season) a.cal = migrateCal(s); return a.cal as Cal; };
+/** Salt okunur (render için): durumu değiştirmez. */
+export const calRead = (s: Save): Cal => { const a = s as any; return a.cal && a.cal.season === s.season ? (a.cal as Cal) : migrateCal(s); };
+const MY = 'ME'; // state.MY_ID (döngüsel içe aktarma olmasın diye sabit)
+const isMine = (f: { home: string; away: string }) => f.home === MY || f.away === MY;
+/** Eski kayıt: takvim yoksa oynanan son tura göre türetilir (veri kaybı yok). */
+function migrateCal(s: Save): Cal { const last = Math.max(0, ...s.fixtures.filter((f) => f.played && isMine(f)).map((f) => f.round)); return { season: s.season, day: last ? S.matchDay(last) : 0, credit: 0 }; }
+export const myFixtures = (s: Save) => s.fixtures.filter((f) => isMine(f)).sort((a, b) => a.round - b.round);
+export const roundsOf = (s: Save) => Math.max(0, ...myFixtures(s).map((f) => f.round));
+export const nextMatch = (s: Save) => myFixtures(s).find((f) => !f.played);
+
+export type EvKind = 'match' | 'income' | 'job' | 'contract' | 'window' | 'suspension' | 'rest' | 'season';
+export interface CalEvent { kind: EvKind; day: number; title: string; detail?: string; go?: string; ref?: string; played?: boolean; source: 'record' | 'rule' }
+export type Lang = 'tr' | 'en';
+const L = (lang: Lang, tr: string, en: string) => (lang === 'tr' ? tr : en);
+
+/** Gün için olaylar: yalnız GERÇEK kayıtlardan (fikstür, geçmiş, süreli işler, sözleşme, ceza) ve açık kurallardan (transfer dönemi). */
+export function eventsOn(s: Save, day: number, name: (id: string) => string, lang: Lang = 'tr'): CalEvent[] {
+  const out: CalEvent[] = []; const rounds = roundsOf(s);
+  for (const f of myFixtures(s)) {
+    const md = S.matchDay(f.round);
+    if (md === day) {
+      const home = f.home === MY; const opp = home ? f.away : f.home; out.push({ kind: 'match', day, title: `${L(lang, 'Lig maçı', 'League match')} • ${name(opp)}`, detail: f.played ? `${f.hg}–${f.ag}` : L(lang, home ? 'Ev sahibi' : 'Deplasman', home ? 'Home' : 'Away'), played: f.played, go: f.played ? 'matches' : 'prematch', ref: f.id, source: 'record' });
+      const h = s.history.find((x) => x.season === s.season && x.round === f.round); if (f.played && h) out.push({ kind: 'income', day, title: L(lang, 'Maç geliri (bilet/sponsor/gider)', 'Match income (gate/sponsor/costs)'), detail: `${h.money >= 0 ? '+' : ''}${h.money.toLocaleString()}`, go: 'finance', source: 'record' });
+      else if (!f.played) out.push({ kind: 'income', day, title: L(lang, 'Maç günü geliri işlenecek', 'Match-day income will be booked'), detail: L(lang, 'bilet, sponsor, maaş', 'gate, sponsor, wages'), go: 'finance', source: 'rule' });
+      const ups = myFixtures(s).filter((x) => !x.played); for (const p of s.players.filter((q) => q.suspension > 0)) { const fin = ups[p.suspension - 1]; if (fin && fin.id === f.id) out.push({ kind: 'suspension', day, title: `${p.name}: ${L(lang, 'cezası bu maçla biter', 'suspension ends with this match')}`, go: 'discipline', source: 'record' }); }
+    }
+    if (f.played && md + 1 === day) out.push({ kind: 'rest', day, title: L(lang, 'Dinlenme ve kondisyon', 'Rest and recovery'), detail: L(lang, 'Maç sonrası toparlanma', 'Post-match recovery'), source: 'rule' });
+  }
+  for (const j of jobsOf(s).filter((x) => !x.done)) { const due = calRead(s).day + Math.ceil(Math.max(0, j.left - 0) / 24); if (due === day) out.push({ kind: 'job', day, title: `${j.label}`, detail: L(lang, 'Tamamlanır', 'Completes'), go: 'jobs', ref: j.id, source: 'record' }); }
+  const end = S.seasonEndDay(rounds); if (day === end) { const exp = s.players.filter((p) => p.contract.seasonsLeft <= 1).length; out.push({ kind: 'season', day, title: L(lang, 'Sezon sonu', 'Season end'), detail: L(lang, 'Ödüller ve terfi/düşme', 'Prizes and promotion/relegation'), go: 'seasonEnd', source: 'record' }); if (exp) out.push({ kind: 'contract', day, title: `${exp} ${L(lang, 'sözleşme sona eriyor', 'contracts expire')}`, go: 'development', source: 'record' }); }
+  for (const w of S.TRANSFER_WINDOWS) { if (day === w.from) out.push({ kind: 'window', day, title: L(lang, 'Transfer dönemi açılır', 'Transfer window opens'), go: 'transfer', source: 'rule' }); if (day === w.to) out.push({ kind: 'window', day, title: L(lang, 'Transfer dönemi kapanır', 'Transfer window closes'), go: 'transfer', source: 'rule' }); }
+  return out;
+}
+
+export type StopReason = 'live_match' | 'match_due' | 'season_over' | 'critical' | 'target_reached' | 'none';
+export interface AdvanceResult { ok: boolean; reason: StopReason; from: number; to: number; days: number; log: { day: number; events: number }[] }
+const block = (s: Save): StopReason | null => { if (LIVE.id) return 'live_match'; if ((s as any).pendingClub) return 'critical'; return null; };
+/** Bir gün ilerlet. Bugün maç günüyse ve maç oynanmadıysa DURUR. Günlük işlem yalnız ileri yönde ve bir kez uygulanır; ekonomi/ceza/reklam hakkına DOKUNMAZ. */
+export function advanceDay(s: Save): AdvanceResult {
+  const c = calOf(s); const from = c.day; const b = block(s); if (b) return { ok: false, reason: b, from, to: from, days: 0, log: [] };
+  const nm = nextMatch(s); if (!nm) return { ok: false, reason: 'season_over', from, to: from, days: 0, log: [] };
+  if (S.matchDay(nm.round) <= c.day) return { ok: false, reason: 'match_due', from, to: from, days: 0, log: [] };
+  c.day++; const h = Math.min(24, Math.max(0, S.HOURS_PER_ROUND - c.credit)); if (h > 0) { advanceJobs(s, h); c.credit += h; } // süreli işler günlük 24 saat ilerler (tur toplamı 168 sabit)
+  return { ok: true, reason: 'none', from, to: c.day, days: 1, log: [{ day: c.day, events: 0 }] };
+}
+/** Hedef güne ilerle; maç günü/kritik karar/canlı maçta durur. */
+export function goToDay(s: Save, target: number, cap = 400): AdvanceResult {
+  const c = calOf(s); const from = c.day; const log: AdvanceResult['log'] = []; let n = 0;
+  if (target <= c.day) return { ok: false, reason: 'target_reached', from, to: from, days: 0, log };
+  while (c.day < target && n < cap) { const r = advanceDay(s); if (!r.ok) return { ok: n > 0, reason: r.reason, from, to: c.day, days: n, log }; log.push(...r.log); n++; }
+  return { ok: n > 0, reason: c.day >= target ? 'target_reached' : 'none', from, to: c.day, days: n, log };
+}
+export function goToNextMatch(s: Save): AdvanceResult { const nm = nextMatch(s); if (!nm) return { ok: false, reason: 'season_over', from: calOf(s).day, to: calOf(s).day, days: 0, log: [] }; const r = goToDay(s, S.matchDay(nm.round)); return { ...r, reason: calOf(s).day >= S.matchDay(nm.round) ? 'match_due' : r.reason }; }
+/** Maç oynandığında çağrılır: tarih maç gününe taşınır (aradaki günler bir kez işlenir), tur için kalan iş saatleri tamamlanır. */
+export function onMatchDone(s: Save, f: { round: number }) {
+  const c = calOf(s); const md = S.matchDay(f.round);
+  while (c.day < md) { c.day++; const h = Math.min(24, Math.max(0, S.HOURS_PER_ROUND - c.credit)); if (h > 0) { advanceJobs(s, h); c.credit += h; } }
+  const rest = Math.max(0, S.HOURS_PER_ROUND - c.credit); advanceJobs(s, rest); c.credit = 0;
+}
+export const dateStr = (s: Save, day: number, lang: Lang = 'tr') => S.dateOf(s.season, day).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

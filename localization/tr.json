@@ -2017,5 +2017,6 @@
   "news.job.scout": "Gözlemci araştırması tamamlandı: {n} aday raporu hazır.",
   "news.job.analysis": "{name} için transfer analizi tamamlandı. Rapor hazır.",
   "news.disc.fitness": "Takımın kondisyon seviyesi yükseldi: {n} oyuncu dinç.",
-  "menu.saveSafety": "Kayıt Güvenliği"
+  "menu.saveSafety": "Kayıt Güvenliği",
+  "menu.calendar": "Kariyer Takvimi"
 }
