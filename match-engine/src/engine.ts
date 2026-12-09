@@ -106,6 +106,7 @@ export class MatchEngine {
   get score(): [number, number] { return [this.sides.home.score, this.sides.away.score]; }
   get done() { return this.phase === 'ended'; }
 
+  private foulCtx: Record<string, number | string | boolean> | null = null;
   private emit(type: EventType, side: Side, extra: Partial<MatchEvent> = {}) {
     const ev: MatchEvent = { tick: this.tick, minute: this.minute, extra: this.extra, half: this.half, type, side, variant: this.vrng.int(0, 9999), score: this.score, ...extra };
     this.events.push(ev); this.tickEvents.push(ev); return ev;
@@ -477,6 +478,8 @@ export class MatchEngine {
     // kart
     const cardMul = (Q.tactics.tackling === 'aggressive' ? 1.25 : 0.9) * (this.tick < Q.calmUntil ? 0.8 : 1) * (Q.tactics.timeWasting ? 1.1 : 1) * (1 - skillBonus(fouler.p, 'calmUnderPressure') * 1.2);
     const rr = this.rng.next();
+    // kart gerekçesi (itiraz için kayıt): rastgelelik TÜKETMEZ; eşiğe göre ağırlık, bölge, taktik ve mağdur bilgisi
+    const redT = TUNING.redPerFoul * cardMul; this.foulCtx = { reason: inBox ? 'box' : this.depth > 0.7 ? 'attack' : 'midfield', severity: rr < redT * 0.35 ? 3 : rr < redT * 0.7 ? 2 : 1, aggressive: Q.tactics.tackling === 'aggressive', victim: victim?.p.name || '', inBox, dangerous: fouler.dep < 0.5 };
     if (rr < TUNING.redPerFoul * cardMul) this.redCard(Q, fouler, false);
     else if (rr < (TUNING.redPerFoul + TUNING.yellowPerFoul * (fouler.yellows ? 0.55 : 1)) * cardMul) this.yellowCard(Q, fouler);
     // penaltı
@@ -514,11 +517,11 @@ export class MatchEngine {
 
   private yellowCard(s: SideState, l: Live) {
     l.yellows++; l.yc++; s.stats.yellow++; this.extraTicks += 1;
-    if (l.yellows >= 2) { this.emit('secondYellow', s.side, this.nm(l)); this.sendOff(s, l, 1); }
-    else this.emit('yellow', s.side, this.nm(l));
+    if (l.yellows >= 2) { this.emit('secondYellow', s.side, { ...this.nm(l), data: { ...(this.foulCtx || {}) } }); this.sendOff(s, l, 1); }
+    else this.emit('yellow', s.side, { ...this.nm(l), data: { ...(this.foulCtx || {}) } });
   }
   private redCard(s: SideState, l: Live, second: boolean) {
-    this.emit('red', s.side, this.nm(l));
+    this.emit('red', s.side, { ...this.nm(l), data: { ...(this.foulCtx || {}) } });
     const m = this.rng.weighted([1, 2, 3], [70, 25, 5]);
     this.sendOff(s, l, m);
   }

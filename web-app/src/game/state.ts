@@ -8,7 +8,7 @@ import {
 import type { Eco } from '@fi/shared';
 import { classify } from '@fi/shared';
 import * as C from './club';
-import { recordPenalty } from './discipline';
+import { recordPenalty, onSuspensionsTick } from './discipline';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
@@ -200,7 +200,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     const st = p.stats; st.apps++; if (ps.started) st.starts++;
     st.goals += ps.goals; st.assists += ps.assists; st.shots += ps.shots; st.shotsOnTarget += ps.onTarget; st.passes += ps.passes; st.passesOk += ps.passesOk;
     st.tackles += ps.tackles; st.saves += ps.saves; st.yellow += ps.yellow; st.red += ps.red; st.ratingSum += ps.rating;
-    if (ps.yellow > 0 && !res.suspensions.some((x) => x.playerId === ps.id)) { p.yAcc = (p.yAcc || 0) + ps.yellow; if (p.yAcc >= YELLOW_LIMIT) { p.yAcc -= YELLOW_LIMIT; p.suspension = Math.max(p.suspension, 1); recordPenalty(s, p.id, { kind: 'yellowAcc', total: 1, matchId: `${s.season}-${f.round ?? s.round}-${f.id ?? ''}`, opponent: f.home === MY_ID ? f.away : f.home, comp: 'league', round: s.round, minute: res.events.filter((e) => e.type === 'yellow' && e.playerId === ps.id).slice(-1)[0]?.minute ?? 0, reason: 'yellow_acc' }); } } // sarı kart birikimi: 3 sarı → 1 maç ceza
+    if (ps.yellow > 0 && !res.suspensions.some((x) => x.playerId === ps.id)) { p.yAcc = (p.yAcc || 0) + ps.yellow; if (p.yAcc >= YELLOW_LIMIT) { p.yAcc -= YELLOW_LIMIT; p.suspension = Math.max(p.suspension, 1); recordPenalty(s, p.id, { kind: 'yellowAcc', total: 1, matchId: `${s.season}-${f.round ?? s.round}-${f.id ?? ''}`, opponent: f.home === MY_ID ? f.away : f.home, comp: 'league', round: s.round, minute: res.events.filter((e) => e.type === 'yellow' && e.playerId === ps.id).slice(-1)[0]?.minute ?? 0, reason: 'yellow_acc', ctx: res.events.filter((e) => e.type === 'yellow' && e.playerId === ps.id).slice(-1)[0]?.data }); } } // sarı kart birikimi: 3 sarı → 1 maç ceza
     if (ga === 0 && (ps.pos === 'GK' || ps.pos === 'CB') && ps.minutes >= 60) st.cleanSheets++;
     p.fitness = clamp(ps.fitnessEnd, 0, 100);
     p.xp += Math.round(ps.minutes / 9) + ps.goals * 3 + ps.assists * 2;
@@ -209,9 +209,9 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     while (p.xp >= 60 + p.level * 14 && p.level < 100) { p.xp -= 60 + p.level * 14; p.level++; p.devPoints++; }
   }
   for (const inj of res.injuries.filter((x) => x.side === mySide)) { const p = byId.get(inj.playerId); if (p) p.injury = { type: inj.type as any, matchesLeft: inj.matches }; }
-  for (const sp of res.suspensions.filter((x) => x.side === mySide)) { const p = byId.get(sp.playerId); if (p) { p.suspension = Math.max(p.suspension, sp.matches); const sec = res.events.some((e) => e.type === 'secondYellow' && e.playerId === sp.playerId); const ev = res.events.filter((e) => (e.type === 'red' || e.type === 'secondYellow') && e.playerId === sp.playerId)[0]; recordPenalty(s, p.id, { kind: classify({ secondYellow: sec, red: true, matches: sp.matches }), total: sp.matches, matchId: `${s.season}-${f.round ?? s.round}-${f.id ?? ''}`, opponent: f.home === MY_ID ? f.away : f.home, comp: 'league', round: s.round, minute: ev?.minute ?? 0, reason: sec ? 'second_yellow' : 'red' }); } }
+  for (const sp of res.suspensions.filter((x) => x.side === mySide)) { const p = byId.get(sp.playerId); if (p) { p.suspension = Math.max(p.suspension, sp.matches); const sec = res.events.some((e) => e.type === 'secondYellow' && e.playerId === sp.playerId); const ev = res.events.filter((e) => (e.type === 'red' || e.type === 'secondYellow') && e.playerId === sp.playerId)[0]; recordPenalty(s, p.id, { kind: classify({ secondYellow: sec, red: true, matches: sp.matches }), total: sp.matches, matchId: `${s.season}-${f.round ?? s.round}-${f.id ?? ''}`, opponent: f.home === MY_ID ? f.away : f.home, comp: 'league', round: s.round, minute: ev?.minute ?? 0, reason: sec ? 'second_yellow' : 'red', ctx: ev?.data }); } }
   // Dinlenen oyuncular toparlanır; sakat/cezalı sayaçları düşer
-  const played = new Set(res.players.filter((x) => x.side === mySide).map((x) => x.id));
+  const played = new Set(res.players.filter((x) => x.side === mySide).map((x) => x.id)); const susBefore = s.players.filter((p) => p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id)).map((p) => p.id);
   for (const p of s.players) {
     if (!played.has(p.id)) p.fitness = clamp(p.fitness + 22, 0, 100);
     else p.fitness = clamp(p.fitness + 12, 0, 100);
@@ -219,6 +219,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     if (p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id) && !played.has(p.id)) p.suspension--;
     else if (p.suspension > 0 && played.has(p.id) === false) p.suspension--;
   }
+  onSuspensionsTick(s, susBefore);
   // temporary boosts decay
   for (const k of Object.keys(s.boosts) as (keyof Save['boosts'])[]) if (s.boosts[k] > 0) s.boosts[k]--;
   // Ekonomi (taraftar, bilet, işletme, mağaza, sponsor, giderler: club.ts)
@@ -436,6 +437,7 @@ export function notifications(s: Save): Notif[] {
   const out: Notif[] = [];
   const inj = s.players.filter((p) => p.injury).length; if (inj) out.push({ icon: 'injury', key: 'notif.injured', p: { n: inj }, go: 'team' });
   const sus = s.players.filter((p) => p.suspension > 0).length; if (sus) out.push({ icon: 'redcard', key: 'notif.suspended', p: { n: sus }, go: 'team' });
+  const ret = s.players.filter((p) => p.suspension === 1).length; if (ret) out.push({ icon: 'redcard', key: 'notif.discReturn', p: { n: ret }, go: 'discipline' });
   if (s.offers?.length) out.push({ icon: 'swap', key: 'notif.offers', p: { n: s.offers.length }, go: 'transfer' });
   const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });
   const f = myFixture(s); if (f) out.push({ icon: 'ball', key: 'notif.match', go: 'matches' });

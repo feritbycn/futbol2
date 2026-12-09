@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as G from '../web-app/src/game/state';
+import * as C from '../web-app/src/game/club';
 import { simulateMatch } from '@fi/match-engine';
 
 const mk = () => G.newSave({ lang: 'tr', username: 'Test', guest: true, club: { name: 'Test FK', short: 'TFK', country: 'TR', leagueId: 'M-TR-4', gender: 'M', colors: ['#123456', '#ffcc00'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: 'A', slogan: '' } });
@@ -67,5 +68,21 @@ describe('oyun döngüsü', () => {
     s.diamonds = 100; D.buyProduct(s, 'redReduce'); LIVE.id = 'live1'; expect(D.useProduct(s, 'redReduce', p.id)).toMatchObject({ ok: false, err: 'in_match' }); expect(D.adWatched(s, p.id)).toMatchObject({ ok: false, err: 'in_match' }); LIVE.id = undefined; expect(p.suspension).toBe(3);
     // resmi maç tamamlanınca 1 azalır (cezalı oynamadı)
     const f = G.myFixture(s)!; const r: any = simulateMatch(G.matchConfig(s, f)); G.finishMyMatch(s, f, r); expect(p.suspension).toBe(2);
+  });
+  it('itiraz etkenleri, haber, doğal biten ceza ilerlemesinin kapanması ve işlem kayıtları', async () => {
+    const D = await import('../web-app/src/game/discipline'); const SH = await import('@fi/shared'); const s = mk(); C.ensureEco(s); s.diamonds = 100;
+    const p = s.players[2]; p.suspension = 2; D.recordPenalty(s, p.id, { kind: 'redNormal', total: 2, matchId: 'M9', opponent: 'X', comp: 'league', round: 1, minute: 70, reason: 'red', ctx: { severity: 2, dangerous: true, aggressive: true, inBox: false } });
+    const rec: any = D.activeOf(s, p.id); const fx = SH.appealFactors({ ...rec }, { yellow: 4, red: 1 }); expect(fx.map((x) => x.key)).toEqual(['base', 'severity', 'foul', 'referee', 'history', 'timing', 'evidence', 'random']); expect(fx.find((x) => x.key === 'foul')!.delta).toBe(-10); expect(fx.find((x) => x.key === 'history')!.delta).toBe(-18);
+    // savunma dosyası ve para sonucu değil kanıt puanı ekler (+6)
+    expect(SH.appealScore({ ...rec, defense: true }, { yellow: 0, red: 0 }) - SH.appealScore({ ...rec, defense: false }, { yellow: 0, red: 0 })).toBe(6);
+    const r = D.appealPenalty(s, p.id, false); expect(r.ok).toBe(true); expect(r.info.factors.length).toBe(8); const eco: any = s.eco; expect(eco.news.some((n: any) => n.key.startsWith('news.disc.'))).toBe(true);
+    // doğal biten ceza: tamamlanmamış reklam ilerlemesi kapanır + haber
+    const q = s.players[6]; q.suspension = 1; D.recordPenalty(s, q.id, { kind: 'redNormal', total: 1, matchId: 'M10', opponent: 'X', comp: 'league', round: 2, minute: 10, reason: 'red' }); D.adWatched(s, q.id); const id = D.activeOf(s, q.id)!.id; expect(D.disc(s).ads[id]).toBe(1);
+    q.suspension = 0; D.onSuspensionsTick(s, [q.id]); expect(D.disc(s).ads[id]).toBeUndefined(); expect(eco.news.some((n: any) => n.key === 'news.disc.ended' && n.p.name === q.name)).toBe(true);
+    // işlem kayıtları: numara, doğrulama durumu, elmas
+    D.buyProduct(s, 'yellowPardon'); const h = D.disc(s).hist[0]; expect(h.id).toMatch(/^T\d{5}$/); expect(h.diamonds).toBe(10); expect(['local', 'server']).toContain(h.ver); const ids = D.disc(s).hist.map((x) => x.id); expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('motor: kart olaylarında faul gerekçesi kaydı var', () => {
+    let found = 0; for (let i = 0; i < 12 && !found; i++) { const s = mk(); const f = G.myFixture(s)!; const r: any = simulateMatch({ ...G.matchConfig(s, f), seed: `disc-${i}` }); found += r.events.filter((e: any) => (e.type === 'yellow' || e.type === 'red' || e.type === 'secondYellow') && e.data && typeof e.data.severity === 'number').length; } expect(found).toBeGreaterThan(0);
   });
 });

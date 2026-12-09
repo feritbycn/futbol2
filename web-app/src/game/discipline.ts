@@ -3,20 +3,22 @@
 import * as S from '@fi/shared';
 import type { Save } from './state';
 import { liveMatchId } from './live';
+import { pushNews } from '@fi/shared';
 
-export interface DiscLog { t: number; ty: 'penalty' | 'ad' | 'product' | 'appeal' | 'buy' | 'pack'; pid?: string; name?: string; msg: string; p?: Record<string, any> }
-export interface DiscState { pen: S.Penalty[]; inv: Record<S.ProductId, number>; use: S.DayUse; ads: Record<string, number>; hist: DiscLog[]; appealsUsed: string[]; cfg?: any; txs: string[] }
+export interface DiscLog { id?: string; ver?: 'local' | 'server'; diamonds?: number; t: number; ty: 'penalty' | 'ad' | 'product' | 'appeal' | 'buy' | 'pack'; pid?: string; name?: string; msg: string; p?: Record<string, any> }
+export interface DiscState { pen: S.Penalty[]; inv: Record<S.ProductId, number>; use: S.DayUse; ads: Record<string, number>; hist: DiscLog[]; appealsUsed: string[]; cfg?: any; txs: string[]; seq?: number }
 export const newDisc = (): DiscState => ({ pen: [], inv: { yellowPardon: 0, redReduce: 0, defenseFile: 0, disciplinePack: 0 }, use: { day: 0, total: 0, cat: 0, players: [] }, ads: {}, hist: [], appealsUsed: [], txs: [] });
 export const disc = (s: Save): DiscState => ((s as any).disc ||= newDisc());
 export const cfgOf = (s: Save): S.DiscCfg => S.mergeDiscCfg(disc(s).cfg ?? { adsEnabled: true }); // yerel kariyerde test reklam açık; admin/sunucu ayarı kayıtta cfg ile gelir
-const log = (s: Save, l: Omit<DiscLog, 't'>) => { const d = disc(s); d.hist.unshift({ t: Date.now(), ...l }); d.hist.length = Math.min(d.hist.length, 80); };
+export let lastVerified = false; export const setVerified = (v: boolean) => { lastVerified = v; };
+const log = (s: Save, l: Omit<DiscLog, 't' | 'id' | 'ver'>) => { const d = disc(s); d.seq = (d.seq || 0) + 1; d.hist.unshift({ id: `T${String(d.seq).padStart(5, '0')}`, ver: lastVerified ? 'server' : 'local', t: Date.now(), ...l }); d.hist.length = Math.min(d.hist.length, 80); };
 const rollDay = (s: Save, now = Date.now()) => { const d = disc(s), day = S.istDay(now); if (d.use.day !== day) d.use = { day, total: 0, cat: 0, players: [] }; return d.use; };
 export const todayUse = (s: Save, now = Date.now()) => { const d = disc(s); const day = S.istDay(now); return d.use.day === day ? d.use : { day, total: 0, cat: 0, players: [] as string[] }; };
 
 /** Maç sonucunda oluşan cezayı kayda geçirir (türü, maçı, rakibi, toplamı ve kalanı ile). */
-export function recordPenalty(s: Save, playerId: string, o: { kind: S.PenaltyKind; total: number; matchId: string; opponent: string; comp: 'league' | 'cup' | 'clan'; round: number; minute: number; reason: string }) {
+export function recordPenalty(s: Save, playerId: string, o: { kind: S.PenaltyKind; total: number; matchId: string; opponent: string; comp: 'league' | 'cup' | 'clan'; round: number; minute: number; reason: string; ctx?: Record<string, any> }) {
   const id = `${playerId}:${o.matchId}:${o.kind}`; const d = disc(s); if (d.pen.some((x) => x.id === id)) return;
-  d.pen.push({ id, kind: o.kind, total: o.total, matchId: o.matchId, opponent: o.opponent, comp: o.comp, round: o.round, season: s.season, minute: o.minute, severity: S.severityOf(o.kind, o.total), ads: 0, adDay: 0, reducedDay: 0, reason: o.reason, ...({ playerId } as any) });
+  d.pen.push({ id, kind: o.kind, total: o.total, matchId: o.matchId, opponent: o.opponent, comp: o.comp, round: o.round, season: s.season, minute: o.minute, severity: S.severityOf(o.kind, o.total), ads: 0, adDay: 0, reducedDay: 0, reason: o.reason, ctx: o.ctx, ...({ playerId } as any) });
   const p = s.players.find((x) => x.id === playerId); log(s, { ty: 'penalty', pid: playerId, name: p?.name, msg: `${o.kind}:${o.total}`, p: { total: o.total, opp: o.opponent } }); if (d.pen.length > 60) d.pen.splice(0, d.pen.length - 60);
 }
 /** Oyuncunun etkin cezası: kayıttaki en yeni, hâlâ cezalı olan. */
@@ -28,6 +30,8 @@ export const activeOf = (s: Save, playerId: string): (S.Penalty & { playerId: st
 export const suspended = (s: Save) => s.players.filter((p) => p.suspension > 0);
 export const adKey = (pen: { id: string }) => pen.id;
 
+/** Sportif gelişme haberi (özel reklam/satın alma ayrıntısı HABER OLMAZ). */
+export function discNews(s: Save, key: string, p: Record<string, any>, tone: 'pos' | 'neu' | 'neg' = 'neu') { const e: any = (s as any).eco; if (!e) return; pushNews(e, { tone, icon: 'redcard', key, p } as any, s.season, s.round, false); }
 export type R = { ok: boolean; err?: string; info?: any };
 /** Tek reklam izleme (test): ceza kaydında ilerleme tutar; gerekli sayıya ulaşınca ceza 1 maç düşer. Yarım kalan reklamda çağrılmaz. */
 export function adWatched(s: Save, playerId: string, now = Date.now()): R {
@@ -37,18 +41,18 @@ export function adWatched(s: Save, playerId: string, now = Date.now()): R {
   const done = (d.pen as any[]).find((x) => x.id === a.id); if (done && done.reducedDay === u.day && cfg.perPenaltyPerDay <= 1) return { ok: false, err: 'penalty_daily_limit' };
   const rec = S.canComplete({ ...u, total: u.total - 0, cat: u.cat }, playerId, a.kind, watched, cfg); if (!rec.ok && watched === 0) return { ok: false, err: rec.reason };
   u.total++; u.cat++; if (!u.players.includes(playerId)) u.players.push(playerId); d.ads[a.id] = watched + 1; log(s, { ty: 'ad', pid: playerId, name: s.players.find((x) => x.id === playerId)?.name, msg: `${watched + 1}/${chk.need}` });
-  if (watched + 1 >= chk.need) { const p = s.players.find((x) => x.id === playerId)!; const before = p.suspension; p.suspension = Math.max(0, p.suspension - 1); d.ads[a.id] = 0; if (done) { done.reducedDay = u.day; done.ads = (done.ads || 0) + chk.need; } log(s, { ty: 'ad', pid: playerId, name: p.name, msg: `reduced:${before}>${p.suspension}` }); return { ok: true, info: { reduced: true, left: p.suspension, watched: watched + 1, need: chk.need } }; }
+  if (watched + 1 >= chk.need) { const p = s.players.find((x) => x.id === playerId)!; const before = p.suspension; p.suspension = Math.max(0, p.suspension - 1); d.ads[a.id] = 0; if (p.suspension === 0) discNews(s, 'news.disc.ended', { name: p.name }, 'pos'); if (done) { done.reducedDay = u.day; done.ads = (done.ads || 0) + chk.need; } log(s, { ty: 'ad', pid: playerId, name: p.name, msg: `reduced:${before}>${p.suspension}` }); return { ok: true, info: { reduced: true, left: p.suspension, watched: watched + 1, need: chk.need } }; }
   return { ok: true, info: { reduced: false, watched: watched + 1, need: chk.need } };
 }
 export function useProduct(s: Save, product: S.ProductId, playerId: string): R {
   if (liveMatchId()) return { ok: false, err: 'in_match' };
   const d = disc(s); if ((d.inv[product] || 0) <= 0) return { ok: false, err: 'none_owned' }; const a = activeOf(s, playerId); if (!a) return { ok: false, err: 'no_penalty' };
   const r = S.productUse(product, { kind: a.kind, left: s.players.find((x) => x.id === playerId)!.suspension }, !!s.clan && a.comp === 'clan'); if (!r.ok) return { ok: false, err: r.reason };
-  const p = s.players.find((x) => x.id === playerId)!; p.suspension = r.after; d.inv[product]--; log(s, { ty: 'product', pid: playerId, name: p.name, msg: product, p: { after: r.after } }); return { ok: true, info: { left: r.after } };
+  const p = s.players.find((x) => x.id === playerId)!; p.suspension = r.after; if (r.after === 0) discNews(s, 'news.disc.ended', { name: p.name }, 'pos'); d.inv[product]--; log(s, { ty: 'product', pid: playerId, name: p.name, msg: product, p: { after: r.after } }); return { ok: true, info: { left: r.after } };
 }
 export function buyProduct(s: Save, product: S.ProductId): R {
   const cfg = cfgOf(s); if (!cfg.enabled[product]) return { ok: false, err: 'disabled' }; const price = cfg.prices[product]; if (s.diamonds < price) return { ok: false, err: 'common.insufficient' };
-  s.diamonds -= price; disc(s).inv[product]++; log(s, { ty: 'buy', msg: product, p: { price } }); return { ok: true, info: { price } };
+  s.diamonds -= price; disc(s).inv[product]++; log(s, { ty: 'buy', msg: product, diamonds: price, p: { price } }); return { ok: true, info: { price } };
 }
 export function openPack(s: Save): R {
   const d = disc(s); if (d.inv.disciplinePack <= 0) return { ok: false, err: 'none_owned' }; d.inv.disciplinePack--; for (const [k, n] of Object.entries(S.PACK_CONTENT)) d.inv[k as S.ProductId] += n as number; log(s, { ty: 'pack', msg: 'open' }); return { ok: true };
@@ -58,9 +62,9 @@ export function appealPenalty(s: Save, playerId: string, useDefense: boolean): R
   const a = activeOf(s, playerId); if (!a) return { ok: false, err: 'no_penalty' }; const d = disc(s); if (d.appealsUsed.includes(a.id)) return { ok: false, err: 'appeal_used' };
   if (useDefense) { if ((d.inv.defenseFile || 0) <= 0) return { ok: false, err: 'none_owned' }; d.inv.defenseFile--; }
   const p = s.players.find((x) => x.id === playerId)!; const hist = { yellow: p.stats.yellow, red: p.stats.red };
-  const res = S.evaluateAppeal({ ...(a as any), defense: useDefense }, hist); const before = p.suspension; p.suspension = S.appealLeft(res, p.suspension); d.appealsUsed.push(a.id);
-  const rec = (d.pen as any[]).find((x) => x.id === a.id); if (rec) rec.appeal = res; if (d.appealsUsed.length > 80) d.appealsUsed.shift();
-  log(s, { ty: 'appeal', pid: playerId, name: p.name, msg: res, p: { before, after: p.suspension, defense: useDefense } }); return { ok: true, info: { result: res, before, after: p.suspension } };
+  const res = S.evaluateAppeal({ ...(a as any), defense: useDefense }, hist); const factors = S.appealFactors({ ...(a as any), defense: useDefense }, hist); const before = p.suspension; p.suspension = S.appealLeft(res, p.suspension); d.appealsUsed.push(a.id);
+  const rec = (d.pen as any[]).find((x) => x.id === a.id); if (rec) rec.appeal = res; discNews(s, `news.disc.${res}`, { name: p.name, before, after: p.suspension }, res === 'rejected' ? 'neg' : 'pos'); if (p.suspension === 0) discNews(s, 'news.disc.ended', { name: p.name }, 'pos'); if (d.appealsUsed.length > 80) d.appealsUsed.shift();
+  log(s, { ty: 'appeal', pid: playerId, name: p.name, msg: res, p: { before, after: p.suspension, defense: useDefense } }); return { ok: true, info: { result: res, before, after: p.suspension, factors, name: p.name } };
 }
 
 // ---- Genel reklam ödülleri (sağlık / kondisyon / moral). Kategori limitleri ve toplam 10 birlikte uygulanır; oyuncu başına günde 1 destek (kondisyon/moral).
@@ -76,7 +80,7 @@ export function rewardAd(s: Save, cat: RewardCat, playerId: string | null, now =
   if (cat === 'fitness' && p.fitness >= 100) return { ok: false, err: 'already_full' }; if (cat === 'morale' && p.morale >= 100) return { ok: false, err: 'already_full' };
   if (cat !== 'health' && (u.byPlayer[`${cat}:${p.id}`] || 0) >= 1) return { ok: false, err: 'player_once' };
   u.total++; u.cats[cat] = (u.cats[cat] || 0) + 1; u.byPlayer[`${cat}:${p.id}`] = 1; let before = 0, after = 0;
-  if (cat === 'health' && p.injury) { before = p.injury.matchesLeft; after = healAfter(before, cfg.reward.healthPct); p.injury.matchesLeft = after; if (after <= 0) p.injury = null; }
+  if (cat === 'health' && p.injury) { before = p.injury.matchesLeft; after = healAfter(before, cfg.reward.healthPct); p.injury.matchesLeft = after; if (after <= 0) { p.injury = null; discNews(s, 'news.disc.healed', { name: p.name }, 'pos'); } }
   if (cat === 'fitness') { before = p.fitness; p.fitness = Math.min(100, p.fitness + cfg.reward.fitness); after = p.fitness; }
   if (cat === 'morale') { before = p.morale; p.morale = Math.min(100, p.morale + cfg.reward.morale); after = p.morale; }
   log(s, { ty: 'ad', pid: p.id, name: p.name, msg: `reward:${cat}`, p: { before, after } }); return { ok: true, info: { done: true, before, after } };
@@ -88,5 +92,11 @@ export async function serverAdStart(o: { cat: string; pid: string; pen?: string;
   const { api, getSess } = await on(); if (!getSess()) return { ok: true }; const r = await api('POST', '/api/disc/ad/start', o); return r.ok ? { ok: true, nonce: r.data.nonce } : { ok: false, err: r.data?.error || 'offline' };
 }
 export async function serverAdCommit(nonce?: string): Promise<{ ok: boolean; err?: string }> {
-  if (!nonce) return { ok: true }; const { api } = await on(); const r = await api('POST', '/api/disc/ad/commit', { nonce }); return r.ok ? { ok: true } : { ok: false, err: r.data?.error || 'offline' };
+  if (!nonce) { setVerified(false); return { ok: true }; } const { api } = await on(); const r = await api('POST', '/api/disc/ad/commit', { nonce }); setVerified(r.ok); return r.ok ? { ok: true } : { ok: false, err: r.data?.error || 'offline' };
+}
+
+/** Maç sonrası: doğal bitmiş cezaların tamamlanmamış reklam ilerlemesi kapatılır ve haber verilir. */
+export function onSuspensionsTick(s: Save, before: string[]) {
+  const d = disc(s); for (const id of before) { const p = s.players.find((x) => x.id === id); if (!p || p.suspension > 0) continue;
+    for (const rec of d.pen as any[]) if (rec.playerId === id && d.ads[rec.id]) delete d.ads[rec.id]; discNews(s, 'news.disc.ended', { name: p.name }, 'pos'); log(s, { ty: 'penalty', pid: id, name: p.name, msg: 'ended' }); }
 }

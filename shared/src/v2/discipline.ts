@@ -6,7 +6,7 @@ export type ProductId = 'yellowPardon' | 'redReduce' | 'defenseFile' | 'discipli
 export type AppealResult = 'accepted' | 'partial' | 'rejected';
 export interface Penalty {
   id: string; kind: PenaltyKind; total: number; matchId: string; opponent: string; comp: 'league' | 'cup' | 'clan'; round: number; season: number; minute: number;
-  severity: 1 | 2 | 3; ads: number; adDay: number; reducedDay: number; appeal?: AppealResult; defense?: boolean; reason: string;
+  severity: 1 | 2 | 3; ctx?: Record<string, number | string | boolean>; ads: number; adDay: number; reducedDay: number; appeal?: AppealResult; defense?: boolean; reason: string;
 }
 export interface DiscCfg {
   adsEnabled: boolean; catAdsPerDay: number; totalAdsPerDay: number; playersPerDay: number; perPenaltyPerDay: number;
@@ -65,11 +65,21 @@ export const PACK_CONTENT: Partial<Record<ProductId, number>> = { yellowPardon: 
 
 // ---- ücretsiz disiplin itirazı: deterministik, paraya/şansa bağlı değil (ceza kaydındaki olgulardan)
 const BASE: Record<PenaltyKind, number> = { yellowAcc: 62, secondYellow: 56, redNormal: 54, redSevere: 36, board: 24 };
-export function appealScore(p: Pick<Penalty, 'id' | 'kind' | 'severity' | 'minute' | 'total' | 'defense'>, history: { yellow: number; red: number }): number {
-  const offset = ((hashString(p.id) >>> 0) % 25) - 12; // kayda sabit: aynı kayıt hep aynı sonuç, tekrar deneme yok
-  return BASE[p.kind] - 8 * (p.severity - 1) - 3 * Math.min(5, history.yellow) - 6 * Math.min(3, history.red) + (p.minute < 20 ? 3 : 0) + (p.defense ? 6 : 0) + offset;
+export interface Factor { key: 'base' | 'severity' | 'foul' | 'referee' | 'history' | 'timing' | 'evidence' | 'random'; delta: number }
+type AP = Pick<Penalty, 'id' | 'kind' | 'severity' | 'minute' | 'total' | 'defense'> & { ctx?: Penalty['ctx']; matchId?: string };
+/** İtiraz etkenleri: kart türü, olayın ağırlığı, faul bağlamı (maç olay kaydı), hakem eğilimi, disiplin geçmişi, dakika, kanıt. Para/şans satın alınmaz. */
+export function appealFactors(p: AP, history: { yellow: number; red: number }): Factor[] {
+  const c = p.ctx || {}; const sev = typeof c.severity === 'number' ? c.severity : p.severity;
+  const f: Factor[] = [{ key: 'base', delta: BASE[p.kind] }, { key: 'severity', delta: -8 * (sev - 1) }];
+  f.push({ key: 'foul', delta: (c.dangerous ? -8 : 0) + (c.aggressive ? -4 : 0) + (c.inBox === false ? 2 : 0) });
+  f.push({ key: 'referee', delta: ((hashString(p.matchId || p.id) >>> 0) % 9) - 4 }); // hakemin o maçtaki sertlik eğilimi (kayda sabit)
+  f.push({ key: 'history', delta: -3 * Math.min(5, history.yellow) - 6 * Math.min(3, history.red) });
+  f.push({ key: 'timing', delta: p.minute < 20 ? 3 : 0 }); f.push({ key: 'evidence', delta: p.defense ? 6 : 0 });
+  f.push({ key: 'random', delta: ((hashString(p.id) >>> 0) % 13) - 6 }); // olay yorum farkı: kayda sabit, tekrar denemeyle değişmez
+  return f;
 }
-export function evaluateAppeal(p: Pick<Penalty, 'id' | 'kind' | 'severity' | 'minute' | 'total' | 'defense'>, history: { yellow: number; red: number }): AppealResult {
+export const appealScore = (p: AP, history: { yellow: number; red: number }): number => appealFactors(p, history).reduce((a, x) => a + x.delta, 0);
+export function evaluateAppeal(p: AP, history: { yellow: number; red: number }): AppealResult {
   const s = appealScore(p, history); let r: AppealResult = s >= 70 ? 'accepted' : s >= 45 ? 'partial' : 'rejected';
   if ((p.kind === 'redSevere' || p.kind === 'board') && r === 'accepted') r = 'partial'; // ağır cezalar tamamen kaldırılamaz
   return r;

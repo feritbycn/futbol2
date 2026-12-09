@@ -2003,5 +2003,11 @@
   "match.liveResume": "Live match in progress – watch",
   "match.ycSusp": "Yellow-card suspension (3 yellows)",
   "menu.discipline": "Discipline Center",
-  "center.football.disc": "Discipline Center"
+  "center.football.disc": "Discipline Center",
+  "news.disc.ended": "{name}'s card suspension is over. Available for the next match!",
+  "news.disc.accepted": "The Disciplinary Board accepted {name}'s appeal. Suspension lifted.",
+  "news.disc.partial": "The Disciplinary Board cut {name}'s ban from {before} to {after} matches.",
+  "news.disc.rejected": "The Disciplinary Board rejected {name}'s appeal. The ban stands.",
+  "news.disc.healed": "Thanks to the medical team, {name} is back from injury.",
+  "notif.discReturn": "{n} player(s) finish their ban next match."
 }

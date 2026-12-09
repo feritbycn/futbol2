@@ -2003,5 +2003,11 @@
   "match.liveResume": "Canlı maç devam ediyor – izle",
   "match.ycSusp": "Sarı kart cezası (3 sarı)",
   "menu.discipline": "Disiplin Merkezi",
-  "center.football.disc": "Disiplin Merkezi"
+  "center.football.disc": "Disiplin Merkezi",
+  "news.disc.ended": "{name} adlı futbolcunun kart cezası sona erdi. Gelecek maçta forma giyebilecek!",
+  "news.disc.accepted": "Disiplin Kurulu, {name} adlı futbolcunun itirazını kabul etti. Ceza kaldırıldı.",
+  "news.disc.partial": "Disiplin Kurulu, {name} adlı futbolcunun {before} maçlık cezasını {after} maça indirdi.",
+  "news.disc.rejected": "Disiplin Kurulu, {name} adlı futbolcunun itirazını reddetti. Ceza devam ediyor.",
+  "news.disc.healed": "Sağlık ekibinin çalışmaları sonucunda {name} sakatlıktan döndü.",
+  "notif.discReturn": "{n} futbolcunun cezası gelecek maçta bitiyor."
 }
