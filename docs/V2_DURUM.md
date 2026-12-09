@@ -4,7 +4,7 @@ Bu rapor `docs/v2/futbol_guncelleme_promptu_v2.txt` (65 madde) karşısında **n
 **Tamamlandı ≠ 65 maddenin tamamı.** Bu sürümde şartnamenin büyük bölümü (özellikle klan/kasa/reklam çekirdeği) gerçek sunucu kodu + testle yapıldı; geri kalanı yapılmadı veya yalnızca kütüphane düzeyinde hazır.
 
 Gösterim: ✅ yapıldı ve otomatik testle doğrulandı · 🟡 kısmen / yalnız kütüphane veya sunucu (arayüz ya da oyun entegrasyonu yok) · ❌ yapılmadı.
-"Test edildi" = otomatik test (`npm test`, 140+ test) ve bir headless tarayıcı dumanı (klan, görevler ekranı gerçek sunucuya karşı). **Gerçek Android cihazda, gerçek VPS/PostgreSQL'de ve gerçek AdMob ile test YAPILMADI.**
+"Test edildi" = otomatik test (`npm test`, 139 test) ve bir headless tarayıcı dumanı (klan, görevler ekranı gerçek sunucuya karşı). **Gerçek Android cihazda, gerçek VPS/PostgreSQL'de ve gerçek AdMob ile test YAPILMADI.**
 
 ## Doğrulanan başlangıç durumu
 Orijinal kaynakta `npm ci`, `npm test` (65 test), `npm run typecheck`, `npm run build:web` temiz çalıştı. Eski derlenmiş Android varlıkları (`web-app/android/app/src/main/assets/public`) kaldırıldı ve `.gitignore`'a eklendi; `cap sync` her derlemede yeniden üretir.
@@ -67,10 +67,10 @@ Orijinal kaynakta `npm ci`, `npm test` (65 test), `npm run typecheck`, `npm run 
 | 65 | Klan finans merkezi / kasa hareketleri | ✅ | Görevler ekranı (günlük destek, ilerleme çubukları, kalan limit, aylık/haftalık/ömür boyu, ortak giriş, sportif görevler, geri sayım, reklam kapalıysa reklamsız görev metni) ve Kasa Hareketleri (gün/hafta/ay net, filtreler, arama, sayfalama, detay: ID/önceki-sonraki bakiye/doğrulama/aktör). Hepsi sunucu defterinden. Tarayıcı dumanı geçti; telefonda denenmedi. |
 
 ## Otomatik testler (`npm test`)
-Orijinal 65 test + yeni testler: `v2rules` (29: prestij, camia, taraftar, stadyum, klan kuralları, turnuva, kupa), `clan` (36: giriş 15/20→+200, ödül sınırları, bağış, reklam KAPALI/AÇIK, 90.000/93.000, 100.000 sınırı, yarış, yarıda kapanma, çift callback, klan değişimi, defter zinciri/ters kayıt, roller, turnuva ücret/iade/ödül, SSV uçtan uca HTTP, zamanlayıcı), `clan-economy` (9: 30/90/365 gün × küçük/orta/büyük klan). Toplam 139+.
+Orijinal 65 test + yeni testler: `v2rules` (29: prestij, camia, taraftar, stadyum, klan kuralları, turnuva, kupa), `clan` (36: giriş 15/20→+200, ödül sınırları, bağış, reklam KAPALI/AÇIK, 90.000/93.000, 100.000 sınırı, yarış, yarıda kapanma, çift callback, klan değişimi, defter zinciri/ters kayıt, roller, turnuva ücret/iade/ödül, SSV uçtan uca HTTP, zamanlayıcı), `clan-economy` (9: 30/90/365 gün × küçük/orta/büyük klan). Toplam 139 test (hepsi geçiyor).
 
 ## Ekonomi simülasyonu notu
-Reklam AÇIK modunda 50 üyeli klan ayda ~100.000 TL reklam katkısı alırken ortak görevlerden ~10.000 TL kazanıyor: reklam katkısı sınırı görev gelirinin çok üstünde, bu yüzden `ad.enabled` KAPALI bırakıldı ve yönetici onayına bağlandı. Varsayılan değerler şartnamedeki gibi bırakıldı (değiştirilmedi).
+Simülasyonda (30 gün, %60 izleme) reklam AÇIK modunda 20 üyeli klan ~43.800 TL reklam katkısı, ~9.300 TL görev geliri; 50 üyeli klan 100.000 TL (sınır) reklam, ~32.100 TL görev geliri aldı: reklam katkısı görev gelirinin 3–5 katı, bu yüzden `ad.enabled` KAPALI bırakıldı ve yönetici onayına bağlandı. Varsayılan değerler şartnamedeki gibi bırakıldı (değiştirilmedi).
 
 ## Harici anahtar/hesap bekleyenler
 AdMob uygulama/reklam birimi ve SSV; Firebase/FCM; Google Play Billing; imza anahtarı (GitHub Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` — yoksa geçici test anahtarıyla imzalanır); GitHub Pages'in repo ayarlarından etkinleştirilmesi.
