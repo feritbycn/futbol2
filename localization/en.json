@@ -1972,7 +1972,7 @@
  "v2.weekly.users": "Individual",
  "v2.weekly.first": "Week #1",
  "v2.weekly.second": "Week #2",
- "club.designInfo": "Instead of a ready logo, use the first tile (custom design): tapping color, shape, icon or pattern changes your logo.",
+ "club.designInfo": "Colors apply to the kit and the custom logo. Shape and pattern show only for \"custom design\" (first tile); with a ready logo, the logo chosen above is used.",
  "v2.recovery.title": "Your recovery code",
  "v2.recovery.note": "This code is the only way to recover your account. Store it safely; it is not shown again.",
  "v2.recovery.saved": "I saved it, continue",

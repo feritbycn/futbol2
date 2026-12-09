@@ -93,7 +93,7 @@ export function ClubCreate() {
     if (fromTeam) { s.settings = old.settings; s.clanCrest = old.clanCrest; } else { const u = JSON.parse(localStorage.getItem('fi-usernames') || '[]'); u.push(norm(P.username)); localStorage.setItem('fi-usernames', JSON.stringify(u)); }
     setSave(s); root('home');
   };
-  const Pick = ({ v, set }: { v: string; set: (c: string) => void }) => <div className="row" style={{ flexWrap: 'wrap' }}>{PALETTE.map((c) => <button key={c} onClick={() => { set(c); setLogo(''); }} style={{ width: 30, height: 30, borderRadius: 8, background: c, border: v === c ? '3px solid #fff' : '1px solid #0006' }} />)}</div>;
+  const Pick = ({ v, set }: { v: string; set: (c: string) => void }) => <div className="row" style={{ flexWrap: 'wrap' }}>{PALETTE.map((c) => <button key={c} onClick={() => set(c)} style={{ width: 30, height: 30, borderRadius: 8, background: c, border: v === c ? '3px solid #fff' : '1px solid #0006' }} />)}</div>;
   return (
     <div className="content">
       {fromTeam && <button className="btn sec sm" onClick={() => root('home')}>‹ {t('club.createLater')}</button>}
@@ -112,9 +112,10 @@ export function ClubCreate() {
       </div>
       <div className="card"><h3>{t('club.design')}</h3><p className="sm mut">{t('club.designInfo')}</p>
         <label>{t('club.colors')} 1</label><Pick v={c1} set={setC1} /><label>{t('club.colors')} 2</label><Pick v={c2} set={setC2} />
+        {logo === '' && <>
         <label>{t('club.shape')}</label><div className="optrow">{[0, 1, 2, 3, 4, 5].map((i) => <button key={i} className={`opt ${shape === i ? 'on' : ''}`} onClick={() => { setShape(i); setLogo(''); }}><Emblem club={{ colors, emblem: { shape: i, icon, pattern } }} size={46} /></button>)}</div>
-        <label>{t('club.icon')}</label><div className="optrow">{Array.from({ length: 12 }, (_, i) => <button key={i} className={`opt ${icon === i ? 'on' : ''}`} onClick={() => { setIcon(i); setLogo(''); }}><Emblem club={{ colors, emblem: { shape, icon: i, pattern } }} size={46} /></button>)}</div>
         <label>{t('club.pattern')}</label><div className="optrow">{[0, 1, 2, 3, 4].map((i) => <button key={i} className={`opt ${pattern === i ? 'on' : ''}`} onClick={() => { setPattern(i); setLogo(''); }}><Emblem club={{ colors, emblem: { shape, icon, pattern: i } }} size={46} /></button>)}</div>
+        </>}
         <label>{t('club.home')}</label><div className="optrow">{[0, 1, 2, 3, 4].map((i) => <button key={i} className={`opt ${kp === i ? 'on' : ''}`} onClick={() => setKp(i)}><Jersey c1={c1} c2={c2} pattern={i} size={50} /></button>)}</div>
       </div>
       <div className="card">
