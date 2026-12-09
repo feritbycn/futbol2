@@ -96,7 +96,7 @@ export interface Eco {
   biz: Partial<Record<BizId, number>>;
   shop: { prices: Partial<Record<ProdId, number>>; stock: Partial<Record<ProdId, number>>; hype: number; hypeLeft: number; hypeSeen: Record<string, number>; prod: { prod: ProdId; qty: number; doneRound: number }[]; champRounds: number; lastSold: Partial<Record<ProdId, number>>; lastRev: number };
   sponsors: { active: Sponsor[]; offers: Record<string, Sponsor[]>; seed: number; boostOffers: number; seeded?: boolean };
-  crisis?: number;
+  crisis?: number; fanSeen?: string[]; fanLog?: { season: number; round: number; d: number; fans: number; ev: string[] }[];
   maint: number; austerity: boolean; optimized: number; bailoutSeason: number; debt: { left: number; per: number } | null;
   jobs: Job[]; events: { cd: Record<string, number>; uses: Record<string, number> };
   ledger: LedgerEntry[]; keys: Record<string, number>; nextLedger: number;

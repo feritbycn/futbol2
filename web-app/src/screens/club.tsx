@@ -1,4 +1,4 @@
-import { prestigeTier, fanTitle } from '@fi/shared';
+import { prestigeTier, fanTitle, fanReport } from '@fi/shared';
 import React, { useMemo, useState } from 'react';
 import {
   SAT_COLORS, SAT_ICONS, satLevel, fanGroups, activeFans, loyalFans, fansDelta30, repClass, CATS, catRef, curPrice, capacities, unlockedCats, stadiumCapacity, BIZ, bizOf, bizBuildCost, bizUnlocked, bizMatchDay, bizWeekly, BIZ_MAX,
@@ -35,6 +35,21 @@ export function Crowd({ level }: { level: string }) {
   const hs = level === 'adore' ? [16, 26, 20, 28, 18, 24, 22] : level === 'happy' ? [14, 20, 17, 22, 15, 19, 18] : level === 'normal' ? [10, 14, 12, 15, 11, 13, 12] : level === 'unhappy' ? [8, 10, 9, 11, 8, 10, 9] : [6, 8, 7, 9, 6, 8, 7];
   return <div className={`crowd ${level}`} style={{ color: SAT_COLORS[level as keyof typeof SAT_COLORS] }}>{hs.map((h, i) => <i key={i} style={{ height: h }} />)}</div>;
 }
+const EV_TR: Record<string, string> = { win: 'Galibiyet', draw: 'Beraberlik', loss: 'Mağlubiyet', beatStrong: 'Güçlü rakibi yenme', loseToWeak: 'Zayıfa kaybetme', win5: '5 maçlık galibiyet serisi', loss5: '5 maçlık kayıp serisi', leagueCup: 'Lig şampiyonluğu', europe: 'Avrupa kupası', champions: 'Şampiyonlar kupası', world: 'Dünya kupası', promotion: 'Terfi', relegation: 'Küme düşme' };
+/** 24/64 taraftar gelişimi: gerçek maç/sezon olay kayıtlarından grafik, kaynak dağılımı ve prestij. */
+function FanGrowth({ e }: { e: any }) {
+  const [tab, setTab] = useState<'match' | 'month' | 'season'>('match'); const log: { season: number; round: number; d: number; fans: number; ev: string[] }[] = e.fanLog || []; const pt = prestigeTier(e.rep);
+  const series = (() => { if (tab === 'match') return log.slice(-16).map((x) => ({ k: `S${x.season} H${x.round}`, v: x.fans })); const grp = new Map<string, number>(); for (const x of log) { const k = tab === 'month' ? `S${x.season} A${Math.floor((x.round - 1) / 4) + 1}` : `Sezon ${x.season}`; grp.set(k, x.fans); } return [...grp.entries()].slice(-12).map(([k, v]) => ({ k, v })); })();
+  const lo = Math.min(...series.map((x) => x.v), Infinity), hi = Math.max(...series.map((x) => x.v), -Infinity); const net = log.reduce((a, x) => a + x.d, 0), rep = fanReport(net);
+  return <div className="card"><h3>Taraftar gelişimi</h3>
+    <div className="sm row2"><span>Prestij</span><span className="sp" /><b>{Math.round(e.rep)} • {pt.name}</b></div>
+    <div className="row2" style={{ gap: 6, margin: '6px 0' }}>{(['match', 'month', 'season'] as const).map((k) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} style={{ minHeight: 44 }} onClick={() => setTab(k)}>{k === 'match' ? 'Hafta (maç)' : k === 'month' ? 'Ay (4 hafta)' : 'Sezon'}</button>)}</div>
+    {series.length < 2 ? <div className="sm mut">Grafik için en az iki gerçek maç/olay gerekir.</div> : <div role="img" aria-label="Taraftar grafiği" style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 80 }}>{series.map((x) => <div key={x.k} title={`${x.k}: ${Math.round(x.v).toLocaleString('tr-TR')}`} style={{ flex: 1, minWidth: 4, height: `${hi === lo ? 50 : 15 + ((x.v - lo) / (hi - lo)) * 85}%`, background: 'var(--gold)', borderRadius: 2 }} />)}</div>}
+    <div className="sm mut" style={{ marginTop: 6 }}>Toplam net: {net >= 0 ? '+' : ''}{net.toLocaleString('tr-TR')} • kaynak (rapor): sportif başarı {rep.sporting.toLocaleString('tr-TR')}, prestij {rep.prestige.toLocaleString('tr-TR')}, memnuniyet {rep.satisfaction.toLocaleString('tr-TR')}, bağlı {rep.affiliated.toLocaleString('tr-TR')}, stadyum {rep.stadium.toLocaleString('tr-TR')}, terfi {rep.promotion.toLocaleString('tr-TR')}</div>
+    {log.slice(-6).reverse().map((x, i) => <div key={i} className="sm row2"><span>S{x.season} H{x.round} • {x.ev.map((v) => EV_TR[v] || v).join(' + ')}</span><span className="sp" /><b style={{ color: x.d >= 0 ? '#34d27a' : '#e5484d' }}>{x.d >= 0 ? '+' : ''}{x.d.toLocaleString('tr-TR')}</b></div>)}
+    {log.length === 0 && <div className="sm mut">Henüz taraftar olayı yok; ilk maçtan sonra burada görünür.</div>}
+    <p className="sm mut">Oyun zamanı haftalık ilerler (1 maç = 1 hafta); günlük seri yoktur, her nokta gerçek bir maç/sezon olayıdır.</p></div>;
+}
 export function Fans() {
   const { s, e, lg } = useEco(); const mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), celebrate = useStore((x) => x.celebrate), go = useStore((x) => x.go);
   const lv = satLevel(e.sat), groups = fanGroups(e, C.formIndex(s)), d30 = fansDelta30(e), tv = lg.tvIncome;
@@ -51,6 +66,7 @@ export function Fans() {
         <Kpi l={t('fans.power')} v={money(e.fans)} /><Kpi l={t('fans.active')} v={money(activeFans(e))} /><Kpi l={t('fans.loyal')} v={money(loyalFans(e))} />
         <Kpi l={t('fans.season')} v={money(e.combine.sold)} /><Kpi l={t('fans.intl')} v={money(e.intl)} /><Kpi l={t('fans.delta30')} v={sgn(d30)} c={d30 >= 0 ? 'up' : 'dn'} />
       </div>
+      <FanGrowth e={e} />
       <div className="card"><h3>{t('fans.trust')}</h3>
         {([['coach', 'fans.coachTrust'], ['board', 'fans.boardTrust'], ['transfer', 'fans.transferSat'], ['ticket', 'fans.ticketSat'], ['service', 'fans.serviceSat'], ['loyalty', 'fans.loyalty']] as const).map(([k, l]) => <div key={k} style={{ marginBottom: 6 }}><div className="row sm"><span>{t(l)}</span><span className="sp" /><b>{Math.round(e.trust[k])}</b></div><Bar v={e.trust[k]} kind={e.trust[k] >= 60 ? 'g' : e.trust[k] >= 40 ? 'y' : 'r'} /></div>)}</div>
       <div className="card"><h3>{t('fans.groups')}</h3>{groups.map((g) => <div key={g.id} style={{ marginBottom: 8 }}><div className="row sm"><b>{t(`group.${g.id}`)}</b><span className="sp" /><span className="mut">{money(g.count)}</span><b style={{ marginInlineStart: 8, color: SAT_COLORS[satLevel(g.sat)] }}>{g.sat}</b></div><Bar v={g.sat} kind={g.sat >= 60 ? 'g' : g.sat >= 40 ? 'y' : 'r'} /><small className="mut">{t(`group.${g.id}.want`)}</small></div>)}</div>

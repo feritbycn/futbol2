@@ -72,6 +72,11 @@ export function importance(s: Save, oppId: string) {
 }
 /** 20/64: kurulu stadyum sistemlerinin ekonomi etkileri (bilet talebi, VIP, yayın, bakım aşınması, güvenlik). */
 export const sfx = (s: Save) => SH.stadFx((s as any).stad?.sys || {});
+/** Sezon/kupa/terfi olayı: tek anahtarla bir kez; aynı fanDelta formülü. */
+export function fanSeason(s: Save, ev: SH.FanEvent, key: string) {
+  const e = ensureEco(s); e.fanSeen ||= []; if (e.fanSeen.includes(key)) return 0; const loyal = Math.round((SH.loyalFans(e) / Math.max(1, e.fans)) * 100); const d = SH.fanDelta(ev, { fans: e.fans, prestige: e.rep, satisfaction: e.sat, loyalty: loyal });
+  e.fans = Math.max(100, SH.applyFans(e.fans, d)); e.hist.push(e.fans); if (e.hist.length > 40) e.hist.shift(); e.fanSeen.push(key); (e.fanLog ||= []).push({ season: s.season, round: s.round, d, fans: e.fans, ev: [ev] }); if (e.fanLog.length > 120) e.fanLog.shift(); return d;
+}
 export function saleCtx(s: Save, f: { home: string; away: string; id: string }): SaleCtx {
   const e = ensureEco(s), lg = S.leagueOf(s.leagueId), oppId = f.home === S.MY_ID ? f.away : f.home, my = S.setupPower(S.mySetup(s)).effective;
   const demand: DemandIn = {
@@ -261,7 +266,14 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
   if (res === 'W') { applySat(e, 'win', R); if (derby) applySat(e, 'derbyWin', R); if (oppP > myP * 1.05) applySat(e, 'winStrong', R); if (seq.slice(0, 3).every((x) => x === 'W') && seq.length >= 3) applySat(e, 'winStreak', R); e.trust.coach = Math.min(100, e.trust.coach + 2); }
   else if (res === 'D') applySat(e, 'draw', R);
   else { applySat(e, 'loss', R); if (derby) applySat(e, 'derbyLoss', R); if (oppP < myP * 0.9) applySat(e, 'lossWeak', R); if (seq.slice(0, 3).every((x) => x === 'L') && seq.length >= 3) applySat(e, 'lossStreak', R); e.trust.coach = Math.max(0, e.trust.coach - 2.5); }
-  fansTick(e, { res, tier: lg.tier }, cfg);
+  { // 24/64: bir maç = TEK fanDelta (anahtar: fikstür); gerçek sonuç, rakip gücü ve seri; prestij=itibar; sadakat kayıp direncini belirler
+    const key = `m:${f.id}`; e.fanSeen ||= []; if (!e.fanSeen.includes(key)) {
+      const all = s.history.map((x) => (x.gf > x.ga ? 'W' : x.gf === x.ga ? 'D' : 'L') as 'W' | 'D' | 'L'); const seq2 = [res, ...all]; const loyal = Math.round((SH.loyalFans(e) / Math.max(1, e.fans)) * 100);
+      const r = SH.matchFanDelta({ fans: e.fans, prestige: e.rep, satisfaction: e.sat, loyalty: loyal }, { res, oppStrength: oppP, ownStrength: myP, winStreak: SH.streakOf(seq2, 'W'), lossStreak: SH.streakOf(seq2, 'L') });
+      e.fans = Math.max(100, SH.applyFans(e.fans, r.delta)); e.hist.push(e.fans); if (e.hist.length > 40) e.hist.shift(); e.fanSeen.push(key); if (e.fanSeen.length > 400) e.fanSeen.shift();
+      (e.fanLog ||= []).push({ season: s.season, round: R, d: r.delta, fans: e.fans, ev: r.events }); if (e.fanLog.length > 120) e.fanLog.shift();
+    }
+  }
   const priceRatio = (() => { const rec = e.tickets[f.id]; if (!rec) return 1; let n = 0, acc = 0; for (const c of CATS) { const k = rec.sold[c.id] || 0, pr = rec.prices[c.id]; if (k && pr) { n += k; acc += k * (pr / catRef(c, lg.tier)); } } return n ? acc / n : 1; })();
   if (myHome) { if (priceRatio > 1.4) { applySat(e, 'highTickets', R, Math.min(2, priceRatio - 1)); e.trust.ticket = Math.max(0, e.trust.ticket - 5); } else if (priceRatio < 0.85) { applySat(e, 'cheapTickets', R); e.trust.ticket = Math.min(100, e.trust.ticket + 2); } else e.trust.ticket += (60 - e.trust.ticket) * 0.1; }
   if (e.maint < 45) { applySat(e, 'noMaint', R); e.trust.service = Math.max(0, e.trust.service - 3); } else e.trust.service += ((40 + e.maint * 0.5 + Object.keys(e.biz).length * 3) - e.trust.service) * 0.1;
@@ -305,9 +317,9 @@ export function onSeasonEnd(s: Save, o: { rank: number; champion: boolean; promo
     sp.seasonsLeft--;
   }
   e.sponsors.active = e.sponsors.active.filter((x) => x.seasonsLeft > 0);
-  if (o.champion) { applySat(e, 'title', s.round); fansBump(e, 0.05, lg.tier); e.shop.champRounds = 6; e.repParts.success = Math.min(100, e.repParts.success + 10); pushNews(e, { tone: 'pos', icon: 'trophy', key: 'news.champion' }, s.season, s.round, false); }
-  if (o.promoted) { applySat(e, 'promotion', s.round); fansBump(e, 0.06, lg.tier); pushNews(e, { tone: 'pos', icon: 'trend', key: 'news.promoted' }, s.season, s.round, false); }
-  if (o.relegated) { applySat(e, 'relegation', s.round); fansBump(e, -0.08, lg.tier); pushNews(e, { tone: 'neg', icon: 'trend', key: 'news.relegated' }, s.season, s.round, false); }
+  if (o.champion) { applySat(e, 'title', s.round); fanSeason(s, 'leagueCup', `title:${s.season}`); e.shop.champRounds = 6; e.repParts.success = Math.min(100, e.repParts.success + 10); pushNews(e, { tone: 'pos', icon: 'trophy', key: 'news.champion' }, s.season, s.round, false); }
+  if (o.promoted) { applySat(e, 'promotion', s.round); fanSeason(s, 'promotion', `promo:${s.season}`); pushNews(e, { tone: 'pos', icon: 'trend', key: 'news.promoted' }, s.season, s.round, false); }
+  if (o.relegated) { applySat(e, 'relegation', s.round); fanSeason(s, 'relegation', `rel:${s.season}`); pushNews(e, { tone: 'neg', icon: 'trend', key: 'news.relegated' }, s.season, s.round, false); }
   // bekleyen SkorX tahminleri geçersiz sayılır (hak iade edilmez; günlük hak zaten sezon sonrası yenilenir)
   for (const p of e.skx.preds) if (p.status === 'pending' && p.season === s.season) p.status = 'void';
   e.skx.seasonTp = 0;
