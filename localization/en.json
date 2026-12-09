@@ -2022,5 +2022,6 @@
   "menu.clanCalendar": "Clan Calendar",
   "menu.myTeams": "My teams",
   "menu.officialSquad": "Official Clan Squad",
-  "menu.assistant": "Auto Assistant Manager"
+  "menu.assistant": "Auto Assistant Manager",
+  "v2.err.not_qualified": "Your clan is not qualified for this tournament; no fee was charged."
 }

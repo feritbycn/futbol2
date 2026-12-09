@@ -6,7 +6,7 @@ import { ClanService } from './clan';
 import { KeyProvider, verifySsv } from './ssv';
 
 export const CLAN_MIN_LEVEL = 5;
-const code = (e: string) => (e === 'forbidden' || e === 'level_too_low' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'duplicate' || e === 'already_in_clan' || e === 'name_taken' ? 409 : 400);
+const code = (e: string) => (e === 'forbidden' || e === 'level_too_low' || e === 'not_qualified' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'duplicate' || e === 'already_in_clan' || e === 'name_taken' ? 409 : 400);
 export function registerClan(app: express.Express, svc: ClanService, auth: express.RequestHandler, admin: express.RequestHandler, opts: { keys: KeyProvider; adUnit: string }) {
   const limiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
   const R = express.Router(); R.use(auth, limiter);
@@ -49,6 +49,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   // turnuvalar
   R.get('/clan/tournaments/:id', async (req, res) => { const t = await svc.tournament(String(req.params.id)); if (!t) return res.status(404).json({ error: 'not_found' }); const { regs, ...rest } = t; res.json({ ...rest, entrants: Object.keys(regs).length, mine: regs[(await svc.clanIdOf(uid(req))) || 0] ? true : false }); });
   R.get('/clan/tournaments', async (_q, res) => res.json((await svc.listTournaments()).map((t) => ({ ...t, regs: Object.keys(t.regs).length }))));
+  R.get('/clan/tournaments/:id/eligibility', async (req, res) => send(res, await svc.eligibility(uid(req), String(req.params.id))));
   R.post('/clan/tournaments/:id/register', async (req, res) => { const b = S1(z.object({ members: z.array(z.number().int()) }), req, res); if (!b) return; send(res, await svc.register(uid(req), String(req.params.id), b.members)); });
   R.post('/clan/tournaments/:id/cancel', async (req, res) => send(res, await svc.cancelRegistration(uid(req), String(req.params.id))));
   // reklam: başlat → (AdMob oynatır) → SSV sunucudan sunucuya ödülü işler. İstemci "tamamlandı" demesi tek başına ödül vermez.
@@ -68,7 +69,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   A.post('/clan/:id/ledger/:entry/reverse', async (req, res) => send(res, await svc.reverse(Number(req.params.id), String(req.params.entry), 'admin', String(req.body?.note || 'düzeltme'))));
   A.get('/clan/:id/ledger/verify', async (req, res) => res.json(await svc.verifyLedger(Number(req.params.id))));
   A.post('/wallet/:uid/adjust', async (req, res) => { const b = z.object({ amount: z.number().int(), key: z.string().min(4), diamonds: z.number().int().optional() }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); await svc.audit('admin', 'wallet_adjust', { uid: req.params.uid, ...b.data }); res.json({ ok: await svc.creditWallet(Number(req.params.uid), b.data.amount, 'admin', 'adm:' + b.data.key, b.data.diamonds || 0) }); });
-  A.post('/tournaments', async (req, res) => { const b = z.object({ kind: z.enum(['amateur', 'rising', 'continents', 'europe', 'champions', 'world']), teamSize: z.union([z.literal(10), z.literal(20)]), season: z.string(), opensAt: z.number(), locksAt: z.number() }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); res.json(await svc.createTournament(b.data, 'admin')); });
+  A.post('/tournaments', async (req, res) => { const b = z.object({ kind: z.enum(['amateur', 'rising', 'continents', 'europe', 'champions', 'world']), teamSize: z.union([z.literal(5), z.literal(10), z.literal(20)]), season: z.string(), opensAt: z.number(), locksAt: z.number() }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); res.json(await svc.createTournament(b.data, 'admin')); });
   A.post('/tournaments/:id/lock', async (req, res) => send(res, await svc.lockTournament(String(req.params.id), 'admin')));
   /** İstisnai denetlenen düzeltme: normal işleyiş otomatiktir (sunucu maç motoru). Gerekçe zorunlu, denetim kaydına yazılır; otomatik tur sürerken engellenir. */
   const override = async (req: express.Request, res: express.Response, action: string, fn: () => Promise<any>) => {

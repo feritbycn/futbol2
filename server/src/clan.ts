@@ -327,19 +327,25 @@ export class ClanService {
   }
 
   // ---------------------------------------------------------------- turnuvalar
-  async createTournament(t: { kind: S.TournamentKind; name?: string; teamSize: 10 | 20; season: string; opensAt: number; locksAt: number }, actor: string) {
+  async createTournament(t: { kind: S.TournamentKind; name?: string; teamSize: 5 | 10 | 20; season: string; opensAt: number; locksAt: number }, actor: string) {
     return this.lock(async () => { const id = `T${((await this.store.kvGet('tournext')) as number | undefined) || 1}`; await this.store.kvPut('tournext', Number(id.slice(1)) + 1); const cfg = await this.cfg();
-      const tour = { id, kind: t.kind, name: t.name || S.TOURNAMENT_NAMES[t.kind], teamSize: t.teamSize, season: t.season, fee: S.tournamentFee(t.kind, cfg.fees), opensAt: t.opensAt, locksAt: t.locksAt, status: 'open' as 'open' | 'locked' | 'done', regs: {} as Record<string, any>, rulesPublished: S.KNOCKOUT_RULES }; // ücret ilan anında dondurulur (geriye dönük değişmez)
+      const tour = { id, kind: t.kind, name: t.name || S.TOURNAMENT_NAMES[t.kind], teamSize: t.teamSize, season: t.season, fee: S.tournamentFee(t.kind, cfg.fees), opensAt: t.opensAt, locksAt: t.locksAt, seasonEndsAt: t.opensAt + S.SEASON_DAYS * 86_400_000, status: 'open' as 'open' | 'locked' | 'done', regs: {} as Record<string, any>, rulesPublished: S.KNOCKOUT_RULES }; // ücret ilan anında dondurulur (geriye dönük değişmez)
       await this.store.kvPut(`tour:${id}`, tour); await this.audit(actor, 'tournament_create', tour); return tour; });
   }
+  async addQual(clanId: number, kind: string) { await this.store.kvUpdate(`qual:${clanId}`, (cur: string[] | undefined) => [...new Set([...(cur || []), kind])]); }
   async putTour(t: any) { await this.store.kvPut(`tour:${t.id}`, t); }
   async tournament(id: string): Promise<any> { return this.store.kvGet(`tour:${id}`); }
   async listTournaments(): Promise<any[]> { return (await this.store.kvList('tour:')).map((x) => x.value); }
+  private elig?: (clanId: number, tour: any) => Promise<S.Qualification>;
+  /** Sportif yeterlilik sağlayıcısı (klan savaş ligi + geçmiş sezon hakkı). Ücret kesilmeden ÖNCE denetlenir. */
+  setEligibility(fn: (clanId: number, tour: any) => Promise<S.Qualification>) { this.elig = fn; }
+  async eligibility(uid: number, tid: string): Promise<any | Err> { const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const tour = await this.tournament(tid); if (!tour) return { error: 'not_found' }; return this.elig ? this.elig(c.id, tour) : { ok: true, needTier: 0, tier: 0, viaSeason: false }; }
   async register(uid: number, tid: string, members: number[]): Promise<{ ok: true; fee: number; reward: number } | Err> {
     return this.lock(async () => {
       const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'tournament')) return { error: 'forbidden' };
       const tour = await this.tournament(tid); if (!tour) return { error: 'not_found' }; const t = this.now(); if (tour.status !== 'open' || t < tour.opensAt || t > tour.locksAt) return { error: 'closed' }; if (tour.regs[c.id]) return { error: 'already_registered' };
       const set = [...new Set(members)]; if (set.length !== tour.teamSize || !set.every((m) => c.members[m])) return { error: 'bad_roster' };
+      if (this.elig) { const q = await this.elig(c.id, tour); if (!q.ok) return { error: 'not_qualified', need: q.needTier, tier: q.tier } as any; }
       await this.roll(c); const r = await this.post(c, { dir: 'out', source: 'tournament', amount: tour.fee, actor: uid, ref: `reg:${tid}`, key: `fee:${tid}:${c.id}`, note: `${tour.name} katılım ücreti` }); if (r === 'insufficient') return { error: 'insufficient_funds' }; if (typeof r === 'string' && tour.fee > 0) return { error: r };
       tour.regs[c.id] = { clanId: c.id, roster: set, paid: tour.fee, refunded: false, played: {}, assigned: {} }; await this.store.kvPut(`tour:${tid}`, tour);
       const cfg = await this.cfg(); let reward = 0; if (set.length >= cfg.tasks.official.members) reward = await this.taskReward(c, cfg.tasks.official.reward, `official:${tid}:${c.id}`, `official:${tid}`, 'Resmi turnuva katılımı', 'weekly'); await this.news(c.id, 'tournament_reg', { tid, name: tour.name });

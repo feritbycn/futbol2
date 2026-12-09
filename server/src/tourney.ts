@@ -143,6 +143,7 @@ export class TourneyService {
     const rk = this.ranking(tour); tour.run.ranking = rk; const results = rk.slice(0, 10).map((id, i) => ({ clanId: id, rank: i + 1 }));
     const r = await this.clans.settleU(tour.id, results, 'scheduler'); if ('error' in r && r.error !== 'already_settled') return false;
     const t2 = await this.clans.tournament(tour.id); t2.run = tour.run; await this.clans.putTour(t2);
+    const nk = S.nextKind(tour.kind); if (nk) for (const id of rk.slice(0, S.QUALIFY_TOP)) await this.clans.addQual(id, nk); // geçmiş sezon hakkı: ilk 3 bir üst kademeye hak kazanır
     for (const e of tour.run.entrants) await this.clans.news(e.id, 'tournament_final', { tid: tour.id, name: tour.name, rank: rk.indexOf(e.id) + 1 }); return true;
   }
 }

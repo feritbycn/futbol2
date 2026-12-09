@@ -21,3 +21,16 @@ export function settlePrize(kind: TournamentKind, rank: number, locked: Particip
   for (const p of locked) { const ok = p.assigned > 0 && p.played / p.assigned >= minDone - 1e-9; if (ok) payouts.push({ userId: p.userId, amount: per, diamonds: dia }); else ineligible.push(p.userId); }
   return { total, playersPool: pool, clanShare, perPerson: per, payouts, forfeited: per * ineligible.length + (pool - per * n), ineligible };
 }
+
+// ---- 12/64 sportif yeterlilik, sezon ve formatlar
+export const TOURNAMENT_ORDER: TournamentKind[] = ['amateur', 'rising', 'continents', 'europe', 'champions', 'world'];
+/** Katılım için gereken klan savaş ligi kademesi (CLAN_TIERS indeksi). Alt turnuvada ilk 3 bitiren klan bir üst kademeye geçmiş sezon hakkı kazanır. */
+export const REQUIRED_TIER: Record<TournamentKind, number> = { amateur: 0, rising: 1, continents: 2, europe: 3, champions: 4, world: 5 };
+export const SEASON_DAYS = 30;
+export const TEAM_SIZES = [5, 10, 20] as const;
+export const QUALIFY_TOP = 3;
+export const nextKind = (k: TournamentKind): TournamentKind | null => TOURNAMENT_ORDER[TOURNAMENT_ORDER.indexOf(k) + 1] ?? null;
+export interface Qualification { ok: boolean; needTier: number; tier: number; viaSeason: boolean }
+export function qualification(kind: TournamentKind, tier: number, unlocked: string[] = []): Qualification {
+  const needTier = REQUIRED_TIER[kind]; const viaSeason = unlocked.includes(kind); return { ok: tier >= needTier || viaSeason, needTier, tier, viaSeason };
+}
