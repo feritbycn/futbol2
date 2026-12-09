@@ -172,7 +172,7 @@ export function Report() {
       {(r.injuries.filter((i) => i.side === my).length > 0) && <div className="card"><h3>{t('match.newInjuries')}</h3>{r.injuries.filter((i) => i.side === my).map((i) => <div key={i.playerId} className="sm"><Icon name="injury" size={13} /> {mine.find((p) => p.id === i.playerId)?.name} – {i.matches} {t('common.matches')}</div>)}</div>}
       {(() => { const ys = mine.filter((p) => p.yellow > 0 && (s.players.find((x) => x.id === p.id)?.suspension || 0) > 0 && !r.suspensions.some((q) => q.playerId === p.id)); return ys.length > 0 && <div className="card"><h3>{t('match.yellowBan')}</h3>{ys.map((p) => <div key={p.id} className="sm"><Icon name="redcard" size={13} /> {p.name} – {t('match.yellowBanNote', { n: G.YELLOW_LIMIT })}</div>)}</div>; })()}
       {(r.suspensions.filter((i) => i.side === my).length > 0) && <div className="card"><h3>{t('match.newSuspensions')}</h3>{r.suspensions.filter((i) => i.side === my).map((i) => <div key={i.playerId} className="sm"><Icon name="redcard" size={13} /> {mine.find((p) => p.id === i.playerId)?.name} – {i.matches}</div>)}</div>}
-      <button className="btn full" onClick={() => root('home')}>{t('match.continue')}</button>
+      <div className="stickybtn"><button className="btn full" onClick={() => root('home')}>{t('match.continue')}</button></div>
       <div style={{ height: 24 }} />
     </Page>
   );

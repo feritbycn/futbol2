@@ -260,3 +260,4 @@ html,body{max-width:100vw;overflow-x:hidden}.app{width:100%;min-width:0}.card{mi
 .fb.W{background:#1fa95b}.fb.D{background:#c99a14}.fb.L{background:#d23b3b}.fb.N{background:#ffffff1c;color:#fff8;box-shadow:none}
 .fbs.lg .fb{width:28px;height:28px;font-size:14px}
 .tl.tlscroll{max-height:42vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:2px 4px 2px 0;scrollbar-width:thin}
+.stickybtn{position:sticky;bottom:0;z-index:6;padding:12px 0 10px;margin-top:8px;background:linear-gradient(180deg,#050b2200,#050b22 45%)}
