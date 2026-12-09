@@ -43,7 +43,7 @@ describe('oyun döngüsü', () => {
     // üçüncü oyuncu bugün reddedilir (günde 2 oyuncu)
     const w = s.players.find((x) => x.id !== p.id && x.id !== q.id)!; w.suspension = 1; D.recordPenalty(s, w.id, { kind: 'yellowAcc', total: 1, matchId: 'm2', opponent: 'X', comp: 'league', round: 2, minute: 3, reason: 'y' }); expect(D.adWatched(s, w.id)).toMatchObject({ ok: false, err: 'player_limit' });
     // ürün: envanter yoksa reddedilir; alınca kullanılır; elmas düşer
-    expect(D.useProduct(s, 'redReduce', q.id)).toMatchObject({ ok: false, err: 'none_owned' }); s.diamonds = 100; expect(D.buyProduct(s, 'redReduce').ok).toBe(true); expect(s.diamonds).toBe(80); expect(D.useProduct(s, 'redReduce', q.id).ok).toBe(true); expect(q.suspension).toBe(0);
+    expect(D.useProduct(s, 'redReduce', q.id)).toMatchObject({ ok: false, err: 'none_owned' }); s.diamonds = 100; expect(D.buyProduct(s, 'redReduce').ok).toBe(true); expect(s.diamonds).toBe(80); expect(D.useProduct(s, 'redReduce', q.id)).toMatchObject({ ok: false, err: 'penalty_daily_limit' }); expect(D.useProduct(s, 'redReduce', q.id, Date.now() + 86_400_000).ok).toBe(true); expect(q.suspension).toBe(0);
     // paket: 3 af + 1 indirim; ağır ceza ürünle azalmaz; itiraz tek hak
     D.buyProduct(s, 'disciplinePack'); expect(D.openPack(s).ok).toBe(true); expect(D.disc(s).inv.yellowPardon).toBe(3);
     const z = s.players.find((x) => ![p.id, q.id, w.id].includes(x.id))!; z.suspension = 4; D.recordPenalty(s, z.id, { kind: 'redSevere', total: 4, matchId: 'm3', opponent: 'X', comp: 'league', round: 3, minute: 9, reason: 'red' }); expect(D.useProduct(s, 'redReduce', z.id)).toMatchObject({ ok: false, err: 'severe' });

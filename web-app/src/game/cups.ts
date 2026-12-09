@@ -4,7 +4,8 @@ import * as S from '@fi/shared';
 import { simulateMatch, summarize } from '@fi/match-engine';
 import type { MatchResult } from '@fi/match-engine';
 import type { Save } from './state';
-import { MY_ID, world, leagueOf, matchConfig, botSetup, clubDef, standings } from './state';
+import { MY_ID, world, leagueOf, matchConfig, botSetup, clubDef, standings, YELLOW_LIMIT } from './state';
+import { recordPenalty, onSuspensionsTick } from './discipline';
 import * as C from './club';
 import { calRead } from './calendar';
 
@@ -51,7 +52,12 @@ function applyMine(s: Save, f: S.CupFix, res: MatchResult) {
   const side = f.home === MY_ID ? 'home' : 'away'; const byId = new Map(s.players.map((p) => [p.id, p])); const gf = res.score[side === 'home' ? 0 : 1], ga = res.score[side === 'home' ? 1 : 0]; const won = gf > ga;
   for (const ps of res.players.filter((x) => x.side === side)) { const p = byId.get(ps.id); if (!p) continue; const st = p.stats; st.apps++; if (ps.started) st.starts++; st.goals += ps.goals; st.assists += ps.assists; st.shots += ps.shots; st.shotsOnTarget += ps.onTarget; st.passes += ps.passes; st.passesOk += ps.passesOk; st.tackles += ps.tackles; st.saves += ps.saves; st.yellow += ps.yellow; st.red += ps.red; st.ratingSum += ps.rating; p.fitness = S.clamp(ps.fitnessEnd, 0, 100); p.form = S.clamp(p.form + (ps.rating - 6.5) * 4, 10, 95); p.morale = S.clamp(p.morale + (won ? 4 : gf === ga ? 0 : -4), 10, 100); }
   for (const inj of res.injuries.filter((x) => x.side === side)) { const p = byId.get(inj.playerId); if (p) p.injury = { type: inj.type as any, matchesLeft: inj.matches }; }
-  for (const sp of res.suspensions.filter((x) => x.side === side)) { const p = byId.get(sp.playerId); if (p) p.suspension = Math.max(p.suspension, sp.matches); }
+  // 41/64 disiplin: kupa da RESMİ maçtır → bekleyen ceza oynanmayan her kupa maçıyla düşer; yeni kartlar sebep/organizasyon (kupa) ile kayda geçer.
+  const matchId = `${s.season}-cup-${f.id}`, opp = f.home === MY_ID ? f.away : f.home, played = new Set(res.players.filter((x) => x.side === side).map((x) => x.id)); const susBefore = s.players.filter((p) => p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id)).map((p) => p.id);
+  for (const p of s.players) if (p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id) && !played.has(p.id)) p.suspension--;
+  for (const ps of res.players.filter((x) => x.side === side)) { const p = byId.get(ps.id); if (p && ps.yellow > 0 && !res.suspensions.some((x) => x.playerId === ps.id)) { p.yAcc = (p.yAcc || 0) + ps.yellow; if (p.yAcc >= YELLOW_LIMIT) { p.yAcc -= YELLOW_LIMIT; p.suspension = Math.max(p.suspension, 1); recordPenalty(s, p.id, { kind: 'yellowAcc', total: 1, matchId, opponent: opp, comp: 'cup', round: f.round, minute: 0, reason: 'yellow_acc' }); } } }
+  for (const sp of res.suspensions.filter((x) => x.side === side)) { const p = byId.get(sp.playerId); if (p) { p.suspension = Math.max(p.suspension, sp.matches); const sec = res.events.some((e) => e.type === 'secondYellow' && e.playerId === sp.playerId); const ev = res.events.filter((e) => (e.type === 'red' || e.type === 'secondYellow') && e.playerId === sp.playerId)[0]; recordPenalty(s, p.id, { kind: S.classify({ secondYellow: sec, red: true, matches: sp.matches }), total: sp.matches, matchId, opponent: opp, comp: 'cup', round: f.round, minute: ev?.minute ?? 0, reason: sec ? 'second_yellow' : 'red', ctx: ev?.data }); } }
+  onSuspensionsTick(s, susBefore);
   return { gf, ga, won };
 }
 const PRIZE_K: Record<string, number> = { G: 0.004, R32: 0.006, R16: 0.01, QF: 0.02, SF: 0.04, F: 0.08 };

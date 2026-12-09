@@ -44,11 +44,16 @@ export function adWatched(s: Save, playerId: string, now = Date.now()): R {
   if (watched + 1 >= chk.need) { const p = s.players.find((x) => x.id === playerId)!; const before = p.suspension; p.suspension = Math.max(0, p.suspension - 1); d.ads[a.id] = 0; if (p.suspension === 0) discNews(s, 'news.disc.ended', { name: p.name }, 'pos'); if (done) { done.reducedDay = u.day; done.ads = (done.ads || 0) + chk.need; } log(s, { ty: 'ad', pid: playerId, name: p.name, msg: `reduced:${before}>${p.suspension}` }); return { ok: true, info: { reduced: true, left: p.suspension, watched: watched + 1, need: chk.need } }; }
   return { ok: true, info: { reduced: false, watched: watched + 1, need: chk.need } };
 }
-export function useProduct(s: Save, product: S.ProductId, playerId: string): R {
+/** Disiplin ürünü: günlük 2 farklı oyuncu sınırı reklamla ORTAKTIR; aynı oyuncu aynı ceza günde en fazla 1 maç azalır (reklam+ürün birlikte). Resmi klan, ağır ceza ve kurul cezası ürünle azalmaz. */
+export function useProduct(s: Save, product: S.ProductId, playerId: string, now = Date.now()): R {
   if (liveMatchId()) return { ok: false, err: 'in_match' };
   const d = disc(s); if ((d.inv[product] || 0) <= 0) return { ok: false, err: 'none_owned' }; const a = activeOf(s, playerId); if (!a) return { ok: false, err: 'no_penalty' };
-  const r = S.productUse(product, { kind: a.kind, left: s.players.find((x) => x.id === playerId)!.suspension }, !!s.clan && a.comp === 'clan'); if (!r.ok) return { ok: false, err: r.reason };
-  const p = s.players.find((x) => x.id === playerId)!; p.suspension = r.after; if (r.after === 0) discNews(s, 'news.disc.ended', { name: p.name }, 'pos'); d.inv[product]--; log(s, { ty: 'product', pid: playerId, name: p.name, msg: product, p: { after: r.after } }); return { ok: true, info: { left: r.after } };
+  const p = s.players.find((x) => x.id === playerId)!; const r = S.productUse(product, { kind: a.kind, left: p.suspension }, !!s.clan && a.comp === 'clan'); if (!r.ok) return { ok: false, err: r.reason };
+  const cfg = cfgOf(s), u = rollDay(s, now), rec = (d.pen as any[]).find((x) => x.id === a.id);
+  if (!u.players.includes(playerId) && u.players.length >= cfg.playersPerDay) return { ok: false, err: 'player_limit' };
+  if (rec && rec.reducedDay === u.day && cfg.perPenaltyPerDay <= 1) return { ok: false, err: 'penalty_daily_limit' };
+  p.suspension = r.after; if (!u.players.includes(playerId)) u.players.push(playerId); if (rec) { rec.reducedDay = u.day; rec.byProduct = (rec.byProduct || 0) + 1; }
+  if (r.after === 0) discNews(s, 'news.disc.ended', { name: p.name }, 'pos'); d.inv[product]--; log(s, { ty: 'product', pid: playerId, name: p.name, msg: product, p: { after: r.after } }); return { ok: true, info: { left: r.after } };
 }
 export function buyProduct(s: Save, product: S.ProductId): R {
   const cfg = cfgOf(s); if (!cfg.enabled[product]) return { ok: false, err: 'disabled' }; const price = cfg.prices[product]; if (s.diamonds < price) return { ok: false, err: 'common.insufficient' };
@@ -59,6 +64,7 @@ export function openPack(s: Save): R {
 }
 /** Ücretsiz itiraz: ceza başına bir kez; sonuç deterministik ve cezaya uygulanır. Savunma Dosyası yalnız kanıt puanı ekler. */
 export function appealPenalty(s: Save, playerId: string, useDefense: boolean): R {
+  if (liveMatchId()) return { ok: false, err: 'in_match' }; // aktif maçta karar değişmez
   const a = activeOf(s, playerId); if (!a) return { ok: false, err: 'no_penalty' }; const d = disc(s); if (d.appealsUsed.includes(a.id)) return { ok: false, err: 'appeal_used' };
   if (useDefense) { if ((d.inv.defenseFile || 0) <= 0) return { ok: false, err: 'none_owned' }; d.inv.defenseFile--; }
   const p = s.players.find((x) => x.id === playerId)!; const hist = { yellow: p.stats.yellow, red: p.stats.red };
@@ -100,7 +106,7 @@ export async function serverAdCommit(nonce?: string): Promise<{ ok: boolean; err
 /** Maç sonrası: doğal bitmiş cezaların tamamlanmamış reklam ilerlemesi kapatılır ve haber verilir. */
 export function onSuspensionsTick(s: Save, before: string[]) {
   const d = disc(s); for (const id of before) { const p = s.players.find((x) => x.id === id); if (!p || p.suspension > 0) continue;
-    for (const rec of d.pen as any[]) if (rec.playerId === id && d.ads[rec.id]) delete d.ads[rec.id]; discNews(s, 'news.disc.ended', { name: p.name }, 'pos'); log(s, { ty: 'penalty', pid: id, name: p.name, msg: 'ended' }); }
+    for (const rec of d.pen as any[]) if (rec.playerId === id) { if (d.ads[rec.id]) delete d.ads[rec.id]; if (!rec.ended) rec.ended = { season: s.season, round: s.round }; /* doğal bitiş: kayıt kapanır, ilerleme silinir */ } discNews(s, 'news.disc.ended', { name: p.name }, 'pos'); log(s, { ty: 'penalty', pid: id, name: p.name, msg: 'ended' }); }
 }
 
 /** Sağlık / enerji / moral ürünü kullan (envanterden). Başarısızsa ürün düşmez. */
