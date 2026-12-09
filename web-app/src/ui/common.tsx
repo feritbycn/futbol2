@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { emblemSvg, jerseySvg, xpForNextLevel } from '@fi/shared';
+import { emblemSvg, jerseySvg, xpForNextLevel, effectForRank, ANIMATED } from '@fi/shared';
 import { t, fmt, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import { Icon } from './icons';
@@ -87,7 +87,20 @@ export function Crest({ id, size = 18 }: { id?: string; size?: number }) {
   if (!id || !CLAN_CRESTS.some(([k]) => k === id)) return null;
   return <img className="crest" src={asset(`clan-crests/${id}.png`)} width={size} height={size} alt="" loading="lazy" />;
 }
-export const UserName = ({ name, crest, size = 18 }: { name: string; crest?: string; size?: number }) => <span className="uname"><Crest id={crest} size={size} />{name}</span>;
+/** Kullanıcının kendi şampiyonluk efekti: test modu sırası veya klanın gerçek efekti (ClanHub önbelleğe yazar). */
+const myFx = (): { kind: string; animated: boolean } => {
+  try {
+    const tr = localStorage.getItem('fi.testEffectRank');
+    if (tr) { const k = effectForRank(Number(tr)); return { kind: k, animated: !!ANIMATED[k] }; }
+    const v = JSON.parse(localStorage.getItem('fi.myFx') || 'null'); if (v?.kind) return v;
+  } catch { /* depolama kapalı */ }
+  return { kind: 'none', animated: false };
+};
+export const UserName = ({ name, crest, size = 18, self = true }: { name: string; crest?: string; size?: number; self?: boolean }) => {
+  const fx = self ? myFx() : { kind: 'none', animated: false };
+  const inner = <><Crest id={crest} size={size} />{name}</>;
+  return <span className="uname">{fx.kind === 'none' ? inner : <span className={`fxp ${fx.kind}`} style={fx.animated ? undefined : { animation: 'none' }}>{inner}</span>}</span>;
+};
 
 export const AVATARS: [string, string][] = [['01', 'Altın Aslan'], ['02', 'Kartal'], ['03', 'Sparta'], ['04', 'Yeşil Kurt'], ['05', 'Deniz Feneri'], ['06', 'Kale'], ['07', 'Buz Ejderhası'], ['08', 'Anka Kuşu'], ['09', 'Kraliyet Tacı'], ['10', 'Kırmızı Boğa'], ['11', 'Ejderha'], ['12', 'Şövalye'], ['13', 'Panter'], ['14', 'Yelkenli'], ['15', 'Pegasus'], ['16', 'Buz Kurdu'], ['17', 'Altın Kartal'], ['18', 'Kule'], ['19', 'Hayat Ağacı'], ['20', 'Beyaz Aslan']];
 export const AVATAR_COST = 25000;
