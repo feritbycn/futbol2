@@ -14,6 +14,7 @@ import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPiec
 
 export const SAVE_KEY = 'fi-save-v1';
 import * as SG from './saveguard';
+import { LIVE } from './live';
 export interface MyClan { id: string; name: string; tag: string; crest: string; members: number; leader: boolean; createdAt: number }
 export interface ClubInfo {
   id: string; name: string; short: string; country: string; leagueId: string; gender: Gender; colors: [string, string];
@@ -330,6 +331,7 @@ export function trainSquad(s: Save, tid: TrainingId): { ok: boolean; err?: strin
 export const MATCH_INTERVAL_MS = C.MATCH_INTERVAL_MS;
 export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
   if (s.seasonStarted === false || seasonOver(s)) return 0;
+  if (LIVE.id) return 0; // canlı maç sürerken otomatik ikinci maç oynanmaz
   if (!s.nextMatchAt) { s.nextMatchAt = now + MATCH_INTERVAL_MS; return 0; }
   let n = 0;
   while (n < max && now >= (s.nextMatchAt as number) && !seasonOver(s)) {

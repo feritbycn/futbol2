@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MatchEngine, MatchConfig, MatchEvent, MatchResult, Side, Frame, HEAT_COLS, HEAT_ROWS } from '@fi/match-engine';
 import { Tactics, getFormation } from '@fi/shared';
 import { t, tv, tCount, getLang } from '../i18n';
@@ -16,9 +16,9 @@ const EvIcon = ({ t }: { t: string }) => {
 };
 import { Page, TacticsPanel } from './main';
 import { LIVE } from '../game/live';
+import * as MS from '../game/matchservice';
 import * as D from '../game/discipline';
 
-const SPEED: Record<string, number> = { summary: 14, normal: 4, detailed: 2 }; // tick/sn → ~75 sn / 4 dk / 8 dk
 
 export function PreMatch() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), mut = useStore((x) => x.mutate);
@@ -34,7 +34,7 @@ export function PreMatch() {
         <div className="seg">{(['auto', 'mixed', 'manual'] as const).map((m) => <button key={m} className={s.mode === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.mode = m; })}>{t(`match.${m}`)}</button>)}</div><p className="sm mut">{t(`match.${s.mode}Desc`)}</p>
         <h3>{t('match.watch.summary').split('(')[0] && t('league.speed') && t('match.speed')}</h3>
         <div className="seg" style={{ flexDirection: 'column' }}>{(['fast', 'summary', 'normal', 'detailed'] as const).map((m) => <button key={m} className={s.watch === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.watch = m; })}>{t(`match.watch.${m}`)}</button>)}</div></div>
-      <button className="btn full" onClick={() => { if (banned.length) return setBm(true); unlockSfx(); mut((x: G.Save) => { const ff = x.fixtures.find((q) => q.id === f.id); if (ff) C.beginMatch(x, ff); }); go('live', { fixtureId: f.id }); }}><Icon name="ball" size={16} /> {t('match.start')}</button>
+      <button className="btn full" onClick={() => { if (banned.length) return setBm(true); if (MS.isActive() && MS.get()!.fixtureId !== f.id) return useStore.getState().notify(getLang() === 'tr' ? 'Başka bir maç sürüyor; aynı anda tek maç.' : 'Another match is running; one match at a time.'); unlockSfx(); mut((x: G.Save) => { const ff = x.fixtures.find((q) => q.id === f.id); if (ff) C.beginMatch(x, ff); }); go('live', { fixtureId: f.id }); }}><Icon name="ball" size={16} /> {t('match.start')}</button>
       <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => go('team')}>{t('nav.team')}</button>
     </Page>
   );
@@ -49,47 +49,28 @@ function commentary(ev: MatchEvent, home: string, away: string): string | null {
 const BIG = new Set(['goal', 'penaltyScored', 'penaltyMissed', 'penaltySaved', 'red', 'secondYellow', 'yellow', 'injury', 'sub', 'halftime', 'fulltime', 'kickoff', 'save', 'post', 'bigChance', 'penaltyAwarded', 'corner', 'offside', 'miss']);
 
 export function Live() {
-  const { save: s, params, go, mutate, root } = useStore() as any;
+  const { params, go, root } = useStore() as any;
+  const [st] = useState(() => MS.start(params.fixtureId));
+  useSyncExternalStore(MS.subscribe, MS.version);
+  const sv = MS.get(); const tr = getLang() === 'tr';
+  useEffect(() => { if (sv && sv.finished && sv.result) { const tm = setTimeout(() => { const cur = MS.get(); if (!cur || !cur.result) return; const r = { result: cur.result, cfg: cur.cfg, mySide: cur.side }; MS.dismiss(); go('report', r); }, 900); return () => clearTimeout(tm); } }, [sv?.finished]);
+  if (!st.ok || !sv || sv.fixtureId !== params.fixtureId) return (<Page title={t('match.start')} back><div className="card"><b>{st.error === 'other_active' || (sv && sv.fixtureId !== params.fixtureId) ? (tr ? 'Başka bir maç sürüyor' : 'Another match is in progress') : (tr ? 'Maç başlatılamadı' : 'Cannot start match')}</b><p className="sm mut">{tr ? 'Aynı anda tek maç oynanabilir. Sürmekte olan maça dön veya bitmesini bekle.' : 'Only one match can run at a time. Return to the running match or wait for it to finish.'}</p>{sv && !sv.finished && <button className="btn full" onClick={() => go('live', { fixtureId: sv.fixtureId })}>{t('match.resume')} ›</button>}<button className="btn sec full" style={{ marginTop: 6 }} onClick={() => root('home')}>{tr ? 'Ana sayfa' : 'Home'}</button></div></Page>);
+  return <LiveView sv={sv} />;
+}
+function LiveView({ sv }: { sv: MS.Svc }) {
+  const { save: s, go, root } = useStore() as any;
   const save = s as G.Save;
-  const fx = save.fixtures.find((f) => f.id === params.fixtureId)!;
-  const resumed = LIVE.id === fx.id && !!LIVE.engine && !LIVE.engine.done;
-  const cfg = useMemo(() => (resumed ? (LIVE.cfg as MatchConfig) : G.matchConfig(save, fx)), []);
-  const engine = useMemo(() => (resumed ? (LIVE.engine as MatchEngine) : new MatchEngine(cfg)), []);
-  if (!resumed) { LIVE.id = fx.id; LIVE.engine = engine; LIVE.cfg = cfg; LIVE.events = []; LIVE.speed = 1; }
-  const mySide: Side = fx.home === G.MY_ID ? 'home' : 'away';
+  const fx = save.fixtures.find((f) => f.id === sv.fixtureId)!;
+  const engine = sv.engine, cfg = sv.cfg, mySide: Side = sv.side, tr = getLang() === 'tr';
   const att = useMemo(() => C.attendanceInfo(save, fx), []);
   const cv = useRef<HTMLCanvasElement>(null); const wrap = useRef<HTMLDivElement>(null);
-  const [events, setEvents] = useState<MatchEvent[]>(() => (resumed ? LIVE.events || [] : [])), [snap, setSnap] = useState(() => engine.snapshot()), [paused, setPaused] = useState(false), [panel, setPanel] = useState<string>(''), [speedMul, setSpeedMul] = useState(resumed ? LIVE.speed || 1 : 1);
-  LIVE.events = events; LIVE.speed = speedMul;
-  const prev = useRef<Frame>(engine.frame()), cur = useRef<Frame>(engine.frame()), acc = useRef(0), t0 = useRef(performance.now()), ended = useRef(false), pausedRef = useRef(false), lastTs = useRef(0);
-  pausedRef.current = paused || !!panel;
-  const home = cfg.home, away = cfg.away; 
-  const finish = () => {
-    if (ended.current) return; ended.current = true; LIVE.id = undefined; LIVE.engine = undefined;
-    const res = engine.result();
-    mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === fx.id)!; return G.finishMyMatch(x, f, res); });
-    go('report', { result: res, cfg, mySide });
-  };
-  const pushEvents = (evs: MatchEvent[]) => { if (evs.length) { setSfxEnabled(!!save.settings.sound); setCrowdEnabled(save.settings.crowd !== false); const order = ['fulltime', 'halftime', 'red', 'secondYellow', 'goal', 'penaltyScored', 'penaltyAwarded', 'yellow', 'injury', 'offside', 'foul', 'kickoff', 'penaltySaved', 'penaltyMissed', 'post', 'bigChance']; const top = order.find((k) => evs.some((e) => e.type === k)); if (top) playEvent(top); } if (evs.length) setEvents((e) => [...evs.filter((x) => commentary(x, home.name, away.name)), ...e].slice(0, 60)); };
-  useEffect(() => {
-    if (save.watch === 'fast') { const r = engine.runToEnd(); setEvents([...r.events].reverse().filter((x) => commentary(x, home.name, away.name)).slice(0, 60)); finish(); return; }
-    let raf = 0; const tps = SPEED[save.watch] || 4;
-    const loop = (ts: number) => {
-      const dt = Math.min(0.1, (ts - (lastTs.current || ts)) / 1000); lastTs.current = ts;
-      if (!pausedRef.current && !engine.done) {
-        acc.current += dt * tps * speedMulRef.current;
-        let n = 0, evs: MatchEvent[] = [];
-        while (acc.current >= 1 && !engine.done && n < 40) { acc.current -= 1; const r = engine.step(); prev.current = cur.current; cur.current = r.frame; evs = evs.concat(r.events); n++; }
-        if (n) { pushEvents(evs); setSnap(engine.snapshot()); }
-        if (engine.done) { setTimeout(finish, 900); }
-      }
-      draw(Math.min(1, acc.current));
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-  const speedMulRef = useRef(1); speedMulRef.current = speedMul;
+  const [panel, setPanel] = useState<string>(''), [exitOpen, setExitOpen] = useState(false);
+  const home = cfg.home, away = cfg.away;
+  const snap = engine.snapshot(); const events = sv.events.filter((x) => commentary(x, home.name, away.name)).slice(0, 60); const paused = sv.paused, speedMul = sv.speed;
+  useEffect(() => { MS.setPanel(!!panel || exitOpen); }, [panel, exitOpen]);
+  useEffect(() => () => MS.background(), []); // ekran kapanınca maç arka planda sürer (çizim durur, motor durmaz)
+  useEffect(() => MS.onEvents((evs) => { if (!evs.length) return; setSfxEnabled(!!save.settings.sound); setCrowdEnabled(save.settings.crowd !== false); const order = ['fulltime', 'halftime', 'red', 'secondYellow', 'goal', 'penaltyScored', 'penaltyAwarded', 'yellow', 'injury', 'offside', 'foul', 'kickoff', 'penaltySaved', 'penaltyMissed', 'post', 'bigChance']; const top = order.find((k) => evs.some((e) => e.type === k)); if (top) playEvent(top); }), []);
+  useEffect(() => { let raf = 0; const loop = () => { draw(Math.min(1, sv.acc)); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf); }, []);
 
   function draw(a: number) {
     const c = cv.current, w = wrap.current; if (!c || !w) return; const W = Math.min(w.clientWidth, 560), H = Math.round(W * 0.64); if (W < 50) return; if (c.width !== W * 2) { c.width = W * 2; c.height = H * 2; }
@@ -100,32 +81,37 @@ export function Live() {
     g.strokeRect(6, H * 0.22, W * 0.14, H * 0.56); g.strokeRect(W - 6 - W * 0.14, H * 0.22, W * 0.14, H * 0.56); g.strokeRect(6, H * 0.36, W * 0.05, H * 0.28); g.strokeRect(W - 6 - W * 0.05, H * 0.36, W * 0.05, H * 0.28);
     const px = (x: number) => 6 + x * (W - 12), py = (y: number) => 6 + y * (H - 12);
     const L = (u: number, v: number) => u + (v - u) * a;
-    const pm = new Map(prev.current.players.map((p) => [p.id, p]));
-    for (const p of cur.current.players) {
+    const pm = new Map(sv.prev.players.map((p) => [p.id, p]));
+    for (const p of sv.cur.players) {
       const q = pm.get(p.id) || p; const x = px(L(q.x, p.x)), y = py(L(q.y, p.y));
       const col = p.side === 'home' ? home.color : away.color; g.beginPath(); g.arc(x, y, p.hasBall ? 9 : 8, 0, 7); g.fillStyle = col; g.fill();
       g.lineWidth = p.hasBall ? 3 : 1.5; g.strokeStyle = p.hasBall ? '#ffdf8a' : '#fff'; g.stroke();
       g.fillStyle = luminance(col) > 0.6 ? '#000' : '#fff'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(p.num), x, y + 0.5);
     }
-    const b = cur.current.ball, pb = prev.current.ball; g.beginPath(); g.arc(px(L(pb.x, b.x)), py(L(pb.y, b.y)), 4, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke();
+    const b = sv.cur.ball, pb = sv.prev.ball; g.beginPath(); g.arc(px(L(pb.x, b.x)), py(L(pb.y, b.y)), 4, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke();
   }
   const st = snap.stats, tot = Math.max(1, st.home.possessionTicks + st.away.possessionTicks), poss = Math.round((st.home.possessionTicks / tot) * 100);
-  const cmd = (c: any) => { const r = engine.command(mySide, c); useStore.getState().notify(r.ok ? t('match.cmd.ok') : r.error === 'cooldown' ? t('match.cmd.cooldown') : r.error || t('common.error')); setSnap(engine.snapshot()); };
+  const cmd = (c: any) => { const r = engine.command(mySide, c); useStore.getState().notify(r.ok ? t('match.cmd.ok') : r.error === 'cooldown' ? t('match.cmd.cooldown') : r.error || t('common.error')); MS.touch(); };
   const myActive = snap.lineups.filter((l) => l.side === mySide && l.active && !l.sentOff); const bench = snap.lineups.filter((l) => l.side === mySide && !l.active && !l.sentOff);
   const byId = new Map([...home.lineup.map((l) => l.player), ...home.bench, ...away.lineup.map((l) => l.player), ...away.bench].map((p) => [p.id, p]));
   const [subOut, setSubOut] = useState('');
   const clubOf = (id: string) => (id === G.MY_ID ? save.club : G.clubDef(save, id));
   return (
     <div className="app" style={{ height: '100%' }}>
+      {exitOpen && <Modal onClose={() => setExitOpen(false)}><h3 style={{ marginTop: 0 }}>{tr ? 'Maçtan çık' : 'Leave match'}</h3><p className="sm mut">{tr ? 'Maç tek kimlikle sürer; çıkınca kaybolmaz. Aktif kadro maç başında sabitlendi, transferler sonraki maça etki eder.' : 'The match keeps its single identity; leaving does not lose it. The active squad is fixed at kickoff; transfers apply to the next match.'}</p>
+        <button className="btn full" onClick={() => { setExitOpen(false); MS.background(); root('home'); }}>{tr ? 'Arka planda devam et' : 'Continue in background'}</button>
+        <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => { setExitOpen(false); MS.handoff(); root('home'); }}>{tr ? 'Teknik ekibe devret' : 'Hand over to staff'}</button>
+        <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => { setExitOpen(false); MS.quick(); }}>{tr ? 'Mevcut durumdan hızlı sonuç' : 'Quick result from current state'}</button>
+        <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setExitOpen(false)}>{tr ? 'Maça dön' : 'Back to match'}</button></Modal>}
       <div className="top"><div className="row sp" style={{ justifyContent: 'center', gap: 12 }}><Emblem club={clubOf(fx.home)} size={26} /><b className="sm">{home.short}</b><span className="big" style={{ fontSize: 24 }}>{snap.score[0]} - {snap.score[1]}</span><b className="sm">{away.short}</b><Emblem club={clubOf(fx.away)} size={26} /></div><span className="chip gold">⏱ {engine.displayMinute}'</span><span className="badge-demo">{t('match.live')}</span></div>
       <div className="content">
         <div ref={wrap} style={{ position: 'relative', width: '100%', aspectRatio: '1 / 0.64', overflow: 'hidden', borderRadius: 12 }}><canvas ref={cv} className="pitch2d" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} /></div>
         <div className="mctl">
-          <button className="btn sm sec" onClick={() => { setPaused(true); root('home'); }}>← {t('match.exit')}</button>
-          <button className="btn sm sec" onClick={() => setPaused(!paused)}>{paused ? '▶' : '⏸'}</button>
-          <button className="btn sm sec" onClick={() => setSpeedMul(speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1)}>x{speedMul}</button>
+          <button className="btn sm sec" onClick={() => setExitOpen(true)}>← {t('match.exit')}</button>
+          <button className="btn sm sec" onClick={() => MS.setPaused(!paused)}>{paused ? '▶' : '⏸'}</button>
+          <button className="btn sm sec" onClick={() => MS.setSpeed(speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1)}>x{speedMul}</button>
           <button className="btn sm" onClick={() => setPanel('tactics')}>{t('match.intervene')}</button><button className="btn sm sec" onClick={() => setPanel('subs')}>{t('match.subs')} ({snap.subsLeft[mySide]})</button>
-          <button className="btn sm sec" onClick={() => { engine.runToEnd(); setSnap(engine.snapshot()); finish(); }}>⏭ {t('match.skip')}</button></div>
+          <button className="btn sm sec" onClick={() => { MS.quick(); }}>⏭ {t('match.skip')}</button></div>
         <div className="card"><h3>{home.short} – {away.short}</h3>
           {([['poss', poss, 100 - poss, '%', 'match.possession'], ['sh', st.home.shots, st.away.shots, '', 'match.shots'], ['on', st.home.onTarget, st.away.onTarget, '', 'match.shotsOn'], ['co', st.home.corners, st.away.corners, '', 'match.corners'], ['fo', st.home.fouls, st.away.fouls, '', 'match.fouls'], ['of', st.home.offsides, st.away.offsides, '', 'match.offsides']] as [string, number, number, string, string][]).map(([k, a, b2, u, l]) => <div className="stat" key={k}><b>{a}{u}</b><span>{t(l)}<div className="b"><i style={{ width: `${(a / Math.max(1, a + b2)) * 100}%`, background: home.color }} /><i style={{ width: `${(b2 / Math.max(1, a + b2)) * 100}%`, background: away.color }} /></div></span><b>{b2}{u}</b></div>)}
           <div className="stat"><b>{st.home.xg.toFixed(2)}</b><span>{t('match.xg')}<div className="b"><i style={{ width: `${(st.home.xg / Math.max(0.01, st.home.xg + st.away.xg)) * 100}%`, background: home.color }} /><i style={{ width: `${(st.away.xg / Math.max(0.01, st.home.xg + st.away.xg)) * 100}%`, background: away.color }} /></div></span><b>{st.away.xg.toFixed(2)}</b></div>

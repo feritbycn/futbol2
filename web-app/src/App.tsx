@@ -16,6 +16,7 @@ import { Discipline } from './screens/discipline';
 import { HealthCenter } from './screens/health';
 import { Jobs } from './screens/jobs';
 import { SaveCenter } from './screens/saveSafety';
+import { MiniMatch } from './ui/MiniMatch';
 import { ClanHub, ClanTasks, ClanLedger, ClanTest } from './screens/clanv2';
 const SCREENS: Record<string, React.ComponentType> = {
   splash: Splash, lang: LangSelect, auth: Auth, club: ClubCreate, home: Home, team: Team, tactics: Tactics_, league: League, transfer: Transfer, training: Training,
@@ -28,5 +29,5 @@ export function App() {
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);
   useEffect(() => { document.documentElement.dataset.theme = save?.settings.theme || 'dark'; document.body.classList.toggle('reduce', !!save?.settings.reduceMotion); document.body.classList.remove('q-high', 'q-medium', 'q-low'); document.body.classList.add('q-' + (save?.settings.quality || 'high')); }, [save?.settings.theme, save?.settings.reduceMotion, save?.settings.quality]);
   const C = screen === 'team' && save?.pendingClub ? ClubCreate : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı
-  return <div className="app"><CardDefs /><C /><FxOverlay />{toast && <div className="toast">{toast}</div>}</div>;
+  return <div className="app"><CardDefs /><C /><FxOverlay /><MiniMatch />{toast && <div className="toast">{toast}</div>}</div>;
 }
