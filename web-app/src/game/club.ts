@@ -9,6 +9,7 @@ import {
 import { PRED_TYPES, validPick, judge, summarize, skxLevel, MatchSummary } from '@fi/match-engine';
 import type { Save } from './state';
 import * as S from './state';
+import * as SH from '@fi/shared';
 
 export const ecoOf = (s: Save): Eco => ensureEco(s);
 
@@ -69,11 +70,13 @@ export function importance(s: Save, oppId: string) {
   const tr = S.totalRounds(s), late = s.round > tr * 0.55, rank = S.myRank(s), lg = S.leagueOf(s.leagueId);
   if (late && (rank <= 2 || rank > lg.teams - lg.downSpots - 1)) return cfg.importance.race; return cfg.importance.normal;
 }
+/** 20/64: kurulu stadyum sistemlerinin ekonomi etkileri (bilet talebi, VIP, yayın, bakım aşınması, güvenlik). */
+export const sfx = (s: Save) => SH.stadFx((s as any).stad?.sys || {});
 export function saleCtx(s: Save, f: { home: string; away: string; id: string }): SaleCtx {
   const e = ensureEco(s), lg = S.leagueOf(s.leagueId), oppId = f.home === S.MY_ID ? f.away : f.home, my = S.setupPower(S.mySetup(s)).effective;
   const demand: DemandIn = {
     fans: e.fans, sat: e.sat, oppPower: oppPower(s, oppId), myPower: my, oppPop: Math.min(1, (S.clubDef(s, oppId)?.fans || 0) / Math.max(1, e.fans * 4)), form: formIndex(s), importance: importance(s, oppId),
-    quality: Math.min(1.15, 0.85 + (e.maint / 100) * 0.15 + Math.min(8, s.stadiumStage) * 0.02), rep: e.rep, promo: e.promoMatch > 0, vipShare: 0.012 + e.rep * 0.0003,
+    quality: Math.min(1.35, (0.85 + (e.maint / 100) * 0.15 + Math.min(8, s.stadiumStage) * 0.02) * sfx(s).demandMul), rep: e.rep, promo: e.promoMatch > 0, vipShare: (0.012 + e.rep * 0.0003) * sfx(s).vipMul,
   };
   return { stage: s.stadiumStage, tier: lg.tier, maint: e.maint, combineSeats: e.combine.booked ? e.combine.sold : 0, demand };
 }
@@ -229,12 +232,14 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
       const vipSold = (rec.sold.vip || 0) + (rec.sold.box || 0);
       for (const b of BIZ) { if (b.weekly) continue; const r = bizMatchDay(e, b, { att, sat: e.sat, tier: lg.tier, fans: e.fans, vipSold, rep: e.rep }); if (!r.lvl) continue;
         book(s, { cat: bizCat(b.id), amt: r.gross, key: `biz:${b.id}:${f.id}` }); book(s, { cat: 'biz', amt: -(r.staff + r.maint), key: `bizc:${b.id}:${f.id}` }); }
-      e.maint = Math.max(0, e.maint - (1.2 + Math.min(8, s.stadiumStage) * 0.35) * (1 + att / Math.max(1, rec.cap) * 0.5));
+      e.maint = Math.max(0, e.maint - (1.2 + Math.min(8, s.stadiumStage) * 0.35) * (1 + att / Math.max(1, rec.cap) * 0.5) * sfx(s).decayMul);
+      { const rng = SH.createRng(`inc:${f.id}`); const imp = importance(s, f.home === S.MY_ID ? f.away : f.home); const chance = Math.min(0.5, 0.08 * imp) * (1 - sfx(s).safety); if (rng.next() < chance) { const fine = Math.round(ticketRev * 0.05); book(s, { cat: 'maint', amt: -fine, key: `inc:${f.id}`, note: 'incident' }); pushNews(e, { tone: 'neg', icon: 'warn', key: 'news.crisis', p: { stage: 1 } }, s.season, R, false); } }
     }
   }
   if (e.promoMatch > 0 && myHome) e.promoMatch--;
   // 2) her tur: yayın, sponsor, mağaza, haftalık işletmeler, giderler
-  book(s, { cat: 'tv', amt: lg.tvIncome, key: `tv:${s.season}:${R}` });
+  book(s, { cat: 'tv', amt: Math.round(lg.tvIncome * sfx(s).broadcastMul), key: `tv:${s.season}:${R}` });
+  { const up = SH.sysUpkeep((s as any).stad?.model || 'neighborhood', (s as any).stad?.sys || {}); if (up > 0) book(s, { cat: 'maint', amt: -up, key: `sysup:${s.season}:${R}`, note: 'systems' }); }
   for (const sp of e.sponsors.active) if (sp.seasonsLeft > 0) book(s, { cat: 'sponsor', amt: sponsorPayment(sp), key: `sp:${sp.id}:${s.season}:${R}`, note: sp.brand });
   const shop = shopWeek(e, { sat: e.sat, tier: lg.tier, rep: e.rep, mgr: s.managerLevel, hasStar: hasStarPlayer(s), round: R, promo: e.shop.hypeLeft > 0 }); if (e.shop.hypeLeft > 0) e.shop.hypeLeft--;
   book(s, { cat: 'jerseys', amt: shop.kits, key: `kits:${s.season}:${R}` }); book(s, { cat: 'merch', amt: shop.goods, key: `goods:${s.season}:${R}` });

@@ -12,7 +12,7 @@ import { useConfirm } from './productPanel';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const KIND: Record<string, [string, string]> = { training: ['Antrenman programı', 'Training program'], stadium: ['Stadyum inşaatı', 'Stadium construction'], scout: ['Gözlemci araştırması', 'Scout research'], analysis: ['Transfer analizi', 'Transfer analysis'] };
-const CAT = (k: string) => (k === 'analysis' ? 'scout' : k) as 'training' | 'stadium' | 'scout';
+const CAT = (k: string) => (k === 'analysis' ? 'scout' : k === 'stadsys' ? 'stadium' : k) as 'training' | 'stadium' | 'scout';
 const SPEED: S.ProductId[] = ['speed1', 'speed3', 'speed6', 'speed12', 'speed24'];
 const POS = ['GK', 'CB', 'LB', 'RB', 'CM', 'CAM', 'LW', 'RW', 'ST'];
 
@@ -23,7 +23,7 @@ export function Jobs() {
   const run = (f: (x: G.Save) => D.R, ok?: (r: D.R) => string) => { const r = mut((x: G.Save) => f(x)) as D.R; notify(r.ok ? (ok ? ok(r) : 'OK') : String(r.err)); };
   const watch = async (j: S.TimedJob) => { const sv = await D.serverAdStart({ cat: CAT(j.kind), pid: j.id }); if (!sv.ok) return notify(String(sv.err)); let n = 5; setAd(n); const iv = setInterval(() => { n--; setAd(n); if (n <= 0) { clearInterval(iv); setAd(null); D.serverAdCommit(sv.nonce).then((cm) => { if (!cm.ok) return notify(String(cm.err)); run((x) => J.speedAd(x, j.id), (r) => `-${r.info.cut} ${L('saat', 'h')}`); }); } }, 1000); };
   const trainings = S.TRAININGS.filter((t: any) => !t.team);
-  const used = (k: string) => ((D.todayUse(s) as any).cats?.[CAT(k)] || 0) as number; const pct = (k: S.TimedJobKind) => (k === 'training' ? cfg.reward.speedTraining : k === 'stadium' ? cfg.reward.speedStadium : cfg.reward.speedScout); const reports = Object.values(((s as any).reports || {}) as Record<string, any>).slice(-5);
+  const used = (k: string) => ((D.todayUse(s) as any).cats?.[CAT(k)] || 0) as number; const pct = (k: S.TimedJobKind) => (k === 'training' ? cfg.reward.speedTraining : k === 'stadsys' ? cfg.reward.speedStadium : k === 'stadium' ? cfg.reward.speedStadium : cfg.reward.speedScout); const reports = Object.values(((s as any).reports || {}) as Record<string, any>).slice(-5);
   return (
     <Page title={L('Süreçler ve Hızlandırma', 'Processes & Speed-ups')} back>
       <div className="card"><p className="sm mut">{L('Süreler oyun saatidir (1 maç haftası = 168 saat) ve yalnızca oynadığın resmi maçlarla ilerler; gerçek zamanla karışmaz. Hızlandırma süreyi kısaltır, maliyeti sıfırlamaz, ödül yalnızca bir kez verilir. Klanın resmi tesisleri etkilenmez.', 'Durations are game hours (1 match week = 168h) and advance only with official matches. Speed-ups cut time, never the cost; the reward is granted once. Official clan facilities are unaffected.')}</p>
