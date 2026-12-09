@@ -8,7 +8,7 @@ interface LedgerDoc { entries: LedgerEntry[]; keys: Record<string, string> }
 export interface Member { userId: number; name: string; role: S.Role; joinedAt: number; lastActive: number }
 interface DayState { key: number; eligible: number[]; login: number[]; loginPaid: boolean; wins: number; winsPaid: boolean; practice: number[]; practicePaid: boolean; donation: number; donationPaid: boolean; winIds: string[]; taskPaid: number }
 interface WeekState { key: number; wins: number; winsPaid: boolean; taskPaid: number }
-export interface Proposal { id: string; kind: string; amount: number; note: string; by: number; ends: number; yes: number[]; no: number[]; status: 'open' | 'passed' | 'rejected' | 'executed' | 'expired'; eligible: number[] }
+export interface Proposal { id: string; kind: string; amount: number; note: string; by: number; ends: number; yes: number[]; no: number[]; status: 'open' | 'passed' | 'rejected' | 'executed' | 'expired'; eligible: number[]; payload?: any }
 export interface Clan {
   id: number; name: string; tag: string; desc: string; crest: string; leaderId: number; createdAt: number; centerLevel: number; xp: number; prestige: number; motivation: number; seen: string[]; fans: number; fanSeen: string[];
   balance: number; members: Record<number, Member>; joinMode: 'open' | 'approval' | 'invite'; minLevel: number; applications: number[]; invites: number[];
@@ -45,6 +45,14 @@ export class ClanService {
   // ---------------------------------------------------------------- klan kayıtları
   /** Savaş/turnuva servisleri için: kilit altında klan okuma/yazma ve ödül yatırma. */
   async savePublic(c: Clan) { await this.putClan(c); }
+  /** 22/64: klan stadyumu gibi modüller için kasadan düşüm (yetki/oy kontrolü çağıran modüldedir; ek olarak %10 rezerv tabanı korunur). */
+  async debitPublic(c: Clan, amount: number, key: string, ref: string, note: string, opts: { reserve?: boolean; actor?: number | null } = {}): Promise<'ok' | 'dup' | 'insufficient' | 'invalid' | 'reserve_floor'> {
+    if (opts.reserve !== false && c.balance - amount < Math.floor(c.balance * 0.1)) return 'reserve_floor'; const r = await this.post(c, { dir: 'out', source: 'expense', amount, actor: opts.actor ?? null, ref, key, note }); return typeof r === 'string' ? r : 'ok';
+  }
+  /** Kasa harcama oylaması geçince (veya geçmeden) stadyum işlemini uygulayan kanca (clanStadium.ts bağlar). */
+  stadiumHook?: (c: Clan, p: Proposal) => Promise<boolean>;
+  /** Tek klan karşılaşması/final için tek etkinlik geliri (lock-free; savaş/turnuva kilidi altında çağrılır). */
+  stadiumEvent?: (clanId: number, key: string, ctx: { importance: number; neutral?: boolean }) => Promise<number>;
   async creditPublic(c: Clan, amount: number, key: string, ref: string, note: string, source: LedgerSource = 'task') { const r = await this.post(c, { dir: 'in', source, amount, actor: null, ref, key, note }); return typeof r === 'string' ? 0 : amount; }
   async rollPublic(c: Clan) { await this.roll(c); }
   private async getClan(id: number): Promise<Clan | undefined> { return this.store.kvGet(`clan:${id}`); }
@@ -388,6 +396,7 @@ export class ClanService {
   private async settleProposal(c: Clan, p: Proposal) {
     if (p.status !== 'open') return; const t = this.now(); const n = p.eligible.length; const voted = p.yes.length + p.no.length;
     if (p.yes.length > n / 2) p.status = 'passed'; else if (p.no.length >= n / 2) p.status = 'rejected'; else if (t > p.ends) p.status = voted >= n / 2 && p.yes.length > p.no.length ? 'passed' : 'expired';
+    if (p.status === 'passed' && p.payload?.stad && this.stadiumHook) { p.status = (await this.stadiumHook(c, p)) ? 'executed' : 'rejected'; return; }
     if (p.status === 'passed') { const r = await this.post(c, { dir: 'out', source: 'expense', amount: p.amount, actor: p.by, ref: `proposal:${p.id}`, key: `prop:${p.id}`, note: p.note }); p.status = typeof r === 'string' ? 'rejected' : 'executed'; }
   }
 

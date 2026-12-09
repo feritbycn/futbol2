@@ -144,6 +144,7 @@ export class TourneyService {
     const r = await this.clans.settleU(tour.id, results, 'scheduler'); if ('error' in r && r.error !== 'already_settled') return false;
     const t2 = await this.clans.tournament(tour.id); t2.run = tour.run; await this.clans.putTour(t2);
     { const cx = await this.clans.cfg(); for (const [i, id] of rk.slice(0, 10).entries()) await this.clans.addClanXpU(id, i === 0 ? cx.xp.champion : i < 3 ? cx.xp.podium : cx.xp.top10, `tour:${tour.id}:${id}`); }
+    { const host = await (this.clans as any).stadiumPickHost?.(tour.id, rk.slice(0, 2)); if (host != null) await this.clans.stadiumEvent?.(host, `final:${tour.id}`, { importance: 3, neutral: true }); } // tarafsız ev sahibi, tek gelir
     const nk = S.nextKind(tour.kind); if (nk) for (const id of rk.slice(0, S.QUALIFY_TOP)) await this.clans.addQual(id, nk); // geçmiş sezon hakkı: ilk 3 bir üst kademeye hak kazanır
     for (const e of tour.run.entrants) await this.clans.news(e.id, 'tournament_final', { tid: tour.id, name: tour.name, rank: rk.indexOf(e.id) + 1 }); return true;
   }

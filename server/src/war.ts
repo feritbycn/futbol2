@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // Klan ligleri ve klan savaşları (şartname 8, 13, 14): sunucu otoriter, gerçek maç motoru, çevrimdışı üyeler dahil.
 import * as S from '@fi/shared';
 import { buildSetup, simulateMatch } from '@fi/match-engine';
@@ -182,6 +183,7 @@ export class WarService {
       await this.clans.savePublic(c); await this.putWc(id, v); await this.clans.addClanXpU(id, res === 'W' ? cfg.xp.win : res === 'D' ? cfg.xp.draw : cfg.xp.loss, `war:${w.id}:${id}`);
       await this.clans.news(id, 'war_result', { warId: w.id, size: w.size, result: res, mine, theirs, opponent: other.name, opponentId: other.id });
     }
+    { const home = createHash('sha256').update(`home:${w.id}`).digest()[0] % 2 ? w.a : w.b; await this.clans.stadiumEvent?.(home, `war:${w.id}`, { importance: 1 }); } // tek klan karşılaşması = tek stadyum geliri (bireysel maç sayısı çarpan değildir)
   }
 
   // ------------------------------------------------------------ haftalık yükselme/düşme
