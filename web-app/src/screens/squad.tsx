@@ -3,7 +3,8 @@ import { Player, FORMATIONS, canStarUp, starUpRequirements, SKILL_FOR_FIELD, SKI
 import { t, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
-import { Bar, Jersey, Icon, PlayerCard, Stars, Flag, money, Tag } from '../ui/common';
+import { Bar, Jersey, Icon, PlayerCard, Stars, Flag, money, Tag, Modal } from '../ui/common';
+import * as P from '../game/push';
 import { SkillBadge } from '../ui/icons';
 import { Page, PlayerDetail } from './main';
 
@@ -107,7 +108,25 @@ export function Development() {
 }
 
 export function Notifications() {
-  const s = useSave(), go = useStore((x) => x.go);
-  const list = G.notifications(s);
-  return <Page title={t('notif.title')} back>{list.length === 0 && <div className="card center mut">{t('notif.none')}</div>}{list.map((n, i) => <button key={i} className="card row" style={{ width: '100%', textAlign: 'start' }} onClick={() => n.go && go(n.go)}><Icon name={n.icon} size={24} style={{ color: '#ffcb2f' }} /><span className="sp">{t(n.key, n.p)}</span><Icon name="chev" size={16} /></button>)}</Page>;
+  const s = useSave(), go = useStore((x) => x.go), notify = useStore((x) => x.notify);
+  const list = G.notifications(s); const lang = getLang() === 'en' ? 'en' : 'tr'; const T = (tr: string, en: string) => (lang === 'tr' ? tr : en);
+  const [inbox, setInbox] = React.useState<any[]>([]); const [prefs, setPrefs] = React.useState<Awaited<ReturnType<typeof P.loadPrefs>>>(null); const [st, setSt] = React.useState<Awaited<ReturnType<typeof P.pushStatus>>>(null); const [open, setOpen] = React.useState(false);
+  const refresh = () => { void P.loadInbox().then(setInbox); void P.pushStatus().then(setSt); };
+  React.useEffect(() => { refresh(); void P.loadPrefs().then(setPrefs); }, []);
+  const local = ((s as any).eco?.news || []).filter((n: any) => P.LOCAL_EVENTS[n.key]).slice(0, 8).map((n: any) => ({ id: `n${n.id}`, ...P.LOCAL_EVENTS[n.key], title: lang === 'en' ? P.LOCAL_EVENTS[n.key].en : P.LOCAL_EVENTS[n.key].tr, at: 0, read: true, local: true }));
+  const CATN: Record<P.PushCat, [string, string]> = { match: ['Maç', 'Match'], tournament: ['Turnuva / kura / ödül', 'Tournament / draw / prize'], transfer: ['Transfer', 'Transfer'], health: ['Sakatlık / ceza', 'Injury / discipline'], develop: ['Geliştirme', 'Development'], sponsor: ['Sponsor', 'Sponsor'], message: ['Mesaj', 'Messages'], system: ['Sistem', 'System'] };
+  const tap = (n: any) => { if (!n.local && !n.read) void P.markRead([n.id]).then(refresh); const g = String(n.go || '').split('/')[0]; if (g) go(g); };
+  const setCat = async (c: P.PushCat, v: boolean) => { const r = await P.savePrefs({ cats: { [c]: v } }); if (r) setPrefs(r as any); else notify(T('Tercihler için çevrimiçi hesap gerekir.', 'An online account is needed for preferences.')); };
+  return <Page title={t('notif.title')} back>
+    <div className="card row" style={{ justifyContent: 'space-between' }}><div className="sp sm"><b>{T('Bildirim durumu', 'Notification status')}</b><div className="mut">{st ? (st.fcm === 'configured' ? T('Anlık bildirim (FCM) açık', 'Push (FCM) enabled') : T('Anlık bildirim yapılandırılmadı — yalnız uygulama içi kutu', 'Push not configured — in-app inbox only')) : T('Çevrimdışı / misafir: yalnız uygulama içi bildirimler', 'Offline / guest: in-app notifications only')}{st ? ` · ${T('cihaz', 'devices')} ${st.devices} · ${T('Android izni/kanalı gerçek cihazda sınanır', 'Android permission/channel is verified on a device')}` : ''}</div></div><button className="btn sm" onClick={() => setOpen(true)}>{T('Bildirim tercihleri', 'Preferences')}</button></div>
+    {list.length === 0 && inbox.length === 0 && local.length === 0 && <div className="card center mut">{t('notif.none')}</div>}
+    {inbox.map((n) => <button key={n.id} className="card row" style={{ width: '100%', textAlign: 'start', opacity: n.read ? 0.7 : 1 }} onClick={() => tap(n)}><Icon name={n.cat === 'match' ? 'ball' : n.cat === 'message' ? 'chat' : n.cat === 'health' ? 'injury' : 'bell'} size={24} /><div className="sp"><b>{n.title}</b><div className="sm mut">{n.body}</div></div>{!n.read && <Tag c="g">{T('Yeni', 'New')}</Tag>}</button>)}
+    {local.map((n: any) => <button key={n.id} className="card row" style={{ width: '100%', textAlign: 'start' }} onClick={() => tap(n)}><Icon name="bell" size={24} /><div className="sp"><b>{n.title}</b></div></button>)}
+    {list.map((n, i) => <button key={i} className="card row" style={{ width: '100%', textAlign: 'start' }} onClick={() => n.go && go(n.go)}><Icon name={n.icon} size={24} style={{ color: 'var(--gold)' }} /><span className="sp">{t(n.key, n.p)}</span></button>)}
+    {open && <Modal onClose={() => setOpen(false)}><h3 style={{ marginTop: 0 }}>{T('Bildirim tercihleri', 'Notification preferences')}</h3>
+      {!prefs ? <p className="sm mut">{T('Tercihler hesabına bağlıdır; çevrimiçi giriş yap.', 'Preferences are tied to your account; sign in online.')}</p> : <>
+        <label className="row" style={{ justifyContent: 'space-between', padding: '6px 0' }}><span>{T('Tüm bildirimler', 'All notifications')}</span><input type="checkbox" checked={prefs.enabled} onChange={async (e) => { const r = await P.savePrefs({ enabled: e.target.checked }); if (r) setPrefs(r as any); }} /></label>
+        {P.PUSH_CATS.map((c) => <label key={c} className="row" style={{ justifyContent: 'space-between', padding: '6px 0' }}><span>{T(...CATN[c])}</span><input type="checkbox" checked={prefs.cats[c]} disabled={!prefs.enabled} onChange={(e) => void setCat(c, e.target.checked)} /></label>)}
+        <p className="sm mut">{T('Android sistem kısıtları ve uygulamayı zorla durdurma bildirim teslimini garanti etmez.', 'Android system limits and force-stop can prevent delivery; it is not guaranteed.')}</p></>}</Modal>}
+  </Page>;
 }

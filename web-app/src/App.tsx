@@ -51,6 +51,7 @@ const SCREENS: Record<string, React.ComponentType> = {
 export function App() {
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
   const [, force] = React.useReducer((x) => x + 1, 0);
+  useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => m.setupPush(save.lang || 'tr')); }); }, [!!save]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)
   useEffect(() => { if (save) MS.recover(); }, [!!save]); // kapanan uygulamada yarım kalan maç: geçen süre deterministik telafi edilir
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);
   useEffect(() => { document.documentElement.dataset.theme = save?.settings.theme || 'dark'; document.body.classList.toggle('reduce', !!save?.settings.reduceMotion); document.body.classList.remove('q-high', 'q-medium', 'q-low'); document.body.classList.add('q-' + (save?.settings.quality || 'high')); }, [save?.settings.theme, save?.settings.reduceMotion, save?.settings.quality]);

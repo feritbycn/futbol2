@@ -1,0 +1,15 @@
+import express from 'express';
+import { z } from 'zod';
+import { PushService, CATS } from './push';
+
+export function registerPush(app: express.Express, svc: PushService, auth: express.RequestHandler) {
+  const R = express.Router(); R.use(auth); const uid = (q: express.Request) => (q as any).user.id as number; const bad = (res: express.Response) => res.status(400).json({ error: 'invalid' });
+  R.get('/status', async (q, res) => res.json(await svc.status(uid(q))));
+  R.post('/device', async (q, res) => { const b = z.object({ token: z.string().min(20).max(4096), platform: z.enum(['android', 'ios', 'web']), lang: z.string().max(8).optional() }).safeParse(q.body); if (!b.success) return bad(res); const r: any = await svc.register(uid(q), b.data); res.status(r.error ? 400 : 200).json(r); });
+  R.delete('/device', async (q, res) => { const b = z.object({ token: z.string().min(20).max(4096) }).safeParse(q.body); if (!b.success) return bad(res); res.json(await svc.unregister(uid(q), b.data.token)); });
+  R.get('/prefs', async (q, res) => res.json(await svc.prefs(uid(q))));
+  R.put('/prefs', async (q, res) => { const b = z.object({ enabled: z.boolean().optional(), cats: z.record(z.enum(CATS as [string, ...string[]]), z.boolean()).optional() }).safeParse(q.body); if (!b.success) return bad(res); res.json(await svc.setPrefs(uid(q), b.data as any)); });
+  R.get('/inbox', async (q, res) => res.json(await svc.inbox(uid(q))));
+  R.post('/inbox/read', async (q, res) => { const b = z.object({ ids: z.union([z.literal('all'), z.array(z.string().max(40)).max(100)]) }).safeParse(q.body); if (!b.success) return bad(res); res.json(await svc.markRead(uid(q), b.data.ids)); });
+  app.use('/api/push', R);
+}
