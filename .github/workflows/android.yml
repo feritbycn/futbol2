@@ -66,6 +66,11 @@ jobs:
         with:
           name: android-${{ env.MODE }}-${{ github.sha }}
           path: out/*
+      - name: Eski latest-android dosyalarini temizle (eski commit'e ait APK kalmasin)
+        if: env.MODE == 'test'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete latest-android --cleanup-tag --yes || true
       - name: Test sürümü olarak yayinla (indirme baglantisi)
         if: env.MODE == 'test'
         uses: softprops/action-gh-release@v2
