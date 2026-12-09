@@ -269,13 +269,15 @@ export class ClanService {
     });
   }
   /** Bağış: kişisel ONLINE hesaptaki KAZANILMIŞ bakiyeden; bağışın kendisi kasaya girer, hedef ödülü sistemden (döngüsel transfer yok). */
-  async donate(uid: number, amount: number): Promise<{ ok: true; entry: string } | Err> {
+  async donate(uid: number, amount: number, reqKey?: string): Promise<{ ok: true; entry: string; replay?: boolean } | Err> {
     return this.lock(async () => {
       if (!Number.isSafeInteger(amount) || amount < 100 || amount > 5_000_000) return { error: 'invalid_amount' };
       const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); const cfg = await this.cfg(); const w = await this.wallet(uid);
+      const key = reqKey ? `don:${uid}:${reqKey}` : `don:${uid}:${this.now()}:${randomBytes(4).toString('hex')}`; const prior = (await this.ledgerDoc(c.id)).keys[key]; if (prior) return { ok: true as const, entry: prior, replay: true }; // aynı istek tekrarı: tek bağış
       if (w.earned < amount) return { error: 'insufficient_earned' };
-      const key = `don:${uid}:${this.now()}:${randomBytes(4).toString('hex')}`; const r = await this.post(c, { dir: 'in', source: 'donation', amount, actor: uid, ref: `donation:${uid}`, key, note: 'Bağış' }); if (typeof r === 'string') return { error: r };
+      // tek işlem: önce cüzdan düş (niyet kaydı), sonra defter; defter reddederse cüzdan geri alınır
       w.balance -= amount; w.earned -= amount; await this.putWallet(uid, w);
+      const r = await this.post(c, { dir: 'in', source: 'donation', amount, actor: uid, ref: `donation:${uid}`, key, note: 'Bağış' }); if (typeof r === 'string') { w.balance += amount; w.earned += amount; await this.putWallet(uid, w); return { error: r }; }
       c.day.donation += amount; if (!c.day.donationPaid && c.day.donation >= cfg.tasks.donation.goal) { c.day.donationPaid = true; await this.taskReward(c, cfg.tasks.donation.reward, `donation_goal:${c.id}:${c.day.key}`, `donation:${c.day.key}`, 'Bağış hedefi'); }
       await this.putClan(c); if (amount >= 10_000) await this.news(c.id, 'big_donation', { uid, amount }); return { ok: true as const, entry: r.id };
     });
@@ -346,6 +348,19 @@ export class ClanService {
     });
   }
 
+  /** 18/64 finans merkezi: kategori ve zaman serileri defterin TAMAMINDAN hesaplanır (kesme yok); zincir doğrulaması ile birlikte. */
+  async financeSummary(uid: number): Promise<any | Err> {
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const doc = await this.ledgerDoc(c.id); const cat: Record<string, { in: number; out: number; n: number }> = {}; const day: Record<string, { in: number; out: number }> = {}; const month: Record<string, { in: number; out: number }> = {};
+    for (const e of doc.entries) { const k = e.source; const b = (cat[k] ||= { in: 0, out: 0, n: 0 }); b[e.dir === 'in' ? 'in' : 'out'] += e.amount; b.n++; for (const [m, key] of [[day, S.istDayStr(e.ts)], [month, S.monthKey(e.ts)]] as const) { const r = (m[key] ||= { in: 0, out: 0 }); r[e.dir === 'in' ? 'in' : 'out'] += e.amount; } }
+    const arr = (m: Record<string, { in: number; out: number }>, n: number) => Object.entries(m).sort(([x], [y]) => (x < y ? -1 : 1)).slice(-n).map(([key, v]) => ({ key, ...v, net: v.in - v.out }));
+    const v = await this.verifyLedger(c.id); const totIn = doc.entries.reduce((x, e) => x + (e.dir === 'in' ? e.amount : 0), 0), totOut = doc.entries.reduce((x, e) => x + (e.dir === 'out' ? e.amount : 0), 0);
+    return { balance: c.balance, entries: doc.entries.length, totalIn: totIn, totalOut: totOut, categories: Object.entries(cat).map(([source, x]) => ({ source, ...x })).sort((x, y) => y.in + y.out - (x.in + x.out)), daily: arr(day, 30), monthly: arr(month, 12), chain: v };
+  }
+  /** Tam dışa aktarım (CSV): yetkili rol; kayıt sayısı sınırı yok. */
+  async ledgerCsv(uid: number): Promise<string | Err> {
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'viewFinanceDetail')) return { error: 'forbidden' }; const doc = await this.ledgerDoc(c.id); const q = (s: string) => `"${String(s).replace(/"/g, '""')}"`;
+    return ['id,ts,dir,source,amount,prev,next,note'].concat(doc.entries.map((e) => [e.id, new Date(e.ts).toISOString(), e.dir, e.source, e.amount, e.prev, e.next, q(e.note)].join(','))).join('\n');
+  }
   /** 17/64 destek geçmişi + grafikler: günlük/haftalık/aylık seri defterden türetilir (grafik = defter), ömür boyu gerçek izlenme ve benzersiz katkıcı sayısı. */
   async adHistory(uid: number): Promise<any | Err> {
     const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const doc = await this.ledgerDoc(c.id); const ads = doc.entries.filter((e: any) => e.source === 'ad' && e.dir === 'in');

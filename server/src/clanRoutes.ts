@@ -41,7 +41,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   R.post('/clan/practice/start', async (req, res) => send(res, await svc.practiceStart(uid(req))));
   R.post('/clan/practice/finish', async (req, res) => { const r: any = await svc.practiceFinish(uid(req)); r.error === 'not_finished' ? res.status(409).json(r) : send(res, r); });
   R.get('/clan/tasks/history', async (req, res) => send(res, await svc.taskHistory(uid(req))));
-  R.post('/clan/donate', async (req, res) => { const b = S1(z.object({ amount: z.number().int() }), req, res); if (!b) return; send(res, await svc.donate(uid(req), b.amount)); });
+  R.post('/clan/donate', async (req, res) => { const b = S1(z.object({ amount: z.number().int(), key: z.string().min(8).max(64).optional() }), req, res); if (!b) return; send(res, await svc.donate(uid(req), b.amount, b.key)); });
   R.get('/clan/tasks', async (req, res) => send(res, await svc.tasksView(uid(req))));
   R.get('/clan/ledger', async (req, res) => send(res, await svc.ledgerView(uid(req), { filter: String(req.query.filter || 'all'), search: String(req.query.q || ''), page: Number(req.query.page) || 1, size: Number(req.query.size) || 20 })));
   R.post('/clan/spend', async (req, res) => { const b = S1(z.object({ amount: z.number().int(), note: z.string().max(80) }), req, res); if (!b) return; send(res, await svc.spend(uid(req), b.amount, b.note)); });
@@ -59,6 +59,8 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   R.post('/clan/tournaments/:id/register', async (req, res) => { const b = S1(z.object({ members: z.array(z.number().int()) }), req, res); if (!b) return; send(res, await svc.register(uid(req), String(req.params.id), b.members)); });
   R.post('/clan/tournaments/:id/cancel', async (req, res) => send(res, await svc.cancelRegistration(uid(req), String(req.params.id))));
   // reklam: başlat → (AdMob oynatır) → SSV sunucudan sunucuya ödülü işler. İstemci "tamamlandı" demesi tek başına ödül vermez.
+  R.get('/clan/finance/summary', async (req, res) => send(res, await svc.financeSummary(uid(req))));
+  R.get('/clan/ledger/export', async (req, res) => { const r = await svc.ledgerCsv(uid(req)); if (typeof r === 'string') { res.type('text/csv').send(r); } else send(res, r); });
   R.get('/clan/ads/history', async (req, res) => send(res, await svc.adHistory(uid(req))));
   R.post('/ads/start', async (req, res) => send(res, await svc.adStart(uid(req))));
   R.get('/me/wallet', async (req, res) => res.json(await svc.wallet(uid(req))));

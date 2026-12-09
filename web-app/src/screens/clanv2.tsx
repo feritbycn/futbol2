@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import * as S from '@fi/shared';
 import { t } from '../i18n';
 import { useStore } from '../game/store';
-import { api, getSess, login, setSess, money } from '../game/online';
+import { api, getSess, login, setSess, money, serverUrl } from '../game/online';
 import { Bar, Crest, CLAN_CRESTS, Icon, Tag } from '../ui/common';
 import * as C from '../game/club';
 import { Page } from './main';
@@ -289,13 +289,24 @@ export function ClanTasks() {
         <Prog label={t('v2.donationGoal')} v={d.donation.progress} max={d.donation.need} reward={d.donation.reward} paid={d.donation.paid} />
         <Prog label={t('v2.weeklyWins')} v={d.weekly.wins} max={d.weekly.need} reward={d.weekly.reward} paid={d.weekly.paid} />
         <p className="sm mut">{t('v2.caps', { d: money(d.caps.dayPaid), dc: money(d.caps.dayCap), w: money(d.caps.weekPaid), wc: money(d.caps.weekCap) })}</p></div>
-      <div className="card"><h3>{t('v2.donate')}</h3><p className="sm mut">{t('v2.donateNote')} {t('v2.earnedBalance')}: <b>{money(w.d?.earned || 0)}</b></p><div className="row2" style={{ gap: 6 }}><input type="number" min={100} value={amt} onChange={(e) => setAmt(e.target.value)} /><button className="btn sm" disabled={!(Number(amt) >= 100)} onClick={() => act('/api/clan/donate', { amount: Math.floor(Number(amt)) })}>{t('v2.donate')}</button></div></div>
+      <div className="card"><h3>{t('v2.donate')}</h3><p className="sm mut">{t('v2.donateNote')} {t('v2.earnedBalance')}: <b>{money(w.d?.earned || 0)}</b></p><div className="row2" style={{ gap: 6 }}><input type="number" min={100} value={amt} onChange={(e) => setAmt(e.target.value)} /><button className="btn sm" disabled={!(Number(amt) >= 100)} onClick={() => act('/api/clan/donate', { amount: Math.floor(Number(amt)), key: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}` })}>{t('v2.donate')}</button></div></div>
     </>}
   </Page>;
 }
 
 // ---------------------------------------------------------------- Kasa Hareketleri
 const FILTERS = ['all', 'ad', 'donation', 'task', 'ticket', 'sponsor', 'tournament', 'expense'];
+const SRC: Record<string, string> = { ad: 'Reklam desteği', donation: 'Bağış', task: 'Görev', ticket: 'Bilet', sponsor: 'Sponsor', tournament: 'Turnuva', prize: 'Ödül', expense: 'Harcama', reversal: 'Düzeltme' };
+function FinanceCenter() {
+  const f = useApi<any>('/api/clan/finance/summary', []); const [open, setOpen] = useState(false); const fmt = (n: number) => n.toLocaleString('tr-TR'); const d = f.d;
+  const dl = async () => { const s = getSess(); try { const r = await fetch(serverUrl() + '/api/clan/ledger/export', { headers: s ? { authorization: `Bearer ${s.token}` } : {} }); if (!r.ok) return; const u = URL.createObjectURL(await r.blob()); const el = document.createElement('a'); el.href = u; el.download = 'klan-kasa.csv'; el.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); } catch { /* çevrimdışı */ } };
+  const days: any[] = d?.daily || []; const max = Math.max(1, ...days.map((x) => Math.max(x.in, x.out))); const cats: any[] = d?.categories || []; const cmax = Math.max(1, ...cats.map((x) => x.in + x.out));
+  return <><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => setOpen(!open)}>Finans merkezi (gelir / gider)</button>{open && d && <div className="card">
+    <div className="sm mut">{fmt(d.entries)} kayıt • gelir {fmt(d.totalIn)} • gider {fmt(d.totalOut)} TL • zincir {d.chain.ok && d.chain.balanceOk ? 'doğrulandı ✓' : 'HATA'}</div>
+    <h4>Kategori</h4>{cats.map((c) => <div key={c.source} className="sm" style={{ margin: '4px 0' }}><div className="row2"><span>{SRC[c.source] || c.source}</span><span className="sp" /><span className="mut">+{fmt(c.in)} / −{fmt(c.out)}</span></div><div style={{ height: 6, width: `${Math.max(2, ((c.in + c.out) / cmax) * 100)}%`, background: c.in >= c.out ? '#34d27a' : '#e5484d', borderRadius: 3 }} /></div>)}
+    <h4>Son {days.length} gün</h4><div role="img" aria-label="Günlük gelir gider" style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 80 }}>{days.map((x) => <div key={x.key} title={`${x.key}: +${fmt(x.in)} / −${fmt(x.out)}`} style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 1, height: '100%' }}><div style={{ flex: 1, height: `${(x.in / max) * 100}%`, background: '#34d27a', minHeight: x.in ? 2 : 0 }} /><div style={{ flex: 1, height: `${(x.out / max) * 100}%`, background: '#e5484d', minHeight: x.out ? 2 : 0 }} /></div>)}</div>
+    <button className="btn sm sec" style={{ minHeight: 44, marginTop: 8 }} onClick={dl}>CSV dışa aktar (tüm kayıtlar)</button></div>}</>;
+}
 export function ClanLedger() {
   const [filter, setFilter] = useState('all'); const [q, setQ] = useState(''); const [qq, setQq] = useState(''); const [page, setPage] = useState(1); const [open, setOpen] = useState<string | null>(null);
   const l = useApi<any>(`/api/clan/ledger?filter=${filter}&q=${encodeURIComponent(qq)}&page=${page}&size=15`, [filter, qq, page]);
@@ -303,6 +314,7 @@ export function ClanLedger() {
   const d = l.d; const pages = d ? Math.max(1, Math.ceil(d.total / d.size)) : 1;
   const Net = ({ label, s }: { label: string; s: any }) => <div className="card" style={{ padding: 8, textAlign: 'center', flex: 1 }}><small className="mut">{label}</small><div style={{ color: s.net >= 0 ? '#34d27a' : '#e5484d', fontWeight: 700 }}>{s.net >= 0 ? '+' : ''}{money(s.net)}</div><small style={{ color: '#34d27a' }}>+{money(s.in)}</small> <small style={{ color: '#e5484d' }}>-{money(s.out)}</small></div>;
   return <Page title={t('v2.ledger')} back>
+    <FinanceCenter />
     <Status loading={l.loading && !d} err={l.err} />
     {d && <>
       <div className="card"><small className="mut">{t('v2.vault')}</small><div className="gold" style={{ fontSize: 24, fontWeight: 700 }}>{money(d.balance)}</div><p className="sm mut">{t('v2.ledgerImmutable')}</p></div>
