@@ -59,3 +59,21 @@ export function appealPenalty(s: Save, playerId: string, useDefense: boolean): R
   const rec = (d.pen as any[]).find((x) => x.id === a.id); if (rec) rec.appeal = res; if (d.appealsUsed.length > 80) d.appealsUsed.shift();
   log(s, { ty: 'appeal', pid: playerId, name: p.name, msg: res, p: { before, after: p.suspension, defense: useDefense } }); return { ok: true, info: { result: res, before, after: p.suspension } };
 }
+
+// ---- Genel reklam ödülleri (sağlık / kondisyon / moral). Toplam günlük 10 reklam disiplinle ortaktır; her kategori günde en fazla 5.
+export type RewardCat = 'health' | 'fitness' | 'morale';
+export const REWARD_ADS: Record<RewardCat, number> = { health: 2, fitness: 1, morale: 1 };
+export const catUse = (s: Save, c: RewardCat, now = Date.now()) => ((todayUse(s, now) as any).cats?.[c] || 0) as number;
+export function rewardAd(s: Save, cat: RewardCat, playerId: string | null, now = Date.now()): R {
+  const cfg = cfgOf(s), u: any = rollDay(s, now); if (!cfg.adsEnabled) return { ok: false, err: 'ads_disabled' }; u.cats ||= {};
+  if (u.total >= cfg.totalAdsPerDay) return { ok: false, err: 'total_limit' }; if ((u.cats[cat] || 0) >= cfg.catAdsPerDay) return { ok: false, err: 'category_limit' };
+  const p = playerId ? s.players.find((x) => x.id === playerId) : undefined; const d = disc(s);
+  if (cat === 'health' && !p?.injury) return { ok: false, err: 'no_injury' }; if (cat === 'fitness' && (!p || p.fitness >= 100)) return { ok: false, err: 'already_full' }; if (cat === 'morale' && p && p.morale >= 100) return { ok: false, err: 'already_full' };
+  const key = `rw:${cat}:${playerId || 'team'}`; const w = (d.ads[key] || 0) + 1; u.total++; u.cats[cat] = (u.cats[cat] || 0) + 1; const need = REWARD_ADS[cat];
+  if (w < need) { d.ads[key] = w; return { ok: true, info: { done: false, watched: w, need } }; }
+  d.ads[key] = 0;
+  if (cat === 'health' && p?.injury) { p.injury.matchesLeft = Math.max(0, p.injury.matchesLeft - 1); if (p.injury.matchesLeft <= 0) p.injury = null; }
+  if (cat === 'fitness' && p) p.fitness = Math.min(100, p.fitness + 20);
+  if (cat === 'morale') { if (p) p.morale = Math.min(100, p.morale + 10); else s.morale = Math.min(100, s.morale + 5); }
+  log(s, { ty: 'ad', pid: p?.id, name: p?.name, msg: `reward:${cat}` }); return { ok: true, info: { done: true, watched: w, need } };
+}
