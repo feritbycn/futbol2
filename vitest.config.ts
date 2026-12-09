@@ -7,5 +7,5 @@ export default defineConfig({
       '@fi/match-engine': path.resolve(__dirname, 'match-engine/src/index.ts'),
     },
   },
-  test: { include: ['tests/**/*.test.ts', '*/tests/**/*.test.ts'], testTimeout: 120000 },
+  test: { include: ['tests/**/*.test.{ts,tsx}', '*/tests/**/*.test.ts'], testTimeout: 120000 },
 });

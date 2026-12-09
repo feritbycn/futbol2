@@ -4,6 +4,7 @@ import { t, fmt, getLang, setLang, LANGS } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
 import { Modal, Bar, Emblem, Tag, Nav, PlayerCard, asset, Icon, Stars, UserName, Crest, CLAN_CRESTS, Avatar, AVATARS, AVATAR_COST, TEAM_LOGOS, TEAM_LOGO_COST } from '../ui/common';
+import { ProductPanel } from './productPanel';
 import { Page, PlayerDetail } from './main';
 import * as C from '../game/club';
 import { SkorxLogo } from '../ui/brand';
@@ -64,8 +65,9 @@ export function Facilities() {
 
 // ---- Mağaza (yer tutucu satın alma, reklam) ----
 const PACKS = [{ id: 'bronze', cost: 20, odds: { 'Bronz/Bronze': 70, 'Gümüş/Silver': 25, 'Altın/Gold': 5 }, lo: 45, hi: 70 }, { id: 'silver', cost: 60, odds: { 'Bronz/Bronze': 25, 'Gümüş/Silver': 50, 'Altın/Gold': 22, 'Safir/Sapphire': 3 }, lo: 55, hi: 78 }, { id: 'gold', cost: 150, odds: { 'Gümüş/Silver': 30, 'Altın/Gold': 50, 'Safir/Sapphire': 17, 'Elmas/Diamond': 3 }, lo: 65, hi: 88 }];
+const CATS: [string, string, string][] = [['feat', 'Öne Çıkanlar', 'Featured'], ['gems', 'Elmas Paketleri', 'Gem Packs'], ['disc', 'Disiplin', 'Discipline'], ['health', 'Sağlık', 'Health'], ['energy', 'Kondisyon', 'Fitness'], ['morale', 'Motivasyon', 'Motivation'], ['speed', 'Hızlandırıcılar', 'Speed-ups'], ['cos', 'Kozmetik Ürünler', 'Cosmetics'], ['inv', 'Envanterim', 'Inventory']];
 export function Store() {
-  const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [got, setGot] = useState<any>(null);
+  const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go); const [got, setGot] = useState<any>(null); const [cat, setCat] = useState('feat');
   const today = new Date().getDate();
   const open = (pk: typeof PACKS[0]) => {
     if (s.diamonds < pk.cost) return notify(t('common.insufficient'));
@@ -77,10 +79,16 @@ export function Store() {
   const ad = () => { if (s.adsDay === today && s.adsToday >= 5) return notify(t('store.adLimit')); mut((x: G.Save) => { if (x.adsDay !== today) { x.adsDay = today; x.adsToday = 0; } x.adsToday++; x.diamonds += 5; }); notify('+5 (test)'); };
   return (
     <Page title={t('store.title')} back>
-      <div className="card"><p className="sm" style={{ color: 'var(--gold)' }}>{t('store.demoNote')}</p><p className="sm mut">{t('store.noPayToWin')}</p></div>
+      <div className="seg" style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>{CATS.map(([id, tr, en]) => <button key={id} className={cat === id ? 'on' : ''} style={{ whiteSpace: 'nowrap' }} onClick={() => setCat(id)}>{getLang() === 'tr' ? tr : en}</button>)}</div>
+      {cat === 'feat' && <ProductPanel mode="store" only={['disciplinePack', 'treatPro', 'energyTeam', 'moraleTeam', 'speed24']} />}
+      {cat === 'gems' && <>      <div className="card"><p className="sm" style={{ color: 'var(--gold)' }}>{t('store.demoNote')}</p><p className="sm mut">{t('store.noPayToWin')}</p></div>
       <div className="card"><h3>{t('store.ads')}</h3><button className="btn full" onClick={ad}>{I_AD} {t('store.adReward')} · {t('store.adLimit')} 5</button><p className="sm mut">{t('store.adNoMatch')}</p></div>
       <div className="card"><h3>{t('store.packs')}</h3>{PACKS.map((pk) => <div key={pk.id} className="plist"><div className="sp"><div className="bold">{t(`store.pack.${pk.id}`)}</div><div className="sm mut">{t('store.odds')}: {Object.entries(pk.odds).map(([k, v]) => `${k.split('/')[getLang() === 'tr' ? 0 : 1]} %${v}`).join(' · ')}</div></div><button className="btn sm" onClick={() => open(pk)}>{I_GEM}{pk.cost}</button></div>)}</div>
       <div className="card"><h3>{t('store.iap')}</h3>{['100', '550', t('store.removeAds'), t('store.seasonPass')].map((x) => <div key={x} className="plist"><span className="sp">{x}</span><button className="btn sm sec" disabled>{t('common.needsServer')}</button></div>)}</div>
+</>}
+      {cat === 'disc' && <ProductPanel mode="store" cat="discipline" />}{cat === 'health' && <ProductPanel mode="store" cat="health" />}{cat === 'energy' && <ProductPanel mode="store" cat="energy" />}{cat === 'morale' && <ProductPanel mode="store" cat="morale" />}{cat === 'speed' && <ProductPanel mode="store" cat="speed" />}
+      {cat === 'cos' && <div className="card"><p className="sm mut">{getLang() === 'tr' ? 'Kozmetik ürünler her iki modda da kullanılabilir ve sportif avantaj vermez.' : 'Cosmetics work in both modes and give no sporting advantage.'}</p><button className="btn full" onClick={() => go('skorx')}>SkorX {getLang() === 'tr' ? 'görünümleri' : 'cosmetics'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => go('shop')}>{getLang() === 'tr' ? 'Kulüp mağazası (formalar)' : 'Club shop (kits)'}</button></div>}
+      {cat === 'inv' && <ProductPanel mode="inv" />}
       {got && <PlayerDetail p={got} onClose={() => setGot(null)} />}
     </Page>
   );
