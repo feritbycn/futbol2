@@ -22,7 +22,7 @@ export interface Settings {
   crowd?: boolean; sound: boolean; vibration: boolean; reduceMotion: boolean; quality: 'high' | 'medium' | 'low'; colorblind: boolean; serverUrl: string; theme: 'dark' | 'light';
 }
 export interface Save {
-  v: 1; lang: string; username: string; clanCrest?: string; clan?: MyClan; logoChanges?: number; avatar?: string; avatarChanges?: number; guest: boolean; email?: string; createdAt: number;
+  v: 1; lang: string; username: string; clanCrest?: string; clan?: MyClan; logoChanges?: number; avatar?: string; avatarChanges?: number; guest: boolean; email?: string; createdAt: number; pendingClub?: boolean;
   managerLevel: number; xp: number; money: number; diamonds: number;
   club: ClubInfo; players: Player[]; market: Player[]; marketSeed: number;
   formationId: string; tactics: Tactics; lineupIds: string[]; benchIds: string[]; roles: Record<string, RoleId>;

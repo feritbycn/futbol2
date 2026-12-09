@@ -216,3 +216,21 @@ html,body{max-width:100vw;overflow-x:hidden}.app{width:100%;min-width:0}.card{mi
 .tl-i.goal{background:linear-gradient(90deg,#14532d99,#0b1a4a99);border-color:#34d39966;font-weight:700}.tl-i.card{border-color:#f3c14b66;background:#3a2a0a66}
 .tl-m{flex:0 0 auto;min-width:38px;text-align:center;font-weight:800;color:var(--gold);background:#050d24;border-radius:8px;padding:2px 6px;font-size:12px}
 .tl-t{min-width:0;overflow-wrap:anywhere;display:flex;gap:6px;align-items:flex-start}
+/* ---- Klan şampiyonluk efektleri (şartname 29): altın/gümüş/bronz hareketli, mor/mavi sabit. Düşük cihazda/azaltılmış harekette animasyonsuz. */
+.fxf{position:relative;border-radius:18px;padding:2.5px;margin-bottom:12px;overflow:hidden}
+.fxf>.fxin{position:relative;z-index:1;border-radius:16px;background:linear-gradient(165deg,#12285c,#081434);padding:12px}
+.fxf>.fxin>.card{margin-bottom:0}
+.fxf.gold{background:linear-gradient(120deg,#fff3b0,#f5c542,#a8741a,#f5c542,#fff3b0);background-size:300% 300%;box-shadow:0 0 14px #f5c542aa,0 0 36px #f5c54255}
+.fxf.silver{background:linear-gradient(120deg,#ffffff,#b9c4d6,#7f8ba0,#b9c4d6,#ffffff);background-size:300% 300%;box-shadow:0 0 12px #cfd8e8aa,0 0 30px #cfd8e855}
+.fxf.bronze{background:linear-gradient(120deg,#ffd7a6,#cd7f32,#7a4316,#cd7f32,#ffd7a6);background-size:300% 300%;box-shadow:0 0 12px #cd7f32aa,0 0 28px #cd7f3255}
+.fxf.purple{background:linear-gradient(135deg,#c7a0ff,#7b3fe4);box-shadow:0 0 12px #9b5de5aa}
+.fxf.blue{background:linear-gradient(135deg,#9cc8ff,#2563eb);box-shadow:0 0 12px #3b82f6aa}
+.fxf.gold,.fxf.silver,.fxf.bronze{animation:fxflow 3.2s linear infinite}
+.fxf.gold::after,.fxf.silver::after,.fxf.bronze::after{content:"";position:absolute;top:-20%;bottom:-20%;width:38%;left:-45%;z-index:2;pointer-events:none;background:linear-gradient(100deg,transparent,#ffffffaa,transparent);transform:skewX(-18deg);animation:fxsweep 2.8s ease-in-out infinite}
+.fxf.gold>.fxin::before{content:"✦";position:absolute;right:10px;top:6px;color:#ffe08a;opacity:.9;animation:fxtw 1.6s ease-in-out infinite}
+@keyframes fxflow{0%{background-position:0% 50%}100%{background-position:300% 50%}}
+@keyframes fxsweep{0%{left:-45%}60%,100%{left:120%}}
+@keyframes fxtw{0%,100%{transform:scale(.7);opacity:.4}50%{transform:scale(1.2);opacity:1}}
+.reduce .fxf,.q-low .fxf{animation:none!important}.reduce .fxf::after,.q-low .fxf::after,.reduce .fxf>.fxin::before,.q-low .fxf>.fxin::before{display:none!important;animation:none!important}
+.fxtag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#10131f}
+.fxtag.gold{background:linear-gradient(90deg,#ffe58a,#f5c542)}.fxtag.silver{background:linear-gradient(90deg,#fff,#b9c4d6)}.fxtag.bronze{background:linear-gradient(90deg,#ffd7a6,#cd7f32)}.fxtag.purple{background:#b88cff}.fxtag.blue{background:#7fb2ff}

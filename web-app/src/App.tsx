@@ -12,17 +12,17 @@ import { More, Stadium, Finance, Staff, Facilities, Store, Career, Achievements,
 import { Fans, TicketsScreen, StadiumBiz, ClubShop, Sponsors, Reputation, NewsCenter, FinanceCenter } from './screens/club';
 import { SkorX } from './screens/skorx';
 import { Center } from './screens/center';
-import { ClanHub, ClanTasks, ClanLedger } from './screens/clanv2';
+import { ClanHub, ClanTasks, ClanLedger, ClanTest } from './screens/clanv2';
 const SCREENS: Record<string, React.ComponentType> = {
   splash: Splash, lang: LangSelect, auth: Auth, club: ClubCreate, home: Home, team: Team, tactics: Tactics_, league: League, transfer: Transfer, training: Training,
   prematch: PreMatch, live: Live, report: Report, seasonEnd: SeasonEnd, matches: Matches, more: Center, center: Center, stadium: Stadium, finance: FinanceCenter, staff: Staff, facilities: Facilities,
-  store: Store, career: Career, achievements: Achievements, press: Press, profile: Profile, clan: ClanHub, social: Social, ranking: Ranking, online: Online, settings: Settings, roster: Roster, bench: Bench, picker: Picker, kits: Kits, formations: Formations, skills: Skills, development: Development, notifications: Notifications, fans: Fans, tickets: TicketsScreen, bizs: StadiumBiz, shop: ClubShop, sponsors: Sponsors, reputation: Reputation, news: NewsCenter,  skorx: SkorX, clanTasks: ClanTasks, clanLedger: ClanLedger,
+  store: Store, career: Career, achievements: Achievements, press: Press, profile: Profile, clan: ClanHub, social: Social, ranking: Ranking, online: Online, settings: Settings, roster: Roster, bench: Bench, picker: Picker, kits: Kits, formations: Formations, skills: Skills, development: Development, notifications: Notifications, fans: Fans, tickets: TicketsScreen, bizs: StadiumBiz, shop: ClubShop, sponsors: Sponsors, reputation: Reputation, news: NewsCenter,  skorx: SkorX, clanTasks: ClanTasks, clanLedger: ClanLedger, clanTest: ClanTest,
 };
 export function App() {
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
   const [, force] = React.useReducer((x) => x + 1, 0);
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);
   useEffect(() => { document.documentElement.dataset.theme = save?.settings.theme || 'dark'; document.body.classList.toggle('reduce', !!save?.settings.reduceMotion); document.body.classList.remove('q-high', 'q-medium', 'q-low'); document.body.classList.add('q-' + (save?.settings.quality || 'high')); }, [save?.settings.theme, save?.settings.reduceMotion, save?.settings.quality]);
-  const C = SCREENS[screen] || Home;
+  const C = screen === 'team' && save?.pendingClub ? ClubCreate : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı
   return <div className="app"><CardDefs /><C /><FxOverlay />{toast && <div className="toast">{toast}</div>}</div>;
 }

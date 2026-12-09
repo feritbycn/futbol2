@@ -36,14 +36,17 @@ export function LangSelect() {
 
 const norm = (u: string) => u.trim().toLowerCase();
 export function Auth() {
-  const go = useStore((s) => s.go); const [u, setU] = useState(''), [em, setEm] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState('');
+  const { setSave, root } = useStore() as any; const [u, setU] = useState(''), [em, setEm] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState('');
   const next = (guest: boolean) => {
     const name = guest && !u ? `Misafir${Math.floor(Math.random() * 9000 + 1000)}` : u.trim();
     if (!/^[\p{L}\p{N}_.]{3,16}$/u.test(name)) return setErr(t('auth.usernameInvalid'));
     // Yerel demoda benzersizlik yalnızca bu cihazda kontrol edilebilir; gerçek benzersizlik sunucuda (bkz. server/ users: UNIQUE LOWER(username)).
     const taken = JSON.parse(localStorage.getItem('fi-usernames') || '[]') as string[];
     if (taken.includes(norm(name)) ) return setErr(t('auth.usernameTaken'));
-    go('club', { username: name, guest, email: em });
+    // Kariyer (hesap) şimdi oluşur; takım, oyuna girdikten sonra "Takım" sekmesine basınca kurulur.
+    const country = navigator.language.toLowerCase().startsWith('tr') ? 'TR' : 'GB'; const lg = world().leagues.filter((l) => l.country === country && l.gender === 'M').sort((a, b) => b.tier - a.tier)[0];
+    const nm = `${name} FK`; const sv = newSave({ lang: getLang(), username: name, guest, email: em, club: { name: nm, short: shortOf(nm), country, leagueId: lg.id, gender: 'M', colors: ['#1f3a93', '#f1c40f'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: `${nm} Arena`, slogan: '' } });
+    sv.avatar = '01'; sv.avatarChanges = 0; sv.pendingClub = true; taken.push(norm(name)); localStorage.setItem('fi-usernames', JSON.stringify(taken)); setSave(sv); root('home');
   };
   return (
     <div className="content" style={{ paddingTop: 24 }}>
@@ -64,7 +67,7 @@ export function Auth() {
 
 const PALETTE = ['#c0392b', '#e67e22', '#f1c40f', '#27ae60', '#16a085', '#2980b9', '#1f3a93', '#8e44ad', '#d81b60', '#ecf0f1', '#2c3e50', '#111111'];
 export function ClubCreate() {
-  const { params, setSave, root } = useStore() as any;
+  const { params, setSave, root, save: old } = useStore() as any; const fromTeam = !!old?.pendingClub; const P = fromTeam ? { username: old.username, guest: old.guest, email: old.email } : params;
   const [name, setName] = useState(''), [country, setCountry] = useState(navigator.language.toLowerCase().startsWith('tr') ? 'TR' : 'GB'), [gender, setGender] = useState<Gender>('M');
   const [c1, setC1] = useState('#1f3a93'), [c2, setC2] = useState('#f1c40f'), [shape, setShape] = useState(0), [icon, setIcon] = useState(0), [pattern, setPattern] = useState(0), [kp, setKp] = useState(1);
   const [stadium, setStadium] = useState(''), [slogan, setSlogan] = useState(''), [av, setAv] = useState('01'), [logo, setLogo] = useState('01');
@@ -72,14 +75,15 @@ export function ClubCreate() {
   const emblem = { shape, icon, pattern }, colors: [string, string] = [c1, c2];
   const start = () => {
     const nm = name.trim() || 'Yeni FK';
-    const s = newSave({ lang: getLang(), username: params.username, guest: params.guest, email: params.email,
+    const s = newSave({ lang: getLang(), username: P.username, guest: P.guest, email: P.email,
       club: { name: nm, short: shortOf(nm), country, leagueId: lg.id, gender, colors, emblem, stadiumName: stadium || `${nm} Arena`, slogan } }); s.avatar = av; s.avatarChanges = 0; s.club.logo = logo; s.logoChanges = 0;
-    const u = JSON.parse(localStorage.getItem('fi-usernames') || '[]'); u.push(norm(params.username)); localStorage.setItem('fi-usernames', JSON.stringify(u));
+    if (fromTeam) { s.settings = old.settings; s.clanCrest = old.clanCrest; } else { const u = JSON.parse(localStorage.getItem('fi-usernames') || '[]'); u.push(norm(P.username)); localStorage.setItem('fi-usernames', JSON.stringify(u)); }
     setSave(s); root('home');
   };
   const Pick = ({ v, set }: { v: string; set: (c: string) => void }) => <div className="row" style={{ flexWrap: 'wrap' }}>{PALETTE.map((c) => <button key={c} onClick={() => set(c)} style={{ width: 30, height: 30, borderRadius: 8, background: c, border: v === c ? '3px solid #fff' : '1px solid #0006' }} />)}</div>;
   return (
     <div className="content">
+      {fromTeam && <button className="btn sec sm" onClick={() => root('home')}>‹ {t('club.createLater')}</button>}
       <h2 className="gold center">{t('club.create.title')}</h2>
       <div className="row" style={{ justifyContent: 'center', gap: 20 }}><Emblem club={{ colors, emblem, logo }} size={96} /><Jersey c1={c1} c2={c2} pattern={kp} size={96} /></div>
       <div className="card"><h3>{t('logo.title')}</h3><p className="sm mut">{t('avatar.firstFree')}</p>

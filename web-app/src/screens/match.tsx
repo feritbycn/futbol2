@@ -50,7 +50,7 @@ export function Live() {
   const [events, setEvents] = useState<MatchEvent[]>([]), [snap, setSnap] = useState(() => engine.snapshot()), [paused, setPaused] = useState(false), [panel, setPanel] = useState<string>(''), [speedMul, setSpeedMul] = useState(1);
   const prev = useRef<Frame>(engine.frame()), cur = useRef<Frame>(engine.frame()), acc = useRef(0), t0 = useRef(performance.now()), ended = useRef(false), pausedRef = useRef(false), lastTs = useRef(0);
   pausedRef.current = paused || !!panel;
-  const home = cfg.home, away = cfg.away;
+  const home = cfg.home, away = cfg.away; 
   const finish = () => {
     if (ended.current) return; ended.current = true;
     const res = engine.result();
