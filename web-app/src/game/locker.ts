@@ -21,6 +21,9 @@ export function roleOf(s: Save, id: string): 'star' | 'rot' | 'fringe' { const r
 export function wageSat(s: Save, p: Player) { const need = Math.max(1, K.demand(s, { ...p, morale: 60 } as Player, 2) / 1.04); return Math.round(clamp(85 + (p.contract.salary / need - 1) * 150)); }
 export const moodOf = (s: Save, p: Player) => Math.round(clamp(satOf(s, p.id).play * 0.45 + wageSat(s, p) * 0.25 + p.morale * 0.3));
 export function reasonOf(s: Save, p: Player): Reason { const sat = satOf(s, p.id), w = wageSat(s, p); const m = moodOf(s, p); if (m >= 70) return 'ok'; if (sat.play < 50 && roleOf(s, p.id) !== 'fringe') return 'bench'; if (w < 55) return 'wage'; if (sat.play < 60) return 'play'; return 'morale'; }
+/** Temel sorun: maaş memnuniyetsizliği, kadro dışı kalma, açık ayrılma isteği veya bu sezon bozulan söz. Ürün/reklam morali bu durumda en fazla CORE_MORALE_CAP'e çıkarır (sorunu örtmez). */
+export const CORE_MORALE_CAP = 60;
+export function coreProblem(s: Save, p: Player): boolean { const l = lOf(s), sat = satOf(s, p.id); return wageSat(s, p) < 55 || (sat.play < 50 && roleOf(s, p.id) !== 'fringe') || l.leave[p.id]?.status === 'open' || l.promises.some((x) => x.pid === p.id && x.status === 'broken' && x.season === s.season); }
 const captainOk = (s: Save) => { const c = s.players.find((p) => p.id === lOf(s).captain); return c && moodOf(s, c) >= 55 ? c : null; };
 export function setCaptain(s: Save, id: string): { ok: boolean; err?: string } { const p = s.players.find((x) => x.id === id); if (!p) return { ok: false, err: 'not_found' }; const l = lOf(s); if (l.captain === id) return { ok: false, err: 'same' }; l.captain = id; l.trust = clamp(l.trust + (roleOf(s, id) === 'star' ? 2 : -2)); log(s, 'locker.captain', p.name); return { ok: true }; }
 

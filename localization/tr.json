@@ -2082,6 +2082,7 @@
   "news.disc.rejected": "Disiplin Kurulu, {name} adlı futbolcunun itirazını reddetti. Ceza devam ediyor.",
   "news.disc.healed": "Sağlık ekibinin çalışmaları sonucunda {name} sakatlıktan döndü.",
   "notif.discReturn": "{n} futbolcunun cezası gelecek maçta bitiyor.",
+  "menu.fitness": "Kondisyon ve Motivasyon",
   "menu.health": "Sağlık Merkezi",
   "menu.jobs": "Süreçler ve Hızlandırma",
   "news.job.stadium": "Stadyum geliştirme çalışmaları tamamlandı.",

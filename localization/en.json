@@ -2082,6 +2082,7 @@
   "news.disc.rejected": "The Disciplinary Board rejected {name}'s appeal. The ban stands.",
   "news.disc.healed": "Thanks to the medical team, {name} is back from injury.",
   "notif.discReturn": "{n} player(s) finish their ban next match.",
+  "menu.fitness": "Fitness & Motivation",
   "menu.health": "Health Center",
   "menu.jobs": "Processes & Speed-ups",
   "news.job.stadium": "Stadium works are complete.",

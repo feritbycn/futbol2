@@ -3,6 +3,7 @@
 import * as S from '@fi/shared';
 import type { Save } from './state';
 import { liveMatchId } from './live';
+import { coreProblem, CORE_MORALE_CAP } from './locker';
 import { pushNews } from '@fi/shared';
 
 export interface DiscLog { id?: string; ver?: 'local' | 'server'; diamonds?: number; t: number; ty: 'penalty' | 'ad' | 'product' | 'appeal' | 'buy' | 'pack'; pid?: string; name?: string; msg: string; p?: Record<string, any> }
@@ -89,12 +90,12 @@ export function rewardAd(s: Save, cat: RewardCat, playerId: string | null, now =
   if (u.total >= cfg.totalAdsPerDay) return { ok: false, err: 'total_limit' }; if ((u.cats[cat] || 0) >= cfg.limits[cat]) return { ok: false, err: 'category_limit' };
   const p = playerId ? s.players.find((x) => x.id === playerId) : undefined; const d = disc(s);
   if (cat === 'health' && !p?.injury) return { ok: false, err: 'no_injury' }; if (!p) return { ok: false, err: 'no_player' };
-  if (cat === 'fitness' && p.fitness >= 100) return { ok: false, err: 'already_full' }; if (cat === 'morale' && p.morale >= 100) return { ok: false, err: 'already_full' };
+  if (cat === 'fitness' && p.fitness >= 100) return { ok: false, err: 'already_full' }; if (cat === 'morale' && p.morale >= cfg.moraleProdCap) return { ok: false, err: 'already_full' };
   if (cat !== 'health' && (u.byPlayer[`${cat}:${p.id}`] || 0) >= 1) return { ok: false, err: 'player_once' };
   u.total++; u.cats[cat] = (u.cats[cat] || 0) + 1; u.byPlayer[`${cat}:${p.id}`] = 1; let before = 0, after = 0;
   if (cat === 'health' && p.injury) { before = p.injury.matchesLeft; after = healAfter(before, cfg.reward.healthPct + staffHealth(s), p.injury.type); if (after === before) { u.total--; u.cats[cat]--; u.byPlayer[`${cat}:${p.id}`] = 0; return { ok: false, err: 'min_reached' }; } p.injury.matchesLeft = after; if (after <= 0) { p.injury = null; discNews(s, 'news.disc.healed', { name: p.name }, 'pos'); } }
   if (cat === 'fitness') { before = p.fitness; p.fitness = Math.min(100, p.fitness + cfg.reward.fitness); after = p.fitness; }
-  if (cat === 'morale') { before = p.morale; p.morale = Math.min(100, p.morale + cfg.reward.morale); after = p.morale; }
+  if (cat === 'morale') { before = p.morale; const lim = moraleLimit(s, p); p.morale = Math.max(p.morale, Math.min(lim, p.morale + cfg.reward.morale)); after = p.morale; if (after === before) { u.total--; u.cats[cat]--; u.byPlayer[`${cat}:${p.id}`] = 0; return { ok: false, err: lim < cfg.moraleProdCap ? 'core_problem' : 'already_full' }; } }
   log(s, { ty: 'ad', pid: p.id, name: p.name, msg: `reward:${cat}`, p: { before, after } }); return { ok: true, info: { done: true, before, after } };
 }
 
@@ -114,13 +115,15 @@ export function onSuspensionsTick(s: Save, before: string[]) {
 }
 
 /** Sağlık / enerji / moral ürünü kullan (envanterden). Başarısızsa ürün düşmez. */
+/** Moral tavanı: ürün/reklam yalnız cfg.moraleProdCap'e kadar; temel sorunu olan oyuncuda (maaş, kadro dışı, ayrılma isteği, bozulan söz) en fazla CORE_MORALE_CAP. */
+export const moraleLimit = (s: Save, p: Save['players'][number]) => (coreProblem(s, p) ? Math.min(CORE_MORALE_CAP, cfgOf(s).moraleProdCap) : cfgOf(s).moraleProdCap);
 export function applyProduct(s: Save, product: S.ProductId, playerId?: string, tx?: string): R {
   if (txSeen(s, tx)) return { ok: true, info: { replay: true } }; if (liveMatchId()) return { ok: false, err: 'in_match' }; const d = disc(s), cfg = cfgOf(s), def = S.DISC_PRODUCTS[product]; if (!def || def.cat === 'discipline') return { ok: false, err: 'wrong_kind' };
   if ((d.inv[product] || 0) <= 0) return { ok: false, err: 'none_owned' }; const val = cfg.effects[product]; const p = playerId ? s.players.find((x) => x.id === playerId) : undefined; if (def.target === 'player' && !p) return { ok: false, err: 'no_player' };
   const list = def.target === 'team' ? s.players.filter((x) => !x.injury && x.suspension <= 0) : p ? [p] : []; let changed = 0; const before = p ? (def.cat === 'health' ? p.injury?.matchesLeft ?? 0 : def.cat === 'energy' ? p.fitness : p.morale) : 0;
   if (def.cat === 'health') { if (!p!.injury) return { ok: false, err: 'no_injury' }; { const b0 = p!.injury.matchesLeft; const a0 = S.reduceInjury(b0, val, p!.injury.type); if (a0 === b0) return { ok: false, err: 'min_reached' }; p!.injury.matchesLeft = a0; } if (p!.injury.matchesLeft <= 0) { p!.injury = null; discNews(s, 'news.disc.healed', { name: p!.name }, 'pos'); } changed = 1; }
   else if (def.cat === 'energy') { for (const x of list) { const n = Math.min(100, x.fitness + val); if (n > x.fitness) { x.fitness = n; changed++; } } if (!changed) return { ok: false, err: 'already_full' }; if (def.target === 'team') discNews(s, 'news.disc.fitness', { n: changed }, 'pos'); }
-  else { for (const x of list) { const n = Math.min(Math.max(x.morale, cfg.moraleProdCap), x.morale + val); if (n > x.morale) { x.morale = n; changed++; } } if (!changed) return { ok: false, err: 'already_full' }; } // ürünle moral tavanı: kötü yönetim ürünle tamamen çözülmez
+  else { let blocked = 0; for (const x of list) { const lim = moraleLimit(s, x), n = Math.min(Math.max(x.morale, lim), x.morale + val); if (n > x.morale) { x.morale = n; changed++; } else if (lim < cfgOf(s).moraleProdCap) blocked++; } if (!changed) return { ok: false, err: blocked ? 'core_problem' : 'already_full' }; } // ürünle moral tavanı: kötü yönetim ürünle tamamen çözülmez
   d.inv[product]--; txMark(s, tx); const after = p ? (def.cat === 'health' ? p.injury?.matchesLeft ?? 0 : def.cat === 'energy' ? p.fitness : p.morale) : changed; log(s, { ty: 'product', pid: p?.id, name: p?.name || 'team', msg: product, p: { before, after, n: changed } }); return { ok: true, info: { before, after, n: changed, name: p?.name || '' } };
 }
 
