@@ -252,6 +252,17 @@ function TaskHistory() {
   const h = useApi<any>('/api/clan/tasks/history', []); const [open, setOpen] = useState(false); const fmt = (n: number) => n.toLocaleString('tr-TR');
   return <><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => setOpen(!open)}>Görev geçmişi</button>{open && h.d && <div className="card"><div className="sm mut">Bugün {fmt(h.d.paidToday)} / {fmt(h.d.dailyCap)} • bu hafta {fmt(h.d.paidWeek)} / {fmt(h.d.weeklyCap)} TL</div>{h.d.rows.length === 0 && <div className="sm mut">Henüz görev ödülü yok.</div>}{h.d.rows.map((r: any) => <div key={r.id} className="row sm" style={{ padding: '4px 0', borderTop: '1px solid #ffffff14' }}><span className="sp">{r.note}<br /><span className="mut">{new Date(r.at).toLocaleString('tr-TR')}</span></span><b>+{fmt(r.amount)} TL</b></div>)}</div>}</>;
 }
+function SupportHistory() {
+  const h = useApi<any>('/api/clan/ads/history', []); const [open, setOpen] = useState(false); const [tab, setTab] = useState<'daily' | 'weekly' | 'monthly'>('daily'); const fmt = (n: number) => n.toLocaleString('tr-TR');
+  const rows: { key: string; amount: number; views: number }[] = h.d?.[tab] || []; const max = Math.max(1, ...rows.map((r) => r.amount));
+  return <><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => setOpen(!open)}>Destek geçmişi</button>{open && h.d && <div className="card">
+    {!h.d.enabled && <p className="sm" style={{ color: 'var(--gold)' }}>Klan kasası reklam desteği şu an pasif: sağlayıcı politikası doğrulanana kadar reklam izlemek klan kasasına TL aktarmaz. Yalnız devredilemez kişisel kozmetik ödül ve reklamsız klan görevleri açıktır.</p>}
+    <div className="sm mut">Ömür boyu: {fmt(h.d.lifetime.views)} izlenme • {fmt(h.d.lifetime.amount)} TL • {fmt(h.d.lifetime.contributors)} benzersiz katkıcı</div>
+    <div className="row2" style={{ gap: 6, margin: '8px 0' }}>{(['daily', 'weekly', 'monthly'] as const).map((k) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} style={{ minHeight: 44 }} onClick={() => setTab(k)}>{k === 'daily' ? 'Günlük' : k === 'weekly' ? 'Haftalık' : 'Aylık'}</button>)}</div>
+    {rows.length === 0 ? <div className="sm mut">Henüz doğrulanmış izleme yok.</div> : <div role="img" aria-label="Destek grafiği" style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 90 }}>{rows.map((r) => <div key={r.key} title={`${r.key}: ${fmt(r.amount)} TL / ${r.views} izlenme`} style={{ flex: 1, minWidth: 4, height: `${Math.max(4, (r.amount / max) * 100)}%`, background: 'var(--gold)', borderRadius: 2 }} />)}</div>}
+    {rows.slice(-5).reverse().map((r) => <div key={r.key} className="sm row2"><span>{r.key}</span><span className="sp" /><b>{fmt(r.amount)} TL</b><span className="mut"> · {r.views} izlenme</span></div>)}
+  </div>}</>;
+}
 export function ClanTasks() {
   const notify = useStore((x) => x.notify); const [tick, setTick] = useState(0); const tk = useApi<any>('/api/clan/tasks', [tick]); const [amt, setAmt] = useState('1000'); const w = useApi<any>('/api/me/wallet', [tick]);
   useEffect(() => { api('POST', '/api/clan/checkin'); }, []);
@@ -259,7 +270,7 @@ export function ClanTasks() {
   const d = tk.d;
   return <Page title={t('v2.tasksFinance')} back>
     <Status loading={tk.loading && !d} err={tk.err} />
-    {d && <><TaskHistory />
+    {d && <><SupportHistory /><TaskHistory />
       <div className="card"><div className="row2"><h3 style={{ margin: 0 }}>{t('v2.dailySupport')}</h3><span className="sp" /><small className="mut">{t('v2.resetsIn')}: <Countdown to={d.resetAt} /></small></div>
         {d.ad.enabled ? <>
           <p className="sm">{t('v2.adRule', { r: money(d.ad.perView), n: d.ad.perAccountPerDay })}</p>

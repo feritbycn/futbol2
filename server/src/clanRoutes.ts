@@ -59,6 +59,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   R.post('/clan/tournaments/:id/register', async (req, res) => { const b = S1(z.object({ members: z.array(z.number().int()) }), req, res); if (!b) return; send(res, await svc.register(uid(req), String(req.params.id), b.members)); });
   R.post('/clan/tournaments/:id/cancel', async (req, res) => send(res, await svc.cancelRegistration(uid(req), String(req.params.id))));
   // reklam: başlat → (AdMob oynatır) → SSV sunucudan sunucuya ödülü işler. İstemci "tamamlandı" demesi tek başına ödül vermez.
+  R.get('/clan/ads/history', async (req, res) => send(res, await svc.adHistory(uid(req))));
   R.post('/ads/start', async (req, res) => send(res, await svc.adStart(uid(req))));
   R.get('/me/wallet', async (req, res) => res.json(await svc.wallet(uid(req))));
   app.get('/api/ads/ssv', async (req, res) => {

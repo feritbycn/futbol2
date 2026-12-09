@@ -13,7 +13,7 @@ const RESERVE_MS = 10 * 60_000;
 
 export class DiscService {
   private chain: Promise<unknown> = Promise.resolve();
-  constructor(private store: Store, private now: () => number = Date.now, private isOfficial: (uid: number) => Promise<boolean> = async () => false) {}
+  constructor(private store: Store, private now: () => number = Date.now, private isOfficial: (uid: number) => Promise<boolean> = async () => false, private runExt?: <T>(f: () => Promise<T>) => Promise<T>) {}
   private async bump(f: (d: any) => void) { const day = String(S.istDay(this.now())); const st = ((await this.store.kvGet('discstats')) || { days: {} }) as { days: Record<string, any> }; const d = (st.days[day] ||= { starts: 0, commits: 0, rejects: 0, reduced: 0, cats: {}, bought: {}, used: {}, diamonds: 0 }); f(d); const keys = Object.keys(st.days).sort(); for (const k of keys.slice(0, Math.max(0, keys.length - 62))) delete st.days[k]; await this.store.kvPut('discstats', st); }
   private async suspicious(uid: number, why: string) { const k = `discsus:${uid}`; const r = ((await this.store.kvGet(k)) || { n: 0, reasons: {} }) as any; r.n++; r.reasons[why] = (r.reasons[why] || 0) + 1; r.last = this.now(); await this.store.kvPut(k, r); await this.bump((d) => { d.rejects++; }); }
   /** Yönetim paneli: günlük ve aylık istatistik. Elmas/ürün verileri yerel kayıtta tutulduğundan burada YOKTUR. */
@@ -32,7 +32,7 @@ export class DiscService {
   }
   async backupGet(uid: number) { const b = (await this.store.kvGet(`discbak:${uid}`)) as any; return b ? { seq: b.seq, at: b.at, inv: b.inv, hist: b.hist, appealsUsed: b.appealsUsed, verified: false } : { seq: 0, inv: {}, hist: [], appealsUsed: [], verified: false }; }
   async suspects() { const l = await this.store.kvList('discsus:'); return l.map((x) => ({ uid: Number(x.key.split(':')[1]), ...(x.value as any) })).sort((a, b) => b.n - a.n).slice(0, 50); }
-  private lock<T>(f: () => Promise<T>): Promise<T> { const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; }
+  private lock<T>(f: () => Promise<T>): Promise<T> { if (this.runExt) return this.runExt(f); const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; }
   async cfg(): Promise<S.DiscCfg> { return S.mergeDiscCfg(await this.store.kvGet('disccfg')); }
   async setCfg(o: any): Promise<S.DiscCfg> { const c = S.mergeDiscCfg({ ...(await this.cfg()), ...o, limits: { ...(await this.cfg()).limits, ...(o?.limits || {}) }, reward: { ...(await this.cfg()).reward, ...(o?.reward || {}) }, adsRequired: { ...(await this.cfg()).adsRequired, ...(o?.adsRequired || {}) } }); await this.store.kvPut('disccfg', c); return c; }
   private async load(uid: number): Promise<UState> {

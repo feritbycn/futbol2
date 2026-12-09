@@ -105,7 +105,7 @@ export function createApp(store: Store, cfg: Cfg) {
   registerSkorx(app, store, auth, admin, cfg.now || Date.now);
   const clans = new ClanService(store, cfg.now || Date.now);
   const war = new WarService(clans, store, cfg.now || Date.now); clans.setEligibility(async (cid, tour) => qualification(tour.kind, (await war.leagueOf(cid)).tier, ((await store.kvGet(`qual:${cid}`)) as string[] | undefined) || [])); registerWar(app, war, auth); const tourney = new TourneyService(clans, war, cfg.now || Date.now);
-  const disc = new DiscService(store, cfg.now || Date.now, async (uid) => { const c = await clans.clanOf(uid); if (!c) return false; return (await war.listWars(c.id)).some((w: any) => w.status !== 'done' && ((w.rosterA || []).includes(uid) || (w.rosterB || []).includes(uid))); }); registerCloud(app, new CloudSave(store, cfg.now || Date.now), auth);
+  const disc = new DiscService(store, cfg.now || Date.now, async (uid) => { const c = await clans.clanOf(uid); if (!c) return false; return (await war.listWars(c.id)).some((w: any) => w.status !== 'done' && ((w.rosterA || []).includes(uid) || (w.rosterB || []).includes(uid))); }, (f) => clans.run(f)); registerCloud(app, new CloudSave(store, cfg.now || Date.now), auth);
   registerDisc(app, disc, auth, admin, { testMode: process.env.DISC_ADS_TEST === '1' || !!cfg.discTest });
   registerClanCal(app, new ClanCalendar(clans, war, cfg.now || Date.now), auth); // /api/clan/calendar (registerClan'dan önce: ':id' kalıplarıyla çakışmasın)
   registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '' });

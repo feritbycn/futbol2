@@ -12,7 +12,7 @@ export interface Proposal { id: string; kind: string; amount: number; note: stri
 export interface Clan {
   id: number; name: string; tag: string; desc: string; crest: string; leaderId: number; createdAt: number; centerLevel: number; xp: number; prestige: number; motivation: number; seen: string[]; fans: number; fanSeen: string[];
   balance: number; members: Record<number, Member>; joinMode: 'open' | 'approval' | 'invite'; minLevel: number; applications: number[]; invites: number[];
-  ad: { month: string; committed: number; reserved: Record<string, { amount: number; uid: number; exp: number; day: number }>; views: Record<string, number>; lifetimeViews: number; lifetimeAmount: number; byDay: Record<string, number>; byWeek: Record<string, number> };
+  ad: { month: string; committed: number; reserved: Record<string, { amount: number; uid: number; exp: number; day: number }>; views: Record<string, number>; lifetimeViews: number; lifetimeAmount: number; byDay: Record<string, number>; byWeek: Record<string, number>; byMonth?: Record<string, number>; contributors?: number[] };
   day: DayState; week: WeekState; proposals: Proposal[]; effects: S.Effect[]; stats: { wins: number; draws: number; losses: number; streak: number };
 }
 export interface Wallet { balance: number; earned: number; diamonds: number; cosmetic: number }
@@ -341,10 +341,19 @@ export class ClanService {
       const amount = Math.min(res.amount, Math.max(0, cfg.ad.monthlyCap - c.ad.committed)); if (amount <= 0) { await this.putClan(c); return done({ error: 'quota_full' }); }
       const e = await this.post(c, { dir: 'in', source: 'ad', amount, actor: uid, anon: true, ref: `ad:${tx}`, key: `ad:${tx}`, note: 'Günlük Klan Desteği (doğrulanmış izleme)' }); if (typeof e === 'string') return done({ error: e });
       c.ad.committed += amount; c.ad.lifetimeViews++; c.ad.lifetimeAmount += amount; c.ad.views[c.ad.month] = (c.ad.views[c.ad.month] || 0) + 1; c.ad.byDay[String(c.day.key)] = (c.ad.byDay[String(c.day.key)] || 0) + amount; c.ad.byWeek[String(c.week.key)] = (c.ad.byWeek[String(c.week.key)] || 0) + amount;
+      (c.ad.byMonth ||= {})[c.ad.month] = (c.ad.byMonth[c.ad.month] || 0) + amount; const ct = (c.ad.contributors ||= []); if (!ct.includes(uid) && ct.length < 500) ct.push(uid); // benzersiz doğrulanmış katkıcı sayısı
       used.n++; await this.store.kvPut(`adday:${uid}`, used); await this.putClan(c); return done({ ok: true as const, credited: amount, mode: 'clan' });
     });
   }
 
+  /** 17/64 destek geçmişi + grafikler: günlük/haftalık/aylık seri defterden türetilir (grafik = defter), ömür boyu gerçek izlenme ve benzersiz katkıcı sayısı. */
+  async adHistory(uid: number): Promise<any | Err> {
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const doc = await this.ledgerDoc(c.id); const ads = doc.entries.filter((e: any) => e.source === 'ad' && e.dir === 'in');
+    const bucket = (f: (t: number) => string | number) => { const m: Record<string, { amount: number; views: number }> = {}; for (const e of ads as any[]) { const k = String(f(e.ts)); const b = (m[k] ||= { amount: 0, views: 0 }); b.amount += e.amount; b.views++; } return Object.entries(m).map(([k, v]) => ({ key: k, ...v })).sort((x, y) => (x.key < y.key ? -1 : 1)); };
+    const cfg = await this.cfg();
+    return { enabled: cfg.ad.enabled, perView: cfg.ad.perView, perAccountPerDay: cfg.ad.perAccountPerDay, monthlyCap: cfg.ad.monthlyCap, daily: bucket((t) => S.istDayStr(t)).slice(-30), weekly: bucket((t) => S.weekKey(t)).slice(-12), monthly: bucket((t) => S.monthKey(t)).slice(-12),
+      lifetime: { views: ads.length, amount: (ads as any[]).reduce((x, e) => x + e.amount, 0), contributors: (c.ad.contributors || []).length }, recent: (ads as any[]).slice(-30).reverse().map((e) => ({ id: e.id, at: e.ts, amount: e.amount })) };
+  }
   // ---------------------------------------------------------------- harcama ve oylama
   async spend(uid: number, amount: number, note: string): Promise<{ ok: true; entry?: string; proposal?: string } | Err> {
     return this.lock(async () => {
