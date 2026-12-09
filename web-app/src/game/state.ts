@@ -14,6 +14,7 @@ import * as Cups from './cups';
 import * as WN from './worldNews';
 import * as Press from './press';
 import * as Away from './away';
+import * as WM from './worldmkt';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
@@ -91,20 +92,8 @@ function genMyPlayers(club: ClubInfo, baseOvr: number, seed: string): Player[] {
   });
 }
 
-export function genMarket(save: Pick<Save, 'club' | 'leagueId' | 'managerLevel'>, seed: number, n = 48): Player[] {
-  const rng = createRng(`market:${seed}`);
-  const base = leagueOf(save.leagueId).baseOvr;
-  const out: Player[] = [];
-  for (let i = 0; i < n; i++) {
-    const pos = rng.pick([...POS22]);
-    const ovr = clamp(Math.round(base + rng.normal(0, 7)), 38, 96);
-    const p = generatePlayer(rng.fork(`m${i}`), { gender: save.club.gender, position: pos, ovr, index: 400 + (seed * 7 + i) % 4000 });
-    p.id = `M${seed}-${i}`; p.fitness = 100;
-    p.contract = { salary: weeklySalary(p.marketValue), seasonsLeft: rng.int(1, 4) };
-    out.push(p);
-  }
-  return out.sort((a, b) => b.ovr - a.ovr);
-}
+/** 33/64: pazar kalıcı dünya kaydından seçilir (aynı ID/portre; yeniden üretilmez). */
+export function genMarket(save: Pick<Save, 'club' | 'leagueId' | 'managerLevel'>, seed: number, n = 48): Player[] { return WM.marketFor(save as any, seed, n); }
 
 export interface NewGameOpts {
   lang: string; username: string; guest: boolean; email?: string; club: Omit<ClubInfo, 'id' | 'leagueId' | 'awayColors'> & { leagueId: string }; difficultyBase?: number;
@@ -171,7 +160,7 @@ function validSetPieces(s: Save): Partial<SetPieceTakers> | undefined {
 }
 export function botSetup(s: Save, id: string): TeamSetup {
   const c = clubDef(s, id);
-  const players = botSquad(c, s.season);
+  const players = WM.overlayBotSquad(s, c, botSquad(c, s.season));
   const forms = ['4-4-2', '4-3-3', '4-2-3-1', '4-5-1', '3-5-2'];
   const f = forms[hashString(id + s.season) % forms.length];
   const rng = createRng(`bt:${id}:${s.season}`);
@@ -259,8 +248,8 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   WN.afterMatch(s, f, res, wnSnap); Press.onMatch(s, res.players.filter((x) => x.side === mySide && x.started).map((x) => x.id)); if (myHome) Press.afterHomeMatch(s);
   s.round++; s.nextMatchAt = Date.now() + MATCH_INTERVAL_MS; WN.nextOpponentNews(s, (() => { const nf = myFixture(s); return nf ? (nf.home === MY_ID ? nf.away : nf.home) : undefined; })());
   // loans tick
-  for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) s.players = s.players.filter((x) => x.id !== p.id); } }
-  if (s.round % 4 === 0) { s.market = genMarket(s, ++s.marketSeed); genOffers(s); }
+  for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) { WM.claim(s, p.id, MY_ID, (p as any)._loanFrom ?? null, { kind: 'loan' }); s.players = s.players.filter((x) => x.id !== p.id); } } }
+  if (s.round % 4 === 0) { WM.botTransfers(s, s.marketSeed + 1); s.market = genMarket(s, ++s.marketSeed); genOffers(s); }
   repairLineup(s); Press.tick(s); Press.generate(s);
   return { gf, ga, xp, money, won, drew };
 }
@@ -365,6 +354,7 @@ export function buy(s: Save, id: string): { ok: boolean; err?: string } {
   const price = buyPrice(p);
   if (s.money < price) return { ok: false, err: 'transfer.noMoney' };
   if (s.players.length >= 40) return { ok: false, err: 'transfer.squadFull' };
+  { const own = (p as any)._seller !== undefined ? (p as any)._seller : WM.ownerOf(s, id); const cl = WM.claim(s, id, own === undefined ? null : own, MY_ID, { fee: price, kind: 'buy' }); if (!cl.ok) { s.market = s.market.filter((x) => x.id !== id); return { ok: false, err: cl.err === 'player_moved' ? 'transfer.moved' : 'transfer.unknown' }; } } // CAS: tek kazanan
   s.money -= price; s.market = s.market.filter((x) => x.id !== id);
   C.onBuyPlayer(s, p, price);
   s.players.push({ ...p, fitness: 100, contract: { ...p.contract, salary: weeklySalary(p.marketValue) } });
@@ -381,15 +371,16 @@ export function sell(s: Save, id: string): { ok: boolean; err?: string; net?: nu
   if ((p as any)._loanLeft != null) return { ok: false, err: 'transfer.cantSellLoaned' };
   if (s.players.length <= 16) return { ok: false, err: 'transfer.squadFull' };
   const price = salePrice(s, p), tax = transferTax(price);
-  s.money += price - tax; s.players = s.players.filter((x) => x.id !== id); delete s.purchases[id]; repairLineup(s);
+  WM.sellTo(s, id, price); s.money += price - tax; s.players = s.players.filter((x) => x.id !== id); delete s.purchases[id]; repairLineup(s);
   C.onSellPlayer(s, p, price - tax);
   return { ok: true, net: price - tax };
 }
 export function loanIn(s: Save, id: string, term: LoanTerm): { ok: boolean; err?: string } {
   const p = s.market.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
   const fee = loanFee(p.marketValue, term); if (s.money < fee) return { ok: false, err: 'transfer.noMoney' };
+  const own = (p as any)._seller !== undefined ? (p as any)._seller : (WM.ownerOf(s, id) ?? null); const cl = WM.claim(s, id, own, MY_ID, { fee, kind: 'loan' }); if (!cl.ok) { s.market = s.market.filter((x) => x.id !== id); return { ok: false, err: 'transfer.moved' }; }
   s.money -= fee; C.note(s, { cat: 'loans', amt: -fee }); s.market = s.market.filter((x) => x.id !== id);
-  const lp: any = { ...p, fitness: 100 }; lp._loanLeft = LOAN_MATCHES[String(term)]; s.players.push(lp); repairLineup(s); return { ok: true };
+  const lp: any = { ...p, fitness: 100 }; lp._loanFrom = own; lp._loanLeft = LOAN_MATCHES[String(term)]; s.players.push(lp); repairLineup(s); return { ok: true };
 }
 
 export const stadiumUpgradeCostOf = (s: Save) => stadiumUpgradeCost(s.stadiumStage);
@@ -451,7 +442,7 @@ export function acceptOffer(s: Save, id: string): { ok: boolean; err?: string; n
   const o = (s.offers || []).find((x) => x.id === id); if (!o) return { ok: false, err: 'common.error' };
   const p = s.players.find((x) => x.id === o.playerId); if (!p) { s.offers = (s.offers || []).filter((x) => x.id !== id); return { ok: false, err: 'common.error' }; }
   if (s.players.length <= 16) return { ok: false, err: 'transfer.squadFull' };
-  const tax = transferTax(o.price); s.money += o.price - tax; C.onSellPlayer(s, p, o.price - tax); s.players = s.players.filter((x) => x.id !== p.id); delete s.purchases[p.id]; s.offers = (s.offers || []).filter((x) => x.playerId !== p.id); repairLineup(s);
+  WM.sellTo(s, p.id, o.price); const tax = transferTax(o.price); s.money += o.price - tax; C.onSellPlayer(s, p, o.price - tax); s.players = s.players.filter((x) => x.id !== p.id); delete s.purchases[p.id]; s.offers = (s.offers || []).filter((x) => x.playerId !== p.id); repairLineup(s);
   return { ok: true, net: o.price - tax };
 }
 export const declineOffer = (s: Save, id: string) => { s.offers = (s.offers || []).filter((x) => x.id !== id); };
