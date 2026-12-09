@@ -10,6 +10,7 @@ import { classify } from '@fi/shared';
 import * as C from './club';
 import { recordPenalty, onSuspensionsTick } from './discipline';
 import * as Cal from './calendar';
+import * as Cups from './cups';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
@@ -137,7 +138,7 @@ export function startSeason(s: Save) {
   const rng = createRng(`fx:${s.season}:${lg.id}:${s.username}`);
   s.fixtures = roundRobin(ids, rng);
   s.table = Object.fromEntries(ids.map((id) => [id, emptyRow(id)]));
-  s.round = 1; s.seasonStarted = true; s.nextMatchAt = Date.now() + 4 * MATCH_INTERVAL_MS; // ilk maç 12 saat sonra: bilet satışı o süreye yayılır
+  s.round = 1; s.seasonStarted = true; Cups.onSeasonStart(s); s.nextMatchAt = Date.now() + 4 * MATCH_INTERVAL_MS; // ilk maç 12 saat sonra: bilet satışı o süreye yayılır
 }
 
 export const myFixture = (s: Save): Fixture | undefined => s.fixtures.find((f) => f.round === s.round && (f.home === MY_ID || f.away === MY_ID));
@@ -225,7 +226,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     if (p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id) && !played.has(p.id)) p.suspension--;
     else if (p.suspension > 0 && played.has(p.id) === false) p.suspension--;
   }
-  onSuspensionsTick(s, susBefore); Cal.onMatchDone(s, f); // süreli işler + kariyer tarihi (gün bazlı kredi: tur başına toplam 168 saat)
+  onSuspensionsTick(s, susBefore); Cal.onMatchDone(s, f); Cups.settleOverdue(s, S_matchDay(f.round)); // süreli işler + kariyer tarihi (gün bazlı kredi: tur başına toplam 168 saat)
   // temporary boosts decay
   for (const k of Object.keys(s.boosts) as (keyof Save['boosts'])[]) if (s.boosts[k] > 0) s.boosts[k]--;
   // Ekonomi (taraftar, bilet, işletme, mağaza, sponsor, giderler: club.ts)
@@ -259,8 +260,10 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   return { gf, ga, xp, money, won, drew };
 }
 
+const S_matchDay = (r: number) => 6 + (r - 1) * 7;
 export interface SeasonSummary { rank: number; champion: boolean; promoted: boolean; relegated: boolean; prize: number; newLeagueId: string }
 export function endSeason(s: Save): SeasonSummary {
+  Cups.completeAll(s); // 28/64: açık kupalar tamamlanır (şampiyon/kayıt/ödül bir kez)
   const st = standings(s); const rank = st.findIndex((r) => r.id === MY_ID) + 1;
   const lg = leagueOf(s.leagueId);
   const champion = rank === 1;
@@ -272,7 +275,7 @@ export function endSeason(s: Save): SeasonSummary {
   if (promoted) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier - 1}`;
   else if (relegated) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier + 1}`;
   if (!world().leagues.some((l) => l.id === newLeagueId)) newLeagueId = s.leagueId;
-  C.onSeasonEnd(s, { rank, champion, promoted, relegated });
+  C.onSeasonEnd(s, { rank, champion, promoted, relegated }); Cups.grantRights(s);
   return { rank, champion, promoted, relegated, prize, newLeagueId };
 }
 export function startNextSeason(s: Save, sum: SeasonSummary) {
@@ -470,6 +473,7 @@ export function notifications(s: Save): Notif[] {
   const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });
   const f = myFixture(s); if (f) out.push({ icon: 'ball', key: 'notif.match', go: 'matches' });
   if (seasonOver(s)) out.push({ icon: 'trophy', key: 'notif.seasonEnd', go: 'seasonEnd' });
+  if (Cups.dueCupFixtures(s).length) out.push({ icon: 'trophy', key: 'notif.cupDue', go: 'cups' });
   const off = C.ensureEco(s).notifOff || {}; for (const n of C.clubNotifs(s)) if (!off[n.type]) out.push({ icon: n.icon, key: n.key, p: n.p, go: n.go });
   return out;
 }
