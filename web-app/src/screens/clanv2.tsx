@@ -152,12 +152,36 @@ function Wars({ clan, onChange }: { clan: any; onChange: () => void }) {
   </>;
 }
 
+
+/** Turnuva ayrıntısı: animasyonlu kura (torbalar → gruplar), canlı grup tabloları, tur sonuçları ve nihai sıralama. Hepsi sunucudaki gerçek maç sonuçlarından. */
+function TourneyDetail({ id, myClan, onClose }: { id: string; myClan: number; onClose: () => void }) {
+  const d = useApi<any>(`/api/clan/tournaments/${id}`); const [seen, setSeen] = useState(0); const run = d.d?.run;
+  useEffect(() => { if (!run?.draw) return; setSeen(0); const iv = setInterval(() => setSeen((x) => (x >= 99 ? x : x + 1)), 450); return () => clearInterval(iv); }, [run?.draw?.seed]);
+  if (d.loading || d.err || !d.d) return <div className="card"><Status loading={d.loading} err={d.err} /></div>;
+  const nm = (cid: number) => run?.entrants?.find((e: any) => e.id === cid)?.name || `#${cid}`; const mine = (cid: number) => (cid === myClan ? { fontWeight: 800 } : undefined);
+  const tabs: Record<string, any[]> = {}; (run?.draw?.groups || []).forEach((g: number[], gi: number) => { tabs[gi] = g.map((cid) => ({ id: cid, p: 0, pts: 0, diff: 0 })); });
+  for (const r of run?.rounds || []) if (r.kind === 'group') for (const x of r.results) { const T = tabs[x.group]; const A = T.find((q) => q.id === x.a), B = T.find((q) => q.id === x.b); const tp = S.clanMatchResult([x.pa], [x.pb]); A.p++; B.p++; A.pts += tp.tablePointsA; B.pts += tp.tablePointsB; A.diff += x.pa - x.pb; B.diff += x.pb - x.pa; }
+  Object.values(tabs).forEach((T) => T.sort((a, b) => b.pts - a.pts || b.diff - a.diff || a.id - b.id));
+  const total = (run?.draw?.pots?.length || 0) + (run?.draw?.groups?.length || 0);
+  return <div className="card"><div className="row2"><b>{d.d.name}</b><Tag>{t(`v2.tour.status.${d.d.cancelled ? 'cancelled' : d.d.status}`)}</Tag><span className="sp" /><button className="btn sec sm" onClick={onClose}>×</button></div>
+    <p className="sm mut">{t('v2.tour.entrants', { n: d.d.entrants })} · {t('v2.fee')}: {money(d.d.fee)}</p>
+    {!run && <p className="sm mut">{t('v2.tour.waitDraw')}</p>}
+    {run?.draw && <><h3>{t('v2.tour.draw')}</h3>
+      <div className="row2" style={{ gap: 6, flexWrap: 'wrap' }}>{run.draw.pots.map((pot: number[], pi: number) => <div key={pi} className="card" style={{ margin: 0, padding: 6, opacity: seen > pi ? 1 : 0.15, transition: 'opacity .4s' }}><small className="mut">{t('v2.tour.pot', { n: pi + 1 })}</small>{pot.map((c) => <div key={c} className="sm" style={mine(c)}>{nm(c)}</div>)}</div>)}</div>
+      <div className="row2" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>{run.draw.groups.map((g: number[], gi: number) => <div key={gi} className="card" style={{ margin: 0, padding: 6, opacity: seen > run.draw.pots.length + gi ? 1 : 0.15, transition: 'opacity .4s' }}><small className="mut">{t('v2.tour.group', { n: String.fromCharCode(65 + gi) })}</small>{g.map((c) => <div key={c} className="sm" style={mine(c)}>{nm(c)}</div>)}</div>)}</div>
+      {seen < total && <small className="mut">{t('v2.tour.drawing')}</small>}
+      <h3>{t('v2.tour.tables')}</h3>{Object.entries(tabs).map(([gi, T]) => <div key={gi} style={{ marginBottom: 6 }}><small className="mut">{t('v2.tour.group', { n: String.fromCharCode(65 + Number(gi)) })}</small>{T.map((r, i) => <div className="row sm" key={r.id} style={mine(r.id)}><span>{i + 1}. {nm(r.id)}</span><span className="sp" /><span>{r.p} · {r.pts} {t('v2.war.pts')}</span></div>)}</div>)}</>}
+    {run?.rounds?.filter((r: any) => r.results.length).map((r: any) => <div key={r.name}><h3>{t(`v2.tour.round.${r.name.startsWith('G') ? 'G' : r.name}`, { n: r.name.slice(1) })}</h3>{r.results.map((x: any, i: number) => <div className="row sm" key={i}><span style={mine(x.a)}>{nm(x.a)}</span><span className="sp" /><b>{x.pa}–{x.pb}</b><span className="sp" /><span style={mine(x.b)}>{nm(x.b)}</span>{x.tb && <Tag>{t(`v2.tour.tb.${x.tb}`)}</Tag>}</div>)}</div>)}
+    {run?.ranking?.length > 0 && <><h3>{t('v2.tour.final')}</h3>{run.ranking.slice(0, 10).map((cid: number, i: number) => <div className="row sm" key={cid} style={mine(cid)}><span>{i + 1}. {nm(cid)}</span><span className="sp" /><b>{money(S.totalPrize(d.d.kind, i + 1, d.d.teamSize))}</b></div>)}</>}
+  </div>;
+}
+
 function Tournaments({ clan, onChange }: { clan: any; onChange: () => void }) {
-  const notify = useStore((x) => x.notify); const l = useApi<any[]>('/api/clan/tournaments'); const can = clan.perms.includes('tournament');
+  const notify = useStore((x) => x.notify); const l = useApi<any[]>('/api/clan/tournaments'); const [openT, setOpenT] = useState(''); const can = clan.perms.includes('tournament');
   const reg = async (tr: any) => { const ids = clan.members.map((m: any) => m.userId).slice(0, tr.teamSize); const r = await api('POST', `/api/clan/tournaments/${tr.id}/register`, { members: ids }); notify(r.ok ? t('common.success') : errText(r.data?.error)); if (r.ok) { onChange(); l.reload(); } };
   const cancel = async (tr: any) => { const r = await api('POST', `/api/clan/tournaments/${tr.id}/cancel`, {}); notify(r.ok ? t('v2.refunded', { n: money(r.data.refunded) }) : errText(r.data?.error)); if (r.ok) { onChange(); l.reload(); } };
-  return <><Wars clan={clan} onChange={onChange} /><Status loading={l.loading} err={l.err} />{l.d && l.d.length === 0 && <div className="card"><p className="sm mut">{t('v2.noTournaments')}</p></div>}
-    {l.d?.map((tr) => <div className="card" key={tr.id}><div className="row2"><b>{tr.name}</b><Tag>{tr.teamSize}v{tr.teamSize}</Tag></div><p className="sm">{t('v2.fee')}: <b>{money(tr.fee)}</b> · {t('v2.regOpen')}: {new Date(tr.opensAt).toLocaleDateString()} → {new Date(tr.locksAt).toLocaleDateString()}</p><p className="sm mut">{tr.rulesPublished}</p><p className="sm mut">{t('v2.prizeNote')}</p>
+  return <><Wars clan={clan} onChange={onChange} />{openT && <TourneyDetail id={openT} myClan={clan.id} onClose={() => setOpenT('')} />}<Status loading={l.loading} err={l.err} />{l.d && l.d.length === 0 && <div className="card"><p className="sm mut">{t('v2.noTournaments')}</p></div>}
+    {l.d?.map((tr) => <div className="card" key={tr.id}><div className="row2" onClick={() => setOpenT(tr.id)} style={{ cursor: 'pointer' }}><b>{tr.name}</b><Tag>{tr.teamSize}v{tr.teamSize}</Tag><span className="sp" /><small className="mut">{t('v2.tour.details')} ›</small></div><p className="sm">{t('v2.fee')}: <b>{money(tr.fee)}</b> · {t('v2.regOpen')}: {new Date(tr.opensAt).toLocaleDateString()} → {new Date(tr.locksAt).toLocaleDateString()}</p><p className="sm mut">{tr.rulesPublished}</p><p className="sm mut">{t('v2.prizeNote')}</p>
       {can && tr.status === 'open' && <div className="row2" style={{ gap: 6 }}><button className="btn sm" onClick={() => reg(tr)}>{t('v2.register')}</button><button className="btn sec sm" onClick={() => cancel(tr)}>{t('v2.cancelReg')}</button></div>}</div>)}</>;
 }
 function News() { const n = useApi<any[]>('/api/clan/news'); return <div className="card"><Status loading={n.loading} err={n.err} />{n.d?.length === 0 && <p className="sm mut">{t('v2.noNews')}</p>}{n.d?.map((x) => <div className="plist sm" key={x.id}><span className="sp">{t(`v2.news.${x.type}`)}</span><small className="mut">{new Date(x.ts).toLocaleString()}</small></div>)}</div>; }

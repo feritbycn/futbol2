@@ -46,6 +46,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   R.post('/block', async (req, res) => { const b = S1(z.object({ userId: z.number().int() }), req, res); if (!b) return; send(res, await svc.block(uid(req), b.userId)); });
   R.post('/report', async (req, res) => { const b = S1(z.object({ userId: z.number().int(), reason: z.string() }), req, res); if (!b) return; send(res, await svc.report(uid(req), b.userId, b.reason)); });
   // turnuvalar
+  R.get('/clan/tournaments/:id', async (req, res) => { const t = await svc.tournament(String(req.params.id)); if (!t) return res.status(404).json({ error: 'not_found' }); const { regs, ...rest } = t; res.json({ ...rest, entrants: Object.keys(regs).length, mine: regs[(await svc.clanIdOf(uid(req))) || 0] ? true : false }); });
   R.get('/clan/tournaments', async (_q, res) => res.json((await svc.listTournaments()).map((t) => ({ ...t, regs: Object.keys(t.regs).length }))));
   R.post('/clan/tournaments/:id/register', async (req, res) => { const b = S1(z.object({ members: z.array(z.number().int()) }), req, res); if (!b) return; send(res, await svc.register(uid(req), String(req.params.id), b.members)); });
   R.post('/clan/tournaments/:id/cancel', async (req, res) => send(res, await svc.cancelRegistration(uid(req), String(req.params.id))));
@@ -68,8 +69,14 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   A.post('/wallet/:uid/adjust', async (req, res) => { const b = z.object({ amount: z.number().int(), key: z.string().min(4), diamonds: z.number().int().optional() }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); await svc.audit('admin', 'wallet_adjust', { uid: req.params.uid, ...b.data }); res.json({ ok: await svc.creditWallet(Number(req.params.uid), b.data.amount, 'admin', 'adm:' + b.data.key, b.data.diamonds || 0) }); });
   A.post('/tournaments', async (req, res) => { const b = z.object({ kind: z.enum(['amateur', 'rising', 'continents', 'europe', 'champions', 'world']), teamSize: z.union([z.literal(10), z.literal(20)]), season: z.string(), opensAt: z.number(), locksAt: z.number() }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); res.json(await svc.createTournament(b.data, 'admin')); });
   A.post('/tournaments/:id/lock', async (req, res) => send(res, await svc.lockTournament(String(req.params.id), 'admin')));
-  A.post('/tournaments/:id/played', async (req, res) => { const b = z.object({ clanId: z.number().int(), userId: z.number().int(), played: z.number().int(), assigned: z.number().int() }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.reportPlayed(String(req.params.id), b.data.clanId, b.data.userId, b.data.played, b.data.assigned)); });
-  A.post('/tournaments/:id/settle', async (req, res) => { const b = z.object({ results: z.array(z.object({ clanId: z.number().int(), rank: z.number().int().min(1).max(64) })) }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.settle(String(req.params.id), b.data.results, 'admin')); });
+  /** İstisnai denetlenen düzeltme: normal işleyiş otomatiktir (sunucu maç motoru). Gerekçe zorunlu, denetim kaydına yazılır; otomatik tur sürerken engellenir. */
+  const override = async (req: express.Request, res: express.Response, action: string, fn: () => Promise<any>) => {
+    const reason = z.string().min(10).max(300).safeParse(req.body?.reason); if (!reason.success) return res.status(400).json({ error: 'reason_required' });
+    const t = await svc.tournament(String(req.params.id)); if (!t) return res.status(404).json({ error: 'not_found' }); if (t.run && t.run.phase !== 'done' && !t.cancelled) return res.status(409).json({ error: 'auto_running' });
+    await svc.audit('admin', action, { tid: t.id, reason: reason.data, body: req.body }); send(res, await fn());
+  };
+  A.post('/tournaments/:id/played', async (req, res) => { const b = z.object({ clanId: z.number().int(), userId: z.number().int(), played: z.number().int(), assigned: z.number().int() }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); await override(req, res, 'tournament_override_played', () => svc.reportPlayed(String(req.params.id), b.data.clanId, b.data.userId, b.data.played, b.data.assigned)); });
+  A.post('/tournaments/:id/settle', async (req, res) => { const b = z.object({ results: z.array(z.object({ clanId: z.number().int(), rank: z.number().int().min(1).max(64) })) }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); await override(req, res, 'tournament_override_settle', () => svc.settle(String(req.params.id), b.data.results, 'admin')); });
   A.get('/audit', async (_q, res) => res.json(await svc.auditLog()));
   A.get('/reports', async (_q, res) => res.json(await svc.reports()));
   app.use('/admin', A);
