@@ -55,12 +55,16 @@ export function useProduct(s: Save, product: S.ProductId, playerId: string, now 
   p.suspension = r.after; if (!u.players.includes(playerId)) u.players.push(playerId); if (rec) { rec.reducedDay = u.day; rec.byProduct = (rec.byProduct || 0) + 1; }
   if (r.after === 0) discNews(s, 'news.disc.ended', { name: p.name }, 'pos'); d.inv[product]--; log(s, { ty: 'product', pid: playerId, name: p.name, msg: product, p: { after: r.after } }); return { ok: true, info: { left: r.after } };
 }
-export function buyProduct(s: Save, product: S.ProductId): R {
+/** Mağaza işlem kimliği: aynı tx ID ikinci kez uygulanmaz (çift tıklama / yeniden deneme / sunucu tekrarı). */
+const txSeen = (s: Save, tx?: string) => !!tx && ((disc(s) as any).txDone ||= []).includes(tx); const txMark = (s: Save, tx?: string) => { if (tx) { const l: string[] = ((disc(s) as any).txDone ||= []); l.push(tx); if (l.length > 300) l.splice(0, l.length - 300); } };
+export const newTx = () => `tx${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+export function buyProduct(s: Save, product: S.ProductId, tx?: string): R {
+  if (txSeen(s, tx)) return { ok: true, info: { replay: true } };
   const cfg = cfgOf(s); if (!cfg.enabled[product]) return { ok: false, err: 'disabled' }; const price = cfg.prices[product]; if (s.diamonds < price) return { ok: false, err: 'common.insufficient' };
-  s.diamonds -= price; const iv = disc(s).inv; iv[product] = (iv[product] || 0) + 1; log(s, { ty: 'buy', msg: product, diamonds: price, p: { price } }); return { ok: true, info: { price } };
+  s.diamonds -= price; const iv = disc(s).inv; iv[product] = (iv[product] || 0) + 1; txMark(s, tx); log(s, { ty: 'buy', msg: product, diamonds: price, p: { price } }); return { ok: true, info: { price } };
 }
-export function openPack(s: Save): R {
-  const d = disc(s); if (d.inv.disciplinePack <= 0) return { ok: false, err: 'none_owned' }; d.inv.disciplinePack--; for (const [k, n] of Object.entries(S.PACK_CONTENT)) d.inv[k as S.ProductId] = (d.inv[k as S.ProductId] || 0) + (n as number); log(s, { ty: 'pack', msg: 'open' }); return { ok: true };
+export function openPack(s: Save, tx?: string): R {
+  if (txSeen(s, tx)) return { ok: true, info: { replay: true } }; const d = disc(s); if (d.inv.disciplinePack <= 0) return { ok: false, err: 'none_owned' }; d.inv.disciplinePack--; txMark(s, tx); for (const [k, n] of Object.entries(S.PACK_CONTENT)) d.inv[k as S.ProductId] = (d.inv[k as S.ProductId] || 0) + (n as number); log(s, { ty: 'pack', msg: 'open' }); return { ok: true };
 }
 /** Ücretsiz itiraz: ceza başına bir kez; sonuç deterministik ve cezaya uygulanır. Savunma Dosyası yalnız kanıt puanı ekler. */
 export function appealPenalty(s: Save, playerId: string, useDefense: boolean): R {
@@ -110,14 +114,14 @@ export function onSuspensionsTick(s: Save, before: string[]) {
 }
 
 /** Sağlık / enerji / moral ürünü kullan (envanterden). Başarısızsa ürün düşmez. */
-export function applyProduct(s: Save, product: S.ProductId, playerId?: string): R {
-  if (liveMatchId()) return { ok: false, err: 'in_match' }; const d = disc(s), cfg = cfgOf(s), def = S.DISC_PRODUCTS[product]; if (!def || def.cat === 'discipline') return { ok: false, err: 'wrong_kind' };
+export function applyProduct(s: Save, product: S.ProductId, playerId?: string, tx?: string): R {
+  if (txSeen(s, tx)) return { ok: true, info: { replay: true } }; if (liveMatchId()) return { ok: false, err: 'in_match' }; const d = disc(s), cfg = cfgOf(s), def = S.DISC_PRODUCTS[product]; if (!def || def.cat === 'discipline') return { ok: false, err: 'wrong_kind' };
   if ((d.inv[product] || 0) <= 0) return { ok: false, err: 'none_owned' }; const val = cfg.effects[product]; const p = playerId ? s.players.find((x) => x.id === playerId) : undefined; if (def.target === 'player' && !p) return { ok: false, err: 'no_player' };
   const list = def.target === 'team' ? s.players.filter((x) => !x.injury && x.suspension <= 0) : p ? [p] : []; let changed = 0; const before = p ? (def.cat === 'health' ? p.injury?.matchesLeft ?? 0 : def.cat === 'energy' ? p.fitness : p.morale) : 0;
   if (def.cat === 'health') { if (!p!.injury) return { ok: false, err: 'no_injury' }; { const b0 = p!.injury.matchesLeft; const a0 = S.reduceInjury(b0, val, p!.injury.type); if (a0 === b0) return { ok: false, err: 'min_reached' }; p!.injury.matchesLeft = a0; } if (p!.injury.matchesLeft <= 0) { p!.injury = null; discNews(s, 'news.disc.healed', { name: p!.name }, 'pos'); } changed = 1; }
   else if (def.cat === 'energy') { for (const x of list) { const n = Math.min(100, x.fitness + val); if (n > x.fitness) { x.fitness = n; changed++; } } if (!changed) return { ok: false, err: 'already_full' }; if (def.target === 'team') discNews(s, 'news.disc.fitness', { n: changed }, 'pos'); }
   else { for (const x of list) { const n = Math.min(Math.max(x.morale, cfg.moraleProdCap), x.morale + val); if (n > x.morale) { x.morale = n; changed++; } } if (!changed) return { ok: false, err: 'already_full' }; } // ürünle moral tavanı: kötü yönetim ürünle tamamen çözülmez
-  d.inv[product]--; const after = p ? (def.cat === 'health' ? p.injury?.matchesLeft ?? 0 : def.cat === 'energy' ? p.fitness : p.morale) : changed; log(s, { ty: 'product', pid: p?.id, name: p?.name || 'team', msg: product, p: { before, after, n: changed } }); return { ok: true, info: { before, after, n: changed } };
+  d.inv[product]--; txMark(s, tx); const after = p ? (def.cat === 'health' ? p.injury?.matchesLeft ?? 0 : def.cat === 'energy' ? p.fitness : p.morale) : changed; log(s, { ty: 'product', pid: p?.id, name: p?.name || 'team', msg: product, p: { before, after, n: changed } }); return { ok: true, info: { before, after, n: changed } };
 }
 
 /** Çevrimiçi hesapta yönetim panelindeki ayarlar (fiyat, limit, etki, açık/kapalı) sunucudan alınıp kayda işlenir. Çevrimdışıysa son bilinen ayar kullanılır. */
@@ -137,4 +141,13 @@ export async function pushBackup(): Promise<boolean> {
 export async function restoreBackup(): Promise<boolean> {
   const { api, getSess } = await on(); if (!getSess()) return false; const r = await api('GET', '/api/disc/backup'); if (!r.ok) return false; const { useStore } = await import('./store'); const b = r.data; let did = false;
   useStore.getState().mutate((x: Save) => { const d = disc(x); if ((b.seq || 0) > (d.seq || 0)) { d.inv = { ...d.inv, ...b.inv }; d.hist = b.hist; d.appealsUsed = b.appealsUsed; d.seq = b.seq; (d as any).sentSeq = b.seq; did = true; } }); return did;
+}
+
+/** Mağaza ağ katmanı: oturum varsa fiyat/stok SUNUCUDA doğrulanır; sunucu reddederse yerel işlem YAPILMAZ. Oturum/ağ yoksa yerel kural (çevrimdışı) geçerlidir. */
+export async function shopTx(kind: 'buy' | 'use' | 'pack', product: S.ProductId, doLocal: (tx: string) => R, price?: number): Promise<R> {
+  const tx = newTx(); let srv: any = null;
+  try { const { api, getSess } = await on(); if (getSess()) { if (kind !== 'buy') await pushBackup().catch(() => false); const path = kind === 'pack' ? '/api/shop/pack' : kind === 'buy' ? '/api/shop/buy' : '/api/shop/use'; srv = await api('POST', path, kind === 'pack' ? { tx } : kind === 'buy' ? { tx, product, price } : { tx, product }); if (!srv.ok && srv.status && srv.status < 500 && srv.status !== 401) return { ok: false, err: (srv.data && srv.data.error) || 'server_rejected' }; if (!srv.ok) srv = null; } } catch { srv = null; }
+  const r = doLocal(tx);
+  if (srv && kind === 'use') { try { const { api } = await on(); await api('POST', r.ok ? '/api/shop/use/confirm' : '/api/shop/use/cancel', { tx }); } catch { /* sunucu bekleyen kaydı sonra düzeltilir */ } }
+  return r;
 }

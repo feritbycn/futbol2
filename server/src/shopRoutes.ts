@@ -1,0 +1,23 @@
+import express from 'express';
+import { z } from 'zod';
+import { ShopService } from './shop';
+
+export function registerShop(app: express.Express, svc: ShopService, auth: express.RequestHandler, admin: express.RequestHandler) {
+  const R = express.Router(); const uid = (q: express.Request) => (q as any).user.id as number; const id = z.string().min(8).max(64).regex(/^[A-Za-z0-9_.:-]+$/);
+  const send = (res: express.Response, r: any) => (r && r.error ? res.status(r.error === 'billing_not_configured' ? 503 : r.error === 'invalid' ? 400 : 409).json(r) : res.json(r));
+  R.get('/catalog', async (_q, res) => res.json({ ...(await svc.catalog()), billing: svc.billingReady() }));
+  R.use(auth);
+  R.get('/me', async (q, res) => res.json(await svc.me(uid(q))));
+  const P = z.object({ tx: id, product: z.string().min(1).max(30) });
+  R.post('/buy', async (q, res) => { const b = P.extend({ price: z.number().int().optional() }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.buy(uid(q), b.data.tx, b.data.product, b.data.price)); });
+  R.post('/pack', async (q, res) => { const b = z.object({ tx: id }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.openPack(uid(q), b.data.tx)); });
+  R.post('/use', async (q, res) => { const b = P.safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.use(uid(q), b.data.tx, b.data.product)); });
+  R.post('/use/confirm', async (q, res) => { const b = z.object({ tx: id }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.confirm(uid(q), b.data.tx)); });
+  R.post('/use/cancel', async (q, res) => { const b = z.object({ tx: id }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.cancel(uid(q), b.data.tx)); });
+  R.post('/iap/verify', async (q, res) => { const b = z.object({ sku: z.string().min(3).max(60), token: z.string().min(8).max(400), orderId: z.string().max(80) }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.iapVerify(uid(q), b.data)); });
+  R.get('/grants', async (q, res) => res.json(await svc.grants(uid(q)))); R.get('/iap/restore', async (q, res) => res.json(await svc.restore(uid(q))));
+  R.post('/grants/claim', async (q, res) => { const b = z.object({ id: z.string().min(3).max(60) }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.claim(uid(q), b.data.id)); });
+  app.use('/api/shop', R);
+  app.get('/admin/shop-skus', admin, async (_q, r) => r.json(await svc.skus())); app.put('/admin/shop-skus', admin, async (q, r) => r.json(await svc.setSkus(q.body || {})));
+  app.post('/admin/shop-refund', admin, async (q, r) => { const b = z.object({ token: z.string().min(8).max(400) }).safeParse(q.body); if (!b.success) return r.status(400).json({ error: 'invalid' }); send(r, await svc.iapRefund(b.data.token)); });
+}
