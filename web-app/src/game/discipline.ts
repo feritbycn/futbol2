@@ -13,7 +13,7 @@ export const disc = (s: Save): DiscState => ((s as any).disc ||= newDisc());
 export const cfgOf = (s: Save): S.DiscCfg => S.mergeDiscCfg(disc(s).cfg ?? { adsEnabled: true }); // yerel kariyerde test reklam açık; admin/sunucu ayarı kayıtta cfg ile gelir
 export let lastVerified = false; export const setVerified = (v: boolean) => { lastVerified = v; };
 const log = (s: Save, l: Omit<DiscLog, 't' | 'id' | 'ver'>) => { const d = disc(s); d.seq = (d.seq || 0) + 1; d.hist.unshift({ id: `T${String(d.seq).padStart(5, '0')}`, ver: lastVerified ? 'server' : 'local', t: Date.now(), ...l }); d.hist.length = Math.min(d.hist.length, 80); scheduleBackup(); };
-const rollDay = (s: Save, now = Date.now()) => { const d = disc(s), day = S.istDay(now); if (d.use.day !== day) d.use = { day, total: 0, cat: 0, players: [] }; return d.use; };
+export const rollDay = (s: Save, now = Date.now()) => { const d = disc(s), day = S.istDay(now); if (d.use.day !== day) d.use = { day, total: 0, cat: 0, players: [] }; return d.use; };
 export const todayUse = (s: Save, now = Date.now()) => { const d = disc(s); const day = S.istDay(now); return d.use.day === day ? d.use : { day, total: 0, cat: 0, players: [] as string[] }; };
 
 /** Maç sonucunda oluşan cezayı kayda geçirir (türü, maçı, rakibi, toplamı ve kalanı ile). */
@@ -57,7 +57,7 @@ export function useProduct(s: Save, product: S.ProductId, playerId: string, now 
   if (r.after === 0) discNews(s, 'news.disc.ended', { name: p.name }, 'pos'); d.inv[product]--; log(s, { ty: 'product', pid: playerId, name: p.name, msg: product, p: { after: r.after } }); return { ok: true, info: { left: r.after } };
 }
 /** Mağaza işlem kimliği: aynı tx ID ikinci kez uygulanmaz (çift tıklama / yeniden deneme / sunucu tekrarı). */
-const txSeen = (s: Save, tx?: string) => !!tx && ((disc(s) as any).txDone ||= []).includes(tx); const txMark = (s: Save, tx?: string) => { if (tx) { const l: string[] = ((disc(s) as any).txDone ||= []); l.push(tx); if (l.length > 300) l.splice(0, l.length - 300); } };
+export const txSeen = (s: Save, tx?: string) => !!tx && ((disc(s) as any).txDone ||= []).includes(tx); export const txMark = (s: Save, tx?: string) => { if (tx) { const l: string[] = ((disc(s) as any).txDone ||= []); l.push(tx); if (l.length > 300) l.splice(0, l.length - 300); } };
 export const newTx = () => `tx${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 export function buyProduct(s: Save, product: S.ProductId, tx?: string): R {
   if (txSeen(s, tx)) return { ok: true, info: { replay: true } };

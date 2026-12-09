@@ -26,7 +26,7 @@ export interface DiscCfg {
 /** Reklam gereksinimi 0 = reklamla kaldırılamaz. Reklam sağlayıcı uygunluğu doğrulanana kadar adsEnabled KAPALI başlar. */
 export const DEFAULT_DISC_CFG: DiscCfg = {
   adsEnabled: false, catAdsPerDay: 5, totalAdsPerDay: 10, playersPerDay: 2, perPenaltyPerDay: 1,
-  effects: { yellowPardon: 1, redReduce: 1, defenseFile: 6, disciplinePack: 0, treatBasic: 1, treatAdv: 2, treatPro: 3, energySmall: 10, energyMid: 20, energyTeam: 10, moraleIndiv: 10, moraleTeam: 5, moraleMeeting: 8, speed1: 1, speed3: 3, speed6: 6, speed12: 12, speed24: 24, trainFocus: 25, scoutPack: 1 }, moraleProdCap: 85,
+  effects: { yellowPardon: 1, redReduce: 1, defenseFile: 6, disciplinePack: 0, treatBasic: 1, treatAdv: 2, treatPro: 3, energySmall: 10, energyMid: 20, energyTeam: 10, moraleIndiv: 10, moraleTeam: 5, moraleMeeting: 8, speed1: 1, speed3: 3, speed6: 6, speed12: 12, speed24: 24, trainFocus: 25, scoutPack: 12 }, moraleProdCap: 85,
   limits: { health: 2, fitness: 3, morale: 2, training: 2, stadium: 2, scout: 2, clan: 1 }, reward: { healthPct: 20, fitness: 10, morale: 5, speedTraining: 25, speedStadium: 10, speedScout: 25 },
   adsRequired: { yellowAcc: 1, secondYellow: 2, redNormal: 3, redSevere: 0, board: 0 },
   prices: { yellowPardon: 10, redReduce: 20, defenseFile: 15, disciplinePack: 45, treatBasic: 10, treatAdv: 25, treatPro: 50, energySmall: 5, energyMid: 10, energyTeam: 35, moraleIndiv: 5, moraleTeam: 25, moraleMeeting: 40, speed1: 5, speed3: 12, speed6: 22, speed12: 40, speed24: 70, trainFocus: 12, scoutPack: 15 },
