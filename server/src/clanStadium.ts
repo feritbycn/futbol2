@@ -24,6 +24,8 @@ export class ClanStadiums {
     (clans as any).stadiumPickHost = (tid: string, excl: number[]) => this.pickHost(tid, excl);
   }
   private async doc(id: number): Promise<CStad> { const d = ((await this.store.kvGet(`cstad:${id}`)) as CStad | undefined) || fresh(); d.sys ||= {}; return d; }
+  /** Global sıralama kaynağı: yalnız sunucu kaydı (seviye, kapasite, yatırılan değer). */
+  async summary(clanId: number): Promise<{ level: number; capacity: number; value: number } | null> { const d = ((await this.store.kvGet(`cstad:${clanId}`)) as CStad | undefined); if (!d) return null; d.sys ||= {}; this.settleJob(d); return { level: d.level, capacity: this.capacity(d), value: d.invested || 0 }; }
   private put(id: number, d: CStad) { return this.store.kvPut(`cstad:${id}`, d); }
   /** Süreli iş zamanı geldiyse kalıcı seviyeye işlenir (tembel; tekrar uygulanmaz). */
   private settleJob(d: CStad) { if (d.job && this.now() >= d.job.readyAt) { d.sys[d.job.sys] = Math.max(d.sys[d.job.sys] || 0, d.job.level); delete d.job; return true; } return false; }

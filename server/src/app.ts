@@ -13,6 +13,8 @@ import { SocialService } from './social';
 import { registerSocial } from './socialRoutes';
 import { ClanContrib } from './clanContrib';
 import { registerContrib } from './clanContribRoutes';
+import { GlobalRank } from './globalRank';
+import { registerGlobalRank } from './globalRankRoutes';
 import { registerClanFacilities } from './clanFacilitiesRoutes';
 import { registerClanStadium } from './clanStadiumRoutes';
 import { registerWar } from './warRoutes';
@@ -127,6 +129,7 @@ export function createApp(store: Store, cfg: Cfg) {
   socialSvc = new SocialService(store, clans, cfg.now || Date.now, (uids, ev, p) => { for (const u of uids) io.to(`u:${u}`).emit(ev, p); }, async (a, b, seed) => { const cA = await store.clubOf(a), cB = await store.clubOf(b); if (!cA || !cB) return null; const r = new MatchEngine({ id: seed, seed, home: setupFor(cA), away: setupFor(cB) }).runToEnd(); return { score: [r.score[0], r.score[1]] as [number, number] }; });
   registerSocial(app, socialSvc, auth, admin);
   contrib.attach(); registerContrib(app, contrib, auth);
+  const grank = new GlobalRank(store, clans, contrib, { stadium: async (id) => cstad.summary(id), power: async (u) => war.official.rating(await war.official.get(u)) }, cfg.now || Date.now); registerGlobalRank(app, grank, auth);
   const cstad = new ClanStadiums(clans, store, cfg.now || Date.now); registerClanStadium(app, cstad, auth); registerClanFacilities(app, new ClanFacilities(clans, store, cfg.now || Date.now), auth, new ClanStaff(clans, store, cfg.now || Date.now), new ClanSponsors(clans, store, cfg.now || Date.now), new ClanMuseum(clans, store));
   registerClanCal(app, new ClanCalendar(clans, war, cfg.now || Date.now), auth); // /api/clan/calendar (registerClan'dan önce: ':id' kalıplarıyla çakışmasın)
   registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '' });
