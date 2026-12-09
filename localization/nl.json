@@ -77,5 +77,6 @@
  "v2.weekly.clans": "Clans",
  "v2.weekly.users": "Individual",
  "v2.weekly.first": "Week #1",
- "v2.weekly.second": "Week #2"
+ "v2.weekly.second": "Week #2",
+ "club.designInfo": "Instead of a ready logo, use the first tile (custom design): tapping color, shape, icon or pattern changes your logo."
 }

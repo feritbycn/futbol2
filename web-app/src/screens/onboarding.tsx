@@ -89,18 +89,18 @@ export function ClubCreate() {
   const start = () => {
     const nm = name.trim() || 'Yeni FK';
     const s = newSave({ lang: getLang(), username: P.username, guest: P.guest, email: P.email,
-      club: { name: nm, short: (tag.length >= 2 ? tag : shortOf(nm)).toUpperCase().slice(0, 4), country, leagueId: lg.id, gender, colors, emblem, stadiumName: stadium || `${nm} Arena`, slogan } }); s.club.logo = logo; s.logoChanges = 0;
+      club: { name: nm, short: (tag.length >= 2 ? tag : shortOf(nm)).toUpperCase().slice(0, 4), country, leagueId: lg.id, gender, colors, emblem, stadiumName: stadium || `${nm} Arena`, slogan } }); s.club.logo = logo || undefined; s.logoChanges = 0;
     if (fromTeam) { s.settings = old.settings; s.clanCrest = old.clanCrest; } else { const u = JSON.parse(localStorage.getItem('fi-usernames') || '[]'); u.push(norm(P.username)); localStorage.setItem('fi-usernames', JSON.stringify(u)); }
     setSave(s); root('home');
   };
-  const Pick = ({ v, set }: { v: string; set: (c: string) => void }) => <div className="row" style={{ flexWrap: 'wrap' }}>{PALETTE.map((c) => <button key={c} onClick={() => set(c)} style={{ width: 30, height: 30, borderRadius: 8, background: c, border: v === c ? '3px solid #fff' : '1px solid #0006' }} />)}</div>;
+  const Pick = ({ v, set }: { v: string; set: (c: string) => void }) => <div className="row" style={{ flexWrap: 'wrap' }}>{PALETTE.map((c) => <button key={c} onClick={() => { set(c); setLogo(''); }} style={{ width: 30, height: 30, borderRadius: 8, background: c, border: v === c ? '3px solid #fff' : '1px solid #0006' }} />)}</div>;
   return (
     <div className="content">
       {fromTeam && <button className="btn sec sm" onClick={() => root('home')}>‹ {t('club.createLater')}</button>}
       <h2 className="gold center">{t('club.create.title')}</h2>
-      <div className="row" style={{ justifyContent: 'center', gap: 20 }}><Emblem club={{ colors, emblem, logo }} size={96} /><Jersey c1={c1} c2={c2} pattern={kp} size={96} /></div>
+      <div className="row" style={{ justifyContent: 'center', gap: 20 }}><Emblem club={{ colors, emblem, logo: logo || undefined }} size={96} /><Jersey c1={c1} c2={c2} pattern={kp} size={96} /></div>
       <div className="card"><h3>{t('logo.title')}</h3>
-        <div className="crestgrid">{TEAM_LOGOS.map(([id, nm]) => <button key={id} className={logo === id ? 'on' : ''} onClick={() => setLogo(id)} aria-label={nm}><img src={asset(`team-logos/${id}.png`)} alt={nm} /></button>)}</div></div>
+        <div className="crestgrid"><button className={logo === '' ? 'on' : ''} onClick={() => setLogo('')} aria-label={t('club.design')}><Emblem club={{ colors, emblem }} size={52} /></button>{TEAM_LOGOS.map(([id, nm]) => <button key={id} className={logo === id ? 'on' : ''} onClick={() => setLogo(id)} aria-label={nm}><img src={asset(`team-logos/${id}.png`)} alt={nm} /></button>)}</div></div>
       <div className="card">
         <label>{t('club.name')}</label><input value={name} onChange={(e) => setName(e.target.value)} maxLength={28} />
         <label>{t('club.tag')}</label><input value={tag} onChange={(e) => setTag(e.target.value.toUpperCase().replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3))} placeholder={shortOf(name.trim() || 'Yeni FK').slice(0, 3)} maxLength={3} style={{ textTransform: 'uppercase', letterSpacing: 3, width: 110 }} />
@@ -110,11 +110,11 @@ export function ClubCreate() {
         <div className="seg"><button className={gender === 'M' ? 'on' : ''} onClick={() => setGender('M')}>{t('club.male')}</button><button className={gender === 'F' ? 'on' : ''} onClick={() => setGender('F')}>{t('club.female')}</button></div>
         <label>{t('club.league')}</label><div className="chip">{leagueName(lg, getLang())}</div>
       </div>
-      <div className="card"><h3>{t('club.design')}</h3>
+      <div className="card"><h3>{t('club.design')}</h3><p className="sm mut">{t('club.designInfo')}</p>
         <label>{t('club.colors')} 1</label><Pick v={c1} set={setC1} /><label>{t('club.colors')} 2</label><Pick v={c2} set={setC2} />
-        <label>{t('club.shape')}</label><div className="optrow">{[0, 1, 2, 3, 4, 5].map((i) => <button key={i} className={`opt ${shape === i ? 'on' : ''}`} onClick={() => setShape(i)}><Emblem club={{ colors, emblem: { shape: i, icon, pattern } }} size={46} /></button>)}</div>
-        <label>{t('club.icon')}</label><div className="optrow">{Array.from({ length: 12 }, (_, i) => <button key={i} className={`opt ${icon === i ? 'on' : ''}`} onClick={() => setIcon(i)}><Emblem club={{ colors, emblem: { shape, icon: i, pattern } }} size={46} /></button>)}</div>
-        <label>{t('club.pattern')}</label><div className="optrow">{[0, 1, 2, 3, 4].map((i) => <button key={i} className={`opt ${pattern === i ? 'on' : ''}`} onClick={() => setPattern(i)}><Emblem club={{ colors, emblem: { shape, icon, pattern: i } }} size={46} /></button>)}</div>
+        <label>{t('club.shape')}</label><div className="optrow">{[0, 1, 2, 3, 4, 5].map((i) => <button key={i} className={`opt ${shape === i ? 'on' : ''}`} onClick={() => { setShape(i); setLogo(''); }}><Emblem club={{ colors, emblem: { shape: i, icon, pattern } }} size={46} /></button>)}</div>
+        <label>{t('club.icon')}</label><div className="optrow">{Array.from({ length: 12 }, (_, i) => <button key={i} className={`opt ${icon === i ? 'on' : ''}`} onClick={() => { setIcon(i); setLogo(''); }}><Emblem club={{ colors, emblem: { shape, icon: i, pattern } }} size={46} /></button>)}</div>
+        <label>{t('club.pattern')}</label><div className="optrow">{[0, 1, 2, 3, 4].map((i) => <button key={i} className={`opt ${pattern === i ? 'on' : ''}`} onClick={() => { setPattern(i); setLogo(''); }}><Emblem club={{ colors, emblem: { shape, icon, pattern: i } }} size={46} /></button>)}</div>
         <label>{t('club.home')}</label><div className="optrow">{[0, 1, 2, 3, 4].map((i) => <button key={i} className={`opt ${kp === i ? 'on' : ''}`} onClick={() => setKp(i)}><Jersey c1={c1} c2={c2} pattern={i} size={50} /></button>)}</div>
       </div>
       <div className="card">
