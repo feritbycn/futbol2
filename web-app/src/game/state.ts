@@ -275,7 +275,7 @@ export function endSeason(s: Save): SeasonSummary {
   if (promoted) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier - 1}`;
   else if (relegated) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier + 1}`;
   if (!world().leagues.some((l) => l.id === newLeagueId)) newLeagueId = s.leagueId;
-  C.onSeasonEnd(s, { rank, champion, promoted, relegated }); Cups.grantRights(s);
+  C.onSeasonEnd(s, { rank, champion, promoted, relegated }); Cups.grantRights(s); Cups.recordLeague(s, champion);
   return { rank, champion, promoted, relegated, prize, newLeagueId };
 }
 export function startNextSeason(s: Save, sum: SeasonSummary) {

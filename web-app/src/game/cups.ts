@@ -8,12 +8,14 @@ import { MY_ID, world, leagueOf, matchConfig, botSetup, clubDef, standings } fro
 import * as C from './club';
 import { calRead } from './calendar';
 
-export interface CupRecord { id: string; cup: S.CupKind; season: number; place: 'champion' | 'final' | 'semi' | 'quarter' | 'knockout' | 'group'; opp?: string; score?: string; day: number; rank?: number; squad?: { id: string; name: string; pos: string }[]; scorers?: { name: string; goals: number; assists: number }[]; league?: { rank: number; pts: number } }
-export interface CupsState { rights: { cup: S.CupKind; season: number }[]; eds: S.CupEdition[]; archive: CupRecord[] }
+export interface CupRecord { id: string; cup: S.CupKind | 'league'; season: number; place: 'champion' | 'final' | 'semi' | 'quarter' | 'knockout' | 'group'; opp?: string; score?: string; day: number; rank?: number; squad?: { id: string; name: string; pos: string }[]; scorers?: { name: string; goals: number; assists: number }[]; league?: { rank: number; pts: number } }
+export interface CupsState { statBase?: Record<string, [number, number]>; rights: { cup: S.CupKind; season: number }[]; eds: S.CupEdition[]; archive: CupRecord[] }
 export const cupsOf = (s: Save): CupsState => { const a = s as any; return (a.cups ||= { rights: [], eds: [], archive: [] } as CupsState); };
-export const CUP_NAME_TR: Record<S.CupKind, string> = { national: 'Ulusal Kupa', champions: 'Şampiyonlar Arenası', europe: 'Avrupa Elit', continents: 'Kıtalar Kupası', world: 'Dünya Kulüpler Kupası' };
+export const CUP_NAME_TR: Record<S.CupKind | 'league', string> = { league: 'Lig şampiyonluğu', national: 'Ulusal Kupa', champions: 'Şampiyonlar Arenası', europe: 'Avrupa Elit', continents: 'Kıtalar Kupası', world: 'Dünya Kulüpler Kupası' };
 const SIZE: Record<string, number> = { champions: 32, europe: 16, continents: 16, world: 8 };
 const FAN_EV: Record<S.CupKind, S.FanEvent> = { national: 'leagueCup', europe: 'europe', continents: 'europe', champions: 'champions', world: 'world' };
+/** Sezon gol/asist tablosu: sezon başındaki kariyer toplamlarıyla farktan (kariyer toplamı değil). */
+export function seasonScorers(s: Save) { const base = cupsOf(s).statBase || {}; return s.players.map((p) => ({ name: p.name, goals: p.stats.goals - (base[p.id]?.[0] || 0), assists: p.stats.assists - (base[p.id]?.[1] || 0) })).filter((x) => x.goals + x.assists > 0).sort((a, b) => b.goals - a.goals || b.assists - a.assists).slice(0, 5); }
 const news = (s: Save, key: string, cup: S.CupKind, tone: 'pos' | 'neu') => S.pushNews(C.ensureEco(s), { tone, icon: 'trophy', key, p: { cup: CUP_NAME_TR[cup] } }, s.season, s.round, true);
 const strengthOfMine = (s: Save) => { const xi = [...s.players].sort((a, b) => b.ovr - a.ovr).slice(0, 11); return Math.round(xi.reduce((a, p) => a + p.ovr, 0) / Math.max(1, xi.length)); };
 /** Lig sonu: sıralamaya göre sonraki sezon kupa hakkı (1–3 / 4–5 / 6–7 örnek kota; küçük ligde ölçeklenir) + Şampiyonlar Arenası şampiyonuna Dünya Kulüpler hakkı. */
@@ -31,7 +33,7 @@ function entrantsFor(s: Save, cup: S.CupKind): S.Seeded[] {
 }
 /** Sezon başı: hak kazanılan kupalar + ulusal kupa için kura. Çift kurulmaz (aynı id). */
 export function onSeasonStart(s: Save) {
-  const cs = cupsOf(s), lg = leagueOf(s.leagueId); const rounds = Math.max(...s.fixtures.map((f) => f.round)); cs.eds = cs.eds.filter((e) => e.season === s.season);
+  const cs = cupsOf(s), lg = leagueOf(s.leagueId); const rounds = Math.max(...s.fixtures.map((f) => f.round)); cs.eds = cs.eds.filter((e) => e.season === s.season); cs.statBase = Object.fromEntries(s.players.map((p) => [p.id, [p.stats.goals, p.stats.assists] as [number, number]]));
   const kinds: S.CupKind[] = ['national', ...cs.rights.filter((r) => r.season === s.season).map((r) => r.cup)];
   for (const k of kinds) { if (cs.eds.some((e) => e.cup === k)) continue; const ent = entrantsFor(s, k); if (ent.length < 4) continue; cs.eds.push(S.buildEdition(k, s.season, ent, MY_ID, rounds)); news(s, 'news.cupDraw', k, 'neu'); }
   cs.rights = cs.rights.filter((r) => r.season >= s.season); void lg;
@@ -78,9 +80,15 @@ function finalize(s: Save, ed: S.CupEdition) {
   if (!ed.done || !ed.mine) return; const cs = cupsOf(s); if (cs.archive.some((a) => a.id === ed.id)) return;
   const place = placeOf(ed); const fin = ed.fixtures.find((f) => f.stage === 'F' && (f.home === MY_ID || f.away === MY_ID)) || [...ed.fixtures].reverse().find((f) => f.home === MY_ID || f.away === MY_ID);
   const opp = fin ? (fin.home === MY_ID ? fin.away : fin.home) : undefined; const sc = fin ? `${fin.hg}–${fin.ag}${fin.pens ? ` (pen ${fin.pens[0]}–${fin.pens[1]})` : ''}` : undefined;
-  const squad = s.players.filter((p) => s.lineupIds.includes(p.id)).map((p) => ({ id: p.id, name: p.name, pos: p.position })); const scorers = [...s.players].filter((p) => p.stats.goals + p.stats.assists > 0).sort((a, b) => b.stats.goals - a.stats.goals).slice(0, 5).map((p) => ({ name: p.name, goals: p.stats.goals, assists: p.stats.assists }));
+  const squad = s.players.filter((p) => s.lineupIds.includes(p.id)).map((p) => ({ id: p.id, name: p.name, pos: p.position })); const scorers = seasonScorers(s);
   const row = standings(s).find((r) => r.id === MY_ID); const rank = standings(s).findIndex((r) => r.id === MY_ID) + 1;
   cs.archive.push({ id: ed.id, cup: ed.cup, season: ed.season, place, opp, score: sc, day: fin?.day || 0, rank, squad, scorers, league: row ? { rank, pts: row.points } : undefined });
   if (place === 'champion') { s.trophies++; C.fanSeason(s, FAN_EV[ed.cup], `cup:${ed.id}`); news(s, 'news.cupChampion', ed.cup, 'pos'); const lg = leagueOf(s.leagueId); C.book(s, { cat: 'prizes', amt: Math.round(lg.prizeFirst * (ed.cup === 'champions' ? 0.5 : ed.cup === 'national' ? 0.2 : 0.3)), key: `cupchamp:${ed.id}`, note: CUP_NAME_TR[ed.cup] }); }
 }
 export function groupRows(ed: S.CupEdition) { return ed.groups.map((_, gi) => S.groupTable(ed, gi)); }
+/** Lig şampiyonluğu müze kaydı (sezon sonu, gerçek sıralamadan, bir kez). */
+export function recordLeague(s: Save, champion: boolean) {
+  if (!champion) return; const cs = cupsOf(s), id = `league:${s.season}`; if (cs.archive.some((a) => a.id === id)) return; const st = standings(s), row = st.find((r) => r.id === MY_ID);
+  const squad = s.players.filter((p) => s.lineupIds.includes(p.id)).map((p) => ({ id: p.id, name: p.name, pos: p.position })); const scorers = seasonScorers(s);
+  cs.archive.push({ id, cup: 'league', season: s.season, place: 'champion', day: 0, rank: 1, squad, scorers, league: { rank: 1, pts: row?.points || 0 } });
+}
