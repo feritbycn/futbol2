@@ -1,4 +1,5 @@
 import * as S from '@fi/shared';
+import * as Press from './press';
 import type { Save } from './state';
 import { LIVE } from './live';
 import { advanceJobs, jobsOf } from './jobs';
@@ -16,7 +17,7 @@ export const myFixtures = (s: Save) => s.fixtures.filter((f) => isMine(f)).sort(
 export const roundsOf = (s: Save) => Math.max(0, ...myFixtures(s).map((f) => f.round));
 export const nextMatch = (s: Save) => myFixtures(s).find((f) => !f.played);
 
-export type EvKind = 'match' | 'income' | 'job' | 'contract' | 'window' | 'suspension' | 'rest' | 'season';
+export type EvKind = 'press' | 'match' | 'income' | 'job' | 'contract' | 'window' | 'suspension' | 'rest' | 'season';
 export interface CalEvent { kind: EvKind; day: number; title: string; detail?: string; go?: string; ref?: string; played?: boolean; source: 'record' | 'rule' }
 export type Lang = 'tr' | 'en';
 const L = (lang: Lang, tr: string, en: string) => (lang === 'tr' ? tr : en);
@@ -35,6 +36,7 @@ export function eventsOn(s: Save, day: number, name: (id: string) => string, lan
     if (f.played && md + 1 === day) out.push({ kind: 'rest', day, title: L(lang, 'Dinlenme ve kondisyon', 'Rest and recovery'), detail: L(lang, 'Maç sonrası toparlanma', 'Post-match recovery'), source: 'rule' });
   }
   for (const j of jobsOf(s).filter((x) => !x.done)) { const due = calRead(s).day + Math.ceil(Math.max(0, j.left - 0) / 24); if (due === day) out.push({ kind: 'job', day, title: `${j.label}`, detail: L(lang, 'Tamamlanır', 'Completes'), go: 'jobs', ref: j.id, source: 'record' }); }
+  for (const pr of ((s as any).press?.promises || []) as { id: string; kind: string; deadlineDay: number; status: string }[]) if (pr.deadlineDay === day) out.push({ kind: 'press', day, title: `${L(lang, 'Verilen söz: son tarih', 'Promise deadline')} • ${L(lang, { signStriker: 'Yeni golcü', startYouth: 'Genç oyuncu', hireStaff: 'Teknik ekip' }[pr.kind] || pr.kind, pr.kind)}`, detail: pr.status === 'open' ? L(lang, 'Açık', 'Open') : pr.status === 'kept' ? L(lang, 'Tutuldu', 'Kept') : L(lang, 'Tutulmadı', 'Broken'), go: 'press', ref: pr.id, source: 'record' });
   const end = S.seasonEndDay(rounds); if (day === end) { const exp = s.players.filter((p) => p.contract.seasonsLeft <= 1).length; out.push({ kind: 'season', day, title: L(lang, 'Sezon sonu', 'Season end'), detail: L(lang, 'Ödüller ve terfi/düşme', 'Prizes and promotion/relegation'), go: 'seasonEnd', source: 'record' }); if (exp) out.push({ kind: 'contract', day, title: `${exp} ${L(lang, 'sözleşme sona eriyor', 'contracts expire')}`, go: 'development', source: 'record' }); }
   for (const w of S.TRANSFER_WINDOWS) { if (day === w.from) out.push({ kind: 'window', day, title: L(lang, 'Transfer dönemi açılır', 'Transfer window opens'), go: 'transfer', source: 'rule' }); if (day === w.to) out.push({ kind: 'window', day, title: L(lang, 'Transfer dönemi kapanır', 'Transfer window closes'), go: 'transfer', source: 'rule' }); }
   return out;
@@ -49,6 +51,7 @@ export function advanceDay(s: Save): AdvanceResult {
   const nm = nextMatch(s); if (!nm) return { ok: false, reason: 'season_over', from, to: from, days: 0, log: [] };
   if (S.matchDay(nm.round) <= c.day) return { ok: false, reason: 'match_due', from, to: from, days: 0, log: [] };
   c.day++; const h = Math.min(24, Math.max(0, S.HOURS_PER_ROUND - c.credit)); if (h > 0) { advanceJobs(s, h); c.credit += h; } // süreli işler günlük 24 saat ilerler (tur toplamı 168 sabit)
+  Press.tick(s); // 31/64: verilen sözün son tarihi geldiyse tek sonuç
   return { ok: true, reason: 'none', from, to: c.day, days: 1, log: [{ day: c.day, events: 0 }] };
 }
 /** Hedef güne ilerle; maç günü/kritik karar/canlı maçta durur. */
@@ -63,6 +66,6 @@ export function goToNextMatch(s: Save): AdvanceResult { const nm = nextMatch(s);
 export function onMatchDone(s: Save, f: { round: number }) {
   const c = calOf(s); const md = S.matchDay(f.round);
   while (c.day < md) { c.day++; const h = Math.min(24, Math.max(0, S.HOURS_PER_ROUND - c.credit)); if (h > 0) { advanceJobs(s, h); c.credit += h; } }
-  const rest = Math.max(0, S.HOURS_PER_ROUND - c.credit); advanceJobs(s, rest); c.credit = 0;
+  const rest = Math.max(0, S.HOURS_PER_ROUND - c.credit); advanceJobs(s, rest); c.credit = 0; Press.tick(s);
 }
 export const dateStr = (s: Save, day: number, lang: Lang = 'tr') => S.dateOf(s.season, day).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

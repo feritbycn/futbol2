@@ -104,6 +104,8 @@ export function ensureSales(s: Save, now = Date.now()) {
   }
 }
 export function nextHome(s: Save) { return S.myFixture(s)?.home === S.MY_ID ? S.myFixture(s) : myHomeFixtures(s).sort((a, b) => a.round - b.round)[0]; }
+/** 31/64: basın/yönetim kararlarının memnuniyet etkisi (çiftçilik azaltması applySat içinde). */
+export const applySatPublic = (s: Save, kind: SatKind, mult = 1) => applySat(ensureEco(s), kind, s.round, mult);
 export function setTicketPrice(s: Save, cat: CatId, price: number) {
   const e = ensureEco(s), lg = S.leagueOf(s.leagueId), c = CATS.find((x) => x.id === cat); if (!c) return false;
   ensureSales(s); // önce eski fiyattan satılanlar kilitlenir

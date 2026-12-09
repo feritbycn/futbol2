@@ -12,6 +12,7 @@ import { recordPenalty, onSuspensionsTick } from './discipline';
 import * as Cal from './calendar';
 import * as Cups from './cups';
 import * as WN from './worldNews';
+import * as Press from './press';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
@@ -254,12 +255,12 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     applyResult(s.table, o.home, o.away, o.hg, o.ag, { home: r.stats.home.yellow, away: r.stats.away.yellow });
     C.skxSettle(s, o.id, summarize(r));
   }
-  WN.afterMatch(s, f, res, wnSnap);
+  WN.afterMatch(s, f, res, wnSnap); Press.onMatch(s, res.players.filter((x) => x.side === mySide && x.started).map((x) => x.id)); if (myHome) Press.afterHomeMatch(s);
   s.round++; s.nextMatchAt = Date.now() + MATCH_INTERVAL_MS; WN.nextOpponentNews(s, (() => { const nf = myFixture(s); return nf ? (nf.home === MY_ID ? nf.away : nf.home) : undefined; })());
   // loans tick
   for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) s.players = s.players.filter((x) => x.id !== p.id); } }
   if (s.round % 4 === 0) { s.market = genMarket(s, ++s.marketSeed); genOffers(s); }
-  repairLineup(s);
+  repairLineup(s); Press.tick(s); Press.generate(s);
   return { gf, ga, xp, money, won, drew };
 }
 
@@ -367,7 +368,7 @@ export function buy(s: Save, id: string): { ok: boolean; err?: string } {
   C.onBuyPlayer(s, p, price);
   s.players.push({ ...p, fitness: 100, contract: { ...p.contract, salary: weeklySalary(p.marketValue) } });
   s.purchases[p.id] = { cost: price, value: p.marketValue }; s.stats.bought++; s.chemistry = clamp(s.chemistry - 1, 0, 100);
-  addXp(s, 5); repairLineup(s); return { ok: true };
+  addXp(s, 5); repairLineup(s); Press.onBuy(s, p); return { ok: true };
 }
 export function salePrice(s: Save, p: Player): number {
   const rec = s.purchases[p.id];
@@ -476,6 +477,7 @@ export function notifications(s: Save): Notif[] {
   const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });
   const f = myFixture(s); if (f) out.push({ icon: 'ball', key: 'notif.match', go: 'matches' });
   if (seasonOver(s)) out.push({ icon: 'trophy', key: 'notif.seasonEnd', go: 'seasonEnd' });
+  if (Press.openQuestion(s)) out.push({ icon: 'press', key: 'notif.pressOpen', go: 'press' });
   if (Cups.dueCupFixtures(s).length) out.push({ icon: 'trophy', key: 'notif.cupDue', go: 'cups' });
   const off = C.ensureEco(s).notifOff || {}; for (const n of C.clubNotifs(s)) if (!off[n.type]) out.push({ icon: n.icon, key: n.key, p: n.p, go: n.go });
   return out;

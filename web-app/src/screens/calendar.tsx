@@ -9,7 +9,7 @@ import { Page } from './main';
 
 const lang = (): Cal.Lang => (getLang() === 'tr' ? 'tr' : 'en');
 const L = (tr: string, en: string) => (lang() === 'tr' ? tr : en);
-const ICON: Record<Cal.EvKind, { i: string; c: string }> = { match: { i: 'ball', c: '#22c55e' }, income: { i: 'coin', c: '#d4af37' }, job: { i: 'clock', c: '#60a5fa' }, contract: { i: 'profile', c: '#c084fc' }, window: { i: 'swap', c: '#38bdf8' }, suspension: { i: 'redcard', c: '#ef4444' }, rest: { i: 'heart', c: '#34d399' }, season: { i: 'trophy', c: '#fbbf24' } };
+const ICON: Record<Cal.EvKind, { i: string; c: string }> = { press: { i: 'press', c: '#f59e0b' }, match: { i: 'ball', c: '#22c55e' }, income: { i: 'coin', c: '#d4af37' }, job: { i: 'clock', c: '#60a5fa' }, contract: { i: 'profile', c: '#c084fc' }, window: { i: 'swap', c: '#38bdf8' }, suspension: { i: 'redcard', c: '#ef4444' }, rest: { i: 'heart', c: '#34d399' }, season: { i: 'trophy', c: '#fbbf24' } };
 const WD = () => (lang() === 'tr' ? ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
 const REASON = (r: Cal.StopReason) => ({ live_match: L('Canlı maç sürüyor: gün atlanamaz.', 'A live match is running: cannot skip days.'), match_due: L('Bugün maç günü: önce maçı oyna.', "It's match day: play the match first."), season_over: L('Sezon fikstürü bitti.', 'Season fixtures are finished.'), critical: L('Önce bekleyen kararı tamamla (takım kurulumu).', 'Finish the pending decision first (team setup).'), target_reached: L('Hedef güne ulaşıldı.', 'Target day reached.'), none: '' } as Record<string, string>)[r];
 

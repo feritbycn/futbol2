@@ -111,13 +111,6 @@ export function Achievements() {
   return <Page title={t('ach.title')} back>{ACH.map((a) => { const v = Math.min(a.f(s), a.g), done = v >= a.g, got = s.claimed.includes('A' + a.id); return <div className="card row" key={a.id}><div className="sp"><div className="bold sm">{t(a.k)}</div><Bar v={v} max={a.g} kind="g" /><div className="sm mut">{v}/{a.g}</div></div><button className="btn sm" disabled={!done || got} onClick={() => mut((x: G.Save) => { x.claimed.push('A' + a.id); x.diamonds += 10; G.addXp(x, 50); })}>{got ? t('ach.claimed') : done ? '+10' : t('ach.locked')}</button></div>; })}</Page>;
 }
 
-export function Press() {
-  const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [done, setDone] = useState(false);
-  const pick = (good: boolean) => { mut((x: G.Save) => { const r = createRng(`press:${x.round}:${x.stats.played}`).next(); x.morale = Math.max(0, Math.min(100, x.morale + (good && r > 0.35 ? 4 : -2))); G.addXp(x, 4); }); notify(t('press.effect')); setDone(true); };
-  return <Page title={t('press.title')} back><div className="card"><p>{t('press.q1')}</p>{!done ? <div className="col">{['press.a1', 'press.a2', 'press.a3', 'press.a4'].map((a, i) => <button key={a} className="btn sec" onClick={() => pick(i % 2 === 0)}>{t(a)}</button>)}</div> : <p className="gold">{t('press.noGuarantee')}</p>}</div>
-    <div className="card"><h3>{t('press.locker')}</h3><div className="grid2">{['press.motivate', 'press.calm', 'press.fight', 'press.praise'].map((a) => <button key={a} className="btn sec sm" disabled={done} onClick={() => pick(true)}>{t(a)}</button>)}</div></div></Page>;
-}
-
 export function Profile() {
   const s = useSave(), go = useStore((x) => x.go), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const st = s.stats; const [pick, setPick] = useState<string | null>(null); const free = !s.avatar; const [lpick, setLpick] = useState<string | null>(null); const lfree = !s.club.logo;
   return <Page title={t('profile.title')} back><div className="card row">{s.avatar ? <Avatar id={s.avatar} size={72} /> : <Emblem club={s.club} size={64} />}<div className="sp"><b><UserName name={s.username} crest={s.clan?.crest} size={22} /></b> {s.guest && <Tag>{t('profile.guest')}</Tag>}<div className="sm mut">{t('xp.level')} {s.managerLevel}</div><div className="sm mut">{countryName(s.club.country)} · {leagueName(G.leagueOf(s.leagueId), getLang())}</div></div></div>

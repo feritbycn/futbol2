@@ -7,7 +7,7 @@ import { Splash, LangSelect, Auth, ClubCreate } from './screens/onboarding';
 import { Home, Team, Tactics_, League, Transfer, Training } from './screens/main';
 import { PreMatch, Live, Report, SeasonEnd, Matches, MatchSummary } from './screens/match';
 import { Roster, Bench, Picker, Kits, Formations, Skills, Development, Notifications } from './screens/squad';
-import { More, Stadium, Finance, Staff, Facilities, Store, Career, Achievements, Press, Profile, Social, Ranking, Online, Settings } from './screens/more';
+import { More, Stadium, Finance, Staff, Facilities, Store, Career, Achievements, Profile, Social, Ranking, Online, Settings } from './screens/more';
 
 import { Fans, TicketsScreen, StadiumBiz, ClubShop, Sponsors, Reputation, NewsCenter, FinanceCenter } from './screens/club';
 import { SkorX } from './screens/skorx';
@@ -24,6 +24,7 @@ import { StadiumCatalog } from './screens/stadiumCatalog';
 import { StadiumSystems } from './screens/stadiumSystems';
 import { StaffMarket } from './screens/staffMarket';
 import { CupsScreen } from './screens/cups';
+import { PressScreen } from './screens/press';
 import { CupMuseum } from './screens/cupMuseum';
 import { OfficialSquad } from './screens/officialSquad';
 import { AssistantRules } from './screens/assistantRules';
@@ -35,7 +36,7 @@ import { ClanHub, ClanTasks, ClanLedger, ClanTest, ClanStadiumScreen, ClanFacili
 const SCREENS: Record<string, React.ComponentType> = {
   splash: Splash, lang: LangSelect, auth: Auth, club: ClubCreate, home: Home, team: Team, tactics: Tactics_, league: League, transfer: Transfer, training: Training,
   prematch: PreMatch, live: Live, report: Report, matchsummary: MatchSummary, seasonEnd: SeasonEnd, matches: Matches, more: Center, center: Center, discipline: Discipline, saveSafety: SaveCenter, calendar: CareerCalendar, stadiumCatalog: StadiumCatalog, stadiumSystems: StadiumSystems, clanStadium: ClanStadiumScreen, clanFacilities: ClanFacilitiesScreen, clanStaff: ClanStaffScreen, clanSponsors: ClanSponsorsScreen, clanCalendar: ClanCalendar, myTeams: MyTeams, officialSquad: OfficialSquad, assistant: AssistantRules, prizes: PrizeHistory, health: HealthCenter, jobs: Jobs, stadium: Stadium, finance: FinanceCenter, staff: StaffMarket, cups: CupsScreen, cupMuseum: CupMuseum, facilities: Facilities,
-  store: Store, career: Career, achievements: Achievements, press: Press, profile: Profile, clan: ClanHub, social: Social, ranking: Ranking, online: Online, settings: Settings, roster: Roster, bench: Bench, picker: Picker, kits: Kits, formations: Formations, skills: Skills, development: Development, notifications: Notifications, fans: Fans, tickets: TicketsScreen, bizs: StadiumBiz, shop: ClubShop, sponsors: Sponsors, reputation: Reputation, news: NewsCenter,  skorx: SkorX, clanTasks: ClanTasks, clanLedger: ClanLedger, clanTest: ClanTest,
+  store: Store, career: Career, achievements: Achievements, press: PressScreen, profile: Profile, clan: ClanHub, social: Social, ranking: Ranking, online: Online, settings: Settings, roster: Roster, bench: Bench, picker: Picker, kits: Kits, formations: Formations, skills: Skills, development: Development, notifications: Notifications, fans: Fans, tickets: TicketsScreen, bizs: StadiumBiz, shop: ClubShop, sponsors: Sponsors, reputation: Reputation, news: NewsCenter,  skorx: SkorX, clanTasks: ClanTasks, clanLedger: ClanLedger, clanTest: ClanTest,
 };
 export function App() {
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
