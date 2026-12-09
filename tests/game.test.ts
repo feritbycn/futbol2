@@ -56,4 +56,16 @@ describe('oyun döngüsü', () => {
     expect(D.rewardAd(s, 'fitness', s.players[5].id, Date.now(), true)).toMatchObject({ ok: false, err: 'in_match' });
     for (const x of s.players.slice(5, 12)) { x.fitness = 10; D.rewardAd(s, 'fitness', x.id); } expect(D.catUse(s, 'fitness')).toBe(3); expect(D.todayUse(s).total).toBeLessThanOrEqual(10);
   });
+  it('disiplin takvim/kadro: ceza yalnız resmi maçla azalır; otomatik kadro cezalıyı kullanmaz; aktif maçta kaldırılamaz', async () => {
+    const D = await import('../web-app/src/game/discipline'); const { LIVE } = await import('../web-app/src/game/live');
+    const s = mk(); const p = s.players.find((x) => s.lineupIds.includes(x.id))!; p.suspension = 3; D.recordPenalty(s, p.id, { kind: 'redNormal', total: 3, matchId: 'm', opponent: 'X', comp: 'league', round: 1, minute: 30, reason: 'red' });
+    // takvim ilerletme / antrenman / diğer eylemler cezayı azaltmaz
+    s.money = 1e6; G.trainPlayer(s, s.players[8].id, 'pace'); expect(p.suspension).toBe(3);
+    // otomatik kadro cezalıyı almaz
+    G.autoPick(s); expect(s.lineupIds.includes(p.id)).toBe(false); expect(s.benchIds.includes(p.id)).toBe(false);
+    // aktif maçta ürün/reklam/itiraz ile kaldırılamaz
+    s.diamonds = 100; D.buyProduct(s, 'redReduce'); LIVE.id = 'live1'; expect(D.useProduct(s, 'redReduce', p.id)).toMatchObject({ ok: false, err: 'in_match' }); expect(D.adWatched(s, p.id)).toMatchObject({ ok: false, err: 'in_match' }); LIVE.id = undefined; expect(p.suspension).toBe(3);
+    // resmi maç tamamlanınca 1 azalır (cezalı oynamadı)
+    const f = G.myFixture(s)!; const r: any = simulateMatch(G.matchConfig(s, f)); G.finishMyMatch(s, f, r); expect(p.suspension).toBe(2);
+  });
 });

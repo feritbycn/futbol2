@@ -159,11 +159,12 @@ function PowerPanel({ s }: { s: G.Save }) {
 export const FORM5 = (s: G.Save): ('W' | 'D' | 'L')[] => [...s.history].slice(0, 5).reverse().map((h) => (h.gf > h.ga ? 'W' : h.gf === h.ga ? 'D' : 'L'));
 export function Team() {
   const s = useSave(), mut = useStore((x) => x.mutate), go = useStore((x) => x.go);
-  const [sel, setSel] = useState<string | null>(null), [detail, setDetail] = useState<Player | null>(null);
+  const [sel, setSel] = useState<string | null>(null), [detail, setDetail] = useState<Player | null>(null), [block, setBlock] = useState<Player | null>(null);
   const byId = new Map(s.players.map((p) => [p.id, p]));
   const tap = (id: string) => {
     if (!sel) return setSel(id);
     if (sel === id) { setDetail(byId.get(id) as Player); return setSel(null); }
+    { const inL = (i: string) => s.lineupIds.includes(i); const enter = inL(sel) && !inL(id) ? byId.get(id) : !inL(sel) && inL(id) ? byId.get(sel) : undefined; if (enter && enter.suspension > 0) { setBlock(enter); return setSel(null); } }
     mut((x: G.Save) => {
       const li = x.lineupIds.indexOf(sel), lj = x.lineupIds.indexOf(id), bi = x.benchIds.indexOf(sel), bj = x.benchIds.indexOf(id);
       if (li >= 0 && lj >= 0) [x.lineupIds[li], x.lineupIds[lj]] = [x.lineupIds[lj], x.lineupIds[li]];
@@ -192,6 +193,8 @@ export function Team() {
         <button className="btn sec sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}><Icon name="crown" size={15} /> {t('team.best11')}</button>
       </div>
       {warn && <p className="sm" style={{ color: 'var(--red)', margin: '0 0 8px' }}><Icon name="warn" size={14} /> {warn}</p>}
+      {s.players.some((p) => p.suspension > 0) && <button className="btn sm sec" style={{ marginBottom: 8 }} onClick={() => go('discipline')}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${s.players.filter((p) => p.suspension > 0).length} cezalı)` : `Discipline Center (${s.players.filter((p) => p.suspension > 0).length} suspended)`}</button>}
+      {block && <Modal onClose={() => setBlock(null)}><h3 style={{ marginTop: 0 }}>{getLang() === 'tr' ? 'Cezalı futbolcu' : 'Suspended player'}</h3><p className="sm">{block.name}: {getLang() === 'tr' ? 'Bu futbolcu kart cezası nedeniyle karşılaşmada forma giyemez.' : 'This player cannot play because of a card suspension.'}</p><button className="btn full" onClick={() => { setBlock(null); go('discipline', { focus: block.id }); }}>{getLang() === 'tr' ? 'Disiplin Merkezine Git' : 'Go to Discipline Center'}</button><button className="btn full" style={{ marginTop: 6 }} onClick={() => { mut((x: G.Save) => G.autoPick(x)); setBlock(null); }}>{getLang() === 'tr' ? 'Uygun Yedek Oyuncu Seç' : 'Pick eligible replacement'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setBlock(null)}>{getLang() === 'tr' ? 'İptal' : 'Cancel'}</button></Modal>}
       <PitchLineup s={s} selected={sel} onTap={tap} />
       <p className="sm mut" style={{ margin: '6px 2px 10px' }}>{t('team.dragHint')}</p>
       <PowerPanel s={s} />

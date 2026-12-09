@@ -2,6 +2,7 @@
 // (sunucu doğrulaması YOK; klan/resmi mod ayrımı için bkz. docs). Reklam akışı SDK bağlanana kadar TEST reklamıdır.
 import * as S from '@fi/shared';
 import type { Save } from './state';
+import { liveMatchId } from './live';
 
 export interface DiscLog { t: number; ty: 'penalty' | 'ad' | 'product' | 'appeal' | 'buy' | 'pack'; pid?: string; name?: string; msg: string; p?: Record<string, any> }
 export interface DiscState { pen: S.Penalty[]; inv: Record<S.ProductId, number>; use: S.DayUse; ads: Record<string, number>; hist: DiscLog[]; appealsUsed: string[]; cfg?: any; txs: string[] }
@@ -30,6 +31,7 @@ export const adKey = (pen: { id: string }) => pen.id;
 export type R = { ok: boolean; err?: string; info?: any };
 /** Tek reklam izleme (test): ceza kaydında ilerleme tutar; gerekli sayıya ulaşınca ceza 1 maç düşer. Yarım kalan reklamda çağrılmaz. */
 export function adWatched(s: Save, playerId: string, now = Date.now()): R {
+  if (liveMatchId()) return { ok: false, err: 'in_match' }; // devam eden maçta alınan kart etkisi kaldırılamaz
   const a = activeOf(s, playerId); if (!a) return { ok: false, err: 'no_penalty' }; const cfg = cfgOf(s), d = disc(s), u = rollDay(s, now);
   const watched = d.ads[a.id] || 0; const chk = S.adAllowed(u, playerId, a.kind, cfg); if (!chk.ok) return { ok: false, err: chk.reason };
   const done = (d.pen as any[]).find((x) => x.id === a.id); if (done && done.reducedDay === u.day && cfg.perPenaltyPerDay <= 1) return { ok: false, err: 'penalty_daily_limit' };
@@ -39,6 +41,7 @@ export function adWatched(s: Save, playerId: string, now = Date.now()): R {
   return { ok: true, info: { reduced: false, watched: watched + 1, need: chk.need } };
 }
 export function useProduct(s: Save, product: S.ProductId, playerId: string): R {
+  if (liveMatchId()) return { ok: false, err: 'in_match' };
   const d = disc(s); if ((d.inv[product] || 0) <= 0) return { ok: false, err: 'none_owned' }; const a = activeOf(s, playerId); if (!a) return { ok: false, err: 'no_penalty' };
   const r = S.productUse(product, { kind: a.kind, left: s.players.find((x) => x.id === playerId)!.suspension }, !!s.clan && a.comp === 'clan'); if (!r.ok) return { ok: false, err: r.reason };
   const p = s.players.find((x) => x.id === playerId)!; p.suspension = r.after; d.inv[product]--; log(s, { ty: 'product', pid: playerId, name: p.name, msg: product, p: { after: r.after } }); return { ok: true, info: { left: r.after } };
@@ -66,7 +69,7 @@ export const catUse = (s: Save, c: RewardCat, now = Date.now()) => ((todayUse(s,
 /** Sakatlıkta reklam başına ~%20 kalan süre azalır; en az 1 maç azalır, ancak 1 maçlık sakatlık dışında 0'a inmez (ağır sakatlık tek reklamla geçmez). */
 export const healAfter = (left: number, pct: number) => (left <= 1 ? 0 : Math.max(1, left - Math.max(1, Math.round((left * pct) / 100))));
 export function rewardAd(s: Save, cat: RewardCat, playerId: string | null, now = Date.now(), inMatch = false): R {
-  const cfg = cfgOf(s), u: any = rollDay(s, now); if (!cfg.adsEnabled) return { ok: false, err: 'ads_disabled' }; if (inMatch) return { ok: false, err: 'in_match' }; u.cats ||= {}; u.byPlayer ||= {};
+  const cfg = cfgOf(s), u: any = rollDay(s, now); if (!cfg.adsEnabled) return { ok: false, err: 'ads_disabled' }; if (inMatch || liveMatchId()) return { ok: false, err: 'in_match' }; u.cats ||= {}; u.byPlayer ||= {};
   if (u.total >= cfg.totalAdsPerDay) return { ok: false, err: 'total_limit' }; if ((u.cats[cat] || 0) >= cfg.limits[cat]) return { ok: false, err: 'category_limit' };
   const p = playerId ? s.players.find((x) => x.id === playerId) : undefined; const d = disc(s);
   if (cat === 'health' && !p?.injury) return { ok: false, err: 'no_injury' }; if (!p) return { ok: false, err: 'no_player' };
