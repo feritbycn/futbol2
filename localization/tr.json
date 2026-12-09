@@ -2023,5 +2023,7 @@
   "menu.myTeams": "Takımlarım",
   "menu.officialSquad": "Resmi Klan Kadrosu",
   "menu.assistant": "Otomatik Teknik Direktör",
-  "v2.err.not_qualified": "Bu turnuva için sportif katılım hakkın yok; ücret alınmadı."
+  "v2.err.not_qualified": "Bu turnuva için sportif katılım hakkın yok; ücret alınmadı.",
+  "v2.err.level_too_low": "Sunucu seviyeni henüz doğrulamadı (günlük en fazla 600 XP ilerleme kabul edilir). Yarın tekrar dene.",
+  "v2.err.max_level": "En yüksek seviyeye ulaşıldı"
 }

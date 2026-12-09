@@ -2023,5 +2023,7 @@
   "menu.myTeams": "My teams",
   "menu.officialSquad": "Official Clan Squad",
   "menu.assistant": "Auto Assistant Manager",
-  "v2.err.not_qualified": "Your clan is not qualified for this tournament; no fee was charged."
+  "v2.err.not_qualified": "Your clan is not qualified for this tournament; no fee was charged.",
+  "v2.err.level_too_low": "The server has not verified your level yet (at most 600 XP of progress is accepted per day). Try again tomorrow.",
+  "v2.err.max_level": "Maximum level reached"
 }

@@ -75,6 +75,30 @@ export class ClanService {
   private async ledgerDoc(id: number): Promise<LedgerDoc> { return (await this.store.kvGet(`clanledger:${id}`)) || { entries: [], keys: {} }; }
 
   /** Menajer seviyesi: istemci bildirimi (/api/me/level); oyun ilerlemesi sunucuya taşınınca otoriter olacak. */
+  /** 15/64 klan XP: yalnız resmi sportif olaylardan, olay anahtarıyla tek sefer. Merkez seviyesinden bağımsızdır. */
+  async addClanXp(clanId: number, amount: number, key: string): Promise<boolean> { return this.lock(() => this.addClanXpU(clanId, amount, key)); }
+  /** Kilitsiz sürüm: savaş/turnuva kapanışı zaten klan kilidi altında çalışır. */
+  async addClanXpU(clanId: number, amount: number, key: string): Promise<boolean> {
+    if (amount <= 0 || !(await this.store.kvPutIfAbsent(`evt:cxp:${key}`, { at: this.now(), amount }))) return false;
+    const c = await this.getClan(clanId); if (!c) return false; c.xp += amount; await this.putClan(c); return true;
+  }
+  async centerInfo(c: Clan) { const cfg = await this.cfg(); const lv = c.centerLevel; const max = lv >= cfg.center.maxLevel; return { level: lv, maxLevel: cfg.center.maxLevel, cap: S.memberCap(lv, cfg), nextCap: (cfg.centerLevels.find((x) => x > lv) ?? null) === null ? null : S.memberCap(cfg.centerLevels.find((x) => x > lv) as number, cfg), nextCapAt: cfg.centerLevels.find((x) => x > lv) ?? null, cost: max ? null : S.centerUpgradeCost(lv, cfg), xp: c.xp, minLevel: c.minLevel }; }
+  /** Merkez geliştirme: yetki + kasadan atomik ödeme (idempotent anahtar: klan+hedef seviye) → seviye artar, kapasite buna göre genişler. */
+  async upgradeCenter(uid: number): Promise<{ ok: true; level: number; cap: number; paid: number } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'facility')) return { error: 'forbidden' };
+      const cfg = await this.cfg(); if (c.centerLevel >= cfg.center.maxLevel) return { error: 'max_level' }; const cost = S.centerUpgradeCost(c.centerLevel, cfg); await this.roll(c);
+      const r = await this.post(c, { dir: 'out', source: 'expense', amount: cost, actor: uid, ref: `center:${c.centerLevel + 1}`, key: `center:${c.id}:${c.centerLevel + 1}`, note: `Klan merkezi seviye ${c.centerLevel + 1}` });
+      if (r === 'insufficient') return { error: 'insufficient_funds' }; if (r === 'dup') return { error: 'already_upgraded' }; if (typeof r === 'string') return { error: r };
+      c.centerLevel += 1; await this.putClan(c); await this.news(c.id, 'center_upgrade', { level: c.centerLevel }); return { ok: true as const, level: c.centerLevel, cap: S.memberCap(c.centerLevel, cfg), paid: cost };
+    });
+  }
+  /** Menajer seviyesi: istemci yerel XP'sini bildirir; sunucu günlük en fazla `levelSyncDaily` XP'lik artışı kabul eder (anında yüksek seviye bildirimi etkisiz). */
+  async syncLevel(uid: number, level: number, xp: number): Promise<{ level: number; accepted: number; gained: number }> {
+    const reported = S.totalXpToReach(level) + Math.max(0, xp); const cfg = await this.cfg(); const day = S.istDay(this.now()); let gained = 0;
+    const r = await this.store.kvUpdate(`mxp:${uid}`, (cur: any) => { const v = cur || { accepted: 0, day, dayGain: 0 }; if (v.day !== day) { v.day = day; v.dayGain = 0; } const room = Math.max(0, cfg.levelSyncDaily - v.dayGain); const add = Math.max(0, Math.min(reported - v.accepted, room)); gained = add; return { ...v, accepted: v.accepted + add, dayGain: v.dayGain + add }; });
+    let lv = 1; while (S.totalXpToReach(lv + 1) <= (r as any).accepted) lv++; await this.store.kvPut(`level:${uid}`, lv); return { level: lv, accepted: (r as any).accepted, gained };
+  }
   async levelOf(uid: number): Promise<number> { return ((await this.store.kvGet(`level:${uid}`)) as number | undefined) ?? 1; }
   async createClan(uid: number, uname: string, p: { name: string; tag: string; desc?: string; crest?: string; joinMode?: Clan['joinMode'] }): Promise<Clan | Err> {
     return this.lock(async () => {

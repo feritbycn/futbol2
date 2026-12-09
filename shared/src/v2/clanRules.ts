@@ -11,6 +11,7 @@ export interface ClanCfg {
   war: { winReward: number; perDay: number; lockMs: number };
   fees: Record<string, number>;
   memberCaps: number[]; centerLevels: number[]; startCap: number;
+  center: { baseCost: number; maxLevel: number }; xp: { win: number; draw: number; loss: number; champion: number; podium: number; top10: number }; levelSyncDaily: number; createFee: number;
 }
 /** Üretim varsayılanı: ortak kasaya reklam katkısı KAPALI (AdMob ödül devredilemezliği, bkz. şartname 32). */
 export const DEFAULT_CLAN_CFG: ClanCfg = {
@@ -19,7 +20,10 @@ export const DEFAULT_CLAN_CFG: ClanCfg = {
   war: { winReward: 250, perDay: 1, lockMs: 3_600_000 },
   fees: { friendly: 0, weekly: 0, amateur: 5000, rising: 10000, continents: 15000, europe: 30000, champions: 50000, world: 75000 },
   startCap: 20, centerLevels: [5, 10, 15, 20], memberCaps: [25, 30, 40, 50],
+  // 15/64: merkez tesisi (klan XP'den ayrı): seviye başına maliyet = baseCost × mevcut seviye, kasadan atomik; klan XP yalnız resmi sportif olaylardan
+  center: { baseCost: 25_000, maxLevel: 20 }, xp: { win: 40, draw: 15, loss: 8, champion: 200, podium: 120, top10: 60 }, levelSyncDaily: 600, createFee: 100_000,
 };
+export const centerUpgradeCost = (level: number, cfg: ClanCfg = DEFAULT_CLAN_CFG) => cfg.center.baseCost * Math.max(1, level);
 export function mergeClanCfg(over: any): ClanCfg {
   const walk = (b: any, o: any): any => {
     if (Array.isArray(b)) return Array.isArray(o) && o.length === b.length && o.every((x: any) => typeof x === 'number' && isFinite(x) && x >= 0) ? o : b;

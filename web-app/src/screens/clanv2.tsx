@@ -65,7 +65,7 @@ export function ClanHub() {
     {me.d && !clan && <NoClan wallet={me.d.wallet} onChange={refresh} />}
     {clan && <>
       <div className="row2" style={{ gap: 4, overflowX: 'auto', margin: '0 0 8px' }}>{TABS.map((x) => <button key={x} className={`btn sm ${tab === x ? '' : 'sec'}`} onClick={() => setTab(x)}>{t(`v2.tab.${x}`)}</button>)}</div>
-      {tab === 'overview' && <Overview clan={clan} wallet={me.d.wallet} effect={me.d.effect} />}
+      {tab === 'overview' && <><Overview clan={clan} wallet={me.d.wallet} effect={me.d.effect} /><CenterCard clan={clan} onChange={refresh} /></>}
       {tab === 'members' && <Members clan={clan} onChange={refresh} effect={me.d.effect} />}
       {tab === 'tournaments' && <Tournaments clan={clan} onChange={refresh} />}
       {tab === 'news' && <News />}
@@ -80,7 +80,7 @@ function NoClan({ wallet, onChange }: { wallet: any; onChange: () => void }) {
   const act = async (path: string, body: any) => { const r = await api('POST', path, body); notify(r.ok ? (r.data.status === 'applied' ? t('v2.applied') : t('common.success')) : errText(r.data?.error)); if (r.ok) onChange(); };
   const create = async () => {
     if (!okLevel || !okMoney) return;
-    await api('POST', '/api/me/level', { level: lvl }); // seviye bildirimi (sunucu şartı doğrular)
+    await api('POST', '/api/me/level', { level: lvl, xp: save?.xp ?? 0 }); // seviye bildirimi: sunucu günlük artışı sınırlar ve şartı kendisi doğrular
     const r = await api<any>('POST', '/api/clan', { name, tag, crest, joinMode: 'approval' });
     if (!r.ok) { notify(errText(r.data?.error)); return; }
     mut((x: any) => C.chargeClan(x, r.data.id)); notify(t('common.success')); onChange();
@@ -103,6 +103,13 @@ function WeeklyBoard({ clanId }: { clanId?: number }) {
     <div className="seg"><button className={k === 'clans' ? 'on' : ''} onClick={() => setK('clans')}>{t('v2.weekly.clans')}</button><button className={k === 'users' ? 'on' : ''} onClick={() => setK('users')}>{t('v2.weekly.users')}</button></div>
     {list.map((r) => <div key={r.rank} className="row sm" style={{ padding: '4px 0', ...(k === 'clans' && r.id === clanId ? { color: 'var(--gold)' } : {}) }}><b style={{ width: 28 }}>{MEDAL[r.rank - 1] || r.rank}</b><span className="sp">{k === 'clans' && r.rank <= 10 ? <PlayerFx kind={S.effectForRank(r.rank)} animated={S.ANIMATED[S.effectForRank(r.rank)]}>{r.name}</PlayerFx> : r.name}</span>{r.rank <= 2 && <Tag c="y">{t(r.rank === 1 ? 'v2.weekly.first' : 'v2.weekly.second')}</Tag>}<b>{r.score}</b></div>)}
   </div>;
+}
+/** Klan merkezi (15/64): seviye ≠ klan XP; geliştirme kasadan atomik, kapasite sunucuda genişler. */
+function CenterCard({ clan, onChange }: { clan: any; onChange: () => void }) {
+  const notify = useStore((x) => x.notify); const c = clan.center; const can = clan.perms.includes('facility'); const [busy, setBusy] = useState(false); if (!c) return null; const fmt = (n: number) => n.toLocaleString('tr-TR');
+  const up = async () => { setBusy(true); const r = await api('POST', '/api/clan/center/upgrade', {}); setBusy(false); notify(r.ok ? `Merkez seviye ${r.data.level} • kapasite ${r.data.cap}` : errText(r.data?.error)); if (r.ok) onChange(); };
+  return <div className="card"><b>Klan Merkezi — Seviye {c.level} • kapasite {c.cap}</b><div className="sm mut">Klan XP (resmi sportif olaylardan): <b>{fmt(c.xp)}</b> • Merkez seviyesi klan XP&apos;den ayrıdır{c.nextCapAt ? ` • Seviye ${c.nextCapAt}: kapasite ${c.nextCap}` : ''}</div>
+    {c.cost != null ? <button className="btn full" style={{ marginTop: 6, minHeight: 44 }} disabled={!can || busy || clan.balance < c.cost} onClick={up}>Geliştir ({fmt(c.cost)} TL)</button> : <div className="sm">En yüksek seviye</div>}{!can && <div className="sm mut">Geliştirme yetkisi: başkan / yardımcı</div>}{can && c.cost != null && clan.balance < c.cost && <div className="sm" style={{ color: 'var(--red)' }}>Kasa yetersiz</div>}</div>;
 }
 function Overview({ clan, wallet, effect }: { clan: any; wallet: any; effect: any }) {
   const pt = S.prestigeTier(clan.prestige), ft = S.fanTitle(clan.fans); const go = useStore((x) => x.go);

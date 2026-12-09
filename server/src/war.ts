@@ -179,7 +179,7 @@ export class WarService {
       S.applyClanEvents(c, `war:${w.id}`, evs); if (res === 'W') { c.stats.wins++; c.stats.streak = Math.max(1, c.stats.streak + 1); } else if (res === 'L') { c.stats.losses++; c.stats.streak = 0; } else c.stats.draws++;
       if (res === 'W' && cfg.war.winReward > 0) await this.clans.creditPublic(c, cfg.war.winReward, `warwin:${w.id}:${id}`, `war:${w.id}`, `Klan savaşı galibiyeti (${w.size}v${w.size})`);
       const other = (await this.clans.getPublic(side === 'a' ? w.b : w.a))!;
-      await this.clans.savePublic(c); await this.putWc(id, v);
+      await this.clans.savePublic(c); await this.putWc(id, v); await this.clans.addClanXpU(id, res === 'W' ? cfg.xp.win : res === 'D' ? cfg.xp.draw : cfg.xp.loss, `war:${w.id}:${id}`);
       await this.clans.news(id, 'war_result', { warId: w.id, size: w.size, result: res, mine, theirs, opponent: other.name, opponentId: other.id });
     }
   }

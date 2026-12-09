@@ -206,7 +206,7 @@ describe('SSV imzası ve HTTP (57, 60)', () => {
   const pem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
   const signed = (q: string) => { const sg = createSign('SHA256'); sg.update(q); return `${q}&signature=${sg.sign(privateKey).toString('base64').replace(/\+/g, '-').replace(/\//g, '_')}&key_id=42`; };
   it('uçtan uca: imzalı SSV klan kasasına +150 yazar; sahte imza ve istemci çağrısı yazmaz; tekrar çağrı çift yazmaz', async () => {
-    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k', adminToken: 'adm', ssvKeys: new StaticKeys({ '42': pem }), adUnit: 'ca-app-pub-test/1' }); await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const { server, clans: clansSvc } = createApp(new MemoryStore(), { jwtSecret: 'k', adminToken: 'adm', ssvKeys: new StaticKeys({ '42': pem }), adUnit: 'ca-app-pub-test/1' }); await clansSvc.setCfg({ levelSyncDaily: 1e9 }, 't'); await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const j = (p: string, b?: any, h: any = {}) => fetch(base + p, { method: b ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined });
     const reg = async (n: string) => { const r: any = await (await j('/api/register', { username: n, password: 'secret1' })).json(); return { id: r.user.id as number, h: { authorization: `Bearer ${r.token}` } }; };
     const a = await reg('lider1'), b = await reg('uye1');

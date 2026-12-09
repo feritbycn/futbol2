@@ -63,7 +63,7 @@ describe('SkorX sunucu', () => {
 
 describe('klan', () => {
   it('seviye şartı, geçersiz arma, ikinci klan yok, en fazla 20 üye (gerçek klan sunucusu)', async () => {
-    const { server: srv } = createApp(new MemoryStore(), { jwtSecret: 't', adminToken: 'adm' }); await new Promise<void>((r) => srv.listen(0, r)); const b = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    const { server: srv, clans: cs66 } = createApp(new MemoryStore(), { jwtSecret: 't', adminToken: 'adm' }); await cs66.setCfg({ levelSyncDaily: 1e9 }, 't'); await new Promise<void>((r) => srv.listen(0, r)); const b = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
     const j = (p: string, body: any, h: any) => fetch(b + p, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(body) });
     const reg = async (u: string) => ({ authorization: `Bearer ${(await (await j('/api/register', { username: u, password: 'secret1' }, {})).json()).token}` });
     const lead = await reg('Lider1'); expect((await j('/api/clan', { name: 'Test Klan', tag: 'TK', crest: '03', joinMode: 'open' }, lead)).status).toBe(403); // seviye 1

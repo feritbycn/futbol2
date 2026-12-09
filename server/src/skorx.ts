@@ -105,8 +105,6 @@ export function registerSkorx(app: express.Express, store: Store, auth: express.
   app.post('/api/me/crest', auth, async (q, r) => { const id = String(q.body?.id ?? ''); if (id && !CRESTS.includes(id)) return r.status(400).json({ error: 'invalid' }); await store.kvPut(`crest:${(q as any).user.id}`, id); r.json({ ok: true, id }); });
   app.get('/api/me/crest', auth, async (q, r) => r.json({ id: (await store.kvGet(`crest:${(q as any).user.id}`)) || '' }));
   // --- Klan: seviye şartı, en fazla 20 üye (sunucuda denetlenir) ---
-  // Menajer seviyesi şimdilik istemci kaydından gelir; oyun ilerlemesi sunucuya taşındığında sunucu otoriter olacaktır.
-  app.post('/api/me/level', auth, async (q, r) => { const n = Number(q.body?.level); if (!Number.isInteger(n) || n < 1 || n > 200) return r.status(400).json({ error: 'invalid' }); await store.kvPut(`level:${(q as any).user.id}`, n); r.json({ ok: true }); });
   app.get('/api/skorx/me', auth, async (q, r) => r.json(await me((q as any).user.id)));
   app.get('/api/skorx/leaderboard', auth, async (q, r) => {
     const cat = String(q.query.cat || 'season'), g = q.query.gender === 'F' ? 'F' : q.query.gender === 'M' ? 'M' : '', cfg = await getCfg(), now = nowFn(); const rows: any[] = [];
