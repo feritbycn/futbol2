@@ -48,10 +48,12 @@ describe('oyun döngüsü', () => {
     const z = s.players.find((x) => ![p.id, q.id, w.id].includes(x.id))!; z.suspension = 4; D.recordPenalty(s, z.id, { kind: 'redSevere', total: 4, matchId: 'm3', opponent: 'X', comp: 'league', round: 3, minute: 9, reason: 'red' }); expect(D.useProduct(s, 'redReduce', z.id)).toMatchObject({ ok: false, err: 'severe' });
     const ap = D.appealPenalty(s, z.id, false); expect(ap.ok).toBe(true); expect(z.suspension).toBeGreaterThanOrEqual(3); expect(D.appealPenalty(s, z.id, false)).toMatchObject({ ok: false, err: 'appeal_used' });
   });
-  it('reklam ödülleri: sağlık 2 reklam, kondisyon/moral 1; kategori 5 ve toplam 10 sınırı', async () => {
-    const D = await import('../web-app/src/game/discipline'); const s = mk(); const p = s.players[3]; p.injury = { type: 'muscle' as any, matchesLeft: 2 }; p.fitness = 50; p.morale = 50;
-    expect(D.rewardAd(s, 'health', p.id).info.done).toBe(false); expect(D.rewardAd(s, 'health', p.id).info.done).toBe(true); expect(p.injury!.matchesLeft).toBe(1);
-    expect(D.rewardAd(s, 'fitness', p.id).ok).toBe(true); expect(p.fitness).toBe(70); expect(D.rewardAd(s, 'morale', p.id).ok).toBe(true); expect(p.morale).toBe(60); expect(D.rewardAd(s, 'health', s.players[4].id)).toMatchObject({ ok: false, err: 'no_injury' });
-    for (let i = 0; i < 20; i++) { p.fitness = 10; D.rewardAd(s, 'fitness', p.id); } expect(D.catUse(s, 'fitness')).toBe(5); expect(D.todayUse(s).total).toBeLessThanOrEqual(10); expect(D.rewardAd(s, 'fitness', p.id).ok).toBe(false);
+  it('reklam ödülleri: sağlık ~%20 (ağır sakatlık tek reklamla geçmez), kondisyon +10, moral +5; kategori limitleri ve oyuncu başına günde 1', async () => {
+    const D = await import('../web-app/src/game/discipline'); const s = mk(); const p = s.players[3], q = s.players[4]; p.injury = { type: 'muscle' as any, matchesLeft: 10 }; p.fitness = 50; p.morale = 50; q.injury = { type: 'muscle' as any, matchesLeft: 1 };
+    expect(D.rewardAd(s, 'health', p.id).ok).toBe(true); expect(p.injury!.matchesLeft).toBe(8); expect(D.healAfter(4, 20)).toBe(3); expect(D.healAfter(2, 20)).toBe(1); expect(D.healAfter(1, 20)).toBe(0);
+    expect(D.rewardAd(s, 'health', q.id).ok).toBe(true); expect(q.injury).toBeNull(); expect(D.rewardAd(s, 'health', p.id)).toMatchObject({ ok: false, err: 'category_limit' });
+    expect(D.rewardAd(s, 'fitness', p.id).ok).toBe(true); expect(p.fitness).toBe(60); expect(D.rewardAd(s, 'fitness', p.id)).toMatchObject({ ok: false, err: 'player_once' }); expect(D.rewardAd(s, 'morale', p.id).ok).toBe(true); expect(p.morale).toBe(55);
+    expect(D.rewardAd(s, 'fitness', s.players[5].id, Date.now(), true)).toMatchObject({ ok: false, err: 'in_match' });
+    for (const x of s.players.slice(5, 12)) { x.fitness = 10; D.rewardAd(s, 'fitness', x.id); } expect(D.catUse(s, 'fitness')).toBe(3); expect(D.todayUse(s).total).toBeLessThanOrEqual(10);
   });
 });

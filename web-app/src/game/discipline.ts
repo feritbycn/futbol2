@@ -60,20 +60,21 @@ export function appealPenalty(s: Save, playerId: string, useDefense: boolean): R
   log(s, { ty: 'appeal', pid: playerId, name: p.name, msg: res, p: { before, after: p.suspension, defense: useDefense } }); return { ok: true, info: { result: res, before, after: p.suspension } };
 }
 
-// ---- Genel reklam ödülleri (sağlık / kondisyon / moral). Toplam günlük 10 reklam disiplinle ortaktır; her kategori günde en fazla 5.
+// ---- Genel reklam ödülleri (sağlık / kondisyon / moral). Kategori limitleri ve toplam 10 birlikte uygulanır; oyuncu başına günde 1 destek (kondisyon/moral).
 export type RewardCat = 'health' | 'fitness' | 'morale';
-export const REWARD_ADS: Record<RewardCat, number> = { health: 2, fitness: 1, morale: 1 };
 export const catUse = (s: Save, c: RewardCat, now = Date.now()) => ((todayUse(s, now) as any).cats?.[c] || 0) as number;
-export function rewardAd(s: Save, cat: RewardCat, playerId: string | null, now = Date.now()): R {
-  const cfg = cfgOf(s), u: any = rollDay(s, now); if (!cfg.adsEnabled) return { ok: false, err: 'ads_disabled' }; u.cats ||= {};
-  if (u.total >= cfg.totalAdsPerDay) return { ok: false, err: 'total_limit' }; if ((u.cats[cat] || 0) >= cfg.catAdsPerDay) return { ok: false, err: 'category_limit' };
+/** Sakatlıkta reklam başına ~%20 kalan süre azalır; en az 1 maç azalır, ancak 1 maçlık sakatlık dışında 0'a inmez (ağır sakatlık tek reklamla geçmez). */
+export const healAfter = (left: number, pct: number) => (left <= 1 ? 0 : Math.max(1, left - Math.max(1, Math.round((left * pct) / 100))));
+export function rewardAd(s: Save, cat: RewardCat, playerId: string | null, now = Date.now(), inMatch = false): R {
+  const cfg = cfgOf(s), u: any = rollDay(s, now); if (!cfg.adsEnabled) return { ok: false, err: 'ads_disabled' }; if (inMatch) return { ok: false, err: 'in_match' }; u.cats ||= {}; u.byPlayer ||= {};
+  if (u.total >= cfg.totalAdsPerDay) return { ok: false, err: 'total_limit' }; if ((u.cats[cat] || 0) >= cfg.limits[cat]) return { ok: false, err: 'category_limit' };
   const p = playerId ? s.players.find((x) => x.id === playerId) : undefined; const d = disc(s);
-  if (cat === 'health' && !p?.injury) return { ok: false, err: 'no_injury' }; if (cat === 'fitness' && (!p || p.fitness >= 100)) return { ok: false, err: 'already_full' }; if (cat === 'morale' && p && p.morale >= 100) return { ok: false, err: 'already_full' };
-  const key = `rw:${cat}:${playerId || 'team'}`; const w = (d.ads[key] || 0) + 1; u.total++; u.cats[cat] = (u.cats[cat] || 0) + 1; const need = REWARD_ADS[cat];
-  if (w < need) { d.ads[key] = w; return { ok: true, info: { done: false, watched: w, need } }; }
-  d.ads[key] = 0;
-  if (cat === 'health' && p?.injury) { p.injury.matchesLeft = Math.max(0, p.injury.matchesLeft - 1); if (p.injury.matchesLeft <= 0) p.injury = null; }
-  if (cat === 'fitness' && p) p.fitness = Math.min(100, p.fitness + 20);
-  if (cat === 'morale') { if (p) p.morale = Math.min(100, p.morale + 10); else s.morale = Math.min(100, s.morale + 5); }
-  log(s, { ty: 'ad', pid: p?.id, name: p?.name, msg: `reward:${cat}` }); return { ok: true, info: { done: true, watched: w, need } };
+  if (cat === 'health' && !p?.injury) return { ok: false, err: 'no_injury' }; if (!p) return { ok: false, err: 'no_player' };
+  if (cat === 'fitness' && p.fitness >= 100) return { ok: false, err: 'already_full' }; if (cat === 'morale' && p.morale >= 100) return { ok: false, err: 'already_full' };
+  if (cat !== 'health' && (u.byPlayer[`${cat}:${p.id}`] || 0) >= 1) return { ok: false, err: 'player_once' };
+  u.total++; u.cats[cat] = (u.cats[cat] || 0) + 1; u.byPlayer[`${cat}:${p.id}`] = 1; let before = 0, after = 0;
+  if (cat === 'health' && p.injury) { before = p.injury.matchesLeft; after = healAfter(before, cfg.reward.healthPct); p.injury.matchesLeft = after; if (after <= 0) p.injury = null; }
+  if (cat === 'fitness') { before = p.fitness; p.fitness = Math.min(100, p.fitness + cfg.reward.fitness); after = p.fitness; }
+  if (cat === 'morale') { before = p.morale; p.morale = Math.min(100, p.morale + cfg.reward.morale); after = p.morale; }
+  log(s, { ty: 'ad', pid: p.id, name: p.name, msg: `reward:${cat}`, p: { before, after } }); return { ok: true, info: { done: true, before, after } };
 }

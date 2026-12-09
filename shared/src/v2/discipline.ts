@@ -10,11 +10,13 @@ export interface Penalty {
 }
 export interface DiscCfg {
   adsEnabled: boolean; catAdsPerDay: number; totalAdsPerDay: number; playersPerDay: number; perPenaltyPerDay: number;
+  limits: Record<'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'clan', number>; reward: { healthPct: number; fitness: number; morale: number; speedTraining: number; speedStadium: number; speedScout: number };
   adsRequired: Record<PenaltyKind, number>; prices: Record<ProductId, number>; enabled: Record<ProductId, boolean>;
 }
 /** Reklam gereksinimi 0 = reklamla kaldırılamaz. Reklam sağlayıcı uygunluğu doğrulanana kadar adsEnabled KAPALI başlar. */
 export const DEFAULT_DISC_CFG: DiscCfg = {
   adsEnabled: false, catAdsPerDay: 5, totalAdsPerDay: 10, playersPerDay: 2, perPenaltyPerDay: 1,
+  limits: { health: 2, fitness: 3, morale: 2, training: 2, stadium: 2, scout: 2, clan: 1 }, reward: { healthPct: 20, fitness: 10, morale: 5, speedTraining: 25, speedStadium: 10, speedScout: 25 },
   adsRequired: { yellowAcc: 1, secondYellow: 2, redNormal: 3, redSevere: 0, board: 0 },
   prices: { yellowPardon: 10, redReduce: 20, defenseFile: 15, disciplinePack: 45 },
   enabled: { yellowPardon: true, redReduce: true, defenseFile: true, disciplinePack: true },
@@ -23,6 +25,7 @@ export function mergeDiscCfg(o: any): DiscCfg {
   const c: DiscCfg = JSON.parse(JSON.stringify(DEFAULT_DISC_CFG)); if (!o || typeof o !== 'object') return c;
   const n = (v: any, d: number) => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.floor(v) : d);
   c.adsEnabled = typeof o.adsEnabled === 'boolean' ? o.adsEnabled : c.adsEnabled; for (const k of ['catAdsPerDay', 'totalAdsPerDay', 'playersPerDay', 'perPenaltyPerDay'] as const) c[k] = n(o[k], c[k]);
+  for (const k of Object.keys(c.limits) as (keyof DiscCfg['limits'])[]) c.limits[k] = n(o.limits?.[k], c.limits[k]); for (const k of Object.keys(c.reward) as (keyof DiscCfg['reward'])[]) c.reward[k] = n(o.reward?.[k], c.reward[k]);
   for (const k of Object.keys(c.adsRequired) as PenaltyKind[]) c.adsRequired[k] = n(o.adsRequired?.[k], c.adsRequired[k]);
   for (const k of Object.keys(c.prices) as ProductId[]) { c.prices[k] = n(o.prices?.[k], c.prices[k]); if (typeof o.enabled?.[k] === 'boolean') c.enabled[k] = o.enabled[k]; }
   return c;
