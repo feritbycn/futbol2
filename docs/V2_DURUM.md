@@ -117,3 +117,9 @@ AdMob uygulama/reklam birimi ve SSV; Firebase/FCM; Google Play Billing; imza ana
 **Harici yapılandırma gerekir:** gerçek AdMob ödüllü reklam birimi ve SSV bağlantısı (disc akışına henüz bağlanmadı), Google Play Billing, reklam sağlayıcısı politika onayı (`adsEnabled` varsayılan kapalı).
 
 **Yapılmadı:** Gözlemci Paketi ürünü, sunucuda ürün/elmas transaction'ı, cihaz değişince envanterin korunması (yerel kayıt), admin panelinde ürün bazlı görsel arayüz (ham JSON düzenleme), kupa/turnuva içi resmi ayrım denetimi (yalnız klan savaşı kadrosu doğrulanır).
+
+## Disiplin — ek aşamalar 5–6 (son durum)
+- **Resmi klan cezaları (sunucu):** klan savaşı ve turnuvasında kırmızı/ikinci sarı `clanban:{uid}:{savaş|turnuva}` ve geçmişe yazılır; cezalı temsilci sonraki resmi maçta kadrodan çıkar, yerine cezasız yedek girer ve ceza çekilmiş sayılır. Savaş ve turnuva cezaları ayrıdır. İtiraz ücretsiz, tek hak, sunucuda deterministik değerlendirilir. Reklam/elmas/ürünle azaltılamaz. İstemcide Disiplin Merkezi'nde "Resmi klan cezaları" bölümü. (tests/war.test.ts)
+- **Ek testler (tests/disc-extra.test.ts):** cezalı oyuncu otomatik kadroya girmez; maç/takvim ilerlemesi reklam hakkını yenilemez, yalnız İstanbul günü değişince yenilenir; başarısız işlemde elmas/envanter/sayaç değişmez; cihaz değişiminde sunucu yedeği geri yüklenir, eski yedek yereli ezmez.
+- **Test durumu:** tam paket 18 dosya / 221 test geçti.
+- **Hâlâ dış yapılandırma/eksik:** gerçek AdMob SSV bu akışa bağlı değil (reklam 5 sn TEST sayacı, `adsEnabled` varsayılan kapalı); Google Play Billing yok; elmas/envanter yerel, sunucu yedeği istemci beyanlı; yalnız TR/EN; cihaz/tarayıcıda görsel kontrol ve APK cihaz testi yapılmadı; ürün görselleri referanslarla karşılaştırılmadı.
