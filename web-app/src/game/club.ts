@@ -38,7 +38,7 @@ function seedSponsors(s: Save, e: Eco) {
 }
 export function refreshOffers(s: Save, extra: boolean) {
   const e = s.eco as Eco, lg = S.leagueOf(s.leagueId); e.sponsors.seed++;
-  e.sponsors.offers = genSponsorOffers(e, { sponsorPot: lg.sponsorPotential, stage: s.stadiumStage, teams: lg.teams, season: s.season, extra });
+  e.sponsors.offers = genSponsorOffers(e, { sponsorPot: lg.sponsorPotential, stage: s.stadiumStage, teams: lg.teams, season: s.season, extra, ...sponsorExtra(s) });
 }
 function openCombine(s: Save, e: Eco) {
   const lg = S.leagueOf(s.leagueId);
@@ -77,6 +77,8 @@ export function fanSeason(s: Save, ev: SH.FanEvent, key: string) {
   const e = ensureEco(s); e.fanSeen ||= []; if (e.fanSeen.includes(key)) return 0; const loyal = Math.round((SH.loyalFans(e) / Math.max(1, e.fans)) * 100); const d = SH.fanDelta(ev, { fans: e.fans, prestige: e.rep, satisfaction: e.sat, loyalty: loyal });
   e.fans = Math.max(100, SH.applyFans(e.fans, d)); e.hist.push(e.fans); if (e.hist.length > 40) e.hist.shift(); e.fanSeen.push(key); (e.fanLog ||= []).push({ season: s.season, round: s.round, d, fans: e.fans, ev: [ev] }); if (e.fanLog.length > 120) e.fanLog.shift(); return d;
 }
+/** Sponsor teklifleri için stadyum kalitesi/kapasitesi/yayın sistemi. */
+export const sponsorExtra = (s: Save) => { const st: any = (s as any).stad; const sys = st?.sys || {}; const m = SH.modelById(st?.model || 'neighborhood') || SH.STADIUM_MODELS[0]; const cap = Math.min(SH.physicalCap(m), Math.round(SH.capacityOfModel(m.id, s.stadiumStage) * SH.stadFx(sys).capacityMul)); return { quality: SH.stadiumQuality(SH.qualityParts(m.id, sys, ((s as any).eco?.maint ?? 80), cap)), capacity: cap, broadcast: SH.stadFx(sys).broadcastMul }; };
 export function saleCtx(s: Save, f: { home: string; away: string; id: string }): SaleCtx {
   const e = ensureEco(s), lg = S.leagueOf(s.leagueId), oppId = f.home === S.MY_ID ? f.away : f.home, my = S.setupPower(S.mySetup(s)).effective;
   const demand: DemandIn = {

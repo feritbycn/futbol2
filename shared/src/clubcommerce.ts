@@ -189,19 +189,24 @@ export const BRANDS = ['Aksu Enerji', 'Mavi Kıyı Bank', 'Demirpars Çelik', 'Y
 export const SLOTS: { id: SlotId; w: number; stage: number }[] = [
   { id: 'main', w: 0.35, stage: 0 }, { id: 'sleeve', w: 0.08, stage: 0 }, { id: 'back', w: 0.06, stage: 1 }, { id: 'stadium', w: 0.2, stage: 3 }, { id: 'training', w: 0.06, stage: 1 },
   { id: 'digital', w: 0.08, stage: 2 }, { id: 'transport', w: 0.05, stage: 1 }, { id: 'equipment', w: 0.06, stage: 0 }, { id: 'store', w: 0.06, stage: 1 },
+  { id: 'tribune', w: 0.07, stage: 2 }, { id: 'broadcast', w: 0.1, stage: 3 }, { id: 'champion', w: 0.05, stage: 2 },
 ];
 export const seasonRounds = (teams: number) => (teams - 1) * 2;
 export function sponsorBase(sponsorPot: number, slot: SlotId) { return sponsorPot * 18 * (SLOTS.find((s) => s.id === slot)?.w || 0.05) * clubCfg().sponsorMult; }
-export function genSponsorOffers(e: Eco, o: { sponsorPot: number; stage: number; teams: number; season: number; extra: boolean }): Record<string, Sponsor[]> {
+/** 27/64: teklif değeri taraftar/prestij (repMult), stadyum kalitesi, kapasite (isim hakkı) ve yayın sistemi (yayın sponsoru) ile ölçeklenir. Sponsorlar spor gücü SATIN ALMAZ. */
+export interface OfferExtra { quality?: number; capacity?: number; broadcast?: number }
+export function slotFactor(slot: SlotId, x: OfferExtra = {}) { const q = 0.85 + Math.min(100, Math.max(0, x.quality ?? 50)) / 100 * 0.3; if (slot === 'stadium') return q * Math.min(1.8, Math.max(0.6, Math.sqrt((x.capacity ?? 10000) / 10000))); if (slot === 'broadcast') return q * Math.min(2, Math.max(0.5, x.broadcast ?? 1)); if (slot === 'tribune' || slot === 'digital') return q; return 1; }
+export function genSponsorOffers(e: Eco, o: { sponsorPot: number; stage: number; teams: number; season: number; extra: boolean } & OfferExtra): Record<string, Sponsor[]> {
   const rng = createRng(`spo:${e.sponsors.seed}:${o.season}`), out: Record<string, Sponsor[]> = {}, taken = new Set(e.sponsors.active.map((s) => s.brand));
   for (const sl of SLOTS) {
     if (o.stage < sl.stage) continue; const n = 2 + (o.extra ? 1 : 0), list: Sponsor[] = [];
     for (let i = 0; i < n; i++) {
       const brand = BRANDS.filter((b) => !taken.has(b) && !list.some((x) => x.brand === b))[rng.int(0, 100) % Math.max(1, BRANDS.length - taken.size - list.length)];
       if (!brand) continue;
-      const rm = repMult(e.rep), pay = Math.max(8, Math.round(sponsorBase(o.sponsorPot, sl.id) * rm * (0.85 + rng.next() * 0.3))), seasons = rng.int(1, 3), conds: SponsorCond[] = [];
+      const rm = repMult(e.rep), pay = Math.max(8, Math.round(sponsorBase(o.sponsorPot, sl.id) * rm * slotFactor(sl.id, o) * (sl.id === 'champion' ? 0.4 : 1) * (0.85 + rng.next() * 0.3))), seasons = rng.int(1, 3), conds: SponsorCond[] = [];
       const pool: SponsorCond['kind'][] = ['top', 'wins', 'occupancy', 'promote', 'fans', 'rep', 'goals'];
-      const nc = rng.int(0, 2); for (let c = 0; c < nc; c++) { const k = pool.splice(rng.int(0, pool.length - 1), 1)[0]; conds.push(condFor(k, o.teams, e, pay, o.season)); }
+      if (sl.id === 'champion') conds.push({ kind: 'top', target: 1, bonus: Math.round(pay * 40) }); // şampiyonluk sponsoru: yalnız lig 1.liğinde büyük prim
+      const nc = sl.id === 'champion' ? 0 : rng.int(0, 2); for (let c = 0; c < nc; c++) { const k = pool.splice(rng.int(0, pool.length - 1), 1)[0]; conds.push(condFor(k, o.teams, e, pay, o.season)); }
       list.push({ id: `${o.season}-${sl.id}-${i}-${hashString(brand) % 999}`, slot: sl.id, brand, pay, seasons, seasonsLeft: seasons, signBonus: pay * 3, conds, penalty: 0.15, minRep: Math.round(Math.max(0, e.rep - 12)), minFans: Math.round(e.fans * 0.5), penaltyMult: 1, since: o.season });
     }
     out[sl.id] = list;
