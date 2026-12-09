@@ -2010,5 +2010,9 @@
   "news.disc.rejected": "Disiplin Kurulu, {name} adlı futbolcunun itirazını reddetti. Ceza devam ediyor.",
   "news.disc.healed": "Sağlık ekibinin çalışmaları sonucunda {name} sakatlıktan döndü.",
   "notif.discReturn": "{n} futbolcunun cezası gelecek maçta bitiyor.",
-  "menu.health": "Sağlık Merkezi"
+  "menu.health": "Sağlık Merkezi",
+  "menu.jobs": "Süreçler ve Hızlandırma",
+  "news.job.stadium": "Stadyum geliştirme çalışmaları tamamlandı.",
+  "news.job.stadiumEarly": "Stadyum geliştirme çalışmaları planlanandan önce tamamlandı!",
+  "news.job.scout": "Gözlemci araştırması tamamlandı: {n} aday raporu hazır."
 }

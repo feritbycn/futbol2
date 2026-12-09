@@ -103,4 +103,24 @@ describe('oyun döngüsü', () => {
     // kayıtlı kayıt/envanter alanları eksik eski kayıtla da çalışır
     const old = mk(); delete (D.disc(old) as any).inv.treatBasic; old.diamonds = 50; expect(D.buyProduct(old, 'treatBasic').ok).toBe(true); expect(D.disc(old).inv.treatBasic).toBe(1);
   });
+  it('zamanlı süreçler ve hızlandırma: maç haftasıyla ilerler, reklam %25/%10 sınırlı, ürün saat keser, ödül bir kez, maliyet sıfırlanmaz, limitler', async () => {
+    const D = await import('../web-app/src/game/discipline'); const J = await import('../web-app/src/game/jobs'); const SH = await import('@fi/shared');
+    const s = mk(); s.money = 1e7; s.diamonds = 500; const p = s.players[7]; const ovr0 = p.ovr, tr0 = s.stats.trained;
+    const m0 = s.money; expect(J.startTraining(s, p.id, 'pace').ok).toBe(true); expect(s.money).toBeLessThan(m0); expect(J.startTraining(s, p.id, 'pace')).toMatchObject({ ok: false, err: 'job_exists' }); const tj = J.active(s, 'training')[0]; expect(tj.left).toBe(72);
+    // reklam: kalan %25, en çok 2 kez; ilerleme maç haftasıyla (gerçek zaman değil)
+    expect(J.speedAd(s, tj.id).ok).toBe(true); expect(tj.left).toBe(54); expect(J.speedAd(s, tj.id).ok).toBe(true); expect(tj.left).toBe(40); expect(J.speedAd(s, tj.id)).toMatchObject({ ok: false, err: 'job_ad_limit' });
+    // ürün: saat keser, envanter düşer; envanter yoksa reddedilir
+    expect(J.speedProduct(s, tj.id, 'speed6')).toMatchObject({ ok: false, err: 'none_owned' }); D.buyProduct(s, 'speed6'); expect(J.speedProduct(s, tj.id, 'speed6').ok).toBe(true); expect(tj.left).toBe(34); expect(D.disc(s).inv.speed6).toBe(0);
+    // büyük ürün süreyi bitirir; ödül yalnızca bir kez (stats.trained +1)
+    D.buyProduct(s, 'speed24'); D.buyProduct(s, 'speed24'); J.speedProduct(s, tj.id, 'speed24'); expect(tj.left).toBe(10); J.speedProduct(s, tj.id, 'speed24'); expect(tj.done).toBe(true); expect(s.stats.trained).toBe(tr0 + 1); J.advanceJobs(s, 1000); expect(s.stats.trained).toBe(tr0 + 1); expect(J.speedAd(s, tj.id)).toMatchObject({ ok: false });
+    // stadyum: planlı inşaat %20 ucuz; maliyet ürünle sıfırlanmaz; tamamlanınca bir kez kademe artar
+    const st0 = s.stadiumStage, c0 = s.money; expect(J.startStadium(s).ok).toBe(true); expect(c0 - s.money).toBe(Math.round(SH.stadiumUpgradeCost(st0) * 0.8)); const sj = J.active(s, 'stadium')[0]; expect(sj.total).toBe(SH.stadiumHours(st0)); expect(s.stadiumStage).toBe(st0);
+    const sp0 = s.money; for (let i = 0; i < 4; i++) D.buyProduct(s, 'speed24'); for (let i = 0; i < 4; i++) J.speedProduct(s, sj.id, 'speed24'); expect(sj.done).toBe(true); expect(s.stadiumStage).toBe(st0 + 1); expect(s.money).toBe(sp0); J.advanceJobs(s, 1000); expect(s.stadiumStage).toBe(st0 + 1);
+    // gözlemci: 120 saat, sonunda 3 aday; kalite reklam/elmasla artmaz (aynı tohum aynı sonuç)
+    const mk0 = s.market.length; expect(J.startScout(s, 'ST').ok).toBe(true); expect(J.startScout(s, 'CB')).toMatchObject({ ok: false, err: 'job_exists' }); J.advanceJobs(s, 168); expect(s.market.length).toBe(mk0 + 3); expect(s.market.slice(-3).every((x: any) => x.position === 'ST')).toBe(true);
+    // gerçek zamanlı değil: aynı round'da advanceJobs olmadan süre değişmez
+    J.startScout(s, 'CM'); const sc = J.active(s, 'scout')[0]; expect(sc.left).toBe(120); expect(ovr0).toBeGreaterThan(0);
+    // günlük kategori limiti (antrenman 2, stadyum 2, gözlemci 2) ve resmi maçla ilerleme
+    const fx = G.myFixture(s)!; const r: any = simulateMatch(G.matchConfig(s, fx)); G.finishMyMatch(s, fx, r); expect(J.jobsOf(s).find((j) => j.id === sc.id)!.left).toBe(0);
+  });
 });

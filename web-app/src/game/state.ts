@@ -9,6 +9,7 @@ import type { Eco } from '@fi/shared';
 import { classify } from '@fi/shared';
 import * as C from './club';
 import { recordPenalty, onSuspensionsTick } from './discipline';
+import { advanceJobs } from './jobs';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
@@ -219,7 +220,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     if (p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id) && !played.has(p.id)) p.suspension--;
     else if (p.suspension > 0 && played.has(p.id) === false) p.suspension--;
   }
-  onSuspensionsTick(s, susBefore);
+  onSuspensionsTick(s, susBefore); advanceJobs(s);
   // temporary boosts decay
   for (const k of Object.keys(s.boosts) as (keyof Save['boosts'])[]) if (s.boosts[k] > 0) s.boosts[k]--;
   // Ekonomi (taraftar, bilet, işletme, mağaza, sponsor, giderler: club.ts)
@@ -297,13 +298,13 @@ export function autoPick(s: Save) {
 export const unlockedFormations = (s: Save) => FORMATIONS.filter((f) => f.unlockLevel <= s.managerLevel);
 
 // ---- Antrenman ----
-export function trainPlayer(s: Save, playerId: string, tid: TrainingId): { ok: boolean; err?: string; gained?: string[]; injured?: boolean } {
+export function trainPlayer(s: Save, playerId: string, tid: TrainingId, opt: { free?: boolean; qMul?: number } = {}): { ok: boolean; err?: string; gained?: string[]; injured?: boolean } {
   const t = getTraining(tid); const p = s.players.find((x) => x.id === playerId);
   if (!p) return { ok: false, err: 'none' };
-  if (s.money < t.cost) return { ok: false, err: 'common.insufficient' };
-  const q = 2 + (s.staff.fitness || 0) * 0.08 + (s.facilities.training || 0) * 0.1;
+  if (!opt.free && s.money < t.cost) return { ok: false, err: 'common.insufficient' };
+  const q = (2 + (s.staff.fitness || 0) * 0.08 + (s.facilities.training || 0) * 0.1) * (opt.qMul || 1);
   const rng = createRng(`tr:${s.stats.trained}:${p.id}:${s.round}`);
-  C.book(s, { cat: 'training', amt: -t.cost }); s.stats.trained++;
+  if (!opt.free) C.book(s, { cat: 'training', amt: -t.cost }); s.stats.trained++;
   if (t.team) { s.chemistry = clamp(s.chemistry + (t.chemistry || 0), 0, 100); s.tactical = clamp(s.tactical + (t.tactical || 0), 0, 100); for (const x of s.players) x.fitness = clamp(x.fitness - t.fitnessCost / 2, 0, 100); addXp(s, 6); return { ok: true, gained: [] }; }
   const r = applyTraining(p, t, q, () => rng.next());
   if (r.injured) p.injury = { type: 'muscle', matchesLeft: 2 };

@@ -1,0 +1,55 @@
+// Zamanlı süreçler ve hızlandırma (kişisel kariyer). Klanın resmi stadyum/tesis geliştirmeleri bu sisteme DOKUNMAZ.
+import * as S from '@fi/shared';
+import type { Save } from './state';
+import * as G from './state';
+import * as C from './club';
+import { createRng, generatePlayer } from '@fi/shared';
+import { liveMatchId } from './live';
+import { disc, cfgOf, todayUse, discNews, type R } from './discipline';
+
+export const jobsOf = (s: Save): S.TimedJob[] => ((s as any).jobs ||= []);
+const uid = (s: Save, k: string) => `${k}${s.season}-${s.round}-${(jobsOf(s).length + Date.now() % 1000)}`;
+export const active = (s: Save, kind?: S.TimedJobKind) => jobsOf(s).filter((j) => !j.done && (!kind || j.kind === kind));
+type JCat = 'training' | 'stadium' | 'scout';
+
+export function startTraining(s: Save, playerId: string, tid: S.TrainingId): R {
+  const p = s.players.find((x) => x.id === playerId); if (!p) return { ok: false, err: 'none' }; if (active(s, 'training').some((j) => j.meta.playerId === playerId)) return { ok: false, err: 'job_exists' };
+  const t = S.getTraining(tid); if (s.money < t.cost) return { ok: false, err: 'common.insufficient' }; C.book(s, { cat: 'training', amt: -t.cost, note: 'program' });
+  jobsOf(s).push({ id: uid(s, 'tr'), kind: 'training', label: `${p.name} · ${tid}`, total: S.JOB_HOURS.training, left: S.JOB_HOURS.training, ads: 0, prods: 0, done: false, round: s.round, meta: { playerId, tid } }); return { ok: true };
+}
+export function startStadium(s: Save): R {
+  if (active(s, 'stadium').length) return { ok: false, err: 'job_exists' }; if (s.stadiumStage >= S.STAGE_MAX) return { ok: false, err: 'max' };
+  const c = Math.round(S.stadiumUpgradeCost(s.stadiumStage) * S.PLANNED_DISCOUNT); if (s.money < c) return { ok: false, err: 'common.insufficient' }; C.book(s, { cat: 'upgrades', amt: -c, note: 'stadium-planned' });
+  const h = S.stadiumHours(s.stadiumStage); jobsOf(s).push({ id: uid(s, 'st'), kind: 'stadium', label: `stadium ${s.stadiumStage + 1}`, total: h, left: h, ads: 0, prods: 0, done: false, round: s.round, meta: { stage: s.stadiumStage + 1 } }); return { ok: true };
+}
+export const SCOUT_COST = 3000;
+export function startScout(s: Save, pos: string): R {
+  if (active(s, 'scout').length) return { ok: false, err: 'job_exists' }; if (s.money < SCOUT_COST) return { ok: false, err: 'common.insufficient' }; C.book(s, { cat: 'other', amt: -SCOUT_COST, note: 'scout' });
+  jobsOf(s).push({ id: uid(s, 'sc'), kind: 'scout', label: `scout ${pos}`, total: S.JOB_HOURS.scout, left: S.JOB_HOURS.scout, ads: 0, prods: 0, done: false, round: s.round, meta: { pos, scoutLvl: s.staff.scout || 0, fac: s.facilities.scout || 0 } }); return { ok: true };
+}
+/** Tamamlanma: ödül/fayda YALNIZCA bir kez (done bayrağı + completeJob içinde tekrar uygulanmaz). */
+function complete(s: Save, j: S.TimedJob) {
+  if (j.kind === 'training') { G.trainPlayer(s, j.meta.playerId, j.meta.tid, { free: true, qMul: 1.5 }); }
+  else if (j.kind === 'stadium') { s.stadiumStage = Math.max(s.stadiumStage, j.meta.stage); C.onStadiumUp(s); if (j.early) discNews(s, 'news.job.stadiumEarly', {}, 'pos'); else discNews(s, 'news.job.stadium', {}, 'pos'); }
+  else { // gözlemci: kalite gözlemcinin seviyesine ve tesise bağlı; reklam/elmas kaliteyi artırmaz
+    const rng = createRng(`scout:${j.id}`); const base = 52 + j.meta.scoutLvl * 3 + j.meta.fac * 1.5; for (let i = 0; i < 3; i++) { const pl: any = generatePlayer(rng.fork(`p${i}`), { gender: s.club.gender, ovr: Math.min(88, Math.round(base + rng.next() * 8)), index: 300 + i }); pl.id = `SC${j.id}-${i}`; pl.position = j.meta.pos; s.market.push(pl); }
+    discNews(s, 'news.job.scout', { n: 3 }, 'pos'); }
+}
+/** Resmi maç haftası tamamlanınca çağrılır. */
+export function advanceJobs(s: Save, hours = S.HOURS_PER_ROUND) { const fin = S.tickJobs(jobsOf(s), hours); for (const j of fin) { j.early = j.ads + j.prods > 0; complete(s, j); } const all = jobsOf(s); if (all.length > 30) all.splice(0, all.length - 30); }
+
+const catOf = (k: S.TimedJobKind): JCat => k;
+export function speedAd(s: Save, jobId: string, now = Date.now()): R {
+  if (liveMatchId()) return { ok: false, err: 'in_match' }; const j = jobsOf(s).find((x) => x.id === jobId); if (!j) return { ok: false, err: 'none' }; const ck = S.canSpeedAd(j); if (!ck.ok) return { ok: false, err: ck.reason };
+  const cfg = cfgOf(s); const u: any = todayUse(s, now); const d = disc(s); if (!cfg.adsEnabled) return { ok: false, err: 'ads_disabled' };
+  const cat = catOf(j.kind); let day = d.use; if (day.day !== u.day) { d.use = { day: u.day, total: 0, cat: 0, players: [] }; day = d.use; } const dd: any = day; dd.cats ||= {};
+  if (day.total >= cfg.totalAdsPerDay) return { ok: false, err: 'total_limit' }; if ((dd.cats[cat] || 0) >= cfg.limits[cat]) return { ok: false, err: 'category_limit' };
+  const pct = j.kind === 'training' ? cfg.reward.speedTraining : j.kind === 'stadium' ? cfg.reward.speedStadium : cfg.reward.speedScout; const before = j.left; const cut = S.applySpeed(j, S.adSpeed(j.left, pct)); j.ads++; day.total++; dd.cats[cat] = (dd.cats[cat] || 0) + 1;
+  d.hist.unshift({ id: `T${String((d.seq = (d.seq || 0) + 1)).padStart(5, '0')}`, ver: 'local', t: Date.now(), ty: 'ad', msg: `speed:${j.kind}`, p: { before, after: j.left } } as any); if (j.left <= 0) completeNow(s, j); return { ok: true, info: { before, after: j.left, cut } };
+}
+export function speedProduct(s: Save, jobId: string, product: S.ProductId): R {
+  if (liveMatchId()) return { ok: false, err: 'in_match' }; const j = jobsOf(s).find((x) => x.id === jobId); if (!j || j.done) return { ok: false, err: 'none' }; const def = S.DISC_PRODUCTS[product]; if (!def || def.cat !== 'speed') return { ok: false, err: 'wrong_kind' };
+  const d = disc(s); if ((d.inv[product] || 0) <= 0) return { ok: false, err: 'none_owned' }; const before = j.left; const cut = S.applySpeed(j, cfgOf(s).effects[product]); if (cut <= 0) return { ok: false, err: 'nothing' }; d.inv[product]--; j.prods++;
+  d.hist.unshift({ id: `T${String((d.seq = (d.seq || 0) + 1)).padStart(5, '0')}`, ver: 'local', t: Date.now(), ty: 'product', msg: product, p: { before, after: j.left } } as any); if (j.left <= 0) completeNow(s, j); return { ok: true, info: { before, after: j.left, cut } };
+}
+function completeNow(s: Save, j: S.TimedJob) { if (j.done) return; j.done = true; j.early = true; complete(s, j); }

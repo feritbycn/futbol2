@@ -1,0 +1,42 @@
+import React, { useState } from 'react';
+import * as S from '@fi/shared';
+import { getLang } from '../i18n';
+import { useStore } from '../game/store';
+import * as G from '../game/state';
+import * as D from '../game/discipline';
+import * as J from '../game/jobs';
+import { Icon, Modal } from '../ui/common';
+import { Page } from './main';
+import { ProdIcon } from './discipline';
+
+const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
+const KIND: Record<string, [string, string]> = { training: ['Antrenman programı', 'Training program'], stadium: ['Stadyum inşaatı', 'Stadium construction'], scout: ['Gözlemci araştırması', 'Scout research'] };
+const SPEED: S.ProductId[] = ['speed1', 'speed3', 'speed6', 'speed12', 'speed24'];
+const POS = ['GK', 'CB', 'LB', 'RB', 'CM', 'CAM', 'LW', 'RW', 'ST'];
+
+export function Jobs() {
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [ad, setAd] = useState<number | null>(null); const [start, setStart] = useState<'training' | 'scout' | null>(null); const [pl, setPl] = useState<string | null>(null);
+  const cfg = D.cfgOf(s), d = D.disc(s); const jobs = J.jobsOf(s).filter((j) => !j.done); const done = J.jobsOf(s).filter((j) => j.done).slice(-5).reverse();
+  const run = (f: (x: G.Save) => D.R, ok?: (r: D.R) => string) => { const r = mut((x: G.Save) => f(x)) as D.R; notify(r.ok ? (ok ? ok(r) : 'OK') : String(r.err)); };
+  const watch = async (j: S.TimedJob) => { const sv = await D.serverAdStart({ cat: j.kind, pid: j.id }); if (!sv.ok) return notify(String(sv.err)); let n = 5; setAd(n); const iv = setInterval(() => { n--; setAd(n); if (n <= 0) { clearInterval(iv); setAd(null); D.serverAdCommit(sv.nonce).then((cm) => { if (!cm.ok) return notify(String(cm.err)); run((x) => J.speedAd(x, j.id), (r) => `-${r.info.cut} ${L('saat', 'h')}`); }); } }, 1000); };
+  const trainings = S.TRAININGS.filter((t: any) => !t.team);
+  const used = (k: string) => ((D.todayUse(s) as any).cats?.[k] || 0) as number; const pct = (k: S.TimedJobKind) => (k === 'training' ? cfg.reward.speedTraining : k === 'stadium' ? cfg.reward.speedStadium : cfg.reward.speedScout);
+  return (
+    <Page title={L('Süreçler ve Hızlandırma', 'Processes & Speed-ups')} back>
+      <div className="card"><p className="sm mut">{L('Süreler oyun saatidir (1 maç haftası = 168 saat) ve yalnızca oynadığın resmi maçlarla ilerler; gerçek zamanla karışmaz. Hızlandırma süreyi kısaltır, maliyeti sıfırlamaz, ödül yalnızca bir kez verilir. Klanın resmi tesisleri etkilenmez.', 'Durations are game hours (1 match week = 168h) and advance only with official matches. Speed-ups cut time, never the cost; the reward is granted once. Official clan facilities are unaffected.')}</p>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><button className="btn sm" onClick={() => setStart('training')}>{L('Antrenman başlat', 'Start training')}</button><button className="btn sm" onClick={() => run((x) => J.startStadium(x), () => L('İnşaat başladı (%20 ucuz)', 'Construction started (20% cheaper)'))}>{L('Stadyum inşaatı başlat', 'Start stadium build')}</button><button className="btn sm" onClick={() => setStart('scout')}>{L('Gözlemci araştırması', 'Scout research')} ({J.SCOUT_COST})</button></div></div>
+      {jobs.length === 0 && <div className="card center"><p>{L('Devam eden süreç yok.', 'No active processes.')}</p></div>}
+      {jobs.map((j) => <div key={j.id} className="card"><div className="row" style={{ justifyContent: 'space-between' }}><b>{L(...KIND[j.kind])}</b><span className="sm mut">{j.label}</span></div>
+        <div className="sm">{L('Kalan', 'Left')}: {j.left} {L('saat', 'h')} ({Math.ceil(j.left / S.HOURS_PER_ROUND)} {L('maç haftası', 'match weeks')}) · %{S.jobProgress(j)}</div>
+        <div style={{ height: 6, background: '#ffffff1f', borderRadius: 3 }}><div style={{ width: `${S.jobProgress(j)}%`, height: 6, background: 'var(--gold)', borderRadius: 3 }} /></div>
+        <div className="sm mut">{L('Reklam hızlandırma', 'Ad speed-ups')}: {j.ads}/{S.JOB_ADS_MAX[j.kind]} · {L('günlük', 'daily')} {used(j.kind)}/{cfg.limits[j.kind]}</div>
+        <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}><button className="btn sm" disabled={!S.canSpeedAd(j).ok || used(j.kind) >= cfg.limits[j.kind]} onClick={() => watch(j)}><Icon name="ads" size={14} /> {L(`Reklam: -%${pct(j.kind)}`, `Ad: -${pct(j.kind)}%`)}</button>
+          {SPEED.filter((k) => (d.inv[k] || 0) > 0).map((k) => <button key={k} className="btn sm sec" onClick={() => run((x) => J.speedProduct(x, j.id, k), (r) => `-${r.info.cut} ${L('saat', 'h')}`)}><ProdIcon id={k} size={18} /> {cfg.effects[k]}{L('s', 'h')} ×{d.inv[k]}</button>)}</div></div>)}
+      {done.length > 0 && <div className="card"><b>{L('Tamamlananlar', 'Completed')}</b>{done.map((j) => <div key={j.id} className="sm mut">{L(...KIND[j.kind])} · {j.label}{j.early ? ` · ${L('erken', 'early')}` : ''}</div>)}</div>}
+      {ad !== null && <Modal onClose={() => undefined}><h3 style={{ marginTop: 0 }}>{L('TEST reklamı', 'TEST ad')}</h3><div className="big center">{ad}</div></Modal>}
+      {start === 'training' && <Modal onClose={() => { setStart(null); setPl(null); }}><h3 style={{ marginTop: 0 }}>{L('Antrenman programı (72 saat, etki ×1.5)', 'Training program (72h, effect ×1.5)')}</h3>
+        {!pl ? s.players.slice().sort((a, b) => b.ovr - a.ovr).slice(0, 14).map((p) => <button key={p.id} className="trow2" onClick={() => setPl(p.id)}><div className="sp"><b>{p.name}</b><div className="sm mut">{p.position} · OVR {p.ovr}</div></div><i>›</i></button>) : trainings.map((t: any) => <button key={t.id} className="trow2" onClick={() => { const id = pl; setPl(null); setStart(null); run((x) => J.startTraining(x, id, t.id), () => L('Program başladı', 'Program started')); }}><div className="sp"><b>{t.id}</b></div><span className="sm">{t.cost}</span></button>)}</Modal>}
+      {start === 'scout' && <Modal onClose={() => setStart(null)}><h3 style={{ marginTop: 0 }}>{L('Araştırılacak mevki', 'Position to scout')}</h3><p className="sm mut">{L('Rapor kalitesi gözlemcinin seviyesine ve tesise bağlıdır; reklam veya elmas daha iyi oyuncu garanti etmez.', 'Report quality depends on scout level and facility; ads/gems never guarantee better players.')}</p>{POS.map((p) => <button key={p} className="trow2" onClick={() => { setStart(null); run((x) => J.startScout(x, p), () => L('Araştırma başladı', 'Research started')); }}><div className="sp"><b>{p}</b></div><i>›</i></button>)}</Modal>}
+    </Page>
+  );
+}
