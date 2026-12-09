@@ -6,7 +6,7 @@ import { ClanService } from './clan';
 import { KeyProvider, verifySsv } from './ssv';
 
 export const CLAN_MIN_LEVEL = 5;
-const code = (e: string) => (e === 'forbidden' || e === 'level_too_low' || e === 'not_qualified' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'duplicate' || e === 'insufficient_funds' || e === 'max_level' || e === 'already_upgraded' || e === 'already_in_clan' || e === 'name_taken' ? 409 : 400);
+const code = (e: string) => (e === 'forbidden' || e === 'level_too_low' || e === 'not_qualified' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'duplicate' || e === 'not_started' || e === 'already_done' || e === 'not_eligible' || e === 'insufficient_funds' || e === 'max_level' || e === 'already_upgraded' || e === 'already_in_clan' || e === 'name_taken' ? 409 : 400);
 export function registerClan(app: express.Express, svc: ClanService, auth: express.RequestHandler, admin: express.RequestHandler, opts: { keys: KeyProvider; adUnit: string }) {
   const limiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
   const R = express.Router(); R.use(auth, limiter);
@@ -38,7 +38,9 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   R.post('/clan/settings', async (req, res) => { const b = S1(z.object({ desc: z.string().max(200).optional(), joinMode: z.enum(['open', 'approval', 'invite']).optional(), crest: z.string().max(12).optional(), minLevel: z.number().int().min(0).max(100).optional() }), req, res); if (!b) return; send(res, await svc.setSettings(uid(req), b)); });
   // görevler / defter
   R.post('/clan/checkin', async (req, res) => send(res, await svc.checkin(uid(req))));
-  R.post('/clan/practice', async (req, res) => send(res, await svc.practice(uid(req))));
+  R.post('/clan/practice/start', async (req, res) => send(res, await svc.practiceStart(uid(req))));
+  R.post('/clan/practice/finish', async (req, res) => { const r: any = await svc.practiceFinish(uid(req)); r.error === 'not_finished' ? res.status(409).json(r) : send(res, r); });
+  R.get('/clan/tasks/history', async (req, res) => send(res, await svc.taskHistory(uid(req))));
   R.post('/clan/donate', async (req, res) => { const b = S1(z.object({ amount: z.number().int() }), req, res); if (!b) return; send(res, await svc.donate(uid(req), b.amount)); });
   R.get('/clan/tasks', async (req, res) => send(res, await svc.tasksView(uid(req))));
   R.get('/clan/ledger', async (req, res) => send(res, await svc.ledgerView(uid(req), { filter: String(req.query.filter || 'all'), search: String(req.query.q || ''), page: Number(req.query.page) || 1, size: Number(req.query.size) || 20 })));

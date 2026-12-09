@@ -243,6 +243,23 @@ export class ClanService {
       if (events) S.applyClanEvents(c, `w:${matchId}`, ['win']); await this.putClan(c); return { counted: true };
     }
   }
+  /** 16/64 ortak antrenman: buton basışı değil, sunucuda başlayıp GERÇEK süresi dolan antrenman oturumu sayılır (gün başına bir oturum). */
+  async practiceStart(uid: number): Promise<{ startedAt: number; endsAt: number; remainingMs: number } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); if (!c.day.eligible.includes(uid)) return { error: 'not_eligible' }; if (c.day.practice.includes(uid)) return { error: 'already_done' };
+      const t = this.now(), cfg = await this.cfg(); const cur = (await this.store.kvGet(`pracsess:${uid}`)) as { day: number; startedAt: number; endsAt: number } | undefined; if (cur && cur.day === c.day.key) return { ...cur, remainingMs: Math.max(0, cur.endsAt - t) };
+      const s = { day: c.day.key, startedAt: t, endsAt: t + cfg.practiceMs }; await this.store.kvPut(`pracsess:${uid}`, s); return { ...s, remainingMs: cfg.practiceMs };
+    });
+  }
+  async practiceFinish(uid: number): Promise<{ progress: number; need: number; paid: boolean } | Err> {
+    const c0 = await this.clanOf(uid); if (!c0) return { error: 'no_clan' }; const s = (await this.store.kvGet(`pracsess:${uid}`)) as { day: number; endsAt: number } | undefined; const t = this.now();
+    if (!s) return { error: 'not_started' }; if (s.endsAt > t) return { error: 'not_finished', remainingMs: s.endsAt - t } as any;
+    const r = await this.practice(uid); await this.store.kvDel(`pracsess:${uid}`); return r;
+  }
+  async taskHistory(uid: number, limit = 50) {
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' } as Err; const doc = await this.ledgerDoc(c.id); const rows = doc.entries.filter((e: any) => e.source === 'task' && e.dir === 'in').slice(-limit).reverse().map((e: any) => ({ id: e.id, at: e.at, amount: e.amount, note: e.note, ref: e.ref }));
+    return { rows, total: rows.reduce((x: number, r: any) => x + r.amount, 0), dailyCap: (await this.cfg()).tasks.dailyCap, weeklyCap: (await this.cfg()).tasks.weeklyCap, paidToday: c.day.taskPaid, paidWeek: c.week.taskPaid };
+  }
   async practice(uid: number): Promise<{ progress: number; need: number; paid: boolean } | Err> {
     return this.lock(async () => {
       const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); const cfg = await this.cfg(); const need = S.practiceThreshold(c.day.eligible.length, cfg.tasks.practice.frac);

@@ -240,6 +240,18 @@ function Prog({ label, v, max, reward, paid }: { label: string; v: number; max: 
   return <div style={{ marginBottom: 10 }}><div className="row sm"><span>{label}</span><span className="sp" /><b>{Math.min(v, max).toLocaleString('tr-TR')}/{max.toLocaleString('tr-TR')}</b>{paid ? <Tag c="g">+{money(reward)} ✓</Tag> : <Tag>+{money(reward)}</Tag>}</div><Bar v={Math.min(v, max)} max={max} kind={paid ? 'g' : 'y'} /></div>;
 }
 function Countdown({ to }: { to: number }) { const [n, setN] = useState(Date.now()); useEffect(() => { const i = setInterval(() => setN(Date.now()), 30000); return () => clearInterval(i); }, []); const m = Math.max(0, Math.floor((to - n) / 60000)); return <span>{Math.floor(m / 60)}s {m % 60}dk</span>; }
+/** Ortak antrenman: sunucuda başlar, gerçek süresi dolunca tamamlanır (buton basışı sayılmaz). */
+function PracticeBtn({ onDone }: { onDone: () => void }) {
+  const notify = useStore((x) => x.notify); const [ends, setEnds] = useState(0); const [, tick] = useState(0); useEffect(() => { const i = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(i); }, []);
+  const rem = Math.max(0, ends - Date.now()); // yalnız geri sayım göstergesi; kabul kararı sunucudadır
+  const start = async () => { const r = await api<any>('POST', '/api/clan/practice/start', {}); if (r.ok) setEnds(Date.now() + r.data.remainingMs); else notify(errText(r.data?.error)); };
+  const finish = async () => { const r = await api<any>('POST', '/api/clan/practice/finish', {}); if (r.ok) { notify('Antrenman tamamlandı'); setEnds(0); onDone(); } else notify(r.data?.error === 'not_finished' ? `Antrenman sürüyor (${Math.ceil((r.data.remainingMs || 0) / 1000)} sn)` : errText(r.data?.error)); };
+  return ends === 0 ? <button className="btn sm" style={{ minHeight: 44 }} onClick={start}>Antrenmanı başlat</button> : <button className="btn sm" style={{ minHeight: 44 }} onClick={finish}>{rem > 0 ? `Sürüyor… ${Math.ceil(rem / 1000)} sn` : 'Antrenmanı tamamla'}</button>;
+}
+function TaskHistory() {
+  const h = useApi<any>('/api/clan/tasks/history', []); const [open, setOpen] = useState(false); const fmt = (n: number) => n.toLocaleString('tr-TR');
+  return <><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => setOpen(!open)}>Görev geçmişi</button>{open && h.d && <div className="card"><div className="sm mut">Bugün {fmt(h.d.paidToday)} / {fmt(h.d.dailyCap)} • bu hafta {fmt(h.d.paidWeek)} / {fmt(h.d.weeklyCap)} TL</div>{h.d.rows.length === 0 && <div className="sm mut">Henüz görev ödülü yok.</div>}{h.d.rows.map((r: any) => <div key={r.id} className="row sm" style={{ padding: '4px 0', borderTop: '1px solid #ffffff14' }}><span className="sp">{r.note}<br /><span className="mut">{new Date(r.at).toLocaleString('tr-TR')}</span></span><b>+{fmt(r.amount)} TL</b></div>)}</div>}</>;
+}
 export function ClanTasks() {
   const notify = useStore((x) => x.notify); const [tick, setTick] = useState(0); const tk = useApi<any>('/api/clan/tasks', [tick]); const [amt, setAmt] = useState('1000'); const w = useApi<any>('/api/me/wallet', [tick]);
   useEffect(() => { api('POST', '/api/clan/checkin'); }, []);
@@ -247,7 +259,7 @@ export function ClanTasks() {
   const d = tk.d;
   return <Page title={t('v2.tasksFinance')} back>
     <Status loading={tk.loading && !d} err={tk.err} />
-    {d && <>
+    {d && <><TaskHistory />
       <div className="card"><div className="row2"><h3 style={{ margin: 0 }}>{t('v2.dailySupport')}</h3><span className="sp" /><small className="mut">{t('v2.resetsIn')}: <Countdown to={d.resetAt} /></small></div>
         {d.ad.enabled ? <>
           <p className="sm">{t('v2.adRule', { r: money(d.ad.perView), n: d.ad.perAccountPerDay })}</p>
@@ -261,7 +273,7 @@ export function ClanTasks() {
         <Prog label={`${t('v2.dailyLogin')} (${d.login.need > 0 ? `${d.login.need}/${d.eligible}` : '—'})`} v={d.login.progress} max={Math.max(1, d.login.need)} reward={d.login.reward} paid={d.login.paid} />
         <p className="sm mut" style={{ marginTop: -6 }}>{t('v2.loginNote', { r: money(d.login.reward) })}{!d.iAmEligible && ` ${t('v2.notEligible')}`}</p>
         <Prog label={`${t('v2.practice')}`} v={d.practice.progress} max={Math.max(1, d.practice.need)} reward={d.practice.reward} paid={d.practice.paid} />
-        {d.iAmEligible && !d.practice.done && <button className="btn sm" onClick={() => act('/api/clan/practice')}>{t('v2.joinPractice')}</button>}
+        {d.iAmEligible && !d.practice.done && <PracticeBtn onDone={() => setTick((x) => x + 1)} />}
         <Prog label={t('v2.dailyWins')} v={d.wins.progress} max={d.wins.need} reward={d.wins.reward} paid={d.wins.paid} />
         <Prog label={t('v2.donationGoal')} v={d.donation.progress} max={d.donation.need} reward={d.donation.reward} paid={d.donation.paid} />
         <Prog label={t('v2.weeklyWins')} v={d.weekly.wins} max={d.weekly.need} reward={d.weekly.reward} paid={d.weekly.paid} />
