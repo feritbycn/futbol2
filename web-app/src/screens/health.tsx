@@ -8,6 +8,7 @@ import { Icon, Modal, PlayerCard } from '../ui/common';
 import { Page } from './main';
 import { ProdIcon, useCfgSync } from './discipline';
 import { useConfirm } from './productPanel';
+import { useAdWatch } from './adFlow';
 import { dateStr } from '../game/calendar';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -17,11 +18,11 @@ const NAMES: Record<string, [string, string]> = { treatBasic: ['Temel Tedavi', '
 
 export function HealthCenter() {
   useCfgSync(); const [cfm, ask] = useConfirm();
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [ad, setAd] = useState<number | null>(null); const [buy, setBuy] = useState(false);
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [buy, setBuy] = useState(false);
   const cfg = D.cfgOf(s), d = D.disc(s), inj = s.players.filter((p) => p.injury); const [days, setDays] = useState<number[]>([]); useEffect(() => { void D.upcomingOfficialDays(s).then(setDays); }, [s.round, s.season, inj.map((p) => p.id + p.injury!.matchesLeft).join()]);
   const mine = s.fixtures.filter((f) => !f.played && f.round >= s.round && (f.home === G.MY_ID || f.away === G.MY_ID)).sort((a, b) => a.round - b.round);
   const used = D.catUse(s, 'health'), pct = cfg.reward.healthPct + D.staffHealth(s);
-  const watch = async (pid: string) => { const sv = await D.serverAdStart({ cat: 'health', pid }); if (!sv.ok) return notify(String(sv.err)); let n = 5; setAd(n); const iv = setInterval(() => { n--; setAd(n); if (n <= 0) { clearInterval(iv); setAd(null); D.serverAdCommit(sv.nonce).then((cm) => { if (!cm.ok) return notify(String(cm.err)); const r = mut((x: G.Save) => D.rewardAd(x, 'health', pid)) as D.R; notify(r.ok ? `${r.info.before} → ${r.info.after}` : String(r.err)); }); } }, 1000); };
+  const adw = useAdWatch(); const watch = (pid: string) => void adw({ cat: 'health', pid }, (r) => `${r.info.before} → ${r.info.after}`);
   return (
     <Page title={L('Sağlık Merkezi', 'Health Center')} back>
       <div className="card"><div className="row" style={{ justifyContent: 'space-between' }}><b>{L('Sakat futbolcu', 'Injured')}: {inj.length}</b><span className="sm mut">{L('Tedavi reklamı', 'Treatment ads')} {used}/{cfg.limits.health}</span></div>
@@ -32,7 +33,6 @@ export function HealthCenter() {
         <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}><button className="btn sm" disabled={used >= cfg.limits.health} onClick={() => watch(p.id)}><Icon name="ads" size={14} /> {L('Reklamla tedavi', 'Treat with ad')}</button>
           {TREAT.filter((k) => (d.inv[k] || 0) > 0).map((k) => <button key={k} className="btn sm sec" onClick={() => ask({ product: k, target: `${p.name} · ${p.injury!.matchesLeft} ${L('maç', 'match')}`, ok: () => { const r = mut((x: G.Save) => D.applyProduct(x, k, p.id)) as D.R; notify(r.ok ? `${r.info.before} → ${r.info.after}` : String(r.err)); } })}>{L(...NAMES[k])} ×{d.inv[k]}</button>)}</div></div>)}
       {cfm}
-      {ad !== null && <Modal onClose={() => undefined}><h3 style={{ marginTop: 0 }}>{L('TEST reklamı', 'TEST ad')}</h3><div className="big center">{ad}</div></Modal>}
       {buy && <Modal onClose={() => setBuy(false)}><h3 style={{ marginTop: 0 }}>{L('Tedavi paketleri', 'Treatment packs')}</h3>{TREAT.map((k) => <div key={k} className="plist"><ProdIcon id={k} /><div className="sp"><div className="bold">{L(...NAMES[k])}</div><div className="sm mut">{L('Envanterde', 'Owned')}: {d.inv[k] || 0}</div></div><button className="btn sm" disabled={s.diamonds < cfg.prices[k]} onClick={() => { void D.shopTx('buy', k, (tx) => mut((x: G.Save) => D.buyProduct(x, k, tx)) as D.R, D.cfgOf(s).prices[k]).then((r) => notify(r.ok ? L('Satın alındı', 'Purchased') : String(r.err))); }}><Icon name="gem" size={14} /> {cfg.prices[k]}</button></div>)}</Modal>}
     </Page>
   );

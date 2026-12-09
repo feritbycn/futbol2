@@ -8,6 +8,7 @@ import * as Lk from '../game/locker';
 import { Icon, Modal, PlayerCard } from '../ui/common';
 import { Page } from './main';
 import { PROD, ProdIcon, useCfgSync, errTxt } from './discipline';
+import { useAdWatch } from './adFlow';
 import { useConfirm } from './productPanel';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -16,10 +17,10 @@ const REASON: Record<string, [string, string]> = { wage: ['Maaş memnuniyetsiz',
 /** Kondisyon ve Motivasyon: reklam (+10 kondisyon 3/gün, +5 moral 2/gün, oyuncu başına 1), enerji/motivasyon ürünleri. Tavan ve temel sorun kuralları game/discipline.ts'tedir. */
 export function FitnessCenter() {
   useCfgSync(); const [cfm, ask] = useConfirm();
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [pick, setPick] = useState<string | null>(null); const [shop, setShop] = useState<'energy' | 'morale' | null>(null); const [ad, setAd] = useState<number | null>(null);
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [pick, setPick] = useState<string | null>(null); const [shop, setShop] = useState<'energy' | 'morale' | null>(null); 
   const cfg = D.cfgOf(s), d = D.disc(s);
   const p = pick ? s.players.find((x) => x.id === pick) : null; const list = s.players.slice().sort((a, b) => a.fitness - b.fitness);
-  const watch = async (cat: 'fitness' | 'morale', pid: string) => { const sv = await D.serverAdStart({ cat, pid }); if (!sv.ok) return notify(errTxt(sv.err)); let n = 5; setAd(n); const iv = setInterval(() => { n--; setAd(n); if (n <= 0) { clearInterval(iv); setAd(null); D.serverAdCommit(sv.nonce).then((cm) => { if (!cm.ok) return notify(errTxt(cm.err)); const r = mut((x: G.Save) => D.rewardAd(x, cat, pid)) as D.R; notify(r.ok ? `${r.info.before} → ${r.info.after}` : errTxt(r.err)); }); } }, 1000); };
+  const adw = useAdWatch(); const watch = (cat: 'fitness' | 'morale', pid: string) => void adw({ cat, pid }, (r) => `${r.info.before} → ${r.info.after}`);
   const use = (k: S.ProductId, pid?: string) => {
     const pl = pid ? s.players.find((x) => x.id === pid) : undefined; const val = cfg.effects[k], cat = S.DISC_PRODUCTS[k].cat;
     const prev = pl ? (cat === 'energy' ? `${Math.round(pl.fitness)} → ${Math.min(100, Math.round(pl.fitness) + val)}` : `${Math.round(pl.morale)} → ${Math.max(Math.round(pl.morale), Math.min(D.moraleLimit(s, pl), Math.round(pl.morale) + val))}`) : L('Uygun kadrodaki oyuncular', 'Eligible squad');
@@ -42,7 +43,6 @@ export function FitnessCenter() {
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{[...EN, ...MO].filter((k) => S.DISC_PRODUCTS[k].target === 'player' && (d.inv[k] || 0) > 0).map((k) => <button key={k} className="btn sm sec" onClick={() => { setPick(null); use(k, p.id); }}>{L(PROD[k].tr, PROD[k].en)} ×{d.inv[k]}</button>)}</div></Modal>}
       {shop && <Modal onClose={() => setShop(null)}><h3 style={{ marginTop: 0 }}>{shop === 'energy' ? L('Enerji ürünleri', 'Energy items') : L('Motivasyon ürünleri', 'Motivation items')}</h3>{(shop === 'energy' ? EN : MO).map((k) => <div key={k} className="plist"><ProdIcon id={k} /><div className="sp"><div className="bold">{L(PROD[k].tr, PROD[k].en)}</div><div className="sm mut">{L(PROD[k].dtr, PROD[k].den)} · {L('Envanterde', 'Owned')}: {d.inv[k] || 0}</div></div><button className="btn sm" disabled={s.diamonds < cfg.prices[k]} onClick={() => buy(k)}><Icon name="gem" size={14} /> {cfg.prices[k]}</button></div>)}</Modal>}
       {cfm}
-      {ad !== null && <Modal onClose={() => undefined}><h3 style={{ marginTop: 0 }}>{L('TEST reklamı', 'TEST ad')}</h3><div className="big center">{ad}</div></Modal>}
     </Page>
   );
 }

@@ -135,7 +135,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const grank = new GlobalRank(store, clans, contrib, { stadium: async (id) => cstad.summary(id), power: async (u) => war.official.rating(await war.official.get(u)) }, cfg.now || Date.now); registerGlobalRank(app, grank, auth);
   const cstad = new ClanStadiums(clans, store, cfg.now || Date.now); registerClanStadium(app, cstad, auth); registerClanFacilities(app, new ClanFacilities(clans, store, cfg.now || Date.now), auth, new ClanStaff(clans, store, cfg.now || Date.now), new ClanSponsors(clans, store, cfg.now || Date.now), new ClanMuseum(clans, store));
   registerClanCal(app, new ClanCalendar(clans, war, cfg.now || Date.now), auth); // /api/clan/calendar (registerClan'dan önce: ':id' kalıplarıyla çakışmasın)
-  registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '' });
+  registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '', disc });
 
   // --- Canlı maç (sunucu otoriter) ---
   const queue: { sock: Socket; uid: number; at: number }[] = [];

@@ -101,13 +101,6 @@ export function rewardAd(s: Save, cat: RewardCat, playerId: string | null, now =
 
 /** Çevrimiçi hesapta hak/ödül SUNUCUDA doğrulanır (gerçek sunucu günü, tek nonce). Çevrimdışı/misafirde yerel test akışı kullanılır. */
 const on = () => import('./online'); // dinamik: state ↔ store döngüsel içe aktarmasını önler
-export async function serverAdStart(o: { cat: string; pid: string; pen?: string; kind?: S.PenaltyKind }): Promise<{ ok: boolean; nonce?: string; err?: string }> {
-  const { api, getSess } = await on(); if (!getSess()) return { ok: true }; const r = await api('POST', '/api/disc/ad/start', o); return r.ok ? { ok: true, nonce: r.data.nonce } : { ok: false, err: r.data?.error || 'offline' };
-}
-export async function serverAdCommit(nonce?: string): Promise<{ ok: boolean; err?: string }> {
-  if (!nonce) { setVerified(false); return { ok: true }; } const { api } = await on(); const r = await api('POST', '/api/disc/ad/commit', { nonce }); setVerified(r.ok); return r.ok ? { ok: true } : { ok: false, err: r.data?.error || 'offline' };
-}
-
 /** Maç sonrası: doğal bitmiş cezaların tamamlanmamış reklam ilerlemesi kapatılır ve haber verilir. */
 export function onSuspensionsTick(s: Save, before: string[]) {
   const d = disc(s); for (const id of before) { const p = s.players.find((x) => x.id === id); if (!p || p.suspension > 0) continue;

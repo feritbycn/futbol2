@@ -40,6 +40,7 @@ import { AssistantRules } from './screens/assistantRules';
 import { PrizeHistory } from './screens/prizes';
 import { needsTeam } from './game/manager';
 import { MiniMatch } from './ui/MiniMatch';
+import { AdOverlay } from './screens/adFlow';
 import * as MS from './game/matchservice';
 import { ClanHub, ClanTasks, ClanLedger, ClanTest, ClanStadiumScreen, ClanFacilitiesScreen, ClanStaffScreen, ClanSponsorsScreen } from './screens/clanv2';
 const SCREENS: Record<string, React.ComponentType> = {
@@ -54,5 +55,5 @@ export function App() {
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);
   useEffect(() => { document.documentElement.dataset.theme = save?.settings.theme || 'dark'; document.body.classList.toggle('reduce', !!save?.settings.reduceMotion); document.body.classList.remove('q-high', 'q-medium', 'q-low'); document.body.classList.add('q-' + (save?.settings.quality || 'high')); }, [save?.settings.theme, save?.settings.reduceMotion, save?.settings.quality]);
   const C = screen === 'team' && save?.pendingClub ? ClubCreate : needsTeam(save, screen) ? NeedTeam : screen === 'home' && save?.pendingClub ? ManagerHome : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı
-  return <div className="app"><CardDefs /><C /><FxOverlay /><MiniMatch />{toast && <div className="toast">{toast}</div>}</div>;
+  return <div className="app"><CardDefs /><C /><FxOverlay /><MiniMatch /><AdOverlay />{toast && <div className="toast">{toast}</div>}</div>;
 }

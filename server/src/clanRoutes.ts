@@ -7,7 +7,7 @@ import { KeyProvider, verifySsv } from './ssv';
 
 export const CLAN_MIN_LEVEL = 5;
 const code = (e: string) => (e === 'forbidden' || e === 'level_too_low' || e === 'not_qualified' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'duplicate' || e === 'not_started' || e === 'already_done' || e === 'not_eligible' || e === 'insufficient_funds' || e === 'max_level' || e === 'already_upgraded' || e === 'already_in_clan' || e === 'name_taken' ? 409 : 400);
-export function registerClan(app: express.Express, svc: ClanService, auth: express.RequestHandler, admin: express.RequestHandler, opts: { keys: KeyProvider; adUnit: string }) {
+export function registerClan(app: express.Express, svc: ClanService, auth: express.RequestHandler, admin: express.RequestHandler, opts: { keys: KeyProvider; adUnit: string; disc?: { commitSsv(tx: string, uid: string, nonce: string, adUnit: string, expected: string): Promise<any> } }) {
   const limiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
   const R = express.Router(); R.use(auth, limiter);
   const send = (res: express.Response, r: any) => (r && r.error ? res.status(code(r.error)).json(r) : res.json(r));
@@ -67,6 +67,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   R.get('/me/wallet', async (req, res) => res.json(await svc.wallet(uid(req))));
   app.get('/api/ads/ssv', async (req, res) => {
     const raw = req.originalUrl.split('?')[1] || ''; const v = await verifySsv(raw, opts.keys); if (!v.ok || !v.params) return res.status(400).json({ error: v.reason });
+    if (/^d[0-9a-f]{32}$/.test(v.params!.custom_data) && opts.disc) { const d: any = await opts.disc.commitSsv(v.params!.transaction_id, v.params!.user_id, v.params!.custom_data, v.params!.ad_unit, opts.adUnit); if (d.error === 'duplicate_tx' || d.error === 'duplicate' || d.error === 'duplicate_nonce') return res.json({ ok: true, duplicate: true }); if (d.error) return res.status(d.error === 'bad_ad_unit' || d.error === 'user_mismatch' ? 400 : 200).json({ ok: false, reason: d.error }); return res.json({ ok: true }); } // kişisel (disiplin/sağlık/…) reklam
     const r: any = await svc.adCommit(v.params!.transaction_id, v.params!.user_id, v.params!.custom_data, v.params!.ad_unit, opts.adUnit);
     // yinelenen çağrı başarılı sayılır (AdMob yeniden dener), ancak ikinci kez ödül yazılmaz
     if (r.error === 'duplicate') return res.json({ ok: true, duplicate: true }); if (r.error) return res.status(r.error === 'expired' || r.error === 'flag_off' || r.error === 'membership_changed' || r.error === 'quota_full' ? 200 : 400).json({ ok: false, reason: r.error }); res.json({ ok: true });

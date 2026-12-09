@@ -9,6 +9,7 @@ import { Icon, Modal } from '../ui/common';
 import { Page } from './main';
 import { ProdIcon, useCfgSync } from './discipline';
 import { useConfirm } from './productPanel';
+import { useAdWatch } from './adFlow';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const KIND: Record<string, [string, string]> = { training: ['Antrenman programı', 'Training program'], stadium: ['Stadyum inşaatı', 'Stadium construction'], scout: ['Gözlemci araştırması', 'Scout research'], analysis: ['Transfer analizi', 'Transfer analysis'] };
@@ -18,11 +19,11 @@ const POS = ['GK', 'CB', 'LB', 'RB', 'CM', 'CAM', 'LW', 'RW', 'ST'];
 
 export function Jobs() {
   useCfgSync(); const [cfm, ask] = useConfirm();
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [ad, setAd] = useState<number | null>(null); const [start, setStart] = useState<'training' | 'mass' | 'scout' | 'analysis' | null>(null); const [pl, setPl] = useState<string | null>(null);
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [start, setStart] = useState<'training' | 'mass' | 'scout' | 'analysis' | null>(null); const [pl, setPl] = useState<string | null>(null);
   const cfg = D.cfgOf(s), d = D.disc(s); const jobs = J.jobsOf(s).filter((j) => !j.done); const done = J.jobsOf(s).filter((j) => j.done).slice(-5).reverse();
   const run = (f: (x: G.Save) => D.R, ok?: (r: D.R) => string) => { const r = mut((x: G.Save) => f(x)) as D.R; notify(r.ok ? (ok ? ok(r) : 'OK') : String(r.err)); };
   const runProd = (k: S.ProductId, f: (x: G.Save, tx: string) => D.R, ok?: (r: D.R) => string) => { void D.shopTx('use', k, (tx) => mut((x: G.Save) => f(x, tx)) as D.R).then((r) => notify(r.ok ? (ok ? ok(r) : 'OK') : String(r.err))); };
-  const watch = async (j: S.TimedJob) => { const sv = await D.serverAdStart({ cat: CAT(j.kind), pid: j.id }); if (!sv.ok) return notify(String(sv.err)); let n = 5; setAd(n); const iv = setInterval(() => { n--; setAd(n); if (n <= 0) { clearInterval(iv); setAd(null); D.serverAdCommit(sv.nonce).then((cm) => { if (!cm.ok) return notify(String(cm.err)); run((x) => J.speedAd(x, j.id), (r) => `-${r.info.cut} ${L('saat', 'h')}`); }); } }, 1000); };
+  const adw = useAdWatch(); const watch = (j: S.TimedJob) => void adw({ cat: CAT(j.kind), pid: j.id }, (r) => `-${r.info.cut} ${L('saat', 'h')}`);
   const trainings = S.TRAININGS.filter((t: any) => !t.team);
   const used = (k: string) => ((D.todayUse(s) as any).cats?.[CAT(k)] || 0) as number; const pct = (k: S.TimedJobKind) => (k === 'training' ? cfg.reward.speedTraining : k === 'stadsys' ? cfg.reward.speedStadium : k === 'stadium' ? cfg.reward.speedStadium : cfg.reward.speedScout); const reports = Object.values(((s as any).reports || {}) as Record<string, any>).slice(-5);
   return (
@@ -40,7 +41,6 @@ export function Jobs() {
       {done.length > 0 && <div className="card"><b>{L('Tamamlananlar', 'Completed')}</b>{done.map((j) => <div key={j.id} className="sm mut">{L(...KIND[j.kind])} · {j.label}{j.early ? ` · ${L('erken', 'early')}` : ''}</div>)}</div>}
       {reports.length > 0 && <div className="card"><b>{L('Transfer raporları', 'Transfer reports')}</b>{reports.map((r: any, i: number) => <div key={i} className="sm">{r.name} · OVR {r.ovr} · {L('potansiyel', 'potential')} ~{r.pot} (±{r.err})</div>)}<div className="sm mut">{L('Doğruluk analist seviyesine bağlıdır.', 'Accuracy depends on analyst level.')}</div></div>}
       {cfm}
-      {ad !== null && <Modal onClose={() => undefined}><h3 style={{ marginTop: 0 }}>{L('TEST reklamı', 'TEST ad')}</h3><div className="big center">{ad}</div></Modal>}
       {start === 'training' && <Modal onClose={() => { setStart(null); setPl(null); }}><h3 style={{ marginTop: 0 }}>{L('Antrenman programı (72 saat, etki ×1.5)', 'Training program (72h, effect ×1.5)')}</h3>
         {!pl ? s.players.slice().sort((a, b) => b.ovr - a.ovr).slice(0, 14).map((p) => <button key={p.id} className="trow2" onClick={() => setPl(p.id)}><div className="sp"><b>{p.name}</b><div className="sm mut">{p.position} · OVR {p.ovr}</div></div><i>›</i></button>) : trainings.map((t: any) => <button key={t.id} className="trow2" onClick={() => { const id = pl; setPl(null); setStart(null); run((x) => J.startTraining(x, id, t.id), () => L('Program başladı', 'Program started')); }}><div className="sp"><b>{t.id}</b></div><span className="sm">{t.cost}</span></button>)}</Modal>}
       {start === 'mass' && <Modal onClose={() => setStart(null)}><h3 style={{ marginTop: 0 }}>{L('Toplu antrenman (72 saat, tüm uygun kadro)', 'Squad training (72h, whole eligible squad)')}</h3><p className="sm mut">{L('Ücret baştan düşer; program bitince herkese uygulanır. Hızlandırma süreyi kısaltır, ücreti geri vermez.', 'Cost is paid upfront; applied to everyone when done. Speed-ups cut time, never the cost.')}</p>{trainings.filter((t: any) => t.id !== 'gkReflex').map((t: any) => { const n = G.squadTrainTargets(s, t.id).length, cost = G.squadTrainCost(s, t.id); return <button key={t.id} className="trow2" disabled={!n || s.money < cost} onClick={() => { setStart(null); run((x) => J.startSquadTraining(x, t.id), (r) => `${r.info.n} ${L('oyuncu', 'players')} · ${r.info.paid}`); }}><div className="sp"><b>{t.id}</b><div className="sm mut">{n} × {t.cost}</div></div><span className="sm">{cost}</span></button>; })}</Modal>}

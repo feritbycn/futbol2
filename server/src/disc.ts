@@ -59,13 +59,21 @@ export class DiscService {
         if (!chk.ok) return { error: chk.reason || 'blocked' }; if ((u.penDay[o.pen] || 0) >= c.perPenaltyPerDay) return { error: 'penalty_daily_limit' }; need = S.adsNeeded(o.kind, c); progress = u.pen[o.pen] || 0;
       } else if (o.cat === 'fitness' || o.cat === 'morale') { if ((u.byTarget[`${o.cat}:${o.pid}`] || 0) >= 1) return { error: 'player_once' }; }
       for (const [k, p] of Object.entries(u.pend)) if (p.exp <= t) delete u.pend[k]; // süresi dolan rezervasyon hak tutmaz
-      const nonce = randomBytes(16).toString('hex'); u.pend[nonce] = { cat: o.cat, pid: o.pid, pen: o.pen, kind: o.kind, exp: t + RESERVE_MS }; await this.save(uid, u); await this.bump((d) => { d.starts++; }); return { nonce, need, progress, expires: t + RESERVE_MS };
+      const live = Object.values(u.pend); if (u.total + ca + live.length >= c.totalAdsPerDay) { await this.suspicious(uid, 'parallel_total'); return { error: 'total_limit' }; } if ((u.cats[o.cat] || 0) + live.filter((p) => p.cat === o.cat).length >= CAT_LIMIT(o.cat, c)) return { error: 'category_limit' }; // bekleyen (oynatılan) reklamlar da hakkı tutar: paralel reklamla limit aşılamaz
+      if (o.cat === 'penalty' && o.pen && live.some((p) => p.pen === o.pen)) return { error: 'ad_in_progress' }; if ((o.cat === 'fitness' || o.cat === 'morale') && live.some((p) => p.cat === o.cat && p.pid === o.pid)) return { error: 'ad_in_progress' };
+      const nonce = 'd' + randomBytes(16).toString('hex'); u.pend[nonce] = { cat: o.cat, pid: o.pid, pen: o.pen, kind: o.kind, exp: t + RESERVE_MS }; await this.save(uid, u); await this.bump((d) => { d.starts++; }); return { nonce, need, progress, expires: t + RESERVE_MS };
     });
   }
   /** Doğrulanmış tamamlanma (SSV veya test modu). Aynı nonce ikinci kez ödül vermez; tx tekrarında da vermez. */
+  /** Reklam yüklenemedi (no-fill) / kullanıcı kapattı / hata: rezervasyon bırakılır, hak tüketilmez. Tamamlanmış (ödüllenmiş) nonce iptal edilemez. */
+  async cancel(uid: number, nonce: string): Promise<{ ok: true; released: boolean } | Err> { return this.lock(async () => { const u = await this.load(uid); if (u.done.includes(nonce)) return { error: 'already_done' }; const had = !!u.pend[nonce]; delete u.pend[nonce]; await this.save(uid, u); return { ok: true as const, released: had }; }); }
+  /** İstemci SSV sonucunu bekler: 'done' = doğrulandı ve ödül işlendi, 'pending' = doğrulama bekleniyor, 'unknown' = süresi doldu/iptal. */
+  async status(uid: number, nonce: string): Promise<{ state: 'done' | 'pending' | 'unknown'; reduced?: boolean; progress?: number; need?: number }> { const u = await this.load(uid); if (u.done.includes(nonce)) { const l = u.log.find((x) => x.id === nonce.slice(0, 8)); return { state: 'done', reduced: l?.reduced, progress: l?.progress, need: l?.need }; } const p = u.pend[nonce]; return p && p.exp > this.now() ? { state: 'pending' } : { state: 'unknown' }; }
+  /** AdMob SSV geri çağrısı (imza /api/ads/ssv içinde doğrulanır): reklam birimi, kullanıcı (nonce'un sahibi) ve benzersiz transaction_id burada denetlenir. */
+  async commitSsv(tx: string, uidStr: string, nonce: string, adUnit: string, expectedUnit: string) { if (!expectedUnit || adUnit !== expectedUnit) { await this.suspicious(Number(uidStr) || 0, 'bad_ad_unit'); return { error: 'bad_ad_unit' } as Err; } const uid = Number(uidStr); if (!Number.isInteger(uid) || uid <= 0) return { error: 'user_mismatch' } as Err; return this.commit(uid, nonce, tx); }
   async commit(uid: number, nonce: string, tx?: string): Promise<{ ok: true; reduced: boolean; progress: number; need: number; cat: AdCat } | Err> {
     return this.lock(async () => {
-      const c = await this.cfg(), u = await this.load(uid), t = this.now(); const p = u.pend[nonce]; const ca = await this.clanAds(uid);
+      const c = await this.cfg(), u = await this.load(uid), t = this.now(); const p = u.pend[nonce]; const ca = await this.clanAds(uid); if (!c.adsEnabled) return { error: 'ads_disabled' };
       if (tx && u.done.includes(tx)) { await this.suspicious(uid, 'duplicate_tx'); return { error: 'duplicate' }; } if (!p) { await this.suspicious(uid, u.done.includes(nonce) ? 'duplicate_nonce' : 'unknown_nonce'); return { error: u.done.includes(nonce) ? 'duplicate' : 'unknown_nonce' }; } if (p.exp <= t) { delete u.pend[nonce]; await this.save(uid, u); return { error: 'expired' }; }
       if (u.total + ca >= c.totalAdsPerDay || (u.cats[p.cat] || 0) >= CAT_LIMIT(p.cat, c)) { delete u.pend[nonce]; await this.save(uid, u); return { error: 'limit' }; }
       delete u.pend[nonce]; u.done.push(nonce); if (tx) u.done.push(tx); u.total++; u.cats[p.cat] = (u.cats[p.cat] || 0) + 1; let reduced = true, progress = 1, need = 1;
