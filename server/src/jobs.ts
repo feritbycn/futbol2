@@ -3,6 +3,7 @@ import { Store } from './store';
 import { ClanService } from './clan';
 import { WarService } from './war';
 import { TourneyService } from './tourney';
+import { ClanContrib, periodKey } from './clanContrib';
 
 /** Kalıcı iş zamanlayıcı: işler store'da (PostgreSQL'de kv tablosu) tutulur; yeniden başlatmada kaldığı yerden devam eder.
  *  Lease/lock ile aynı işi iki süreç aynı anda çalıştırmaz; her işin 'periyot anahtarı' bir kez çalışır; hatalar kuyruğa yazılır ve yeniden denenir. */
@@ -25,7 +26,8 @@ export class Scheduler {
   }
   async errors(): Promise<any[]> { return (await this.store.kvGet('job:errors')) || []; }
 }
-export function clanJobs(sch: Scheduler, svc: ClanService, store: Store, war?: WarService, tourney?: TourneyService) {
+export function clanJobs(sch: Scheduler, svc: ClanService, store: Store, war?: WarService, tourney?: TourneyService, contrib?: ClanContrib) {
+  if (contrib) { sch.add({ name: 'contrib-week', periodKey: (n) => String(S.weekKey(n)), run: async (n) => { await contrib.closePeriod('wk', String(S.weekKey(n) - 1)); } }); sch.add({ name: 'contrib-month', periodKey: (n) => periodKey('mo', n), run: async (n) => { const d = new Date(n + S.TZ_OFFSET_MS); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); await contrib.closePeriod('mo', d.toISOString().slice(0, 7)); } }); }
   if (tourney) sch.add({ name: 'tourney-advance', periodKey: (n) => String(Math.floor(n / 30_000)), run: async () => { await tourney.advance(); } });
   if (war) {
     sch.add({ name: 'war-matchmake', periodKey: (n) => String(Math.floor(n / 30_000)), run: async () => { await war.matchmake(); } });

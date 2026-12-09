@@ -11,6 +11,8 @@ import { AwayService } from './away';
 import { registerAway } from './awayRoutes';
 import { SocialService } from './social';
 import { registerSocial } from './socialRoutes';
+import { ClanContrib } from './clanContrib';
+import { registerContrib } from './clanContribRoutes';
 import { registerClanFacilities } from './clanFacilitiesRoutes';
 import { registerClanStadium } from './clanStadiumRoutes';
 import { registerWar } from './warRoutes';
@@ -116,6 +118,7 @@ export function createApp(store: Store, cfg: Cfg) {
 
   registerSkorx(app, store, auth, admin, cfg.now || Date.now);
   const clans = new ClanService(store, cfg.now || Date.now);
+  const contrib = new ClanContrib(store, clans, cfg.now || Date.now);
   const war = new WarService(clans, store, cfg.now || Date.now); clans.setEligibility(async (cid, tour) => qualification(tour.kind, (await war.leagueOf(cid)).tier, ((await store.kvGet(`qual:${cid}`)) as string[] | undefined) || [])); registerWar(app, war, auth); const tourney = new TourneyService(clans, war, cfg.now || Date.now);
   const disc = new DiscService(store, cfg.now || Date.now, async (uid) => { const c = await clans.clanOf(uid); if (!c) return false; return (await war.listWars(c.id)).some((w: any) => w.status !== 'done' && ((w.rosterA || []).includes(uid) || (w.rosterB || []).includes(uid))); }, (f) => clans.run(f)); registerCloud(app, new CloudSave(store, cfg.now || Date.now), auth);
   registerDisc(app, disc, auth, admin, { testMode: process.env.DISC_ADS_TEST === '1' || !!cfg.discTest });
@@ -123,6 +126,7 @@ export function createApp(store: Store, cfg: Cfg) {
   // 38/64 arkadaşlar/mesajlar: dostluk/rövanş maçı GERÇEK motorla sunucuda koşulur (iki kulüp de kayıtlı olmalı); ödül/lig etkisi yok.
   socialSvc = new SocialService(store, clans, cfg.now || Date.now, (uids, ev, p) => { for (const u of uids) io.to(`u:${u}`).emit(ev, p); }, async (a, b, seed) => { const cA = await store.clubOf(a), cB = await store.clubOf(b); if (!cA || !cB) return null; const r = new MatchEngine({ id: seed, seed, home: setupFor(cA), away: setupFor(cB) }).runToEnd(); return { score: [r.score[0], r.score[1]] as [number, number] }; });
   registerSocial(app, socialSvc, auth, admin);
+  contrib.attach(); registerContrib(app, contrib, auth);
   const cstad = new ClanStadiums(clans, store, cfg.now || Date.now); registerClanStadium(app, cstad, auth); registerClanFacilities(app, new ClanFacilities(clans, store, cfg.now || Date.now), auth, new ClanStaff(clans, store, cfg.now || Date.now), new ClanSponsors(clans, store, cfg.now || Date.now), new ClanMuseum(clans, store));
   registerClanCal(app, new ClanCalendar(clans, war, cfg.now || Date.now), auth); // /api/clan/calendar (registerClan'dan önce: ':id' kalıplarıyla çakışmasın)
   registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '' });
@@ -145,6 +149,7 @@ export function createApp(store: Store, cfg: Cfg) {
       io.to(room(l)).emit('match:end', { score: r.score, winner: r.winner, stats: r.stats });
       // geçerli sportif galibiyet: yalnız iki gerçek oyuncu arasındaki sonuçlanmış maç (AI rakip sayılmaz)
       if (!l.vsBot && (r.winner === 'home' || r.winner === 'away') && l.users[r.winner as Side]) await clans.recordWin(l.users[r.winner as Side]!, l.id).catch(() => undefined);
+      if (!l.vsBot) for (const side of ['home', 'away'] as Side[]) { const u = l.users[side]; if (!u) continue; const ps = r.players.filter((x) => x.side === side); await contrib.match(u, l.id, { won: r.winner === side, goals: ps.reduce((a, x) => a + x.goals, 0), assists: ps.reduce((a, x) => a + x.assists, 0), tackles: ps.reduce((a, x) => a + x.tackles, 0), saves: ps.reduce((a, x) => a + x.saves, 0) }).catch(() => undefined); }
     }
     for (const u of Object.values(l.users)) if (u) byUser.delete(u); lives.delete(l.id); await store.kvDel(liveKey(l.id));
   }
@@ -213,5 +218,5 @@ export function createApp(store: Store, cfg: Cfg) {
     });
     sock.on('disconnect', () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) queue.splice(i, 1); /* maç sunucuda devam eder; yeniden bağlanınca match:resume */ });
   });
-  return { app, server, io, lives, clans, war, tourney, disc, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
+  return { app, server, io, lives, clans, war, tourney, disc, contrib, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
 }

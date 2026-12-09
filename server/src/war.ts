@@ -168,7 +168,7 @@ export class WarService {
     await this.store.kvPut(`war:${w.id}`, w);
     // 1) temsilci galibiyetleri ve XP (görev sayaçları gerçek resmi sonuçlardan)
     for (const [i, m] of w.matches.entries()) for (const [uid, won, drew] of [[m.a, m.ga > m.gb, m.ga === m.gb], [m.b, m.gb > m.ga, m.ga === m.gb]] as [number, boolean, boolean][]) {
-      await this.store.kvPut(`warxp:${uid}`, (await this.xp(uid)) + (won ? 10 : drew ? 4 : 2)); await this.official.credit(uid, won ? 30 : drew ? 12 : 6, `${w.id}:${i}`); if (won) await this.clans.recordWinU(uid, `${w.id}:${i}:${uid}`, false);
+      await this.store.kvPut(`warxp:${uid}`, (await this.xp(uid)) + (won ? 10 : drew ? 4 : 2)); await this.official.credit(uid, won ? 30 : drew ? 12 : 6, `${w.id}:${i}`); await this.clans.hooks.tour?.(uid, `${w.id}:${i}`); if (won) await this.clans.recordWinU(uid, `${w.id}:${i}:${uid}`, false);
     }
     // 2) klan düzeyi sonuç (güncel klan kayıtları yeniden okunur)
     const cfg = await this.clans.cfg();

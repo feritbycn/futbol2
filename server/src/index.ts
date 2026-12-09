@@ -13,8 +13,8 @@ if (plan.mode === 'pg') {
   try { const pgs = new PgStore(process.env.DATABASE_URL!); const dir = fileURLToPath(new URL('../sql/migrations/', import.meta.url)); const files = readdirSync(dir).filter((f) => /^\d+_.*\.sql$/.test(f)).map((f) => ({ version: parseInt(f, 10), name: f, sql: readFileSync(dir + f, 'utf8') })); const m = await pgs.migrate(files); console.log('Migration:', m.applied.length ? 'uygulandı ' + m.applied.join(',') : 'güncel', '(sürüm', m.current + ')'); store = pgs; console.log('PostgreSQL bağlı'); }
   catch (e: any) { console.error('BAŞLATILMADI (fail-closed): veritabanı bağlantısı/şema başarısız: ' + (e?.message || e)); process.exit(1); } // üretimde sessizce bellek moduna DÜŞMEZ
 } else console.warn(plan.warn);
-const { server, clans, war, tourney, recoverLives } = createApp(store, { jwtSecret: secret || 'dev-secret-change-me', adminToken: process.env.ADMIN_TOKEN || '' });
-const sched = clanJobs(new Scheduler(store), clans, store, war, tourney); setInterval(() => sched.runDue(Date.now()).catch((e) => console.error('job', e)), 30_000); // VPS'te kalıcı iş zamanlayıcı
+const { server, clans, war, tourney, contrib, recoverLives } = createApp(store, { jwtSecret: secret || 'dev-secret-change-me', adminToken: process.env.ADMIN_TOKEN || '' });
+const sched = clanJobs(new Scheduler(store), clans, store, war, tourney, contrib); setInterval(() => sched.runDue(Date.now()).catch((e) => console.error('job', e)), 30_000); // VPS'te kalıcı iş zamanlayıcı
 await recoverLives().then((ids) => ids.length && console.log('Kurtarılan canlı maç:', ids.join(','))).catch((e) => console.error('recover', e)); setInterval(() => recoverLives().catch(() => undefined), 5000); // lease dolan maçları üstlen
 const port = Number(process.env.PORT || 3000);
 server.listen(port, () => console.log(`Sunucu :${port}`));
