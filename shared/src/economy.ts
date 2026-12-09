@@ -87,7 +87,14 @@ export const STAGE_MAX = STADIUM_STAGES.length - 1;
 /** Son aşamadan sonra sınırsız "seviye" geliştirmesi: seviye = stage - STAGE_MAX. Kapasite fiziksel tavana (250.000) doğru azalan getiriyle yaklaşır, asla aşmaz. */
 export const EXT_BASE = STADIUM_STAGES[STAGE_MAX], EXT_ROOM = 150_000, EXT_GAIN = 2500;
 export const extLevel = (stage: number) => Math.max(0, Math.floor(Number.isFinite(stage) ? stage : 0) - STAGE_MAX);
+/** 19/64: etkin takımın seçili stadyum modeline göre kapasite — yalnız etkin kayıt için, istemci tarafından senkronlanır (yoksa klasik eğri). */
+let capOv: { stage: number; cap: number } | null = null;
+export const setCapOverride = (o: { stage: number; cap: number } | null) => { capOv = o; };
 export function stadiumCapacityAt(stage: number): number {
+  if (capOv && Math.floor(stage) === capOv.stage) return capOv.cap; return classicCapacityAt(stage);
+}
+/** Model öncesi klasik eğri (geçiş ve karşılaştırma için). */
+export function classicCapacityAt(stage: number): number {
   const st = Math.max(0, Math.floor(Number.isFinite(stage) ? stage : 0)); if (st <= STAGE_MAX) return STADIUM_STAGES[st];
   return Math.round(EXT_BASE + EXT_ROOM * (1 - Math.exp(-(EXT_GAIN * extLevel(st)) / EXT_ROOM)));
 }

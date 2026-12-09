@@ -35,7 +35,7 @@ export interface Save {
   chemistry: number; morale: number; tactical: number;
   seasonStarted?: boolean; rt?: boolean; nextMatchAt?: number; season: number; round: number; fixtures: Fixture[]; table: Record<string, Row>; leagueId: string; clubsInLeague: string[];
   history: HistoryItem[]; trophies: number; titles: number;
-  stadiumStage: number; fans: number; ticketPrice: number; lastAttendance: number;
+  stadiumStage: number; stad?: { model: string; invested: number; sys: Record<string, number>; log: any[]; traded: boolean }; fans: number; ticketPrice: number; lastAttendance: number;
   purchases: Record<string, { cost: number; value: number }>;
   staff: Record<string, number>; facilities: Record<string, number>;
   boosts: { shot: number; pass: number; fitness: number; morale: number; chemistry: number };
@@ -116,7 +116,7 @@ export function newSave(o: NewGameOpts): Save {
     v: 1, lang: o.lang, username: o.username, guest: o.guest, email: o.email, createdAt: Date.now(), managerLevel: 1, xp: 0, money: DEFAULT_ECONOMY.startBudget, diamonds: DEFAULT_ECONOMY.startDiamonds,
     club, players, market: [], marketSeed: 1, formationId: '4-4-2', tactics: { ...DEFAULT_TACTICS }, lineupIds: xi.map((a) => a.player.id), benchIds: autoBench(players, xi).map((p) => p.id), roles: {},
     chemistry: 55, morale: 60, tactical: 50, season: 1, round: 1, fixtures: [], table: {}, leagueId: lg.id, clubsInLeague: [], history: [], trophies: 0, titles: 0,
-    stadiumStage: 0, fans: Math.round(lg.teams * 120), ticketPrice: 20, lastAttendance: 0, purchases: {}, staff: {}, facilities: {}, boosts: { shot: 0, pass: 0, fitness: 0, morale: 0, chemistry: 0 },
+    stadiumStage: 0, stad: { model: 'neighborhood', invested: 0, sys: {}, log: [], traded: false }, fans: Math.round(lg.teams * 120), ticketPrice: 20, lastAttendance: 0, purchases: {}, staff: {}, facilities: {}, boosts: { shot: 0, pass: 0, fitness: 0, morale: 0, chemistry: 0 },
     stats: { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, cleanSheets: 0, trained: 0, bought: 0 }, claimed: [], adsToday: 0, adsDay: 0, exemptionCards: 0,
     mode: 'mixed', watch: 'summary', tutorialDone: false,
     settings: { sound: true, vibration: true, reduceMotion: false, quality: 'high', colorblind: false, serverUrl: '', theme: 'dark' },
@@ -387,7 +387,7 @@ export function loanIn(s: Save, id: string, term: LoanTerm): { ok: boolean; err?
 export const stadiumUpgradeCostOf = (s: Save) => stadiumUpgradeCost(s.stadiumStage);
 export function upgradeStadium(s: Save): { ok: boolean; err?: string } {
   const c = stadiumUpgradeCost(s.stadiumStage); if (s.money < c) return { ok: false, err: 'transfer.noMoney' };
-  C.book(s, { cat: 'upgrades', amt: -c, note: 'stadium' }); s.stadiumStage++; if (s.stadiumStage <= STADIUM_STAGES.length - 1) addXp(s, 15); C.onStadiumUp(s); return { ok: true };
+  C.book(s, { cat: 'upgrades', amt: -c, note: 'stadium' }); if (s.stad) s.stad.invested += c; s.stadiumStage++; /* stad yoksa ensureStad klasik geçmişten hesaplar */ if (s.stadiumStage <= STADIUM_STAGES.length - 1) addXp(s, 15); C.onStadiumUp(s); return { ok: true };
 }
 export const STAFF_ROLES = ['assistant', 'attack', 'defense', 'keeper', 'fitness', 'youth', 'scout', 'doctor', 'physio', 'psych', 'analyst', 'director'] as const;
 export const FACILITIES = ['training', 'academy', 'medical', 'rehab', 'gym', 'housing', 'analysis', 'scout', 'shop', 'hq', 'press', 'fan'] as const;

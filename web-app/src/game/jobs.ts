@@ -19,7 +19,7 @@ export function startTraining(s: Save, playerId: string, tid: S.TrainingId): R {
 }
 export function startStadium(s: Save): R {
   if (active(s, 'stadium').length) return { ok: false, err: 'job_exists' }; if (s.stadiumStage >= S.STAGE_MAX) return { ok: false, err: 'max' };
-  const c = Math.round(S.stadiumUpgradeCost(s.stadiumStage) * S.PLANNED_DISCOUNT); if (s.money < c) return { ok: false, err: 'common.insufficient' }; C.book(s, { cat: 'upgrades', amt: -c, note: 'stadium-planned' });
+  const c = Math.round(S.stadiumUpgradeCost(s.stadiumStage) * S.PLANNED_DISCOUNT); if (s.money < c) return { ok: false, err: 'common.insufficient' }; C.book(s, { cat: 'upgrades', amt: -c, note: 'stadium-planned' }); if ((s as any).stad) (s as any).stad.invested += c;
   const h = S.stadiumHours(s.stadiumStage); jobsOf(s).push({ id: uid(s, 'st'), kind: 'stadium', label: `stadium ${s.stadiumStage + 1}`, total: h, left: h, ads: 0, prods: 0, done: false, round: s.round, meta: { stage: s.stadiumStage + 1 } }); return { ok: true };
 }
 export const ANALYSIS_COST = 1500;

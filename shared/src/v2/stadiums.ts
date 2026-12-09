@@ -42,3 +42,11 @@ export function tradePreview(oldInvested: number, newModelId: string, opts: { ma
   if (opts.alreadyTraded) return { ok: false, reason: 'already_traded', newPrice: m.price, credit: 0, pay: m.price, carryOver: [] };
   const credit = Math.min(m.price, Math.floor(Math.max(0, oldInvested) * TRADE_RATE)); return { ok: true, newPrice: m.price, credit, pay: m.price - credit, carryOver: ['camera', 'broadcast', 'scoreboard', 'lighting'] };
 }
+
+/** 19/64: seviye = mevcut sınırsız genel seviye (stadiumStage). Kapasite modele ve seviyeye bağlı; sonlu fiziksel tavan. */
+export const modelIndex = (id: string) => Math.max(0, STADIUM_MODELS.findIndex((m) => m.id === id));
+export const capacityOfModel = (id: string, level: number) => capacityAt(modelById(id) || STADIUM_MODELS[0], level);
+/** Eski kayıt geçişi: mevcut kapasiteyi (kayıpsız) karşılayan en küçük model; hiçbiri yoksa en büyük model. */
+export function migrateModel(oldCapacity: number, level: number): string {
+  for (const m of STADIUM_MODELS) if (capacityAt(m, level) >= oldCapacity) return m.id; return STADIUM_MODELS[STADIUM_MODELS.length - 1].id;
+}

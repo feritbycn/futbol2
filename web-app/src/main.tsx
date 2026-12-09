@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './styles.css';
 import { useStore } from './game/store';
+import './game/stadium';
 import * as G from './game/state';
 import * as C from './game/club';
 createRoot(document.getElementById('root') as HTMLElement).render(<App />);
