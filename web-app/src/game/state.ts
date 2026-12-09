@@ -47,7 +47,7 @@ export const MY_ID = 'ME';
 export function clubDef(save: Save, id: string): ClubDef {
   if (id === MY_ID) {
     const c = save.club;
-    return { id: MY_ID, name: c.name, short: c.short, country: c.country, leagueId: save.leagueId, tier: leagueOf(save.leagueId).tier, gender: c.gender, colors: c.colors, emblem: c.emblem,
+    return { id: MY_ID, name: c.name, short: c.short, country: c.country, leagueId: save.leagueId, tier: leagueOf(save.leagueId).tier, gender: c.gender, colors: c.colors, emblem: c.emblem, logo: c.logo,
       baseOvr: 60, fans: save.fans };
   }
   return world().clubs.find((c) => c.id === id) as ClubDef;

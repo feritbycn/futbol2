@@ -8,7 +8,7 @@ export interface LeagueDef {
 }
 export interface ClubDef {
   id: string; name: string; short: string; country: string; leagueId: string; tier: number; gender: Gender;
-  colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; baseOvr: number; fans: number;
+  colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; baseOvr: number; fans: number; logo?: string;
 }
 
 interface CountryDef { cc: string; tr: string; en: string; leagues: LeagueNames[]; clubs: string[]; cities: string[] }
