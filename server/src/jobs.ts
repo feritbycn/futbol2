@@ -1,6 +1,7 @@
 import * as S from '@fi/shared';
 import { Store } from './store';
 import { ClanService } from './clan';
+import { WarService } from './war';
 
 /** Kalıcı iş zamanlayıcı: işler store'da (PostgreSQL'de kv tablosu) tutulur; yeniden başlatmada kaldığı yerden devam eder.
  *  Lease/lock ile aynı işi iki süreç aynı anda çalıştırmaz; her işin 'periyot anahtarı' bir kez çalışır; hatalar kuyruğa yazılır ve yeniden denenir. */
@@ -23,7 +24,12 @@ export class Scheduler {
   }
   async errors(): Promise<any[]> { return (await this.store.kvGet('job:errors')) || []; }
 }
-export function clanJobs(sch: Scheduler, svc: ClanService, store: Store) {
+export function clanJobs(sch: Scheduler, svc: ClanService, store: Store, war?: WarService) {
+  if (war) {
+    sch.add({ name: 'war-matchmake', periodKey: (n) => String(Math.floor(n / 30_000)), run: async () => { await war.matchmake(); } });
+    sch.add({ name: 'war-advance', periodKey: (n) => String(Math.floor(n / 30_000)), run: async () => { await war.advance(); } });
+    sch.add({ name: 'clan-league-week', periodKey: (n) => String(S.weekKey(n)), run: async (n) => { await war.closeWeek(S.weekKey(n)); } });
+  }
   sch.add({ name: 'clan-motivation-drift', periodKey: (n) => String(S.istDay(n)), run: async () => { await svc.driftAll(); } });
   sch.add({ name: 'tournament-lock', periodKey: (n) => String(Math.floor(n / 60_000)), run: async (n) => { await svc.autoLock(n); } });
   sch.add({ name: 'proposal-expiry', periodKey: (n) => String(Math.floor(n / 600_000)), run: async () => { await svc.expireProposals(); } });

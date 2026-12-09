@@ -1,3 +1,5 @@
+import { WarService } from './war';
+import { registerWar } from './warRoutes';
 import express from 'express';
 import http from 'http';
 import cors from 'cors';
@@ -69,6 +71,7 @@ export function createApp(store: Store, cfg: Cfg) {
 
   registerSkorx(app, store, auth, admin, cfg.now || Date.now);
   const clans = new ClanService(store, cfg.now || Date.now);
+  const war = new WarService(clans, store, cfg.now || Date.now); registerWar(app, war, auth);
   registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '' });
 
   // --- Canlı maç (sunucu otoriter) ---
@@ -114,5 +117,5 @@ export function createApp(store: Store, cfg: Cfg) {
     sock.on('chat', (m: { room?: string; body?: string }) => { const body = String(m?.body || '').slice(0, 200).trim(); if (body) io.emit('chat', { user: u.username, body, at: Date.now() }); });
     sock.on('disconnect', () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) queue.splice(i, 1); /* maç sunucuda devam eder; yeniden bağlanınca match:resume */ });
   });
-  return { app, server, io, lives, clans };
+  return { app, server, io, lives, clans, war };
 }

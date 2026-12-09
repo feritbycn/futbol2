@@ -43,6 +43,10 @@ export class ClanService {
   }
 
   // ---------------------------------------------------------------- klan kayıtları
+  /** Savaş/turnuva servisleri için: kilit altında klan okuma/yazma ve ödül yatırma. */
+  async savePublic(c: Clan) { await this.putClan(c); }
+  async creditPublic(c: Clan, amount: number, key: string, ref: string, note: string, source: LedgerSource = 'task') { const r = await this.post(c, { dir: 'in', source, amount, actor: null, ref, key, note }); return typeof r === 'string' ? 0 : amount; }
+  async rollPublic(c: Clan) { await this.roll(c); }
   private async getClan(id: number): Promise<Clan | undefined> { return this.store.kvGet(`clan:${id}`); }
   private async putClan(c: Clan) { await this.store.kvPut(`clan:${c.id}`, c); }
   async clanIdOf(uid: number): Promise<number | undefined> { return this.store.kvGet(`userclan:${uid}`); }
@@ -185,15 +189,16 @@ export class ClanService {
     });
   }
   /** Geçerli sportif galibiyet (sunucuda sonuçlanan maç; matchId bir kez sayılır). */
-  async recordWin(uid: number, matchId: string): Promise<{ counted: boolean } | Err> {
-    return this.lock(async () => {
+  async recordWin(uid: number, matchId: string, events = true): Promise<{ counted: boolean } | Err> { return this.lock(() => this.recordWinU(uid, matchId, events)); }
+  async recordWinU(uid: number, matchId: string, events = true): Promise<{ counted: boolean } | Err> {
+    {
       const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); const cfg = await this.cfg();
       if (c.day.winIds.includes(matchId)) return { counted: false }; c.day.winIds.push(matchId); if (c.day.winIds.length > 300) c.day.winIds.shift();
       await this.markClaim(uid, c); c.day.wins++; c.week.wins++; c.stats.wins++; c.stats.streak = Math.max(1, c.stats.streak + 1);
       if (!c.day.winsPaid && c.day.wins >= cfg.tasks.wins.goal) { c.day.winsPaid = true; await this.taskReward(c, cfg.tasks.wins.reward, `wins:${c.id}:${c.day.key}`, `wins:${c.day.key}`, 'Günlük 10 galibiyet'); }
       if (!c.week.winsPaid && c.week.wins >= cfg.tasks.weeklyWins.goal) { c.week.winsPaid = true; await this.taskReward(c, cfg.tasks.weeklyWins.reward, `wwins:${c.id}:${c.week.key}`, `wwins:${c.week.key}`, 'Haftalık 50 galibiyet', 'weekly'); }
-      S.applyClanEvents(c, `w:${matchId}`, ['win']); await this.putClan(c); return { counted: true };
-    });
+      if (events) S.applyClanEvents(c, `w:${matchId}`, ['win']); await this.putClan(c); return { counted: true };
+    }
   }
   async practice(uid: number): Promise<{ progress: number; need: number; paid: boolean } | Err> {
     return this.lock(async () => {

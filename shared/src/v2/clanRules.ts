@@ -8,6 +8,7 @@ export const weekKey = (ts: number) => Math.floor((istDay(ts) + 3) / 7); // Paza
 export interface ClanCfg {
   ad: { enabled: boolean; perView: number; perAccountPerDay: number; monthlyCap: number; reservationMs: number };
   tasks: { login: { reward: number; frac: number }; wins: { goal: number; reward: number }; practice: { frac: number; reward: number }; donation: { goal: number; reward: number }; official: { members: number; reward: number }; weeklyWins: { goal: number; reward: number }; dailyCap: number; weeklyCap: number; clanWinReward: number; personalLogin: number };
+  war: { winReward: number; perDay: number; lockMs: number };
   fees: Record<string, number>;
   memberCaps: number[]; centerLevels: number[]; startCap: number;
 }
@@ -15,6 +16,7 @@ export interface ClanCfg {
 export const DEFAULT_CLAN_CFG: ClanCfg = {
   ad: { enabled: false, perView: 150, perAccountPerDay: 1, monthlyCap: 100_000, reservationMs: 15 * 60_000 },
   tasks: { login: { reward: 200, frac: 0.75 }, wins: { goal: 10, reward: 500 }, practice: { frac: 0.75, reward: 300 }, donation: { goal: 20_000, reward: 500 }, official: { members: 10, reward: 750 }, weeklyWins: { goal: 50, reward: 2500 }, dailyCap: 1500, weeklyCap: 8000, clanWinReward: 250, personalLogin: 0 },
+  war: { winReward: 250, perDay: 1, lockMs: 3_600_000 },
   fees: { friendly: 0, weekly: 0, amateur: 5000, rising: 10000, continents: 15000, europe: 30000, champions: 50000, world: 75000 },
   startCap: 20, centerLevels: [5, 10, 15, 20], memberCaps: [25, 30, 40, 50],
 };
@@ -76,3 +78,25 @@ export function activeEffect(list: Effect[], opts: { inClan: boolean; lowDevice?
 }
 /** Efekt, aynı turnuva türünün sonraki sonucu gelene kadar sürer. */
 export const supersedeEffects = (list: Effect[], t: string, next?: Effect) => [...list.filter((e) => e.tournament !== t), ...(next && next.kind !== 'none' ? [next] : [])];
+
+// ---- klan ligleri ve savaşlar (şartname 8)
+export const CLAN_TIERS = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'champion', 'legend'] as const;
+export const WAR_SIZES = [5, 10, 20] as const;
+export type WarSize = (typeof WAR_SIZES)[number];
+export interface LeagueSlot { tier: number; div: number } // div: 2 (III) → 0 (I); her kademede 3 alt kademe
+export const slotIndex = (l: LeagueSlot) => l.tier * 3 + (2 - l.div);
+export const slotFromIndex = (i: number): LeagueSlot => { const c = Math.max(0, Math.min(CLAN_TIERS.length * 3 - 1, i)); return { tier: Math.floor(c / 3), div: 2 - (c % 3) }; };
+/** Haftalık sonuç: ilk %25 yükselir, son %25 düşer (en az 4 klan gerekir), kalan kalır. Bölünme başına sıralama tablosu. */
+export function weeklyMovement(rank: number, total: number): 'up' | 'down' | 'stay' {
+  if (total < 4) return 'stay'; const q = Math.max(1, Math.floor(total / 4)); return rank <= q ? 'up' : rank > total - q ? 'down' : 'stay';
+}
+/** Eşleşme: benzer sportif güç ve komşu lig; en yakın güçteki rakip. */
+export function pairClans<T extends { id: number; strength: number; slot: number }>(q: T[], maxSlotGap = 2): [T, T][] {
+  const left = [...q].sort((a, b) => a.strength - b.strength || a.id - b.id); const pairs: [T, T][] = [];
+  while (left.length > 1) {
+    const a = left.shift()!; let bi = -1, best = Infinity;
+    left.forEach((b, i) => { const gap = Math.abs(a.slot - b.slot); if (gap > maxSlotGap) return; const d = Math.abs(a.strength - b.strength) + gap * 2; if (d < best) { best = d; bi = i; } });
+    if (bi >= 0) pairs.push([a, left.splice(bi, 1)[0]]);
+  }
+  return pairs;
+}

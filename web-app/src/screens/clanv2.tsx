@@ -110,11 +110,53 @@ function Members({ clan, onChange, effect }: { clan: any; onChange: () => void; 
       {can('kick') && m.userId !== sess?.id && S.ROLE_RANK[clan.role as S.Role] > S.ROLE_RANK[m.role as S.Role] && <button className="btn sec sm" onClick={() => act('/api/clan/kick', { userId: m.userId })}>{t('v2.kick')}</button>}</div>)}
       <button className="btn sec sm full" style={{ marginTop: 8 }} onClick={() => act('/api/clan/leave', {})}>{t('v2.leave')}</button></div></>;
 }
+
+const TIER_ICON = ['🥉', '🥈', '🥇', '💠', '💎', '🏆', '👑'];
+const fdt = (ts: number) => new Date(ts).toLocaleString();
+/** Klan savaşları ve klan ligi: gerçek sunucu verisi; başkan/yardımcı kuyruğa girer, kadro kilitlenir, maçlar sunucuda otomatik oynanır. */
+function Wars({ clan, onChange }: { clan: any; onChange: () => void }) {
+  const notify = useStore((x) => x.notify); const [tick, setTick] = useState(0); const w = useApi<any>('/api/war/me', [tick]); const tb = useApi<any>('/api/war/table', [tick]);
+  const [size, setSize] = useState<5 | 10 | 20>(5); const [sel, setSel] = useState<number[]>([]); const [an, setAn] = useState<any>(null); const [open, setOpen] = useState('');
+  const mem: any[] = clan.members; const uname = (id: number) => mem.find((m) => m.userId === id)?.name || `#${id}`;
+  const done = async (p: Promise<any>) => { const r = await p; notify(r.ok ? t('common.success') : errText(r.data?.error)); setTick((x) => x + 1); onChange(); };
+  const toggle = (id: number) => setSel((x) => (x.includes(id) ? x.filter((y) => y !== id) : x.length < size ? [...x, id] : x));
+  const act = w.d?.active; const opp = act ? (act.a === clan.id ? act.b : act.a) : 0; const mine = act ? (act.a === clan.id ? act.rosterA : act.rosterB) : [];
+  const loadAn = async (id: string) => { const r = await api<any>('GET', `/api/war/${id}/analysis`); if (r.ok) { setAn(r.data); setOpen(id); } else notify(errText(r.data?.error)); };
+  if (w.loading && !w.d) return <Status loading err="" />; if (w.err) return <Status loading={false} err={w.err} />; const L = w.d.league;
+  return <>
+    <div className="card"><div className="row2"><b style={{ fontSize: 17 }}>{TIER_ICON[L.tier]} {t(`v2.war.tier.${L.tier}`)} {['I', 'II', 'III'][L.div]}</b><span className="sp" /><Tag c="y">{L.pts} {t('v2.war.pts')}</Tag></div>
+      <p className="sm mut">{t('v2.war.record', { w: L.w, d: L.d, l: L.l })} · {t('v2.war.unbeaten')}: {L.unbeaten}</p>
+      <div className="row2" style={{ gap: 4 }}>{L.form.map((f: string, i: number) => <span key={i} className={`fxtag ${f === 'W' ? 'gold' : f === 'D' ? 'silver' : 'bronze'}`}>{f}</span>)}{L.form.length === 0 && <span className="sm mut">{t('v2.war.noForm')}</span>}</div></div>
+    {!act && !w.d.queue && w.d.canManage && <div className="card"><h3>{t('v2.war.new')}</h3>
+      <div className="row2" style={{ gap: 6 }}>{([5, 10, 20] as const).map((n) => <button key={n} className={`btn sm ${size === n ? '' : 'sec'}`} disabled={mem.length < n} onClick={() => { setSize(n); setSel([]); }}>{n}v{n}</button>)}</div>
+      <p className="sm mut">{t('v2.war.rosterHint', { n: size, c: sel.length })}</p>
+      <div className="row2" style={{ gap: 4, flexWrap: 'wrap' }}>{mem.map((m) => <button key={m.userId} className={`btn sm ${sel.includes(m.userId) ? '' : 'sec'}`} onClick={() => toggle(m.userId)}>{m.name}</button>)}</div>
+      <button className="btn full" style={{ marginTop: 8 }} disabled={mem.length < size || (sel.length !== 0 && sel.length !== size)} onClick={() => done(api('POST', '/api/war/queue', { size, roster: sel.length ? sel : undefined }))}>{t('v2.war.enter')}</button></div>}
+    {w.d.queue && <div className="card"><b>{t('v2.war.searching', { n: w.d.queue.size })}</b><p className="sm mut">{t('v2.war.searchingNote')}</p>{w.d.canManage && <button className="btn sec sm" onClick={() => done(api('POST', '/api/war/cancel', {}))}>{t('v2.war.cancel')}</button>}</div>}
+    {act && <div className="card"><div className="row2"><b>{act.size}v{act.size}</b><Tag>{act.status === 'scheduled' ? t('v2.war.scheduled') : t('v2.war.locked')}</Tag><span className="sp" /><small className="mut">{t('v2.war.vs')} #{opp}</small></div>
+      <p className="sm mut">{t('v2.war.lockAt')}: {fdt(act.lockAt)} · {t('v2.war.startAt')}: {fdt(act.startAt)}</p><p className="sm">{t('v2.war.strength')}: {act.a === clan.id ? act.strengthA : act.strengthB} / {act.a === clan.id ? act.strengthB : act.strengthA}</p>
+      <p className="sm mut">{t('v2.war.roster')}: {mine.map(uname).join(', ')}</p><p className="sm mut">{t('v2.war.offlineNote')}</p>
+      <div className="row2" style={{ gap: 6 }}><button className="btn sm" onClick={() => loadAn(act.id)}>{t('v2.war.analysis')}</button>
+        {w.d.canManage && act.status === 'scheduled' && <button className="btn sec sm" disabled={sel.length !== act.size} onClick={() => done(api('POST', '/api/war/roster', { warId: act.id, roster: sel }))}>{t('v2.war.setRoster')} ({sel.length}/{act.size})</button>}</div>
+      {w.d.canManage && act.status === 'scheduled' && <div className="row2" style={{ gap: 4, flexWrap: 'wrap', marginTop: 6 }}>{mem.map((m) => <button key={m.userId} className={`btn sm ${sel.includes(m.userId) ? '' : 'sec'}`} onClick={() => toggle(m.userId)}>{m.name}</button>)}</div>}</div>}
+    {an && open && <div className="card"><div className="row2"><Crest id={an.clan.crest} size={40} /><b>{an.clan.name}</b><Tag>{an.clan.tag}</Tag><span className="sp" /><button className="btn sec sm" onClick={() => { setAn(null); setOpen(''); }}>×</button></div>
+      <div className="row sm"><span>{t('v2.war.an.league')}</span><span className="sp" /><b>{t(`v2.war.tier.${S.CLAN_TIERS.indexOf(an.clan.league)}`)}</b></div>
+      <div className="row sm"><span>{t('v2.prestige')}</span><span className="sp" /><b>{an.clan.prestige}</b></div><div className="row sm"><span>{t('v2.war.an.motivation')}</span><span className="sp" /><b>{an.clan.motivation}</b></div>
+      <div className="row sm"><span>{t('v2.fanPower')}</span><span className="sp" /><b>{an.clan.fans.toLocaleString('tr-TR')}</b></div><div className="row sm"><span>{t('v2.war.an.avg')}</span><span className="sp" /><b>{an.avgStrength}</b></div>
+      <div className="row sm"><span>{t('v2.war.an.winRate')}</span><span className="sp" /><b>%{an.winRate}</b></div><div className="row sm"><span>{t('v2.war.an.attack')} / {t('v2.war.an.defense')}</span><span className="sp" /><b>{an.attack} / {an.defense}</b></div>
+      <div className="row2" style={{ gap: 4, margin: '6px 0' }}>{an.form.map((f: string, i: number) => <span key={i} className={`fxtag ${f === 'W' ? 'gold' : f === 'D' ? 'silver' : 'bronze'}`}>{f}</span>)}</div>
+      <small className="mut">{t('v2.war.an.roster')}: {an.roster.map((r: any) => `${r.name} (${r.rating})`).join(', ')}</small></div>}
+    {tb.d && <div className="card"><h3>{t('v2.war.table')}</h3>{tb.d.rows.map((r: any, i: number) => <div className="plist" key={r.clanId}><span className="sp"><b>{i + 1}. {r.name}</b> <Tag>{r.tag}</Tag><br /><small className="mut">{r.w}-{r.d}-{r.l} · {r.diff >= 0 ? '+' : ''}{r.diff}</small></span><b>{r.pts}</b></div>)}<small className="mut">{t('v2.war.moveRule')}</small></div>}
+    {w.d.history.length > 0 && <div className="card"><h3>{t('v2.war.history')}</h3>{w.d.history.map((h: any) => { const me = h.a === clan.id; const won = h.result.winner === (me ? 'a' : 'b'); const draw = h.result.winner === 'draw'; return <div className="plist" key={h.id} onClick={() => setOpen(open === 'h' + h.id ? '' : 'h' + h.id)}><span className="sp"><b>{h.size}v{h.size}</b> {me ? h.result.a : h.result.b}–{me ? h.result.b : h.result.a} <span className={`fxtag ${draw ? 'silver' : won ? 'gold' : 'bronze'}`}>{draw ? 'B' : won ? 'G' : 'M'}</span>
+        {open === 'h' + h.id && <><br />{h.matches.map((m: any, i: number) => <small className="mut" key={i}>{me ? m.ga : m.gb}-{me ? m.gb : m.ga}{i < h.matches.length - 1 ? ' · ' : ''}</small>)}</>}</span></div>; })}</div>}
+  </>;
+}
+
 function Tournaments({ clan, onChange }: { clan: any; onChange: () => void }) {
   const notify = useStore((x) => x.notify); const l = useApi<any[]>('/api/clan/tournaments'); const can = clan.perms.includes('tournament');
   const reg = async (tr: any) => { const ids = clan.members.map((m: any) => m.userId).slice(0, tr.teamSize); const r = await api('POST', `/api/clan/tournaments/${tr.id}/register`, { members: ids }); notify(r.ok ? t('common.success') : errText(r.data?.error)); if (r.ok) { onChange(); l.reload(); } };
   const cancel = async (tr: any) => { const r = await api('POST', `/api/clan/tournaments/${tr.id}/cancel`, {}); notify(r.ok ? t('v2.refunded', { n: money(r.data.refunded) }) : errText(r.data?.error)); if (r.ok) { onChange(); l.reload(); } };
-  return <><Status loading={l.loading} err={l.err} />{l.d && l.d.length === 0 && <div className="card"><p className="sm mut">{t('v2.noTournaments')}</p></div>}
+  return <><Wars clan={clan} onChange={onChange} /><Status loading={l.loading} err={l.err} />{l.d && l.d.length === 0 && <div className="card"><p className="sm mut">{t('v2.noTournaments')}</p></div>}
     {l.d?.map((tr) => <div className="card" key={tr.id}><div className="row2"><b>{tr.name}</b><Tag>{tr.teamSize}v{tr.teamSize}</Tag></div><p className="sm">{t('v2.fee')}: <b>{money(tr.fee)}</b> · {t('v2.regOpen')}: {new Date(tr.opensAt).toLocaleDateString()} → {new Date(tr.locksAt).toLocaleDateString()}</p><p className="sm mut">{tr.rulesPublished}</p><p className="sm mut">{t('v2.prizeNote')}</p>
       {can && tr.status === 'open' && <div className="row2" style={{ gap: 6 }}><button className="btn sm" onClick={() => reg(tr)}>{t('v2.register')}</button><button className="btn sec sm" onClick={() => cancel(tr)}>{t('v2.cancelReg')}</button></div>}</div>)}</>;
 }
