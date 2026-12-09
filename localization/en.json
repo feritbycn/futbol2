@@ -365,7 +365,7 @@
  "match.start": "Kick off",
  "match.skip": "Skip to end",
  "match.pause": "Pause",
- "match.resume": "Resume",
+ "match.resume": "Resume match",
  "match.speed": "Speed",
  "match.mode": "Management",
  "match.auto": "Fully automatic",
@@ -1993,9 +1993,13 @@
  "match.noEvents": "No key events recorded.",
  "match.stats": "Statistics",
  "match.onTarget": "Shots on target",
+ "match.exit": "Exit",
+ "match.commentary": "Match commentary",
+ "match.yellowBan": "Yellow card ban",
+ "match.yellowBanNote": "Reached {n} yellow cards, banned for 1 match",
+ "match.resumeTitle": "You have a match in progress",
  "match.finishedBg": "The live match ended. Open the result in Matches.",
  "match.leave": "Leave (match continues)",
  "match.liveResume": "Live match in progress – watch",
- "match.commentary": "Match commentary",
  "match.ycSusp": "Yellow-card suspension (3 yellows)"
 }

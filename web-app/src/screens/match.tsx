@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MatchEngine, MatchEvent, MatchResult, Side, Frame, HEAT_COLS, HEAT_ROWS } from '@fi/match-engine';
+import { MatchEngine, MatchConfig, MatchEvent, MatchResult, Side, Frame, HEAT_COLS, HEAT_ROWS } from '@fi/match-engine';
 import { Tactics, getFormation } from '@fi/shared';
 import { t, tv, tCount, getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -15,6 +15,7 @@ const EvIcon = ({ t }: { t: string }) => {
   return m[t] ? <Icon name={m[t]} size={13} style={{ marginInlineEnd: 5, color: t === 'goal' ? '#fff' : undefined }} /> : null;
 };
 import { Page, TacticsPanel } from './main';
+import { LIVE } from '../game/live';
 
 const SPEED: Record<string, number> = { summary: 14, normal: 4, detailed: 2 }; // tick/sn → ~75 sn / 4 dk / 8 dk
 
@@ -65,6 +66,7 @@ export function Live() {
   const { save: s, params, go, mutate, root } = useStore() as any;
   const save = s as G.Save;
   const fx = save.fixtures.find((f) => f.id === params.fixtureId)!;
+<<<<<<< HEAD
   const sess = useMemo(() => { if (SESS && SESS.fxId === fx.id && !SESS.ended) return SESS; const cfg0 = G.matchConfig(save, fx); const en = new MatchEngine(cfg0); SESS = { fxId: fx.id, engine: en, cfg: cfg0, mySide: fx.home === G.MY_ID ? 'home' : 'away', tps: SPEED[save.watch] || 4, events: [], prev: en.frame(), cur: en.frame(), acc: 0, ended: false, paused: false, speedMul: 1, attached: true }; return SESS; }, []);
   sess.attached = true; useEffect(() => () => { sess.attached = false; }, []);
   const cfg = sess.cfg, engine = sess.engine;
@@ -78,6 +80,24 @@ export function Live() {
   const finish = () => {
     if (ended.current) return; ended.current = true;
     const res = finalizeSess(sess) || engine.result();
+=======
+  const resumed = LIVE.id === fx.id && !!LIVE.engine && !LIVE.engine.done;
+  const cfg = useMemo(() => (resumed ? (LIVE.cfg as MatchConfig) : G.matchConfig(save, fx)), []);
+  const engine = useMemo(() => (resumed ? (LIVE.engine as MatchEngine) : new MatchEngine(cfg)), []);
+  if (!resumed) { LIVE.id = fx.id; LIVE.engine = engine; LIVE.cfg = cfg; LIVE.events = []; LIVE.speed = 1; }
+  const mySide: Side = fx.home === G.MY_ID ? 'home' : 'away';
+  const att = useMemo(() => C.attendanceInfo(save, fx), []);
+  const cv = useRef<HTMLCanvasElement>(null); const wrap = useRef<HTMLDivElement>(null);
+  const [events, setEvents] = useState<MatchEvent[]>(() => (resumed ? LIVE.events || [] : [])), [snap, setSnap] = useState(() => engine.snapshot()), [paused, setPaused] = useState(false), [panel, setPanel] = useState<string>(''), [speedMul, setSpeedMul] = useState(resumed ? LIVE.speed || 1 : 1);
+  LIVE.events = events; LIVE.speed = speedMul;
+  const prev = useRef<Frame>(engine.frame()), cur = useRef<Frame>(engine.frame()), acc = useRef(0), t0 = useRef(performance.now()), ended = useRef(false), pausedRef = useRef(false), lastTs = useRef(0);
+  pausedRef.current = paused || !!panel;
+  const home = cfg.home, away = cfg.away; 
+  const finish = () => {
+    if (ended.current) return; ended.current = true; LIVE.id = undefined; LIVE.engine = undefined;
+    const res = engine.result();
+    mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === fx.id)!; return G.finishMyMatch(x, f, res); });
+>>>>>>> origin/main
     go('report', { result: res, cfg, mySide });
   };
   const pushEvents = (evs: MatchEvent[]) => { if (evs.length) { setSfxEnabled(!!save.settings.sound); setCrowdEnabled(save.settings.crowd !== false); const order = ['fulltime', 'halftime', 'red', 'secondYellow', 'goal', 'penaltyScored', 'penaltyAwarded', 'yellow', 'injury', 'offside', 'foul', 'kickoff', 'penaltySaved', 'penaltyMissed', 'post', 'bigChance']; const top = order.find((k) => evs.some((e) => e.type === k)); if (top) playEvent(top); } if (evs.length) setEvents((e) => { const nx = [...evs.filter((x) => commentary(x, home.name, away.name)), ...e].slice(0, 60); sess.events = nx; return nx; }); };
@@ -132,7 +152,11 @@ export function Live() {
       <div className="content">
         <div ref={wrap} style={{ position: 'relative', width: '100%', aspectRatio: '1 / 0.64', overflow: 'hidden', borderRadius: 12 }}><canvas ref={cv} className="pitch2d" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} /></div>
         <div className="mctl">
+<<<<<<< HEAD
           <button className="btn sm sec" onClick={() => go('matches')} aria-label={t('match.leave')}>⌂ {t('match.leave')}</button>
+=======
+          <button className="btn sm sec" onClick={() => { setPaused(true); root('home'); }}>← {t('match.exit')}</button>
+>>>>>>> origin/main
           <button className="btn sm sec" onClick={() => setPaused(!paused)}>{paused ? '▶' : '⏸'}</button>
           <button className="btn sm sec" onClick={() => setSpeedMul(speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1)}>x{speedMul}</button>
           <button className="btn sm" onClick={() => setPanel('tactics')}>{t('match.intervene')}</button><button className="btn sm sec" onClick={() => setPanel('subs')}>{t('match.subs')} ({snap.subsLeft[mySide]})</button>
@@ -180,11 +204,13 @@ export function Report() {
       {(s.lastYcSusp || []).length > 0 && <div className="card" style={{ borderColor: '#f3c14b' }}><h3><span className="cardi"><i className="cd y" /></span>{t('match.ycSusp')}</h3>{(s.lastYcSusp || []).map((n) => <div key={n} className="sm">{n}</div>)}</div>}
       <div className="card"><h3>{t('match.commentary')}</h3><div className="tl tlscroll">{[...r.events].reverse().filter((e) => commentary(e, cfg.home.name, cfg.away.name)).map((e, i) => <div className={`tl-i ${['goal', 'penaltyScored'].includes(e.type) ? 'goal' : ['red', 'yellow', 'secondYellow'].includes(e.type) ? 'card' : ''}`} key={i}><span className="tl-m">{e.minute}{e.extra ? `+${e.extra}` : ''}'</span><span className="tl-t"><EvIcon t={e.type} />{commentary(e, cfg.home.name, cfg.away.name)}</span></div>)}</div></div>
       <div className="card"><h3>{t('match.goals')}</h3>{goals.map((e, i) => <div className="ev" key={i}><b>{e.minute}'</b><span>{e.side === 'home' ? cfg.home.short : cfg.away.short} · {e.playerName}{e.assistName ? ` (${e.assistName})` : ''} · {e.score[0]}-{e.score[1]}</span></div>)}{!goals.length && <span className="mut">-</span>}</div>
+      <div className="card"><h3>{t('match.commentary')}</h3><div className="tl tlscroll">{r.events.map((e) => ({ e, c: commentary(e, cfg.home.name, cfg.away.name) })).filter((x) => x.c && BIG.has(x.e.type)).map((x, i) => <div className="tl-i" key={i}><b>{x.e.minute}'</b> {x.c}</div>)}</div></div>
       <div className="card"><h3>{cfg.home.short} – {cfg.away.short}</h3>{rows.map(([k, u, a, b]) => <div className="stat" key={k}><b>{a}{u}</b><span>{t(k)}<div className="b"><i style={{ width: `${(a / Math.max(1, a + b)) * 100}%`, background: cfg.home.color }} /><i style={{ width: `${(b / Math.max(1, a + b)) * 100}%`, background: cfg.away.color }} /></div></span><b>{b}{u}</b></div>)}</div>
       <div className="card"><h3>{t('match.heatmap')}</h3><div className="seg" style={{ marginBottom: 8 }}><button className={heat === 'team' ? 'on' : ''} onClick={() => setHeat('team')}>{t('match.heat.team')}</button>{mine.slice(0, 3).map((p) => <button key={p.id} className={heat === p.id ? 'on' : ''} onClick={() => setHeat(p.id)}>{p.name.split(' ').pop()}</button>)}</div>
         <HeatMap data={heat === 'team' ? r.heat.ball[my] : r.heat.players[heat]} cols={HEAT_COLS} rows={HEAT_ROWS} /></div>
       <div className="card"><h3>{t('match.ratings')}</h3>{mine.map((p) => <div className="plist" key={p.id}><span className="sp sm">{p.name} ({t(`pos.${p.pos}`)})</span><span className="sm mut">{p.minutes}'</span><b style={{ color: p.rating >= 7.5 ? 'var(--green)' : p.rating < 6 ? 'var(--red)' : 'var(--txt)' }}>{p.rating.toFixed(1)}</b></div>)}</div>
       {(r.injuries.filter((i) => i.side === my).length > 0) && <div className="card"><h3>{t('match.newInjuries')}</h3>{r.injuries.filter((i) => i.side === my).map((i) => <div key={i.playerId} className="sm"><Icon name="injury" size={13} /> {mine.find((p) => p.id === i.playerId)?.name} – {i.matches} {t('common.matches')}</div>)}</div>}
+      {(() => { const ys = mine.filter((p) => p.yellow > 0 && (s.players.find((x) => x.id === p.id)?.suspension || 0) > 0 && !r.suspensions.some((q) => q.playerId === p.id)); return ys.length > 0 && <div className="card"><h3>{t('match.yellowBan')}</h3>{ys.map((p) => <div key={p.id} className="sm"><Icon name="redcard" size={13} /> {p.name} – {t('match.yellowBanNote', { n: G.YELLOW_LIMIT })}</div>)}</div>; })()}
       {(r.suspensions.filter((i) => i.side === my).length > 0) && <div className="card"><h3>{t('match.newSuspensions')}</h3>{r.suspensions.filter((i) => i.side === my).map((i) => <div key={i.playerId} className="sm"><Icon name="redcard" size={13} /> {mine.find((p) => p.id === i.playerId)?.name} – {i.matches}</div>)}</div>}
       <button className="btn full" onClick={() => root('home')}>{t('match.continue')}</button>
       <div style={{ height: 24 }} />

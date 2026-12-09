@@ -184,7 +184,11 @@ export function addXp(s: Save, gain: number) {
 }
 
 /** Oynanan maçtan sonra tüm durumu günceller ve ligin diğer maçlarını simüle eder. */
+<<<<<<< HEAD
 export const YC_LIMIT = 3;
+=======
+export const YELLOW_LIMIT = 3;
+>>>>>>> origin/main
 export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   const myHome = f.home === MY_ID, mySide = myHome ? 'home' : 'away';
   const gf = res.score[myHome ? 0 : 1], ga = res.score[myHome ? 1 : 0];
@@ -198,6 +202,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     const st = p.stats; st.apps++; if (ps.started) st.starts++;
     st.goals += ps.goals; st.assists += ps.assists; st.shots += ps.shots; st.shotsOnTarget += ps.onTarget; st.passes += ps.passes; st.passesOk += ps.passesOk;
     st.tackles += ps.tackles; st.saves += ps.saves; st.yellow += ps.yellow; st.red += ps.red; st.ratingSum += ps.rating;
+    if (ps.yellow > 0 && !res.suspensions.some((x) => x.playerId === ps.id)) { p.yAcc = (p.yAcc || 0) + ps.yellow; if (p.yAcc >= YELLOW_LIMIT) { p.yAcc -= YELLOW_LIMIT; p.suspension = Math.max(p.suspension, 1); } } // sarı kart birikimi: 3 sarı → 1 maç ceza
     if (ga === 0 && (ps.pos === 'GK' || ps.pos === 'CB') && ps.minutes >= 60) st.cleanSheets++;
     p.fitness = clamp(ps.fitnessEnd, 0, 100);
     p.xp += Math.round(ps.minutes / 9) + ps.goals * 3 + ps.assists * 2;

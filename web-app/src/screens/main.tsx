@@ -10,6 +10,7 @@ import { SkillBadge } from '../ui/icons';
 import * as C from '../game/club';
 import { SAT_COLORS, satLevel, clubCfg, repClass } from '@fi/shared';
 import { NewsList } from './club';
+import { liveMatchId } from '../game/live';
 
 export const Page = ({ title, back, children, nav = false, right, sub, banner }: { title: string; back?: boolean; children: React.ReactNode; nav?: boolean; right?: React.ReactNode; sub?: string; banner?: string }) => (
   <><TopBar title={title} back={back} right={right} sub={sub} banner={banner} /><div className="content">{children}</div>{nav && <Nav />}</>
@@ -29,6 +30,7 @@ export function Home() {
   const last = s.history[0];
   return (
     <Page title={s.club.name} nav right={<span className="badge-demo">{t('home.demoBadge')}</span>}>
+      {liveMatchId() && <div className="card" style={{ borderColor: 'var(--green)' }}><b>{t('match.resumeTitle')}</b><button className="btn full" style={{ marginTop: 6 }} onClick={() => go('live', { fixtureId: liveMatchId() })}>{t('match.resume')} ›</button></div>}
       {s.pendingClub && <div className="card" style={{ borderColor: 'var(--gold)' }}><b>{t('club.pendingTitle')}</b><p className="sm mut">{t('club.pendingBody')}</p><button className="btn full" onClick={() => go('team')}>{t('club.pendingBtn')}</button></div>}
       <div className="hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.05) 0%,rgba(5,11,34,.7) 40%,#050b22 75%),url(${asset('stadium-assets/stadium_8_90000.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center top' }}>
         <div className="hero-top"><Emblem club={s.club} size={48} /><div className="sp"><b><UserName name={s.username} crest={s.clan?.crest} size={26} /></b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>

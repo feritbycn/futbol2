@@ -365,7 +365,7 @@
  "match.start": "Maçı başlat",
  "match.skip": "Sona atla",
  "match.pause": "Duraklat",
- "match.resume": "Devam",
+ "match.resume": "Maça devam et",
  "match.speed": "Hız",
  "match.mode": "Yönetim",
  "match.auto": "Tam otomatik",
@@ -1993,9 +1993,13 @@
  "match.noEvents": "Kayıtlı önemli olay yok.",
  "match.stats": "İstatistikler",
  "match.onTarget": "İsabetli şut",
+ "match.exit": "Çık",
+ "match.commentary": "Maç anlatımı",
+ "match.yellowBan": "Sarı kart cezası",
+ "match.yellowBanNote": "{n} sarı kart biriktirdi, 1 maç cezalı",
+ "match.resumeTitle": "Devam eden maçın var",
  "match.finishedBg": "Canlı maç bitti. Sonucu Maçlar ekranından açabilirsin.",
  "match.leave": "Çık (maç sürer)",
  "match.liveResume": "Canlı maç devam ediyor – izle",
- "match.commentary": "Maç anlatımı",
  "match.ycSusp": "Sarı kart cezası (3 sarı)"
 }
