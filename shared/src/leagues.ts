@@ -90,6 +90,7 @@ export function buildWorld(seed = 'world-v1'): World {
 const womenName = (n: string) => (n.includes('FK') || n.includes('SK') ? n : `${n}`) + ' W';
 export function shortOf(name: string): string {
   const parts = name.replace(/\b(FC|FK|SK|W|Women|Kadın)\b/g, '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) { const raw = name.replace(/[^\p{L}\p{N}]/gu, ''); return (raw.slice(0, 3) || 'FK').toUpperCase(); } // yalnız "FK/Kadın" gibi sözcüklerden oluşan ad
   if (parts.length === 1) return parts[0].slice(0, 3).toUpperCase();
   return (parts[0][0] + parts[1].slice(0, 2)).toUpperCase();
 }
