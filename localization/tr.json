@@ -1992,5 +1992,10 @@
  "match.summary": "Maç özeti",
  "match.noEvents": "Kayıtlı önemli olay yok.",
  "match.stats": "İstatistikler",
- "match.onTarget": "İsabetli şut"
+ "match.onTarget": "İsabetli şut",
+ "match.finishedBg": "Canlı maç bitti. Sonucu Maçlar ekranından açabilirsin.",
+ "match.leave": "Çık (maç sürer)",
+ "match.liveResume": "Canlı maç devam ediyor – izle",
+ "match.commentary": "Maç anlatımı",
+ "match.ycSusp": "Sarı kart cezası (3 sarı)"
 }

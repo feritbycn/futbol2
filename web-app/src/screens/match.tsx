@@ -44,26 +44,43 @@ function commentary(ev: MatchEvent, home: string, away: string): string | null {
 }
 const BIG = new Set(['goal', 'penaltyScored', 'penaltyMissed', 'penaltySaved', 'red', 'secondYellow', 'yellow', 'injury', 'sub', 'halftime', 'fulltime', 'kickoff', 'save', 'post', 'bigChance', 'penaltyAwarded', 'corner', 'offside', 'miss']);
 
+interface LiveSess { fxId: string; engine: MatchEngine; cfg: ReturnType<typeof G.matchConfig>; mySide: Side; tps: number; events: MatchEvent[]; prev: Frame; cur: Frame; acc: number; ended: boolean; paused: boolean; speedMul: number; attached: boolean }
+let SESS: LiveSess | null = null;
+export const liveFixture = () => (SESS && !SESS.ended ? SESS.fxId : null);
+function finalizeSess(S: LiveSess): MatchResult | null {
+  if (S.ended) return null; S.ended = true; const res = S.engine.result();
+  useStore.getState().mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === S.fxId); return f ? G.finishMyMatch(x, f, res) : null; });
+  return res;
+}
+// Canlı maç ekrandan çıkılınca da arka planda (uygulama açıkken) sürer; bitince bildirim verir.
+let lastBg = performance.now();
+setInterval(() => {
+  const now = performance.now(), dt = Math.min(1, (now - lastBg) / 1000); lastBg = now; const S = SESS; if (!S || S.ended || S.attached || S.paused) return;
+  S.acc += dt * S.tps * S.speedMul; let evs: MatchEvent[] = [], n = 0;
+  while (S.acc >= 1 && !S.engine.done && n < 60) { S.acc -= 1; const r = S.engine.step(); S.prev = S.cur; S.cur = r.frame; evs = evs.concat(r.events); n++; }
+  if (evs.length) S.events = [...evs.filter((x) => commentary(x, S.cfg.home.name, S.cfg.away.name)), ...S.events].slice(0, 60);
+  if (S.engine.done) { finalizeSess(S); useStore.getState().notify(t('match.finishedBg')); }
+}, 250);
 export function Live() {
   const { save: s, params, go, mutate, root } = useStore() as any;
   const save = s as G.Save;
   const fx = save.fixtures.find((f) => f.id === params.fixtureId)!;
-  const cfg = useMemo(() => G.matchConfig(save, fx), []);
-  const engine = useMemo(() => new MatchEngine(cfg), []);
-  const mySide: Side = fx.home === G.MY_ID ? 'home' : 'away';
+  const sess = useMemo(() => { if (SESS && SESS.fxId === fx.id && !SESS.ended) return SESS; const cfg0 = G.matchConfig(save, fx); const en = new MatchEngine(cfg0); SESS = { fxId: fx.id, engine: en, cfg: cfg0, mySide: fx.home === G.MY_ID ? 'home' : 'away', tps: SPEED[save.watch] || 4, events: [], prev: en.frame(), cur: en.frame(), acc: 0, ended: false, paused: false, speedMul: 1, attached: true }; return SESS; }, []);
+  sess.attached = true; useEffect(() => () => { sess.attached = false; }, []);
+  const cfg = sess.cfg, engine = sess.engine;
+  const mySide: Side = sess.mySide;
   const att = useMemo(() => C.attendanceInfo(save, fx), []);
   const cv = useRef<HTMLCanvasElement>(null); const wrap = useRef<HTMLDivElement>(null);
-  const [events, setEvents] = useState<MatchEvent[]>([]), [snap, setSnap] = useState(() => engine.snapshot()), [paused, setPaused] = useState(false), [panel, setPanel] = useState<string>(''), [speedMul, setSpeedMul] = useState(1);
-  const prev = useRef<Frame>(engine.frame()), cur = useRef<Frame>(engine.frame()), acc = useRef(0), t0 = useRef(performance.now()), ended = useRef(false), pausedRef = useRef(false), lastTs = useRef(0);
+  const [events, setEvents] = useState<MatchEvent[]>(sess.events), [snap, setSnap] = useState(() => engine.snapshot()), [paused, setPaused] = useState(sess.paused), [panel, setPanel] = useState<string>(''), [speedMul, setSpeedMul] = useState(sess.speedMul);
+  const prev = useRef<Frame>(sess.prev), cur = useRef<Frame>(sess.cur), acc = useRef(sess.acc), t0 = useRef(performance.now()), ended = useRef(false), pausedRef = useRef(false), lastTs = useRef(0);
   pausedRef.current = paused || !!panel;
   const home = cfg.home, away = cfg.away; 
   const finish = () => {
     if (ended.current) return; ended.current = true;
-    const res = engine.result();
-    mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === fx.id)!; return G.finishMyMatch(x, f, res); });
+    const res = finalizeSess(sess) || engine.result();
     go('report', { result: res, cfg, mySide });
   };
-  const pushEvents = (evs: MatchEvent[]) => { if (evs.length) { setSfxEnabled(!!save.settings.sound); setCrowdEnabled(save.settings.crowd !== false); const order = ['fulltime', 'halftime', 'red', 'secondYellow', 'goal', 'penaltyScored', 'penaltyAwarded', 'yellow', 'injury', 'offside', 'foul', 'kickoff', 'penaltySaved', 'penaltyMissed', 'post', 'bigChance']; const top = order.find((k) => evs.some((e) => e.type === k)); if (top) playEvent(top); } if (evs.length) setEvents((e) => [...evs.filter((x) => commentary(x, home.name, away.name)), ...e].slice(0, 60)); };
+  const pushEvents = (evs: MatchEvent[]) => { if (evs.length) { setSfxEnabled(!!save.settings.sound); setCrowdEnabled(save.settings.crowd !== false); const order = ['fulltime', 'halftime', 'red', 'secondYellow', 'goal', 'penaltyScored', 'penaltyAwarded', 'yellow', 'injury', 'offside', 'foul', 'kickoff', 'penaltySaved', 'penaltyMissed', 'post', 'bigChance']; const top = order.find((k) => evs.some((e) => e.type === k)); if (top) playEvent(top); } if (evs.length) setEvents((e) => { const nx = [...evs.filter((x) => commentary(x, home.name, away.name)), ...e].slice(0, 60); sess.events = nx; return nx; }); };
   useEffect(() => {
     if (save.watch === 'fast') { const r = engine.runToEnd(); setEvents([...r.events].reverse().filter((x) => commentary(x, home.name, away.name)).slice(0, 60)); finish(); return; }
     let raf = 0; const tps = SPEED[save.watch] || 4;
@@ -74,6 +91,7 @@ export function Live() {
         let n = 0, evs: MatchEvent[] = [];
         while (acc.current >= 1 && !engine.done && n < 40) { acc.current -= 1; const r = engine.step(); prev.current = cur.current; cur.current = r.frame; evs = evs.concat(r.events); n++; }
         if (n) { pushEvents(evs); setSnap(engine.snapshot()); }
+        sess.prev = prev.current; sess.cur = cur.current; sess.acc = acc.current;
         if (engine.done) { setTimeout(finish, 900); }
       }
       draw(Math.min(1, acc.current));
@@ -82,7 +100,7 @@ export function Live() {
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, []);
-  const speedMulRef = useRef(1); speedMulRef.current = speedMul;
+  const speedMulRef = useRef(sess.speedMul); speedMulRef.current = speedMul; sess.speedMul = speedMul; sess.paused = paused;
 
   function draw(a: number) {
     const c = cv.current, w = wrap.current; if (!c || !w) return; const W = Math.min(w.clientWidth, 560), H = Math.round(W * 0.64); if (W < 50) return; if (c.width !== W * 2) { c.width = W * 2; c.height = H * 2; }
@@ -114,16 +132,17 @@ export function Live() {
       <div className="content">
         <div ref={wrap} style={{ position: 'relative', width: '100%', aspectRatio: '1 / 0.64', overflow: 'hidden', borderRadius: 12 }}><canvas ref={cv} className="pitch2d" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} /></div>
         <div className="mctl">
+          <button className="btn sm sec" onClick={() => go('matches')} aria-label={t('match.leave')}>⌂ {t('match.leave')}</button>
           <button className="btn sm sec" onClick={() => setPaused(!paused)}>{paused ? '▶' : '⏸'}</button>
           <button className="btn sm sec" onClick={() => setSpeedMul(speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1)}>x{speedMul}</button>
           <button className="btn sm" onClick={() => setPanel('tactics')}>{t('match.intervene')}</button><button className="btn sm sec" onClick={() => setPanel('subs')}>{t('match.subs')} ({snap.subsLeft[mySide]})</button>
           <button className="btn sm sec" onClick={() => { engine.runToEnd(); setSnap(engine.snapshot()); finish(); }}>⏭ {t('match.skip')}</button></div>
+        <div className="card"><h3>{t('match.timeline')}</h3><div className="tl tlscroll">{events.map((e, i) => <div className={`tl-i ${['goal', 'penaltyScored'].includes(e.type) ? 'goal' : ['red', 'yellow', 'secondYellow'].includes(e.type) ? 'card' : ''}`} key={i}><span className="tl-m">{e.minute}{e.extra ? `+${e.extra}` : ''}'</span><span className="tl-t">{<EvIcon t={e.type} />}{commentary(e, home.name, away.name)}</span></div>)}</div></div>
         <div className="card"><h3>{home.short} – {away.short}</h3>
           {([['poss', poss, 100 - poss, '%', 'match.possession'], ['sh', st.home.shots, st.away.shots, '', 'match.shots'], ['on', st.home.onTarget, st.away.onTarget, '', 'match.shotsOn'], ['co', st.home.corners, st.away.corners, '', 'match.corners'], ['fo', st.home.fouls, st.away.fouls, '', 'match.fouls'], ['of', st.home.offsides, st.away.offsides, '', 'match.offsides']] as [string, number, number, string, string][]).map(([k, a, b2, u, l]) => <div className="stat" key={k}><b>{a}{u}</b><span>{t(l)}<div className="b"><i style={{ width: `${(a / Math.max(1, a + b2)) * 100}%`, background: home.color }} /><i style={{ width: `${(b2 / Math.max(1, a + b2)) * 100}%`, background: away.color }} /></div></span><b>{b2}{u}</b></div>)}
           <div className="stat"><b>{st.home.xg.toFixed(2)}</b><span>{t('match.xg')}<div className="b"><i style={{ width: `${(st.home.xg / Math.max(0.01, st.home.xg + st.away.xg)) * 100}%`, background: home.color }} /><i style={{ width: `${(st.away.xg / Math.max(0.01, st.home.xg + st.away.xg)) * 100}%`, background: away.color }} /></div></span><b>{st.away.xg.toFixed(2)}</b></div>
         </div>
         {att && <div className="card"><div className="row2 sm"><Icon name="crowd" size={16} /><b>{att.att.toLocaleString()}</b><span className="mut">/ {att.cap.toLocaleString()} · %{Math.round(att.fill * 100)}</span><span className="sp" /><Tag c={att.fill >= 0.95 ? 'g' : att.fill < 0.4 ? 'r' : undefined}>{t(att.fill >= 0.95 ? 'atm.full' : att.fill >= 0.7 ? 'atm.good' : att.fill >= 0.4 ? 'atm.half' : 'atm.empty')}</Tag></div></div>}
-        <div className="card"><h3>{t('match.timeline')}</h3><div className="tl tlscroll">{events.map((e, i) => <div className={`tl-i ${['goal', 'penaltyScored'].includes(e.type) ? 'goal' : ['red', 'yellow', 'secondYellow'].includes(e.type) ? 'card' : ''}`} key={i}><span className="tl-m">{e.minute}{e.extra ? `+${e.extra}` : ''}'</span><span className="tl-t">{<EvIcon t={e.type} />}{commentary(e, home.name, away.name)}</span></div>)}</div></div>
       </div>
       {panel === 'tactics' && <Modal onClose={() => setPanel('')}><h3 className="gold">{t('match.intervene')}</h3><p className="sm mut">{t('tactic.warnDisruption')}</p>
         <TacticsPanel tactics={snap.tactics[mySide] as Tactics} onChange={(patch) => cmd({ type: 'tactics', patch })} />
@@ -158,6 +177,8 @@ export function Report() {
         <Tag c={gf > ga ? 'g' : gf < ga ? 'r' : 'y'}>{t(gf > ga ? 'result.win' : gf < ga ? 'result.loss' : 'result.draw')}</Tag>
         <div className="sm mut" style={{ marginTop: 6 }}>{t('match.xpGained')}: +{last?.xp} · {t('match.moneyGained')}: {last && (last.money >= 0 ? '+' : '')}{last?.money.toLocaleString()}</div></div>
       {motm && <div className="card"><h3>{t('match.motm')}</h3><b>{motm.name}</b> · {motm.rating.toFixed(1)} · <Icon name="ball" size={13} /> {motm.goals} · <Icon name="boot" size={13} /> {motm.assists}</div>}
+      {(s.lastYcSusp || []).length > 0 && <div className="card" style={{ borderColor: '#f3c14b' }}><h3><span className="cardi"><i className="cd y" /></span>{t('match.ycSusp')}</h3>{(s.lastYcSusp || []).map((n) => <div key={n} className="sm">{n}</div>)}</div>}
+      <div className="card"><h3>{t('match.commentary')}</h3><div className="tl tlscroll">{[...r.events].reverse().filter((e) => commentary(e, cfg.home.name, cfg.away.name)).map((e, i) => <div className={`tl-i ${['goal', 'penaltyScored'].includes(e.type) ? 'goal' : ['red', 'yellow', 'secondYellow'].includes(e.type) ? 'card' : ''}`} key={i}><span className="tl-m">{e.minute}{e.extra ? `+${e.extra}` : ''}'</span><span className="tl-t"><EvIcon t={e.type} />{commentary(e, cfg.home.name, cfg.away.name)}</span></div>)}</div></div>
       <div className="card"><h3>{t('match.goals')}</h3>{goals.map((e, i) => <div className="ev" key={i}><b>{e.minute}'</b><span>{e.side === 'home' ? cfg.home.short : cfg.away.short} · {e.playerName}{e.assistName ? ` (${e.assistName})` : ''} · {e.score[0]}-{e.score[1]}</span></div>)}{!goals.length && <span className="mut">-</span>}</div>
       <div className="card"><h3>{cfg.home.short} – {cfg.away.short}</h3>{rows.map(([k, u, a, b]) => <div className="stat" key={k}><b>{a}{u}</b><span>{t(k)}<div className="b"><i style={{ width: `${(a / Math.max(1, a + b)) * 100}%`, background: cfg.home.color }} /><i style={{ width: `${(b / Math.max(1, a + b)) * 100}%`, background: cfg.away.color }} /></div></span><b>{b}{u}</b></div>)}</div>
       <div className="card"><h3>{t('match.heatmap')}</h3><div className="seg" style={{ marginBottom: 8 }}><button className={heat === 'team' ? 'on' : ''} onClick={() => setHeat('team')}>{t('match.heat.team')}</button>{mine.slice(0, 3).map((p) => <button key={p.id} className={heat === p.id ? 'on' : ''} onClick={() => setHeat(p.id)}>{p.name.split(' ').pop()}</button>)}</div>
@@ -210,7 +231,8 @@ export function Matches() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go);
   return (
     <Page title={t('nav.matches')} nav>
-      <button className="btn full" disabled={G.seasonOver(s) || s.seasonStarted === false} onClick={() => go('prematch')}>{<Icon name="ball" size={18} />} {t('home.playMatch')}</button>
+      {liveFixture() && <button className="btn full" style={{ marginBottom: 8, background: 'linear-gradient(180deg,#34d27a,#168a4b)' }} onClick={() => go('live', { fixtureId: liveFixture() })}>● {t('match.liveResume')}</button>}
+      <button className="btn full" disabled={G.seasonOver(s) || s.seasonStarted === false || !!liveFixture()} onClick={() => go('prematch')}>{<Icon name="ball" size={18} />} {t('home.playMatch')}</button>
       <div className="card" style={{ marginTop: 12 }}><h3>{t('league.results')}</h3>{s.history.length === 0 && <span className="mut">-</span>}{s.history.map((h, i) => <button key={i} className="row plist sm" style={{ width: '100%', textAlign: 'start' }} onClick={() => go('matchsummary', { i })}><span>{t('league.round')} {h.round}</span><span className="sp">{h.home ? s.club.short : G.clubDef(s, h.opp).short} - {h.home ? G.clubDef(s, h.opp).short : s.club.short}</span><b>{h.home ? `${h.gf}-${h.ga}` : `${h.ga}-${h.gf}`}</b><Tag c={h.gf > h.ga ? 'g' : h.gf < h.ga ? 'r' : 'y'}>{t(h.gf > h.ga ? 'result.W' : h.gf < h.ga ? 'result.L' : 'result.D')}</Tag><span className="mut">›</span></button>)}</div>
       <button className="btn sec full" onClick={() => go('league')}>{t('more.table')}</button>
     </Page>

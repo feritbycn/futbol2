@@ -90,5 +90,10 @@
  "match.summary": "Match summary",
  "match.noEvents": "No key events recorded.",
  "match.stats": "Statistics",
- "match.onTarget": "Shots on target"
+ "match.onTarget": "Shots on target",
+ "match.finishedBg": "The live match ended. Open the result in Matches.",
+ "match.leave": "Leave (match continues)",
+ "match.liveResume": "Live match in progress – watch",
+ "match.commentary": "Match commentary",
+ "match.ycSusp": "Yellow-card suspension (3 yellows)"
 }
