@@ -7,7 +7,7 @@ import * as D from '../game/discipline';
 import * as J from '../game/jobs';
 import { Icon, Modal } from '../ui/common';
 import { Page } from './main';
-import { ProdIcon } from './discipline';
+import { ProdIcon, useCfgSync } from './discipline';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const KIND: Record<string, [string, string]> = { training: ['Antrenman programı', 'Training program'], stadium: ['Stadyum inşaatı', 'Stadium construction'], scout: ['Gözlemci araştırması', 'Scout research'] };
@@ -15,6 +15,7 @@ const SPEED: S.ProductId[] = ['speed1', 'speed3', 'speed6', 'speed12', 'speed24'
 const POS = ['GK', 'CB', 'LB', 'RB', 'CM', 'CAM', 'LW', 'RW', 'ST'];
 
 export function Jobs() {
+  useCfgSync();
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [ad, setAd] = useState<number | null>(null); const [start, setStart] = useState<'training' | 'scout' | null>(null); const [pl, setPl] = useState<string | null>(null);
   const cfg = D.cfgOf(s), d = D.disc(s); const jobs = J.jobsOf(s).filter((j) => !j.done); const done = J.jobsOf(s).filter((j) => j.done).slice(-5).reverse();
   const run = (f: (x: G.Save) => D.R, ok?: (r: D.R) => string) => { const r = mut((x: G.Save) => f(x)) as D.R; notify(r.ok ? (ok ? ok(r) : 'OK') : String(r.err)); };

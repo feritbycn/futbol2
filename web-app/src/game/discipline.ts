@@ -113,3 +113,8 @@ export function applyProduct(s: Save, product: S.ProductId, playerId?: string): 
   else { for (const x of list) { const n = Math.min(Math.max(x.morale, cfg.moraleProdCap), x.morale + val); if (n > x.morale) { x.morale = n; changed++; } } if (!changed) return { ok: false, err: 'already_full' }; } // ürünle moral tavanı: kötü yönetim ürünle tamamen çözülmez
   d.inv[product]--; const after = p ? (def.cat === 'health' ? p.injury?.matchesLeft ?? 0 : def.cat === 'energy' ? p.fitness : p.morale) : changed; log(s, { ty: 'product', pid: p?.id, name: p?.name || 'team', msg: product, p: { before, after, n: changed } }); return { ok: true, info: { before, after, n: changed } };
 }
+
+/** Çevrimiçi hesapta yönetim panelindeki ayarlar (fiyat, limit, etki, açık/kapalı) sunucudan alınıp kayda işlenir. Çevrimdışıysa son bilinen ayar kullanılır. */
+export async function syncCfg(): Promise<S.DiscCfg | null> {
+  const { api, getSess } = await on(); if (!getSess()) return null; const r = await api('GET', '/api/disc/cfg'); if (!r.ok) return null; const c = S.mergeDiscCfg(r.data); const { useStore } = await import('./store'); useStore.getState().mutate((x: Save) => { disc(x).cfg = c; }); return c;
+}

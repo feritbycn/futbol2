@@ -6,7 +6,7 @@ import * as G from '../game/state';
 import * as D from '../game/discipline';
 import { Icon, Modal, PlayerCard } from '../ui/common';
 import { Page } from './main';
-import { ProdIcon } from './discipline';
+import { ProdIcon, useCfgSync } from './discipline';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const INJ: Record<string, [string, string]> = { muscle: ['Kas sakatlığı', 'Muscle'], fatigue: ['Yorgunluk', 'Fatigue'], ankle: ['Ayak bileği', 'Ankle'], knee: ['Diz', 'Knee'], contact: ['Darbe', 'Contact'], long: ['Uzun süreli', 'Long-term'] };
@@ -14,6 +14,7 @@ const TREAT: S.ProductId[] = ['treatBasic', 'treatAdv', 'treatPro'];
 const NAMES: Record<string, [string, string]> = { treatBasic: ['Temel Tedavi', 'Basic'], treatAdv: ['Gelişmiş Tedavi', 'Advanced'], treatPro: ['Profesyonel Sağlık', 'Pro'] };
 
 export function HealthCenter() {
+  useCfgSync();
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [ad, setAd] = useState<number | null>(null); const [buy, setBuy] = useState(false);
   const cfg = D.cfgOf(s), d = D.disc(s), inj = s.players.filter((p) => p.injury);
   const mine = s.fixtures.filter((f) => !f.played && f.round >= s.round && (f.home === G.MY_ID || f.away === G.MY_ID)).sort((a, b) => a.round - b.round);

@@ -123,4 +123,11 @@ describe('oyun döngüsü', () => {
     // günlük kategori limiti (antrenman 2, stadyum 2, gözlemci 2) ve resmi maçla ilerleme
     const fx = G.myFixture(s)!; const r: any = simulateMatch(G.matchConfig(s, fx)); G.finishMyMatch(s, fx, r); expect(J.jobsOf(s).find((j) => j.id === sc.id)!.left).toBe(0);
   });
+  it('sunucudan gelen ayar kayda işlenince mağaza fiyatı, etkisi ve açık/kapalı durumu değişir', async () => {
+    const D = await import('../web-app/src/game/discipline'); const SH = await import('@fi/shared'); const s = mk(); s.diamonds = 100;
+    D.disc(s).cfg = SH.mergeDiscCfg({ adsEnabled: false, prices: { yellowPardon: 14 }, enabled: { redReduce: false }, effects: { treatBasic: 2 } });
+    expect(D.buyProduct(s, 'yellowPardon').ok).toBe(true); expect(s.diamonds).toBe(86); expect(D.buyProduct(s, 'redReduce')).toMatchObject({ ok: false, err: 'disabled' });
+    const p = s.players[2]; p.injury = { type: 'muscle' as any, matchesLeft: 5 }; D.buyProduct(s, 'treatBasic'); D.applyProduct(s, 'treatBasic', p.id); expect(p.injury!.matchesLeft).toBe(3);
+    expect(D.rewardAd(s, 'fitness', s.players[3].id)).toMatchObject({ ok: false, err: 'ads_disabled' });
+  });
 });

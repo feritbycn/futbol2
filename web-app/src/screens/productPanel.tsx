@@ -4,11 +4,12 @@ import { useStore } from '../game/store';
 import * as G from '../game/state';
 import * as D from '../game/discipline';
 import { Icon, Modal } from '../ui/common';
-import { L, PROD, GROUPS, ids, errTxt } from './discipline';
+import { L, PROD, GROUPS, ids, errTxt, useCfgSync } from './discipline';
 import { ProductArt } from '../ui/productArt';
 
 /** Mağaza ürün listesi ve envanter. cat verilirse yalnız o kategori. Fiyat/etki sunucu/yönetim ayarından (DiscCfg) gelir. */
 export function ProductPanel({ mode, cat, only }: { mode: 'store' | 'inv'; cat?: S.ProdCat; only?: S.ProductId[] }) {
+  useCfgSync();
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [pick, setPick] = useState<S.ProductId | null>(null);
   const cfg = D.cfgOf(s), d = D.disc(s); const groups = GROUPS.filter(([c]) => (!cat || c === cat) && (!only || ids(c).some((k) => only.includes(k))));
   const run = (f: (x: G.Save) => D.R, ok?: (r: D.R) => string) => { const r = mut((x: G.Save) => f(x)) as D.R; notify(r.ok ? (ok ? ok(r) : 'OK') : errTxt(r.err)); };

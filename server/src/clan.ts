@@ -266,6 +266,7 @@ export class ClanService {
       // bekleyen rezervasyonlar da hakkı tutar; süresi dolan serbest kalır
       const pend: Record<string, number> = Object.fromEntries(Object.entries(cur.pending).filter(([, exp]) => exp > t)); cur.pending = pend;
       if (cur.n + Object.keys(pend).length >= cfg.ad.perAccountPerDay) return { error: 'daily_limit' };
+      { const dsc = (await this.store.kvGet(`disc:${uid}`)) as { day: number; total: number } | undefined; const dcfg = S.mergeDiscCfg(await this.store.kvGet('disccfg')); if (dsc && dsc.day === dk && dsc.total >= dcfg.totalAdsPerDay) return { error: 'total_limit' }; } // klan reklamı da genel günlük toplamın parçasıdır
       const nonce = randomBytes(16).toString('hex');
       if (!cfg.ad.enabled) { // KAPALI mod: yalnız kişisel, devredilemez ödül; klan kasası etkilenmez
         await this.store.kvPut(`adnonce:${nonce}`, { uid, mode: 'personal', amount: 0, exp: t + cfg.ad.reservationMs, day: dk }); pend[nonce] = t + cfg.ad.reservationMs; await this.store.kvPut(`adday:${uid}`, cur);

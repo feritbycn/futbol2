@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import * as S from '@fi/shared';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -9,6 +9,7 @@ import { Page } from './main';
 import { ProductArt } from '../ui/productArt';
 import { ProductPanel } from './productPanel';
 
+export const useCfgSync = () => { useEffect(() => { void D.syncCfg(); }, []); };
 export const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const KIND_TXT: Record<S.PenaltyKind, [string, string]> = { yellowAcc: ['Sarı kart birikimi', 'Yellow card accumulation'], secondYellow: ['İkinci sarıdan kırmızı', 'Second yellow'], redNormal: ['Doğrudan kırmızı', 'Straight red'], redSevere: ['Ağır kırmızı kart', 'Severe red card'], board: ['Disiplin kurulu cezası', 'Disciplinary board'] };
 export const PROD: Record<S.ProductId, { tr: string; en: string; dtr: string; den: string; color: string }> = {
@@ -37,6 +38,7 @@ export const ProdIcon = ({ id, size = 44 }: { id: S.ProductId; size?: number }) 
 export const errTxt = (e?: string) => ({ ads_disabled: L('Reklam sağlayıcısı bu hesapta kapalı.', 'Ads are disabled.'), total_limit: L('Günlük toplam reklam hakkın bitti (10).', 'Daily ad limit reached (10).'), category_limit: L('Disiplin reklam hakkın bugün bitti (5).', 'Discipline ad limit reached (5).'), player_limit: L('Bugün en fazla 2 oyuncunun cezası reklamla azaltılabilir.', 'Max 2 players per day.'), not_enough_daily_ads: L('Bugünkü kalan reklam hakkın bu cezayı tamamlamaya yetmiyor.', 'Not enough daily ads left to finish this penalty.'), not_removable_by_ad: L('Bu ceza reklamla kaldırılamaz.', 'This cannot be removed with ads.'), penalty_daily_limit: L('Bu ceza için bugün zaten azaltma yapıldı.', 'Already reduced today.'), appeal_used: L('Bu ceza için itiraz hakkı kullanıldı.', 'Appeal already used.'), none_owned: L('Envanterinde bu ürün yok.', 'You do not own this item.'), severe: L('Ağır cezada kullanılamaz.', 'Not usable on severe bans.'), wrong_kind: L('Bu ürün bu ceza türüne uygun değil.', 'Wrong penalty type.'), official_clan: L('Resmi klan maçında kullanılamaz.', 'Not allowed in official clan matches.'), 'common.insufficient': L('Yetersiz elmas.', 'Not enough diamonds.'), no_penalty: L('Oyuncunun cezası yok.', 'No penalty.'), no_injury: L('Oyuncu sakat değil.', 'Not injured.'), no_player: L('Oyuncu seç.', 'Choose a player.'), already_full: L('Zaten dolu.', 'Already full.'), ssv_required: L('Reklam doğrulaması sunucuda kapalı.', 'Server ad verification not enabled.'), official_forbidden: L('Resmi klan modunda kullanılamaz.', 'Not allowed in official clan mode.'), limit: L('Günlük hak doldu.', 'Daily limit reached.'), offline: L('Sunucuya ulaşılamadı.', 'Server unreachable.'), duplicate: L('Bu reklam zaten kullanıldı.', 'Ad already used.'), expired: L('Reklam süresi doldu.', 'Ad expired.'), player_once: L('Bu oyuncu bugün bu desteği zaten aldı.', 'Already used for this player today.'), in_match: L('Aktif maçta kullanılamaz.', 'Not during a match.') } as Record<string, string>)[e || ''] || e || '';
 
 export function Discipline() {
+  useCfgSync();
   const focus = (useStore((x) => x.params) as any)?.focus as string | undefined; const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
   const [sel, setSel] = useState<string | null>(focus || null); const [ad, setAd] = useState<{ pid: string; left: number } | null>(null); const [confirm, setConfirm] = useState<{ pid: string; kind: 'prod' | 'appeal'; prod?: S.ProductId } | null>(null); const [res, setRes] = useState<any>(null); const [pick, setPick] = useState<S.ProductId | null>(null); const [tab, setTab] = useState<'list' | 'rew' | 'store' | 'inv' | 'hist'>('list');
   const d = D.disc(s), cfg = D.cfgOf(s), u = D.todayUse(s), sus = D.suspended(s); const hrs = Math.ceil(S.resetInMs(Date.now()) / 3600_000);

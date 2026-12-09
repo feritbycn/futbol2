@@ -58,3 +58,18 @@ describe('resmi klan ayrımı ve yönetim istatistiği', () => {
     const sus = await d.suspects(); expect(sus[0]).toMatchObject({ uid: 1, n: 2 }); expect(st.note).toContain('yerel');
   });
 });
+
+describe('ek aşama 1: ayar eşitleme ve klan reklamı toplamı', () => {
+  it('klan reklamı genel günlük 10 toplamına dahildir (iki yönde)', async () => {
+    const { d, st } = await mk(); const day = S.istDay(T0); await st.kvPut('adday:1', { day, n: 1, pending: {} });
+    expect((await d.me(1)).total).toBe(1); expect((await d.me(1)).clanAds).toBe(1);
+    let ok = 0; for (const c of ['health', 'health', 'fitness', 'fitness', 'fitness', 'morale', 'morale', 'training', 'training', 'stadium', 'stadium'] as const) { const r: any = await watch(d, 1, { cat: c, pid: `${c}${ok}` }); if (r.ok) ok++; } expect(ok).toBe(9); // 9 + klan 1 = 10
+    // ters yön: disc toplamı doluysa klan reklamı başlatılamaz
+    const { ClanService } = await import('../server/src/clan'); const clock = { t: T0 }; const svc = new ClanService(st, () => clock.t);
+    await st.kvPut('disc:2', { day, total: 10, cats: {}, players: [], byTarget: {}, pen: {}, penDay: {}, pend: {}, done: [], log: [] }); expect(await svc.adStart(2)).toMatchObject({ error: 'total_limit' });
+  });
+  it('admin ayarı /api/disc/cfg ile oyuna ulaşır (fiyat, etki, ürün kapatma)', async () => {
+    const { d } = await mk(); await d.setCfg({ prices: { yellowPardon: 12, treatPro: 55 }, enabled: { speed1: false }, effects: { energySmall: 15 }, moraleProdCap: 70 });
+    const c = await d.cfg(); expect(c.prices.yellowPardon).toBe(12); expect(c.prices.treatPro).toBe(55); expect(c.enabled.speed1).toBe(false); expect(c.effects.energySmall).toBe(15); expect(c.moraleProdCap).toBe(70); expect(c.prices.redReduce).toBe(20);
+  });
+});
