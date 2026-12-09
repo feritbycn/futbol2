@@ -23,7 +23,7 @@ export function ensureEco(s: Save): Eco {
     s.eco = e;
   }
   // gerekli bölümleri tamamla (yeni sürümlerde eklenen alanlar)
-  e.keys ||= {}; e.notifOff ||= {}; e.notifSeen ||= {}; e.skx ||= newSkx(); e.shop.hypeSeen ||= {}; e.jobs ||= []; e.satLog ||= [];
+  e.keys ||= {}; migrateBetCoupons(e); e.notifOff ||= {}; e.notifSeen ||= {}; e.skx ||= newSkx(); e.shop.hypeSeen ||= {}; e.jobs ||= []; e.satLog ||= [];
   if (!e.sponsors.active.length && !e.sponsors.seeded) seedSponsors(s, e);
   if (!Object.keys(e.sponsors.offers).length) refreshOffers(s, false);
   if (e.combine.season !== s.season) openCombine(s, e);
@@ -337,33 +337,47 @@ export function skxSettle(s: Save, matchId: string, sum: MatchSummary, squadName
     if (j.correct) { p.tp = cfg.points[p.type] || 0; e.skx.tp += p.tp; e.skx.seasonTp += p.tp; e.skx.weekTp += p.tp; e.skx.correct++; e.skx.streak++; e.skx.best = Math.max(e.skx.best, e.skx.streak); } else e.skx.streak = 0;
   }
 }
-// ---- SkorX sanal bahis cüzdanı: kulüp parasından tamamen ayrıdır, hiçbir yöne dönüşmez ----
-export const BET = { start: 1000, min: 10, maxStake: 500, maxLegs: 6, topUpBelow: 100, topUp: 500 };
-export function betOdds(hp: number, ap: number): Record<'1' | 'X' | '2', number> {
-  const d = hp - ap + 2, pD = 0.27 - Math.min(0.1, Math.abs(d) * 0.006), pH = (1 - pD) / (1 + Math.exp(-d / 6)), pA = 1 - pD - pH;
-  const o = (p: number) => Math.max(1.1, Math.min(15, Math.round((0.92 / p) * 100) / 100)); return { '1': o(pH), X: o(pD), '2': o(pA) };
+// ---- SkorX ücretsiz tahmin kuponu: para/jeton/katsayı yok; yalnızca olasılık bilgisi ve sabit TP ----
+export const COUPON_MAX_LEGS = 6;
+/** Takım gücünden simülasyon olasılığı (%). Katsayı değil, yalnızca bilgi ve zorluk göstergesidir. */
+export function winProbs(hp: number, ap: number): Record<'1' | 'X' | '2', number> {
+  const d = hp - ap + 2, pD = 0.27 - Math.min(0.1, Math.abs(d) * 0.006), pH = (1 - pD) / (1 + Math.exp(-d / 6));
+  const h = Math.round(pH * 100), x = Math.round(pD * 100); return { '1': h, X: x, '2': 100 - h - x };
 }
-export function wallet(s: Save, serverNow?: number) {
-  const k = ensureEco(s).skx, d = skxDay(s, serverNow); if (k.wallet == null) { k.wallet = BET.start; k.coupons = []; }
-  if (k.walletDay !== d) { k.walletDay = d; if (k.wallet < BET.topUpBelow) k.wallet = BET.topUp; } // günde bir kez, yalnızca bakiye bitmişse
-  return k.wallet;
-}
-export function placeCoupon(s: Save, picks: { match: string; pick: '1' | 'X' | '2' }[], stake: number): { ok: boolean; err?: string } {
-  const k = ensureEco(s).skx; wallet(s); stake = Math.floor(stake);
+export const difficulty = (pct: number): 'easy' | 'mid' | 'hard' => (pct >= 50 ? 'easy' : pct >= 30 ? 'mid' : 'hard');
+export function placeCoupon(s: Save, picks: { match: string; pick: '1' | 'X' | '2' }[]): { ok: boolean; err?: string } {
+  const k = ensureEco(s).skx;
   if (!clubCfg().skorx.enabled) return { ok: false, err: 'skx.off' };
-  if (!picks.length || picks.length > BET.maxLegs || new Set(picks.map((p) => p.match)).size !== picks.length) return { ok: false, err: 'bet.legs' };
-  if (!(stake >= BET.min && stake <= BET.maxStake)) return { ok: false, err: 'bet.stake' }; if (stake > k.wallet!) return { ok: false, err: 'bet.noFunds' };
-  const legs: CouponLeg[] = []; for (const p of picks) { const m = skxMatches(s).find((x) => x.id === p.match); if (!m || !['1', 'X', '2'].includes(p.pick)) return { ok: false, err: 'skx.closed' }; legs.push({ match: m.id, home: m.hn, away: m.an, pick: p.pick, odds: betOdds(m.hp, m.ap)[p.pick], status: 'pending' }); }
-  k.wallet! -= stake; k.coupons!.unshift({ id: k.nextId++, at: Date.now(), stake, legs, status: 'pending', payout: 0, season: s.season }); if (k.coupons!.length > 100) k.coupons!.length = 100; return { ok: true };
-}
-export const couponOdds = (c: { legs: { odds: number; status: string }[] }) => Math.round(c.legs.reduce((a, l) => a * (l.status === 'void' ? 1 : l.odds), 1) * 100) / 100;
-function settleCoupons(s: Save, matchId: string, sum: MatchSummary | null) {
-  const k = ensureEco(s).skx; for (const c of k.coupons || []) {
-    if (c.status !== 'pending') continue;
-    for (const l of c.legs) if (l.match === matchId && l.status === 'pending') l.status = sum ? (judge('result', l.pick, sum).correct ? 'won' : 'lost') : 'void';
-    if (c.legs.some((l) => l.status === 'lost')) c.status = 'lost';
-    else if (c.legs.every((l) => l.status !== 'pending')) { if (c.legs.every((l) => l.status === 'void')) { c.status = 'void'; c.payout = c.stake; } else { c.status = 'won'; c.payout = Math.floor(c.stake * couponOdds(c)); } k.wallet = (k.wallet || 0) + c.payout; }
+  if (!picks.length || picks.length > COUPON_MAX_LEGS || new Set(picks.map((p) => p.match)).size !== picks.length) return { ok: false, err: 'cpn.legs' };
+  if (skxLeft(s) < picks.length) return { ok: false, err: 'skx.noRights' };
+  const ms = skxMatches(s), legs: CouponLeg[] = [];
+  for (const p of picks) {
+    const m = ms.find((x) => x.id === p.match); if (!m || !['1', 'X', '2'].includes(p.pick)) return { ok: false, err: 'skx.closed' };
+    if (k.preds.some((q) => q.match === m.id && q.type === 'result' && q.status === 'pending')) return { ok: false, err: 'skx.dup' };
+    legs.push({ match: m.id, home: m.hn, away: m.an, pick: p.pick, status: 'pending' });
   }
+  for (const l of legs) { const r = skxPredict(s, l.match, 'result', l.pick, l.pick); if (!r.ok) return r; } // hakları tüketir, motor doğrulaması aynı
+  (k.coupons ||= []).unshift({ id: k.nextId++, at: Date.now(), legs, status: 'pending', correct: 0, season: s.season }); if (k.coupons.length > 100) k.coupons.length = 100; return { ok: true };
+}
+function settleCoupons(s: Save, matchId: string, sum: MatchSummary | null) {
+  const k = ensureEco(s).skx;
+  for (const c of k.coupons || []) {
+    if (c.status !== 'pending') continue;
+    for (const l of c.legs) if (l.match === matchId && l.status === 'pending') l.status = sum ? (judge('result', l.pick, sum).correct ? 'correct' : 'wrong') : 'void';
+    c.correct = c.legs.filter((l) => l.status === 'correct').length;
+    if (c.legs.every((l) => l.status !== 'pending')) c.status = c.legs.every((l) => l.status === 'void') ? 'void' : c.legs.some((l) => l.status === 'wrong') ? 'fail' : 'success';
+  }
+}
+/** Eski sürümdeki bahis jetonlu kuponları şeffaf biçimde ücretsiz kupona çevirir; jeton bakiyesi kaldırılır. */
+export function migrateBetCoupons(e: Eco): boolean {
+  const k = e.skx as any; if (k.migrated) return false; let ch = false;
+  if ('wallet' in k || 'walletDay' in k) { delete k.wallet; delete k.walletDay; ch = true; }
+  if (Array.isArray(k.coupons)) for (const c of k.coupons) if ('stake' in c) {
+    c.legs = c.legs.map((l: any) => ({ match: l.match, home: l.home, away: l.away, pick: l.pick, status: l.status === 'won' ? 'correct' : l.status === 'lost' ? 'wrong' : l.status }));
+    c.correct = c.legs.filter((l: any) => l.status === 'correct').length; c.status = c.status === 'won' ? 'success' : c.status === 'lost' ? 'fail' : c.status; delete c.stake; delete c.payout; ch = true;
+  }
+  if (ch) pushNews(e, { key: 'news.skxMigrated', icon: 'skx', tone: 'neu', p: {} }, 0, 0, false);
+  k.migrated = true; return ch;
 }
 export function skxVoidMatch(s: Save, matchId: string) { settleCoupons(s, matchId, null); const e = ensureEco(s); for (const p of e.skx.preds) if (p.match === matchId && p.status === 'pending') p.status = 'void'; e.skx.used = Math.max(0, e.skx.used - 0); }
 export function skxBuy(s: Save, id: string, cost: number): { ok: boolean; err?: string } {
@@ -401,3 +415,23 @@ export function changeAvatar(s: Save, id: string, cost: number): { ok: boolean; 
   const n = (s.avatarChanges || 0) + 1; if (!book(s, { cat: 'other', amt: -cost, key: `avatar:${n}`, note: 'avatar' })) return { ok: false, err: 'common.error' };
   s.avatar = id; s.avatarChanges = n; return { ok: true, paid: cost };
 }
+
+/** Takım simgesi: ilk seçim (kulüp kurulurken) ücretsiz; sonraki değişimler altın karşılığıdır. */
+export function changeLogo(s: Save, id: string, cost: number): { ok: boolean; err?: string; paid?: number } {
+  if (s.club.logo === id) return { ok: false, err: 'avatar.same' };
+  if (!s.club.logo) { s.club.logo = id; s.logoChanges = 0; return { ok: true, paid: 0 }; }
+  if (s.money < cost) return { ok: false, err: 'transfer.noMoney' };
+  const n = (s.logoChanges || 0) + 1; if (!book(s, { cat: 'other', amt: -cost, key: `logo:${n}`, note: 'logo' })) return { ok: false, err: 'common.error' };
+  s.club.logo = id; s.logoChanges = n; return { ok: true, paid: cost };
+}
+// ------------------------------------------------------------------ Klan (yerel; çevrimiçi üyelik sunucuda)
+export const CLAN = { minLevel: 5, cost: 100000, max: 20 };
+/** Online klan kurma bedeli (altın): sunucu klanı kurduktan SONRA tek sefer, idempotent anahtarla düşülür. */
+export const canAffordClan = (s: Save) => s.money >= CLAN.cost;
+export function chargeClan(s: Save, clanId: number): boolean { return book(s, { cat: 'other', amt: -CLAN.cost, key: `clan:${clanId}`, note: 'clan' }); }
+/** Sunucudaki gerçek klan üyeliğini yerel kayda yansıtır (kullanıcı adı yanındaki arma için). */
+export function syncClan(s: Save, c: { id: number; name: string; tag: string; crest: string; memberCount?: number; leaderId?: number } | null) {
+  if (!c) { delete s.clan; return; }
+  s.clan = { id: String(c.id), name: c.name, tag: c.tag, crest: /^\d\d$/.test(c.crest) ? c.crest : '01', members: c.memberCount ?? s.clan?.members ?? 1, leader: String(c.leaderId ?? ''), createdAt: s.clan?.createdAt ?? Date.now() } as any;
+}
+

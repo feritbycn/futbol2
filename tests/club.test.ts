@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import * as G from '../web-app/src/game/state';
 import * as C from '../web-app/src/game/club';
-import { applySat, satLevel, capacities, stadiumCapacity, soldTotal, setClubCfg, DEFAULT_CLUB_CFG, mergeCfg, CATS } from '@fi/shared';
+import { repClass, camiaTitle, applySat, satLevel, capacities, stadiumCapacity, soldTotal, setClubCfg, DEFAULT_CLUB_CFG, mergeCfg, CATS } from '@fi/shared';
 import { summarize, judge, validPick, PRED_TYPES, SKX_COSMETICS, simulateMatch } from '@fi/match-engine';
 import { mkSave, playRounds, Policy } from './simlib';
 
@@ -101,18 +101,25 @@ describe('ekonomi simülasyonları (1/7/30/90/365 gün ≈ tur/7)', () => {
   });
 });
 
-describe('SkorX sanal bahis cüzdanı', () => {
-  it('kupon: bahis cüzdandan düşer, kulüp parası etkilenmez, kazanç bir kez ödenir, çarpanlar bağımsız', () => {
-    const s = mkSave('M-TR-4'); const e = C.ensureEco(s); const ms = C.skxMatches(s).slice(0, 2); const m0 = s.money, w0 = C.wallet(s);
-    expect(C.placeCoupon(s, [{ match: ms[0].id, pick: '1' }, { match: ms[0].id, pick: 'X' }], 50).ok).toBe(false);
-    expect(C.placeCoupon(s, [{ match: ms[0].id, pick: '1' }], 5000).err).toBe('bet.stake');
-    expect(C.placeCoupon(s, ms.map((m) => ({ match: m.id, pick: '1' as const })), 100).ok).toBe(true); expect(e.skx.wallet).toBe(w0 - 100); expect(s.money).toBe(m0);
+describe('SkorX ücretsiz kupon', () => {
+  it('kupon: para/jeton gerekmez, haklar tüketilir, sonuç motordan, ödül yalnız sabit TP, kulüp parası değişmez', () => {
+    const s = mkSave('M-TR-4'); const e = C.ensureEco(s); const ms = C.skxMatches(s).slice(0, 2); const m0 = s.money, l0 = C.skxLeft(s);
+    expect(C.placeCoupon(s, [{ match: ms[0].id, pick: '1' }, { match: ms[0].id, pick: 'X' }]).ok).toBe(false); // aynı maç iki kez olamaz
+    expect(C.placeCoupon(s, ms.map((m) => ({ match: m.id, pick: '1' as const }))).ok).toBe(true); expect(C.skxLeft(s)).toBe(l0 - 2); expect(s.money).toBe(m0);
+    expect(C.placeCoupon(s, [{ match: ms[0].id, pick: '2' }]).err).toBe('skx.dup');
     for (const m of ms) { const f = s.fixtures.find((x) => x.id === m.id)!; const sum = summarize(simulateMatch(G.matchConfig(s, f))); C.skxSettle(s, m.id, sum); C.skxSettle(s, m.id, sum); }
-    const c = e.skx.coupons![0]; expect(['won', 'lost']).toContain(c.status); expect(e.skx.wallet).toBe(w0 - 100 + (c.status === 'won' ? c.payout : 0)); expect(s.money).toBe(m0);
-    const o = C.betOdds(60, 50); expect(o['1']).toBeLessThan(o['2']); expect(1 / o['1'] + 1 / o.X + 1 / o['2']).toBeGreaterThan(1); // kasa marjı
+    const c = e.skx.coupons![0]; expect(['success', 'fail']).toContain(c.status); expect(c.correct).toBe(c.legs.filter((l) => l.status === 'correct').length); expect(s.money).toBe(m0);
+    expect(e.skx.tp).toBe(c.legs.filter((l) => l.status === 'correct').length * DEFAULT_CLUB_CFG.skorx.points.result);
+    const p = C.winProbs(60, 50); expect(p['1'] + p.X + p['2']).toBe(100); expect(p['1']).toBeGreaterThan(p['2']);
   });
-  it('iptal edilen maçta kupon bahis iadesi alır', () => {
-    const s = mkSave('M-TR-4'); const e = C.ensureEco(s); const m = C.skxMatches(s)[0]; const w0 = C.wallet(s); C.placeCoupon(s, [{ match: m.id, pick: '2' }], 40); C.skxVoidMatch(s, m.id); expect(e.skx.wallet).toBe(w0);
+  it('eski jetonlu kayıt şeffaf biçimde ücretsiz kupona taşınır', () => {
+    const s = mkSave('M-TR-4'); const e = C.ensureEco(s); const k = e.skx as any; k.migrated = false; k.wallet = 640; k.coupons = [{ id: 3, at: 1, stake: 50, payout: 0, status: 'won', season: 1, legs: [{ match: 'a', home: 'A', away: 'B', pick: '1', odds: 2.1, status: 'won' }] }];
+    expect(C.migrateBetCoupons(e)).toBe(true); expect(k.wallet).toBeUndefined(); expect(k.coupons[0].stake).toBeUndefined(); expect(k.coupons[0].status).toBe('success'); expect(k.coupons[0].legs[0].status).toBe('correct');
+    expect(e.news.some((n) => n.key === 'news.skxMigrated')).toBe(true); expect(C.migrateBetCoupons(e)).toBe(false);
+  });
+  it('prestij sınıfları ve camia unvanları şartnameye uyar', () => {
+    expect([0, 19, 20, 39, 40, 60, 75, 90, 99, 100].map(repClass)).toEqual(['local', 'local', 'rising', 'rising', 'known', 'respected', 'elite', 'legend', 'legend', 'world']);
+    expect([0, 999, 1000, 4999, 5000, 100000, 1000000, 9999999, 10000000].map(camiaTitle)).toEqual(['local', 'local', 'rising', 'rising', 'city', 'national', 'worldGiant', 'global', 'legend']);
   });
 });
 
@@ -123,5 +130,12 @@ describe('profil logosu', () => {
     expect(C.changeAvatar(s, '03', 25000).err).toBe('avatar.same');
     expect(C.changeAvatar(s, '05', 25000).paid).toBe(25000); expect(s.money).toBe(m0 - 25000); expect(s.avatar).toBe('05');
     s.money = 100; expect(C.changeAvatar(s, '06', 25000).ok).toBe(false); expect(s.avatar).toBe('05');
+  });
+});
+
+describe('takım simgesi ve klan kuralları', () => {
+  it('takım simgesi: ilk seçim ücretsiz, sonrası altınla', () => {
+    const s = mkSave('M-TR-4'); s.club.logo = undefined; const m0 = s.money;
+    expect(C.changeLogo(s, '02', 25000).paid).toBe(0); expect(C.changeLogo(s, '04', 25000).paid).toBe(25000); expect(s.money).toBe(m0 - 25000);
   });
 });

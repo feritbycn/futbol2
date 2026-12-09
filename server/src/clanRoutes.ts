@@ -5,7 +5,8 @@ import * as S from '@fi/shared';
 import { ClanService } from './clan';
 import { KeyProvider, verifySsv } from './ssv';
 
-const code = (e: string) => (e === 'forbidden' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'duplicate' || e === 'already_in_clan' || e === 'name_taken' ? 409 : 400);
+export const CLAN_MIN_LEVEL = 5;
+const code = (e: string) => (e === 'forbidden' || e === 'level_too_low' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'duplicate' || e === 'already_in_clan' || e === 'name_taken' ? 409 : 400);
 export function registerClan(app: express.Express, svc: ClanService, auth: express.RequestHandler, admin: express.RequestHandler, opts: { keys: KeyProvider; adUnit: string }) {
   const limiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
   const R = express.Router(); R.use(auth, limiter);
@@ -20,7 +21,10 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
     res.json({ clan: { ...brief(c), leaderId: c.leaderId, motivation: c.motivation, balance: c.balance, stats: c.stats, effects: c.effects, role: me.role, perms: S.ROLE_PERMS[me.role], applications: S.can(me.role, 'approve') ? c.applications : [], proposals: c.proposals.map((p) => ({ ...p, eligible: undefined })),
       members: Object.values(c.members).map((m) => ({ userId: m.userId, name: m.name, role: m.role, lastActive: m.lastActive, joinedAt: m.joinedAt })) , detail: full }, wallet: await svc.wallet(uid(req)), effect: await svc.userEffect(uid(req)) });
   });
-  R.post('/clan', async (req, res) => { const b = S1(z.object({ name: z.string(), tag: z.string(), desc: z.string().optional(), crest: z.string().optional(), joinMode: z.enum(['open', 'approval', 'invite']).optional() }), req, res); if (!b) return; const r: any = await svc.createClan(uid(req), uname(req), b); send(res, r.error ? r : { id: r.id }); });
+  R.post('/clan', async (req, res) => { const b = S1(z.object({ name: z.string(), tag: z.string(), desc: z.string().optional(), crest: z.string().optional(), joinMode: z.enum(['open', 'approval', 'invite']).optional() }), req, res); if (!b) return;
+    if (b.crest !== undefined && !/^(0[1-9]|1[0-9]|20)$/.test(b.crest)) return send(res, { error: 'invalid_crest' });
+    if ((await svc.levelOf(uid(req))) < CLAN_MIN_LEVEL) return send(res, { error: 'level_too_low' });
+    const r: any = await svc.createClan(uid(req), uname(req), { ...b, crest: b.crest || '01' }); send(res, r.error ? r : { id: r.id }); });
   R.post('/clan/join', async (req, res) => { const b = S1(z.object({ clanId: z.number().int() }), req, res); if (!b) return; send(res, await svc.join(uid(req), uname(req), b.clanId)); });
   R.post('/clan/leave', async (req, res) => send(res, await svc.leave(uid(req))));
   R.post('/clan/approve', async (req, res) => { const b = S1(z.object({ userId: z.number().int(), accept: z.boolean() }), req, res); if (!b) return; send(res, await svc.approve(uid(req), b.userId, b.accept)); });

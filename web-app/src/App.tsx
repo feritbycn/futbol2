@@ -7,7 +7,7 @@ import { Splash, LangSelect, Auth, ClubCreate } from './screens/onboarding';
 import { Home, Team, Tactics_, League, Transfer, Training } from './screens/main';
 import { PreMatch, Live, Report, SeasonEnd, Matches } from './screens/match';
 import { Roster, Bench, Picker, Kits, Formations, Skills, Development, Notifications } from './screens/squad';
-import { More, Stadium, Finance, Staff, Facilities, Store, Career, Achievements, Press, Profile, Clan, Social, Ranking, Online, Settings } from './screens/more';
+import { More, Stadium, Finance, Staff, Facilities, Store, Career, Achievements, Press, Profile, Social, Ranking, Online, Settings } from './screens/more';
 
 import { Fans, TicketsScreen, StadiumBiz, ClubShop, Sponsors, Reputation, NewsCenter, FinanceCenter } from './screens/club';
 import { SkorX } from './screens/skorx';

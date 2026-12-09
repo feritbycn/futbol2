@@ -1,6 +1,6 @@
 import pg from 'pg';
 
-export interface User { id: number; username: string; email?: string; passHash: string; country?: string; banned: boolean; createdAt: number; guest: boolean }
+export interface User { id: number; username: string; email?: string; passHash: string; country?: string; banned: boolean; createdAt: number; guest: boolean; managerLevel?: number }
 export interface ClubRec { userId: number; name: string; short: string; country: string; gender: 'M' | 'F'; colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; seed: string }
 export interface Store {
   createUser(u: Omit<User, 'id' | 'createdAt' | 'banned'>): Promise<User | 'taken'>;

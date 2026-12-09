@@ -51,6 +51,8 @@ export class ClanService {
   async listClans(): Promise<Clan[]> { return (await this.store.kvList('clan:')).map((x) => x.value as Clan).filter((c) => c && c.id); }
   private async ledgerDoc(id: number): Promise<LedgerDoc> { return (await this.store.kvGet(`clanledger:${id}`)) || { entries: [], keys: {} }; }
 
+  /** Menajer seviyesi: istemci bildirimi (/api/me/level); oyun ilerlemesi sunucuya taşınınca otoriter olacak. */
+  async levelOf(uid: number): Promise<number> { return ((await this.store.kvGet(`level:${uid}`)) as number | undefined) ?? 1; }
   async createClan(uid: number, uname: string, p: { name: string; tag: string; desc?: string; crest?: string; joinMode?: Clan['joinMode'] }): Promise<Clan | Err> {
     return this.lock(async () => {
       if (await this.clanIdOf(uid)) return { error: 'already_in_clan' };

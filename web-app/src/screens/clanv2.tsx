@@ -3,7 +3,8 @@ import * as S from '@fi/shared';
 import { t } from '../i18n';
 import { useStore } from '../game/store';
 import { api, getSess, login, setSess, money } from '../game/online';
-import { Bar, Icon, Tag } from '../ui/common';
+import { Bar, Icon, Tag, Crest, CLAN_CRESTS } from '../ui/common';
+import * as C from '../game/club';
 import { Page } from './main';
 
 const errText = (e?: string) => (e ? t(`v2.err.${e}`) !== `v2.err.${e}` ? t(`v2.err.${e}`) : e : t('v2.err.offline'));
@@ -34,7 +35,8 @@ export function ClanHub() {
   const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [sess, setS] = useState(getSess()); const [tab, setTab] = useState<Tab>('overview'); const [tick, setTick] = useState(0);
   const me = useApi<any>(sess ? '/api/clan/me' : '', [sess, tick]); const refresh = () => setTick((x) => x + 1);
   if (!sess) return <Page title={t('clan.title')} nav><Account onDone={() => setS(getSess())} /><div className="card"><p className="sm mut">{t('v2.clanNeedsAccount')}</p></div></Page>;
-  const clan = me.d?.clan;
+  const clan = me.d?.clan; const mutate = useStore((x) => x.mutate);
+  useEffect(() => { if (me.d) mutate((x: any) => C.syncClan(x, me.d.clan ? { id: me.d.clan.id, name: me.d.clan.name, tag: me.d.clan.tag, crest: me.d.clan.crest, memberCount: me.d.clan.memberCount ?? Object.keys(me.d.clan.members || {}).length, leaderId: me.d.clan.leaderId } : null)); }, [me.d]);
   return <Page title={clan ? clan.name : t('clan.title')} nav right={<button className="btn sec sm" onClick={() => { setSess(null); setS(null); }}>{t('v2.logout')}</button>}>
     <Status loading={me.loading} err={me.err} />
     {me.d && !clan && <NoClan wallet={me.d.wallet} onChange={refresh} />}
@@ -50,11 +52,22 @@ export function ClanHub() {
   </Page>;
 }
 function NoClan({ wallet, onChange }: { wallet: any; onChange: () => void }) {
-  const notify = useStore((x) => x.notify); const list = useApi<any[]>('/api/clans'); const [name, setName] = useState(''); const [tag, setTag] = useState('');
+  const notify = useStore((x) => x.notify), mut = useStore((x) => x.mutate), save = useStore((x) => x.save); const list = useApi<any[]>('/api/clans'); const [name, setName] = useState(''); const [tag, setTag] = useState(''); const [crest, setCrest] = useState('01');
+  const lvl = save?.managerLevel ?? 1, okLevel = lvl >= C.CLAN.minLevel, okMoney = !!save && C.canAffordClan(save as any);
   const act = async (path: string, body: any) => { const r = await api('POST', path, body); notify(r.ok ? (r.data.status === 'applied' ? t('v2.applied') : t('common.success')) : errText(r.data?.error)); if (r.ok) onChange(); };
+  const create = async () => {
+    if (!okLevel || !okMoney) return;
+    await api('POST', '/api/me/level', { level: lvl }); // seviye bildirimi (sunucu şartı doğrular)
+    const r = await api<any>('POST', '/api/clan', { name, tag, crest, joinMode: 'approval' });
+    if (!r.ok) { notify(errText(r.data?.error)); return; }
+    mut((x: any) => C.chargeClan(x, r.data.id)); notify(t('common.success')); onChange();
+  };
   return <>
-    <div className="card"><h3>{t('v2.createClan')}</h3><input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('v2.clanName')} /><input value={tag} onChange={(e) => setTag(e.target.value.toUpperCase())} maxLength={4} placeholder="TAG" style={{ marginTop: 6 }} />
-      <button className="btn full" style={{ marginTop: 8 }} disabled={name.trim().length < 3 || tag.length < 2} onClick={() => act('/api/clan', { name, tag, joinMode: 'approval' })}>{t('v2.create')}</button></div>
+    {!okLevel ? <div className="card center"><Icon name="lock" size={28} /><h3>{t('clan.locked')}</h3><p className="sm mut">{t('clan.needLevel', { n: C.CLAN.minLevel, me: lvl })}</p></div>
+    : <div className="card"><h3>{t('v2.createClan')}</h3><p className="sm mut">{t('clan.createCost', { n: C.CLAN.cost.toLocaleString(), max: C.CLAN.max })}</p>
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('v2.clanName')} /><input value={tag} onChange={(e) => setTag(e.target.value.toUpperCase())} maxLength={4} placeholder="TAG" style={{ marginTop: 6 }} />
+      <div className="crestgrid" style={{ marginTop: 8 }}>{CLAN_CRESTS.map(([k]) => <button key={k} className={crest === k ? 'on' : ''} onClick={() => setCrest(k)} style={{ padding: 2 }}><Crest id={k} size={40} /></button>)}</div>
+      <button className="btn full" style={{ marginTop: 8 }} disabled={name.trim().length < 3 || tag.length < 2 || !okMoney} onClick={create}>{t('v2.create')} · {C.CLAN.cost.toLocaleString()}</button>{!okMoney && <p className="sm mut">{t('transfer.noMoney')}</p>}</div>}
     <div className="card"><h3>{t('v2.findClan')}</h3><Status loading={list.loading} err={list.err} />{list.d && list.d.length === 0 && <p className="sm mut">{t('v2.noClans')}</p>}
       {list.d?.map((c) => <div className="plist" key={c.id}><span className="sp"><b>{c.name}</b> [{c.tag}]<br /><small className="mut">{c.memberCount}/{c.cap} · {c.prestigeTier} · {c.fanTitle}</small></span><button className="btn sm" onClick={() => act('/api/clan/join', { clanId: c.id })}>{c.joinMode === 'open' ? t('v2.join') : t('v2.apply')}</button></div>)}</div>
     <p className="sm mut">{t('v2.myWallet')}: {money(wallet?.balance || 0)} · 💎 {wallet?.diamonds || 0}</p></>;
@@ -62,7 +75,7 @@ function NoClan({ wallet, onChange }: { wallet: any; onChange: () => void }) {
 function Overview({ clan, wallet, effect }: { clan: any; wallet: any; effect: any }) {
   const pt = S.prestigeTier(clan.prestige), ft = S.fanTitle(clan.fans); const go = useStore((x) => x.go);
   return <>
-    <div className="card"><div className="row2"><b style={{ fontSize: 18 }}>{clan.name}</b><Tag>{clan.tag}</Tag>{effect?.kind !== 'none' && <Tag c="y">{t(`v2.effect.${effect.kind}`)}</Tag>}</div><p className="sm mut">{clan.desc || '—'}</p>
+    <div className="card"><div className="row2"><Crest id={clan.crest} size={52} /><b style={{ fontSize: 18 }}>{clan.name}</b><Tag>{clan.tag}</Tag>{effect?.kind !== 'none' && <Tag c="y">{t(`v2.effect.${effect.kind}`)}</Tag>}</div><p className="sm mut">{clan.desc || '—'}</p>
       <div className="row sm"><span>{t('v2.members')}</span><span className="sp" /><b>{clan.memberCount}/{clan.cap}</b></div>
       <div className="row sm"><span>{t('v2.prestige')}</span><span className="sp" /><b>{Math.round(clan.prestige)} · {pt.name}</b></div><Bar v={clan.prestige} kind="y" />
       <div className="row sm" style={{ marginTop: 6 }}><span>{t('v2.motivation')}</span><span className="sp" /><b>{Math.round(clan.motivation)}</b></div><Bar v={clan.motivation} kind="g" />

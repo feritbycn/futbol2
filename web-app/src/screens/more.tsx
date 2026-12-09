@@ -3,7 +3,7 @@ import { STADIUM_STAGES, stadiumUpgradeCost, COUNTRIES, leagueName, getFormation
 import { t, fmt, getLang, setLang, LANGS } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
-import { Modal, Bar, Emblem, Tag, Nav, PlayerCard, asset, Icon, Stars, UserName, Crest, CLAN_CRESTS, Avatar, AVATARS, AVATAR_COST } from '../ui/common';
+import { Modal, Bar, Emblem, Tag, Nav, PlayerCard, asset, Icon, Stars, UserName, Crest, CLAN_CRESTS, Avatar, AVATARS, AVATAR_COST, TEAM_LOGOS, TEAM_LOGO_COST } from '../ui/common';
 import { Page, PlayerDetail } from './main';
 import * as C from '../game/club';
 import { SkorxLogo } from '../ui/brand';
@@ -105,29 +105,21 @@ export function Press() {
 }
 
 export function Profile() {
-  const s = useSave(), go = useStore((x) => x.go), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const st = s.stats; const [pick, setPick] = useState<string | null>(null); const free = !s.avatar;
+  const s = useSave(), go = useStore((x) => x.go), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const st = s.stats; const [pick, setPick] = useState<string | null>(null); const free = !s.avatar; const [lpick, setLpick] = useState<string | null>(null); const lfree = !s.club.logo;
   return <Page title={t('profile.title')} back><div className="card row">{s.avatar ? <Avatar id={s.avatar} size={72} /> : <Emblem club={s.club} size={64} />}<div className="sp"><b><UserName name={s.username} crest={s.clanCrest} size={22} /></b> {s.guest && <Tag>{t('profile.guest')}</Tag>}<div className="sm mut">{t('xp.level')} {s.managerLevel}</div><div className="sm mut">{countryName(s.club.country)} · {leagueName(G.leagueOf(s.leagueId), getLang())}</div></div></div>
     <div className="card"><div className="grid3 center sm"><span>{t('profile.total')}<br /><b>{st.played}</b></span><span>{t('profile.winRate')}<br /><b>{st.played ? Math.round((st.won / st.played) * 100) : 0}%</b></span><span>{t('profile.trophies')}<br /><b>{s.trophies}</b></span></div></div>
     <div className="card"><h3>{t('avatar.title')}</h3><p className="sm mut">{free ? t('avatar.firstFree') : t('avatar.changeCost', { n: AVATAR_COST.toLocaleString() })}</p>
       <div className="crestgrid">{AVATARS.map(([id, nm]) => <button key={id} className={s.avatar === id ? 'on' : ''} onClick={() => id !== s.avatar && setPick(id)}><img src={asset(`avatars/${id}.png`)} alt={nm} /><small>{nm}</small></button>)}</div></div>
+    <div className="card"><h3>{t('logo.title')}</h3><p className="sm mut">{lfree ? t('avatar.firstFree') : t('avatar.changeCost', { n: TEAM_LOGO_COST.toLocaleString() })}</p>
+      <div className="crestgrid">{TEAM_LOGOS.map(([id, nm]) => <button key={id} className={s.club.logo === id ? 'on' : ''} onClick={() => id !== s.club.logo && setLpick(id)}><img src={asset(`team-logos/${id}.png`)} alt={nm} /><small>{nm}</small></button>)}</div></div>
+    {lpick && <Modal onClose={() => setLpick(null)}><div className="center"><Emblem club={{ ...s.club, logo: lpick }} size={96} /><h3>{TEAM_LOGOS.find(([k]) => k === lpick)?.[1]}</h3><p className="sm">{lfree ? t('avatar.freeConfirm') : t('avatar.payConfirm', { n: TEAM_LOGO_COST.toLocaleString() })}</p>
+      <div className="grid2"><button className="btn sec" onClick={() => setLpick(null)}>{t('common.cancel')}</button><button className="btn" disabled={!lfree && s.money < TEAM_LOGO_COST} onClick={() => { const r = mut((x: G.Save) => C.changeLogo(x, lpick, TEAM_LOGO_COST)); setLpick(null); notify(r.ok ? t('avatar.done') : t(r.err || 'common.error')); }}>{lfree ? t('avatar.choose') : <><Icon name="coin" size={14} /> {TEAM_LOGO_COST.toLocaleString()}</>}</button></div></div></Modal>}
     {pick && <Modal onClose={() => setPick(null)}><div className="center"><Avatar id={pick} size={96} /><h3>{AVATARS.find(([k]) => k === pick)?.[1]}</h3><p className="sm">{free ? t('avatar.freeConfirm') : t('avatar.payConfirm', { n: AVATAR_COST.toLocaleString() })}</p>
       <div className="grid2"><button className="btn sec" onClick={() => setPick(null)}>{t('common.cancel')}</button><button className="btn" disabled={!free && s.money < AVATAR_COST} onClick={() => { const r = mut((x: G.Save) => C.changeAvatar(x, pick, AVATAR_COST)); setPick(null); notify(r.ok ? t('avatar.done') : t(r.err || 'common.error')); }}>{free ? t('avatar.choose') : <><Icon name="coin" size={14} /> {AVATAR_COST.toLocaleString()}</>}</button></div></div></Modal>}
-    <div className="card sm"><div>{t('profile.created')}: {new Date(s.createdAt).toLocaleDateString()}</div><div>{t('profile.clan')}: {t('profile.noClan')}</div><div>ID: {s.club.id}</div></div></Page>;
+    <div className="card sm"><div>{t('profile.created')}: {new Date(s.createdAt).toLocaleDateString()}</div><div>{t('profile.clan')}: {s.clan ? `${s.clan.name} [${s.clan.tag}]` : t('profile.noClan')}</div><div>ID: {s.club.id}</div></div></Page>;
 }
 const countryName = (cc: string) => { const c = COUNTRIES.find((x) => x.cc === cc); return c ? (getLang() === 'tr' ? c.tr : c.en) : cc; };
 
-// ---- Sunucu gerektiren ekranlar: dürüst önizleme ----
-const AI_CLANS = ['Aurora Wolves', 'Iron Crown', 'Falcon Legion', 'Harbour Kings', 'Royal Stars', 'Capital United'];
-export function Clan() {
-  const s = useSave(); const rng = createRng('clan-preview');
-  const mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
-  return <Page title={t('clan.title')} nav><div className="card"><h3>{t('clan.crest')}</h3><p className="sm mut">{t('clan.crestNote')}</p>
-    <div className="row2" style={{ margin: '6px 0 10px' }}><b><UserName name={s.username} crest={s.clanCrest} size={26} /></b></div>
-    <div className="crestgrid">{CLAN_CRESTS.map(([id, nm]) => <button key={id} className={s.clanCrest === id ? 'on' : ''} title={nm} onClick={() => { mut((x: G.Save) => { x.clanCrest = id; }); notify(t('clan.crestSet', { n: nm })); }}><img src={asset(`clan-crests/${id}.png`)} alt={nm} /><small>{nm}</small></button>)}</div>
-    {s.clanCrest && <button className="btn sec sm full" style={{ marginTop: 8 }} onClick={() => mut((x: G.Save) => { delete x.clanCrest; })}>{t('clan.crestClear')}</button>}</div>
-    <div className="card" style={{ borderColor: 'var(--gold)' }}><p className="sm">{t('clan.demoNote')}</p><button className="btn sec full" disabled>{t('clan.create')} — {t('common.needsServer')}</button></div>
-    <div className="card"><h3>{t('clan.preview')} · {t('clan.leagueTable')}</h3><p className="sm mut">{t('clan.rules')}</p>{AI_CLANS.map((c, i) => <div className="plist" key={c}><b>{i + 1}</b><span className="sp">{c} <Tag>{t('common.ai')}</Tag></span><b>{30 - i * 4 + rng.int(0, 3)}</b></div>)}<p className="sm mut">{t('clan.aiLabel')}</p></div></Page>;
-}
 export function Social() {
   const s = useSave();
   return <Page title={t('social.title')} nav><div className="card"><p className="sm">{t('social.needServer')}</p><label>{t('social.myCode')}</label><div className="chip">{(s.club.id + '-' + s.username).toUpperCase().slice(0, 12)} ({t('common.demo')})</div><p className="sm mut">{t('social.rewards')}</p></div></Page>;

@@ -29,7 +29,7 @@ export function Home() {
   return (
     <Page title={s.club.name} nav right={<span className="badge-demo">{t('home.demoBadge')}</span>}>
       <div className="hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.05) 0%,rgba(5,11,34,.7) 40%,#050b22 75%),url(${asset('stadium-assets/stadium_8_90000.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center top' }}>
-        <div className="hero-top">{s.avatar ? <Avatar id={s.avatar} size={48} /> : <Emblem club={s.club} size={44} />}<div className="sp"><b><UserName name={s.username} crest={s.clanCrest} size={26} /></b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>
+        <div className="hero-top">{s.avatar ? <Avatar id={s.avatar} size={48} /> : <Emblem club={s.club} size={44} />}<div className="sp"><b><UserName name={s.username} crest={s.clan?.crest} size={26} /></b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>
         <div className="hero-body">
           <small className="gold">{t('home.nextMatch').toUpperCase()}</small><small className="mut" style={{ float: 'right' }}>{t('home.season')} {s.season} · {t('home.week')} {Math.min(s.round, G.totalRounds(s))}</small>
           {over ? <div style={{ marginTop: 10 }}><p>{t('league.seasonEnd')}</p><button className="btn full" onClick={() => go('seasonEnd')}>{t('league.newSeason')}</button></div> : opp && f && (<>

@@ -79,10 +79,11 @@ export interface LedgerEntry { id: number; season: number; round: number; cat: s
 export interface NewsItem { id: number; season: number; round: number; tone: 'pos' | 'neg' | 'neu'; icon: string; key: string; p?: Record<string, string | number> }
 export interface SkxState {
   tp: number; seasonTp: number; day: string; used: number; preds: SkxPred[]; best: number; streak: number; settled: number; correct: number; owned: string[]; equipped: Record<string, string>; weekTp: number; weekKey: number; nextId: number;
-  wallet?: number; walletDay?: string; coupons?: Coupon[];
+  coupons?: Coupon[]; migrated?: boolean;
 }
-export interface CouponLeg { match: string; home: string; away: string; pick: '1' | 'X' | '2'; odds: number; status: 'pending' | 'won' | 'lost' | 'void' }
-export interface Coupon { id: number; at: number; stake: number; legs: CouponLeg[]; status: 'pending' | 'won' | 'lost' | 'void'; payout: number; season: number }
+/** Ücretsiz tahmin kuponu: bahis tutarı, katsayı veya kazanç yoktur; yalnızca sabit TP ve rozet. */
+export interface CouponLeg { match: string; home: string; away: string; pick: '1' | 'X' | '2'; status: 'pending' | 'correct' | 'wrong' | 'void' }
+export interface Coupon { id: number; at: number; legs: CouponLeg[]; status: 'pending' | 'success' | 'fail' | 'void'; correct: number; season: number }
 export interface SkxPred { id: number; match: string; type: string; pick: string; label: string; at: number; status: 'pending' | 'correct' | 'wrong' | 'void'; tp: number; actual?: string; home: string; away: string; round: number; season: number; bot: boolean }
 
 export interface Eco {
@@ -184,8 +185,13 @@ export function fansBump(e: Eco, pct: number, tier: number, cfg = clubCfg()) {
 }
 
 // ------------------------------------------------------------------ itibar
-export const REP_CLASSES = ['local', 'known', 'pro', 'respected', 'big', 'world'] as const;
-export const repClass = (v: number) => (v >= 90 ? 'world' : v >= 75 ? 'big' : v >= 60 ? 'respected' : v >= 40 ? 'pro' : v >= 20 ? 'known' : 'local');
+export const REP_CLASSES = ['local', 'rising', 'known', 'respected', 'elite', 'legend', 'world'] as const;
+export const REP_MIN = [0, 20, 40, 60, 75, 90, 100];
+export const repClass = (v: number) => REP_CLASSES[REP_MIN.filter((m) => v >= m).length - 1];
+/** Camia unvanı (taraftar sayısına göre, §17). */
+export const CAMIA_MIN = [0, 1000, 5000, 25000, 100000, 250000, 500000, 1000000, 5000000, 10000000];
+export const CAMIA = ['local', 'rising', 'city', 'regional', 'national', 'big', 'giant', 'worldGiant', 'global', 'legend'] as const;
+export const camiaTitle = (fans: number) => CAMIA[CAMIA_MIN.filter((m) => fans >= m).length - 1];
 const REP_W: Record<string, number> = { success: 0.22, finance: 0.12, fans: 0.14, stadium: 0.1, staff: 0.08, intl: 0.08, transfer: 0.08, dev: 0.1, discipline: 0.08 };
 export function repUpdate(e: Eco, t: Record<string, number>, tier: number, cfg = clubCfg()) {
   for (const k of Object.keys(REP_W)) { const target = clamp(t[k] ?? e.repParts[k], 0, 100); e.repParts[k] = clamp(e.repParts[k] + (target - e.repParts[k]) * 0.12, 0, 100); }

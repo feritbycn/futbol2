@@ -3,7 +3,7 @@ import React, { useMemo, useState } from 'react';
 import {
   SAT_COLORS, SAT_ICONS, satLevel, fanGroups, activeFans, loyalFans, fansDelta30, repClass, CATS, catRef, curPrice, capacities, unlockedCats, stadiumCapacity, BIZ, bizOf, bizBuildCost, bizUnlocked, bizMatchDay, bizWeekly, BIZ_MAX,
   PRODUCTS, prodPrice, prodRef, prodUnitCost, prodAvailable, prodDemand, FAN_EVENTS, fanEventCost, SLOTS, sponsorEligible, sponsorPayment, stadiumRunCosts, maintCost, ledgerSum, roundSeries, INCOME_CATS, EXPENSE_CATS,
-  soldTotal, combineRefPrice, recommendedPrices, seasonRounds, REP_CLASSES, clubCfg, crisisStage, CRISIS_STAGES, AD_KINDS, usableFrac, tierPriceMult,
+  soldTotal, combineRefPrice, recommendedPrices, seasonRounds, REP_CLASSES, REP_MIN, camiaTitle, clubCfg, crisisStage, CRISIS_STAGES, AD_KINDS, usableFrac, tierPriceMult,
 } from '@fi/shared';
 import { t, fmt } from '../i18n';
 import { useStore } from '../game/store';
@@ -44,11 +44,11 @@ export function Fans() {
       <div className="card"><div className="row sm"><span>{t('v2.fanTitleLabel')}</span><span className="sp" /><b className="gold">{t(`v2.ft.${fanTitle(e.fans).id}`)}</b><small className="mut">&nbsp;· {Math.round(e.fans).toLocaleString('tr-TR')}</small></div></div>
       <div className="card"><div className="gauge"><SatGauge v={e.sat} />
         <div className="sp"><div className="row2"><Icon name={SAT_ICONS[lv]} size={22} style={{ color: SAT_COLORS[lv] }} /><b style={{ color: SAT_COLORS[lv], fontSize: 17 }}>{t(`sat.${lv}`)}</b></div>
-          <small className="mut">{t('fans.satisfaction')}</small><Crowd level={lv} /></div></div>
+          <small className="mut">{t('fans.pulse')}</small><Crowd level={lv} /><div className="sm" style={{ marginTop: 4 }}><Tag c="y">{t(`camia.${camiaTitle(e.fans)}`)}</Tag></div></div></div>
         {e.sat < clubCfg().boycottBelow && <div className="warnbox" style={{ marginTop: 8 }}><Icon name="megaphone" size={14} /> {t('fans.boycott')}</div>}
         {e.sat < 40 && e.sat >= clubCfg().boycottBelow && <div className="warnbox" style={{ marginTop: 8 }}><Icon name="warn" size={14} /> {t('fans.upsetEffects')}</div>}</div>
       <div className="kgrid" style={{ marginBottom: 10 }}>
-        <Kpi l={t('fans.total')} v={money(e.fans)} /><Kpi l={t('fans.active')} v={money(activeFans(e))} /><Kpi l={t('fans.loyal')} v={money(loyalFans(e))} />
+        <Kpi l={t('fans.power')} v={money(e.fans)} /><Kpi l={t('fans.active')} v={money(activeFans(e))} /><Kpi l={t('fans.loyal')} v={money(loyalFans(e))} />
         <Kpi l={t('fans.season')} v={money(e.combine.sold)} /><Kpi l={t('fans.intl')} v={money(e.intl)} /><Kpi l={t('fans.delta30')} v={sgn(d30)} c={d30 >= 0 ? 'up' : 'dn'} />
       </div>
       <div className="card"><h3>{t('fans.trust')}</h3>
@@ -208,7 +208,7 @@ export function Reputation() {
         <h2 className="gold" style={{ margin: '6px 0 0' }}>{t(`v2.pt.${prestigeTier(e.rep).id}`)}</h2><div className="sm mut">{t('rep.scale')}</div></div>
       <div className="card"><h3>{t('rep.parts')}</h3>{Object.entries(e.repParts).map(([k, v]) => <div key={k} style={{ marginBottom: 6 }}><div className="row sm"><span>{t(`rep.p.${k}`)}</span><span className="sp" /><b>{Math.round(v)}</b></div><Bar v={v} kind={v >= 60 ? 'g' : v >= 35 ? 'y' : 'r'} /></div>)}</div>
       <div className="card"><h3>{t('rep.effects')}</h3>{['sponsor', 'fans', 'transfer', 'shop', 'intl'].map((k) => <div key={k} className="sm plist"><Icon name="check" size={13} style={{ color: '#34d27a' }} /> {t(`rep.e.${k}`)}</div>)}<p className="sm mut">{t('rep.noPower')}</p></div>
-      <div className="card"><h3>{t('rep.classes')}</h3>{REP_CLASSES.map((c, i) => <div key={c} className="row sm plist" style={{ opacity: c === cls ? 1 : 0.55 }}><span className="sp">{t(`rep.${c}`)}</span><span className="mut">{[0, 20, 40, 60, 75, 90][i]}+</span></div>)}</div>
+      <div className="card"><h3>{t('rep.classes')}</h3>{REP_CLASSES.map((c, i) => <div key={c} className="row sm plist" style={{ opacity: c === cls ? 1 : 0.55 }}><span className="sp">{t(`rep.${c}`)}</span><span className="mut">{REP_MIN[i]}+</span></div>)}</div>
     </Page>
   );
 }

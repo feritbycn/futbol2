@@ -198,7 +198,7 @@ describe('SSV imzası ve HTTP (57, 60)', () => {
     const j = (p: string, b?: any, h: any = {}) => fetch(base + p, { method: b ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined });
     const reg = async (n: string) => { const r: any = await (await j('/api/register', { username: n, password: 'secret1' })).json(); return { id: r.user.id as number, h: { authorization: `Bearer ${r.token}` } }; };
     const a = await reg('lider1'), b = await reg('uye1');
-    expect((await j('/api/clan', { name: 'Test Klan', tag: 'TK', joinMode: 'open' }, a.h)).status).toBe(200); const list: any = await (await j('/api/clans', undefined, a.h)).json(); expect((await j('/api/clan/join', { clanId: list[0].id }, b.h)).status).toBe(200);
+    expect((await j('/api/clan', { name: 'Test Klan', tag: 'TK', joinMode: 'open' }, a.h)).status).toBe(403); /* seviye 1 */ expect((await j('/api/clan', { name: 'Test Klan', tag: 'TK', crest: '99' }, a.h)).status).toBe(400); await j('/api/me/level', { level: 5 }, a.h); expect((await j('/api/clan', { name: 'Test Klan', tag: 'TK', joinMode: 'open', crest: '03' }, a.h)).status).toBe(200); const list: any = await (await j('/api/clans', undefined, a.h)).json(); expect((await j('/api/clan/join', { clanId: list[0].id }, b.h)).status).toBe(200);
     expect((await j('/admin/clan-cfg', undefined, { 'x-admin-token': 'x' })).status).toBe(403);
     await fetch(base + '/admin/clan-cfg', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-admin-token': 'adm' }, body: JSON.stringify({ ad: { enabled: true } }) });
     const st: any = await (await j('/api/ads/start', {}, b.h)).json(); expect(st.mode).toBe('clan'); expect(st.amount).toBe(150);

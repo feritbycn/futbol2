@@ -10,9 +10,10 @@ import * as C from './club';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
+export interface MyClan { id: string; name: string; tag: string; crest: string; members: number; leader: boolean; createdAt: number }
 export interface ClubInfo {
   id: string; name: string; short: string; country: string; leagueId: string; gender: Gender; colors: [string, string];
-  emblem: { shape: number; icon: number; pattern: number }; stadiumName: string; slogan: string; awayColors: [string, string];
+  emblem: { shape: number; icon: number; pattern: number }; logo?: string; stadiumName: string; slogan: string; awayColors: [string, string];
 }
 export interface HistoryItem { season: number; round: number; opp: string; home: boolean; gf: number; ga: number; xp: number; money: number; motm: string }
 export interface Offer { id: string; playerId: string; club: string; price: number }
@@ -21,7 +22,7 @@ export interface Settings {
   crowd?: boolean; sound: boolean; vibration: boolean; reduceMotion: boolean; quality: 'high' | 'medium' | 'low'; colorblind: boolean; serverUrl: string; theme: 'dark' | 'light';
 }
 export interface Save {
-  v: 1; lang: string; username: string; clanCrest?: string; avatar?: string; avatarChanges?: number; guest: boolean; email?: string; createdAt: number;
+  v: 1; lang: string; username: string; clanCrest?: string; clan?: MyClan; logoChanges?: number; avatar?: string; avatarChanges?: number; guest: boolean; email?: string; createdAt: number;
   managerLevel: number; xp: number; money: number; diamonds: number;
   club: ClubInfo; players: Player[]; market: Player[]; marketSeed: number;
   formationId: string; tactics: Tactics; lineupIds: string[]; benchIds: string[]; roles: Record<string, RoleId>;

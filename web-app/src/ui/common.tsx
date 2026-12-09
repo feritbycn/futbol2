@@ -6,7 +6,11 @@ import { Icon } from './icons';
 import { asset, PlayerCard, Stars, Flag, StatusIcons, LargeCard, CardDefs, wrongPos } from './card';
 export { asset, PlayerCard, Stars, Flag, StatusIcons, LargeCard, CardDefs, wrongPos, Icon };
 
-export const Emblem = ({ club, size = 40 }: { club: { colors: [string, string]; emblem: { shape: number; icon: number; pattern: number } }; size?: number }) => (
+export const TEAM_LOGOS: [string, string][] = [['01', 'Altın Aslan'], ['02', 'Gümüş Kartal'], ['03', 'Spartalı'], ['04', 'Zümrüt Kurt'], ['05', 'Deniz Feneri'], ['06', 'Altın Kale'], ['07', 'Mavi Ejderha'], ['08', 'Ateş Ankası'], ['09', 'Kraliyet Tacı'], ['10', 'Kırmızı Boğa'], ['11', 'Kaplan'], ['12', 'Buz Ankası'], ['13', 'Yelkenli'], ['14', 'Gölge Şövalye'], ['15', 'Hayat Ağacı'], ['16', 'Kobra'], ['17', 'Deniz Çapası'], ['18', 'Pegasus'], ['19', 'Deniz Zirkini'], ['20', 'Ay Kurdu']];
+export const TEAM_LOGO_COST = 25000;
+export const Emblem = ({ club, size = 40 }: { club: { colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; logo?: string }; size?: number }) => club.logo ? (
+  <img src={asset(`team-logos/${club.logo}.png`)} width={size} height={size} alt="" style={{ objectFit: 'contain', flex: 'none', filter: 'drop-shadow(0 2px 4px #0008)' }} />
+) : (
   <span style={{ display: 'inline-block', width: size, height: size, flex: 'none' }} dangerouslySetInnerHTML={{ __html: emblemSvg({ ...club.emblem, c1: club.colors[0], c2: club.colors[1], size }) }} />
 );
 export const Jersey = ({ c1, c2, pattern = 0, num, size = 56 }: { c1: string; c2: string; pattern?: number; num?: number; size?: number }) => (
@@ -31,7 +35,7 @@ export function ProfileBar() {
   return (
     <div className="pbar">
       <button className="pb-club" onClick={() => go('profile')}><Emblem club={s.club} size={44} />
-        <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={14} />} <UserName name={s.username} crest={s.clanCrest} size={14} /> · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span></span></button>
+        <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={14} />} <UserName name={s.username} crest={s.clan?.crest} size={14} /> · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span></span></button>
       <Capsule kind="gold" icon="coin" value={money(s.money)} onPlus={() => go('store')} />
       <Capsule kind="gem" icon="gem" value={s.diamonds.toLocaleString()} onPlus={() => go('store')} />
     </div>

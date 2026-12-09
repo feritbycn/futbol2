@@ -9,6 +9,9 @@ Gösterim: ✅ yapıldı ve otomatik testle doğrulandı · 🟡 kısmen / yaln�
 ## Doğrulanan başlangıç durumu
 Orijinal kaynakta `npm ci`, `npm test` (65 test), `npm run typecheck`, `npm run build:web` temiz çalıştı. Eski derlenmiş Android varlıkları (`web-app/android/app/src/main/assets/public`) kaldırıldı ve `.gitignore`'a eklendi; `cap sync` her derlemede yeniden üretir.
 
+## Birleştirme notu (futbol + futbol2)
+Bu sürüm, futbol deposundaki istemci çalışmasını (kulüp yönetimi/SkorX/yeniden tasarım/avatar-logo-arma seçimi, canlı maç düzeltmeleri) bu depodaki sunucu klan çekirdeğiyle birleştirir. Klan kurma artık gerçek sunucu klanıdır: menajer seviyesi ≥ 5 (istemci bildirimi, sunucuda şart), 20 arma seçeneği (sunucu doğrular), 100.000 altın (sunucu klanı kurduktan sonra düşer), 20 üye sınırı; arma yalnız klandaysa kullanıcı adı yanında görünür. Yerel (çevrimdışı) sahte klan ekranı kaldırıldı. Menajer seviyesi şimdilik istemci bildirimi; sunucu otoriter değildir.
+
 ## Madde durumu
 | # | Konu | Durum | Not |
 |---|---|---|---|
@@ -50,7 +53,7 @@ Orijinal kaynakta `npm ci`, `npm test` (65 test), `npm run typecheck`, `npm run 
 | 47 | Klan sosyal | 🟡 | Klan sohbeti (yalnız üyeler), şikayet, engelleme, süreli tek oy oylama ✅. DM, arkadaş, rakip/rövanş, haftalık rapor yok. |
 | 48 | Katkı sıralamaları | ❌ | Yok. |
 | 49 | Global sıralama | ❌ | Yok (önceki "doğrulanmamış" yerel ekran duruyor). |
-| 50–51 | SkorX | ❌ | Önceki SkorX korundu; şartnamedeki jeton/TP çakışması düzeltmesi ve taşıma yapılmadı. |
+| 50–51 | SkorX | 🟡 | Bahis jetonu, cüzdan ve oran **kaldırıldı**; ücretsiz tahmin kuponu (1–6 maç, günlük hak tüketir, sabit TP, olasılık % ve zorluk etiketi) var. Eski jetonlu kayıtlar şeffaf biçimde taşınır (testli). Kupon ekranları: Kupon Oluştur / Kuponlarım / İstatistiklerim. Şartnamedeki tüm SkorX ekranları ve sunucuya taşınma yok; cihazda denenmedi. |
 | 52 | Kalıcı transfer (5k+5k) | ❌ | Yok. |
 | 53 | Akademi/gözlemci | ❌ | Önceki yerel sistem. |
 | 54 | Soyunma odası | ❌ | Yok. |
