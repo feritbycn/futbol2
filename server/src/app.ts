@@ -16,14 +16,14 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { Server as IO, Socket } from 'socket.io';
 import { generateBotSquad, ClubDef, createRng, Player } from '@fi/shared';
-import { MatchEngine, buildSetup, MatchResult, Side, TeamSetup, Command } from '@fi/match-engine';
+import { MatchEngine, replayMatch, buildSetup, MatchResult, Side, TeamSetup, Command } from '@fi/match-engine';
 import { Store, ClubRec } from './store';
 import { registerSkorx } from './skorx';
 import { ClanService } from './clan';
 import { registerClan } from './clanRoutes';
 import { GoogleKeys, KeyProvider } from './ssv';
 
-export interface Cfg { jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number }
+export interface Cfg { jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number; botWaitMs?: number; workerId?: string; leaseMs?: number; tickMs?: number }
 const NAME_RE = /^[\p{L}\p{N}_.]{3,16}$/u;
 
 /** Sunucu, kulüp kadrosunu KENDİ üretir (istemci kadro gönderemez) → hile engeli. */
@@ -37,7 +37,7 @@ export function setupFor(c: ClubRec | null, bot?: { name: string; seedKey: strin
   return buildSetup({ clubId: def.id, name: def.name, short: 'AI', color: '#666666', gender: def.gender, players: generateBotSquad(def, 1), isBot: true, mode: 'auto' });
 }
 
-interface Live { id: string; engine: MatchEngine; sockets: Partial<Record<Side, string>>; users: Partial<Record<Side, number>>; timer?: NodeJS.Timeout; vsBot: boolean; commands: number }
+interface Live { home: TeamSetup; away: TeamSetup; id: string; engine: MatchEngine; sockets: Partial<Record<Side, string>>; users: Partial<Record<Side, number>>; timer?: NodeJS.Timeout; vsBot: boolean; commands: number }
 
 export function createApp(store: Store, cfg: Cfg) {
   const app = express();
@@ -109,23 +109,55 @@ export function createApp(store: Store, cfg: Cfg) {
   const byUser = new Map<number, string>();
   io.use(async (sock, next) => { try { const p = jwt.verify(String(sock.handshake.auth?.token), cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || u.banned || (p.tv ?? 0) !== (await tvOf(p.id))) return next(new Error('unauthorized')); sock.data.user = u; sock.data.tv = p.tv ?? 0; next(); } catch { next(new Error('unauthorized')); } });
   const room = (l: Live) => `m:${l.id}`;
-  const tickMs = 250;
+  const tickMs = cfg.tickMs ?? 250;
+  // Canlı maç kalıcılığı: snapshot (setup + seed + komut günlüğü + tick) store'da; lease ile worker kurtarma; sonuçlandırma benzersiz olay anahtarıyla tek kez.
+  const now = () => (cfg.now ? cfg.now() : Date.now()); const worker = cfg.workerId || `w${process.pid}-${randomBytes(3).toString('hex')}`; const leaseMs = cfg.leaseMs ?? 15_000;
+  const liveKey = (id: string) => `live:${id}`;
+  const persistLive = async (l: Live) => { await store.kvPut(liveKey(l.id), { id: l.id, home: l.home, away: l.away, users: l.users, vsBot: l.vsBot, tick: l.engine.tick, commands: l.engine.commandLog, savedAt: now(), lease: { owner: worker, until: now() + leaseMs } }); };
+  async function finalizeLive(l: Live) {
+    const r = l.engine.result();
+    const first = await store.kvPutIfAbsent(`evt:match:${l.id}:final`, { at: now(), score: r.score, winner: r.winner }); // benzersiz olay anahtarı: iki finalize çağrısı/yeniden başlatma TEK ödül
+    if (first) {
+      io.to(room(l)).emit('match:end', { score: r.score, winner: r.winner, stats: r.stats });
+      // geçerli sportif galibiyet: yalnız iki gerçek oyuncu arasındaki sonuçlanmış maç (AI rakip sayılmaz)
+      if (!l.vsBot && (r.winner === 'home' || r.winner === 'away') && l.users[r.winner as Side]) await clans.recordWin(l.users[r.winner as Side]!, l.id).catch(() => undefined);
+    }
+    for (const u of Object.values(l.users)) if (u) byUser.delete(u); lives.delete(l.id); await store.kvDel(liveKey(l.id));
+  }
+  function armTimer(l: Live) {
+    const engine = l.engine; let busy = false;
+    l.timer = setInterval(() => {
+      if (busy) return; if (engine.done) { clearInterval(l.timer); busy = true; finalizeLive(l).catch(() => undefined); return; }
+      const r = engine.step(); io.to(room(l)).emit('match:tick', { tick: engine.tick, minute: engine.displayMinute, score: engine.score, frame: r.frame, events: r.events });
+      if (engine.tick % 20 === 0) persistLive(l).catch(() => undefined);
+    }, tickMs);
+  }
   function startLive(a: { sock: Socket; uid: number }, b: { sock?: Socket; uid?: number }, cA: ClubRec | null, cB: ClubRec | null) {
     const id = `${Date.now().toString(36)}-${a.uid}`;
     const home = setupFor(cA, { name: 'AI', seedKey: `ai${a.uid}`, gender: 'M' });
     const away = b.uid && cB ? setupFor(cB) : setupFor(null, { name: 'Yapay Zekâ FK', seedKey: `ai-${id}`, gender: cA?.gender || 'M' });
     const engine = new MatchEngine({ id, seed: id, home, away });
-    const l: Live = { id, engine, sockets: { home: a.sock.id }, users: { home: a.uid }, vsBot: !b.uid, commands: 0 };
+    const l: Live = { id, engine, sockets: { home: a.sock.id }, users: { home: a.uid }, vsBot: !b.uid, commands: 0, home, away };
     if (b.uid && b.sock) { l.sockets.away = b.sock.id; l.users.away = b.uid; }
     lives.set(id, l); byUser.set(a.uid, id); if (b.uid) byUser.set(b.uid, id);
-    a.sock.join(room(l)); b.sock?.join(room(l));
+    a.sock.join(room(l)); b.sock?.join(room(l)); persistLive(l).catch(() => undefined);
     io.to(room(l)).emit('match:start', { id, home: { name: home.name }, away: { name: away.name, ai: !b.uid }, ai: !b.uid });
-    l.timer = setInterval(() => {
-      if (engine.done) { clearInterval(l.timer); const r = engine.result(); io.to(room(l)).emit('match:end', { score: r.score, winner: r.winner, stats: r.stats });
-        // geçerli sportif galibiyet: yalnız iki gerçek oyuncu arasındaki sonuçlanmış maç (AI rakip sayılmaz)
-        if (!l.vsBot && (r.winner === 'home' || r.winner === 'away') && l.users[r.winner as Side]) clans.recordWin(l.users[r.winner as Side]!, l.id).catch(() => undefined); for (const u of Object.values(l.users)) if (u) byUser.delete(u); lives.delete(id); return; }
-      const r = engine.step(); io.to(room(l)).emit('match:tick', { tick: engine.tick, minute: engine.displayMinute, score: engine.score, frame: r.frame, events: r.events });
-    }, tickMs);
+    armTimer(l);
+  }
+  /** Çökme/yeniden başlatma sonrası: lease'i dolmuş kayıtları atomik olarak üstlen, aynı maçı komut günlüğünden yeniden kur ve sürdür. */
+  async function recoverLives(): Promise<string[]> {
+    const got: string[] = [];
+    for (const { key, value } of await store.kvList('live:')) {
+      const id = String(value?.id || key.slice(5)); if (lives.has(id)) continue; let claimed: any;
+      await store.kvUpdate(key, (cur: any) => { if (!cur) return undefined; if (cur.lease && cur.lease.owner !== worker && cur.lease.until > now()) return undefined; claimed = cur; return { ...cur, lease: { owner: worker, until: now() + leaseMs } }; });
+      if (!claimed) continue;
+      if (await store.kvGet(`evt:match:${id}:final`)) { await store.kvDel(key); continue; } // zaten sonuçlanmış: yeniden oynatılmaz
+      const engine = replayMatch({ id, seed: id, home: claimed.home, away: claimed.away }, claimed.commands || [], claimed.tick);
+      const behind = Math.min(4000, Math.max(0, Math.floor((now() - claimed.savedAt) / tickMs))); for (let i = 0; i < behind && !engine.done; i++) engine.step(); // sunucu saati (istemci değil) ile telafi
+      const l: Live = { id, engine, sockets: {}, users: claimed.users, vsBot: claimed.vsBot, commands: (claimed.commands || []).length, home: claimed.home, away: claimed.away };
+      lives.set(id, l); for (const u of Object.values<number | undefined>(claimed.users)) if (u) byUser.set(u, id); armTimer(l); await persistLive(l); got.push(id);
+    }
+    return got;
   }
   io.on('connection', (sock) => {
     const u = sock.data.user; const uid = u.id as number; sock.join(`u:${uid}`); const chatRate = new Bucket(5, 5000), cmdRate = new Bucket(40, 5000);
@@ -138,13 +170,13 @@ export function createApp(store: Store, cfg: Cfg) {
       const club = (await store.clubOf(uid)) || null; if (!club) return sock.emit('queue:error', 'no_club');
       const peer = queue.shift();
       if (peer) { const cB = await store.clubOf(peer.uid); startLive({ sock: peer.sock, uid: peer.uid }, { sock, uid }, cB || null, club); }
-      else { queue.push({ sock, uid, at: Date.now() }); sock.emit('queue:waiting'); setTimeout(async () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) { queue.splice(i, 1); startLive({ sock, uid }, {}, club, null); } }, 8000); } // 8 sn rakip yoksa AI (açıkça etiketli)
+      else { queue.push({ sock, uid, at: Date.now() }); sock.emit('queue:waiting'); setTimeout(async () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) { queue.splice(i, 1); startLive({ sock, uid }, {}, club, null); } }, cfg.botWaitMs ?? 8000); } // 8 sn rakip yoksa AI (açıkça etiketli)
     });
     sock.on('cmd', async (cmd: Command) => {
       if (!cmdRate.allow() || !(await stillValid())) return;
       const id = byUser.get(uid); const l = id && lives.get(id); if (!l) return; const side: Side = l.users.home === uid ? 'home' : 'away';
       if (++l.commands > 200) return; // hız sınırı
-      sock.emit('cmd:result', l.engine.command(side, cmd)); // motor tüm kuralları (bekleme süresi, değişiklik hakkı) sunucuda uygular
+      { const cr = l.engine.command(side, cmd); sock.emit('cmd:result', cr); persistLive(l).catch(() => undefined); } // motor tüm kuralları (bekleme süresi, değişiklik hakkı) sunucuda uygular
     });
     // Sohbet yalnız yetkili alıcılara gider: 'clan' = gönderenin ŞU ANKİ klan üyeleri; 'dm' = aynı klandaki tek alıcı. Hiçbir iletiyi herkese yayınlamayız.
     sock.on('chat', async (m: { scope?: string; to?: number; body?: string }) => {
@@ -156,5 +188,5 @@ export function createApp(store: Store, cfg: Cfg) {
     });
     sock.on('disconnect', () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) queue.splice(i, 1); /* maç sunucuda devam eder; yeniden bağlanınca match:resume */ });
   });
-  return { app, server, io, lives, clans, war, tourney, disc };
+  return { app, server, io, lives, clans, war, tourney, disc, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
 }

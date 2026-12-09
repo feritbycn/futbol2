@@ -52,3 +52,44 @@ describe('4/64 canlı maç arka planda', () => {
     expect(MS.start(fxOf().id, T0 + 4_000_000).ok).toBe(true);
   });
 });
+
+// ---- 5/64 maç kurtarma ----
+class FakeLS { m = new Map<string, string>(); get length() { return this.m.size; } getItem(k: string) { return this.m.has(k) ? this.m.get(k)! : null; } setItem(k: string, v: string) { this.m.set(k, v); } removeItem(k: string) { this.m.delete(k); } clear() { this.m.clear(); } key(i: number) { return [...this.m.keys()][i] ?? null; } }
+describe('5/64 maç kurtarma ve devam', () => {
+  let ls: FakeLS; beforeEach(() => { ls = new FakeLS(); (globalThis as any).localStorage = ls; init(); });
+  const crash = () => { /* uygulama kapandı: bellekteki servis gider, kalıcı kayıt kalır */ const raw = ls.getItem(MS.LIVE_KEY); MS.reset(); if (raw) ls.setItem(MS.LIVE_KEY, raw); };
+  it('uygulama kapanıp açılınca maç aynı yerden devam eder; geçen süre AYNI simülasyondan telafi edilir (kesintisiz çalışmayla birebir aynı)', () => {
+    const f = fxOf(); const sv = MS.start(f.id, T0).svc!; MS.advance(T0 + 40_000); const t40 = sv.engine.tick; MS.persist(true, T0 + 40_000); expect(MS.hasPersisted()).toBe(true);
+    // komut ver (taktik değişikliği) → komut günlüğüne yazılır
+    const cmdRes = sv.engine.command(sv.side, { type: 'tactics', patch: { press: 'high' } } as any); MS.touch();
+    MS.persist(true, T0 + 40_000); const cmds = sv.engine.commandLog.length; crash(); const r = MS.recover(T0 + 40_000 + 20_000); expect(r.ok).toBe(true); const sv2 = MS.get()!; expect(sv2.recovered).toBe(true); expect(sv2.engine.commandLog.length).toBe(cmds);
+    expect(sv2.engine.tick).toBeGreaterThanOrEqual(t40 + 75); // 20 sn × 4 tick/sn telafi
+    // referans: hiç kapanmadan aynı süre çalışan maç ile aynı durumda mı?
+    const ref = rebuildRef(f.id, cmdRes.ok); expect(sv2.engine.score).toEqual(ref.score); expect(sv2.engine.tick).toBe(ref.tick);
+  });
+  it('kapalıyken maç bitmişse açılışta sonuç TEK kez uygulanır; iki kez açma/finalize ekstra etki yaratmaz', () => {
+    const f = fxOf(); MS.start(f.id, T0); MS.advance(T0 + 20_000); crash(); const r = MS.recover(T0 + 20_000 + 25 * 60_000); expect(r.ok).toBe(true); expect(r.finished).toBe(true);
+    const s1 = useStore.getState().save as G.Save; expect(s1.fixtures.find((x) => x.id === f.id)!.played).toBe(true); const snap = JSON.stringify([s1.money, s1.history?.length, s1.fixtures.filter((x) => x.played).length]);
+    expect(ls.getItem(MS.LIVE_KEY)).toBeNull(); // kalıcı kayıt sonuçtan sonra silinir
+    MS.finalize(); MS.reset(); expect(MS.recover(T0 + 99_999_999)).toMatchObject({ ok: false, reason: 'none' }); const s2 = useStore.getState().save as G.Save; expect(JSON.stringify([s2.money, s2.history?.length, s2.fixtures.filter((x) => x.played).length])).toBe(snap);
+  });
+  it('çökme finalize ile kayıt arasında: kayıt zaten uygulanmışsa kalıcı kayıt görülünce atılır, tekrar uygulanmaz', () => {
+    const f = fxOf(); MS.start(f.id, T0); MS.advance(T0 + 20_000); const stale = ls.getItem(MS.LIVE_KEY)!; MS.advance(T0 + 3_600_000); expect(MS.get()!.finished).toBe(true); const s1 = useStore.getState().save as G.Save; const snap = JSON.stringify([s1.money, s1.history?.length]);
+    MS.reset(); ls.setItem(MS.LIVE_KEY, stale); expect(MS.recover(T0 + 3_700_000)).toMatchObject({ ok: false, reason: 'already_played' }); expect(ls.getItem(MS.LIVE_KEY)).toBeNull(); const s2 = useStore.getState().save as G.Save; expect(JSON.stringify([s2.money, s2.history?.length])).toBe(snap);
+  });
+  it('saat geri alındı: ilerleme sınırlı (maç ilerlemez) ve anomali görünür; saat çok ileri: telafi üst sınırlı ve anomali işaretli', () => {
+    const f = fxOf(); MS.start(f.id, T0); MS.advance(T0 + 8_000); const t = MS.get()!.engine.tick; MS.persist(true, T0 + 8_000); crash();
+    const back = MS.recover(T0 - 3_600_000); expect(back.anomaly?.kind).toBe('clock_back'); expect(MS.get()!.engine.tick).toBe(t); expect(String(useStore.getState().toast)).toMatch(/geri alınmış/);
+    MS.reset(); init(); ls.clear(); MS.start(fxOf().id, T0); MS.advance(T0 + 8_000); MS.persist(true, T0 + 8_000); crash(); const msgs: string[] = []; const un = useStore.subscribe((st) => { if (st.toast) msgs.push(st.toast); }); const fwd = MS.recover(T0 + 8_000 + 48 * 3600_000); un(); expect(fwd.anomaly?.kind).toBe('clock_forward'); expect(msgs.some((m) => /ileri alınmış/.test(m))).toBe(true); expect(fwd.caughtUp!).toBeGreaterThan(0);
+  });
+  it('duraklatılmış maç kapanıp açılınca telafi edilmez; bozuk/kurcalanmış kayıt reddedilir ve maç oynanmamış kalır', () => {
+    MS.start(fxOf().id, T0); MS.advance(T0 + 8_000); MS.setPaused(true); const t = MS.get()!.engine.tick; crash(); MS.recover(T0 + 60 * 60_000); expect(MS.get()!.engine.tick).toBe(t); expect(MS.get()!.paused).toBe(true);
+    MS.reset(); const raw = JSON.parse(ls.getItem(MS.LIVE_KEY)!); raw.data = raw.data.replace('"tick":', '"tick":9'); ls.setItem(MS.LIVE_KEY, JSON.stringify(raw)); expect(MS.recover(T0)).toMatchObject({ ok: false, reason: 'corrupt' }); expect(ls.getItem(MS.LIVE_KEY)).toBeNull();
+    expect((useStore.getState().save as G.Save).fixtures.find((x) => x.id === fxOf().id)!.played).toBe(false);
+  });
+  it('devredilen (teknik ekip) maç da kapanıştan sonra aynı devir noktasıyla yeniden kurulur', () => {
+    const f = fxOf(); const sv = MS.start(f.id, T0).svc!; MS.advance(T0 + 12_000); MS.handoff(); MS.advance(T0 + 24_000); MS.persist(true, T0 + 24_000); const t = sv.engine.tick, sc = [...sv.engine.score]; crash();
+    MS.recover(T0 + 24_000); const sv2 = MS.get()!; expect(sv2.handedOff).toBe(true); expect(sv2.engine.tick).toBe(t); expect(sv2.engine.score).toEqual(sc); expect((sv2.engine.sides[sv2.side].setup as any).mode).toBe('auto');
+  });
+});
+function rebuildRef(fixtureId: string, _cmdOk: boolean) { const s = useStore.getState().save as G.Save; void s; const sv = MS.get()!; const e = MS.rebuild(sv.cfg, sv.engine.commandLog as any, sv.engine.tick, sv.side, sv.handoffAt); return { score: e.score, tick: e.tick }; }

@@ -17,6 +17,7 @@ import { HealthCenter } from './screens/health';
 import { Jobs } from './screens/jobs';
 import { SaveCenter } from './screens/saveSafety';
 import { MiniMatch } from './ui/MiniMatch';
+import * as MS from './game/matchservice';
 import { ClanHub, ClanTasks, ClanLedger, ClanTest } from './screens/clanv2';
 const SCREENS: Record<string, React.ComponentType> = {
   splash: Splash, lang: LangSelect, auth: Auth, club: ClubCreate, home: Home, team: Team, tactics: Tactics_, league: League, transfer: Transfer, training: Training,
@@ -26,6 +27,7 @@ const SCREENS: Record<string, React.ComponentType> = {
 export function App() {
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
   const [, force] = React.useReducer((x) => x + 1, 0);
+  useEffect(() => { if (save) MS.recover(); }, [!!save]); // kapanan uygulamada yarım kalan maç: geçen süre deterministik telafi edilir
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);
   useEffect(() => { document.documentElement.dataset.theme = save?.settings.theme || 'dark'; document.body.classList.toggle('reduce', !!save?.settings.reduceMotion); document.body.classList.remove('q-high', 'q-medium', 'q-low'); document.body.classList.add('q-' + (save?.settings.quality || 'high')); }, [save?.settings.theme, save?.settings.reduceMotion, save?.settings.quality]);
   const C = screen === 'team' && save?.pendingClub ? ClubCreate : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı

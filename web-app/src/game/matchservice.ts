@@ -5,11 +5,12 @@ import { getLang } from '../i18n';
 import { useStore } from './store';
 import * as G from './state';
 import { LIVE } from './live';
+import * as SG from './saveguard';
 
 export const SPEED: Record<string, number> = { summary: 14, normal: 4, detailed: 2 }; // tick/sn → ~75 sn / 4 dk / 8 dk
 export interface Svc {
   id: string; fixtureId: string; cfg: MatchConfig; engine: MatchEngine; side: Side; events: MatchEvent[]; speed: number; paused: boolean; panelPause: boolean; tps: number; acc: number; lastWall: number; startedAt: number;
-  prev: Frame; cur: Frame; finished: boolean; applied: boolean; result?: MatchResult; handedOff: boolean; lastEventAt: number;
+  prev: Frame; cur: Frame; finished: boolean; applied: boolean; result?: MatchResult; handedOff: boolean; handoffAt?: number; lastEventAt: number; anomaly?: { kind: 'clock_back' | 'clock_forward'; deltaMs: number }; recovered?: boolean;
 }
 let svc: Svc | null = null; let timer: ReturnType<typeof setInterval> | null = null; let ver = 0;
 const subs = new Set<() => void>(); const evSubs = new Set<(evs: MatchEvent[]) => void>();
@@ -17,7 +18,7 @@ export const get = () => svc; export const version = () => ver; export const isA
 export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const onEvents = (f: (evs: MatchEvent[]) => void) => { evSubs.add(f); return () => { evSubs.delete(f); }; };
 const bump = () => { ver++; subs.forEach((f) => f()); };
-export const touch = () => bump();
+export const touch = () => { persist(true); bump(); }
 const tr = () => getLang() === 'tr';
 const NOTABLE = new Set(['goal', 'penaltyScored', 'red', 'secondYellow', 'injury', 'halftime', 'fulltime']);
 
@@ -35,6 +36,49 @@ function toastFor(s: Svc, e: MatchEvent): string | null {
   return null;
 }
 
+
+// ---------------- Kalıcılık ve kurtarma ----------------
+// Kaydedilen: maç kimliği, TAM yapılandırma (kadro snapshot + seed/PRNG), komut geçmişi, son tick, hız, duraklatma, devir tick'i, duvar saati.
+// Uygulama kapanırsa Android/tarayıcı JS çalıştırmaz varsayılır: açılışta geçen süre AYNI deterministik simülasyondan telafi edilir.
+export const LIVE_KEY = 'fi-live-v1'; export const MAX_CATCHUP_MS = 30 * 60_000; export const FORWARD_ANOMALY_MS = 6 * 3600_000;
+interface Persist { v: 1; id: string; fixtureId: string; cfg: MatchConfig; cmds: { tick: number; side: Side; cmd: any }[]; tick: number; speed: number; tps: number; paused: boolean; handoffAt?: number; wallAt: number; side: Side }
+const store = (): Storage | null => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } };
+let lastPersist = 0; export const persistStatus = { ok: true, error: '' as string };
+export function persist(force = false, now = Date.now()) {
+  const s = svc; const ls = store(); if (!s || !ls) return; if (s.finished) return; if (!force && now - lastPersist < 1500) return; lastPersist = now;
+  const rec: Persist = { v: 1, id: s.id, fixtureId: s.fixtureId, cfg: s.cfg, cmds: s.engine.commandLog.map((c: any) => ({ tick: c.tick, side: c.side, cmd: c.cmd })), tick: s.engine.tick, speed: s.speed, tps: s.tps, paused: s.paused || s.panelPause, handoffAt: s.handoffAt, wallAt: now, side: s.side };
+  try { const json = JSON.stringify(rec); ls.setItem(LIVE_KEY, JSON.stringify(SG.seal(json, s.engine.tick, now))); persistStatus.ok = true; persistStatus.error = ''; } catch (e: any) { persistStatus.ok = false; persistStatus.error = String(e?.name || e?.message || 'persist_failed'); }
+}
+export const wipePersist = () => { try { store()?.removeItem(LIVE_KEY); } catch { /* */ } };
+export const hasPersisted = () => { const ls = store(); return !!ls?.getItem(LIVE_KEY); };
+/** Aynı maçı komut günlüğü + devir noktasıyla birebir yeniden üretir. */
+export function rebuild(cfg: MatchConfig, cmds: Persist['cmds'], tick: number, side: Side, handoffAt?: number): MatchEngine {
+  const e = new MatchEngine(cfg); let i = 0; let handed = false;
+  const hand = () => { if (handoffAt !== undefined && !handed && e.tick >= handoffAt) { (e.sides[side].setup as any).mode = 'auto'; handed = true; } };
+  while (!e.done && e.tick < tick) { hand(); while (i < cmds.length && cmds[i].tick <= e.tick) { e.command(cmds[i].side, cmds[i].cmd); i++; } e.step(); }
+  hand(); while (i < cmds.length && cmds[i].tick <= e.tick) { e.command(cmds[i].side, cmds[i].cmd); i++; }
+  return e;
+}
+export type RecoverResult = { ok: boolean; reason?: 'none' | 'corrupt' | 'no_save' | 'fixture_missing' | 'already_played' | 'already_running'; anomaly?: Svc['anomaly']; caughtUp?: number; finished?: boolean };
+/** Açılışta çağrılır: yarım kalan maç varsa kurar, geçen süreyi telafi eder (üst sınırlı), saat anomalisini görünür kılar. */
+export function recover(now = Date.now()): RecoverResult {
+  if (svc) return { ok: false, reason: 'already_running' }; const ls = store(); const raw = ls?.getItem(LIVE_KEY); if (!raw) return { ok: false, reason: 'none' };
+  const o = SG.open(raw); if (!o.ok) { wipePersist(); return { ok: false, reason: 'corrupt' }; } let p: Persist; try { p = JSON.parse(o.json); } catch { wipePersist(); return { ok: false, reason: 'corrupt' }; }
+  const save = useStore.getState().save as G.Save | null; if (!save) return { ok: false, reason: 'no_save' };
+  const fx = save.fixtures.find((f) => f.id === p.fixtureId); if (!fx) { wipePersist(); return { ok: false, reason: 'fixture_missing' }; } if (fx.played) { wipePersist(); return { ok: false, reason: 'already_played' }; } // sonuç zaten uygulanmış (çökme finalize sonrası)
+  const engine = rebuild(p.cfg, p.cmds, p.tick, p.side, p.handoffAt); const frame = engine.frame(); const delta = now - p.wallAt; let anomaly: Svc['anomaly'];
+  let lastWall = p.wallAt;
+  if (delta < 0) { anomaly = { kind: 'clock_back', deltaMs: delta }; lastWall = now; }
+  else if (delta > FORWARD_ANOMALY_MS) { anomaly = { kind: 'clock_forward', deltaMs: delta }; lastWall = now - Math.min(delta, MAX_CATCHUP_MS); }
+  else lastWall = now - Math.min(delta, MAX_CATCHUP_MS);
+  if (p.paused) lastWall = now; // duraklatılmış maç telafi edilmez
+  svc = { id: p.id, fixtureId: p.fixtureId, cfg: p.cfg, engine, side: p.side, events: [], speed: p.speed || 1, paused: p.paused, panelPause: false, tps: p.tps, acc: 0, lastWall, startedAt: p.wallAt, prev: frame, cur: frame, finished: false, applied: false, handedOff: p.handoffAt !== undefined, handoffAt: p.handoffAt, lastEventAt: now, anomaly, recovered: true };
+  LIVE.id = p.fixtureId; LIVE.engine = engine; LIVE.cfg = p.cfg; LIVE.events = svc.events; LIVE.speed = svc.speed; const t0 = engine.tick;
+  if (typeof setInterval !== 'undefined' && !timer) timer = setInterval(() => advance(), 250);
+  if (anomaly) useStore.getState().notify(tr() ? (anomaly.kind === 'clock_back' ? 'Cihaz saati geri alınmış görünüyor; maç ilerlemesi sınırlandı.' : 'Cihaz saati ileri alınmış görünüyor; maç ilerlemesi sınırlandı.') : (anomaly.kind === 'clock_back' ? 'Device clock moved back; match progress limited.' : 'Device clock jumped forward; match progress limited.'));
+  advance(now); bump(); return { ok: true, anomaly, caughtUp: (svc?.engine.tick ?? 0) - t0, finished: !!svc?.finished };
+}
+
 /** Maçı başlatır ya da (aynı maç) kaldığı yerden döndürür. Başka maç sürerken ikinci maç engellenir. */
 export function start(fixtureId: string, now = Date.now()): { ok: boolean; error?: 'other_active' | 'no_fixture' | 'no_save' | 'played'; svc?: Svc } {
   const save = useStore.getState().save as G.Save | null; if (!save) return { ok: false, error: 'no_save' };
@@ -45,7 +89,7 @@ export function start(fixtureId: string, now = Date.now()): { ok: boolean; error
   LIVE.id = fx.id; LIVE.engine = engine; LIVE.cfg = cfg; LIVE.events = svc.events; LIVE.speed = 1;
   if (save.watch === 'fast') { quick(now); return { ok: true, svc: svc! }; }
   if (typeof setInterval !== 'undefined' && !timer) timer = setInterval(() => advance(), 250);
-  bump(); return { ok: true, svc };
+  persist(true, now); bump(); return { ok: true, svc };
 }
 
 /** Duvar saatine göre ilerlet. Ekran açık olmasa da timer çağırır; tarayıcı kısıtlamasından dönüşte (visibilitychange) çağrılır. */
@@ -56,7 +100,7 @@ export function advance(now = Date.now()) {
   while (s.acc >= 1 && !s.engine.done && n < 4000) { s.acc -= 1; const r = s.engine.step(); s.prev = s.cur; s.cur = r.frame; for (const e of r.events) evs.push(e); n++; }
   if (n) {
     if (evs.length) { s.events = [...evs.slice().reverse(), ...s.events].slice(0, 300); LIVE.events = s.events; s.lastEventAt = now; evSubs.forEach((f) => f(evs)); notifyBackground(s, evs); }
-    LIVE.speed = s.speed; bump();
+    LIVE.speed = s.speed; persist(false, now); bump();
   }
   if (s.engine.done) finalize();
 }
@@ -67,18 +111,19 @@ export function finalize() {
   const s = svc; if (!s || s.finished) return; s.finished = true; if (timer) { clearInterval(timer); timer = null; }
   const res = s.engine.result(); s.result = res; LIVE.id = undefined; LIVE.engine = undefined;
   if (!s.applied) { s.applied = true; useStore.getState().mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === s.fixtureId); if (!f || f.played) return; return G.finishMyMatch(x, f, res); }); }
+  wipePersist(); // önce kayıt (mutate) yazıldı, sonra canlı kayıt silinir: arada çökme olursa kurtarma 'already_played' görüp tekrar uygulamaz
   bump();
 }
-export function setPaused(p: boolean) { if (svc && !svc.finished) { svc.paused = p; svc.lastWall = Date.now(); bump(); } }
+export function setPaused(p: boolean) { if (svc && !svc.finished) { svc.paused = p; svc.lastWall = Date.now(); persist(true); bump(); } }
 export function setPanel(open: boolean) { if (svc && !svc.finished) { svc.panelPause = open; svc.lastWall = Date.now(); bump(); } }
-export function setSpeed(x: number) { if (svc) { svc.speed = x; LIVE.speed = x; bump(); } }
+export function setSpeed(x: number) { if (svc) { svc.speed = x; LIVE.speed = x; persist(true); bump(); } }
 /** Çıkış seçenekleri */
-export const background = () => { if (svc && !svc.finished) { svc.paused = false; svc.panelPause = false; svc.lastWall = Date.now(); bump(); } };
-export function handoff() { const s = svc; if (!s || s.finished) return false; (s.engine.sides[s.side].setup as any).mode = 'auto'; s.handedOff = true; background(); return true; }
+export const background = () => { if (svc && !svc.finished) { svc.paused = false; svc.panelPause = false; svc.lastWall = Date.now(); persist(true); bump(); } };
+export function handoff() { const s = svc; if (!s || s.finished) return false; (s.engine.sides[s.side].setup as any).mode = 'auto'; s.handedOff = true; s.handoffAt = s.engine.tick; background(); return true; }
 export function quick(now = Date.now()) { const s = svc; if (!s || s.finished) return null; s.engine.runToEnd(); s.lastWall = now; finalize(); return s.result!; }
 /** Rapor açıldıktan sonra servis temizlenir (sonuç zaten uygulanmıştır). */
 export function dismiss() { if (svc?.finished) { svc = null; bump(); } }
 /** Test/oturum kapanışı: servisi sıfırla. */
 export function reset() { if (timer) { clearInterval(timer); timer = null; } svc = null; LIVE.id = undefined; LIVE.engine = undefined; bump(); }
 
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') advance(); });
+if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') advance(); else persist(true); }); window.addEventListener('pagehide', () => persist(true)); }
