@@ -2009,5 +2009,6 @@
   "news.disc.partial": "The Disciplinary Board cut {name}'s ban from {before} to {after} matches.",
   "news.disc.rejected": "The Disciplinary Board rejected {name}'s appeal. The ban stands.",
   "news.disc.healed": "Thanks to the medical team, {name} is back from injury.",
-  "notif.discReturn": "{n} player(s) finish their ban next match."
+  "notif.discReturn": "{n} player(s) finish their ban next match.",
+  "menu.health": "Health Center"
 }

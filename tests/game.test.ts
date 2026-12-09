@@ -85,4 +85,22 @@ describe('oyun döngüsü', () => {
   it('motor: kart olaylarında faul gerekçesi kaydı var', () => {
     let found = 0; for (let i = 0; i < 12 && !found; i++) { const s = mk(); const f = G.myFixture(s)!; const r: any = simulateMatch({ ...G.matchConfig(s, f), seed: `disc-${i}` }); found += r.events.filter((e: any) => (e.type === 'yellow' || e.type === 'red' || e.type === 'secondYellow') && e.data && typeof e.data.severity === 'number').length; } expect(found).toBeGreaterThan(0);
   });
+  it('sağlık/enerji/moral ürünleri: satın alma, envanter, doğru etki, sınırlar; başarısızda ürün düşmez; personel bonusu', async () => {
+    const D = await import('../web-app/src/game/discipline'); const SH = await import('@fi/shared'); const s = mk(); s.diamonds = 500; const p = s.players[3], q = s.players[4];
+    expect(D.applyProduct(s, 'treatBasic', p.id)).toMatchObject({ ok: false, err: 'none_owned' });
+    for (const k of ['treatBasic', 'treatPro', 'energySmall', 'energyTeam', 'moraleIndiv', 'moraleTeam'] as const) expect(D.buyProduct(s, k).ok).toBe(true); expect(s.diamonds).toBe(500 - 10 - 50 - 5 - 35 - 5 - 25); expect(D.disc(s).inv.treatPro).toBe(1);
+    // sağlık: sakat değilken başarısız ve ürün düşmez; uzun sakatlık tek üründe tamamen geçmez
+    expect(D.applyProduct(s, 'treatBasic', p.id)).toMatchObject({ ok: false, err: 'no_injury' }); expect(D.disc(s).inv.treatBasic).toBe(1);
+    p.injury = { type: 'long' as any, matchesLeft: 3 }; expect(D.applyProduct(s, 'treatPro', p.id).ok).toBe(true); expect(p.injury!.matchesLeft).toBe(1); expect(SH.treatAfter(1, 3)).toBe(0); expect(SH.treatAfter(5, 3)).toBe(2);
+    // enerji: +10, 100 üstü olmaz; dolu oyuncuda başarısız ve ürün düşmez
+    q.fitness = 95; expect(D.applyProduct(s, 'energySmall', q.id).ok).toBe(true); expect(q.fitness).toBe(100); D.buyProduct(s, 'energySmall'); expect(D.applyProduct(s, 'energySmall', q.id)).toMatchObject({ ok: false, err: 'already_full' }); expect(D.disc(s).inv.energySmall).toBe(1);
+    // takım enerjisi: sakat/cezalıya uygulanmaz
+    for (const x of s.players) { x.fitness = 50; x.injury = null; x.suspension = 0; } s.players[0].injury = { type: 'muscle' as any, matchesLeft: 2 }; s.players[1].suspension = 1; D.applyProduct(s, 'energyTeam'); expect(s.players[0].fitness).toBe(50); expect(s.players[1].fitness).toBe(50); expect(s.players[2].fitness).toBe(60);
+    // moral: ürünle tavan 85 (tamamen çözülmez)
+    q.morale = 82; expect(D.applyProduct(s, 'moraleIndiv', q.id).ok).toBe(true); expect(q.morale).toBe(85); D.buyProduct(s, 'moraleIndiv'); expect(D.applyProduct(s, 'moraleIndiv', q.id)).toMatchObject({ ok: false, err: 'already_full' });
+    // personel sağlık reklamına en çok +20 puan
+    s.staff.doctor = 5; s.staff.physio = 5; expect(D.staffHealth(s)).toBe(20); s.staff.doctor = 1; s.staff.physio = 0; expect(D.staffHealth(s)).toBe(2);
+    // kayıtlı kayıt/envanter alanları eksik eski kayıtla da çalışır
+    const old = mk(); delete (D.disc(old) as any).inv.treatBasic; old.diamonds = 50; expect(D.buyProduct(old, 'treatBasic').ok).toBe(true); expect(D.disc(old).inv.treatBasic).toBe(1);
+  });
 });

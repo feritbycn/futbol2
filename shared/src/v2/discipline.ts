@@ -2,7 +2,15 @@
 import { hashString } from '../rng';
 
 export type PenaltyKind = 'yellowAcc' | 'secondYellow' | 'redNormal' | 'redSevere' | 'board';
-export type ProductId = 'yellowPardon' | 'redReduce' | 'defenseFile' | 'disciplinePack';
+export type ProductId = 'yellowPardon' | 'redReduce' | 'defenseFile' | 'disciplinePack' | 'treatBasic' | 'treatAdv' | 'treatPro' | 'energySmall' | 'energyMid' | 'energyTeam' | 'moraleIndiv' | 'moraleTeam' | 'moraleMeeting';
+export type ProdCat = 'discipline' | 'health' | 'energy' | 'morale';
+/** Ürün kataloğu: hedef türü ve kategori. Etki değerleri ve fiyatlar yönetim panelinden değiştirilebilir (DiscCfg). */
+export const DISC_PRODUCTS: Record<ProductId, { cat: ProdCat; target: 'player' | 'team' | 'none' }> = {
+  yellowPardon: { cat: 'discipline', target: 'player' }, redReduce: { cat: 'discipline', target: 'player' }, defenseFile: { cat: 'discipline', target: 'player' }, disciplinePack: { cat: 'discipline', target: 'none' },
+  treatBasic: { cat: 'health', target: 'player' }, treatAdv: { cat: 'health', target: 'player' }, treatPro: { cat: 'health', target: 'player' },
+  energySmall: { cat: 'energy', target: 'player' }, energyMid: { cat: 'energy', target: 'player' }, energyTeam: { cat: 'energy', target: 'team' },
+  moraleIndiv: { cat: 'morale', target: 'player' }, moraleTeam: { cat: 'morale', target: 'team' }, moraleMeeting: { cat: 'morale', target: 'team' },
+};
 export type AppealResult = 'accepted' | 'partial' | 'rejected';
 export interface Penalty {
   id: string; kind: PenaltyKind; total: number; matchId: string; opponent: string; comp: 'league' | 'cup' | 'clan'; round: number; season: number; minute: number;
@@ -10,16 +18,17 @@ export interface Penalty {
 }
 export interface DiscCfg {
   adsEnabled: boolean; catAdsPerDay: number; totalAdsPerDay: number; playersPerDay: number; perPenaltyPerDay: number;
-  limits: Record<'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'clan', number>; reward: { healthPct: number; fitness: number; morale: number; speedTraining: number; speedStadium: number; speedScout: number };
+  limits: Record<'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'clan', number>; effects: Record<ProductId, number>; moraleProdCap: number; reward: { healthPct: number; fitness: number; morale: number; speedTraining: number; speedStadium: number; speedScout: number };
   adsRequired: Record<PenaltyKind, number>; prices: Record<ProductId, number>; enabled: Record<ProductId, boolean>;
 }
 /** Reklam gereksinimi 0 = reklamla kaldırılamaz. Reklam sağlayıcı uygunluğu doğrulanana kadar adsEnabled KAPALI başlar. */
 export const DEFAULT_DISC_CFG: DiscCfg = {
   adsEnabled: false, catAdsPerDay: 5, totalAdsPerDay: 10, playersPerDay: 2, perPenaltyPerDay: 1,
+  effects: { yellowPardon: 1, redReduce: 1, defenseFile: 6, disciplinePack: 0, treatBasic: 1, treatAdv: 2, treatPro: 3, energySmall: 10, energyMid: 20, energyTeam: 10, moraleIndiv: 10, moraleTeam: 5, moraleMeeting: 8 }, moraleProdCap: 85,
   limits: { health: 2, fitness: 3, morale: 2, training: 2, stadium: 2, scout: 2, clan: 1 }, reward: { healthPct: 20, fitness: 10, morale: 5, speedTraining: 25, speedStadium: 10, speedScout: 25 },
   adsRequired: { yellowAcc: 1, secondYellow: 2, redNormal: 3, redSevere: 0, board: 0 },
-  prices: { yellowPardon: 10, redReduce: 20, defenseFile: 15, disciplinePack: 45 },
-  enabled: { yellowPardon: true, redReduce: true, defenseFile: true, disciplinePack: true },
+  prices: { yellowPardon: 10, redReduce: 20, defenseFile: 15, disciplinePack: 45, treatBasic: 10, treatAdv: 25, treatPro: 50, energySmall: 5, energyMid: 10, energyTeam: 35, moraleIndiv: 5, moraleTeam: 25, moraleMeeting: 40 },
+  enabled: { yellowPardon: true, redReduce: true, defenseFile: true, disciplinePack: true, treatBasic: true, treatAdv: true, treatPro: true, energySmall: true, energyMid: true, energyTeam: true, moraleIndiv: true, moraleTeam: true, moraleMeeting: true },
 };
 export function mergeDiscCfg(o: any): DiscCfg {
   const c: DiscCfg = JSON.parse(JSON.stringify(DEFAULT_DISC_CFG)); if (!o || typeof o !== 'object') return c;
@@ -27,6 +36,7 @@ export function mergeDiscCfg(o: any): DiscCfg {
   c.adsEnabled = typeof o.adsEnabled === 'boolean' ? o.adsEnabled : c.adsEnabled; for (const k of ['catAdsPerDay', 'totalAdsPerDay', 'playersPerDay', 'perPenaltyPerDay'] as const) c[k] = n(o[k], c[k]);
   for (const k of Object.keys(c.limits) as (keyof DiscCfg['limits'])[]) c.limits[k] = n(o.limits?.[k], c.limits[k]); for (const k of Object.keys(c.reward) as (keyof DiscCfg['reward'])[]) c.reward[k] = n(o.reward?.[k], c.reward[k]);
   for (const k of Object.keys(c.adsRequired) as PenaltyKind[]) c.adsRequired[k] = n(o.adsRequired?.[k], c.adsRequired[k]);
+  c.moraleProdCap = Math.min(100, n(o.moraleProdCap, c.moraleProdCap)); for (const k of Object.keys(c.effects) as ProductId[]) c.effects[k] = n(o.effects?.[k], c.effects[k]);
   for (const k of Object.keys(c.prices) as ProductId[]) { c.prices[k] = n(o.prices?.[k], c.prices[k]); if (typeof o.enabled?.[k] === 'boolean') c.enabled[k] = o.enabled[k]; }
   return c;
 }
@@ -87,3 +97,6 @@ export function evaluateAppeal(p: AP, history: { yellow: number; red: number }):
 /** Sonuç ceza süresine uygulanır: kabul → 0, kısmen → -1, red → aynı. */
 export const appealLeft = (r: AppealResult, left: number) => (r === 'accepted' ? 0 : r === 'partial' ? Math.max(0, left - 1) : left);
 export const resetInMs = (now: number) => { const day = Math.floor((now + 3 * 3600_000) / 86_400_000); return (day + 1) * 86_400_000 - 3 * 3600_000 - now; };
+
+/** Tedavi sonrası kalan: 1 maçlık sakatlık tamamen kapanabilir; daha uzun sakatlık en az 1 maç kalır (tek üründe tam iyileşme yok). */
+export const treatAfter = (left: number, n: number) => (left <= 1 ? 0 : Math.max(1, left - Math.max(0, n)));

@@ -7,7 +7,7 @@ import { pushNews } from '@fi/shared';
 
 export interface DiscLog { id?: string; ver?: 'local' | 'server'; diamonds?: number; t: number; ty: 'penalty' | 'ad' | 'product' | 'appeal' | 'buy' | 'pack'; pid?: string; name?: string; msg: string; p?: Record<string, any> }
 export interface DiscState { pen: S.Penalty[]; inv: Record<S.ProductId, number>; use: S.DayUse; ads: Record<string, number>; hist: DiscLog[]; appealsUsed: string[]; cfg?: any; txs: string[]; seq?: number }
-export const newDisc = (): DiscState => ({ pen: [], inv: { yellowPardon: 0, redReduce: 0, defenseFile: 0, disciplinePack: 0 }, use: { day: 0, total: 0, cat: 0, players: [] }, ads: {}, hist: [], appealsUsed: [], txs: [] });
+export const newDisc = (): DiscState => ({ pen: [], inv: Object.fromEntries(Object.keys(S.DISC_PRODUCTS).map((k) => [k, 0])) as Record<S.ProductId, number>, use: { day: 0, total: 0, cat: 0, players: [] }, ads: {}, hist: [], appealsUsed: [], txs: [] });
 export const disc = (s: Save): DiscState => ((s as any).disc ||= newDisc());
 export const cfgOf = (s: Save): S.DiscCfg => S.mergeDiscCfg(disc(s).cfg ?? { adsEnabled: true }); // yerel kariyerde test reklam açık; admin/sunucu ayarı kayıtta cfg ile gelir
 export let lastVerified = false; export const setVerified = (v: boolean) => { lastVerified = v; };
@@ -52,10 +52,10 @@ export function useProduct(s: Save, product: S.ProductId, playerId: string): R {
 }
 export function buyProduct(s: Save, product: S.ProductId): R {
   const cfg = cfgOf(s); if (!cfg.enabled[product]) return { ok: false, err: 'disabled' }; const price = cfg.prices[product]; if (s.diamonds < price) return { ok: false, err: 'common.insufficient' };
-  s.diamonds -= price; disc(s).inv[product]++; log(s, { ty: 'buy', msg: product, diamonds: price, p: { price } }); return { ok: true, info: { price } };
+  s.diamonds -= price; const iv = disc(s).inv; iv[product] = (iv[product] || 0) + 1; log(s, { ty: 'buy', msg: product, diamonds: price, p: { price } }); return { ok: true, info: { price } };
 }
 export function openPack(s: Save): R {
-  const d = disc(s); if (d.inv.disciplinePack <= 0) return { ok: false, err: 'none_owned' }; d.inv.disciplinePack--; for (const [k, n] of Object.entries(S.PACK_CONTENT)) d.inv[k as S.ProductId] += n as number; log(s, { ty: 'pack', msg: 'open' }); return { ok: true };
+  const d = disc(s); if (d.inv.disciplinePack <= 0) return { ok: false, err: 'none_owned' }; d.inv.disciplinePack--; for (const [k, n] of Object.entries(S.PACK_CONTENT)) d.inv[k as S.ProductId] = (d.inv[k as S.ProductId] || 0) + (n as number); log(s, { ty: 'pack', msg: 'open' }); return { ok: true };
 }
 /** Ücretsiz itiraz: ceza başına bir kez; sonuç deterministik ve cezaya uygulanır. Savunma Dosyası yalnız kanıt puanı ekler. */
 export function appealPenalty(s: Save, playerId: string, useDefense: boolean): R {
@@ -68,6 +68,8 @@ export function appealPenalty(s: Save, playerId: string, useDefense: boolean): R
 }
 
 // ---- Genel reklam ödülleri (sağlık / kondisyon / moral). Kategori limitleri ve toplam 10 birlikte uygulanır; oyuncu başına günde 1 destek (kondisyon/moral).
+/** Doktor ve fizyoterapist seviyeleri sağlık reklamındaki iyileşme oranına en çok +20 puan ekler. */
+export const staffHealth = (s: Save) => Math.min(20, ((s.staff?.doctor || 0) + (s.staff?.physio || 0)) * 2);
 export type RewardCat = 'health' | 'fitness' | 'morale';
 export const catUse = (s: Save, c: RewardCat, now = Date.now()) => ((todayUse(s, now) as any).cats?.[c] || 0) as number;
 /** Sakatlıkta reklam başına ~%20 kalan süre azalır; en az 1 maç azalır, ancak 1 maçlık sakatlık dışında 0'a inmez (ağır sakatlık tek reklamla geçmez). */
@@ -80,7 +82,7 @@ export function rewardAd(s: Save, cat: RewardCat, playerId: string | null, now =
   if (cat === 'fitness' && p.fitness >= 100) return { ok: false, err: 'already_full' }; if (cat === 'morale' && p.morale >= 100) return { ok: false, err: 'already_full' };
   if (cat !== 'health' && (u.byPlayer[`${cat}:${p.id}`] || 0) >= 1) return { ok: false, err: 'player_once' };
   u.total++; u.cats[cat] = (u.cats[cat] || 0) + 1; u.byPlayer[`${cat}:${p.id}`] = 1; let before = 0, after = 0;
-  if (cat === 'health' && p.injury) { before = p.injury.matchesLeft; after = healAfter(before, cfg.reward.healthPct); p.injury.matchesLeft = after; if (after <= 0) { p.injury = null; discNews(s, 'news.disc.healed', { name: p.name }, 'pos'); } }
+  if (cat === 'health' && p.injury) { before = p.injury.matchesLeft; after = healAfter(before, cfg.reward.healthPct + staffHealth(s)); p.injury.matchesLeft = after; if (after <= 0) { p.injury = null; discNews(s, 'news.disc.healed', { name: p.name }, 'pos'); } }
   if (cat === 'fitness') { before = p.fitness; p.fitness = Math.min(100, p.fitness + cfg.reward.fitness); after = p.fitness; }
   if (cat === 'morale') { before = p.morale; p.morale = Math.min(100, p.morale + cfg.reward.morale); after = p.morale; }
   log(s, { ty: 'ad', pid: p.id, name: p.name, msg: `reward:${cat}`, p: { before, after } }); return { ok: true, info: { done: true, before, after } };
@@ -99,4 +101,15 @@ export async function serverAdCommit(nonce?: string): Promise<{ ok: boolean; err
 export function onSuspensionsTick(s: Save, before: string[]) {
   const d = disc(s); for (const id of before) { const p = s.players.find((x) => x.id === id); if (!p || p.suspension > 0) continue;
     for (const rec of d.pen as any[]) if (rec.playerId === id && d.ads[rec.id]) delete d.ads[rec.id]; discNews(s, 'news.disc.ended', { name: p.name }, 'pos'); log(s, { ty: 'penalty', pid: id, name: p.name, msg: 'ended' }); }
+}
+
+/** Sağlık / enerji / moral ürünü kullan (envanterden). Başarısızsa ürün düşmez. */
+export function applyProduct(s: Save, product: S.ProductId, playerId?: string): R {
+  if (liveMatchId()) return { ok: false, err: 'in_match' }; const d = disc(s), cfg = cfgOf(s), def = S.DISC_PRODUCTS[product]; if (!def || def.cat === 'discipline') return { ok: false, err: 'wrong_kind' };
+  if ((d.inv[product] || 0) <= 0) return { ok: false, err: 'none_owned' }; const val = cfg.effects[product]; const p = playerId ? s.players.find((x) => x.id === playerId) : undefined; if (def.target === 'player' && !p) return { ok: false, err: 'no_player' };
+  const list = def.target === 'team' ? s.players.filter((x) => !x.injury && x.suspension <= 0) : p ? [p] : []; let changed = 0; const before = p ? (def.cat === 'health' ? p.injury?.matchesLeft ?? 0 : def.cat === 'energy' ? p.fitness : p.morale) : 0;
+  if (def.cat === 'health') { if (!p!.injury) return { ok: false, err: 'no_injury' }; p!.injury.matchesLeft = S.treatAfter(p!.injury.matchesLeft, val); if (p!.injury.matchesLeft <= 0) { p!.injury = null; discNews(s, 'news.disc.healed', { name: p!.name }, 'pos'); } changed = 1; }
+  else if (def.cat === 'energy') { for (const x of list) { const n = Math.min(100, x.fitness + val); if (n > x.fitness) { x.fitness = n; changed++; } } if (!changed) return { ok: false, err: 'already_full' }; }
+  else { for (const x of list) { const n = Math.min(Math.max(x.morale, cfg.moraleProdCap), x.morale + val); if (n > x.morale) { x.morale = n; changed++; } } if (!changed) return { ok: false, err: 'already_full' }; } // ürünle moral tavanı: kötü yönetim ürünle tamamen çözülmez
+  d.inv[product]--; const after = p ? (def.cat === 'health' ? p.injury?.matchesLeft ?? 0 : def.cat === 'energy' ? p.fitness : p.morale) : changed; log(s, { ty: 'product', pid: p?.id, name: p?.name || 'team', msg: product, p: { before, after, n: changed } }); return { ok: true, info: { before, after, n: changed } };
 }

@@ -2009,5 +2009,6 @@
   "news.disc.partial": "Disiplin Kurulu, {name} adlı futbolcunun {before} maçlık cezasını {after} maça indirdi.",
   "news.disc.rejected": "Disiplin Kurulu, {name} adlı futbolcunun itirazını reddetti. Ceza devam ediyor.",
   "news.disc.healed": "Sağlık ekibinin çalışmaları sonucunda {name} sakatlıktan döndü.",
-  "notif.discReturn": "{n} futbolcunun cezası gelecek maçta bitiyor."
+  "notif.discReturn": "{n} futbolcunun cezası gelecek maçta bitiyor.",
+  "menu.health": "Sağlık Merkezi"
 }
