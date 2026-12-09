@@ -13,6 +13,7 @@ import { advanceJobs } from './jobs';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
+import * as SG from './saveguard';
 export interface MyClan { id: string; name: string; tag: string; crest: string; members: number; leader: boolean; createdAt: number }
 export interface ClubInfo {
   id: string; name: string; short: string; country: string; leagueId: string; gender: Gender; colors: [string, string];
@@ -393,9 +394,17 @@ export function upgradeFacility(s: Save, f: string) {
   const l = s.facilities[f] || 0; if (l >= 10) return false; const c = Math.round(20000 * Math.pow(1.9, l)); if (s.money < c) return false; C.book(s, { cat: 'upgrades', amt: -c, note: f }); s.facilities[f] = l + 1; return true;
 }
 
-export function load(): Save | null { try { const r = localStorage.getItem(SAVE_KEY); if (!r) return null; const sv = JSON.parse(r) as Save; try { C.ensureEco(sv); C.ensureSales(sv); } catch { /* göç başarısızsa eski kayıt aynen açılır */ } return sv; } catch { return null; } }
-export function persist(s: Save) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* kota */ } }
-export function wipe() { try { localStorage.removeItem(SAVE_KEY); } catch { /* */ } }
+export function load(): Save | null {
+  try {
+    SG.init(); const r = SG.read(); if (!r) return null; const sv = JSON.parse(r.json) as Save;
+    try { C.ensureEco(sv); C.ensureSales(sv); } catch { /* göç başarısızsa eski kayıt aynen açılır */ }
+    if (r.from === 'legacy') SG.write(r.json, { force: true }); // eski düz kayıt zarfa taşınır (migration), eski anahtar yedek olarak kalır
+    return sv;
+  } catch { return null; }
+}
+/** Atomik + sağlama toplamlı yazım. Hata sessiz değil: SG.status ve dönüş değeri. */
+export function persist(s: Save, force = false): { ok: boolean; error?: string } { try { return SG.write(JSON.stringify(s), { force }); } catch (e: any) { return { ok: false, error: String(e?.message || e) }; } }
+export function wipe() { try { SG.wipeAll(); } catch { /* */ } }
 export { COUNTRIES };
 
 // ---- Takip listesi, teklifler, yetenek öğretme, bildirimler ----

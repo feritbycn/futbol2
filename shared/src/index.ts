@@ -23,3 +23,4 @@ export * from './v2/tournaments';
 export * from './v2/cups';
 export * from './v2/discipline';
 export * from './v2/jobs';
+export * from './v2/savesum';

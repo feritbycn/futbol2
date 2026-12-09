@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { Save, load, persist, wipe, notifications } from './state';
-import { setLang } from '../i18n';
+import { setLang, getLang } from '../i18n';
 
 export type Screen = string;
 export interface Fx { kind: string; title: string; sub?: string; player?: any; }
@@ -10,12 +10,13 @@ interface Store {
   mutate: (f: (s: Save) => any) => any;
   go: (s: Screen, params?: any) => void; back: () => void; root: (s: Screen) => void; notify: (m: string) => void; reset: () => void;
 }
+let failShown = false;
 export const useStore = create<Store>((set, get) => ({
   save: load(), notifCount: 0, fx: null, celebrate: (f) => set({ fx: f }), clearFx: () => set({ fx: null }), screen: 'splash', stack: [], params: null, toast: null,
   setSave: (s) => { if (s) { persist(s); setLang(s.lang); } set({ save: s, notifCount: s ? notifications(s).length : 0 }); },
   mutate: (f) => {
     const cur = get().save; if (!cur) return;
-    const s = structuredClone(cur); const r = f(s); persist(s);
+    const s = structuredClone(cur); const r = f(s); const w = persist(s, s.round !== cur.round); if (!w.ok && !failShown) { failShown = true; setTimeout(() => { failShown = false; }, 20000); set({ toast: getLang() === 'tr' ? (w.error === 'quota' ? 'Kayıt başarısız: depolama dolu. Ayarlar > Kayıt Güvenliği\'nden dışa aktar.' : 'Kayıt başarısız! Kayıt Güvenliği ekranından yeniden dene veya dışa aktar.') : (w.error === 'quota' ? 'Save failed: storage full. Export from Settings > Save Safety.' : 'Save failed! Retry or export from Save Safety.') }); }
       set({ save: s, notifCount: notifications(s).length });
       if (s.managerLevel > cur.managerLevel) set({ fx: { kind: 'levelUp', title: 'fx.levelUp', sub: String(s.managerLevel) } });
       return r;

@@ -2016,5 +2016,6 @@
   "news.job.stadiumEarly": "Stadium works finished ahead of schedule!",
   "news.job.scout": "Scout research finished: {n} candidate reports ready.",
   "news.job.analysis": "Transfer analysis for {name} is complete. Report ready.",
-  "news.disc.fitness": "The squad's fitness level rose: {n} players refreshed."
+  "news.disc.fitness": "The squad's fitness level rose: {n} players refreshed.",
+  "menu.saveSafety": "Save Safety"
 }
