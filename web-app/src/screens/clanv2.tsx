@@ -12,6 +12,12 @@ export function EffectFrame({ kind, animated = true, children }: { kind: S.Effec
   if (kind === 'none') return <>{children}</>;
   return <div className={`fxf ${kind}`} style={animated ? undefined : { animation: 'none' }}><div className="fxin">{children}</div></div>;
 }
+/** Oyuncu satırı efekti: üye adının etrafında ince çerçeve + parıltı. */
+export function PlayerFx({ kind, animated = true, children }: { kind: S.EffectKind; animated?: boolean; children: React.ReactNode }) {
+  if (kind === 'none') return <>{children}</>;
+  return <span className={`fxp ${kind}`} style={animated ? undefined : { animation: 'none' }}>{children}</span>;
+}
+const clanKind = (effect: any): { kind: S.EffectKind; animated: boolean } => { const tr = getTestRank(); const k: S.EffectKind = tr ? S.effectForRank(tr) : effect?.kind || 'none'; return { kind: k, animated: tr ? S.ANIMATED[k] : !!effect?.animated }; };
 const TEST_KEY = 'fi.testEffectRank';
 export const getTestRank = (): number | null => { try { const v = localStorage.getItem(TEST_KEY); return v ? Number(v) : null; } catch { return null; } };
 const errText = (e?: string) => (e ? t(`v2.err.${e}`) !== `v2.err.${e}` ? t(`v2.err.${e}`) : e : t('v2.err.offline'));
@@ -51,10 +57,10 @@ export function ClanHub() {
     {clan && <>
       <div className="row2" style={{ gap: 4, overflowX: 'auto', margin: '0 0 8px' }}>{TABS.map((x) => <button key={x} className={`btn sm ${tab === x ? '' : 'sec'}`} onClick={() => setTab(x)}>{t(`v2.tab.${x}`)}</button>)}</div>
       {tab === 'overview' && <Overview clan={clan} wallet={me.d.wallet} effect={me.d.effect} />}
-      {tab === 'members' && <Members clan={clan} onChange={refresh} />}
+      {tab === 'members' && <Members clan={clan} onChange={refresh} effect={me.d.effect} />}
       {tab === 'tournaments' && <Tournaments clan={clan} onChange={refresh} />}
       {tab === 'news' && <News />}
-      {tab === 'chat' && <Chat />}
+      {tab === 'chat' && <Chat effect={me.d.effect} />}
       {tab === 'manage' && <Manage clan={clan} onChange={refresh} go={go} notify={notify} />}
     </>}
   </Page>;
@@ -92,12 +98,13 @@ function Overview({ clan, wallet, effect }: { clan: any; wallet: any; effect: an
     <div className="card"><h3>{t('v2.vault')}</h3><div className="gold" style={{ fontSize: 22, fontWeight: 700 }}>{money(clan.balance)}</div><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => go('clanLedger')}>{t('v2.ledger')}</button><button className="btn full" style={{ marginTop: 6 }} onClick={() => go('clanTasks')}>{t('v2.tasksFinance')}</button></div>
     <div className="card"><h3>{t('v2.record')}</h3><p className="sm">{t('v2.winsTotal')}: <b>{clan.stats.wins}</b></p><p className="sm mut">{t('v2.myWallet')}: {money(wallet.balance)} · 💎 {wallet.diamonds}</p></div></>;
 }
-function Members({ clan, onChange }: { clan: any; onChange: () => void }) {
+function Members({ clan, onChange, effect }: { clan: any; onChange: () => void; effect?: any }) {
+  const fx = clanKind(effect);
   const notify = useStore((x) => x.notify); const can = (p: S.Perm) => clan.perms.includes(p);
   const act = async (path: string, body: any) => { const r = await api('POST', path, body); notify(r.ok ? t('common.success') : errText(r.data?.error)); if (r.ok) onChange(); };
   const sess = getSess();
   return <>{clan.applications.length > 0 && <div className="card"><h3>{t('v2.applications')}</h3>{clan.applications.map((id: number) => <div className="plist" key={id}><span className="sp">#{id}</span><button className="btn sm" onClick={() => act('/api/clan/approve', { userId: id, accept: true })}>{t('v2.accept')}</button><button className="btn sec sm" onClick={() => act('/api/clan/approve', { userId: id, accept: false })}>{t('v2.reject')}</button></div>)}</div>}
-    <div className="card"><h3>{t('v2.members')} ({clan.members.length}/{clan.cap})</h3>{[...clan.members].sort((a: any, b: any) => S.ROLE_RANK[b.role as S.Role] - S.ROLE_RANK[a.role as S.Role]).map((m: any) => <div className="plist" key={m.userId}><span className="sp"><b>{m.name}</b> <Tag>{t(`v2.role.${m.role}`)}</Tag><br /><small className="mut">{t('v2.lastActive')}: {new Date(m.lastActive).toLocaleString()}</small></span>
+    <div className="card"><h3>{t('v2.members')} ({clan.members.length}/{clan.cap})</h3>{[...clan.members].sort((a: any, b: any) => S.ROLE_RANK[b.role as S.Role] - S.ROLE_RANK[a.role as S.Role]).map((m: any) => <div className="plist" key={m.userId}><span className="sp"><PlayerFx kind={fx.kind} animated={fx.animated}><b>{m.name}</b></PlayerFx> <Tag>{t(`v2.role.${m.role}`)}</Tag><br /><small className="mut">{t('v2.lastActive')}: {new Date(m.lastActive).toLocaleString()}</small></span>
       {can('setRoles') && m.userId !== sess?.id && <select value={m.role} onChange={(e) => act('/api/clan/role', { userId: m.userId, role: e.target.value })}>{(['leader', 'deputy', 'officer', 'member'] as S.Role[]).map((r) => <option key={r} value={r}>{t(`v2.role.${r}`)}</option>)}</select>}
       {can('kick') && m.userId !== sess?.id && S.ROLE_RANK[clan.role as S.Role] > S.ROLE_RANK[m.role as S.Role] && <button className="btn sec sm" onClick={() => act('/api/clan/kick', { userId: m.userId })}>{t('v2.kick')}</button>}</div>)}
       <button className="btn sec sm full" style={{ marginTop: 8 }} onClick={() => act('/api/clan/leave', {})}>{t('v2.leave')}</button></div></>;
@@ -111,13 +118,14 @@ function Tournaments({ clan, onChange }: { clan: any; onChange: () => void }) {
       {can && tr.status === 'open' && <div className="row2" style={{ gap: 6 }}><button className="btn sm" onClick={() => reg(tr)}>{t('v2.register')}</button><button className="btn sec sm" onClick={() => cancel(tr)}>{t('v2.cancelReg')}</button></div>}</div>)}</>;
 }
 function News() { const n = useApi<any[]>('/api/clan/news'); return <div className="card"><Status loading={n.loading} err={n.err} />{n.d?.length === 0 && <p className="sm mut">{t('v2.noNews')}</p>}{n.d?.map((x) => <div className="plist sm" key={x.id}><span className="sp">{t(`v2.news.${x.type}`)}</span><small className="mut">{new Date(x.ts).toLocaleString()}</small></div>)}</div>; }
-function Chat() {
+function Chat({ effect }: { effect?: any }) {
+  const fx = clanKind(effect);
   const notify = useStore((x) => x.notify); const [tick, setTick] = useState(0); const c = useApi<any[]>('/api/clan/chat', [tick]); const [m, setM] = useState('');
   useEffect(() => { const i = setInterval(() => setTick((x) => x + 1), 8000); return () => clearInterval(i); }, []);
   const send = async () => { const r = await api('POST', '/api/clan/chat', { body: m }); if (r.ok) { setM(''); setTick((x) => x + 1); } else notify(errText(r.data?.error)); };
   const report = async (uid: number) => { const r = await api('POST', '/api/report', { userId: uid, reason: 'chat' }); notify(r.ok ? t('v2.reported') : errText(r.data?.error)); };
   const block = async (uid: number) => { const r = await api('POST', '/api/block', { userId: uid }); notify(r.ok ? t('v2.blocked') : errText(r.data?.error)); setTick((x) => x + 1); };
-  return <div className="card"><Status loading={c.loading && !c.d} err={c.err} />{c.d?.map((x) => <div className="sm" key={x.id} style={{ marginBottom: 4 }}><b>{x.name}</b>: {x.body} {x.uid !== getSess()?.id && <small className="mut"><a onClick={() => report(x.uid)}>⚑</a> <a onClick={() => block(x.uid)}>⛔</a></small>}</div>)}
+  return <div className="card"><Status loading={c.loading && !c.d} err={c.err} />{c.d?.map((x) => <div className="sm" key={x.id} style={{ marginBottom: 4 }}><PlayerFx kind={fx.kind} animated={fx.animated}><b>{x.name}</b></PlayerFx>: {x.body} {x.uid !== getSess()?.id && <small className="mut"><a onClick={() => report(x.uid)}>⚑</a> <a onClick={() => block(x.uid)}>⛔</a></small>}</div>)}
     <div className="row2" style={{ gap: 6, marginTop: 8 }}><input value={m} maxLength={300} onChange={(e) => setM(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && m.trim() && send()} /><button className="btn sm" disabled={!m.trim()} onClick={send}>{t('v2.send')}</button></div></div>;
 }
 function Manage({ clan, onChange, go, notify }: { clan: any; onChange: () => void; go: (s: string) => void; notify: (m: string) => void }) {
@@ -201,7 +209,7 @@ export function ClanTest() {
       <div className="row2" style={{ marginTop: 8, gap: 6, flexWrap: "wrap" }}><button className={`btn sm ${low ? '' : 'sec'}`} onClick={() => setLow(!low)}>{t('v2.test.low')}</button><button className={`btn sm ${apply ? '' : 'sec'}`} onClick={toggleApply}>{t('v2.test.apply')}</button></div>
       <label style={{ marginTop: 8 }}>Arma</label><div className="row2" style={{ gap: 4, flexWrap: 'wrap' }}>{CLAN_CRESTS.slice(0, 12).map(([id]) => <button key={id} className={`btn sm ${crest === id ? '' : 'sec'}`} onClick={() => setCrest(id)}><Crest id={id} size={22} /></button>)}</div></div>
     <EffectFrame kind={kind} animated={animated}><div className="card"><div className="row2"><Crest id={crest} size={44} /><div className="sp"><b style={{ fontSize: 18 }}>{t('v2.test.sample')}</b> <Tag>SMP</Tag><br /><small className="mut">{t('v2.members')} 20/20 · {S.prestigeTier(72).name}</small></div>{kind !== 'none' && <Tag c="y">{t(`v2.effect.${kind}`)}</Tag>}</div></div></EffectFrame>
-    <div className="card"><h3>{t('v2.test.member')}</h3>{names.map((n, i) => <div className="plist" key={n}><span className="sp"><b>{n.split(' ')[0]}</b> {kind !== 'none' && <span className={`fxtag ${kind}`}>{t(`v2.effect.${kind}`)}</span>}<br /><small className="mut">{t(`v2.role.${i === 0 ? 'leader' : 'member'}`)}</small></span></div>)}</div>
-    <div className="card"><h3>{t('v2.test.chat')}</h3><div className="sm"><b>{names[0].split(' ')[0]}</b> {kind !== 'none' && <span className={`fxtag ${kind}`}>{t(`v2.effect.${kind}`)}</span>}: Selam klan! 👋</div></div>
+    <div className="card"><h3>{t('v2.test.member')}</h3>{names.map((n, i) => <div className="plist" key={n}><span className="sp"><PlayerFx kind={kind} animated={animated}><b>{n.split(' ')[0]}</b></PlayerFx> {kind !== 'none' && <span className={`fxtag ${kind}`}>{t(`v2.effect.${kind}`)}</span>}<br /><small className="mut">{t(`v2.role.${i === 0 ? 'leader' : 'member'}`)}</small></span></div>)}</div>
+    <div className="card"><h3>{t('v2.test.chat')}</h3><div className="sm"><PlayerFx kind={kind} animated={animated}><b>{names[0].split(' ')[0]}</b></PlayerFx> {kind !== 'none' && <span className={`fxtag ${kind}`}>{t(`v2.effect.${kind}`)}</span>}: Selam klan! 👋</div></div>
   </Page>;
 }

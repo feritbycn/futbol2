@@ -234,3 +234,11 @@ html,body{max-width:100vw;overflow-x:hidden}.app{width:100%;min-width:0}.card{mi
 .reduce .fxf,.q-low .fxf{animation:none!important}.reduce .fxf::after,.q-low .fxf::after,.reduce .fxf>.fxin::before,.q-low .fxf>.fxin::before{display:none!important;animation:none!important}
 .fxtag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#10131f}
 .fxtag.gold{background:linear-gradient(90deg,#ffe58a,#f5c542)}.fxtag.silver{background:linear-gradient(90deg,#fff,#b9c4d6)}.fxtag.bronze{background:linear-gradient(90deg,#ffd7a6,#cd7f32)}.fxtag.purple{background:#b88cff}.fxtag.blue{background:#7fb2ff}
+
+.fxp{display:inline-block;padding:1px 9px;border-radius:999px;border:1.5px solid transparent;position:relative;overflow:hidden;vertical-align:middle}
+.fxp.gold{border-color:#f5c542;background:linear-gradient(110deg,#f5c54233,#fff3b055,#f5c54233);background-size:250% 100%;box-shadow:0 0 10px #f5c542aa;animation:fxflow 3.2s linear infinite}
+.fxp.silver{border-color:#cfd8e8;background:linear-gradient(110deg,#cfd8e833,#ffffff55,#cfd8e833);background-size:250% 100%;box-shadow:0 0 9px #cfd8e888;animation:fxflow 3.2s linear infinite}
+.fxp.bronze{border-color:#cd7f32;background:linear-gradient(110deg,#cd7f3233,#ffd7a655,#cd7f3233);background-size:250% 100%;box-shadow:0 0 9px #cd7f3288;animation:fxflow 3.2s linear infinite}
+.fxp.purple{border-color:#9b5de5;background:#9b5de52a;box-shadow:0 0 8px #9b5de588}
+.fxp.blue{border-color:#3b82f6;background:#3b82f62a;box-shadow:0 0 8px #3b82f688}
+.reduce .fxp,.q-low .fxp{animation:none!important}
