@@ -164,3 +164,12 @@ export async function loadHistory(before?: number): Promise<{ items: any[]; next
   try { const { api, getSess } = await on(); if (getSess()) { const r = await api('GET', `/api/shop/history?limit=30${before ? `&before=${before}` : ''}`); if (r.ok) return { ...r.data, local: false }; } } catch { /* yerel */ }
   const { useStore } = await import('./store'); const h = disc(useStore.getState().save as Save).hist; return { items: h.map((x, i) => ({ n: h.length - i, t: x.t, ty: x.ty, product: x.msg, target: x.name, before: x.p?.before, after: x.p?.after, verified: false })), next: null, total: h.length, local: true };
 }
+
+/** Resmi maç takvimi (lig + kupa, oynanmamış): oyun günü sırasıyla. Sakatlık/ceza maç bazlı düştüğünden dönüş tarihi buradan okunur. */
+export async function upcomingOfficialDays(s: Save): Promise<number[]> {
+  const { cupsOf } = await import('./cups'); const { MY_ID } = await import('./state'); const days = s.fixtures.filter((f) => !f.played && (f.home === MY_ID || f.away === MY_ID)).map((f) => S.matchDay(f.round));
+  for (const ed of cupsOf(s).eds) for (const f of ed.fixtures) if (!f.played && (f.home === MY_ID || f.away === MY_ID)) days.push(f.day);
+  return days.filter((d) => d >= 0).sort((x, y) => x - y);
+}
+/** Dönüş günü: oyuncu, kalan `left` resmi maçı kaçırır; ilk uygun maç = (left+1). maç. Takvimde yoksa null (sezon sonrası). */
+export const returnDayFrom = (days: number[], left: number): number | null => (left >= 0 && days[left] !== undefined ? days[left] : null);
