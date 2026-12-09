@@ -2098,5 +2098,13 @@
   "menu.assistant": "Otomatik Teknik Direktör",
   "v2.err.not_qualified": "Bu turnuva için sportif katılım hakkın yok; ücret alınmadı.",
   "v2.err.level_too_low": "Sunucu seviyeni henüz doğrulamadı (günlük en fazla 600 XP ilerleme kabul edilir). Yarın tekrar dene.",
-  "v2.err.max_level": "En yüksek seviyeye ulaşıldı"
+  "v2.err.max_level": "En yüksek seviyeye ulaşıldı",
+  "menu.board": "Yönetim Kurulu",
+  "news.board.pressure": "Yönetim kurulu ara değerlendirmede {n} hedefte endişeli; toparlanma fırsatı verdi.",
+  "news.board.midGood": "Yönetim kurulu ara değerlendirmeden memnun: {n} hedef yolunda.",
+  "news.board.midMixed": "Yönetim kurulu ara değerlendirmede karışık sonuç gördü: {n} hedef yolunda.",
+  "news.board.recovered": "Toparlanma hedefi tamamlandı; yönetimin güveni arttı.",
+  "news.board.recoveryFailed": "Toparlanma hedefi tutmadı; yönetim sabırlı ama beklentisini korudu.",
+  "news.board.seasonGood": "Yönetim kurulu sezonu başarılı buldu: {met}/{total} hedef tamamlandı.",
+  "news.board.seasonBad": "Yönetim kurulu sezondan memnun değil: {met}/{total} hedef tamamlandı."
 }

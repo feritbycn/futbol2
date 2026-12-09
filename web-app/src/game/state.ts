@@ -10,6 +10,7 @@ import { classify } from '@fi/shared';
 import * as C from './club';
 import { recordPenalty, onSuspensionsTick } from './discipline';
 import * as Cal from './calendar';
+import * as Board from './board';
 import * as Cups from './cups';
 import * as WN from './worldNews';
 import * as Press from './press';
@@ -241,7 +242,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   const H = res.stats.home, A = res.stats.away; const pt = Math.max(1, H.possessionTicks + A.possessionTicks);
   s.history.unshift({ season: s.season, round: f.round, opp: oppId, home: myHome, gf, ga, xp, money, motm: res.motm, ev, sc: [res.score[0], res.score[1]],
     st: { shots: [H.shots, A.shots], onT: [H.onTarget, A.onTarget], poss: Math.round((H.possessionTicks / pt) * 100), corners: [H.corners, A.corners], fouls: [H.fouls, A.fouls] } });
-  s.history = s.history.slice(0, 60);
+  s.history = s.history.slice(0, 60); Board.onRound(s); // 50/64: ara değerlendirme / toparlanma (maç kaydı yazıldıktan sonra)
   // Diğer maçlar
   for (const o of s.fixtures.filter((x) => x.round === f.round && !x.played)) {
     const r = simulateMatch(matchConfig(s, o));
@@ -273,7 +274,7 @@ export function endSeason(s: Save): SeasonSummary {
   if (promoted) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier - 1}`;
   else if (relegated) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier + 1}`;
   if (!world().leagues.some((l) => l.id === newLeagueId)) newLeagueId = s.leagueId;
-  C.onSeasonEnd(s, { rank, champion, promoted, relegated }); Cups.grantRights(s); Cups.recordLeague(s, champion);
+  Board.settleSeason(s, rank); C.onSeasonEnd(s, { rank, champion, promoted, relegated }); Cups.grantRights(s); Cups.recordLeague(s, champion);
   return { rank, champion, promoted, relegated, prize, newLeagueId };
 }
 export function startNextSeason(s: Save, sum: SeasonSummary) {
@@ -287,7 +288,7 @@ export function startNextSeason(s: Save, sum: SeasonSummary) {
   Contracts.rollover(s, expired); Academy.develop(s); Academy.intake(s); repairLineup(s);
   s.market = genMarket(s, ++s.marketSeed);
   startSeason(s);
-  C.onSeasonStart(s);
+  C.onSeasonStart(s); Board.onSeasonStart(s);
 }
 
 export function repairLineup(s: Save) {

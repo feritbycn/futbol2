@@ -8,6 +8,7 @@ import { MY_ID, leagueOf } from './state';
 import * as C from './club';
 import * as WM from './worldmkt';
 import * as K from './contracts';
+import * as Board from './board';
 
 export const MIN_PRO_AGE = 18, SIGN_AGE_MAX = 17, MAX_SQUAD = 40, BOOST_COST = 2000;
 export type Trait = 'sprint' | 'vision' | 'wall' | 'sniper' | 'engine' | 'lateBloom';
@@ -48,7 +49,7 @@ export const ready = (y: { age: number }) => y.age >= MIN_PRO_AGE;
 export function promote(s: Save, id: string): { ok: boolean; err?: string } {
   const a = aOf(s), y = a.youth.find((x) => x.id === id); if (!y) return { ok: false, err: 'not_found' }; if (!ready(y)) return { ok: false, err: 'too_young' }; if (s.players.length >= MAX_SQUAD) return { ok: false, err: 'squad_full' };
   const { trait, joined, boosted, src, ...pl } = y as any; const p = pl as Player; const sal = Math.max(300, Math.round(K.demand(s, { ...p, contract: { seasonsLeft: 1, salary: 0 } } as Player, 3) * 0.6)); p.contract = { seasonsLeft: 3, salary: sal }; p.marketValue = S.marketValue(p.ovr, p.age, p.potential, 3, 50);
-  (p as any).trait = trait; a.youth = a.youth.filter((x) => x.id !== id); s.players.push(p); WM.adopt(s, p, MY_ID); log(s, 'acad.promoted', p.name, p.ovr); C.applySatPublic(s, 'academy'); C.ensureEco(s); return { ok: true };
+  (p as any).trait = trait; a.youth = a.youth.filter((x) => x.id !== id); s.players.push(p); WM.adopt(s, p, MY_ID); log(s, 'acad.promoted', p.name, p.ovr); C.applySatPublic(s, 'academy'); C.ensureEco(s); Board.onYouth(s); return { ok: true };
 }
 export const saleValue = (y: Youth) => Math.round(S.marketValue(y.ovr, y.age, y.potential, 3, 50) * 0.8 / 100) * 100;
 export function sell(s: Save, id: string): { ok: boolean; err?: string; fee?: number } {

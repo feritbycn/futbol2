@@ -2098,5 +2098,13 @@
   "menu.assistant": "Auto Assistant Manager",
   "v2.err.not_qualified": "Your clan is not qualified for this tournament; no fee was charged.",
   "v2.err.level_too_low": "The server has not verified your level yet (at most 600 XP of progress is accepted per day). Try again tomorrow.",
-  "v2.err.max_level": "Maximum level reached"
+  "v2.err.max_level": "Maximum level reached",
+  "menu.board": "Board & Season Goals",
+  "news.board.pressure": "The board is worried about {n} goals at the mid-season review and offered a chance to recover.",
+  "news.board.midGood": "The board is pleased at mid-season: {n} goals on track.",
+  "news.board.midMixed": "The board saw mixed results at mid-season: {n} goals on track.",
+  "news.board.recovered": "Recovery target met; the board’s confidence rose.",
+  "news.board.recoveryFailed": "Recovery target missed; the board stayed patient but kept its expectations.",
+  "news.board.seasonGood": "The board judged the season a success: {met}/{total} goals met.",
+  "news.board.seasonBad": "The board is unhappy with the season: {met}/{total} goals met."
 }
