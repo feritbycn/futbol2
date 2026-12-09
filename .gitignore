@@ -16,3 +16,4 @@ web-app/android/app/src/main/assets/public
 web-app/android/app/src/main/assets/capacitor.config.json
 web-app/android/app/src/main/assets/capacitor.plugins.json
 web-app/android/capacitor-cordova-android-plugins/build
+!web-app/android/test-signing.keystore

@@ -1,13 +1,16 @@
 name: Android (APK + AAB)
 on:
-  workflow_dispatch: {}
-  push: { branches: [main] }
+  workflow_dispatch:
+    inputs:
+      release: { description: 'true = imzalı RELEASE yayını (anahtar secrets içinde yoksa BAŞARISIZ olur)', required: false, default: 'false' }
+  push: { branches: [main], tags: ['v*'] }
 permissions: { contents: write }
 jobs:
   android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - uses: actions/setup-java@v4
@@ -17,43 +20,67 @@ jobs:
       - run: npm run build:web
       - run: npx cap sync android
         working-directory: web-app
-      - name: Imza anahtari (secret varsa senin anahtarin, yoksa gecici test anahtari)
+      - name: Mod, sürüm kodu ve yayın kapısı
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > $RUNNER_TEMP/release.keystore
-            echo "SIGN_PASS=$KS_PASS" >> $GITHUB_ENV; echo "SIGN_ALIAS=$KS_ALIAS" >> $GITHUB_ENV; echo "SIGN_KEYPASS=$KEY_PASS" >> $GITHUB_ENV
+          MODE=test
+          if [ "${{ github.event.inputs.release }}" = "true" ] || [[ "${GITHUB_REF}" == refs/tags/v* ]]; then MODE=release; fi
+          HAS_KEY=0; if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ] && [ -n "$KEY_PASS" ]; then HAS_KEY=1; fi
+          NEW_CODE=$((1000 + GITHUB_RUN_NUMBER))
+          PREV_CODE=$(gh release view latest-android --json body -q .body 2>/dev/null | grep -oP 'versionCode: \K[0-9]+' | head -1 || true)
+          VNAME="3.0.${GITHUB_RUN_NUMBER}"; if [ "$MODE" = test ]; then VNAME="${VNAME}-test"; fi
+          echo "MODE=$MODE" >> $GITHUB_ENV; echo "NEW_CODE=$NEW_CODE" >> $GITHUB_ENV; echo "VNAME=$VNAME" >> $GITHUB_ENV
+          MODE=$MODE HAS_KEY=$HAS_KEY PREV_CODE=${PREV_CODE:-0} NEW_CODE=$NEW_CODE node tools/release-check.mjs
+          if [ "$MODE" = release ]; then
+            echo "$KS_B64" | base64 -d > $RUNNER_TEMP/signing.keystore
+            echo "SIGN_FILE=$RUNNER_TEMP/signing.keystore" >> $GITHUB_ENV; echo "SIGN_PASS=$KS_PASS" >> $GITHUB_ENV; echo "SIGN_ALIAS=$KS_ALIAS" >> $GITHUB_ENV; echo "SIGN_KEYPASS=$KEY_PASS" >> $GITHUB_ENV
           else
-            P=$(openssl rand -hex 12)
-            keytool -genkeypair -keystore $RUNNER_TEMP/release.keystore -alias fi-test -keyalg RSA -keysize 2048 -validity 10000 -storepass $P -keypass $P -dname "CN=Futbol Imparatorlugu Test"
-            echo "SIGN_PASS=$P" >> $GITHUB_ENV; echo "SIGN_ALIAS=fi-test" >> $GITHUB_ENV; echo "SIGN_KEYPASS=$P" >> $GITHUB_ENV
-            echo "UYARI: gecici test anahtari kullanildi"
+            # TEST modu: depodaki SABİT test anahtarı (gizli değil, yayın anahtarı DEĞİL). Sabit olduğu için test APK'ları birbirinin üstüne güncellenir.
+            echo "SIGN_FILE=$GITHUB_WORKSPACE/web-app/android/test-signing.keystore" >> $GITHUB_ENV; echo "SIGN_PASS=android" >> $GITHUB_ENV; echo "SIGN_ALIAS=fi-test" >> $GITHUB_ENV; echo "SIGN_KEYPASS=android" >> $GITHUB_ENV
+            echo "::warning::TEST imzalı derleme: Play Store yayını değildir"
           fi
       - name: APK + AAB derle
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease \
-            -Pandroid.injected.signing.store.file=$RUNNER_TEMP/release.keystore \
+          ./gradlew assembleRelease bundleRelease -PversionCode=$NEW_CODE -PversionName=$VNAME \
+            -Pandroid.injected.signing.store.file="$SIGN_FILE" \
             -Pandroid.injected.signing.store.password="$SIGN_PASS" \
             -Pandroid.injected.signing.key.alias="$SIGN_ALIAS" \
             -Pandroid.injected.signing.key.password="$SIGN_KEYPASS"
         working-directory: web-app/android
-      - name: Dosyalari adlandir
+      - name: Dosyalari adlandir ve doğrula (SHA-256, commit SHA, sürüm)
         run: |
-          mkdir out
-          cp web-app/android/app/build/outputs/apk/release/*.apk out/futbol-imparatorlugu.apk
-          cp web-app/android/app/build/outputs/bundle/release/*.aab out/futbol-imparatorlugu.aab
+          mkdir out; SUF=""; if [ "$MODE" = test ]; then SUF="-TEST"; fi
+          cp web-app/android/app/build/outputs/apk/release/*.apk out/futbol-imparatorlugu$SUF.apk
+          cp web-app/android/app/build/outputs/bundle/release/*.aab out/futbol-imparatorlugu$SUF.aab
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          printf "mode: %s\nversionCode: %s\nversionName: %s\ncommit: %s\nrun: %s/%s/actions/runs/%s\n" "$MODE" "$NEW_CODE" "$VNAME" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > out/build-info.txt
+          $ANDROID_HOME/build-tools/*/aapt2 dump badging out/futbol-imparatorlugu$SUF.apk 2>/dev/null | grep -E "versionCode|versionName" | head -1 || true
+          cat out/build-info.txt out/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
-        with: { name: android-apk-aab, path: out/* }
-      - name: Release olarak yayinla (indirme baglantisi)
+        with:
+          name: android-${{ env.MODE }}-${{ github.sha }}
+          path: out/*
+      - name: Test sürümü olarak yayinla (indirme baglantisi)
+        if: env.MODE == 'test'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-android
-          name: Android APK + AAB (son derleme)
-          body: "APK telefona kurulur (Bilinmeyen kaynaklara izin ver). AAB Google Play icindir. Gecici test anahtariyla imzalandiysa Play Store icin kendi anahtarinla yeniden derle."
+          name: "Android TEST APK + AAB (son derleme)"
+          body_path: out/build-info.txt
           files: out/*
           prerelease: true
+      - name: Imzali RELEASE yayinla
+        if: env.MODE == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: release-${{ env.VNAME }}
+          name: "Futbol Imparatorlugu ${{ env.VNAME }}"
+          body_path: out/build-info.txt
+          files: out/*
+          prerelease: false
