@@ -348,10 +348,14 @@ export function bailout(s: Save): { ok: boolean; err?: string } {
 }
 
 // ------------------------------------------------------------------ SkorX (yerel demo; çevrimiçi modda sunucu otoriterdir)
-export interface SkxMatch { id: string; home: string; away: string; hn: string; an: string; round: number; hp: number; ap: number; hForm: string; aForm: string }
+export interface SkxMatch { id: string; home: string; away: string; hn: string; an: string; round: number; hp: number; ap: number; hForm: string; aForm: string; comp: string; compName: string; day: number; gender: string; country: string }
+const CUP_NAMES: Record<string, string> = { national: 'Ulusal Kupa', champions: 'Şampiyonlar Arenası', europe: 'Avrupa Kupası', continents: 'Kıtalar Kupası', world: 'Dünya Kupası' };
+/** 37/64: gerçek fikstür = benim liğimin diğer maçları (ilk 4 tur) + kupaların botlar arası maçları (2 hafta). Kendi takımımın maçı yoktur; günü gelen kupa maçı kilitlidir. */
 export function skxMatches(s: Save): SkxMatch[] {
-  return s.fixtures.filter((f) => !f.played && f.round >= s.round && f.home !== S.MY_ID && f.away !== S.MY_ID && f.round <= s.round + 3).sort((a, b) => a.round - b.round).map((f) => ({
-    id: f.id, home: f.home, away: f.away, hn: S.clubDef(s, f.home).name, an: S.clubDef(s, f.away).name, round: f.round, hp: Math.round(oppPower(s, f.home)), ap: Math.round(oppPower(s, f.away)), hForm: formStr(s, f.home), aForm: formStr(s, f.away) }));
+  const today = (s as any).cal?.day ?? 0; const mk = (id: string, home: string, away: string, round: number, comp: string, compName: string, day: number): SkxMatch => { const hd = S.clubDef(s, home); return { id, home, away, hn: hd.name, an: S.clubDef(s, away).name, round, hp: Math.round(oppPower(s, home)), ap: Math.round(oppPower(s, away)), hForm: formStr(s, home), aForm: formStr(s, away), comp, compName, day, gender: hd.gender, country: hd.country }; };
+  const lg = s.fixtures.filter((f) => !f.played && f.round >= s.round && f.home !== S.MY_ID && f.away !== S.MY_ID && f.round <= s.round + 3).map((f) => mk(f.id, f.home, f.away, f.round, 'league', S.leagueOf(s.leagueId).id, 6 + (f.round - 1) * 7));
+  const cups: SkxMatch[] = []; for (const ed of ((s as any).cups?.eds || []) as SH.CupEdition[]) for (const f of ed.fixtures) if (!f.played && f.day > today && f.day <= today + 14 && f.home !== S.MY_ID && f.away !== S.MY_ID) cups.push(mk(f.id, f.home, f.away, f.round, ed.cup, CUP_NAMES[ed.cup] || ed.cup, f.day));
+  return [...lg, ...cups].sort((a, b) => a.day - b.day || a.id.localeCompare(b.id));
 }
 function formStr(s: Save, id: string) { const g = s.fixtures.filter((f) => f.played && (f.home === id || f.away === id)).slice(-5).map((f) => { const h = f.home === id, a = h ? f.hg! : f.ag!, b = h ? f.ag! : f.hg!; return a > b ? 'W' : a === b ? 'D' : 'L'; }); return g.join(''); }
 export function skxDay(s: Save, serverNow?: number) { return adToday(s, serverNow); }
@@ -402,7 +406,7 @@ function settleCoupons(s: Save, matchId: string, sum: MatchSummary | null) {
   const k = ensureEco(s).skx;
   for (const c of k.coupons || []) {
     if (c.status !== 'pending') continue;
-    for (const l of c.legs) if (l.match === matchId && l.status === 'pending') l.status = sum ? (judge('result', l.pick, sum).correct ? 'correct' : 'wrong') : 'void';
+    for (const l of c.legs) if (l.match === matchId && l.status === 'pending') { l.status = sum ? (judge('result', l.pick, sum).correct ? 'correct' : 'wrong') : 'void'; if (sum) l.score = `${sum.score[0]}-${sum.score[1]}`; }
     c.correct = c.legs.filter((l) => l.status === 'correct').length;
     if (c.legs.every((l) => l.status !== 'pending')) c.status = c.legs.every((l) => l.status === 'void') ? 'void' : c.legs.some((l) => l.status === 'wrong') ? 'fail' : 'success';
   }

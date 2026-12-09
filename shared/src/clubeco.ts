@@ -83,10 +83,10 @@ const NEWS_CAT: [RegExp, NewsCat][] = [[/transfer|starSold|loan/i, 'transfer'], 
 export const newsCatOf = (n: { key: string; cat?: NewsCat }): NewsCat => n.cat || NEWS_CAT.find(([re]) => re.test(n.key))?.[1] || 'club';
 export interface SkxState {
   tp: number; seasonTp: number; day: string; used: number; preds: SkxPred[]; best: number; streak: number; settled: number; correct: number; owned: string[]; equipped: Record<string, string>; weekTp: number; weekKey: number; nextId: number;
-  coupons?: Coupon[]; migrated?: boolean;
+  coupons?: Coupon[]; migrated?: boolean; fav?: string[];
 }
 /** Ücretsiz tahmin kuponu: bahis tutarı, katsayı veya kazanç yoktur; yalnızca sabit TP ve rozet. */
-export interface CouponLeg { match: string; home: string; away: string; pick: '1' | 'X' | '2'; status: 'pending' | 'correct' | 'wrong' | 'void' }
+export interface CouponLeg { match: string; home: string; away: string; pick: '1' | 'X' | '2'; status: 'pending' | 'correct' | 'wrong' | 'void'; score?: string }
 export interface Coupon { id: number; at: number; legs: CouponLeg[]; status: 'pending' | 'success' | 'fail' | 'void'; correct: number; season: number }
 export interface SkxPred { id: number; match: string; type: string; pick: string; label: string; at: number; status: 'pending' | 'correct' | 'wrong' | 'void'; tp: number; actual?: string; home: string; away: string; round: number; season: number; bot: boolean }
 

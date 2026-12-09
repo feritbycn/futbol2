@@ -1,7 +1,7 @@
 // 28/64 takım kupaları: kariyere bağlı gerçek kupa sezonu. Katılım hakkı lig sonu sırasından; fikstür lig günleriyle çakışmaz (kupa günü = lig günü + 3);
 // maçlar GERÇEK maç motoruyla oynanır; manuel kariyer korunur (oynanmayan kupa maçı bir sonraki lig maçına kadar otomatik oynanır, 'auto' işaretli).
 import * as S from '@fi/shared';
-import { simulateMatch } from '@fi/match-engine';
+import { simulateMatch, summarize } from '@fi/match-engine';
 import type { MatchResult } from '@fi/match-engine';
 import type { Save } from './state';
 import { MY_ID, world, leagueOf, matchConfig, botSetup, clubDef, standings } from './state';
@@ -42,7 +42,7 @@ export const myNext = (ed: S.CupEdition) => ed.fixtures.filter((f) => !f.played 
 export const mineAlive = (ed: S.CupEdition) => !ed.done && !!myNext(ed);
 export function dueCupFixtures(s: Save) { const day = calRead(s).day; return cupsOf(s).eds.map((ed) => ({ ed, f: myNext(ed) })).filter((x) => x.f && x.f.day <= day) as { ed: S.CupEdition; f: S.CupFix }[]; }
 const fixLike = (f: S.CupFix) => ({ round: f.round, home: f.home, away: f.away, played: false, id: f.id });
-function simBots(s: Save, ed: S.CupEdition, f: S.CupFix) { const r = simulateMatch({ id: f.id, seed: `${s.username}:${s.season}:${f.id}`, home: botSetup(s, f.home), away: botSetup(s, f.away) }); S.settle(ed, f, r.score[0], r.score[1]); }
+function simBots(s: Save, ed: S.CupEdition, f: S.CupFix) { const r = simulateMatch({ id: f.id, seed: `${s.username}:${s.season}:${f.id}`, home: botSetup(s, f.home), away: botSetup(s, f.away) }); S.settle(ed, f, r.score[0], r.score[1]); C.skxSettle(s, f.id, summarize(r)); }
 /** Bu günkü botlar arası maçları ve (oyuncu elenmişse) kalan akışı yürütür. */
 function runOthers(s: Save, ed: S.CupEdition, uptoDay: number) {
   for (let guard = 0; guard < 400; guard++) { const f = ed.fixtures.filter((x) => !x.played && x.day <= uptoDay && x.home !== MY_ID && x.away !== MY_ID).sort((a, b) => a.day - b.day)[0]; if (!f) return; if (ed.fixtures.some((x) => !x.played && x.day < f.day && (x.home === MY_ID || x.away === MY_ID))) return; simBots(s, ed, f); }
