@@ -1,4 +1,5 @@
-import { prestigeTier, fanTitle, fanReport } from '@fi/shared';
+import { prestigeTier, fanTitle, fanReport, newsCatOf, dateOf, matchDay } from '@fi/shared';
+import { api } from '../game/online';
 import React, { useMemo, useState } from 'react';
 import {
   SAT_COLORS, SAT_ICONS, satLevel, fanGroups, activeFans, loyalFans, fansDelta30, repClass, CATS, catRef, curPrice, capacities, unlockedCats, stadiumCapacity, BIZ, bizOf, bizBuildCost, bizUnlocked, bizMatchDay, bizWeekly, BIZ_MAX,
@@ -238,7 +239,22 @@ export function NewsList({ limit }: { limit?: number }) {
   if (!items.length) return <div className="card center mut sm">{t('news.none')}</div>;
   return <>{items.map((n) => <div key={n.id} className={`news ${n.tone}`}><div className="ni"><Icon name={n.icon} size={20} /></div><div className="sp"><div className="nt">{newsText(n)}</div><small>{t('tix.week', { n: n.round })} · {t('stadium.season', { n: n.season })}</small></div></div>)}</>;
 }
-export function NewsCenter() { return <Page title={t('menu.news')} back><NewsList /></Page>; }
+const NEWS_TABS = ['all', 'club', 'league', 'transfer', 'fans', 'cups', 'clan', 'world'] as const;
+/** 30/64 haber merkezi: kategori sekmeleri, arama, tarih, ilgili ekrana bağlantı, klan haberleri/duyurular. Haberler salt gösterimdir (ikinci ekonomik etki yok). */
+export function NewsCenter() {
+  const { e } = useEco(); const go = useStore((x) => x.go); const notify = useStore((x) => x.notify); const [tab, setTab] = useState<(typeof NEWS_TABS)[number]>('all'); const [q, setQ] = useState(''); const [clan, setClan] = useState<any[] | null>(null); const [ann, setAnn] = useState('');
+  React.useEffect(() => { if (tab !== 'clan') return; let ok = true; api<any[]>('GET', '/api/clan/news').then((r) => ok && setClan(r.ok ? (r.data as any[]) : [])); return () => { ok = false; }; }, [tab]);
+  const items = e.news.filter((n) => (tab === 'all' || newsCatOf(n) === tab) && (!q.trim() || newsText(n).toLowerCase().includes(q.trim().toLowerCase())));
+  const when = (n: { season: number; round: number }) => dateOf(n.season, matchDay(n.round)).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const announce = async () => { const r = await api<any>('POST', '/api/clan/announce', { text: ann }); notify(r.ok ? t('common.success') : (r.data?.error === 'forbidden' ? 'Duyuru için yetkiniz yok' : r.data?.error === 'private_detail' ? 'Özel ayrıntı içeren duyuru yayımlanamaz' : t('common.error'))); if (r.ok) { setAnn(''); setClan(null); setTab('all'); setTimeout(() => setTab('clan'), 0); } };
+  return <Page title={t('menu.news')} back>
+    <input className="inp" style={{ minHeight: 44, width: '100%', margin: '4px 0' }} placeholder={t('news.search')} value={q} onChange={(ev) => setQ(ev.target.value)} aria-label={t('news.search')} />
+    <div className="row2" style={{ flexWrap: 'wrap', gap: 6, margin: '6px 0' }}>{NEWS_TABS.map((k) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} style={{ minHeight: 44 }} onClick={() => setTab(k)}>{t(`news.cat.${k}`)}</button>)}</div>
+    {tab === 'clan' && <div className="card"><div className="row2"><input className="inp" style={{ minHeight: 44, flex: 1 }} maxLength={200} placeholder="Klan duyurusu (başkan/yardımcı)" value={ann} onChange={(ev) => setAnn(ev.target.value)} /><button className="btn sm" style={{ minHeight: 44, marginLeft: 6 }} disabled={!ann.trim()} onClick={announce}>Yayınla</button></div>
+      {clan === null ? <p className="sm mut">…</p> : clan.length === 0 ? <p className="sm mut">{t('news.none')}</p> : clan.filter((x) => !q.trim() || `${t(`v2.news.${x.type}`)} ${x.data?.text || ''}`.toLowerCase().includes(q.trim().toLowerCase())).map((x) => <div key={x.id} className="news neu"><div className="ni"><Icon name="shield" size={20} /></div><div className="sp"><div className="nt">{x.type === 'announcement' ? `Duyuru: ${x.data?.text}` : t(`v2.news.${x.type}`)}</div><small>{new Date(x.ts).toLocaleString()}</small></div></div>)}</div>}
+    {tab !== 'clan' && (items.length === 0 ? <div className="card center mut sm">{t('news.none')}</div> : items.map((n) => <div key={n.id} className={`news ${n.tone}`}><div className="ni"><Icon name={n.icon} size={20} /></div><div className="sp"><div className="nt">{newsText(n)}</div><small>{when(n)} · {t(`news.cat.${newsCatOf(n)}`)}</small></div>{n.go && <button className="btn sm sec" style={{ minHeight: 44 }} onClick={() => go(n.go!)}>{t('news.open')}</button>}</div>))}
+  </Page>;
+}
 
 // ------------------------------------------------------------------ Finans merkezi
 export function FinanceCenter() {

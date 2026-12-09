@@ -76,7 +76,11 @@ export interface SponsorCond { kind: 'top' | 'wins' | 'occupancy' | 'promote' | 
 export interface Sponsor { id: string; slot: SlotId; brand: string; pay: number; seasons: number; seasonsLeft: number; signBonus: number; conds: SponsorCond[]; penalty: number; minRep: number; minFans: number; penaltyMult: number; since: number; condDone?: boolean[] }
 export interface Job { id: string; kind: 'build' | 'maint' | 'kit' | 'event' | 'campaign'; ref: string; doneRound: number; label: string }
 export interface LedgerEntry { id: number; season: number; round: number; cat: string; amt: number; note?: string }
-export interface NewsItem { id: number; season: number; round: number; tone: 'pos' | 'neg' | 'neu'; icon: string; key: string; p?: Record<string, string | number> }
+export type NewsCat = 'club' | 'league' | 'transfer' | 'fans' | 'cups' | 'clan' | 'world';
+/** 30/64: haber = salt GÖSTERİM kaydı. Ekonomik/sportif etki ilgili gerçek olayda bir kez uygulanır; haber ikinci etki yaratmaz. */
+export interface NewsItem { id: number; season: number; round: number; tone: 'pos' | 'neg' | 'neu'; icon: string; key: string; p?: Record<string, string | number>; cat?: NewsCat; go?: string; day?: number; ev?: string }
+const NEWS_CAT: [RegExp, NewsCat][] = [[/transfer|starSold|loan/i, 'transfer'], [/cup|trophy/i, 'cups'], [/fan|sellout|emptyStands|boycott|combine|shirts|crowd/i, 'fans'], [/rival|leader|roundBig|worldGoal|derby/i, 'league'], [/clan/i, 'clan'], [/world/i, 'world']];
+export const newsCatOf = (n: { key: string; cat?: NewsCat }): NewsCat => n.cat || NEWS_CAT.find(([re]) => re.test(n.key))?.[1] || 'club';
 export interface SkxState {
   tp: number; seasonTp: number; day: string; used: number; preds: SkxPred[]; best: number; streak: number; settled: number; correct: number; owned: string[]; equipped: Record<string, string>; weekTp: number; weekKey: number; nextId: number;
   coupons?: Coupon[]; migrated?: boolean;
@@ -218,8 +222,8 @@ export function roundSeries(e: Eco, season: number, round: number, n = 12) {
   return out;
 }
 export function pushNews(e: Eco, n: Omit<NewsItem, 'id' | 'season' | 'round'>, season: number, round: number, dedup = true): boolean {
-  const key = `${n.key}:${season}:${round}`; if (dedup && e.newsKeys[key]) return false; e.newsKeys[key] = 1;
-  e.news.unshift({ ...n, id: e.nextNews++, season, round }); if (e.news.length > 60) e.news.length = 60;
+  const key = n.ev ? `${n.key}:${n.ev}` : `${n.key}:${season}:${round}`; if ((dedup || n.ev) && e.newsKeys[key]) return false; e.newsKeys[key] = 1;
+  e.news.unshift({ ...n, id: e.nextNews++, season, round }); if (e.news.length > 150) e.news.length = 150;
   const ks = Object.keys(e.newsKeys); if (ks.length > 300) for (const k of ks.slice(0, 150)) delete e.newsKeys[k];
   return true;
 }

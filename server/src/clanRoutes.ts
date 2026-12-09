@@ -46,6 +46,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   R.get('/clan/ledger', async (req, res) => send(res, await svc.ledgerView(uid(req), { filter: String(req.query.filter || 'all'), search: String(req.query.q || ''), page: Number(req.query.page) || 1, size: Number(req.query.size) || 20 })));
   R.post('/clan/spend', async (req, res) => { const b = S1(z.object({ amount: z.number().int(), note: z.string().max(80) }), req, res); if (!b) return; send(res, await svc.spend(uid(req), b.amount, b.note)); });
   R.post('/clan/vote', async (req, res) => { const b = S1(z.object({ id: z.string(), yes: z.boolean() }), req, res); if (!b) return; send(res, await svc.vote(uid(req), b.id, b.yes)); });
+  R.post('/clan/announce', async (req, res) => { const b = S1(z.object({ text: z.string().max(200) }), req, res); if (!b) return; const r = await svc.announce(uid(req), b.text); res.status('error' in r ? (r.error === 'forbidden' ? 403 : 400) : 200).json(r); });
   R.get('/clan/news', async (req, res) => send(res, await svc.newsList(uid(req))));
   R.get('/clan/chat', async (req, res) => send(res, await svc.chatList(uid(req))));
   R.post('/clan/chat', async (req, res) => { const b = S1(z.object({ body: z.string() }), req, res); if (!b) return; send(res, await svc.chatPost(uid(req), uname(req), b.body)); });

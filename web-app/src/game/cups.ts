@@ -16,7 +16,7 @@ const SIZE: Record<string, number> = { champions: 32, europe: 16, continents: 16
 const FAN_EV: Record<S.CupKind, S.FanEvent> = { national: 'leagueCup', europe: 'europe', continents: 'europe', champions: 'champions', world: 'world' };
 /** Sezon gol/asist tablosu: sezon başındaki kariyer toplamlarıyla farktan (kariyer toplamı değil). */
 export function seasonScorers(s: Save) { const base = cupsOf(s).statBase || {}; return s.players.map((p) => ({ name: p.name, goals: p.stats.goals - (base[p.id]?.[0] || 0), assists: p.stats.assists - (base[p.id]?.[1] || 0) })).filter((x) => x.goals + x.assists > 0).sort((a, b) => b.goals - a.goals || b.assists - a.assists).slice(0, 5); }
-const news = (s: Save, key: string, cup: S.CupKind, tone: 'pos' | 'neu') => S.pushNews(C.ensureEco(s), { tone, icon: 'trophy', key, p: { cup: CUP_NAME_TR[cup] } }, s.season, s.round, true);
+const news = (s: Save, key: string, cup: S.CupKind, tone: 'pos' | 'neu') => S.pushNews(C.ensureEco(s), { tone, icon: 'trophy', key, cat: 'cups', go: 'cups', p: { cup: CUP_NAME_TR[cup] } }, s.season, s.round, true);
 const strengthOfMine = (s: Save) => { const xi = [...s.players].sort((a, b) => b.ovr - a.ovr).slice(0, 11); return Math.round(xi.reduce((a, p) => a + p.ovr, 0) / Math.max(1, xi.length)); };
 /** Lig sonu: sıralamaya göre sonraki sezon kupa hakkı (1–3 / 4–5 / 6–7 örnek kota; küçük ligde ölçeklenir) + Şampiyonlar Arenası şampiyonuna Dünya Kulüpler hakkı. */
 export function grantRights(s: Save) {

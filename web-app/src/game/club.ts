@@ -218,11 +218,11 @@ export const adRemain = (s: Save, kind: string, serverNow?: number) => adLeft(en
 export interface RoundEco { net: number; att: number; ticketRev: number }
 function transferTone(s: Save, p: { ovr: number }) { const top = [...s.players].sort((a, b) => b.ovr - a.ovr).slice(0, 8); return p.ovr >= (top[top.length - 1]?.ovr ?? 0); }
 export function onBuyPlayer(s: Save, p: { id: string; ovr: number }, price: number) {
-  const e = ensureEco(s); note(s, { cat: 'transfers', amt: -price }); starHype(e, p, s.round, false);
+  const e = ensureEco(s); note(s, { cat: 'transfers', amt: -price }); starHype(e, p, s.round, false); pushNews(e, { tone: 'pos', icon: 'swap', key: 'news.transferIn', p: { name: (p as any).name || '', fee: price }, cat: 'transfer', go: 'transfer', ev: `tr:in:${s.season}:${s.round}:${p.id}` }, s.season, s.round, true); // 30/64: salt gösterim
   if (p.ovr >= 60 && transferTone(s, p)) { e.trust.transfer = Math.min(100, e.trust.transfer + 6); applySat(e, 'transferGood', s.round, p.ovr >= 80 ? 1.4 : 0.8); pushNews(e, { tone: 'pos', icon: 'swap', key: p.ovr >= 80 ? 'news.starSigned' : 'news.signed', p: { ovr: p.ovr } }, s.season, s.round, false); }
 }
 export function onSellPlayer(s: Save, p: { id: string; ovr: number; age: number }, net: number) {
-  const e = ensureEco(s); note(s, { cat: 'sales', amt: net }); starHype(e, p, s.round, true);
+  const e = ensureEco(s); note(s, { cat: 'sales', amt: net }); starHype(e, p, s.round, true); pushNews(e, { tone: 'neu', icon: 'swap', key: 'news.transferOut', p: { name: (p as any).name || '', fee: net }, cat: 'transfer', go: 'transfer', ev: `tr:out:${s.season}:${s.round}:${p.id}` }, s.season, s.round, true);
   if (p.ovr >= 75 && s.players.filter((x) => x.ovr > p.ovr).length < 4) { e.trust.transfer = Math.max(0, e.trust.transfer - 8); applySat(e, 'sellStar', s.round, 1); pushNews(e, { tone: 'neg', icon: 'swap', key: 'news.starSold' }, s.season, s.round, false); }
 }
 export function onExtend(s: Save, p: { ovr: number }) { const e = ensureEco(s); if (transferTone(s, p)) applySat(e, 'extend', s.round); }
@@ -248,8 +248,9 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
   book(s, { cat: 'tv', amt: Math.round(lg.tvIncome * sfx(s).broadcastMul), key: `tv:${s.season}:${R}` });
   { const up = SH.sysUpkeep((s as any).stad?.model || 'neighborhood', (s as any).stad?.sys || {}); if (up > 0) book(s, { cat: 'maint', amt: -up, key: `sysup:${s.season}:${R}`, note: 'systems' }); }
   for (const sp of e.sponsors.active) if (sp.seasonsLeft > 0) book(s, { cat: 'sponsor', amt: sponsorPayment(sp), key: `sp:${sp.id}:${s.season}:${R}`, note: sp.brand });
-  const shop = shopWeek(e, { sat: e.sat, tier: lg.tier, rep: e.rep, mgr: s.managerLevel, hasStar: hasStarPlayer(s), round: R, promo: e.shop.hypeLeft > 0 }); if (e.shop.hypeLeft > 0) e.shop.hypeLeft--;
-  book(s, { cat: 'jerseys', amt: shop.kits, key: `kits:${s.season}:${R}` }); book(s, { cat: 'merch', amt: shop.goods, key: `goods:${s.season}:${R}` });
+  const shopKey = `shopwk:${s.season}:${R}`; if (!e.keys[shopKey]) { e.keys[shopKey] = 1; // tur başına mağaza hesabı TEK kez (tekrar kapatmada hypeLeft/stok yeniden tüketilmez)
+    const shop = shopWeek(e, { sat: e.sat, tier: lg.tier, rep: e.rep, mgr: s.managerLevel, hasStar: hasStarPlayer(s), round: R, promo: e.shop.hypeLeft > 0 }); if (e.shop.hypeLeft > 0) e.shop.hypeLeft--;
+    book(s, { cat: 'jerseys', amt: shop.kits, key: `kits:${s.season}:${R}` }); book(s, { cat: 'merch', amt: shop.goods, key: `goods:${s.season}:${R}` }); }
   for (const b of BIZ) if (b.weekly) { const r = bizWeekly(e, b, { fans: e.fans, sat: e.sat, tier: lg.tier, rep: e.rep }); if (r.lvl) { book(s, { cat: bizCat(b.id), amt: r.gross, key: `bizw:${b.id}:${s.season}:${R}` }); book(s, { cat: 'biz', amt: -(r.staff + r.maint), key: `bizwc:${b.id}:${s.season}:${R}` }); } }
   const wages = s.players.reduce((a, p) => a + p.contract.salary, 0), staff = Math.round(S.crewWages(s) * cfg.costMult.staff * (e.austerity ? 0.85 : 1));
   book(s, { cat: 'wages', amt: -wages, key: `wages:${s.season}:${R}` }); if (staff) book(s, { cat: 'staff', amt: -staff, key: `staff:${s.season}:${R}` });

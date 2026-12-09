@@ -11,6 +11,7 @@ import * as C from './club';
 import { recordPenalty, onSuspensionsTick } from './discipline';
 import * as Cal from './calendar';
 import * as Cups from './cups';
+import * as WN from './worldNews';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
@@ -195,6 +196,7 @@ export function addXp(s: Save, gain: number) {
 /** Oynanan maçtan sonra tüm durumu günceller ve ligin diğer maçlarını simüle eder. */
 export const YELLOW_LIMIT = 3;
 export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
+  const wnSnap = WN.snapshot(s);
   const myHome = f.home === MY_ID, mySide = myHome ? 'home' : 'away';
   const gf = res.score[myHome ? 0 : 1], ga = res.score[myHome ? 1 : 0];
   f.played = true; f.hg = res.score[0]; f.ag = res.score[1];
@@ -252,7 +254,8 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     applyResult(s.table, o.home, o.away, o.hg, o.ag, { home: r.stats.home.yellow, away: r.stats.away.yellow });
     C.skxSettle(s, o.id, summarize(r));
   }
-  s.round++; s.nextMatchAt = Date.now() + MATCH_INTERVAL_MS;
+  WN.afterMatch(s, f, res, wnSnap);
+  s.round++; s.nextMatchAt = Date.now() + MATCH_INTERVAL_MS; WN.nextOpponentNews(s, (() => { const nf = myFixture(s); return nf ? (nf.home === MY_ID ? nf.away : nf.home) : undefined; })());
   // loans tick
   for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) s.players = s.players.filter((x) => x.id !== p.id); } }
   if (s.round % 4 === 0) { s.market = genMarket(s, ++s.marketSeed); genOffers(s); }
