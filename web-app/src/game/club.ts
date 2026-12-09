@@ -73,7 +73,7 @@ export function saleCtx(s: Save, f: { home: string; away: string; id: string }):
   const e = ensureEco(s), lg = S.leagueOf(s.leagueId), oppId = f.home === S.MY_ID ? f.away : f.home, my = S.setupPower(S.mySetup(s)).effective;
   const demand: DemandIn = {
     fans: e.fans, sat: e.sat, oppPower: oppPower(s, oppId), myPower: my, oppPop: Math.min(1, (S.clubDef(s, oppId)?.fans || 0) / Math.max(1, e.fans * 4)), form: formIndex(s), importance: importance(s, oppId),
-    quality: Math.min(1.15, 0.85 + (e.maint / 100) * 0.15 + s.stadiumStage * 0.02), rep: e.rep, promo: e.promoMatch > 0, vipShare: 0.012 + e.rep * 0.0003,
+    quality: Math.min(1.15, 0.85 + (e.maint / 100) * 0.15 + Math.min(8, s.stadiumStage) * 0.02), rep: e.rep, promo: e.promoMatch > 0, vipShare: 0.012 + e.rep * 0.0003,
   };
   return { stage: s.stadiumStage, tier: lg.tier, maint: e.maint, combineSeats: e.combine.booked ? e.combine.sold : 0, demand };
 }
@@ -213,7 +213,7 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
       const vipSold = (rec.sold.vip || 0) + (rec.sold.box || 0);
       for (const b of BIZ) { if (b.weekly) continue; const r = bizMatchDay(e, b, { att, sat: e.sat, tier: lg.tier, fans: e.fans, vipSold, rep: e.rep }); if (!r.lvl) continue;
         book(s, { cat: bizCat(b.id), amt: r.gross, key: `biz:${b.id}:${f.id}` }); book(s, { cat: 'biz', amt: -(r.staff + r.maint), key: `bizc:${b.id}:${f.id}` }); }
-      e.maint = Math.max(0, e.maint - (1.2 + s.stadiumStage * 0.35) * (1 + att / Math.max(1, rec.cap) * 0.5));
+      e.maint = Math.max(0, e.maint - (1.2 + Math.min(8, s.stadiumStage) * 0.35) * (1 + att / Math.max(1, rec.cap) * 0.5));
     }
   }
   if (e.promoMatch > 0 && myHome) e.promoMatch--;
@@ -253,7 +253,7 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
   // 5) itibar
   const rank = S.myRank(s), lgTeams = lg.teams, ratio = 1 - (rank - 1) / Math.max(1, lgTeams - 1);
   const young = s.players.filter((p) => p.age <= 22 && p.ovr >= 55).length, reds = s.players.reduce((a, p) => a + p.stats.red, 0), apps = Math.max(1, s.stats.played);
-  repUpdate(e, { success: ratio * 100 * (0.7 + 0.1 * (4 - lg.tier) / 3) + s.titles * 3, finance: Math.max(0, Math.min(100, 50 + (s.money - e.seasonStart.money) / 2000)), stadium: s.stadiumStage * 10 + e.maint * 0.3 + Object.keys(e.biz).length * 3,
+  repUpdate(e, { success: ratio * 100 * (0.7 + 0.1 * (4 - lg.tier) / 3) + s.titles * 3, finance: Math.max(0, Math.min(100, 50 + (s.money - e.seasonStart.money) / 2000)), stadium: Math.min(8, s.stadiumStage) * 10 + e.maint * 0.3 + Object.keys(e.biz).length * 3,
     staff: Object.values(s.staff).reduce((a, b) => a + b, 0) * 7, intl: Math.min(100, e.intl / Math.max(1, e.fans) * 300 + e.rep * 0.4), transfer: e.trust.transfer, dev: 30 + young * 8, discipline: Math.max(0, 100 - (reds / apps) * 120) }, lg.tier, cfg);
   // 6) haberler ve kriz
   const prevCrisis = (e.crisis || 0), cs = crisisStage({ money: s.money, weeklyCost: roundCost(s), sat: e.sat, debt: !!e.debt }); e.crisis = cs;

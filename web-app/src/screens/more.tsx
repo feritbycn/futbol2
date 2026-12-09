@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { STADIUM_STAGES, stadiumUpgradeCost, COUNTRIES, leagueName, getFormation, createRng, generatePlayer, Gender, cardTier } from '@fi/shared';
+import { STADIUM_STAGES, stadiumUpgradeCost, stadiumCapacityAt, extLevel, extEfficiency, qualityStars, stadiumQuality, COUNTRIES, leagueName, getFormation, createRng, generatePlayer, Gender, cardTier } from '@fi/shared';
 import { t, fmt, getLang, setLang, LANGS } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
@@ -22,14 +22,16 @@ export function More() {
 
 export function Stadium() {
   const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
-  const cap = STADIUM_STAGES[s.stadiumStage], max = s.stadiumStage >= STADIUM_STAGES.length - 1, n = Math.min(9, s.stadiumStage + 1);
-  const cost = stadiumUpgradeCost(s.stadiumStage); const [tab, setTab] = useState<'tickets' | 'bizs'>('tickets');
+  const st = s.stadiumStage, cap = stadiumCapacityAt(st), nextCap = stadiumCapacityAt(st + 1), n = Math.min(9, st + 1), lvl = extLevel(st), art = STADIUM_STAGES[Math.min(st, STADIUM_STAGES.length - 1)];
+  const cost = stadiumUpgradeCost(st); const [tab, setTab] = useState<'tickets' | 'bizs'>('tickets'); const e = C.ensureEco(s);
+  const q = stadiumQuality({ capacity: Math.min(100, cap / 2500), tech: Math.min(100, st * 8 + 10), comfort: Math.min(100, 20 + st * 6 + e.maint * 0.2), security: Math.min(100, 20 + st * 7), pitch: Math.min(100, 30 + st * 5), broadcast: Math.min(100, 10 + st * 8), facilities: Math.min(100, Object.keys(e.biz).length * 12), maintenance: e.maint }), stars = qualityStars(q);
   return (
     <Page title={t('stadium.title')} back>
-      <div className="card"><img src={asset(`stadium-assets/stadium_${n}_${cap}.webp`)} style={{ width: '100%', borderRadius: 12 }} alt="" />
-        <div className="row" style={{ marginTop: 8 }}><b>{s.club.stadiumName}</b><span className="sp" /><Tag>{t('stadium.stage')} {s.stadiumStage + 1}/{STADIUM_STAGES.length}</Tag></div>
+      <div className="card"><img src={asset(`stadium-assets/stadium_${n}_${art}.webp`)} style={{ width: '100%', borderRadius: 12 }} alt="" />
+        <div className="row" style={{ marginTop: 8 }}><b>{s.club.stadiumName}</b><span className="sp" /><Tag>{lvl > 0 ? `${t('stadium.level')} ${lvl}` : `${t('stadium.stage')} ${st + 1}/${STADIUM_STAGES.length}`}</Tag><Tag c="y">{'★'.repeat(stars)}{'☆'.repeat(5 - stars)} {q}</Tag></div>
         <div className="grid2 sm" style={{ margin: '8px 0' }}><div>{t('stadium.capacity')}<br /><b className="gold">{cap.toLocaleString()}</b></div><div>{t('stadium.attendance')}<br /><b>{s.lastAttendance.toLocaleString()}</b></div></div>
-        <button className="btn full" style={{ marginTop: 10 }} disabled={max || s.money < cost} onClick={() => { const r = mut((x: G.Save) => G.upgradeStadium(x)); notify(r.ok ? t('common.success') : t(r.err || 'common.error')); }}>{max ? t('stadium.max') : `${t('stadium.upgrade')} → ${STADIUM_STAGES[s.stadiumStage + 1].toLocaleString()} · ${fmt(cost)}`}</button>
+        <button className="btn full" style={{ marginTop: 10 }} disabled={s.money < cost} onClick={() => { const r = mut((x: G.Save) => G.upgradeStadium(x)); notify(r.ok ? t('common.success') : t(r.err || 'common.error')); }}>{`${t('stadium.upgrade')} → ${nextCap.toLocaleString()}${nextCap === cap ? '' : ` (+${(nextCap - cap).toLocaleString()})`} · ${fmt(cost)}`}</button>
+        {lvl > 0 && <p className="sm mut">{t('stadium.ext', { eff: Math.round((1 - extEfficiency(st)) * 100) })}</p>}
         <p className="sm mut">{t('stadium.noGuarantee')}</p></div>
       <div className="seg" style={{ margin: '8px 0' }}>{(['tickets', 'bizs'] as const).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(x === 'tickets' ? 'stadium.tabTickets' : 'stadium.tabBiz')}</button>)}</div>
       {tab === 'tickets' ? <TicketsPanel /> : <BizPanel />}

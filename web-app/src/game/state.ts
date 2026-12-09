@@ -345,9 +345,8 @@ export function loanIn(s: Save, id: string, term: LoanTerm): { ok: boolean; err?
 
 export const stadiumUpgradeCostOf = (s: Save) => stadiumUpgradeCost(s.stadiumStage);
 export function upgradeStadium(s: Save): { ok: boolean; err?: string } {
-  if (s.stadiumStage >= STADIUM_STAGES.length - 1) return { ok: false, err: 'stadium.max' };
   const c = stadiumUpgradeCost(s.stadiumStage); if (s.money < c) return { ok: false, err: 'transfer.noMoney' };
-  C.book(s, { cat: 'upgrades', amt: -c, note: 'stadium' }); s.stadiumStage++; addXp(s, 15); C.onStadiumUp(s); return { ok: true };
+  C.book(s, { cat: 'upgrades', amt: -c, note: 'stadium' }); s.stadiumStage++; if (s.stadiumStage <= STADIUM_STAGES.length - 1) addXp(s, 15); C.onStadiumUp(s); return { ok: true };
 }
 export const STAFF_ROLES = ['assistant', 'attack', 'defense', 'keeper', 'fitness', 'youth', 'scout', 'doctor', 'physio', 'psych', 'analyst', 'director'] as const;
 export const FACILITIES = ['training', 'academy', 'medical', 'rehab', 'gym', 'housing', 'analysis', 'scout', 'shop', 'hq', 'press', 'fan'] as const;

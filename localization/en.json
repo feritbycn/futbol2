@@ -1929,5 +1929,7 @@
  "v2.war.an.roster": "Public roster",
  "v2.war.table": "League table",
  "v2.war.moveRule": "Weekly: top 25% promoted, bottom 25% relegated.",
- "v2.war.history": "Recent wars"
+ "v2.war.history": "Recent wars",
+ "stadium.level": "Level",
+ "stadium.ext": "Unlimited upgrades: capacity gains slow near the physical limit; each level lowers running costs (now {eff}%)."
 }

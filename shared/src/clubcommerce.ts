@@ -1,7 +1,7 @@
 // Bilet, kombine, stadyum işletmeleri, kulüp mağazası, sponsor, taraftar etkinlikleri, reklam ödülleri. Saf fonksiyonlar.
 import { clamp, createRng, hashString } from './rng';
 import { Eco, SaleRec, CatId, BizId, ProdId, SlotId, Sponsor, SponsorCond, Job, Flow, clubCfg, satCoef, repMult, DAYS_PER_ROUND } from './clubeco';
-import { STADIUM_STAGES } from './economy';
+import { STADIUM_STAGES, stadiumCapacityAt, extEfficiency } from './economy';
 
 // ------------------------------------------------------------------ BİLET KATEGORİLERİ
 export interface CatDef { id: CatId; w: number; dw: number; ref: number; svc: number; unlock: number }
@@ -12,7 +12,7 @@ export const CATS: CatDef[] = [
 export const tierPriceMult = (tier: number) => clubCfg().tierPrice[clamp(tier, 1, 4) - 1];
 export const catRef = (c: CatDef, tier: number) => Math.max(1, Math.round(c.ref * tierPriceMult(tier)));
 export const unlockedCats = (stage: number) => CATS.filter((c) => stage >= c.unlock);
-export const stadiumCapacity = (stage: number) => STADIUM_STAGES[clamp(stage, 0, STADIUM_STAGES.length - 1)];
+export const stadiumCapacity = (stage: number) => stadiumCapacityAt(stage);
 export const usableFrac = (maint: number) => (maint >= 40 ? 1 : 1 - clamp((40 - maint) / 40, 0, 1) * 0.15);
 export function capacities(stage: number, maint: number, combineSeats: number): Record<string, number> {
   const cats = unlockedCats(stage), usable = Math.floor(stadiumCapacity(stage) * usableFrac(maint)), sw = cats.reduce((a, c) => a + c.w, 0);
@@ -132,7 +132,7 @@ export const bizCat = (id: BizId) => (id === 'jersey' ? 'jerseys' : id === 'scar
 // ------------------------------------------------------------------ STADYUM GİDERLERİ
 export const RUN_COSTS: [string, number][] = [['electricity', 0.012], ['water', 0.004], ['pitch', 0.006], ['security', 0.015], ['cleaning', 0.01], ['tribune', 0.008], ['staff', 0.01], ['facility', 0.006], ['org', 0.02]];
 export function stadiumRunCosts(e: Eco, stage: number, tier: number, home: boolean): { total: number; parts: [string, number][] } {
-  const cap = stadiumCapacity(stage), k = clubCfg().costMult.stadium * (e.optimized > 0 ? 0.9 : 1) * (e.austerity ? 0.9 : 1), m = [1.4, 1.2, 1.05, 1][clamp(tier, 1, 4) - 1];
+  const cap = stadiumCapacity(stage), k = clubCfg().costMult.stadium * extEfficiency(stage) * (e.optimized > 0 ? 0.9 : 1) * (e.austerity ? 0.9 : 1), m = [1.4, 1.2, 1.05, 1][clamp(tier, 1, 4) - 1];
   const parts: [string, number][] = RUN_COSTS.filter(([id]) => home || id !== 'org').map(([id, c]) => [id, Math.round(cap * c * k * m * (id === 'org' ? 1 : 0.7))]);
   const maintExtra = e.maint < 60 ? Math.round(cap * 0.01 * (60 - e.maint) / 60 * m) : 0; if (maintExtra) parts.push(['wear', maintExtra]);
   return { total: parts.reduce((a, [, v]) => a + v, 0), parts };

@@ -83,9 +83,22 @@ export function loanFee(value: number, term: LoanTerm): number {
 
 // ---- Stadyum ----
 export const STADIUM_STAGES = [2000, 5000, 10000, 20000, 35000, 50000, 75000, 90000, 100000];
-export function stadiumUpgradeCost(stage: number): number {
-  return Math.round(40_000 * Math.pow(2.1, stage));
+export const STAGE_MAX = STADIUM_STAGES.length - 1;
+/** Son aşamadan sonra sınırsız "seviye" geliştirmesi: seviye = stage - STAGE_MAX. Kapasite fiziksel tavana (250.000) doğru azalan getiriyle yaklaşır, asla aşmaz. */
+export const EXT_BASE = STADIUM_STAGES[STAGE_MAX], EXT_ROOM = 150_000, EXT_GAIN = 2500;
+export const extLevel = (stage: number) => Math.max(0, Math.floor(Number.isFinite(stage) ? stage : 0) - STAGE_MAX);
+export function stadiumCapacityAt(stage: number): number {
+  const st = Math.max(0, Math.floor(Number.isFinite(stage) ? stage : 0)); if (st <= STAGE_MAX) return STADIUM_STAGES[st];
+  return Math.round(EXT_BASE + EXT_ROOM * (1 - Math.exp(-(EXT_GAIN * extLevel(st)) / EXT_ROOM)));
 }
+/** Aşama 0–8: eski maliyet. Sonrası: %6 bileşik (ilk 50 seviye), sonra kare büyüme; sonlu ve taşmasız. */
+export function stadiumUpgradeCost(stage: number): number {
+  const st = Math.max(0, Math.floor(Number.isFinite(stage) ? stage : 0)); if (st < STAGE_MAX) return Math.round(40_000 * Math.pow(2.1, st));
+  const L = st - STAGE_MAX, b = 3_000_000, c = L <= 50 ? b * Math.pow(1.06, L) : b * Math.pow(1.06, 50) * Math.pow(L / 50, 2);
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.round(c));
+}
+/** Seviye başına bakım verimliliği: giderler azalır (en fazla %40). */
+export const extEfficiency = (stage: number) => 1 - 0.4 * (1 - Math.exp(-extLevel(stage) / 120));
 export function attendance(capacity: number, fans: number, opponentPower: number, myPower: number, price: number, basePrice: number, form: number, rng: () => number): number {
   const demand = fans * (0.55 + (opponentPower / Math.max(40, myPower)) * 0.25 + form / 400) * Math.pow(basePrice / Math.max(1, price), 0.8);
   return Math.round(clamp(demand * (0.92 + rng() * 0.16), capacity * 0.12, capacity));

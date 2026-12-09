@@ -1929,5 +1929,7 @@
  "v2.war.an.roster": "Kamuya açık kadro",
  "v2.war.table": "Lig tablosu",
  "v2.war.moveRule": "Haftalık: ilk %25 yükselir, son %25 düşer.",
- "v2.war.history": "Son savaşlar"
+ "v2.war.history": "Son savaşlar",
+ "stadium.level": "Seviye",
+ "stadium.ext": "Sınırsız geliştirme: kapasite fiziksel tavana yaklaştıkça artış yavaşlar; her seviye bakım giderlerini azaltır (şu an {eff}%)."
 }
