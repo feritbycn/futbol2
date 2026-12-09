@@ -10,10 +10,11 @@ import { Page, PlayerDetail } from './main';
 const useSave = () => useStore((s) => s.save as G.Save);
 
 export function Roster() {
-  const s = useSave(); const [det, setDet] = useState<Player | null>(null), [f, setF] = useState('ALL'), [sort, setSort] = useState('ovr');
+  const s = useSave(), go = useStore((x) => x.go); const [det, setDet] = useState<Player | null>(null), [f, setF] = useState('ALL'), [sort, setSort] = useState('ovr');
   const list = s.players.filter((p) => f === 'ALL' || posGroup(p.position) === f).sort((a, b) => (sort === 'ovr' ? b.ovr - a.ovr : sort === 'age' ? a.age - b.age : b.potential - a.potential));
   return (
     <Page title={t('mg.squad')} sub={`${s.players.length}/${G.SQUAD_CAP}`} back>
+      {s.players.some((p) => p.suspension > 0) && <button className="btn sm sec" style={{ marginBottom: 8 }} onClick={() => go('discipline')}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${s.players.filter((p) => p.suspension > 0).length} cezalı)` : `Discipline Center (${s.players.filter((p) => p.suspension > 0).length} suspended)`}</button>}
       <div className="seg scroll" style={{ marginBottom: 8 }}>{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <button key={g} className={f === g ? 'on' : ''} onClick={() => setF(g)}>{g === 'ALL' ? t('team.all') : t(`grp.${g}`)}</button>)}</div>
       <select value={sort} onChange={(e) => setSort(e.target.value)} style={{ marginBottom: 10 }}>{[['ovr', 'player.ovr'], ['age', 'player.age'], ['pot', 'player.potential']].map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}</select>
       {list.map((p) => <div className="trow" key={p.id} onClick={() => setDet(p)}><PlayerCard p={p} variant="medium" /><div className="mid"><div className="nm"><Flag cc={p.nationality} /><span>{p.name}</span></div><Stars n={p.stars} /><div className="meta">{t('player.age')} {p.age} | {t('player.potential')} {p.potential} | Lv {p.level}</div><div className="skrow">{p.skills.map((k) => <SkillBadge key={k.id} id={k.id} tier={k.tier} size={22} />)}</div></div>

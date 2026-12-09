@@ -8,6 +8,7 @@ import * as J from '../game/jobs';
 import { Icon, Modal } from '../ui/common';
 import { Page } from './main';
 import { ProdIcon, useCfgSync } from './discipline';
+import { useConfirm } from './productPanel';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const KIND: Record<string, [string, string]> = { training: ['Antrenman programı', 'Training program'], stadium: ['Stadyum inşaatı', 'Stadium construction'], scout: ['Gözlemci araştırması', 'Scout research'], analysis: ['Transfer analizi', 'Transfer analysis'] };
@@ -16,7 +17,7 @@ const SPEED: S.ProductId[] = ['speed1', 'speed3', 'speed6', 'speed12', 'speed24'
 const POS = ['GK', 'CB', 'LB', 'RB', 'CM', 'CAM', 'LW', 'RW', 'ST'];
 
 export function Jobs() {
-  useCfgSync();
+  useCfgSync(); const [cfm, ask] = useConfirm();
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [ad, setAd] = useState<number | null>(null); const [start, setStart] = useState<'training' | 'scout' | 'analysis' | null>(null); const [pl, setPl] = useState<string | null>(null);
   const cfg = D.cfgOf(s), d = D.disc(s); const jobs = J.jobsOf(s).filter((j) => !j.done); const done = J.jobsOf(s).filter((j) => j.done).slice(-5).reverse();
   const run = (f: (x: G.Save) => D.R, ok?: (r: D.R) => string) => { const r = mut((x: G.Save) => f(x)) as D.R; notify(r.ok ? (ok ? ok(r) : 'OK') : String(r.err)); };
@@ -33,10 +34,11 @@ export function Jobs() {
         <div style={{ height: 6, background: '#ffffff1f', borderRadius: 3 }}><div style={{ width: `${S.jobProgress(j)}%`, height: 6, background: 'var(--gold)', borderRadius: 3 }} /></div>
         <div className="sm mut">{L('Reklam hızlandırma', 'Ad speed-ups')}: {j.ads}/{S.JOB_ADS_MAX[j.kind]} · {L('günlük', 'daily')} {used(j.kind)}/{cfg.limits[CAT(j.kind)]}</div>
         <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}><button className="btn sm" disabled={!S.canSpeedAd(j).ok || used(j.kind) >= cfg.limits[CAT(j.kind)]} onClick={() => watch(j)}><Icon name="ads" size={14} /> {L(`Reklam: -%${pct(j.kind)}`, `Ad: -${pct(j.kind)}%`)}</button>
-          {(['trainFocus', 'scoutPack'] as S.ProductId[]).filter((k) => (d.inv[k] || 0) > 0 && ((k === 'trainFocus' && j.kind === 'training' && !j.meta.focus) || (k === 'scoutPack' && j.kind === 'scout' && !j.meta.extra))).map((k) => <button key={k} className="btn sm sec" onClick={() => run((x) => J.applyJobProduct(x, j.id, k), () => 'OK')}><ProdIcon id={k} size={18} /> {k === 'trainFocus' ? L('Odak +%25', 'Focus +25%') : L('+1 rapor', '+1 report')} ×{d.inv[k]}</button>)}
-          {SPEED.filter((k) => (d.inv[k] || 0) > 0).map((k) => <button key={k} className="btn sm sec" onClick={() => run((x) => J.speedProduct(x, j.id, k), (r) => `-${r.info.cut} ${L('saat', 'h')}`)}><ProdIcon id={k} size={18} /> {cfg.effects[k]}{L('s', 'h')} ×{d.inv[k]}</button>)}</div></div>)}
+          {(['trainFocus', 'scoutPack'] as S.ProductId[]).filter((k) => (d.inv[k] || 0) > 0 && ((k === 'trainFocus' && j.kind === 'training' && !j.meta.focus) || (k === 'scoutPack' && j.kind === 'scout' && !j.meta.extra))).map((k) => <button key={k} className="btn sm sec" onClick={() => ask({ product: k, target: `${L(...KIND[j.kind])} · ${j.label}`, ok: () => run((x) => J.applyJobProduct(x, j.id, k), () => 'OK') })}><ProdIcon id={k} size={18} /> {k === 'trainFocus' ? L('Odak +%25', 'Focus +25%') : L('+1 rapor', '+1 report')} ×{d.inv[k]}</button>)}
+          {SPEED.filter((k) => (d.inv[k] || 0) > 0).map((k) => <button key={k} className="btn sm sec" onClick={() => ask({ product: k, target: `${L(...KIND[j.kind])} · ${j.label}`, detail: `${j.left} ${L('saat', 'h')} → ${Math.max(0, j.left - cfg.effects[k])} ${L('saat', 'h')}`, ok: () => run((x) => J.speedProduct(x, j.id, k), (r) => `-${r.info.cut} ${L('saat', 'h')}`) })}><ProdIcon id={k} size={18} /> {cfg.effects[k]}{L('s', 'h')} ×{d.inv[k]}</button>)}</div></div>)}
       {done.length > 0 && <div className="card"><b>{L('Tamamlananlar', 'Completed')}</b>{done.map((j) => <div key={j.id} className="sm mut">{L(...KIND[j.kind])} · {j.label}{j.early ? ` · ${L('erken', 'early')}` : ''}</div>)}</div>}
       {reports.length > 0 && <div className="card"><b>{L('Transfer raporları', 'Transfer reports')}</b>{reports.map((r: any, i: number) => <div key={i} className="sm">{r.name} · OVR {r.ovr} · {L('potansiyel', 'potential')} ~{r.pot} (±{r.err})</div>)}<div className="sm mut">{L('Doğruluk analist seviyesine bağlıdır.', 'Accuracy depends on analyst level.')}</div></div>}
+      {cfm}
       {ad !== null && <Modal onClose={() => undefined}><h3 style={{ marginTop: 0 }}>{L('TEST reklamı', 'TEST ad')}</h3><div className="big center">{ad}</div></Modal>}
       {start === 'training' && <Modal onClose={() => { setStart(null); setPl(null); }}><h3 style={{ marginTop: 0 }}>{L('Antrenman programı (72 saat, etki ×1.5)', 'Training program (72h, effect ×1.5)')}</h3>
         {!pl ? s.players.slice().sort((a, b) => b.ovr - a.ovr).slice(0, 14).map((p) => <button key={p.id} className="trow2" onClick={() => setPl(p.id)}><div className="sp"><b>{p.name}</b><div className="sm mut">{p.position} · OVR {p.ovr}</div></div><i>›</i></button>) : trainings.map((t: any) => <button key={t.id} className="trow2" onClick={() => { const id = pl; setPl(null); setStart(null); run((x) => J.startTraining(x, id, t.id), () => L('Program başladı', 'Program started')); }}><div className="sp"><b>{t.id}</b></div><span className="sm">{t.cost}</span></button>)}</Modal>}

@@ -147,4 +147,8 @@ describe('oyun döngüsü', () => {
     // kozmetik envanteri okunabilir (kayıt alanı mevcut)
     expect(Array.isArray((C.ensureEco(s) as any).skx.owned)).toBe(true);
   });
+  it('takım enerji paketi haber üretir; tek oyunculuk paket üretmez', async () => {
+    const D = await import('../web-app/src/game/discipline'); const s = mk(); C.ensureEco(s); s.diamonds = 100; for (const x of s.players) x.fitness = 40; D.buyProduct(s, 'energyTeam'); D.buyProduct(s, 'energySmall');
+    D.applyProduct(s, 'energySmall', s.players[0].id); expect((s.eco as any).news.some((n: any) => n.key === 'news.disc.fitness')).toBe(false); expect(D.applyProduct(s, 'energyTeam').ok).toBe(true); expect((s.eco as any).news.some((n: any) => n.key === 'news.disc.fitness' && n.p.n > 0)).toBe(true);
+  });
 });
