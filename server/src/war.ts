@@ -3,6 +3,7 @@ import * as S from '@fi/shared';
 import { buildSetup, simulateMatch } from '@fi/match-engine';
 import { Store } from './store';
 import { ClanService, Clan } from './clan';
+import { OfficialSquads } from './officialSquad';
 
 type Err = { error: string };
 export interface WarClan {
@@ -11,7 +12,7 @@ export interface WarClan {
   queue?: { size: S.WarSize; roster: number[]; at: number };
 }
 export interface ClanCard { id: string; comp: 'war' | 'tourney'; kind: 'red' | 'secondYellow'; matches: number; at: number; appeal?: S.AppealResult }
-export interface WarMatch { a: number; b: number; ga: number; gb: number; pa: number; pb: number; seed: string }
+export interface WarMatch { a: number; b: number; ga: number; gb: number; pa: number; pb: number; seed: string; la?: string[]; lb?: string[] }
 export interface War {
   id: string; size: S.WarSize; a: number; b: number; rosterA: number[]; rosterB: number[]; strengthA: number; strengthB: number;
   status: 'scheduled' | 'locked' | 'done'; createdAt: number; lockAt: number; startAt: number; locked?: boolean; matches: WarMatch[];
@@ -20,14 +21,16 @@ export interface War {
 const emptyWC = (wk: number, day: number): WarClan => ({ tier: 0, div: 2, weekKey: wk, pts: 0, played: 0, w: 0, d: 0, l: 0, repGf: 0, repGa: 0, repMatches: 0, form: [], unbeaten: 0, winStreak: 0, lossStreak: 0, wars: [], dayKey: day, dayCount: 0 });
 
 export class WarService {
-  constructor(private clans: ClanService, private store: Store, private now: () => number = Date.now) {}
+  official: OfficialSquads;
+  constructor(private clans: ClanService, private store: Store, private now: () => number = Date.now) { this.official = new OfficialSquads(store, now, (u) => this.xp(u)); }
   run<T>(fn: () => Promise<T>) { return this.clans.run(fn); }
 
   // ------------------------------------------------------------ yardımcılar
   /** Çevrimiçi takım gücü yalnızca sunucuda kazanılmış XP'den gelir (istemci beyanı kabul edilmez). */
   async xp(uid: number): Promise<number> { return ((await this.store.kvGet(`warxp:${uid}`)) as number | undefined) ?? 0; }
   ratingFromXp = (xp: number) => 55 + Math.min(20, Math.floor(xp / 100));
-  async rating(uid: number) { return this.ratingFromXp(await this.xp(uid)); }
+  /** Resmi takım derecesi: kalıcı, sunucu otoriter resmi kadronun en iyi 11 ortalaması (XP yalnız ilk üretimde başlangıç değeridir). */
+  async rating(uid: number) { return this.official.rating(await this.official.get(uid)); }
   private async wc(clanId: number): Promise<WarClan> { const v = (await this.store.kvGet(`warclan:${clanId}`)) as WarClan | undefined; const t = this.now(); return v ?? emptyWC(S.weekKey(t), S.istDay(t)); }
   private async putWc(clanId: number, v: WarClan) { await this.store.kvPut(`warclan:${clanId}`, v); }
   private rollWc(v: WarClan) { const t = this.now(); const wk = S.weekKey(t), dk = S.istDay(t); void wk; if (v.dayKey !== dk) { v.dayKey = dk; v.dayCount = 0; } return v; }
@@ -37,10 +40,9 @@ export class WarService {
   private async bestMembers(c: Clan, n: number, exclude: number[] = []): Promise<number[]> {
     const l = await Promise.all(Object.values(c.members).filter((m) => !exclude.includes(m.userId)).map(async (m) => ({ id: m.userId, r: await this.rating(m.userId) }))); return l.sort((a, b) => b.r - a.r || a.id - b.id).slice(0, n).map((x) => x.id);
   }
-  /** Temsilcinin kadrosu: sunucu XP'sinden deterministik üretilir. */
+  /** Temsilcinin kadrosu: kullanıcıya ait kalıcı resmi kadro (aynı oyuncu ID/portre). */
   async squadFor(uid: number, name: string) {
-    const r = await this.rating(uid); const def = { id: `M${uid}`, name, short: name.slice(0, 3).toUpperCase(), country: 'TR', leagueId: 'clan', tier: 1, gender: 'M', colors: ['#16a34a', '#ffffff'], emblem: { shape: 0, icon: 0, pattern: 0 }, baseOvr: r, fans: 0 } as any;
-    return buildSetup({ clubId: def.id, name, short: def.short, color: '#16a34a', gender: 'M', players: S.generateBotSquad(def, 1), isBot: true, mode: 'auto' });
+    const sq = await this.official.get(uid); return buildSetup({ clubId: `M${uid}`, name, short: name.slice(0, 3).toUpperCase(), color: '#16a34a', gender: 'M', players: sq.players, isBot: true, mode: 'auto' });
   }
   private isManager(c: Clan, uid: number) { const m = c.members[uid]; return !!m && S.ROLE_RANK[m.role] >= S.ROLE_RANK.deputy; }
 
@@ -131,9 +133,9 @@ export class WarService {
     const order = async (r: number[]) => (await Promise.all(r.map(async (u) => ({ u, r: await this.rating(u) })))).sort((x, y) => y.r - x.r || x.u - y.u).map((x) => x.u);
     const ra = await order(rosterA), rb = await order(rosterB); const n = Math.min(ra.length, rb.length); const matches: WarMatch[] = [];
     for (let i = 0; i < n; i++) {
-      const seed = `${seedPrefix}:${i}`; const res = simulateMatch({ id: seed, seed, home: await this.squadFor(ra[i], ca.members[ra[i]]?.name || `U${ra[i]}`), away: await this.squadFor(rb[i], cb.members[rb[i]]?.name || `U${rb[i]}`) });
+      const seed = `${seedPrefix}:${i}`; const homeSetup = await this.squadFor(ra[i], ca.members[ra[i]]?.name || `U${ra[i]}`), awaySetup = await this.squadFor(rb[i], cb.members[rb[i]]?.name || `U${rb[i]}`); const res = simulateMatch({ id: seed, seed, home: homeSetup, away: awaySetup });
       for (const side of ['home', 'away'] as const) { const m = Math.max(0, ...res.suspensions.filter((x) => x.side === side).map((x) => x.matches)); if (m > 0) await this.recordCard(side === 'home' ? ra[i] : rb[i], comp, seed, res.events.some((e) => e.type === 'secondYellow' && e.side === side) ? 'secondYellow' : 'red', m); }
-      const [ga, gb] = res.score; matches.push({ a: ra[i], b: rb[i], ga, gb, pa: S.matchPoints(ga, gb), pb: S.matchPoints(gb, ga), seed });
+      const [ga, gb] = res.score; const lineup = (s: any) => ((s.lineup || s.starters || []) as any[]).map((x) => String(x.player?.id ?? x.playerId ?? x.id ?? x)).slice(0, 11); matches.push({ a: ra[i], b: rb[i], ga, gb, pa: S.matchPoints(ga, gb), pb: S.matchPoints(gb, ga), seed, la: lineup(homeSetup), lb: lineup(awaySetup) });
     }
     const result = S.clanMatchResult(matches.map((m) => m.pa), matches.map((m) => m.pb)); return { matches, result };
   }
@@ -164,7 +166,7 @@ export class WarService {
     await this.store.kvPut(`war:${w.id}`, w);
     // 1) temsilci galibiyetleri ve XP (görev sayaçları gerçek resmi sonuçlardan)
     for (const [i, m] of w.matches.entries()) for (const [uid, won, drew] of [[m.a, m.ga > m.gb, m.ga === m.gb], [m.b, m.gb > m.ga, m.ga === m.gb]] as [number, boolean, boolean][]) {
-      await this.store.kvPut(`warxp:${uid}`, (await this.xp(uid)) + (won ? 10 : drew ? 4 : 2)); if (won) await this.clans.recordWinU(uid, `${w.id}:${i}:${uid}`, false);
+      await this.store.kvPut(`warxp:${uid}`, (await this.xp(uid)) + (won ? 10 : drew ? 4 : 2)); await this.official.credit(uid, won ? 30 : drew ? 12 : 6, `${w.id}:${i}`); if (won) await this.clans.recordWinU(uid, `${w.id}:${i}:${uid}`, false);
     }
     // 2) klan düzeyi sonuç (güncel klan kayıtları yeniden okunur)
     const cfg = await this.clans.cfg();

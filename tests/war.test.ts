@@ -77,8 +77,8 @@ describe('klan savaşları (8, 13, 14, 15)', () => {
     expect(a.clan.id).toBe(w.clans[1].id); expect(a.roster.length).toBe(8); expect(JSON.stringify(a)).not.toMatch(/tactic|lineup|formation/i); expect(typeof a.avgStrength).toBe('number');
     expect(await w.war.analysis(w.clans[0].users[0], 'W999')).toEqual({ error: 'not_found' });
   });
-  it('takım gücü yalnızca sunucu XP’sinden gelir ve savaşla artar', async () => {
-    const w = await world([6, 6]); const u = w.clans[0].users[0]; expect(await w.war.rating(u)).toBe(55); await w.st.kvPut(`warxp:${u}`, 100_000); expect(await w.war.rating(u)).toBe(75);
+  it('takım gücü kalıcı resmi kadrodan gelir: başlangıç sunucu XP’sinden bir kez üretilir, sonradan XP değişimi kadroyu değiştirmez; savaşla XP ve RP artar', async () => {
+    const w = await world([6, 6]); const u = w.clans[0].users[0]; expect(await w.war.rating(u)).toBe(55); await w.st.kvPut(`warxp:${u}`, 100_000); expect(await w.war.rating(u)).toBe(55);
     const w2 = await world([6, 6]); await fight(w2, 5); const xs = await Promise.all([...w2.clans[0].users, ...w2.clans[1].users].map((x) => w2.war.xp(x))); expect(xs.some((x) => x > 0)).toBe(true);
   });
   it('haftalık yükselme/düşme: 4+ klanlı bölümde ilk çeyrek yükselir, son çeyrek düşer, prestij olayı bir kez', async () => {

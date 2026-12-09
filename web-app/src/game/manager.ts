@@ -1,6 +1,6 @@
 import type { Save } from './state';
 /** Menajer profili (8/64): takımsız hesap tam bir hesap sayılır; takım zorunlu değildir. */
-export const FREE_SCREENS = new Set(['splash', 'lang', 'auth', 'club', 'home', 'team', 'profile', 'settings', 'clan', 'clanCalendar', 'myTeams', 'social', 'ranking', 'online', 'saveSafety', 'achievements', 'center', 'more', 'news', 'store', 'notifications', 'career']);
+export const FREE_SCREENS = new Set(['splash', 'lang', 'auth', 'club', 'home', 'team', 'profile', 'settings', 'clan', 'clanCalendar', 'myTeams', 'officialSquad', 'social', 'ranking', 'online', 'saveSafety', 'achievements', 'center', 'more', 'news', 'store', 'notifications', 'career']);
 export const needsTeam = (s: { pendingClub?: boolean } | null | undefined, screen: string) => !!s?.pendingClub && !FREE_SCREENS.has(screen);
 export const hasTeam = (s: Save) => !(s as any).pendingClub;
 export const teamCount = (s: Save) => (hasTeam(s) ? 1 : 0);

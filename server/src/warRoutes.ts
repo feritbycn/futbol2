@@ -10,6 +10,9 @@ export function registerWar(app: express.Express, war: WarService, auth: express
   const body = <T extends z.ZodTypeAny>(x: T, req: express.Request, res: express.Response): z.infer<T> | null => { const p = x.safeParse(req.body); if (!p.success) { res.status(400).json({ error: 'invalid' }); return null; } return p.data; };
   R.get('/discipline', async (req, res) => res.json(await war.discipline(uid(req))));
   R.post('/discipline/appeal', async (req, res) => { const b = body(z.object({ id: z.string().max(160) }), req, res); if (b) send(res, await war.disciplineAppeal(uid(req), b.id)); });
+  R.get('/squad', async (req, res) => { const sq = await war.official.get(uid(req)); res.json({ ...war.official.pub(sq), candidates: await war.official.candidates(uid(req)) }); });
+  R.post('/squad/develop', async (req, res) => { const b = body(z.object({ playerId: z.string().max(60) }), req, res); if (!b) return; const r: any = await war.official.develop(uid(req), b.playerId); r.error ? res.status(r.error === 'not_found' ? 404 : 409).json(r) : res.json(war.official.pub(r.squad)); });
+  R.post('/squad/transfer', async (req, res) => { const b = body(z.object({ outId: z.string().max(60), candId: z.string().max(60) }), req, res); if (!b) return; const r: any = await war.official.transfer(uid(req), b.outId, b.candId); r.error ? res.status(r.error === 'not_found' ? 404 : 409).json(r) : res.json({ ...war.official.pub(r.squad), candidates: await war.official.candidates(uid(req)) }); });
   R.get('/me', async (req, res) => send(res, await war.me(uid(req))));
   R.get('/table', async (req, res) => send(res, await war.table(uid(req))));
   R.get('/:id/analysis', async (req, res) => send(res, await war.analysis(uid(req), req.params.id)));
