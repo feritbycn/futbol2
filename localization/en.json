@@ -2018,5 +2018,6 @@
   "news.job.analysis": "Transfer analysis for {name} is complete. Report ready.",
   "news.disc.fitness": "The squad's fitness level rose: {n} players refreshed.",
   "menu.saveSafety": "Save Safety",
-  "menu.calendar": "Career Calendar"
+  "menu.calendar": "Career Calendar",
+  "menu.clanCalendar": "Clan Calendar"
 }
