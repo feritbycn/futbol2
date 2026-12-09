@@ -141,7 +141,7 @@ const TIER_ICON = ['🥉', '🥈', '🥇', '💠', '💎', '🏆', '👑'];
 const fdt = (ts: number) => new Date(ts).toLocaleString();
 /** Klan savaşları ve klan ligi: gerçek sunucu verisi; başkan/yardımcı kuyruğa girer, kadro kilitlenir, maçlar sunucuda otomatik oynanır. */
 function Wars({ clan, onChange }: { clan: any; onChange: () => void }) {
-  const notify = useStore((x) => x.notify); const [tick, setTick] = useState(0); const w = useApi<any>('/api/war/me', [tick]); const tb = useApi<any>('/api/war/table', [tick]);
+  const notify = useStore((x) => x.notify); const go = useStore((x) => x.go); const [tick, setTick] = useState(0); const w = useApi<any>('/api/war/me', [tick]); const tb = useApi<any>('/api/war/table', [tick]);
   const [size, setSize] = useState<5 | 10 | 20>(5); const [sel, setSel] = useState<number[]>([]); const [an, setAn] = useState<any>(null); const [open, setOpen] = useState('');
   const mem: any[] = clan.members; const uname = (id: number) => mem.find((m) => m.userId === id)?.name || `#${id}`;
   const done = async (p: Promise<any>) => { const r = await p; notify(r.ok ? t('common.success') : errText(r.data?.error)); setTick((x) => x + 1); onChange(); };
@@ -163,6 +163,7 @@ function Wars({ clan, onChange }: { clan: any; onChange: () => void }) {
       <p className="sm mut">{t('v2.war.lockAt')}: {fdt(act.lockAt)} · {t('v2.war.startAt')}: {fdt(act.startAt)}</p><p className="sm">{t('v2.war.strength')}: {act.a === clan.id ? act.strengthA : act.strengthB} / {act.a === clan.id ? act.strengthB : act.strengthA}</p>
       <p className="sm mut">{t('v2.war.roster')}: {mine.map(uname).join(', ')}</p><p className="sm mut">{t('v2.war.offlineNote')}</p>
       <div className="row2" style={{ gap: 6 }}><button className="btn sm" onClick={() => loadAn(act.id)}>{t('v2.war.analysis')}</button>
+        <button className="btn sec sm" onClick={() => go('oppAnalysis', { war: act.id, mine: act.a === clan.id ? act.strengthA : act.strengthB })}>{t('v2.war.prepare')}</button>
         {w.d.canManage && act.status === 'scheduled' && <button className="btn sec sm" disabled={sel.length !== act.size} onClick={() => done(api('POST', '/api/war/roster', { warId: act.id, roster: sel }))}>{t('v2.war.setRoster')} ({sel.length}/{act.size})</button>}</div>
       {w.d.canManage && act.status === 'scheduled' && <div className="row2" style={{ gap: 4, flexWrap: 'wrap', marginTop: 6 }}>{mem.map((m) => <button key={m.userId} className={`btn sm ${sel.includes(m.userId) ? '' : 'sec'}`} onClick={() => toggle(m.userId)}>{m.name}</button>)}</div>}</div>}
     {an && open && <div className="card"><div className="row2"><FxCrest kind={an.clan.fx || 'none'} animated={S.ANIMATED[(an.clan.fx || 'none') as S.EffectKind]}><Crest id={an.clan.crest} size={40} /></FxCrest><PlayerFx kind={an.clan.fx || 'none'} animated={S.ANIMATED[(an.clan.fx || 'none') as S.EffectKind]}><b>{an.clan.name}</b></PlayerFx><Tag>{an.clan.tag}</Tag><span className="sp" /><button className="btn sec sm" onClick={() => { setAn(null); setOpen(''); }}>×</button></div>

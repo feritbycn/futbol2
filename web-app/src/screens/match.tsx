@@ -35,6 +35,7 @@ export function PreMatch() {
         <h3>{t('match.watch.summary').split('(')[0] && t('league.speed') && t('match.speed')}</h3>
         <div className="seg" style={{ flexDirection: 'column' }}>{(['fast', 'summary', 'normal', 'detailed'] as const).map((m) => <button key={m} className={s.watch === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.watch = m; })}>{t(`match.watch.${m}`)}</button>)}</div></div>
       <button className="btn full" onClick={() => { if (banned.length) return setBm(true); if (MS.isActive() && MS.get()!.fixtureId !== f.id) return useStore.getState().notify(getLang() === 'tr' ? 'Başka bir maç sürüyor; aynı anda tek maç.' : 'Another match is running; one match at a time.'); unlockSfx(); mut((x: G.Save) => { const ff = x.fixtures.find((q) => q.id === f.id); if (ff) C.beginMatch(x, ff); }); go('live', { fixtureId: f.id }); }}><Icon name="ball" size={16} /> {t('match.start')}</button>
+      <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => go('oppAnalysis', { opp: f.home === G.MY_ID ? f.away : f.home })}>{tr ? 'Rakip analizi' : 'Opponent analysis'}</button>
       <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => go('team')}>{t('nav.team')}</button>
     </Page>
   );

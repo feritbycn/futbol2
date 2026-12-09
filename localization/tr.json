@@ -2107,5 +2107,6 @@
   "news.board.recoveryFailed": "Toparlanma hedefi tutmadı; yönetim sabırlı ama beklentisini korudu.",
   "news.board.seasonGood": "Yönetim kurulu sezonu başarılı buldu: {met}/{total} hedef tamamlandı.",
   "news.board.seasonBad": "Yönetim kurulu sezondan memnun değil: {met}/{total} hedef tamamlandı.",
-  "menu.careerHist": "Futbolcu Kariyeri"
+  "menu.careerHist": "Futbolcu Kariyeri",
+  "v2.war.prepare": "Taktik hazırla"
 }

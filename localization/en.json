@@ -2107,5 +2107,6 @@
   "news.board.recoveryFailed": "Recovery target missed; the board stayed patient but kept its expectations.",
   "news.board.seasonGood": "The board judged the season a success: {met}/{total} goals met.",
   "news.board.seasonBad": "The board is unhappy with the season: {met}/{total} goals met.",
-  "menu.careerHist": "Player Careers"
+  "menu.careerHist": "Player Careers",
+  "v2.war.prepare": "Prepare tactics"
 }
