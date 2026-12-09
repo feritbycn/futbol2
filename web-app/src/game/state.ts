@@ -16,6 +16,7 @@ import * as Press from './press';
 import * as Away from './away';
 import * as WM from './worldmkt';
 import * as Contracts from './contracts';
+import * as Academy from './academy';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
@@ -281,7 +282,7 @@ export function startNextSeason(s: Save, sum: SeasonSummary) {
     if (p.age <= 24 && p.ovr < p.potential) { const k = (['pace', 'shortPass', 'finishing', 'defending', 'stamina'] as const)[p.age % 5]; p.attrs[k] = clamp(p.attrs[k] + 1, 1, 99); }
     if (p.age >= 31) { p.attrs.pace = clamp(p.attrs.pace - 1, 1, 99); p.attrs.stamina = clamp(p.attrs.stamina - 1, 1, 99); }
     refreshOvr(p); p.marketValue = marketValue(p.ovr, p.age, p.potential, p.contract.seasonsLeft, p.form); p.fitness = 100; }
-  Contracts.rollover(s, expired); repairLineup(s);
+  Contracts.rollover(s, expired); Academy.develop(s); Academy.intake(s); repairLineup(s);
   s.market = genMarket(s, ++s.marketSeed);
   startSeason(s);
   C.onSeasonStart(s);

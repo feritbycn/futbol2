@@ -1443,6 +1443,7 @@
   "news.preSigned": "Pre-contract done: {name} joined the squad.",
   "news.preFailed": "Pre-contract fell through: {name} (signing fee refunded).",
   "news.autoFill": "Squad shortfall: {name} signed from free agents (1 season).",
+  "menu.academy": "Academy & scouts",
   "notif.contractWarn": "Some players' contracts are about to expire.",
   "menu.contracts": "Contract center",
   "contract.low": "Offer is below the player's demand.",

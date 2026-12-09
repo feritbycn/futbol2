@@ -3,6 +3,7 @@ import * as S from '@fi/shared';
 import type { Save } from './state';
 import * as G from './state';
 import * as C from './club';
+import * as Academy from './academy';
 import { createRng, generatePlayer } from '@fi/shared';
 import { liveMatchId } from './live';
 import { disc, cfgOf, todayUse, discNews, type R } from './discipline';
@@ -28,6 +29,11 @@ export function startAnalysis(s: Save, playerId: string): R {
   C.book(s, { cat: 'other', amt: -ANALYSIS_COST, note: 'analysis' }); jobsOf(s).push({ id: uid(s, 'an'), kind: 'analysis', label: pl.name, total: S.JOB_HOURS.analysis, left: S.JOB_HOURS.analysis, ads: 0, prods: 0, done: false, round: s.round, meta: { playerId } }); return { ok: true };
 }
 export const SCOUT_COST = 3000;
+/** 35/64 genç yetenek araştırması: ülke + uzmanlık; gözlemci en az 1 yıldız. Sonuç job id ile tohumlanır. */
+export function startYouthScout(s: Save, country: string, spec: string): R {
+  if (!(s.staff.scout || 0)) return { ok: false, err: 'no_scout' }; if (active(s, 'scout').length) return { ok: false, err: 'job_exists' }; if (s.money < SCOUT_COST) return { ok: false, err: 'common.insufficient' }; C.book(s, { cat: 'other', amt: -SCOUT_COST, note: 'scout' });
+  jobsOf(s).push({ id: uid(s, 'sy'), kind: 'scout', label: `youth ${country} ${spec}`, total: S.JOB_HOURS.scout, left: S.JOB_HOURS.scout, ads: 0, prods: 0, done: false, round: s.round, meta: { mode: 'youth', country, spec, scoutLvl: s.staff.scout || 0, fac: s.facilities.scout || 0 } }); return { ok: true };
+}
 export function startScout(s: Save, pos: string): R {
   if (active(s, 'scout').length) return { ok: false, err: 'job_exists' }; if (s.money < SCOUT_COST) return { ok: false, err: 'common.insufficient' }; C.book(s, { cat: 'other', amt: -SCOUT_COST, note: 'scout' });
   jobsOf(s).push({ id: uid(s, 'sc'), kind: 'scout', label: `scout ${pos}`, total: S.JOB_HOURS.scout, left: S.JOB_HOURS.scout, ads: 0, prods: 0, done: false, round: s.round, meta: { pos, scoutLvl: s.staff.scout || 0, fac: s.facilities.scout || 0 } }); return { ok: true };
@@ -37,6 +43,7 @@ function complete(s: Save, j: S.TimedJob) {
   if (j.kind === 'training') { G.trainPlayer(s, j.meta.playerId, j.meta.tid, { free: true, qMul: 1.5 * (j.meta.focus ? 1 + cfgOf(s).effects.trainFocus / 100 : 1) }); }
   else if (j.kind === 'stadium') { s.stadiumStage = Math.max(s.stadiumStage, j.meta.stage); C.onStadiumUp(s); if (j.early) discNews(s, 'news.job.stadiumEarly', {}, 'pos'); else discNews(s, 'news.job.stadium', {}, 'pos'); }
   else if (j.kind === 'stadsys') { const d = (s as any).stad; if (d) { d.sys[j.meta.sys] = Math.max(d.sys[j.meta.sys] || 0, j.meta.level); } discNews(s, 'news.job.stadium', {}, 'pos'); }
+  else if (j.meta?.mode === 'youth') { Academy.onScoutDone(s, j); discNews(s, 'news.job.scout', { n: 3 }, 'pos'); }
   else { // gözlemci: kalite gözlemcinin seviyesine ve tesise bağlı; reklam/elmas kaliteyi artırmaz
     const rng = createRng(`scout:${j.id}`); const base = 52 + j.meta.scoutLvl * 3 + j.meta.fac * 1.5; const nCand = 3 + (j.meta.extra || 0); for (let i = 0; i < nCand; i++) { const pl: any = generatePlayer(rng.fork(`p${i}`), { gender: s.club.gender, ovr: Math.min(88, Math.round(base + rng.next() * 8)), index: 300 + i }); pl.id = `SC${j.id}-${i}`; pl.position = j.meta.pos; s.market.push(pl); }
     discNews(s, 'news.job.scout', { n: nCand }, 'pos'); }
