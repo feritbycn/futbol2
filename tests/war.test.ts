@@ -121,4 +121,19 @@ describe('savaş HTTP uçları (gerçek sunucu)', () => {
     const d = new DiscService(w.st, () => T0); await d.setCfg({ adsEnabled: true }); const s: any = await d.start(uid, { cat: 'fitness', pid: 'p1' }); await d.commit(uid, s.nonce); await w.st.kvPut(`disc:${uid}:inv`, { energyTeam: 9, moraleMeeting: 9 });
     expect(JSON.stringify(await w.war.squadFor(uid, 'X'))).toBe(before); const x0 = await w.war.xp(uid); expect(await w.war.xp(uid)).toBe(x0);
   });
+  it('resmi klan disiplini: kırmızı kart temsilciye ceza yazar, sonraki resmi maçta cezalı oynamaz (yerine yedek), itiraz ücretsiz/tek/sunucuda; savaş ve turnuva ayrı', async () => {
+    const w = await world([8, 8]); const [c0, c1] = [await w.svc.getPublic(w.clans[0].id), await w.svc.getPublic(w.clans[1].id)] as any; const rosterA = w.clans[0].users.slice(0, 5), rosterB = w.clans[1].users.slice(0, 5);
+    // 1) gerçek maç motorundan kart ürer: yeterince maç oynat, en az bir kayıt oluşmalı
+    let found: { uid: number; comp: string } | null = null; for (let i = 0; i < 60 && !found; i++) { await w.war.playFixture(c0, c1, rosterA, rosterB, `disc-${i}`, i % 2 ? 'war' : 'tourney'); for (const u of [...rosterA, ...rosterB]) { const d = await w.war.discipline(u); if (d.history.length) { found = { uid: u, comp: d.history[0].comp }; break; } } }
+    expect(found).not.toBeNull(); const d0 = await w.war.discipline(found!.uid); expect(d0.ban[found!.comp as 'war' | 'tourney']).toBeGreaterThan(0); expect(['red', 'secondYellow']).toContain(d0.history[0].kind);
+    // 2) deterministik kayıt: cezalı temsilci kadrodan çıkar, yerine cezasız yedek girer, ceza çekilmiş sayılır
+    const u = rosterA[0]; await (w.war as any).recordCard(u, 'war', 'fixed:1', 'red', 2); await w.st.kvPut(`clanban:${u}:tourney`, 0); const before = await w.war.banOf(u, 'war');
+    const eff = await w.war.effectiveRoster(c0, rosterA, 'war'); expect(eff.includes(u)).toBe(false); expect(eff.length).toBe(5); expect(new Set(eff).size).toBe(5); expect(await w.war.banOf(u, 'war')).toBe(before - 1);
+    expect((await w.war.effectiveRoster(c0, rosterA, 'tourney')).includes(u)).toBe(true); // turnuva cezası ayrı
+    // 3) itiraz: tek hak, sunucu değerlendirir, sonuç cezaya uygulanır; aktif olmayan cezada reddedilir
+    const hist = (await w.war.discipline(u)).history; const rec = hist.find((x) => x.id === 'fixed:1:' + u)!; const r: any = await w.war.disciplineAppeal(u, rec.id); expect(['accepted', 'partial', 'rejected']).toContain(r.result); expect(r.after).toBe(await w.war.banOf(u, 'war')); expect(await w.war.disciplineAppeal(u, rec.id)).toMatchObject({ error: 'appeal_used' }); expect(await w.war.disciplineAppeal(u, 'nope')).toMatchObject({ error: 'not_found' });
+    const v = rosterA[1]; await (w.war as any).recordCard(v, 'war', 'fixed:2', 'red', 1); await w.st.kvPut(`clanban:${v}:war`, 0); expect(await w.war.disciplineAppeal(v, `fixed:2:${v}`)).toMatchObject({ error: 'not_active' });
+    // 4) aynı kayıt aynı sonucu verir (herkese eşit, rastgele değil)
+    const a = S.evaluateAppeal({ id: 'fixed:1:' + u, kind: 'redNormal', severity: 2, minute: 45, total: 2, matchId: 'fixed' }, { yellow: 0, red: 1 }); expect(S.evaluateAppeal({ id: 'fixed:1:' + u, kind: 'redNormal', severity: 2, minute: 45, total: 2, matchId: 'fixed' }, { yellow: 0, red: 1 })).toBe(a);
+  });
 });

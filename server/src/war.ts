@@ -10,6 +10,7 @@ export interface WarClan {
   form: ('W' | 'D' | 'L')[]; unbeaten: number; winStreak: number; lossStreak: number; wars: string[]; dayKey: number; dayCount: number;
   queue?: { size: S.WarSize; roster: number[]; at: number };
 }
+export interface ClanCard { id: string; comp: 'war' | 'tourney'; kind: 'red' | 'secondYellow'; matches: number; at: number; appeal?: S.AppealResult }
 export interface WarMatch { a: number; b: number; ga: number; gb: number; pa: number; pb: number; seed: string }
 export interface War {
   id: string; size: S.WarSize; a: number; b: number; rosterA: number[]; rosterB: number[]; strengthA: number; strengthB: number;
@@ -121,22 +122,42 @@ export class WarService {
   private async lockWar(w: War) {
     for (const side of ['a', 'b'] as const) {
       const c = (await this.clans.getPublic(w[side]))!; const key = side === 'a' ? 'rosterA' : 'rosterB'; const keep = w[key].filter((u) => c.members[u]);
-      if (keep.length < w.size) keep.push(...(await this.bestMembers(c, w.size - keep.length, keep))); w[key] = keep.slice(0, w.size);
+      if (keep.length < w.size) keep.push(...(await this.bestMembers(c, w.size - keep.length, keep))); w[key] = (await this.excludeBanned(c, keep.slice(0, w.size), 'war'));
     }
     w.status = 'locked'; w.locked = true; await this.store.kvPut(`war:${w.id}`, w);
   }
   /** İki klanın temsilci maçları: kadrolar rating sırasıyla eşleşir, gerçek maç motoru; durum yazmaz (savaş ve turnuva ortak kullanır). */
-  async playFixture(ca: Clan, cb: Clan, rosterA: number[], rosterB: number[], seedPrefix: string) {
+  async playFixture(ca: Clan, cb: Clan, rosterA: number[], rosterB: number[], seedPrefix: string, comp: 'war' | 'tourney' = 'war') {
     const order = async (r: number[]) => (await Promise.all(r.map(async (u) => ({ u, r: await this.rating(u) })))).sort((x, y) => y.r - x.r || x.u - y.u).map((x) => x.u);
     const ra = await order(rosterA), rb = await order(rosterB); const n = Math.min(ra.length, rb.length); const matches: WarMatch[] = [];
     for (let i = 0; i < n; i++) {
       const seed = `${seedPrefix}:${i}`; const res = simulateMatch({ id: seed, seed, home: await this.squadFor(ra[i], ca.members[ra[i]]?.name || `U${ra[i]}`), away: await this.squadFor(rb[i], cb.members[rb[i]]?.name || `U${rb[i]}`) });
+      for (const side of ['home', 'away'] as const) { const m = Math.max(0, ...res.suspensions.filter((x) => x.side === side).map((x) => x.matches)); if (m > 0) await this.recordCard(side === 'home' ? ra[i] : rb[i], comp, seed, res.events.some((e) => e.type === 'secondYellow' && e.side === side) ? 'secondYellow' : 'red', m); }
       const [ga, gb] = res.score; matches.push({ a: ra[i], b: rb[i], ga, gb, pa: S.matchPoints(ga, gb), pb: S.matchPoints(gb, ga), seed });
     }
     const result = S.clanMatchResult(matches.map((m) => m.pa), matches.map((m) => m.pb)); return { matches, result };
   }
-  /** Ayrılan temsilcinin yerine en iyi yedek; sayı korunur. */
-  async effectiveRoster(c: Clan, roster: number[]): Promise<number[]> { const keep = roster.filter((u) => c.members[u]); if (keep.length < roster.length) keep.push(...(await this.bestMembers(c, roster.length - keep.length, keep))); return keep; }
+  // ---- resmi klan disiplini: yalnız maç sonucundan doğar; reklam/ürünle azaltılamaz; itiraz ücretsiz, herkese eşit ve sunucuda değerlendirilir.
+  async banOf(uid: number, comp: 'war' | 'tourney'): Promise<number> { return ((await this.store.kvGet(`clanban:${uid}:${comp}`)) as number | undefined) ?? 0; }
+  private async recordCard(uid: number, comp: 'war' | 'tourney', seed: string, kind: 'red' | 'secondYellow', matches: number) {
+    const id = `${seed}:${uid}`; const h = ((await this.store.kvGet(`clancard:${uid}`)) as ClanCard[] | undefined) ?? []; if (h.some((x) => x.id === id)) return;
+    h.unshift({ id, comp, kind, matches, at: this.now() }); await this.store.kvPut(`clancard:${uid}`, h.slice(0, 30)); await this.store.kvPut(`clanban:${uid}:${comp}`, Math.max(await this.banOf(uid, comp), matches));
+  }
+  /** Cezalı temsilci bu maçta oynamaz (ceza çekilmiş sayılır); yerine cezasız en iyi yedek girer. */
+  async excludeBanned(c: Clan, roster: number[], comp: 'war' | 'tourney'): Promise<number[]> {
+    const out: number[] = []; let need = 0; for (const u of roster) { const b = await this.banOf(u, comp); if (b > 0) { await this.store.kvPut(`clanban:${u}:${comp}`, b - 1); need++; } else out.push(u); }
+    if (need) { const pool = await this.bestMembers(c, Object.keys(c.members).length, out); for (const u of pool) { if (out.length >= roster.length) break; if (c.members[u] && (await this.banOf(u, comp)) <= 0 && !out.includes(u)) out.push(u); } }
+    return out;
+  }
+  async discipline(uid: number) { return { ban: { war: await this.banOf(uid, 'war'), tourney: await this.banOf(uid, 'tourney') }, history: ((await this.store.kvGet(`clancard:${uid}`)) as ClanCard[] | undefined) ?? [] }; }
+  async disciplineAppeal(uid: number, id: string): Promise<{ result: S.AppealResult; before: number; after: number } | Err> {
+    const h = ((await this.store.kvGet(`clancard:${uid}`)) as ClanCard[] | undefined) ?? []; const rec = h.find((x) => x.id === id); if (!rec) return { error: 'not_found' }; if (rec.appeal) return { error: 'appeal_used' };
+    const latest = h.find((x) => x.comp === rec.comp); const before = await this.banOf(uid, rec.comp); if (latest?.id !== rec.id || before <= 0) return { error: 'not_active' };
+    const reds = h.filter((x) => x.id !== rec.id).length; const result = S.evaluateAppeal({ id: rec.id, kind: rec.kind === 'secondYellow' ? 'secondYellow' : rec.matches >= 3 ? 'redSevere' : 'redNormal', severity: rec.matches >= 3 ? 3 : 2, minute: 45, total: rec.matches, matchId: rec.id.split(':')[0] }, { yellow: 0, red: reds }); const after = S.appealLeft(result, before);
+    rec.appeal = result; await this.store.kvPut(`clancard:${uid}`, h); await this.store.kvPut(`clanban:${uid}:${rec.comp}`, after); return { result, before, after };
+  }
+  /** Ayrılan temsilcinin yerine en iyi yedek; sayı korunur. Cezalılar atlanır. */
+  async effectiveRoster(c: Clan, roster: number[], comp: 'war' | 'tourney' = 'war'): Promise<number[]> { let keep = roster.filter((u) => c.members[u]); if (keep.length < roster.length) keep.push(...(await this.bestMembers(c, roster.length - keep.length, keep))); return this.excludeBanned(c, keep, comp); }
   private async playWar(w: War) {
     const ca = (await this.clans.getPublic(w.a))!, cb = (await this.clans.getPublic(w.b))!;
     const fx = await this.playFixture(ca, cb, w.rosterA, w.rosterB, w.id); w.matches = fx.matches; const r = fx.result; w.result = { a: r.a, b: r.b, winner: r.winner, tablePointsA: r.tablePointsA, tablePointsB: r.tablePointsB }; w.status = 'done';

@@ -8,6 +8,8 @@ export function registerWar(app: express.Express, war: WarService, auth: express
   const uid = (req: express.Request) => (req as any).user.id as number;
   const send = (res: express.Response, r: any) => (r && r.error ? res.status(code(r.error)).json(r) : res.json(r));
   const body = <T extends z.ZodTypeAny>(x: T, req: express.Request, res: express.Response): z.infer<T> | null => { const p = x.safeParse(req.body); if (!p.success) { res.status(400).json({ error: 'invalid' }); return null; } return p.data; };
+  R.get('/discipline', async (req, res) => res.json(await war.discipline(uid(req))));
+  R.post('/discipline/appeal', async (req, res) => { const b = body(z.object({ id: z.string().max(160) }), req, res); if (b) send(res, await war.disciplineAppeal(uid(req), b.id)); });
   R.get('/me', async (req, res) => send(res, await war.me(uid(req))));
   R.get('/table', async (req, res) => send(res, await war.table(uid(req))));
   R.get('/:id/analysis', async (req, res) => send(res, await war.analysis(uid(req), req.params.id)));

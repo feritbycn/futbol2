@@ -83,7 +83,7 @@ export class TourneyService {
     const run: Run = tour.run; const round = run.rounds[run.idx]; const now = this.now(); round.at = now;
     for (const f of round.fixtures) {
       const ca = await this.clan(f.a), cb = await this.clan(f.b); const ra = tour.regs[f.a]?.roster || [], rb = tour.regs[f.b]?.roster || [];
-      const ea = await this.war.effectiveRoster(ca, ra), eb = await this.war.effectiveRoster(cb, rb); const fx = await this.war.playFixture(ca, cb, ea, eb, `${tour.id}:${round.name}:${f.a}-${f.b}`);
+      const ea = await this.war.effectiveRoster(ca, ra, 'tourney'), eb = await this.war.effectiveRoster(cb, rb, 'tourney'); const fx = await this.war.playFixture(ca, cb, ea, eb, `${tour.id}:${round.name}:${f.a}-${f.b}`, 'tourney');
       for (const [reg, roster, c] of [[tour.regs[f.a], ra, ca], [tour.regs[f.b], rb, cb]] as [any, number[], Clan][]) if (reg) for (const u of roster) { reg.assigned[u] = (reg.assigned[u] || 0) + 1; if (c.members[u]) reg.played[u] = (reg.played[u] || 0) + 1; }
       const r = fx.result; let winner: number | null = r.winner === 'a' ? f.a : r.winner === 'b' ? f.b : null; let tb: string | undefined;
       if (round.kind !== 'group' && winner == null) { const gd = fx.matches.reduce((s, m) => s + m.ga - m.gb, 0); if (gd !== 0) { winner = gd > 0 ? f.a : f.b; tb = 'goal_diff'; } else { const gf = fx.matches.reduce((s, m) => s + m.ga, 0), gf2 = fx.matches.reduce((s, m) => s + m.gb, 0); if (gf !== gf2) { winner = gf > gf2 ? f.a : f.b; tb = 'goals'; } else { const sa = run.entrants.find((e) => e.id === f.a)!.strength, sb = run.entrants.find((e) => e.id === f.b)!.strength; const rng = createRng(`pen:${tour.id}:${round.name}:${f.a}-${f.b}`); winner = rng.next() < 0.5 + (sa - sb) / 400 ? f.a : f.b; tb = 'penalties'; } } }
