@@ -17,6 +17,7 @@ import * as Away from './away';
 import * as WM from './worldmkt';
 import * as Contracts from './contracts';
 import * as Academy from './academy';
+import * as Locker from './locker';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
@@ -221,6 +222,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     if (p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id) && !played.has(p.id)) p.suspension--;
     else if (p.suspension > 0 && played.has(p.id) === false) p.suspension--;
   }
+  Locker.onMatch(s, { won, drew, started: res.players.filter((x) => x.side === mySide && x.started).map((x) => x.id), played: [...played] });
   onSuspensionsTick(s, susBefore); Cal.onMatchDone(s, f); Cups.settleOverdue(s, S_matchDay(f.round)); // süreli işler + kariyer tarihi (gün bazlı kredi: tur başına toplam 168 saat)
   // temporary boosts decay
   for (const k of Object.keys(s.boosts) as (keyof Save['boosts'])[]) if (s.boosts[k] > 0) s.boosts[k]--;
