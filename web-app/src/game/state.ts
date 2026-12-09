@@ -28,7 +28,7 @@ export interface Save {
   club: ClubInfo; players: Player[]; market: Player[]; marketSeed: number;
   formationId: string; tactics: Tactics; lineupIds: string[]; benchIds: string[]; roles: Record<string, RoleId>;
   chemistry: number; morale: number; tactical: number;
-  seasonStarted?: boolean; rt?: boolean; lastYcSusp?: string[]; nextMatchAt?: number; season: number; round: number; fixtures: Fixture[]; table: Record<string, Row>; leagueId: string; clubsInLeague: string[];
+  seasonStarted?: boolean; rt?: boolean; nextMatchAt?: number; season: number; round: number; fixtures: Fixture[]; table: Record<string, Row>; leagueId: string; clubsInLeague: string[];
   history: HistoryItem[]; trophies: number; titles: number;
   stadiumStage: number; fans: number; ticketPrice: number; lastAttendance: number;
   purchases: Record<string, { cost: number; value: number }>;
@@ -184,11 +184,7 @@ export function addXp(s: Save, gain: number) {
 }
 
 /** Oynanan maçtan sonra tüm durumu günceller ve ligin diğer maçlarını simüle eder. */
-<<<<<<< HEAD
-export const YC_LIMIT = 3;
-=======
 export const YELLOW_LIMIT = 3;
->>>>>>> origin/main
 export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   const myHome = f.home === MY_ID, mySide = myHome ? 'home' : 'away';
   const gf = res.score[myHome ? 0 : 1], ga = res.score[myHome ? 1 : 0];
@@ -212,9 +208,6 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   }
   for (const inj of res.injuries.filter((x) => x.side === mySide)) { const p = byId.get(inj.playerId); if (p) p.injury = { type: inj.type as any, matchesLeft: inj.matches }; }
   for (const sp of res.suspensions.filter((x) => x.side === mySide)) { const p = byId.get(sp.playerId); if (p) p.suspension = Math.max(p.suspension, sp.matches); }
-  // Sarı kart birikimi: 3 sarı kartta bir sonraki maç ceza (sayaç sıfırlanır). İkinci sarıdan kırmızı zaten motor tarafından cezalandırılır.
-  s.lastYcSusp = [];
-  for (const ps of res.players.filter((x) => x.side === mySide && x.yellow > 0)) { const p = byId.get(ps.id); if (!p) continue; p.yc = (p.yc || 0) + ps.yellow; if (p.yc >= YC_LIMIT) { p.yc -= YC_LIMIT; if (!res.suspensions.some((x) => x.playerId === p.id)) { p.suspension = Math.max(p.suspension, 1); s.lastYcSusp.push(p.name); } } }
   // Dinlenen oyuncular toparlanır; sakat/cezalı sayaçları düşer
   const played = new Set(res.players.filter((x) => x.side === mySide).map((x) => x.id));
   for (const p of s.players) {
@@ -275,7 +268,7 @@ export function endSeason(s: Save): SeasonSummary {
 }
 export function startNextSeason(s: Save, sum: SeasonSummary) {
   s.leagueId = sum.newLeagueId; s.season++; s.clubsInLeague = [];
-  for (const p of s.players) { p.yc = 0; p.age += 1; p.contract.seasonsLeft = Math.max(1, p.contract.seasonsLeft - 1);
+  for (const p of s.players) { p.age += 1; p.contract.seasonsLeft = Math.max(1, p.contract.seasonsLeft - 1);
     if (p.age <= 24 && p.ovr < p.potential) { const k = (['pace', 'shortPass', 'finishing', 'defending', 'stamina'] as const)[p.age % 5]; p.attrs[k] = clamp(p.attrs[k] + 1, 1, 99); }
     if (p.age >= 31) { p.attrs.pace = clamp(p.attrs.pace - 1, 1, 99); p.attrs.stamina = clamp(p.attrs.stamina - 1, 1, 99); }
     refreshOvr(p); p.marketValue = marketValue(p.ovr, p.age, p.potential, p.contract.seasonsLeft, p.form); p.fitness = 100; }

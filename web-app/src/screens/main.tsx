@@ -3,7 +3,6 @@ import { Player, FORMATIONS, getFormation, OUTFIELD_ATTRS, GK_ATTRS, TRAININGS, 
   ROLES, isAvailable, leagueName, countryName, flag, Tactics, LOAN_MATCHES, loanFee, LoanTerm, transferTax, posGroup, cardClass, faceStats, positionFit, teamStrength, autoLineup, autoBench, COUNTRIES, SKILL_FOR_FIELD, SKILL_FOR_GK } from '@fi/shared';
 import { t, fmt, getLang, tCount } from '../i18n';
 import { useStore } from '../game/store';
-import { liveFixture } from './match';
 import * as G from '../game/state';
 import { Bar, Emblem, Modal, Tag, TopBar, Nav, Jersey, HeatMap, Icon, PlayerCard, LargeCard, Stars, Flag, money, wrongPos, asset, UserName, Avatar, FormBadges } from '../ui/common';
 import { SkillBadge } from '../ui/icons';
@@ -45,7 +44,7 @@ export function Home() {
             {s.seasonStarted === false ? <><p className="sm mut center">{t('season.notStarted')}</p>
               <div className="fxl">{s.fixtures.filter((x) => x.home === G.MY_ID || x.away === G.MY_ID).sort((a, b) => a.round - b.round).map((x) => { const o = G.clubDef(s, x.home === G.MY_ID ? x.away : x.home); return <div key={x.round} className="row sm"><b className="gold" style={{ width: 74 }}>{t('season.day', { n: x.round })}</b><Emblem club={o} size={20} /><span className="sp">{o.short}</span><Tag>{x.home === G.MY_ID ? t('match.home') : t('match.away')}</Tag></div>; })}</div>
               <button className="btn full" style={{ marginTop: 8 }} onClick={() => s.pendingClub ? go('team') : mut((x: G.Save) => { x.seasonStarted = true; x.nextMatchAt = Date.now() + 4 * G.MATCH_INTERVAL_MS; })}>{t('season.start')} ›</button></>
-              : liveFixture() ? <button className="btn full" onClick={() => go('live', { fixtureId: liveFixture() })}>● {t('match.liveResume')}</button> : <button className="btn full" onClick={() => go('prematch')}>{t('home.prepare')} ›</button>}</>)}
+              : <button className="btn full" onClick={() => go('prematch')}>{t('home.prepare')} ›</button>}</>)}
         </div>
       </div>
       <div className="grid3 hstats"><div className="kpi"><b className="gold">{pw.effective}</b><small>{t('home.power')}</small></div><div className="kpi"><b>{G.myRank(s)}.</b><small>{t('home.rank')}</small></div><div className="kpi"><b>%{Math.round(s.morale)}</b><small>{t('home.morale')}</small></div></div>

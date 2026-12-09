@@ -52,12 +52,3 @@ describe('maç özeti geçmişte saklanır', () => {
     expect((h.ev || []).filter((e) => e.ty === 'goal' || e.ty === 'penaltyScored').length).toBe(h.sc![0] + h.sc![1]);
   });
 });
-
-describe('sarı kart cezası', () => {
-  it('3 sarı kartta bir sonraki maç ceza, sayaç sıfırlanır', () => {
-    const s = mkSave('M-TR-4'); const f = G.myFixture(s)!; const p = s.players[3]; p.yc = 2; p.suspension = 0;
-    const base: any = { score: [0, 0], events: [], stats: { home: { yellow: 0, red: 0, possessionTicks: 1, shots: 0, onTarget: 0, corners: 0, fouls: 0 }, away: { yellow: 0, red: 0, possessionTicks: 1, shots: 0, onTarget: 0, corners: 0, fouls: 0 } }, injuries: [], suspensions: [], motm: p.id,
-      players: [{ id: p.id, side: f.home === G.MY_ID ? 'home' : 'away', started: true, goals: 0, assists: 0, shots: 0, onTarget: 0, passes: 0, passesOk: 0, tackles: 0, saves: 0, yellow: 1, red: 0, rating: 6.5, minutes: 90, fitnessEnd: 80, pos: 'CM' }] };
-    G.finishMyMatch(s, f, base); const q = s.players.find((x) => x.id === p.id)!; expect(q.suspension).toBe(1); expect(q.yc).toBe(0); expect(s.lastYcSusp).toContain(q.name);
-  });
-});

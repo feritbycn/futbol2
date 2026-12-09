@@ -104,6 +104,6 @@ AdMob uygulama/reklam birimi ve SSV; Firebase/FCM; Google Play Billing; imza ana
 | Olay akışında sarı/kırmızı kart ve ikinci sarıda üst üste sarı+kırmızı simge | Tamamlandı (CSS), ekran görüntüsüyle henüz doğrulanmadı |
 | Maç özeti geçmişten tekrar okunur (Maçlar → sonuca dokun: skor, gol/kart olayları, istatistik, maçın adamı); gol olaylarında top simgesi | Tamamlandı + test (yeni maçlar için; eski kayıtlarda olay verisi yok) |
 | Son 5 maç yuvarlak G/B/M rozetleri (Takımım ekranı ve lig tablosu) | Tamamlandı; cihazda denenmedi |
-| Sarı kart birikimi: 3 sarıda bir sonraki maç ceza (sayaç sezon sonunda sıfırlanır; rapor ekranında uyarı) | Tamamlandı + test. Yalnızca oyuncunun kendi kulübü için; bot kulüp oyuncuları için ceza simülasyonu yok |
-| Maç raporunda "Maç anlatımı" kaydırmalı kutu; canlı maçta olay akışı üstte | Tamamlandı |
-| Canlı maçtan çıkış (⌂) ve geri dönüş: maç uygulama açıkken arka planda sürer, bitince bildirim; Maçlar/Ana sayfada "izle" düğmesi | Tamamlandı (uygulama açıkken). Uygulama tamamen kapanırsa canlı maç kaybolur; gerçek arka plan servisi yok, cihaz testi yapılmadı |
+| Sarı kart birikimi: 3 sarıda 1 maç ceza | Diğer oturumun uygulaması (tests/game.test.ts testi var); benim kopya kodum çakıştığı için kaldırıldı |
+| Maç raporunda maç anlatımı | Diğer oturumun uygulaması |
+| Canlı maçtan çıkış ve devam | Diğer oturumun uygulaması (web-app/src/game/live.ts); cihazda denenmedi |
