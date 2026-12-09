@@ -1,0 +1,202 @@
+FUTBOL İMPARATORLUĞU – YAŞAYAN FUTBOL DÜNYASI V2
+TAM GÜNCELLEME ŞARTNAMESİ / YAPAY ZEKÂ GELİŞTİRME PROMPTU
+
+Mevcut futbol-kaynak.zip projesini geliştir. Sıfırdan başka bir oyun yapma. Önce kaynakları, mevcut veri modellerini, testleri ve Android/web/sunucu build akışını doğrula. React, TypeScript, Capacitor, Node.js/Express, Socket.IO ve PostgreSQL bileşenlerini mevcut projede gerçekten kullanılan biçimleriyle koru. Çalışan özellikleri, kayıtları, erkek/kadın futbolunu, maç motorunu, görselleri ve dil desteğini bozma. Aşağıdaki şartname önceki 64 maddelik tasarımın tamamının revize edilmiş halidir; çelişki varsa bu sürümdeki değerler geçerlidir. Ekteki görseller örnek arayüz tasarımlarıdır, veri kaynağı değildir. Rakamlar bu metinden alınsın. Bütün TL tutarları gerçek paraya çevrilemeyen kurgusal oyun parasıdır. Her özellik gerçek işlev ve veri bağlantısıyla teslim edilsin; sahte buton, demo veri, sahte reklam ve ödeme ile tamamlandı denmesin.
+
+1. GENEL ARAYÜZ
+Koyu lacivert/siyah zemin, koyu mavi kartlar, sportif okunaklı font, altın başarı, yeşil gelir, kırmızı kayıp, mavi istatistik ve mor premium detay. Profesyonel SVG ikonlar, tutarlı kart boşlukları, 44 dp dokunma alanı, erişilebilir kontrast, güvenli ekran alanları, yükleniyor/boş/hata durumları, küçük ekran desteği. Gereksiz büyük kart, parlama ve animasyonu azalt. Düşük grafik ve animasyon azaltma ayarı ekle. Görsel referanslar kodun yerine geçmesin.
+
+2. ANA MENÜ
+Alt menü: Ana Sayfa, Takımım, Maçlar, Klan, Kulüp Merkezi. Kulüp Merkezi altı kategori: Futbol Yönetimi (kadro, taktik, antrenman, transfer, teknik ekip, akademi, gözlemci); Kulüp Yönetimi (taraftar, prestij, haber, basın, kararlar, tarih); Stadyum ve Tesisler (stadyum, bilet, kombine, işletmeler, müze); Finans ve Ticaret (bütçe, sponsor, mağaza, ödeme); Turnuvalar ve Rekabet (lig, kupalar, sıralamalar, başarı, SkorX); Sosyal ve Hesap (profil, arkadaş, mesaj, bildirim, görev, ayar). Arama ve favoriler. Ana sayfa yaklaşan maç, takım gücü, lig sırası, son haber ve uyarıları öne çıkarsın. Klan alt sekmeleri Genel Bakış, Üyeler, Turnuvalar, Haberler, Sohbet, Yönetim; yönetim içinde görev, kasa, tesis ve stadyum gibi ekranlar. Aynı özellik için farklı ana menüler üretme.
+
+3. İLK GİRİŞ
+Dil, gerçek hesap giriş/kayıt, benzersiz menajer adı, profil simgesi, ülke; ardından ana sayfa. İlk girişte takım kurma zorunlu değil. Takımı yoksa “Kendi İmparatorluğunu Kur / Takımını Oluştur” kartı ve kısa başlangıç rehberi göster. Profil, haber, global sıralama, arkadaş, ayar ve klan inceleme açık; takım gerektiren sayfalar açıklamayla takım oluşturma ekranına yönlendirsin. Menajer seviyesi, unvanı, rozet, kayıt tarihi kalıcı olsun.
+
+4. TAKIM OLUŞTURMA
+Takımım veya ana sayfadan 5 aşamalı akış: erkek/kadın kategorisi ve kulüp adı/kısa adı/ülke; arma; forma tasarımı ve renkler; stadyum adı; özet. İlk takım ücretsiz; ikinci takım daha sonra uygun şartla oluşturulabilsin. Erkek/kadın takımlarının bütçesi, futbolcuları, ligleri, stadyumu, prestiji ve taraftarları ayrı, menajer hesabı ortak. Önerilen başlangıç: 150.000 TL, 50 elmas (hesap başına bir kez), 22 futbolcu, 500 taraftar, prestij 10/100, memnuniyet 70/100, moral 75/100, 1 yıldız/1.000 kapasite stadyum. Mevcut ekonomiyi bozuyorsa testle ayarla; başlangıç hibesi silip kurarak tekrar alınamaz. Takım kurunca sezon başlamasın; önce kadro, taktik, kaptan, transfer, bilet, hazırlık maçı; sonra Sezonu Başlat.
+
+5. GÖRSEL VARLIKLAR
+Takım armaları, klan armaları, menajer profil simgeleri ayrı kataloglar. Verilen yeni PNG armaları şeffaf ve net kullan, kimlikleri kalıcı olsun. Maç/lig/haber/kura/sıralama/profilde doğru arma. Futbolcu portreleri kalıcı ID ile bağlı, erkek/kadın karışmasın; düşük çözünürlükleri kaliteli varlıklarla değiştir, aynı yüzü gereksiz tekrar etme. Lisanssız gerçek kulüp/organizasyon markalarını kullanma. Verilmeyen görselleri tamamlanmış kabul etme.
+
+6. SEZON VE OTOMATİK MAÇ
+Serbest Kariyer mevcut manuel maç düzenini korur, çevrimdışı oynanabilir. Çevrimiçi Menajerlik sunucu otoriter takvimle işler: varsayılan 10:00, 16:00, 22:00 (sunucu takvimi ve yerel saat gösterimi), günde 3 lig maçı, yaklaşık 5 dakikalık canlı karşılaşma. Lig takım sayısını koru, çift devre maç sayısı 2*(N-1); 20 takım için 38 maç/13 gün, 1 günlük sezon arası örnek. Kullanıcı oyunda değilken maç devam eder, tekrar bağlanınca canlı durumu alır; yeniden başlatıp sonuç değiştirilemez. Kupa maçları ve dinlenme çakışmasın. Serbest kariyer para/XP/futbolcusu online rekabete taşınmaz. Online sezona ilk kez katılma ve kayıt kesim zamanları açıkça gösterilsin.
+
+7. OTOMATİK TEKNİK DİREKTÖR
+Çevrimdışında son geçerli kadro ve kullanıcı kuralları: kondisyon, sakatlık, kırmızı kart, öndeyken savunma, gerideyken hücum, penaltıcı, cezalı, rotasyon, yedekler, moral. Hücum/dengeli/savunma/kontra/topa sahip olma taktikleri. Çevrimdışı diye hükmen yenilgi verme. Bağlantı kopunca otomatik yönetim, geri gelince güvenli kontrol devri.
+
+8. BİLDİRİMLER
+FCM ile maçtan 30/5 dk önce, başlangıç/sonuç, önemli sakatlık/transfer, klan eşleşme, kayıt/kura, ödül ve önemli haber. İlk yarı bildirimi isteğe bağlı. Kategori bazlı ayarlar, izin ve sessiz saatler; aynı olay için bir bildirim. Uygulama kapalıyken de desteklenen Android koşullarında çalışsın; force-stop gibi işletim sistemi sınırlamalarını gizleme.
+
+9. SEN YOKKEN NELER OLDU
+Son okuma zamanından sonraki gerçek maç, taraftar, bilet, sponsor, sakatlık, transfer, klan, kupa ve haber değişimlerini özetle; okunmuş olayları tekrar gösterme. Çevrimdışı mod ile sunucu kayıtları ayrı.
+
+10. DİNAMİK SPOR BASINI
+Mevcut haber sistemini genişlet: Kulübüm, Ligler, Transfer, Taraftar, Kupalar, Klan, Dünya Futbolu. Olay türüne 10–20 farklı şablon, gerçek istatistik ve doğru zaman; aynı olay bir kez. Görsel, başlık, açıklama, kategori, arma, etki, detay ve ilgili aksiyon bağlantısı. Arşiv, filtre ve okunma durumu. Söylenti kesinleşmiş haber gibi görünmesin. Kurgusal yayın isimleri ve özgün logolar.
+
+11. TAKIM HABERLERİ
+Yeni/rekor transfer, satış, kiralama, sözleşme, ayrılma isteği, sakatlık/dönüş, gelişim, kaptan, teknik ekip, G/B/M, galibiyet/mağlubiyet/yenilmezlik serileri, hat-trick, son dakika, derbi, lig yükselme/düşme, kupa katılımı/kura/grup/eleme/final/şampiyonluk, sponsor, bilet tükenmesi/düşüşü/boykot, stadyum/tesis, maaş ve kriz haberleri. Rakiplerin de gerçek transfer ve lig gelişmeleri. Örnek: “Taraftar golcü bekliyor!”, “Yönetim istifaya davet edildi!”, “Yeni transfer resmen imza attı!”. Olayın önemine göre sıklık sınırı.
+
+12. HABER AKSİYONLARI
+Transfer çalışması, teknik ekip arama, motivasyon toplantısı, basın açıklaması, bilet indirimi, prim, mevcut kadroya güvenme. Bütçe, moral, memnuniyet, prestij ve güvene gerçek etkiler. Transfer sözü süreli; tamamlanmazsa güven kaybı. Tekrarlanan açıklama ve işlemle sınırsız artış yok. Haber, olay etkisini ikinci kez uygulamaz.
+
+13. BASIN VE KRİZ
+Önemli maç/transfer/turnuva/kriz sonrası olay temelli soru ve farklı cevaplar. Taraftar güveni, futbolcu morali, yönetim güveni, basın ilişkileri, transfer beklentisi ve prestij etkileri. Yönetim/teknik direktör istifa çağrısı haber olabilir; kullanıcı hesabı veya kulübü zorla silinmez. Teknik ekip değişimi, tazminat, uyum süresi ve toparlanma planı.
+
+14. TARAFTAR MERKEZİ
+Takım ve klan için Taraftar Gücü (sayı), Tribün Nabzı (memnuniyet), Taraftar Sadakati, Tribün Doluluğu, Prestij ve günlük/haftalık/aylık grafik. Sadık, normal, başarı odaklı, ultras gibi davranış grupları; kombine ve uluslararası taraftarlar ayrı etiket/alt küme. Grupları iki kez toplama. Sadık taraftar kötü sonuçlarda daha az ayrılır.
+
+15. TARAFTAR BÜYÜMESİ
+Örnek ağırlık: sportif başarı %40, prestij %25, memnuniyet %15, transfer/klan üyelerinin ilgili başarıları %10, stadyum %5, tanıtım %5. Temel olay oranları: G +%0,5, B nötr, M -%0,2, güçlü rakibi yenme +%1,5, zayıfa yenilme -%0,7, 5 G +%3, 5 M -%2, lig kupası +%8, Avrupa +%12, Şampiyonlar +%20, dünya +%30. Rakip gücü, beklenti, sadakat ve azalan getiri ile ayarla. Prestij çarpanı 1–2,25 aralığında kalibre edilsin; ağırlık ve çarpanların aynı etkiyi iki kez şişirmemesini sağla. Küçük kulübe minimum gelişim, büyükte azalan getiri; negatif sayı ve kontrolsüz büyüme yok. Taraftar sayısına tasarımsal sabit üst sınır koyma; güvenli sayısal depolama kullan.
+
+16. PRESTİJ
+Mevcut itibar varsa onu Prestij adıyla kullan; yeni çakışan alan açma. 0–100. 0–19 Yerel, 20–39 Yükselen, 40–59 Tanınmış, 60–74 Saygın, 75–89 Elit, 90–99 Efsanevi, 100 Dünya Markası. Sponsor, bilinirlik, bilet, taraftar ve organizasyon potansiyeli; doğrudan maç kazanma gücü değil. Beklenti arttıkça başarısızlık tepkisi artabilir.
+
+17. CAMİA UNVANLARI
+0–999 Yerel Topluluk; 1.000–4.999 Yükselen Tribün; 5.000–24.999 Şehrin Takımı; 25.000–99.999 Bölgesel Güç; 100.000–249.999 Ulusal Güç; 250.000–499.999 Büyük Camia; 500.000–999.999 Dev Camia; 1.000.000–4.999.999 Dünya Devi; 5.000.000–9.999.999 Küresel İmparatorluk; 10 milyon+ Efsanevi Camia. Takım ve klan taraftarları birbirinden bağımsız; üye giriş/çıkışı taraftar toplamını doğrudan değiştirmez.
+
+18. TAKIM KUPALARI
+Ulusal Kupa, Süper Kupa (lig ve ulusal kupa şampiyonu), Şampiyonlar Arenası, Avrupa Elit Kupası, Kıtalar Kupası, Dünya Kulüpler Şampiyonası. Özgün isim/marka/logo. Varsayılan üst lig ilk 3 Şampiyonlar, 4–5 Avrupa, 6–7 Kıtalar; ülke katsayısı ve lig kademesine göre kontenjan/ön eleme. Küçük ligde uygun kontenjan. Önceki sezon sonucu hak kazandırır, sonraki sezon fikstüründe lig ile birlikte oynanır. Dünya kupası üst kupa şampiyonları. Rotasyon ve kondisyon önemli. Hak kazanma haberi ve bildirim.
+
+19. KURA VE GRUPLAR
+32 takım, 8 grup, 4 takım; çift devre 6 maç, ilk 2 üst tur; son 16, çeyrek, yarı, final. Katılımcı sayısına uygun format. Sportif kriterli kura torbaları, animasyonlu ve sunucuda kesinleşmiş kura. Grup tablosu, fikstür, rakip arma ve formu; lig tablosunda kupa bölgeleri renkli. “Gruplar belli oldu, 5 maçtır yenilmeyen rakiple karşılaşacak” gibi gerçek veri haberleri. Eleme eşitlik kuralları önceden yayınlansın.
+
+20. KUPA MÜZESİ
+Takım ve klan için lig/ulusal/uluslararası/dünya kupaları, geçmiş sezonlar, final sonuçları, şampiyon kadrolar, gol/asist kralları, en iyi 11, tarih, yıldızlar ve benzersiz kupa varlıkları. Arşiv silinmez; geçmiş başarılar yeni sezon puanından ayrı.
+
+21. GERÇEK ONLINE KLAN
+Sunucu ve DB üzerinden oluşturma, isim, arma, açıklama, seviye/XP, prestij, motivasyon, taraftar, stadyum, kasa, tesis, sponsor, haber, başarı, sohbet, turnuva, üye listesi, son aktif, çevrimiçi durum, başvuru/davet, otomatik/onaylı giriş ve minimum güç/seviye. Başkan, yardımcı, yetkili, üye rolleri; ayrı izinler. Başlangıç 20 üye; merkez seviyeleri 5/10/15/20 ile 25/30/40/50. Tek aktif üyelik politikası, geçiş suistimali önlemleri, finans/yönetim logları.
+
+22. KLAN KLASMANI VE SAVAŞLAR
+Bronz, Gümüş, Altın, Platin, Elmas, Şampiyon, Efsane ve alt kademeler. Haftalık yükselme/düşme, sportif sıralama. 5v5, 10v10, 20v20; aynı katılımcı sayısı, yakın güç/lig/performans, sunucu eşleştirmesi. Kadro kilidi, 24–48 saatlik normal karşılaşma penceresi örneği. Normal maç ve haftalık klasman ücretsiz. Ekonomi sportif sıralamaya doğrudan puan yazmaz.
+
+23. KLAN KUPALARI
+Amatör Klan Kupası, Yükselen Klanlar Kupası, Klanlar Kıtalar Kupası, Klanlar Avrupa Ligi, Klanlar Şampiyonlar Ligi, Klanlar Dünya Şampiyonası (oyun içi özgün isim ve logolar). 30 günlük sezon, büyük turnuva 7–10 gün örneği. Sportif uygunluk, Dünya için 32 gerçek klan, yeterli klan yoksa küçült/ertele. Botlar yalnız açıkça işaretlenmiş hazırlık kupalarında. Gruplar ve eleme aşamaları, eşit 10v10 veya 20v20 format; oyuncu başına bir temsilci takım. Katılımcı/kadro kilidi, yeterli kadro ve yedek kuralları. Sezonlar arasında adil kayıt takvimi.
+
+24. KLAN PUANLAMA
+Bireysel maç G=3, B=1, M=0. Klan toplamı üstün olan kazanır; klan grup tablosuna G=3/B=1/M=0. Eleme eşitliğinde önceden tanımlı gol averajı ve ek eşleşme kuralı. Çevrimdışı kullanıcıların maçları da geçerli. Maç/ödül işlemleri sunucuda bir defa. Klan sonuçları bireysel normal lig puanını değiştirmez.
+
+25. RAKİP ANALİZİ
+Arma, lig, seviye, prestij, güç, form, G/B/M, son 5–10, yenilmezlik, hücum/savunma, kamuya açık kadrolar, kupalar, taraftar, karşılaşma geçmişi. “Son 5 karşılaşmadır yenilmeyen Kara Kurtlar rakibimiz oldu” gibi haber ve sohbet sistem mesajı. Gizli taktik/özel veriyi sızdırma.
+
+26. KLAN TURNUVA ÜCRETLERİ
+Normal/dostluk/haftalık klasman ücretsiz. Amatör 5.000; Yükselen 10.000; Kıtalar 15.000; Avrupa 30.000; Şampiyonlar 50.000; Dünya 75.000 TL. Ortak kasadan, yetkili onayı ve sportif hak ile. İptalde tam iade, çift kesinti yok. Eksik para için bağış ve reklama bağlı olmayan görev kampanyası. Sportif hak satın alınamaz; katılım kaynağı satın alınabilir elmas/gerçek paradan bağımsız, gerçek paraya çevrilemez. Ücretler sistem gideridir, ödül havuzuna aktarılmaz.
+
+27. İLK 10 TURNUVA ÖDÜLLERİ
+Şampiyonlar Ligi toplam para (sırasıyla 1–10): 500.000, 400.000, 300.000, 250.000, 200.000, 175.000, 150.000, 125.000, 100.000, 75.000 TL. Avrupa başlangıçta %60, Kıtalar %35, Dünya %150 ölçeği. %90 hak kazanan katılımcıların kişisel ONLINE takım hesaplarına eşit, %10 klan kasasına. 20 kişilik şampiyon: 450.000/20=22.500 kişi başı, kasaya 50.000. 10 kişilik turnuvada toplam ödülü katılımcı sayısına göre önceden dengele (ör. aynı kişi başı ödül, 250.000 toplam), eksik kadroyla daha çok kazanma olmasın. Katılım listesi kilitli; maçların en az %80'i tamamlanmış olmalı, otomatik geçerli maçlar sayılır. Sonradan giren hak alamaz. Ödüle hak kazanamayanların payını diğerlerine artırarak dağıtma; kuralları kayıt öncesi duyur. İlk 10'u belirlemek için klasman maçları. Sunucu bir kez dağıtır; başkan kişisel ödülü alamaz. Ödüller oyun sisteminden, gerçek para/çekilebilir değer yok.
+
+28. ÖZEL ÖDÜLLER
+Şampiyonlar elmasları üye başına 1. 100, 2. 75, 3. 50, 4–5. 30, 6–10. 15 (diğer kupalar dengeli). Rozet, çerçeve, arma, forma, stadyum teması, kupa, yıldız, unvan ve önceden içeriği belli başarı paketi. Özel futbolcu kartı varsa dereceli online güç avantajı yaratmasın. Kişisel turnuva ödülleri: en iyi menajer, galibiyet, gol, savunma, yenilgisiz, geri dönüş, katılım; önceki yüksek elmas önerilerini düşük ve test edilmiş tutarlarla değiştir. Sezonluk koleksiyonlar.
+
+29. ŞAMPİYONLUK EFEKTLERİ
+1. metalik altın hareketli klan arma çerçevesi ve üye isim KUTUSUNDA hafif light sweep/soft glow; 2. gümüş sade akış; 3. bronz hafif parlama; 4–5 sabit mor; 6–10 sabit mavi. Harfler yanıp sönmez. Klan sıralaması, profil, üye listesi, sohbet, VS, sonuç, menajer profili. Önceki örnek görseli referans al. Efekt sonraki ilgili turnuva sonucu gelene kadar; kalıcı kupa/yıldız/kişisel başarı rozeti saklanır. Üye ayrılırsa klan görünümü gider, kişisel kazanılmış rozet kalır. Birden fazla aktif ödülde en prestijli, düşük donanımda animasyonsuz alternatif. Satın alınamaz.
+
+30. KLAN PRESTİJİ VE MOTİVASYON
+İki ayrı 0–100 değer. G +1 prestij/+3 motivasyon; B 0/+1; M -1/-3; güçlü rakip G ek +3; 5G ek +4; 5M ek -4; yükselme +8, düşme -5; Şampiyonlar +15, Avrupa +10, Kıtalar +7, Dünya +20. Bunlar dengeleme başlangıcı; aynı olay/seri/turnuva bir kere, aşırı toplam etkiyi sınırla. Motivasyon normal seviyeye yaklaşır, toparlanma etkinliği. Reklam izlemeyen üyeye ceza yok. Para/reklamla sınırsız prestij ve sportif sıralama yok.
+
+31. KLAN KASASI
+Bağımsız ortak cüzdan. Gelir: uygun bağış, izinli reklam desteği (varsayılan kapalı, bkz. 32), maç, bilet/kombine, sponsor, işletme, yayın, görev, ödül payı, organizasyon ve ürün. Gider: turnuva, stadyum, tesis, maaş, bakım, taraftar, motivasyon, tanıtım, analiz, kozmetik. Kişisel hesaba çekilemez. Üyeler finans özetini görür; yetkililer işlem detaylarını rol/mahremiyet kurallarına göre görür. Harcama limitleri, büyük yatırım oylaması ve bütçe rezervi. Kasa defteri değiştirilemez, düzeltme ters kayıtla yapılır. Gelir/gider/tarih/işlem ID/aktör/kaynak/önceki-sonraki bakiye sakla.
+
+32. GÜNLÜK KLAN DESTEĞİ VE REKLAM – REVİZE
+Klan > Görevler > Günlük Klan Desteği için ayrı ekran ve ayrı reklam birimi. Kişisel transfer/antrenman/mağaza reklamı klan katkısı sayılmaz. Hesap başına sunucu günü içinde yalnız 1 isteğe bağlı klan reklam hakkı; klan/cihaz değiştirme hakkı yenilemez. Örnek bir izlenme 150 TL, 20 kişide 3.000 günlük, 30 günde 90.000, 31 günde 93.000. Klan başına takvim ayı reklam katkısı en fazla 100.000 TL; üye sayısı 50 olsa bile sınır geçilemez. Kalan limitten fazla ödeme yapma; limit dolunca klan reklam teklifini kapat, kullanıcıya önceden göster. Kalan bütçe rezervasyonu ile eşzamanlı son işlemler çakışmasın. Bu yalnız reklam katkı sınırıdır, sponsor/bilet/bağış ve görev gelirleri dahil değildir. Yönetim panelinden gelecek dönem değerleri azaltılabilir, varsayılanlar 1/150/100.000.
+ÖNEMLİ YAYIN KOŞULU: Google AdMob ödülleri devredilemez olmalıdır (https://support.google.com/admob/answer/7313578). Ortak kasaya reklam karşılığı katkı açıkça uygunluğu doğrulanana kadar feature flag OFF; test reklamı ile yalnız geliştirme ortamında simüle et. Üretimde güvenli alternatif: reklam izleyene yalnız kendi hesabında kullanılabilen, devredilemeyen kozmetik/ödül ver; klan kasasına reklam izlemeye bağlı ödeme veya dolaylı aktarım yapma. Klanın ortak gelirini ayrı, reklamsız sportif görevlerden sağla. İzinli sağlayıcı/uyumluluk teyidi varsa ortak kasa modunu aç; bu iki mod birbirini taklit etmesin. Reklam birimi, onaylı SSV imzası, nonce, işlem kimliği, kullanıcı, klan, üyelik ve yerleşim doğrulaması; istemci ödül callback'i tek başına para yatırmaz. Reklam tamamlanmadıysa/gelmediyse hak tüketilmez. Kullanıcıya ödül ve kalan kota önceden göster. İzlememe cezası, baskı, zorunlu reklam yok. Oyuncu başına izleme detaylarını varsayılan olarak özel tut; isteğe bağlı paylaşımda yalnız tamamlayan gönüllü üyeler gösterilsin. Klan toplam 15/20 gibi katılım, günlük/haftalık/aylık/ömür boyu doğrulanmış izlenme ve kurgusal katkı ayrı gösterilsin. Gerçek reklam geliri sadece operatör analitiği; oyun TL'siyle karıştırılmasın. Sıfırlama 00:00 Europe/Istanbul (veya tek belgelenmiş sunucu saat dilimi), veritabanı UTC; geriye dönük işlem yok. Ay sonu işlem rezervasyonları sunucu gününe göre tutarlı kapanır.
+
+33. KLAN TARAFTARI
+Başlangıç 1.000; bağımsız taraftar kitlesi. Klan maç/turnuva sonucu, prestij, motivasyon, stadyum, bilet, sponsor ve taraftar etkinliği etkiler. Taraftar Gücü/Tribün Nabzı/Prestij ana kartlar. Boykot, bilet talebi, sponsor ilgisi, haber ve toparlanma kararları. Kişisel taraftarların toplamı değil. Yüksek kapasite gerçek talep yoksa gelir garantisi vermez.
+
+34. TAKIM VE KLAN STADYUM MODELLERİ
+Aynı altyapı, bağımsız mülkiyet/kasa. En az 10 farklı özgün görsel ve model: Mahalle 1.000/1★/ücretsiz; İlçe 5.000/1★/100.000; Şehir 10.000/2★/250.000; Bölgesel 18.000/2★/500.000; Profesyonel 28.000/3★/1.000.000; Ulusal 40.000/3★/2.000.000; Avrupa 55.000/4★/4.000.000; Elit 70.000/4★/7.500.000; Şampiyonlar 95.000/5★/15.000.000; İmparatorluk 120.000/5★/30.000.000. Fiyatlar takım/klan ekonomisine göre ayrı test edilir. Alt modelle başla, mevcut modeli geliştir veya üst modele geç. Üst modelin taban teknolojisi, kapasitesi, konforu ve aynı yatırımda verimliliği daha iyi. Model, kalite yıldızı ve geliştirme seviyesi farklı kavramlar.
+
+35. SINIRSIZ STADYUM GELİŞTİRME
+Genel seviye için 100/500/1.000 gibi tasarımsal üst sınır yok. Modellerin temel kapasite artışı sırayla 100/200/350/500/750/1000/1250/1500/2000/2500. Fiziksel kapasiteye yaklaşınca azalan getiri, sonraki gelişim verimlilik/konfor/hizmete yönelir. Maliyet artışı kontrollü (ilk seviyelerde örnek %6; ileri seviyede sürdürülebilir eğri). Sayısal taşma ve erişilemez maliyet yok. Geliştirme zamanlayıcısı kalıcı; gerçek gün/oyun günü açıklaması.
+
+36. TEKNİK GELİŞTİRME
+Kapasite, koltuk, kamera, yayın, VAR, çim, ışık, güvenlik, VIP, skor ekranı, çatı, ses, ısıtma, drenaj, turnike, internet, basın, soyunma, erişilebilir tribün, sağlık, otopark, acil durum. Her kartta ikon/görsel, seviye, mevcut/sonraki fayda, maliyet/süre, geliştir. Kamera 2/8/16/32 ve 720p/1080p/4K/ileri altyapı kurgusal ekonomik özellik, gerçek video kodlama şart değil. Yayın geliri ve organizasyon kalitesi. VAR/hakem kuralları online resmi maçlarda eşit; pahalı stadyum galibiyet satın almaz.
+
+37. STADYUM YILDIZI
+Kalite 0–100: kapasite, teknoloji, konfor, güvenlik, zemin, yayın, tesis, bakım. 0–29 1★, 30–49 2★, 50–69 3★, 70–89 4★, 90–100 5★. Modelin taban sınıfı ayrı, dinamik yıldız ayrı. Bakımsızlık kaliteyi düşürür, onarım geri kazandırır.
+
+38. STADYUM TAKASI
+Eski yatırımın uygun değerinin yaklaşık %70'i yeni model bedelinden düşülebilir; taşınabilir kamera/teknik ekipman aktarımı. Aynı varlığı hem takas hem transfer olarak iki kez sayma. Satın alma ve geçiş kasa kaydı, fiyat önizleme ve onay. Aktif maç organizasyonu sırasında kapasiteyi geriye dönük değiştirme.
+
+39. STADYUM İŞLETMELERİ
+Forma/atkı/bayrak mağazası, büfe, restoran, kafe, otopark, VIP, müze, reklam panosu, otel, eğlence merkezi, sponsorluk alanı. Ayrı seviye, maliyet, bakım/personel, gelir, geliştirme. Talep gerçek doluluk ve taraftar sayısıyla sınırlı; azalan getiri, günlük/maç bazlı gelir, aynı olay çift yazılmaz. Tesis yatırımı sonsuz ancak gelir kontrolsüz değil.
+
+40. BİLET VE KOMBİNE
+Standart/kale arkası/maraton/VIP/premium/kombine, kategori kapasitesi ve fiyat. Taraftar sayısı, sadakat, memnuniyet, fiyat, rakip, derbi, kupa, prestij ve kaliteyle talep. Pahalı bilet boykot, indirim talep artışı ama kâr garantisi yok. Maç başlayınca satış kapanır; kombine koltukları tekrar satılmaz. Klanın 10/20 bireysel maçından oluşan ev sahibi karşılaşması tek organizasyon olarak bilet geliri üretir. Bütün gelirler kasa defterine bir kere.
+
+41. STADYUM KİŞİSELLEŞTİRME
+İsim, koltuk/tribün, LED/dış cephe, arma, bayrak ve koreografi; özel şampiyonluk teması. Sponsor isim hakkı süresince doğru isim göster. Kozmetik sportif üstünlük sağlamaz.
+
+42. KLAN TESİSLERİ
+Klan Merkezi, Antrenman, Sağlık, Analiz, Medya, Şeref Salonu, Taraftar, Sponsorluk. Merkez kapasite/yetki/görev açar; antrenman/sağlık sınırlı fayda, dereceli rekabette satın alınmış güç yok; analiz kamuya açık veri; medya tanıtım; şeref salonu kupa arşivi. Maliyet, süre ve bakım; görevler/ekonomiye bağla.
+
+43. PERSONEL
+Takım: yardımcı TD, hücum/savunma/kaleci/kondisyon/altyapı antrenörü, doktor, fizyoterapist, gözlemci. Klan: stadyum, pazarlama, taraftar, mali işler, sponsor, basın, analiz, sağlık. 1–5 yıldız, yaş, uzmanlık, yetenek, maaş, sözleşme, işe alma/ayrılma bedeli ve etkisi. Personel değişimi haber olur. Ücretler döneminde kesilir.
+
+44. SPONSOR VE YAYIN
+Özgün kurgusal ana, forma, stadyum isim, tribün, dijital, turnuva, yayın, şampiyonluk sponsorları. Prestij, taraftar, stadyum ve sonuçlar teklifleri etkiler. Sabit, prim, süre ve şart, ör. katılım bedelinin %50'si. Sponsor ödeme günleri sunucuda; yenileme reddi olabilir. Gelir ve görevleri çift sayma.
+
+45. FİNAL EV SAHİPLİĞİ
+Örnek şart: 45.000 kapasite, uygun sınıf, prestij ≥75, memnuniyet ≥70, bakım ≥90, yayın/güvenlik. Tarafsız seçim; organizasyon geliri ve prestij bir kez, finalist ev avantajı yok. Haber, takvim ve giderler.
+
+46. KLAN HABERLERİ
+Üye katılım/ayrılık, başkan, seviye, G/B/M ve seriler, eşleşme/rakip formu, kupa hakkı, kayıt ve bütçe, kura/grup/eleme/final, ilk 10, ödül, sponsor, stadyum/tesis, taraftar rekoru/boykot, motivasyon, büyük bağış ve ortak görev. Önemli olaylar sohbet sistem mesajı ve isteğe bağlı bildirim; başkan duyurusu ayrılır. Reklam izlememe üzerinden kişi hedef gösterilmez.
+
+47. KLAN SOSYAL
+Üye sohbeti, duyuru, oylama, davet, arkadaş, özel mesaj, şikayet, engelleme, moderasyon, ezeli rakip, rövanş/dostluk, haftalık rapor. Klan sohbeti yetkili oda üyelerine, DM yalnız taraflara. Büyük harcama oylaması süreli, tek oy, uygun üyelik ve yetki. Özel veri güvenliği.
+
+48. KATKI SIRALAMALARI
+Sportif katkı, turnuva, ortak görev, faaliyet; bağış ayrı destekçi sıralaması. Reklam izleme sportif sıralama ölçütü veya zorunlu görev değil. Klan Kahramanı, Gol Makinesi, Savunma Duvarı, Sadık Üye, Yardımsever, Turnuva Uzmanı, Klan Efsanesi, Geri Dönüş Ustası, Takım Ruhu; haftalık gerçek başarı haberi.
+
+49. GLOBAL SIRALAMA
+Takım/klan ayrı: menajer, takım gücü, sportif klan, prestij, taraftar/camia, kapasite/seviye/değer, finans, kupa, galibiyet, yenilmezlik. Ekonomik ve sportif liste ayrı, online doğrulanmış veriler; sayfalama, eşitlik kuralları, tarih/sezon filtreleri, kendi sıranı gör.
+
+50. SKORX ANA EKRANI VE KUPON OLUŞTURMA
+Üç bölüm: Kupon Oluştur, Kuponlarım, İstatistiklerim. Ana sayfa tahmin puanı ve başarı özeti. Maç listesi gün/saat, ülke/lig, erkek/kadın, kupa/klan, arama. Kartta takım armaları/isim, başlama zamanı, 1-X-2, detay; seçili yeşil, altta tahmin özeti. İstatistikte kadro, güç, form, geçmiş, kondisyon, sakat/cezalı, haber. Diğer tahmin türleri (ilk yarı, KG, 2,5 alt/üst, skor, ilk gol) ayrıntıda. Katsayı varsa sadece simülasyon olasılığı ve zorluk bilgisi; çarpanlı para kazanma sistemi yok.
+
+51. SKORX KUPONLARIM
+Özet kart: numara, tarih, maç sayısı, doğru sayısı, bekleyen/başarılı/başarısız, detay. Tümü/durum filtreleri, detayda maç, tahmin, skor ve doğruluk. Başlama anında kilit, sonuç sunucudan, bildirim. Ücretsiz tahmin; TL/elmas/klan parası yatırma veya miktara bağlı kazanç yok. Sabit başarı puanı, devredilemeyen kozmetik/rozet, gerçek paraya veya futbolcu gücüne dönüşmez. Kontrol edilen takım/klan maçlarına tahmin yok. Eski bahis benzeri jetonla ücretsiz TP çakışmasını kaldır; mevcut kullanıcı kayıtlarını şeffaf taşı. Haftalık istatistik, favori ligler ve başarı serisi.
+
+52. KALICI TRANSFER
+Mevcut üretim altyapısını doğrula, ör. 5.000 erkek + 5.000 kadın kalıcı futbolcu. Benzersiz ID/portre, kulüp ve geçmiş, maaş, yaş, potansiyel, mevki, güç, sakatlık, sözleşme ve transfer kayıtları. Yenilemede oyuncu yeniden doğmaz. Rakip kadrodan teklif, pazarlık, kiralama, takas, serbest oyuncu. Sözleşme sıfıra inebilsin, yenileme ve maaş istekleri. Atomik transfer/bakiye/sahiplik. Transfer haberleri.
+
+53. AKADEMİ VE GÖZLEMCİ
+Yaş, mevki, potansiyel, yıldız, yetenek, süre, sözleşme; yetiştir/profesyonele al/sat. Ülkeye gözlemci, rapor doğruluğu ve keşif kalitesi. Kural tabanlı asistan gerçek oyun durumundan öneri verir; ücretli harici AI zorunlu değil.
+
+54. SOYUNMA ODASI
+Moral, takım kimyası, ilişkiler, yedek kalma, maaş sorunları, kaptan, prim, yönetim konuşması ve ekip. Toparlanma yolları; sonsuz başarısızlık döngüsü yok. Moral etkisi maç motorunda dengeli, aynı olay tek kez.
+
+55. MENAJER GELİŞİMİ
+Mevcut XP koru ve hızlı maçla çift kazancı engelle. Örnek açılışlar 1 kadro/taktik/transfer, 2 antrenman, 3 taraftar/bilet, 4 stadyum, 5 klana katıl, 7 sponsor, 8 gözlemci, 10 klan kur, 12 akademi, 15 yetenek, 20 uluslararası yönetim, 25 sponsor, 30 tesis, 40 dünya organizasyonu, 50 efsane unvanı. Kazanılmış hak ve sportif kupa hakkı keyfi kilitlenmesin. Çevrimiçi XP sunucudan.
+
+56. GÜNLÜK VE HAFTALIK GÖREVLER – REVİZE
+Kişisel ve klan görevleri ayrı. Klan görevleri gerçek online aktiviteyi doğrulasın, reklam görevi dışında reklam izleme koşulu olmasın. Günlük ortak giriş: 20 üyede 15 farklı üye giriş yaparsa klan kasasına toplam 200 TL (kişi başına değil, bir kez). Diğer kapasitelerde gün başlangıcında dondurulan uygun üye sayısının %75'i yukarı yuvarla; payda gerçek uygun üyeler, boş koltuk değil. Günlük 10 geçerli sportif galibiyet 500 TL; ortak antrenman 15/20 uygun üye 300 TL; 20.000 gerçek kazanılmış oyun TL bağış hedefi 500 TL (bağışın kendisi zaten kasaya gelir; döngüsel transfer yok); 10 üyeli resmi turnuva katılımı 750 TL (ilgili kayıt/organizasyon başına); haftalık 50 galibiyet 2.500 TL. Bunlar önceki yüksek tutarların yerine geçer. Normal klan galibiyeti sabit ek ödülü gerekiyorsa başlangıçta 250 TL, dostluk maçında ekonomik ödül yok; diğer gelirlerle dengele. Klan ortak görevleri için günlük 1.500, haftalık 8.000 TL ek görev ödülü sınırı önerisi; turnuva ödülleri/reklam/sponsor/bilet bu sınırdan ayrı. Günlük giriş, reklam, galibiyet, antrenman ve bağış ayrı sayılır. Tek kullanıcı/olay bir kez, görev ödülü bir kez, sunucuda gün/hafta anahtarı. Klan değişiminde görev tekrar kasılamaz; üyelik snapshot ve uygunluk. Haftalık/aylık görev geçmişi, son yenilenme sayacı, ilerleme 15/20, toplam kazanım ve log bağlantısı. Günlük ödüller küçük; yüksek ödüller sportif büyük başarılara ayrılır. Bireysel giriş ödülü varsa ayrı ve düşük, ortak 200 TL'yi çarpma.
+
+57. REKLAM VE SATIN ALIM
+AdMob gerçek ödüllü reklam, opt-in, doğrulanmış tamamlama, gün sınırı, güvenli SSV, idempotency. 32. maddedeki ortak klan kasası uyumluluk koşulu zorunlu. Google Play Billing makbuz doğrulaması, elmas, kozmetik arma/forma/çerçeve/tema/animasyon, sezon bileti, reklam kaldırma. Şampiyonluk efektleri satılmaz. Satın alınabilir veya reklamdan gelen kaynaklar ücretli ödüllü turnuva katılım parasına dönüştürülmez; sportif/bağış kaynaklarının kökenini ayrı cüzdan/ledger ile izle. Gerçek para ve çekilebilir değer yok. Test/üretim anahtarları ayrılır, demo reklam butonu ödül vermez.
+
+58. SUNUCU VE VERİTABANI
+Mevcut mimariyi doğrula. Kalıcı kullanıcı/menajer/takım/futbolcu/sözleşme/transfer/lig/sezon/fikstür/maç/olay/kupa/grup/klan/üyelik/rol/turnuva/kasa/bağış/finans/stadyum/model/geliştirme/tesis/personel/taraftar/prestij/motivasyon/sponsor/haber/karar/oylama/ödül/başarı/kozmetik/efekt/arkadaş/sohbet/bildirim/SkorX/reklam/satın alma/görev/katılım kayıtları. Migration ve yedek; yerel kayıt ile online ayrımı. Benzersiz anahtarlar, FK, indeks, işlem bütünlüğü, para için güvenli tamsayı/decimal. Eski kayıtları silme.
+
+59. OTOMATİK İŞLER
+VPS'te kalıcı job scheduler: maç, puan, kura, eşleşme, sezon kapanış, ödül, maaş, sponsor, bilet, işletme, bakım, futbolcu gelişimi, taraftar, prestij, haber, bildirim, tahmin, görev yenileme, reklam ay kotası. Restart sonrası devam, job lease/lock, benzersiz olay ID, yeniden deneme ve hata kuyruğu. Uygulamanın Android arka planda açık kalması gerekmez. UTC saklama, yerel saat gösterme. Atomik bakiye + ledger + idempotency.
+
+60. GÜVENLİK
+Gerçek auth, güvenli parola hash, JWT/refresh ve iptal, TLS, rate limit, girdi doğrulama, kullanıcı/klan rolü, sunucu otoriter maç ve finans. İstemci para/XP/sonuç göndererek değiştiremez. Kadro DB'den, canlı sonuç kariyere işlenir. Sohbet oda/DM yetkileri, şikayet/engelleme. Reklam SSV, makbuz, replay/duplicate önleme, günlük ve aylık atomik limit. Cihaz saati/klan geçişi/çoklu oturum açığı yok. Gizli anahtar APK'ya konmaz. Kayıt ve hesap silme/mahremiyet gereksinimlerini destekle.
+
+61. YÖNETİM PANELİ
+Kullanıcı, takım, klan, lig/sezon/turnuva, ücret/ödül, stadyum/model/fiyat, transfer, taraftar/prestij/XP, görev, günlük giriş 200, reklam 1/150/100.000, reklam feature flag, reklam sağlayıcı doğrulama, mağaza, haber şablonu, sponsor, bildirim, sohbet şikayet, şüpheli finans, yasak, bakım, sunucu/aktif maç ve istatistik. Ayarlar gelecek dönem için sunucudan güncellenir; ilan edilmiş turnuva kuralları geriye dönük değişmez. Rol bazlı yönetici ve değiştirilemez denetim kaydı. Bakiye düzeltmeleri ters/ek kayıtla; doğrudan log silme yok.
+
+62. DİL, PERFORMANS VE DERLEME
+Mevcut 16 dil desteğini kaynakta doğrula ve koru; yeni çeviri anahtarları, Arapça RTL, sportif gömülü lisanslı font. WebP/PNG, önbellek, lazy loading, erişilebilir ve düşük cihaz modu. GitHub Actions güncel kaynaktan web ve Capacitor sync, APK/AAB, web önizleme, VPS/Docker/PostgreSQL. Eski derlenmiş Android varlığı kalmasın. İmzalama anahtarı güvenli GitHub secrets; gerçek cihaz ve üretim kurulum dokümanı.
+
+63. TEST VE KABUL
+Mevcut testleri çalıştır; yeni auth/migration, iki takım, sezon, zamanlayıcı restart, canlı yeniden bağlanma, kupa/eleme/ilk10, katılım/iade, ödül dağıtım, rol, kasa, bağış, reklam SSV/yarıda kapanma/no-fill/çift callback/klan değişimi/ay kota yarışı, günlük giriş 15/20 ve yalnız +200, görev tekrar engeli, efekt ve sona erme, taraftar, bilet/kombine, stadyum yüksek seviye/takas, haber tekilliği, sözleşme sıfır, SkorX, sohbet, bildirim, APK. 20 üyede 30 gün tam reklam katkısı 90.000, 31 gün 93.000; 50 üyede 100.000 sınırı, kişisel reklam 0 klan katkısı. OFF modunda reklamla klan bakiyesi hiç artmaz. Test edilmiş ve edilmemiş özellikleri ayır. Mevcut npm test/typecheck/build ve ekonomi/balance komutlarını önce doğrula. 30/90/365 günlük küçük/orta/büyük kulüp ve klan ekonomisi simülasyonu; fiyat, gelir, görev, ödül, maaş, taraftar ve enflasyon. Ekonomi değerleri dengelenirse değişiklik raporu.
+
+64. UYGULAMA SIRASI VE TESLİM
+(1) kaynak denetimi/auth/DB migration, (2) ilk giriş/menü, (3) maç ve sezon sunucusu, (4) kalıcı transfer, (5) haber/taraftar/prestij, (6) takım kupaları, (7) klan/turnuva/ödül/efekt, (8) stadyum/tesis/sponsor, (9) görev/reklam/finans logu, (10) SkorX, (11) billing/FCM/admin, (12) performans/güvenlik/test/build. Her aşamada çalışan kod, migration, test ve rapor; eski özellik bozulmasın. Tamamlanan/eksik/harici anahtar bekleyenleri belirt, sahte başarı raporu yazma. Teslim: güncel kaynak ZIP, APK/AAB oluşturma GitHub talimatı, web önizleme, VPS/Docker/DB migration, test çıktısı ve sürüm notları. Kaynak değişimi olmadan yalnız ekran tasarımını tamamlandı sayma.
+
+65. YENİ KLAN FİNANS MERKEZİ VE KASA HAREKETLERİ
+Klan Yönetim > Görevler ve Finans > Kasa Hareketleri. Klan görev ekranında Günlük Klan Desteği (uygunluk teyitli modda 1 reklam/+150), 15/20 katılım, ilerleme çubuğu, günlük kişisel hak, bugünkü 2.250 TL örneği, haftalık/aylık/ömür boyu reklam katkısı, aylık 100.000 kotası, kalan limit, ayrı Günlük Ortak Giriş 15/20 ve +200 TL tek sefer, sportif görevler ve süre. Reklam kapalı modunda ortak kasa için reklamsız görev göster, reklamı klan parası vaadiyle sunma. Kasa kartı ve finans raporu: gün/hafta/ay gelir/gider/net, filtre Tümü/Reklam/Bağış/Görev/Bilet/Sponsor/Turnuva/Gider; arama, sayfalama, detay ve kaynak olaya bağlantı. İşlem satırı tarih/saat, aktör (gizlilik için gerekiyorsa anonim), işlem türü, tutar, benzersiz ID, önceki/sonraki bakiye, doğrulama durumu. Yeşil giriş kırmızı çıkış. Gelir örnekleri +150 reklam (yalnız izinli mod), +200 ortak giriş, +500 galibiyet görevi, +5.000 bağış, +12.450 bilet; gider -50.000 turnuva, -15.000 kamera. Başkan dahil kimse defteri silemez. Kasa hareketleri gerçek sunucu defterinden; istatistikler aynı kayıtların toplamı, görseldeki değerler örnektir. Aylık 100.000 sadece reklam katkısı üst sınırı. Giriş görevi ödülü 200 TL, tüm üyeler için tek klan ödemesi. Reklam izlemeyen kişi cezalandırılmaz ve klan sıralaması bu katılıma bağlı değildir. Klan Yönetim ekranından Görevler/Kasa Hareketleri kolay erişilebilir, ana menü çoğaltılmaz.
+
+SON HEDEF: Sportif başarı → prestij → taraftar → bilet/sponsor → sürdürülebilir stadyum ve tesis → kupalar; klan başarısı → haber → prestij → ortak kaynaklar → turnuva → kişisel ödüller → prestij efektleri. Kullanıcı oyunda olmasa da online dünya sunucuda işler. Yeni özelliklerin tümünü birbirine bağla, ekonomik dengeyi koru, küçük klan ve ücretsiz oyuncuların ilerlemesini mümkün kıl.

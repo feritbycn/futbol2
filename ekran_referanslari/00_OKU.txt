@@ -1,0 +1,7 @@
+FUTBOL İMPARATORLUĞU V2 – EKRAN REFERANSLARI
+
+01–36 ve 39–44: 720×1280 piksel statik arayüz taslakları. Gerçek oyun ekran görüntüsü veya çalışan özellik değildir. 37–38: yapay zekâ ile oluşturulmuş görsel konseptler; metinler, üye sayıları, ödül değerleri ve animasyonlar örnektir. 38'deki çerçeve görselleri animasyonun stilini gösterir; PNG hareketli değildir. 23'teki stadyum planları sadece yerleşim örnekleridir; gerçek 10 farklı stadyum görseli için yeni özgün varlıklar üretilmelidir.
+
+Geliştirme için asıl kaynak futbol_guncelleme_promptu_v2.txt dosyasıdır. Görseldeki örnek değerler çelişirse prompt geçerlidir. Özellikle reklamla ortak kasaya katkı (15,17,18,37) yalnız sağlayıcı politikası doğrulanmış ve izinli mod için tasarım örneğidir. Varsayılan üretim modu 39: reklamdan ortak kasaya ödeme yok; reklam kişisel devredilemez ödül, ortak kasa reklamsız görev. Aylık 100.000 TL yalnız izinli reklam katkı sınırıdır. Günlük ortak giriş 200 TL toplamdır, kişi başına değil. Bütün TL oyun içi kurgusal paradır.
+
+Görselleri geliştirici yapay zekâya promptla beraber gönder. Tasarım dilini koru, değerleri gerçek sunucu verilerinden getir; görselleri uygulamada arka plan olarak kullanarak sahte çalışan ekran oluşturma.
