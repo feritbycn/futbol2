@@ -78,3 +78,12 @@ export function rewardAd(s: Save, cat: RewardCat, playerId: string | null, now =
   if (cat === 'morale') { before = p.morale; p.morale = Math.min(100, p.morale + cfg.reward.morale); after = p.morale; }
   log(s, { ty: 'ad', pid: p.id, name: p.name, msg: `reward:${cat}`, p: { before, after } }); return { ok: true, info: { done: true, before, after } };
 }
+
+/** Çevrimiçi hesapta hak/ödül SUNUCUDA doğrulanır (gerçek sunucu günü, tek nonce). Çevrimdışı/misafirde yerel test akışı kullanılır. */
+const on = () => import('./online'); // dinamik: state ↔ store döngüsel içe aktarmasını önler
+export async function serverAdStart(o: { cat: string; pid: string; pen?: string; kind?: S.PenaltyKind }): Promise<{ ok: boolean; nonce?: string; err?: string }> {
+  const { api, getSess } = await on(); if (!getSess()) return { ok: true }; const r = await api('POST', '/api/disc/ad/start', o); return r.ok ? { ok: true, nonce: r.data.nonce } : { ok: false, err: r.data?.error || 'offline' };
+}
+export async function serverAdCommit(nonce?: string): Promise<{ ok: boolean; err?: string }> {
+  if (!nonce) return { ok: true }; const { api } = await on(); const r = await api('POST', '/api/disc/ad/commit', { nonce }); return r.ok ? { ok: true } : { ok: false, err: r.data?.error || 'offline' };
+}

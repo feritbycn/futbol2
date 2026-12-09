@@ -3,6 +3,8 @@ import rateLimit from 'express-rate-limit';
 import { WarService } from './war';
 import { TourneyService } from './tourney';
 import { registerWar } from './warRoutes';
+import { DiscService } from './disc';
+import { registerDisc } from './discRoutes';
 import express from 'express';
 import http from 'http';
 import cors from 'cors';
@@ -19,7 +21,7 @@ import { ClanService } from './clan';
 import { registerClan } from './clanRoutes';
 import { GoogleKeys, KeyProvider } from './ssv';
 
-export interface Cfg { jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string }
+export interface Cfg { jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean }
 const NAME_RE = /^[\p{L}\p{N}_.]{3,16}$/u;
 
 /** Sunucu, kulüp kadrosunu KENDİ üretir (istemci kadro gönderemez) → hile engeli. */
@@ -93,6 +95,7 @@ export function createApp(store: Store, cfg: Cfg) {
   registerSkorx(app, store, auth, admin, cfg.now || Date.now);
   const clans = new ClanService(store, cfg.now || Date.now);
   const war = new WarService(clans, store, cfg.now || Date.now); registerWar(app, war, auth); const tourney = new TourneyService(clans, war, cfg.now || Date.now);
+  const disc = new DiscService(store, cfg.now || Date.now); registerDisc(app, disc, auth, admin, { testMode: process.env.DISC_ADS_TEST === '1' || !!cfg.discTest });
   registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '' });
 
   // --- Canlı maç (sunucu otoriter) ---
@@ -138,5 +141,5 @@ export function createApp(store: Store, cfg: Cfg) {
     sock.on('chat', (m: { room?: string; body?: string }) => { const body = String(m?.body || '').slice(0, 200).trim(); if (body) io.emit('chat', { user: u.username, body, at: Date.now() }); });
     sock.on('disconnect', () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) queue.splice(i, 1); /* maç sunucuda devam eder; yeniden bağlanınca match:resume */ });
   });
-  return { app, server, io, lives, clans, war, tourney };
+  return { app, server, io, lives, clans, war, tourney, disc };
 }

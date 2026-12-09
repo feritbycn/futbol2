@@ -1,0 +1,46 @@
+import { describe, it, expect } from 'vitest';
+import * as S from '@fi/shared';
+import { MemoryStore } from '../server/src/store';
+import { DiscService } from '../server/src/disc';
+
+const T0 = Date.UTC(2026, 0, 5) - S.TZ_OFFSET_MS + 3600_000; // 01:00 İstanbul
+const mk = async () => { const st = new MemoryStore(); const clock = { t: T0 }; const d = new DiscService(st, () => clock.t); await d.setCfg({ adsEnabled: true }); return { d, clock, st }; };
+const watch = async (d: DiscService, uid: number, o: any) => { const s: any = await d.start(uid, o); if (s.error) return s; return d.commit(uid, s.nonce); };
+
+describe('sunucu reklam hakları', () => {
+  it('sarı 1 reklam, ikinci sarı 2 reklam, kırmızı 3 reklam; ilerleme sunucuda tutulur', async () => {
+    const { d } = await mk(); expect(await watch(d, 1, { cat: 'penalty', pid: 'a', pen: 'a:1', kind: 'yellowAcc' })).toMatchObject({ ok: true, reduced: true });
+    expect(await watch(d, 1, { cat: 'penalty', pid: 'b', pen: 'b:1', kind: 'secondYellow' })).toMatchObject({ ok: true, reduced: false, progress: 1, need: 2 });
+    expect((await d.me(1)).progress['b:1']).toBe(1); expect(await watch(d, 1, { cat: 'penalty', pid: 'b', pen: 'b:1', kind: 'secondYellow' })).toMatchObject({ ok: true, reduced: true }); expect(await watch(d, 1, { cat: 'penalty', pid: 'b', pen: 'b:1', kind: 'secondYellow' })).toMatchObject({ error: 'penalty_daily_limit' });
+  });
+  it('ağır ceza reklamla açılmaz; resmi klan modunda sportif reklam yok', async () => {
+    const { d } = await mk(); expect(await watch(d, 1, { cat: 'penalty', pid: 'a', pen: 'a:9', kind: 'redSevere' })).toMatchObject({ error: 'not_removable_by_ad' });
+    expect(await d.start(1, { cat: 'fitness', pid: 'a', official: true })).toMatchObject({ error: 'official_forbidden' });
+  });
+  it('yarım kalan reklam hak tüketmez; aynı nonce iki kez ödül vermez; tx tekrarı reddedilir', async () => {
+    const { d } = await mk(); const s: any = await d.start(1, { cat: 'fitness', pid: 'a' }); expect((await d.me(1)).total).toBe(0); // başlatıldı ama tamamlanmadı
+    expect(await d.commit(1, s.nonce, 'tx1')).toMatchObject({ ok: true }); expect(await d.commit(1, s.nonce)).toMatchObject({ error: 'duplicate' });
+    const s2: any = await d.start(1, { cat: 'morale', pid: 'a' }); expect(await d.commit(1, s2.nonce, 'tx1')).toMatchObject({ error: 'duplicate' }); expect((await d.me(1)).total).toBe(1);
+    expect(await d.commit(1, 'x'.repeat(16))).toMatchObject({ error: 'unknown_nonce' });
+  });
+  it('süresi dolan nonce ödül vermez', async () => { const { d, clock } = await mk(); const s: any = await d.start(1, { cat: 'health', pid: 'a' }); clock.t += 11 * 60_000; expect(await d.commit(1, s.nonce)).toMatchObject({ error: 'expired' }); expect((await d.me(1)).total).toBe(0); });
+  it('limitler: kategori 5/2/3/2, toplam 10, günde 2 oyuncu, oyuncu başına günde 1 kondisyon', async () => {
+    const { d } = await mk(); expect(await watch(d, 1, { cat: 'fitness', pid: 'p1' })).toMatchObject({ ok: true }); expect(await watch(d, 1, { cat: 'fitness', pid: 'p1' })).toMatchObject({ error: 'player_once' });
+    await watch(d, 1, { cat: 'fitness', pid: 'p2' }); await watch(d, 1, { cat: 'fitness', pid: 'p3' }); expect(await watch(d, 1, { cat: 'fitness', pid: 'p4' })).toMatchObject({ error: 'category_limit' });
+    await watch(d, 1, { cat: 'health', pid: 'h1' }); await watch(d, 1, { cat: 'health', pid: 'h2' }); expect(await watch(d, 1, { cat: 'health', pid: 'h3' })).toMatchObject({ error: 'category_limit' });
+    const e = await mk(); await watch(e.d, 2, { cat: 'penalty', pid: 'a', pen: 'a:1', kind: 'yellowAcc' }); await watch(e.d, 2, { cat: 'penalty', pid: 'b', pen: 'b:1', kind: 'yellowAcc' }); expect(await watch(e.d, 2, { cat: 'penalty', pid: 'c', pen: 'c:1', kind: 'yellowAcc' })).toMatchObject({ error: 'player_limit' });
+    const f = await mk(); for (let i = 0; i < 5; i++) await watch(f.d, 3, { cat: 'penalty', pid: i < 2 ? 'a' : 'b', pen: `p${i}`, kind: 'yellowAcc' }); expect((await f.d.me(3)).cats.penalty).toBeLessThanOrEqual(5);
+    const g = await mk(); let ok = 0; for (const c of ['health', 'health', 'fitness', 'fitness', 'fitness', 'morale', 'morale', 'training', 'training', 'stadium', 'stadium', 'scout'] as const) { const r: any = await watch(g.d, 4, { cat: c, pid: `${c}${ok}` }); if (r.ok) ok++; } expect(ok).toBe(10); expect((await g.d.me(4)).total).toBe(10);
+  });
+  it('günlük yenilenme gerçek sunucu saatine bağlı (İstanbul 00:00); oyun takvimi/istemci saati etkisiz; ilerleme günler arası kalır', async () => {
+    const { d, clock } = await mk(); for (const c of ['training', 'training']) await watch(d, 1, { cat: c, pid: 'x' }); expect(await watch(d, 1, { cat: 'training', pid: 'x' })).toMatchObject({ error: 'category_limit' });
+    await watch(d, 1, { cat: 'penalty', pid: 'r', pen: 'r:1', kind: 'redNormal' }); clock.t += 30 * 60_000; expect(await watch(d, 1, { cat: 'training', pid: 'x' })).toMatchObject({ error: 'category_limit' });
+    clock.t += 24 * 3600_000; expect((await d.me(1)).total).toBe(0); expect((await d.me(1)).progress['r:1']).toBe(1); expect(await watch(d, 1, { cat: 'training', pid: 'x' })).toMatchObject({ ok: true });
+    await d.closePenalty(1, 'r:1'); expect((await d.me(1)).progress['r:1']).toBeUndefined();
+  });
+  it('admin ayarı: reklam kapalıyken ödül yok; limit ve gereken reklam sayısı değiştirilebilir', async () => {
+    const st = new MemoryStore(); const d = new DiscService(st, () => T0); expect(await d.start(1, { cat: 'fitness', pid: 'a' })).toMatchObject({ error: 'ads_disabled' });
+    await d.setCfg({ adsEnabled: true, limits: { fitness: 1 }, adsRequired: { yellowAcc: 2 } }); expect(await watch(d, 1, { cat: 'penalty', pid: 'a', pen: 'a:1', kind: 'yellowAcc' })).toMatchObject({ reduced: false, need: 2 });
+    await watch(d, 1, { cat: 'fitness', pid: 'a' }); expect(await watch(d, 1, { cat: 'fitness', pid: 'b' })).toMatchObject({ error: 'category_limit' });
+  });
+});
