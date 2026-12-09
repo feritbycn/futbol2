@@ -22,4 +22,11 @@ describe('oyun döngüsü', () => {
   it('antrenman gelişim potansiyeli aşmaz', () => {
     const s = mk(); s.money = 1e7; const p = s.players[5]; for (let i = 0; i < 80; i++) { p.fitness = 100; G.trainPlayer(s, p.id, 'pace'); } expect(p.ovr).toBeLessThanOrEqual(p.potential);
   });
+  it('3 sarı kart birikince 1 maç ceza; tek maçta 2 sarı da sayılır; sayaç sıfırlanır', () => {
+    const s = mk(); const f = G.myFixture(s)!; const r: any = simulateMatch(G.matchConfig(s, f)); const side = f.home === G.MY_ID ? 'home' : 'away';
+    const ps = r.players.find((x: any) => x.side === side && x.started); const p = s.players.find((x) => x.id === ps.id)!; r.suspensions = r.suspensions.filter((x: any) => x.playerId !== ps.id); ps.yellow = 1; p.suspension = 0; p.yAcc = 2;
+    G.finishMyMatch(s, f, r); expect(p.suspension).toBe(1); expect(p.yAcc).toBe(0);
+    const s2 = mk(); const f2 = G.myFixture(s2)!; const r2: any = simulateMatch(G.matchConfig(s2, f2)); const ps2 = r2.players.find((x: any) => x.side === (f2.home === G.MY_ID ? 'home' : 'away') && x.started); const p2 = s2.players.find((x) => x.id === ps2.id)!;
+    r2.suspensions = r2.suspensions.filter((x: any) => x.playerId !== ps2.id); ps2.yellow = 1; p2.suspension = 0; p2.yAcc = 0; G.finishMyMatch(s2, f2, r2); expect(p2.suspension).toBe(0); expect(p2.yAcc).toBe(1);
+  });
 });

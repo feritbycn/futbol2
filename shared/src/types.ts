@@ -60,6 +60,7 @@ export interface Player {
   morale: number; // 0-100
   injury: Injury | null;
   suspension: number; // kalan ceza maçı
+  yAcc?: number; // birikmiş sarı kart (3'te 1 maç ceza)
   contract: Contract;
   skills: PlayerSkill[];
   portrait: string; // assets/player-portraits/<portrait>.webp
