@@ -8,7 +8,7 @@ import { MY_ID, world, clubDef, leagueOf } from './state';
 export const WORLD_SEED = 'world-v1';
 export interface Hist { season: number; round: number; from: string | null; to: string | null; fee: number; kind: 'buy' | 'sell' | 'free' | 'swap' | 'bot' | 'loan' | 'release' }
 export interface Move { club: string | null; salary: number; seasonsLeft: number; v: number; hist: Hist[] }
-export interface WState { seed: string; moves: Record<string, Move>; ver: number }
+export interface WState { seed: string; moves: Record<string, Move>; ver: number; extra?: Record<string, Player> }
 export const wmOf = (s: Pick<Save, never> | any): WState => { const a = s as any; return (a.wm ||= { seed: WORLD_SEED, moves: {}, ver: 0 } as WState); };
 
 interface Reg { players: Map<string, Player>; base: Map<string, string | null>; squads: Map<string, string[]> }
@@ -29,8 +29,12 @@ export const resetRegistryCache = () => { _reg = null; };
 export const registrySize = () => reg().players.size;
 export const baseOwner = (id: string) => reg().base.get(id) ?? null;
 export function ownerOf(s: Save, id: string): string | null | undefined { const m = wmOf(s).moves[id]; if (m) return m.club; if (!reg().players.has(id)) return undefined; return reg().base.get(id) ?? null; }
-export function contractOf(s: Save, id: string) { const m = wmOf(s).moves[id], p = reg().players.get(id); return m ? { salary: m.salary, seasonsLeft: m.seasonsLeft } : p ? { ...p.contract } : undefined; }
-export function playerOf(s: Save, id: string): Player | undefined { const mine = s.players.find((x) => x.id === id); if (mine) return mine; const p = reg().players.get(id); if (!p) return undefined; const c = contractOf(s, id)!; return { ...p, contract: c, age: p.age + Math.max(0, s.season - 1) }; }
+/** Kayıtlı bot sözleşmeleri sezonla döner: kalan süre 4 sezonluk döngüde azalır (1'e inince son sezon, sonra yenilenir). */
+export const baseSeasonsLeft = (id: string, season: number): number => { const p = reg().players.get(id); if (!p) return 1; const sl0 = Math.min(4, Math.max(1, p.contract.seasonsLeft)); return 1 + ((((sl0 - 1 - (season - 1)) % 4) + 4) % 4); };
+export function contractOf(s: Save, id: string) { const m = wmOf(s).moves[id], p = reg().players.get(id); return m ? { salary: m.salary, seasonsLeft: m.seasonsLeft } : p ? { salary: p.contract.salary, seasonsLeft: baseSeasonsLeft(id, s.season) } : undefined; }
+/** Kayıt dışı (başlangıç kadrosu vb.) oyuncuyu dünya kaydına alır: serbest kalınca/transferde aynı kimlikle dolaşır. */
+export function adopt(s: Save, p: Player, club: string | null = MY_ID) { const w = wmOf(s); if (reg().players.has(p.id) || w.moves[p.id]) return; (w.extra ||= {})[p.id] = { ...p }; w.moves[p.id] = { club, salary: p.contract.salary, seasonsLeft: p.contract.seasonsLeft, v: 0, hist: [] }; }
+export function playerOf(s: Save, id: string): Player | undefined { const mine = s.players.find((x) => x.id === id); if (mine) return mine; const p = reg().players.get(id) || wmOf(s).extra?.[id]; if (!p) return undefined; const c = contractOf(s, id)!; return { ...p, contract: c, age: p.age + Math.max(0, s.season - 1) }; }
 export const historyOf = (s: Save, id: string): Hist[] => wmOf(s).moves[id]?.hist || [];
 /** Bir kulübün GERÇEK kadrosu (kayıt + hareketler). Benim kulübüm: s.players içinden dünya kimlikli olanlar. */
 export function squadIds(s: Save, clubId: string): string[] {
@@ -54,7 +58,8 @@ export function marketFor(s: Pick<Save, 'club' | 'leagueId'> & Partial<Save>, se
 export interface SearchQ { q?: string; pos?: string; minOvr?: number; maxAge?: number; club?: string; free?: boolean; limit?: number }
 export function search(s: Save, f: SearchQ): { p: Player; club: string | null }[] {
   const q = (f.q || '').trim().toLowerCase(), out: { p: Player; club: string | null }[] = []; const g = s.club.gender;
-  for (const [id, p0] of reg().players) { if (p0.gender !== g) continue; const own = ownerOf(s, id)!; if (f.club && own !== f.club) continue; if (f.free && own !== null) continue; if (f.pos && S.posGroup(p0.position) !== f.pos && p0.position !== f.pos) continue; if (f.minOvr && p0.ovr < f.minOvr) continue; if (f.maxAge && p0.age > f.maxAge) continue; if (q && !p0.name.toLowerCase().includes(q) && id.toLowerCase() !== q) continue; out.push({ p: playerOf(s, id)!, club: own }); if (out.length >= 4000) break; }
+  const pool: [string, Player][] = [...reg().players, ...Object.entries(wmOf(s).extra || {})];
+  for (const [id, p0] of pool) { if (p0.gender !== g) continue; const own = ownerOf(s, id)!; if (f.club && own !== f.club) continue; if (f.free && own !== null) continue; if (f.pos && S.posGroup(p0.position) !== f.pos && p0.position !== f.pos) continue; if (f.minOvr && p0.ovr < f.minOvr) continue; if (f.maxAge && p0.age > f.maxAge) continue; if (q && !p0.name.toLowerCase().includes(q) && id.toLowerCase() !== q) continue; out.push({ p: playerOf(s, id)!, club: own }); if (out.length >= 4000) break; }
   return out.sort((a, b) => b.p.ovr - a.p.ovr).slice(0, f.limit || 50);
 }
 const value = (_s: Save, p: Player) => p.marketValue;

@@ -15,6 +15,7 @@ import * as WN from './worldNews';
 import * as Press from './press';
 import * as Away from './away';
 import * as WM from './worldmkt';
+import * as Contracts from './contracts';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
 
 export const SAVE_KEY = 'fi-save-v1';
@@ -274,10 +275,13 @@ export function endSeason(s: Save): SeasonSummary {
 }
 export function startNextSeason(s: Save, sum: SeasonSummary) {
   s.leagueId = sum.newLeagueId; s.season++; s.clubsInLeague = [];
-  for (const p of s.players) { p.age += 1; p.contract.seasonsLeft = Math.max(1, p.contract.seasonsLeft - 1);
+  const expired = s.players.filter((p) => (p as any)._loanLeft == null && p.contract.seasonsLeft <= 1); // 34/64: süresi biten gerçekten ayrılır (1'de kilitlenmez)
+  s.players = s.players.filter((p) => !expired.includes(p)); s.lineupIds = s.lineupIds.filter((id) => !expired.some((e) => e.id === id)); s.benchIds = s.benchIds.filter((id) => !expired.some((e) => e.id === id));
+  for (const p of s.players) { p.age += 1; if ((p as any)._loanLeft == null) p.contract.seasonsLeft = p.contract.seasonsLeft - 1;
     if (p.age <= 24 && p.ovr < p.potential) { const k = (['pace', 'shortPass', 'finishing', 'defending', 'stamina'] as const)[p.age % 5]; p.attrs[k] = clamp(p.attrs[k] + 1, 1, 99); }
     if (p.age >= 31) { p.attrs.pace = clamp(p.attrs.pace - 1, 1, 99); p.attrs.stamina = clamp(p.attrs.stamina - 1, 1, 99); }
     refreshOvr(p); p.marketValue = marketValue(p.ovr, p.age, p.potential, p.contract.seasonsLeft, p.form); p.fitness = 100; }
+  Contracts.rollover(s, expired); repairLineup(s);
   s.market = genMarket(s, ++s.marketSeed);
   startSeason(s);
   C.onSeasonStart(s);
@@ -469,6 +473,7 @@ export function notifications(s: Save): Notif[] {
   const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });
   const f = myFixture(s); if (f) out.push({ icon: 'ball', key: 'notif.match', go: 'matches' });
   if (seasonOver(s)) out.push({ icon: 'trophy', key: 'notif.seasonEnd', go: 'seasonEnd' });
+  if (Contracts.expiring(s).length) out.push({ icon: 'handshake', key: 'notif.contractWarn', go: 'contracts' });
   if (Away.unreadCount(s) > 0) out.push({ icon: 'clock', key: 'notif.away', go: 'away' });
   if (Press.openQuestion(s)) out.push({ icon: 'press', key: 'notif.pressOpen', go: 'press' });
   if (Cups.dueCupFixtures(s).length) out.push({ icon: 'trophy', key: 'notif.cupDue', go: 'cups' });
