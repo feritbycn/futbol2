@@ -1,3 +1,5 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import rateLimit from 'express-rate-limit';
 import { WarService } from './war';
 import { TourneyService } from './tourney';
 import { registerWar } from './warRoutes';
@@ -38,25 +40,43 @@ export function createApp(store: Store, cfg: Cfg) {
   app.use(helmet()); app.use(cors()); app.use(express.json({ limit: '50kb' }));
   const server = http.createServer(app);
   const io = new IO(server, { cors: { origin: '*' } });
-  const sign = (id: number) => jwt.sign({ id }, cfg.jwtSecret, { expiresIn: '30d' });
+  const tvOf = async (id: number) => ((await store.kvGet(`tv:${id}`)) as number | undefined) ?? 0;
+  const sign = async (id: number) => jwt.sign({ id, tv: await tvOf(id) }, cfg.jwtSecret, { expiresIn: '30d' });
+  const sha = (x: string) => createHash('sha256').update(x).digest('hex');
+  const newRecovery = async (id: number) => { const code = randomBytes(10).toString('hex').toUpperCase().match(/.{5}/g)!.join('-'); await store.kvPut(`rec:${id}`, sha(code)); return code; };
+  const authLimit = rateLimit({ windowMs: 15 * 60_000, limit: 100, standardHeaders: true, legacyHeaders: false }); const recLimit = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false });
   const auth: express.RequestHandler = async (req, res, next) => {
-    try { const tk = (req.headers.authorization || '').replace('Bearer ', ''); const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || u.banned) return res.status(401).json({ error: 'unauthorized' }); (req as any).user = u; next(); }
+    try { const tk = (req.headers.authorization || '').replace('Bearer ', ''); const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || u.banned || (p.tv ?? 0) !== (await tvOf(p.id))) return res.status(401).json({ error: 'unauthorized' }); (req as any).user = u; next(); }
     catch { res.status(401).json({ error: 'unauthorized' }); }
   };
   app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0' }));
 
   // --- Hesap ---
   const Reg = z.object({ username: z.string().regex(NAME_RE), email: z.string().email().optional().or(z.literal('')), password: z.string().min(6).max(100), country: z.string().length(2).optional(), guest: z.boolean().optional() });
-  app.post('/api/register', async (req, res) => {
+  app.post('/api/register', authLimit, async (req, res) => {
     const p = Reg.safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' });
     const r = await store.createUser({ username: p.data.username, email: p.data.email || undefined, passHash: await bcrypt.hash(p.data.password, 10), country: p.data.country, guest: !!p.data.guest });
     if (r === 'taken') return res.status(409).json({ error: 'username_taken' });
-    res.json({ token: sign(r.id), user: { id: r.id, username: r.username } });
+    res.json({ token: await sign(r.id), user: { id: r.id, username: r.username }, recoveryCode: await newRecovery(r.id) }); // kurtarma kodu yalnız burada bir kez gösterilir; sunucuda yalnız özeti saklanır
   });
-  app.post('/api/login', async (req, res) => {
+  app.post('/api/login', authLimit, async (req, res) => {
     const u = await store.byName(String(req.body?.username || '')); if (!u || u.banned || !(await bcrypt.compare(String(req.body?.password || ''), u.passHash))) return res.status(401).json({ error: 'bad_credentials' });
     clans.checkin(u.id).catch(() => undefined); // gerçek çevrimiçi giriş: klan günlük ortak giriş görevi
-    res.json({ token: sign(u.id), user: { id: u.id, username: u.username } });
+    res.json({ token: await sign(u.id), user: { id: u.id, username: u.username } });
+  });
+  // --- oturum yenileme/iptal, parola, kurtarma, hesap silme ---
+  app.post('/api/refresh', auth, async (req, res) => res.json({ token: await sign((req as any).user.id) }));
+  app.post('/api/logout-all', auth, async (req, res) => { const id = (req as any).user.id; await store.kvPut(`tv:${id}`, (await tvOf(id)) + 1); res.json({ ok: true, token: await sign(id) }); });
+  app.post('/api/password', auth, authLimit, async (req, res) => { const u = (req as any).user; const p = z.object({ oldPassword: z.string(), newPassword: z.string().min(6).max(100) }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' }); if (!(await bcrypt.compare(p.data.oldPassword, u.passHash))) return res.status(401).json({ error: 'bad_credentials' }); await store.setPass(u.id, await bcrypt.hash(p.data.newPassword, 10)); await store.kvPut(`tv:${u.id}`, (await tvOf(u.id)) + 1); res.json({ ok: true, token: await sign(u.id) }); });
+  app.post('/api/recover', recLimit, async (req, res) => {
+    const p = z.object({ username: z.string(), recoveryCode: z.string().min(10).max(40), newPassword: z.string().min(6).max(100) }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' });
+    const u = await store.byName(p.data.username); const h = u ? ((await store.kvGet(`rec:${u.id}`)) as string | undefined) : undefined; const given = sha(p.data.recoveryCode.trim().toUpperCase());
+    if (!u || !h || u.banned || h.length !== given.length || !timingSafeEqual(Buffer.from(h), Buffer.from(given))) return res.status(401).json({ error: 'bad_recovery' });
+    await store.setPass(u.id, await bcrypt.hash(p.data.newPassword, 10)); await store.kvPut(`tv:${u.id}`, (await tvOf(u.id)) + 1); res.json({ ok: true, token: await sign(u.id), recoveryCode: await newRecovery(u.id) }); // kod tek kullanımlık, yenisi verilir
+  });
+  app.delete('/api/account', auth, authLimit, async (req, res) => {
+    const u = (req as any).user; const p = z.object({ password: z.string() }).safeParse(req.body); if (!p.success || !(await bcrypt.compare(p.data.password, u.passHash))) return res.status(401).json({ error: 'bad_credentials' });
+    const r: any = await clans.deleteAccountData(u.id); if (r.error) return res.status(409).json(r); await store.delUser(u.id); for (const k of [`tv:${u.id}`, `rec:${u.id}`, `level:${u.id}`, `warxp:${u.id}`]) await store.kvDel(k); res.json({ ok: true });
   });
   app.get('/api/me', auth, async (req, res) => { const u = (req as any).user; clans.checkin(u.id).catch(() => undefined); res.json({ id: u.id, username: u.username, club: (await store.clubOf(u.id)) || null }); });
   const Club = z.object({ name: z.string().min(2).max(28), short: z.string().min(2).max(4), country: z.string().length(2), gender: z.enum(['M', 'F']), colors: z.tuple([z.string(), z.string()]), emblem: z.object({ shape: z.number(), icon: z.number(), pattern: z.number() }) });

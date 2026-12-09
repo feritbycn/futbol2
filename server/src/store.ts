@@ -6,7 +6,7 @@ export interface Store {
   createUser(u: Omit<User, 'id' | 'createdAt' | 'banned'>): Promise<User | 'taken'>;
   byName(name: string): Promise<User | undefined>; byId(id: number): Promise<User | undefined>;
   saveClub(c: ClubRec): Promise<void>; clubOf(userId: number): Promise<ClubRec | undefined>;
-  listUsers(): Promise<User[]>; ban(id: number, v: boolean): Promise<void>;
+  listUsers(): Promise<User[]>; ban(id: number, v: boolean): Promise<void>; setPass(id: number, passHash: string): Promise<void>; delUser(id: number): Promise<void>;
   kvGet(key: string): Promise<any | undefined>; kvPut(key: string, value: any): Promise<void>; kvList(prefix: string): Promise<{ key: string; value: any }[]>; kvDel(key: string): Promise<void>;
 }
 export class MemoryStore implements Store {
@@ -21,6 +21,8 @@ export class MemoryStore implements Store {
   async clubOf(id: number) { return this.clubs.get(id); }
   async listUsers() { return [...this.users.values()]; }
   async ban(id: number, v: boolean) { const u = this.users.get(id); if (u) u.banned = v; }
+  async setPass(id: number, h: string) { const u = this.users.get(id); if (u) u.passHash = h; }
+  async delUser(id: number) { this.users.delete(id); this.clubs.delete(id); }
   kv = new Map<string, any>();
   async kvGet(k: string) { const v = this.kv.get(k); return v === undefined ? undefined : structuredClone(v); }
   async kvPut(k: string, v: any) { this.kv.set(k, structuredClone(v)); }
@@ -43,6 +45,8 @@ export class PgStore implements Store {
   async clubOf(id: number) { const r = await this.pool.query('SELECT * FROM clubs WHERE user_id=$1', [id]); const x = r.rows[0]; return x ? { userId: id, name: x.name, short: x.short, country: x.country, gender: x.gender, colors: x.colors, emblem: x.emblem, seed: x.seed } : undefined; }
   async listUsers() { return (await this.pool.query('SELECT * FROM users ORDER BY id DESC LIMIT 500')).rows.map((r) => this.row(r)); }
   async ban(id: number, v: boolean) { await this.pool.query('UPDATE users SET banned=$2 WHERE id=$1', [id, v]); }
+  async setPass(id: number, h: string) { await this.pool.query('UPDATE users SET pass_hash=$2 WHERE id=$1', [id, h]); }
+  async delUser(id: number) { await this.pool.query('DELETE FROM clubs WHERE user_id=$1', [id]); await this.pool.query('DELETE FROM users WHERE id=$1', [id]); }
   async kvGet(k: string) { const r = await this.pool.query('SELECT value FROM kv WHERE key=$1', [k]); return r.rows[0]?.value; }
   async kvPut(k: string, v: any) { await this.pool.query('INSERT INTO kv(key,value) VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2, updated_at=now()', [k, JSON.stringify(v)]); }
   async kvDel(k: string) { await this.pool.query('DELETE FROM kv WHERE key=$1', [k]); }
