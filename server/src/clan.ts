@@ -372,16 +372,25 @@ export class ClanService {
       for (const res of results) {
         const reg = tour.regs[res.clanId]; const c = await this.getClan(res.clanId); if (!reg || !c) continue;
         const lockedList: S.Participant[] = reg.roster.map((u: number) => ({ userId: u, played: reg.played[u] || 0, assigned: reg.assigned[u] || 0 })); const st = S.settlePrize(tour.kind, res.rank, lockedList);
-        for (const p of st.payouts) { const w = (await this.store.kvGet(`wallet:${p.userId}`)) || { balance: 0, earned: 0, diamonds: 0, cosmetic: 0 }; const seen: Record<string, 1> = (await this.store.kvGet(`wkeys:${p.userId}`)) || {}; const k = `prize:${tid}`; if (seen[k]) continue; w.balance += p.amount; w.earned += p.amount; w.diamonds += p.diamonds; seen[k] = 1; await this.store.kvPut(`wkeys:${p.userId}`, seen); await this.putWallet(p.userId, w);
+        for (const p of st.payouts) {
+          // 13/64: ödül geçmişi + kalıcı koleksiyon — cüzdandan bağımsız, kendi idempotency anahtarıyla (yarım kalan dağıtım yeniden çalışınca eksik kalmaz)
+          if (await this.store.kvPutIfAbsent(`evt:prizehist:${tid}:${p.userId}`, { at: t })) {
+            const rec: S.PrizeRecord = { tid, name: tour.name, kind: tour.kind, rank: res.rank, clanId: c.id, amount: p.amount, diamonds: p.diamonds, at: t };
+            await this.store.kvUpdate(`prizehist:${p.userId}`, (cur: S.PrizeRecord[] | undefined) => [rec, ...(cur || [])].slice(0, 200));
+            await this.store.kvUpdate(`coll:${p.userId}`, (cur: S.CollectionItem[] | undefined) => { const have = new Set((cur || []).map((x) => x.id)); return [...(cur || []), ...S.collectionFor(tour.kind, res.rank, tid, t).filter((x) => !have.has(x.id))]; });
+          }
+          const w = (await this.store.kvGet(`wallet:${p.userId}`)) || { balance: 0, earned: 0, diamonds: 0, cosmetic: 0 }; const seen: Record<string, 1> = (await this.store.kvGet(`wkeys:${p.userId}`)) || {}; const k = `prize:${tid}`; if (seen[k]) continue; w.balance += p.amount; w.earned += p.amount; w.diamonds += p.diamonds; seen[k] = 1; await this.store.kvPut(`wkeys:${p.userId}`, seen); await this.putWallet(p.userId, w);
           const eff = ((await this.store.kvGet(`effects:${p.userId}`)) as S.Effect[] | undefined) || []; const kind = S.effectForRank(res.rank); await this.store.kvPut(`effects:${p.userId}`, S.supersedeEffects(eff, tour.kind, { kind, tournament: tour.kind, rank: res.rank, from: t })); }
         if (st.clanShare > 0) await this.post(c, { dir: 'in', source: 'prize', amount: st.clanShare, actor: null, ref: `prize:${tid}`, key: `prize:${tid}:${c.id}`, note: `${tour.name} #${res.rank} ödül payı` });
         const evs: S.ClanEv[] = tour.kind === 'champions' ? ['champions'] : tour.kind === 'europe' ? ['europe'] : tour.kind === 'continents' ? ['continents'] : tour.kind === 'world' ? ['world'] : []; if (res.rank === 1 && evs.length) S.applyClanEvents(c, `title:${tid}`, evs);
         c.effects = S.supersedeEffects(c.effects, tour.kind, { kind: S.effectForRank(res.rank), tournament: tour.kind, rank: res.rank, from: t }); await this.putClan(c);
         await this.news(c.id, 'tournament_result', { tid, rank: res.rank, perPerson: st.perPerson }); paid.push({ clanId: c.id, rank: res.rank, ...st });
       }
-      tour.status = 'done'; await this.store.kvPut(`tour:${tid}`, tour); await this.audit(actor, 'tournament_settle', { tid, results }); return { ok: true as const, paid };
+      tour.results = paid.map((x) => ({ clanId: x.clanId, rank: x.rank, memberShare: x.playersPool, clanShare: x.clanShare, perPerson: x.perPerson, paidMembers: x.payouts.length, ineligible: x.ineligible.length })); tour.status = 'done'; await this.store.kvPut(`tour:${tid}`, tour); await this.audit(actor, 'tournament_settle', { tid, results }); return { ok: true as const, paid };
     }
   }
+  async prizeHistory(uid: number) { const c = await this.clanOf(uid); return { mine: ((await this.store.kvGet(`prizehist:${uid}`)) as S.PrizeRecord[] | undefined) || [], collection: ((await this.store.kvGet(`coll:${uid}`)) as S.CollectionItem[] | undefined) || [], clan: c ? await this.clanPrizes(c.id) : [] }; }
+  private async clanPrizes(clanId: number) { const out: any[] = []; for (const t of await this.listTournaments()) for (const r of (t.results as any[] | undefined) || []) if (r.clanId === clanId) out.push({ tid: t.id, name: t.name, kind: t.kind, ...r }); return out; }
   async userEffect(uid: number, lowDevice = false) { const list = ((await this.store.kvGet(`effects:${uid}`)) as S.Effect[] | undefined) || []; return S.activeEffect(list, { inClan: !!(await this.clanIdOf(uid)), lowDevice, now: this.now() }); }
 
 

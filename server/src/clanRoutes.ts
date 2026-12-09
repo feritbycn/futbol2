@@ -49,6 +49,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   // turnuvalar
   R.get('/clan/tournaments/:id', async (req, res) => { const t = await svc.tournament(String(req.params.id)); if (!t) return res.status(404).json({ error: 'not_found' }); const { regs, ...rest } = t; res.json({ ...rest, entrants: Object.keys(regs).length, mine: regs[(await svc.clanIdOf(uid(req))) || 0] ? true : false }); });
   R.get('/clan/tournaments', async (_q, res) => res.json((await svc.listTournaments()).map((t) => ({ ...t, regs: Object.keys(t.regs).length }))));
+  R.get('/clan/prizes', async (req, res) => res.json(await svc.prizeHistory(uid(req))));
   R.get('/clan/tournaments/:id/eligibility', async (req, res) => send(res, await svc.eligibility(uid(req), String(req.params.id))));
   R.post('/clan/tournaments/:id/register', async (req, res) => { const b = S1(z.object({ members: z.array(z.number().int()) }), req, res); if (!b) return; send(res, await svc.register(uid(req), String(req.params.id), b.members)); });
   R.post('/clan/tournaments/:id/cancel', async (req, res) => send(res, await svc.cancelRegistration(uid(req), String(req.params.id))));

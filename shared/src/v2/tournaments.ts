@@ -34,3 +34,13 @@ export interface Qualification { ok: boolean; needTier: number; tier: number; vi
 export function qualification(kind: TournamentKind, tier: number, unlocked: string[] = []): Qualification {
   const needTier = REQUIRED_TIER[kind]; const viaSeason = unlocked.includes(kind); return { ok: tier >= needTier || viaSeason, needTier, tier, viaSeason };
 }
+
+// ---- 13/64 kalıcı koleksiyon (kupa, yıldız, rozet, forma, tema): klan değişse de kişisel olarak kalır
+export interface CollectionItem { id: string; kind: 'trophy' | 'star' | 'badge' | 'kit' | 'theme'; tournament: TournamentKind; rank: number; tid: string; at: number }
+export function collectionFor(kind: TournamentKind, rank: number, tid: string, at: number): CollectionItem[] {
+  if (rank < 1 || rank > 10) return []; const out: CollectionItem[] = [{ id: `badge:${tid}`, kind: 'badge', tournament: kind, rank, tid, at }];
+  if (rank <= 3) out.push({ id: `trophy:${tid}`, kind: 'trophy', tournament: kind, rank, tid, at });
+  if (rank === 1) out.push({ id: `star:${tid}`, kind: 'star', tournament: kind, rank, tid, at }, { id: `kit:${kind}`, kind: 'kit', tournament: kind, rank, tid, at }, { id: `theme:${kind}`, kind: 'theme', tournament: kind, rank, tid, at });
+  return out;
+}
+export interface PrizeRecord { tid: string; name: string; kind: TournamentKind; rank: number; clanId: number; amount: number; diamonds: number; at: number }

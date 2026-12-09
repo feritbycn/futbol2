@@ -179,6 +179,18 @@ describe('turnuva ücret/iade/ödül (26–29)', () => {
     for (const u of ids) { const w = await svc.wallet(u); expect(w.balance).toBe(22_500); expect(w.diamonds).toBe(100); expect((await svc.userEffect(u)).kind).toBe('gold'); }
     expect(await svc.settle(t.id, [{ clanId: cid, rank: 1 }], 'a')).toEqual({ error: 'already_settled' }); expect((await svc.wallet(ids[3])).balance).toBe(22_500);
   });
+  it('13/64 ödül geçmişi + kalıcı koleksiyon: şampiyonda kupa/yıldız/rozet/forma/tema, ilk 3 kupa+rozet, 4+ yalnız rozet; ayrılınca koleksiyon ve geçmiş kalır; tekrar dağıtımda çoğalmaz', async () => {
+    const { svc, ids, cid, t } = await tour(20, 20); await svc.register(ids[0], t.id, ids); await svc.lockTournament(t.id, 'a'); for (const u of ids) await svc.reportPlayed(t.id, cid, u, 10, 10);
+    await svc.settle(t.id, [{ clanId: cid, rank: 1 }], 'a'); await svc.settle(t.id, [{ clanId: cid, rank: 1 }], 'a'); const h: any = await svc.prizeHistory(ids[2]);
+    expect(h.mine.length).toBe(1); expect(h.mine[0]).toMatchObject({ tid: t.id, rank: 1, amount: 22_500, diamonds: 100, clanId: cid }); expect(h.collection.map((x: any) => x.kind).sort()).toEqual(['badge', 'kit', 'star', 'theme', 'trophy']);
+    expect(h.clan[0]).toMatchObject({ rank: 1 }); await svc.setRole(ids[0], ids[1], 'leader'); await svc.leave(ids[2]); const after: any = await svc.prizeHistory(ids[2]); expect(after.mine.length).toBe(1); expect(after.collection.length).toBe(5);
+    expect(S.collectionFor('champions', 2, 'x', 1).map((x) => x.kind).sort()).toEqual(['badge', 'trophy']); expect(S.collectionFor('champions', 7, 'x', 1).map((x) => x.kind)).toEqual(['badge']); expect(S.collectionFor('champions', 11, 'x', 1)).toEqual([]);
+  });
+  it('13/64 ölçek: 10 kişilik format yarı, 5 kişilik format dörtte bir toplam ödül; eksik katılımcının payı diğerlerine aktarılmaz; tüm TL ödülleri 500k…75k listesinden', () => {
+    expect(S.CL_PRIZES).toEqual([500_000, 400_000, 300_000, 250_000, 200_000, 175_000, 150_000, 125_000, 100_000, 75_000]); expect(S.totalPrize('champions', 1, 20)).toBe(500_000); expect(S.totalPrize('champions', 1, 10)).toBe(250_000); expect(S.totalPrize('champions', 1, 5)).toBe(125_000);
+    expect(S.totalPrize('europe', 1, 20)).toBe(300_000); expect(S.totalPrize('continents', 1, 20)).toBe(175_000); expect(S.totalPrize('world', 1, 20)).toBe(750_000); expect(S.DIAMONDS.slice(0, 5)).toEqual([100, 75, 50, 30, 30]);
+    const lock = Array.from({ length: 20 }, (_, i) => ({ userId: i + 1, played: i < 18 ? 10 : 5, assigned: 10 })); const st = S.settlePrize('champions', 1, lock); expect(st.perPerson).toBe(22_500); expect(st.payouts.length).toBe(18); expect(st.ineligible.length).toBe(2); expect(st.payouts.every((p) => p.amount === 22_500)).toBe(true);
+  });
   it('%80 altı hak yok ve payı dağıtılmaz; ayrılan üyede efekt gider, kişisel ödül kalır', async () => {
     const { svc, ids, cid, t } = await tour(20, 20); await svc.register(ids[0], t.id, ids); await svc.lockTournament(t.id, 'a'); for (const u of ids) await svc.reportPlayed(t.id, cid, u, u === ids[5] ? 7 : 10, 10);
     await svc.settle(t.id, [{ clanId: cid, rank: 4 }], 'a'); expect((await svc.wallet(ids[5])).balance).toBe(0); expect((await svc.wallet(ids[6])).balance).toBe(Math.floor((250_000 * 0.9) / 20));
