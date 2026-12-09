@@ -51,6 +51,7 @@ export class ClanService {
   }
   /** Kasa harcama oylaması geçince (veya geçmeden) stadyum işlemini uygulayan kanca (clanStadium.ts bağlar). */
   stadiumHook?: (c: Clan, p: Proposal) => Promise<boolean>;
+  facilityHook?: (c: Clan, p: Proposal) => Promise<boolean>;
   /** Tek klan karşılaşması/final için tek etkinlik geliri (lock-free; savaş/turnuva kilidi altında çağrılır). */
   stadiumEvent?: (clanId: number, key: string, ctx: { importance: number; neutral?: boolean }) => Promise<number>;
   async creditPublic(c: Clan, amount: number, key: string, ref: string, note: string, source: LedgerSource = 'task') { const r = await this.post(c, { dir: 'in', source, amount, actor: null, ref, key, note }); return typeof r === 'string' ? 0 : amount; }
@@ -272,7 +273,7 @@ export class ClanService {
     return this.lock(async () => {
       const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); const cfg = await this.cfg(); const need = S.practiceThreshold(c.day.eligible.length, cfg.tasks.practice.frac);
       if (c.day.eligible.includes(uid) && !c.day.practice.includes(uid)) { c.day.practice.push(uid); await this.markClaim(uid, c); }
-      if (!c.day.practicePaid && need > 0 && c.day.practice.length >= need) { c.day.practicePaid = true; await this.taskReward(c, cfg.tasks.practice.reward, `practice:${c.id}:${c.day.key}`, `practice:${c.day.key}`, 'Ortak antrenman'); }
+      if (!c.day.practicePaid && need > 0 && c.day.practice.length >= need) { c.day.practicePaid = true; await this.taskReward(c, Math.round(cfg.tasks.practice.reward * ((await (this as any).facilityFx?.(c.id))?.practice || 1)), `practice:${c.id}:${c.day.key}`, `practice:${c.day.key}`, 'Ortak antrenman'); }
       await this.putClan(c); return { progress: c.day.practice.length, need, paid: c.day.practicePaid };
     });
   }
@@ -396,6 +397,7 @@ export class ClanService {
   private async settleProposal(c: Clan, p: Proposal) {
     if (p.status !== 'open') return; const t = this.now(); const n = p.eligible.length; const voted = p.yes.length + p.no.length;
     if (p.yes.length > n / 2) p.status = 'passed'; else if (p.no.length >= n / 2) p.status = 'rejected'; else if (t > p.ends) p.status = voted >= n / 2 && p.yes.length > p.no.length ? 'passed' : 'expired';
+    if (p.status === 'passed' && p.payload?.fac && this.facilityHook) { p.status = (await this.facilityHook(c, p)) ? 'executed' : 'rejected'; return; }
     if (p.status === 'passed' && p.payload?.stad && this.stadiumHook) { p.status = (await this.stadiumHook(c, p)) ? 'executed' : 'rejected'; return; }
     if (p.status === 'passed') { const r = await this.post(c, { dir: 'out', source: 'expense', amount: p.amount, actor: p.by, ref: `proposal:${p.id}`, key: `prop:${p.id}`, note: p.note }); p.status = typeof r === 'string' ? 'rejected' : 'executed'; }
   }

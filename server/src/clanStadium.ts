@@ -37,15 +37,15 @@ export class ClanStadiums {
     const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id); if (this.settleJob(d)) await this.put(c.id, d); const role = c.members[uid].role; const cap = this.capacity(d); const m = S.modelById(d.model)!; const q = this.quality(d);
     const combined = Math.min(d.combined, Math.floor(cap * 0.3));
     return { model: d.model, name: m.name, level: d.level, capacity: cap, quality: q, stars: S.qualityStars(q), maint: d.maint, fans: c.fans, prestige: c.prestige, satisfaction: c.motivation, invested: d.invested, revenue: d.revenue, events: d.events, canManage: S.can(role, 'facility'),
-      tickets: { capacity: cap, combined, single: cap - combined }, job: d.job || null, nextLevelCost: clanLevelCost(d.model, d.level), repairCost: this.repairCost(d),
+      tickets: { capacity: cap, combined, single: cap - combined }, job: d.job || null, nextLevelCost: clanLevelCost(d.model, d.level), repairCost: this.repairCost(d, (await (this.clans as any).facilityFx?.(c.id))?.repair ?? 1),
       systems: S.STADIUM_SYSTEMS.map((def) => { const lv = Math.min(def.max, d.sys[def.id] || 0); return { id: def.id, level: lv, max: def.max, cost: lv < def.max ? clanSysCost(d.model, def, lv) : 0, ms: jobMs(lv), busy: d.job?.sys === def.id }; }),
       catalog: S.STADIUM_MODELS.map((x) => ({ id: x.id, name: x.name, capacity: x.capacity, stars: x.stars, price: clanPrice(x), owned: x.id === d.model })), final: this.finalChecks(c, d), log: d.log.slice(-20).reverse(), openProposal: c.proposals.some((p) => p.status === 'open' && p.payload?.stad) };
   }
-  repairCost(d: CStad) { return Math.round(Math.max(0, 100 - d.maint) * this.capacity(d) * 0.2); }
-  private cost(d: CStad, op: string, arg: any): { amount: number; err?: string } {
+  repairCost(d: CStad, mul = 1) { return Math.round(Math.max(0, 100 - d.maint) * this.capacity(d) * 0.2 * mul); }
+  private cost(d: CStad, op: string, arg: any, mul = 1): { amount: number; err?: string } {
     if (op === 'level') return { amount: clanLevelCost(d.model, d.level) };
     if (op === 'system') { const def = S.sysById(String(arg)); if (!def) return { amount: 0, err: 'unknown_system' }; const lv = d.sys[def.id] || 0; if (lv >= def.max) return { amount: 0, err: 'max' }; if (d.job) return { amount: 0, err: 'job_exists' }; return { amount: clanSysCost(d.model, def, lv) }; }
-    if (op === 'repair') { const a = this.repairCost(d); return a > 0 ? { amount: a } : { amount: 0, err: 'nothing' }; }
+    if (op === 'repair') { const a = this.repairCost(d, mul); return a > 0 ? { amount: a } : { amount: 0, err: 'nothing' }; }
     if (op === 'buy') { const m = S.modelById(String(arg)); if (!m) return { amount: 0, err: 'unknown_model' }; if (m.id === d.model) return { amount: 0, err: 'already_owned' }; if (d.job) return { amount: 0, err: 'job_exists' }; const credit = Math.floor(d.invested * S.TRADE_RATE); return { amount: Math.max(0, clanPrice(m) - Math.min(clanPrice(m), credit)) }; }
     return { amount: 0, err: 'invalid_op' };
   }
@@ -54,7 +54,7 @@ export class ClanStadiums {
     return this.clans.run(async () => {
       const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'facility')) return { error: 'forbidden' };
       if (op === 'combined') { const d = await this.doc(c.id); const n = Math.floor(Number(arg)); if (!Number.isFinite(n) || n < 0 || n > Math.floor(this.capacity(d) * 0.3)) return { error: 'invalid_amount' }; d.combined = n; await this.put(c.id, d); return { ok: true as const, applied: true }; }
-      const d = await this.doc(c.id); this.settleJob(d); const k = this.cost(d, op, arg); if (k.err) return { error: k.err };
+      const d = await this.doc(c.id); this.settleJob(d); const k = this.cost(d, op, arg, (await (this.clans as any).facilityFx?.(c.id))?.repair ?? 1); if (k.err) return { error: k.err };
       if (k.amount > 0 && c.balance - k.amount < Math.floor(c.balance * 0.1)) return { error: k.amount > c.balance ? 'insufficient' : 'reserve_floor' };
       if (k.amount > Math.max(100_000, Math.floor(c.balance * 0.3)) || op === 'buy') {
         if (c.proposals.some((p) => p.status === 'open' && p.payload?.stad)) return { error: 'proposal_open' }; const ts = this.now();
@@ -66,7 +66,7 @@ export class ClanStadiums {
   }
   /** Uygulama: kasadan tek işlemde düşer + belge güncellenir; ödeme başarısızsa belge DEĞİŞMEZ. */
   private async exec(c: Clan, op: string, arg: any, key: string, actor: number): Promise<boolean> {
-    const d = await this.doc(c.id); this.settleJob(d); const k = this.cost(d, op, arg); if (k.err) return false;
+    const d = await this.doc(c.id); this.settleJob(d); const k = this.cost(d, op, arg, (await (this.clans as any).facilityFx?.(c.id))?.repair ?? 1); if (k.err) return false;
     if (k.amount > 0) { const r = await this.clans.debitPublic(c, k.amount, key, `stadium:${op}`, `Stadyum: ${op}`, { actor }); if (r !== 'ok') return false; }
     const ts = this.now(); const log = (x: any) => { d.log.push({ at: ts, op, by: actor, amount: k.amount, ...x }); if (d.log.length > 100) d.log.shift(); };
     if (op === 'level') { d.level++; d.invested += k.amount; log({ level: d.level }); }
@@ -79,7 +79,7 @@ export class ClanStadiums {
   async event(clanId: number, key: string, ctx: { importance: number; neutral?: boolean }): Promise<number> {
     const c = await this.clans.getPublic(clanId); if (!c) return 0; const d = await this.doc(clanId); this.settleJob(d); if (d.evKeys.includes(key)) return 0;
     const cap = this.capacity(d), fx = S.stadFx(d.sys), m = S.modelById(d.model)!; const combined = Math.min(d.combined, Math.floor(cap * 0.3)); const room = cap - combined; // kombine koltuklar tekil satışla çakışmaz
-    const imp = Math.max(1, ctx.importance); const demand = Math.min(1, (0.2 + c.fans / Math.max(1, cap * 4)) * fx.demandMul * (0.7 + 0.3 * d.maint / 100) * (1 + 0.1 * (imp - 1))); const single = Math.min(room, Math.floor(room * demand));
+    const imp = Math.max(1, ctx.importance); const facDemand = ((await (this.clans as any).facilityFx?.(clanId))?.demand ?? 1); const demand = Math.min(1, (0.2 + c.fans / Math.max(1, cap * 4)) * fx.demandMul * facDemand * (0.7 + 0.3 * d.maint / 100) * (1 + 0.1 * (imp - 1))); const single = Math.min(room, Math.floor(room * demand));
     const vip = Math.floor(single * Math.min(0.25, 0.03 * fx.vipMul)); const price = Math.round(30 * (1 + 0.12 * m.stars) * (1 + 0.04 * (imp - 1))); const gross = (single - vip) * price + vip * price * 4; const op = Math.round(cap * 0.5 + S.sysUpkeep(d.model, d.sys) / 4); const net = Math.max(0, gross - op);
     d.evKeys.push(key); if (d.evKeys.length > 300) d.evKeys.shift(); d.maint = Math.max(0, Math.round((d.maint - 2 * fx.decayMul * (0.5 + single / Math.max(1, cap))) * 10) / 10); d.events++;
     let paid = 0; if (net > 0) paid = await this.clans.creditPublic(c, net, `stadev:${key}:${clanId}`, `stadium:${key}`, `Stadyum etkinlik geliri (${single.toLocaleString('tr-TR')} seyirci)`, 'ticket'); d.revenue += paid; d.log.push({ at: this.now(), op: 'event', key, sold: single, gross, net: paid }); if (d.log.length > 100) d.log.shift();
