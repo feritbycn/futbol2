@@ -1,17 +1,18 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app';
 import { clanJobs, Scheduler } from './jobs';
 import { MemoryStore, PgStore, Store } from './store';
+import { bootPlan } from './boot';
 
 const secret = process.env.JWT_SECRET || '';
-if (!secret && process.env.NODE_ENV === 'production') { console.error('JWT_SECRET zorunlu (production)'); process.exit(1); }
+const plan = bootPlan(process.env);
+if (plan.mode === 'fail') { console.error('BAŞLATILMADI (fail-closed): ' + plan.reason); process.exit(1); }
 let store: Store = new MemoryStore();
-if (process.env.DATABASE_URL) {
-  const pgs = new PgStore(process.env.DATABASE_URL);
-  await pgs.init(readFileSync(fileURLToPath(new URL('../sql/schema.sql', import.meta.url)), 'utf8'));
-  store = pgs; console.log('PostgreSQL bağlı');
-} else console.warn('DATABASE_URL yok → bellek içi depo (yeniden başlatınca veriler silinir; sadece geliştirme).');
+if (plan.mode === 'pg') {
+  try { const pgs = new PgStore(process.env.DATABASE_URL!); const dir = fileURLToPath(new URL('../sql/migrations/', import.meta.url)); const files = readdirSync(dir).filter((f) => /^\d+_.*\.sql$/.test(f)).map((f) => ({ version: parseInt(f, 10), name: f, sql: readFileSync(dir + f, 'utf8') })); const m = await pgs.migrate(files); console.log('Migration:', m.applied.length ? 'uygulandı ' + m.applied.join(',') : 'güncel', '(sürüm', m.current + ')'); store = pgs; console.log('PostgreSQL bağlı'); }
+  catch (e: any) { console.error('BAŞLATILMADI (fail-closed): veritabanı bağlantısı/şema başarısız: ' + (e?.message || e)); process.exit(1); } // üretimde sessizce bellek moduna DÜŞMEZ
+} else console.warn(plan.warn);
 const { server, clans, war, tourney } = createApp(store, { jwtSecret: secret || 'dev-secret-change-me', adminToken: process.env.ADMIN_TOKEN || '' });
 const sched = clanJobs(new Scheduler(store), clans, store, war, tourney); setInterval(() => sched.runDue(Date.now()).catch((e) => console.error('job', e)), 30_000); // VPS'te kalıcı iş zamanlayıcı
 const port = Number(process.env.PORT || 3000);

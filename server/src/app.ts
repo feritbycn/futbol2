@@ -6,6 +6,7 @@ import { registerWar } from './warRoutes';
 import { DiscService } from './disc';
 import { registerDisc } from './discRoutes';
 import { CloudSave, registerCloud } from './cloudsave';
+import { Bucket } from './boot';
 import express from 'express';
 import http from 'http';
 import cors from 'cors';
@@ -22,7 +23,7 @@ import { ClanService } from './clan';
 import { registerClan } from './clanRoutes';
 import { GoogleKeys, KeyProvider } from './ssv';
 
-export interface Cfg { jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean }
+export interface Cfg { jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number }
 const NAME_RE = /^[\p{L}\p{N}_.]{3,16}$/u;
 
 /** Sunucu, kulüp kadrosunu KENDİ üretir (istemci kadro gönderemez) → hile engeli. */
@@ -41,9 +42,11 @@ interface Live { id: string; engine: MatchEngine; sockets: Partial<Record<Side, 
 export function createApp(store: Store, cfg: Cfg) {
   const app = express();
   app.use(helmet()); app.use(cors()); app.use((q, r, n) => (q.path.startsWith('/api/cloudsave') ? n() : express.json({ limit: '50kb' })(q, r, n)));
+  app.use('/api', rateLimit({ windowMs: 60_000, limit: cfg.apiLimit ?? 1200, standardHeaders: true, legacyHeaders: false })); // genel API hız sınırı (IP başına)
   const server = http.createServer(app);
   const io = new IO(server, { cors: { origin: '*' } });
   const tvOf = async (id: number) => ((await store.kvGet(`tv:${id}`)) as number | undefined) ?? 0;
+  const kick = (id: number) => { io.in(`u:${id}`).disconnectSockets(true); }; // iptal/çıkış/ban: açık socket'ler hemen kapanır
   const sign = async (id: number) => jwt.sign({ id, tv: await tvOf(id) }, cfg.jwtSecret, { expiresIn: '30d' });
   const sha = (x: string) => createHash('sha256').update(x).digest('hex');
   const newRecovery = async (id: number) => { const code = randomBytes(10).toString('hex').toUpperCase().match(/.{5}/g)!.join('-'); await store.kvPut(`rec:${id}`, sha(code)); return code; };
@@ -69,17 +72,17 @@ export function createApp(store: Store, cfg: Cfg) {
   });
   // --- oturum yenileme/iptal, parola, kurtarma, hesap silme ---
   app.post('/api/refresh', auth, async (req, res) => res.json({ token: await sign((req as any).user.id) }));
-  app.post('/api/logout-all', auth, async (req, res) => { const id = (req as any).user.id; await store.kvPut(`tv:${id}`, (await tvOf(id)) + 1); res.json({ ok: true, token: await sign(id) }); });
+  app.post('/api/logout-all', auth, async (req, res) => { const id = (req as any).user.id; await store.kvPut(`tv:${id}`, (await tvOf(id)) + 1); kick(id); res.json({ ok: true, token: await sign(id) }); });
   app.post('/api/password', auth, authLimit, async (req, res) => { const u = (req as any).user; const p = z.object({ oldPassword: z.string(), newPassword: z.string().min(6).max(100) }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' }); if (!(await bcrypt.compare(p.data.oldPassword, u.passHash))) return res.status(401).json({ error: 'bad_credentials' }); await store.setPass(u.id, await bcrypt.hash(p.data.newPassword, 10)); await store.kvPut(`tv:${u.id}`, (await tvOf(u.id)) + 1); res.json({ ok: true, token: await sign(u.id) }); });
   app.post('/api/recover', recLimit, async (req, res) => {
     const p = z.object({ username: z.string(), recoveryCode: z.string().min(10).max(40), newPassword: z.string().min(6).max(100) }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' });
     const u = await store.byName(p.data.username); const h = u ? ((await store.kvGet(`rec:${u.id}`)) as string | undefined) : undefined; const given = sha(p.data.recoveryCode.trim().toUpperCase());
     if (!u || !h || u.banned || h.length !== given.length || !timingSafeEqual(Buffer.from(h), Buffer.from(given))) return res.status(401).json({ error: 'bad_recovery' });
-    await store.setPass(u.id, await bcrypt.hash(p.data.newPassword, 10)); await store.kvPut(`tv:${u.id}`, (await tvOf(u.id)) + 1); res.json({ ok: true, token: await sign(u.id), recoveryCode: await newRecovery(u.id) }); // kod tek kullanımlık, yenisi verilir
+    await store.setPass(u.id, await bcrypt.hash(p.data.newPassword, 10)); await store.kvPut(`tv:${u.id}`, (await tvOf(u.id)) + 1); kick(u.id); res.json({ ok: true, token: await sign(u.id), recoveryCode: await newRecovery(u.id) }); // kod tek kullanımlık, yenisi verilir
   });
   app.delete('/api/account', auth, authLimit, async (req, res) => {
     const u = (req as any).user; const p = z.object({ password: z.string() }).safeParse(req.body); if (!p.success || !(await bcrypt.compare(p.data.password, u.passHash))) return res.status(401).json({ error: 'bad_credentials' });
-    const r: any = await clans.deleteAccountData(u.id); if (r.error) return res.status(409).json(r); await store.delUser(u.id); for (const k of [`tv:${u.id}`, `rec:${u.id}`, `level:${u.id}`, `warxp:${u.id}`]) await store.kvDel(k); res.json({ ok: true });
+    const r: any = await clans.deleteAccountData(u.id); if (r.error) return res.status(409).json(r); await store.delUser(u.id); kick(u.id); for (const k of [`tv:${u.id}`, `rec:${u.id}`, `level:${u.id}`, `warxp:${u.id}`]) await store.kvDel(k); res.json({ ok: true });
   });
   app.get('/api/me', auth, async (req, res) => { const u = (req as any).user; clans.checkin(u.id).catch(() => undefined); res.json({ id: u.id, username: u.username, club: (await store.clubOf(u.id)) || null }); });
   const Club = z.object({ name: z.string().min(2).max(28), short: z.string().min(2).max(4), country: z.string().length(2), gender: z.enum(['M', 'F']), colors: z.tuple([z.string(), z.string()]), emblem: z.object({ shape: z.number(), icon: z.number(), pattern: z.number() }) });
@@ -91,7 +94,7 @@ export function createApp(store: Store, cfg: Cfg) {
   // --- Admin ---
   const admin: express.RequestHandler = (req, res, next) => (req.headers['x-admin-token'] === cfg.adminToken && cfg.adminToken ? next() : res.status(403).json({ error: 'forbidden' }));
   app.get('/admin/users', admin, async (_q, r) => r.json((await store.listUsers()).map((u) => ({ id: u.id, username: u.username, banned: u.banned, guest: u.guest, createdAt: u.createdAt }))));
-  app.post('/admin/ban/:id', admin, async (q, r) => { await store.ban(Number(q.params.id), !!q.body?.banned); r.json({ ok: true }); });
+  app.post('/admin/ban/:id', admin, async (q, r) => { await store.ban(Number(q.params.id), !!q.body?.banned); if (q.body?.banned) kick(Number(q.params.id)); r.json({ ok: true }); });
 
   registerSkorx(app, store, auth, admin, cfg.now || Date.now);
   const clans = new ClanService(store, cfg.now || Date.now);
@@ -104,7 +107,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const queue: { sock: Socket; uid: number; at: number }[] = [];
   const lives = new Map<string, Live>();
   const byUser = new Map<number, string>();
-  io.use(async (sock, next) => { try { const p = jwt.verify(String(sock.handshake.auth?.token), cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || u.banned) return next(new Error('unauthorized')); sock.data.user = u; next(); } catch { next(new Error('unauthorized')); } });
+  io.use(async (sock, next) => { try { const p = jwt.verify(String(sock.handshake.auth?.token), cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || u.banned || (p.tv ?? 0) !== (await tvOf(p.id))) return next(new Error('unauthorized')); sock.data.user = u; sock.data.tv = p.tv ?? 0; next(); } catch { next(new Error('unauthorized')); } });
   const room = (l: Live) => `m:${l.id}`;
   const tickMs = 250;
   function startLive(a: { sock: Socket; uid: number }, b: { sock?: Socket; uid?: number }, cA: ClubRec | null, cB: ClubRec | null) {
@@ -125,22 +128,32 @@ export function createApp(store: Store, cfg: Cfg) {
     }, tickMs);
   }
   io.on('connection', (sock) => {
-    const u = sock.data.user; const uid = u.id as number;
+    const u = sock.data.user; const uid = u.id as number; sock.join(`u:${uid}`); const chatRate = new Bucket(5, 5000), cmdRate = new Bucket(40, 5000);
+    const stillValid = async () => { const cur = await store.byId(uid); const ok = !!cur && !cur.banned && (sock.data.tv ?? 0) === (await tvOf(uid)); if (!ok) sock.disconnect(true); return ok; }; // her hassas komutta yetki yeniden doğrulanır
     const resume = byUser.get(uid); const lv = resume && lives.get(resume);
     if (lv) { sock.join(room(lv)); const side: Side = lv.users.home === uid ? 'home' : 'away'; lv.sockets[side] = sock.id; sock.emit('match:resume', { id: lv.id, snapshot: lv.engine.snapshot() }); } // bağlantı kopması sonrası kaldığı yerden
     sock.on('queue', async () => {
+      if (!(await stillValid())) return;
       if (byUser.has(uid) || queue.some((q) => q.uid === uid)) return;
       const club = (await store.clubOf(uid)) || null; if (!club) return sock.emit('queue:error', 'no_club');
       const peer = queue.shift();
       if (peer) { const cB = await store.clubOf(peer.uid); startLive({ sock: peer.sock, uid: peer.uid }, { sock, uid }, cB || null, club); }
       else { queue.push({ sock, uid, at: Date.now() }); sock.emit('queue:waiting'); setTimeout(async () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) { queue.splice(i, 1); startLive({ sock, uid }, {}, club, null); } }, 8000); } // 8 sn rakip yoksa AI (açıkça etiketli)
     });
-    sock.on('cmd', (cmd: Command) => {
+    sock.on('cmd', async (cmd: Command) => {
+      if (!cmdRate.allow() || !(await stillValid())) return;
       const id = byUser.get(uid); const l = id && lives.get(id); if (!l) return; const side: Side = l.users.home === uid ? 'home' : 'away';
       if (++l.commands > 200) return; // hız sınırı
       sock.emit('cmd:result', l.engine.command(side, cmd)); // motor tüm kuralları (bekleme süresi, değişiklik hakkı) sunucuda uygular
     });
-    sock.on('chat', (m: { room?: string; body?: string }) => { const body = String(m?.body || '').slice(0, 200).trim(); if (body) io.emit('chat', { user: u.username, body, at: Date.now() }); });
+    // Sohbet yalnız yetkili alıcılara gider: 'clan' = gönderenin ŞU ANKİ klan üyeleri; 'dm' = aynı klandaki tek alıcı. Hiçbir iletiyi herkese yayınlamayız.
+    sock.on('chat', async (m: { scope?: string; to?: number; body?: string }) => {
+      const body = String(m?.body || '').slice(0, 200).trim(); if (!body || !chatRate.allow() || !(await stillValid())) return;
+      const myClan = await clans.clanOf(uid); if (!myClan) return sock.emit('chat:error', 'no_clan');
+      const msg = { scope: m?.scope === 'dm' ? 'dm' : 'clan', from: uid, user: u.username, body, at: Date.now() };
+      if (m?.scope === 'dm') { const to = Number(m.to); if (!Number.isInteger(to) || to === uid) return; const c2 = await clans.clanOf(to); if (!c2 || c2.id !== myClan.id) return sock.emit('chat:error', 'not_allowed'); io.to(`u:${to}`).to(`u:${uid}`).emit('chat', { ...msg, to }); return; }
+      const cache = new Map<number, boolean>(); for (const [, s2] of io.sockets.sockets) { const rid = s2.data?.user?.id as number | undefined; if (!rid) continue; if (!cache.has(rid)) { const c = await clans.clanOf(rid); cache.set(rid, !!c && c.id === myClan.id); } if (cache.get(rid)) s2.emit('chat', { ...msg, clan: myClan.id }); }
+    });
     sock.on('disconnect', () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) queue.splice(i, 1); /* maç sunucuda devam eder; yeniden bağlanınca match:resume */ });
   });
   return { app, server, io, lives, clans, war, tourney, disc };

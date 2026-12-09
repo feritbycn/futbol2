@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { createHash } from 'node:crypto';
 
 export interface User { id: number; username: string; email?: string; passHash: string; country?: string; banned: boolean; createdAt: number; guest: boolean; managerLevel?: number }
 export interface ClubRec { userId: number; name: string; short: string; country: string; gender: 'M' | 'F'; colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; seed: string }
@@ -8,6 +9,10 @@ export interface Store {
   saveClub(c: ClubRec): Promise<void>; clubOf(userId: number): Promise<ClubRec | undefined>;
   listUsers(): Promise<User[]>; ban(id: number, v: boolean): Promise<void>; setPass(id: number, passHash: string): Promise<void>; delUser(id: number): Promise<void>;
   kvGet(key: string): Promise<any | undefined>; kvPut(key: string, value: any): Promise<void>; kvList(prefix: string): Promise<{ key: string; value: any }[]>; kvDel(key: string): Promise<void>;
+  /** Benzersiz olay anahtarı: yalnız ilk yazan true alır (idempotent ödül/olay). */
+  kvPutIfAbsent(key: string, value: any): Promise<boolean>;
+  /** Atomik oku-değiştir-yaz (PG: transaction + satır kilidi). fn undefined dönerse kayıt değişmez. */
+  kvUpdate<T = any>(key: string, fn: (cur: T | undefined) => T | undefined | Promise<T | undefined>): Promise<T | undefined>;
 }
 export class MemoryStore implements Store {
   users = new Map<number, User>(); clubs = new Map<number, ClubRec>(); next = 1;
@@ -27,6 +32,12 @@ export class MemoryStore implements Store {
   async kvGet(k: string) { const v = this.kv.get(k); return v === undefined ? undefined : structuredClone(v); }
   async kvPut(k: string, v: any) { this.kv.set(k, structuredClone(v)); }
   async kvDel(k: string) { this.kv.delete(k); }
+  private uChain: Promise<unknown> = Promise.resolve();
+  async kvPutIfAbsent(k: string, v: any) { if (this.kv.has(k)) return false; this.kv.set(k, structuredClone(v)); return true; }
+  kvUpdate<T = any>(k: string, fn: (cur: T | undefined) => T | undefined | Promise<T | undefined>): Promise<T | undefined> {
+    const run = async () => { const cur = this.kv.has(k) ? (structuredClone(this.kv.get(k)) as T) : undefined; const nv = await fn(cur); if (nv !== undefined) this.kv.set(k, structuredClone(nv)); return nv ?? cur; };
+    const r = this.uChain.then(run, run); this.uChain = r.catch(() => undefined); return r;
+  }
   async kvList(prefix: string) { return [...this.kv.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, value]) => ({ key, value: structuredClone(value) })); }
 }
 /** PostgreSQL deposu (sql/schema.sql ile). DATABASE_URL tanımlıysa kullanılır. */
@@ -34,6 +45,22 @@ export class PgStore implements Store {
   pool: pg.Pool;
   constructor(url: string) { this.pool = new pg.Pool({ connectionString: url }); }
   async init(schemaSql: string) { await this.pool.query(schemaSql); }
+  /** Sürümlü migration: sıra numarasına göre, advisory lock altında, tek transaction'da; uygulanmış dosya değiştiyse DURUR. */
+  async migrate(files: { version: number; name: string; sql: string }[]): Promise<{ applied: number[]; current: number }> {
+    const c = await this.pool.connect(); const applied: number[] = [];
+    try {
+      await c.query('SELECT pg_advisory_lock(727001)');
+      await c.query('CREATE TABLE IF NOT EXISTS schema_migrations (version INT PRIMARY KEY, name TEXT NOT NULL, checksum TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())');
+      const done = new Map<number, string>((await c.query('SELECT version, checksum FROM schema_migrations')).rows.map((r: any) => [Number(r.version), String(r.checksum)]));
+      for (const f of [...files].sort((a, b) => a.version - b.version)) {
+        const sum = createHash('sha256').update(f.sql).digest('hex');
+        if (done.has(f.version)) { if (done.get(f.version) !== sum) throw new Error(`migration ${f.version} (${f.name}) uygulandıktan sonra değiştirilmiş`); continue; }
+        try { await c.query('BEGIN'); await c.query(f.sql); await c.query('INSERT INTO schema_migrations(version,name,checksum) VALUES($1,$2,$3)', [f.version, f.name, sum]); await c.query('COMMIT'); applied.push(f.version); }
+        catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; }
+      }
+      const cur = Number((await c.query('SELECT COALESCE(MAX(version),0) v FROM schema_migrations')).rows[0].v); return { applied, current: cur };
+    } finally { await c.query('SELECT pg_advisory_unlock(727001)').catch(() => undefined); c.release(); }
+  }
   private row(r: any): User { return { id: Number(r.id), username: r.username, email: r.email || undefined, passHash: r.pass_hash, country: r.country || undefined, banned: r.banned, createdAt: +new Date(r.created_at), guest: r.is_guest }; }
   async createUser(u: Omit<User, 'id' | 'createdAt' | 'banned'>) {
     try { const r = await this.pool.query('INSERT INTO users(username,email,pass_hash,country,is_guest) VALUES($1,$2,$3,$4,$5) RETURNING *', [u.username, u.email || null, u.passHash, u.country || null, u.guest]); return this.row(r.rows[0]); }
@@ -50,5 +77,16 @@ export class PgStore implements Store {
   async kvGet(k: string) { const r = await this.pool.query('SELECT value FROM kv WHERE key=$1', [k]); return r.rows[0]?.value; }
   async kvPut(k: string, v: any) { await this.pool.query('INSERT INTO kv(key,value) VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2, updated_at=now()', [k, JSON.stringify(v)]); }
   async kvDel(k: string) { await this.pool.query('DELETE FROM kv WHERE key=$1', [k]); }
+  async kvPutIfAbsent(k: string, v: any) { const r = await this.pool.query('INSERT INTO kv(key,value) VALUES($1,$2) ON CONFLICT (key) DO NOTHING RETURNING key', [k, JSON.stringify(v)]); return (r.rowCount ?? 0) > 0; }
+  async kvUpdate<T = any>(k: string, fn: (cur: T | undefined) => T | undefined | Promise<T | undefined>): Promise<T | undefined> {
+    const c = await this.pool.connect();
+    try {
+      await c.query('BEGIN'); await c.query("INSERT INTO kv(key,value) VALUES($1,'null'::jsonb) ON CONFLICT (key) DO NOTHING", [k]);
+      const r = await c.query('SELECT value FROM kv WHERE key=$1 FOR UPDATE', [k]); const cur = r.rows[0]?.value === null ? undefined : (r.rows[0]?.value as T | undefined);
+      const nv = await fn(cur);
+      if (nv !== undefined) await c.query('UPDATE kv SET value=$2, updated_at=now() WHERE key=$1', [k, JSON.stringify(nv)]); else if (cur === undefined) await c.query("DELETE FROM kv WHERE key=$1 AND value='null'::jsonb", [k]);
+      await c.query('COMMIT'); return nv ?? cur;
+    } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); }
+  }
   async kvList(prefix: string) { const r = await this.pool.query('SELECT key,value FROM kv WHERE key LIKE $1', [prefix.replace(/[%_]/g, '\\$&') + '%']); return r.rows.map((x) => ({ key: x.key, value: x.value })); }
 }
