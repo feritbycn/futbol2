@@ -3,6 +3,7 @@ import * as Press from './press';
 import type { Save } from './state';
 import { LIVE } from './live';
 import { advanceJobs, jobsOf } from './jobs';
+import * as Legends from './legends';
 
 /** Kariyer takvimi durumu. day: sezon başından beri geçen kurgusal gün; credit: bu tur haftasında işlere zaten işlenmiş saat (çift sayım yok). */
 export interface Cal { season: number; day: number; credit: number }
@@ -44,6 +45,7 @@ export function eventsOn(s: Save, day: number, name: (id: string) => string, lan
     if (rounds && day === mid) out.push({ kind: 'season', day, title: L(lang, 'Yönetim kurulu: ara değerlendirme', 'Board: mid-season review'), detail: bd && bd.season === s.season ? L(lang, `${bd.goals.length} sezon hedefi`, `${bd.goals.length} season goals`) : L(lang, 'Sezon hedefleri', 'Season goals'), go: 'board', ref: 'board:mid', played: !!(bd && bd.season === s.season && bd.midDone), source: 'rule' });
     if (rounds && day === S.seasonEndDay(rounds)) out.push({ kind: 'season', day, title: L(lang, 'Yönetim kurulu: sezon primi değerlendirmesi', 'Board: season bonus review'), go: 'board', ref: 'board:end', source: 'rule' });
   }
+  for (const t of ((s as any).legends?.tributes || []) as { id: string; name: string; season: number; day: number; done?: unknown }[]) if (t.season === s.season && t.day === day) out.push({ kind: 'season', day, title: `${L(lang, 'Jübile (resmi maç değil)', 'Testimonial (not an official match)')} • ${t.name}`, go: 'legends', ref: `legend:${t.id}`, played: !!t.done, source: 'record' });
   for (const w of S.TRANSFER_WINDOWS) { if (day === w.from) out.push({ kind: 'window', day, title: L(lang, 'Transfer dönemi açılır', 'Transfer window opens'), go: 'transfer', source: 'rule' }); if (day === w.to) out.push({ kind: 'window', day, title: L(lang, 'Transfer dönemi kapanır', 'Transfer window closes'), go: 'transfer', source: 'rule' }); }
   return out;
 }
@@ -57,7 +59,7 @@ export function advanceDay(s: Save): AdvanceResult {
   const nm = nextMatch(s); if (!nm) return { ok: false, reason: 'season_over', from, to: from, days: 0, log: [] };
   if (S.matchDay(nm.round) <= c.day) return { ok: false, reason: 'match_due', from, to: from, days: 0, log: [] };
   c.day++; const h = Math.min(24, Math.max(0, S.HOURS_PER_ROUND - c.credit)); if (h > 0) { advanceJobs(s, h); c.credit += h; } // süreli işler günlük 24 saat ilerler (tur toplamı 168 sabit)
-  Press.tick(s); // 31/64: verilen sözün son tarihi geldiyse tek sonuç
+  Press.tick(s); Legends.settleDue(s); // 31/64: verilen sözün son tarihi geldiyse tek sonuç; 54/64: günü gelen jübile
   return { ok: true, reason: 'none', from, to: c.day, days: 1, log: [{ day: c.day, events: 0 }] };
 }
 /** Hedef güne ilerle; maç günü/kritik karar/canlı maçta durur. */
@@ -72,6 +74,6 @@ export function goToNextMatch(s: Save): AdvanceResult { const nm = nextMatch(s);
 export function onMatchDone(s: Save, f: { round: number }) {
   const c = calOf(s); const md = S.matchDay(f.round);
   while (c.day < md) { c.day++; const h = Math.min(24, Math.max(0, S.HOURS_PER_ROUND - c.credit)); if (h > 0) { advanceJobs(s, h); c.credit += h; } }
-  const rest = Math.max(0, S.HOURS_PER_ROUND - c.credit); advanceJobs(s, rest); c.credit = 0; Press.tick(s);
+  const rest = Math.max(0, S.HOURS_PER_ROUND - c.credit); advanceJobs(s, rest); c.credit = 0; Press.tick(s); Legends.settleDue(s);
 }
 export const dateStr = (s: Save, day: number, lang: Lang = 'tr') => S.dateOf(s.season, day).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

@@ -13,15 +13,15 @@ import * as WM from './worldmkt';
 export type Comp = 'league' | S.CupKind;
 export interface CRow { season: number | null; club: string | null; clubName: string | null; comp: Comp | 'prior'; apps: number; starts: number; minutes: number | null; goals: number; assists: number; yellow: number; red: number; ratingSum: number; cleanSheets: number }
 export interface CInjury { season: number; round: number; type: string; matches: number }
-export interface PCareer { v: 1; id: string; name: string; pos: string; rows: CRow[]; injuries: CInjury[]; end?: { season: number; age: number; kind: 'retired' | 'expired' } }
+export interface PCareer { v: 1; id: string; name: string; pos: string; portrait?: string; rows: CRow[]; injuries: CInjury[]; end?: { season: number; age: number; kind: 'retired' | 'expired' } }
 export const RETIRE_AGE = 34;
 
 const store = (s: Save): Record<string, PCareer> => { const a = s as any; return (a.pcareer ||= {}); };
 const blank = (season: number | null, club: string | null, clubName: string | null, comp: CRow['comp']): CRow => ({ season, club, clubName, comp, apps: 0, starts: 0, minutes: comp === 'prior' ? null : 0, goals: 0, assists: 0, yellow: 0, red: 0, ratingSum: 0, cleanSheets: 0 });
 /** Kayıt yoksa oluşturur; mevcut istatistik varsa "önceki toplam" olarak (bilinmeyen sezon/kulüp) taşır. Maç istatistiği EKLENMEDEN önce çağrılmalı. */
-export function ensure(s: Save, p: Pick<Player, 'id' | 'name' | 'position' | 'stats'>): PCareer {
-  const st = store(s); let c = st[p.id]; if (c) { c.name = p.name; c.pos = p.position; return c; }
-  c = st[p.id] = { v: 1, id: p.id, name: p.name, pos: p.position, rows: [], injuries: [] };
+export function ensure(s: Save, p: Pick<Player, 'id' | 'name' | 'position' | 'stats'> & { portrait?: string }): PCareer {
+  const st = store(s); let c = st[p.id]; if (c) { c.name = p.name; c.pos = p.position; if (p.portrait) c.portrait = p.portrait; return c; }
+  c = st[p.id] = { v: 1, id: p.id, name: p.name, pos: p.position, portrait: p.portrait, rows: [], injuries: [] };
   if (p.stats && p.stats.apps > 0) { const r = blank(null, null, null, 'prior'); Object.assign(r, { apps: p.stats.apps, starts: p.stats.starts, goals: p.stats.goals, assists: p.stats.assists, yellow: p.stats.yellow, red: p.stats.red, ratingSum: p.stats.ratingSum, cleanSheets: p.stats.cleanSheets }); c.rows.push(r); }
   return c;
 }

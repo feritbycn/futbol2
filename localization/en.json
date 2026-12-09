@@ -2114,5 +2114,8 @@
   "news.award.glove": "Golden Glove: {name}",
   "news.award.player": "Player of the Year: {name}",
   "news.award.young": "Young Talent of the Year: {name}",
-  "news.award.manager": "You won Manager of the Year"
+  "news.award.manager": "You won Manager of the Year",
+  "menu.legends": "Hall of Fame",
+  "news.legend": "{name} has been named a club legend.",
+  "news.testimonial": "A testimonial was held for {name}; income {income}."
 }

@@ -2114,5 +2114,8 @@
   "news.award.glove": "Altın Eldiven: {name}",
   "news.award.player": "Yılın Futbolcusu: {name}",
   "news.award.young": "Yılın Genç Yeteneği: {name}",
-  "news.award.manager": "Yılın Menajeri ödülünü kazandınız"
+  "news.award.manager": "Yılın Menajeri ödülünü kazandınız",
+  "menu.legends": "Şeref Salonu",
+  "news.legend": "{name} kulübün efsanesi ilan edildi.",
+  "news.testimonial": "{name} için jübile yapıldı; gelir {income}."
 }
