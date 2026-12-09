@@ -41,7 +41,7 @@ export function Home() {
             </div>
             {s.seasonStarted === false ? <><p className="sm mut center">{t('season.notStarted')}</p>
               <div className="fxl">{s.fixtures.filter((x) => x.home === G.MY_ID || x.away === G.MY_ID).sort((a, b) => a.round - b.round).map((x) => { const o = G.clubDef(s, x.home === G.MY_ID ? x.away : x.home); return <div key={x.round} className="row sm"><b className="gold" style={{ width: 74 }}>{t('season.day', { n: x.round })}</b><Emblem club={o} size={20} /><span className="sp">{o.short}</span><Tag>{x.home === G.MY_ID ? t('match.home') : t('match.away')}</Tag></div>; })}</div>
-              <button className="btn full" style={{ marginTop: 8 }} onClick={() => mut((x: G.Save) => { x.seasonStarted = true; x.nextMatchAt = Date.now() + 4 * G.MATCH_INTERVAL_MS; })}>{t('season.start')} ›</button></>
+              <button className="btn full" style={{ marginTop: 8 }} onClick={() => s.pendingClub ? go('team') : mut((x: G.Save) => { x.seasonStarted = true; x.nextMatchAt = Date.now() + 4 * G.MATCH_INTERVAL_MS; })}>{t('season.start')} ›</button></>
               : <button className="btn full" onClick={() => go('prematch')}>{t('home.prepare')} ›</button>}</>)}
         </div>
       </div>
