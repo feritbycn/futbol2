@@ -6,6 +6,7 @@ export function registerDisc(app: express.Express, svc: DiscService, auth: expre
   const R = express.Router(); R.use(auth); const uid = (q: express.Request) => (q as any).user.id as number;
   const send = (res: express.Response, r: any) => (r && r.error ? res.status(r.error === 'unknown_nonce' || r.error === 'expired' ? 410 : r.error === 'invalid' ? 400 : 409).json(r) : res.json(r));
   R.get('/cfg', async (_q, res) => res.json(await svc.cfg()));
+  R.post('/backup', async (q, res) => send(res, await svc.backupPut(uid(q), q.body))); R.get('/backup', async (q, res) => res.json(await svc.backupGet(uid(q))));
   R.get('/me', async (q, res) => res.json(await svc.me(uid(q))));
   R.post('/ad/start', async (q, res) => { const b = z.object({ cat: z.enum(['penalty', 'health', 'fitness', 'morale', 'training', 'stadium', 'scout', 'clan']), pid: z.string().min(1).max(40), pen: z.string().max(120).optional(), kind: z.enum(['yellowAcc', 'secondYellow', 'redNormal', 'redSevere', 'board']).optional(), official: z.boolean().optional() }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.start(uid(q), b.data)); });
   // Üretimde ödül yalnız SSV ile (clanRoutes /api/ads/ssv akışı) verilir; istemciden commit YALNIZ test modunda açıktır.

@@ -73,3 +73,18 @@ describe('ek aşama 1: ayar eşitleme ve klan reklamı toplamı', () => {
     const c = await d.cfg(); expect(c.prices.yellowPardon).toBe(12); expect(c.prices.treatPro).toBe(55); expect(c.enabled.speed1).toBe(false); expect(c.effects.energySmall).toBe(15); expect(c.moraleProdCap).toBe(70); expect(c.prices.redReduce).toBe(20);
   });
 });
+
+describe('ek aşama 2: envanter yedeği ve ürün istatistikleri', () => {
+  it('yedek yazılır/okunur (yeni cihaz), eski sürüm ve geçersiz envanter reddedilir', async () => {
+    const { d } = await mk(); expect(await d.backupGet(5)).toMatchObject({ seq: 0, verified: false });
+    expect(await d.backupPut(5, { seq: 3, inv: { yellowPardon: 2, treatPro: 1 }, hist: [{ id: 'T00003', t: 1, ty: 'buy', msg: 'yellowPardon', diamonds: 10 }], appealsUsed: ['a:1'] })).toMatchObject({ ok: true, seq: 3 });
+    const g = await d.backupGet(5); expect(g.inv).toMatchObject({ yellowPardon: 2, treatPro: 1 }); expect(g.hist[0].id).toBe('T00003'); expect(g.appealsUsed).toEqual(['a:1']);
+    expect(await d.backupPut(5, { seq: 2, inv: { yellowPardon: 9 } })).toMatchObject({ error: 'stale' }); expect(await d.backupPut(5, { seq: 4, inv: { yellowPardon: -1 } })).toMatchObject({ error: 'invalid' }); expect(await d.backupPut(5, { seq: 4, inv: { yellowPardon: 5000 } })).toMatchObject({ error: 'invalid' }); expect(await d.backupPut(5, { seq: 4 })).toMatchObject({ error: 'invalid' });
+    expect((await d.backupGet(5)).inv.yellowPardon).toBe(2); expect((await d.backupGet(6)).inv).toEqual({}); // başka hesabın yedeği ayrı
+  });
+  it('admin ürün istatistikleri: en çok alınan, harcanan elmas, kullanılan ürün; aynı olay iki kez sayılmaz', async () => {
+    const { d } = await mk(); const evs = [{ n: 1, ty: 'buy', msg: 'yellowPardon', diamonds: 10 }, { n: 2, ty: 'buy', msg: 'yellowPardon', diamonds: 10 }, { n: 3, ty: 'buy', msg: 'treatPro', diamonds: 50 }, { n: 4, ty: 'product', msg: 'yellowPardon' }, { n: 5, ty: 'buy', msg: 'bogus', diamonds: 999 }];
+    await d.backupPut(1, { seq: 5, inv: {}, events: evs }); await d.backupPut(1, { seq: 6, inv: {}, events: evs }); // tekrar gönderim
+    const st = await d.stats(); expect(st.today.bought).toEqual({ yellowPardon: 2, treatPro: 1 }); expect(st.today.diamonds).toBe(70); expect(st.today.used).toEqual({ yellowPardon: 1 }); expect(st.today.topProduct).toBe('yellowPardon'); expect(st.today.usedTotal).toBe(1); expect(st.month.diamonds).toBe(70); expect(st.note).toContain('istemci bildirimli');
+  });
+});

@@ -11,7 +11,7 @@ export const newDisc = (): DiscState => ({ pen: [], inv: Object.fromEntries(Obje
 export const disc = (s: Save): DiscState => ((s as any).disc ||= newDisc());
 export const cfgOf = (s: Save): S.DiscCfg => S.mergeDiscCfg(disc(s).cfg ?? { adsEnabled: true }); // yerel kariyerde test reklam açık; admin/sunucu ayarı kayıtta cfg ile gelir
 export let lastVerified = false; export const setVerified = (v: boolean) => { lastVerified = v; };
-const log = (s: Save, l: Omit<DiscLog, 't' | 'id' | 'ver'>) => { const d = disc(s); d.seq = (d.seq || 0) + 1; d.hist.unshift({ id: `T${String(d.seq).padStart(5, '0')}`, ver: lastVerified ? 'server' : 'local', t: Date.now(), ...l }); d.hist.length = Math.min(d.hist.length, 80); };
+const log = (s: Save, l: Omit<DiscLog, 't' | 'id' | 'ver'>) => { const d = disc(s); d.seq = (d.seq || 0) + 1; d.hist.unshift({ id: `T${String(d.seq).padStart(5, '0')}`, ver: lastVerified ? 'server' : 'local', t: Date.now(), ...l }); d.hist.length = Math.min(d.hist.length, 80); scheduleBackup(); };
 const rollDay = (s: Save, now = Date.now()) => { const d = disc(s), day = S.istDay(now); if (d.use.day !== day) d.use = { day, total: 0, cat: 0, players: [] }; return d.use; };
 export const todayUse = (s: Save, now = Date.now()) => { const d = disc(s); const day = S.istDay(now); return d.use.day === day ? d.use : { day, total: 0, cat: 0, players: [] as string[] }; };
 
@@ -116,5 +116,19 @@ export function applyProduct(s: Save, product: S.ProductId, playerId?: string): 
 
 /** Çevrimiçi hesapta yönetim panelindeki ayarlar (fiyat, limit, etki, açık/kapalı) sunucudan alınıp kayda işlenir. Çevrimdışıysa son bilinen ayar kullanılır. */
 export async function syncCfg(): Promise<S.DiscCfg | null> {
-  const { api, getSess } = await on(); if (!getSess()) return null; const r = await api('GET', '/api/disc/cfg'); if (!r.ok) return null; const c = S.mergeDiscCfg(r.data); const { useStore } = await import('./store'); useStore.getState().mutate((x: Save) => { disc(x).cfg = c; }); return c;
+  const { api, getSess } = await on(); if (!getSess()) return null; const r = await api('GET', '/api/disc/cfg'); if (!r.ok) return null; const c = S.mergeDiscCfg(r.data); const { useStore } = await import('./store'); useStore.getState().mutate((x: Save) => { disc(x).cfg = c; }); void restoreBackup(); return c;
+}
+
+// ---- Sunucu yedeği (çevrimiçi hesap): envanter + geçmiş cihaz değişiminde geri yüklenir. İçerik doğrulanmamıştır (istemci bildirimli).
+let bakTimer: any = null;
+export function scheduleBackup() { if (typeof window === 'undefined' || bakTimer) return; bakTimer = setTimeout(() => { bakTimer = null; void pushBackup(); }, 1500); }
+export async function pushBackup(): Promise<boolean> {
+  const { api, getSess } = await on(); if (!getSess()) return false; const { useStore } = await import('./store'); const sv = useStore.getState().save; if (!sv) return false; const d = disc(sv); const seqOf = (id?: string) => Number((id || '').replace('T', '')) || 0;
+  const r = await api('POST', '/api/disc/backup', { seq: d.seq || 0, inv: d.inv, hist: d.hist.slice(0, 80), appealsUsed: d.appealsUsed, events: d.hist.filter((h) => (h.ty === 'buy' || h.ty === 'product') && seqOf(h.id) > ((d as any).sentSeq || 0)).map((h) => ({ n: seqOf(h.id), ty: h.ty, msg: h.msg, diamonds: h.diamonds || 0 })) });
+  if (r.ok) (d as any).sentSeq = d.seq || 0; return r.ok;
+}
+/** Sunucudaki yedek yerelden yeniyse (yeni cihaz / yeniden kurulum) envanteri ve geçmişi geri yükler. */
+export async function restoreBackup(): Promise<boolean> {
+  const { api, getSess } = await on(); if (!getSess()) return false; const r = await api('GET', '/api/disc/backup'); if (!r.ok) return false; const { useStore } = await import('./store'); const b = r.data; let did = false;
+  useStore.getState().mutate((x: Save) => { const d = disc(x); if ((b.seq || 0) > (d.seq || 0)) { d.inv = { ...d.inv, ...b.inv }; d.hist = b.hist; d.appealsUsed = b.appealsUsed; d.seq = b.seq; (d as any).sentSeq = b.seq; did = true; } }); return did;
 }
