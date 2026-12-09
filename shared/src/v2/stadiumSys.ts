@@ -10,6 +10,9 @@ export const STADIUM_SYSTEMS: SysDef[] = [
   { id: 'press', group: 'cast', max: 10, mult: 0.7 }, { id: 'locker', group: 'fac', max: 10, mult: 0.8 }, { id: 'access', group: 'comfort', max: 10, mult: 0.7 }, { id: 'health', group: 'safety', max: 10, mult: 0.9 },
   { id: 'parking', group: 'fac', max: 10, mult: 0.8 }, { id: 'emergency', group: 'safety', max: 10, mult: 0.9 },
 ];
+/** Yeni stadyuma taşınabilen ekipman: takas değerine ikinci kez eklenmez (yatırım hesabına hiç girmez). */
+export const PORTABLE_SYSTEMS = ['camera', 'broadcast', 'screen', 'lighting'];
+export const isPortable = (id: string) => PORTABLE_SYSTEMS.includes(id);
 export const sysById = (id: string) => STADIUM_SYSTEMS.find((x) => x.id === id);
 export const CAMERAS = [2, 8, 16, 32]; export const RESOLUTIONS = ['720p', '1080p', '4K'];
 const base = (modelId: string) => Math.max(20_000, Math.round((modelById(modelId)?.price || 0) * 0.012));

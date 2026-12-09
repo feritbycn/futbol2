@@ -9,7 +9,7 @@ import { modelOf, previewBuy, buyModel, ensureStad } from '../game/stadium';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const fmt = (n: number) => (n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(2)} M` : n >= 1000 ? `${Math.round(n / 1000)} B` : String(n)) + ' TL';
-const ERR: Record<string, [string, string]> = { 'transfer.noMoney': ['Yetersiz bakiye', 'Insufficient funds'], already_owned: ['Bu modele zaten sahipsin', 'You already own this model'], match_active: ['Maç sürerken değiştirilemez', 'Not during a match'], unknown_model: ['Bilinmeyen model', 'Unknown model'] };
+const ERR: Record<string, [string, string]> = { 'transfer.noMoney': ['Yetersiz bakiye', 'Insufficient funds'], already_owned: ['Bu modele zaten sahipsin', 'You already own this model'], match_active: ['Maç sürerken değiştirilemez', 'Not during a match'], job_exists: ['Süren stadyum işi bitmeden takas yapılamaz', 'Finish running stadium jobs first'], unknown_model: ['Bilinmeyen model', 'Unknown model'] };
 
 /** Her model için ÖZGÜN, kapasiteye göre üretilen SVG: tribün halkası sayısı, çatı, ışık direkleri ve yıldız modele göre değişir (paket varlıkları kopyalanmadı). */
 export function StadiumArt({ idx, w = 160 }: { idx: number; w?: number }) {
@@ -40,7 +40,12 @@ export function StadiumCatalog() {
       <h3>{pv.model.name} {L('Stadyumu', 'Stadium')}</h3>
       <div className="sm">{L('Fiyat', 'Price')}: <b>{pv.price.toLocaleString('tr-TR')} TL</b></div><div className="sm">{L('Takas değeri (%70)', 'Trade-in (70%)')}: <b>−{pv.credit.toLocaleString('tr-TR')} TL</b></div>
       <div className="sm">{L('Ödenecek fark', 'To pay')}: <b className="gold">{pv.pay.toLocaleString('tr-TR')} TL</b> • {L('bakiyen', 'balance')} {s.money.toLocaleString('tr-TR')}</div>
+      <div className="sm mut">{L('Uygun yatırım değeri', 'Eligible investment')}: {pv.investedNow.toLocaleString('tr-TR')} TL</div>
       <div className="sm mut">{L('Kapasite', 'Capacity')}: {pv.capNow.toLocaleString('tr-TR')} → {pv.capNew.toLocaleString('tr-TR')} • {L('Genel seviye korunur', 'General level kept')}</div>
+      <div className="sm mut">{L('Kalite', 'Quality')}: {pv.qualityNow} → {pv.qualityNew} • {L('Verim', 'Efficiency')} ×{pv.effNow} → ×{pv.effNew}</div>
+      <div className="sm mut">{L('Tur bakım gideri', 'Upkeep / round')}: {pv.runNow.toLocaleString('tr-TR')} → {pv.runNew.toLocaleString('tr-TR')} TL</div>
+      <div className="sm">{L('Taşınacak ekipman (ikinci kez değerlenmez)', 'Carried equipment (not valued twice)')}: <b>{pv.carry.length ? pv.carry.map((c) => `${c.id} ${c.level}`).join(', ') : '—'}</b></div>
+      <div className="sm mut">{L('Sıfırlanacak (takas değerine dahil)', 'Reset (included in trade value)')}: {pv.reset.length ? pv.reset.map((c) => `${c.id} ${c.level}`).join(', ') : '—'}</div>
       {!pv.ok && <p className="sm" style={{ color: 'var(--red)' }}>{L(...(ERR[pv.err || ''] || ['Uygun değil', 'Not available']))}</p>}
       <div className="row2" style={{ gap: 8, marginTop: 8 }}><button className="btn sec" style={{ minHeight: 44 }} onClick={() => setPick(null)}>{L('Vazgeç', 'Cancel')}</button><button className="btn" style={{ minHeight: 44 }} disabled={!pv.ok || s.money < pv.pay} onClick={buy}>{L('Satın al', 'Buy')}</button></div></Modal>}
     <p className="sm mut">{L(`Toplam yatırım değerin: ${ensureStadInvested(s).toLocaleString('tr-TR')} TL`, `Your investment value: ${ensureStadInvested(s).toLocaleString('tr-TR')} TL`)}</p>

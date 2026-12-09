@@ -37,7 +37,7 @@ describe('20/64 stadyum teknik sistemleri', () => {
     const a = run({}), b = run({ camera: 3, broadcast: 2, var: 1, press: 10, internet: 10 }); const tvOf = (x: any) => (x.tv || []).filter((e: any) => e.cat === 'tv').reduce((t: number, e: any) => t + e.amt, 0); expect(tvOf(b)).toBeGreaterThan(tvOf(a));
     const c = run({ roof: 10, seat: 10 }); const up = (x: any) => (x.tv || []).filter((e: any) => e.note === 'systems').reduce((t: number, e: any) => t + e.amt, 0); expect(up(c)).toBeLessThan(0); expect(up(a)).toBe(0);
   });
-  it('model değişince sistem seviyeleri korunur (yatırım kaybı yok)', () => {
-    const s = base(); s.money = 1e10; startSystem(s, 'seat'); finish(s); expect(ensureStad(s).sys.seat).toBe(1); expect(buyModel(s, 'city').ok).toBe(true); expect(ensureStad(s).sys.seat).toBe(1); expect(systemCards(s).find((c) => c.def.id === 'seat')!.level).toBe(1);
+  it('model değişince taşınabilir ekipman (kamera/yayın/ekran/ışık) korunur, diğerleri takas değerine girip sıfırlanır', () => {
+    const s = base(); s.money = 1e10; startSystem(s, 'camera'); finish(s); startSystem(s, 'seat'); finish(s); expect(buyModel(s, 'city').ok).toBe(true); expect(ensureStad(s).sys.camera).toBe(1); expect(ensureStad(s).sys.seat || 0).toBe(0); expect(systemCards(s).find((c) => c.def.id === 'camera')!.level).toBe(1);
   });
 });

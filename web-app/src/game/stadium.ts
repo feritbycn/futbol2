@@ -1,7 +1,9 @@
 import * as S from '@fi/shared';
 import type { Save } from './state';
+import * as G from './state';
 import * as C from './club';
 import { useStore } from './store';
+import { LIVE } from './live';
 import { jobsOf, active } from './jobs';
 
 /** 19/64 Stadyum modeli: model + kalite yıldızı + genel seviye (stadiumStage, sınırsız) ayrı tutulur. Takım düzeyindedir (menajer anahtarı değil). */
@@ -23,22 +25,31 @@ export const qualityOf = (s: Save) => { const e = C.ensureEco(s); return S.stadi
 export const starterStad = (): Stad => ({ model: 'neighborhood', invested: 0, sys: {}, log: [], traded: false });
 export const addInvested = (s: Save, amt: number) => { ensureStad(s).invested += Math.max(0, Math.round(amt)); };
 
-export interface BuyPreview { ok: boolean; err?: string; model: S.StadiumModel; price: number; credit: number; pay: number; capNow: number; capNew: number }
+export interface BuyPreview {
+  ok: boolean; err?: string; model: S.StadiumModel; price: number; credit: number; pay: number; capNow: number; capNew: number;
+  carry: { id: string; level: number }[]; reset: { id: string; level: number }[]; qualityNow: number; qualityNew: number; runNow: number; runNew: number; effNow: number; effNew: number; investedNow: number;
+}
+/** Takas ön izleme: fiyat/fark, bakım, verim ve kalite karşılaştırması. Maç sürerken ve süreli iş varken takas yoktur. */
 export function previewBuy(s: Save, id: string): BuyPreview {
-  const m = S.modelById(id); const cur = modelOf(s); const empty = { model: m || S.STADIUM_MODELS[0], price: 0, credit: 0, pay: 0, capNow: capacityOf(s), capNew: 0 };
-  if (!m) return { ...empty, ok: false, err: 'unknown_model' }; if (m.id === cur) return { ...empty, ok: false, err: 'already_owned', price: m.price };
-  const tp = S.tradePreview(ensureStadRead(s).invested, id, { alreadyTraded: false }); const capNew = S.capacityOfModel(id, s.stadiumStage);
-  return { ok: tp.ok, err: tp.reason, model: m, price: tp.newPrice, credit: tp.credit, pay: tp.pay, capNow: empty.capNow, capNew };
+  const m = S.modelById(id); const cur = modelOf(s); const sys: Record<string, number> = ((s as any).stad?.sys) || {}; const capNow = capacityOf(s); const lg = G.leagueOf(s.leagueId); const e = C.ensureEco(s);
+  const carry = Object.entries(sys).filter(([k, v]) => v > 0 && S.isPortable(k)).map(([k, v]) => ({ id: k, level: v })); const reset = Object.entries(sys).filter(([k, v]) => v > 0 && !S.isPortable(k)).map(([k, v]) => ({ id: k, level: v }));
+  const invested = ensureStadRead(s).invested; const empty: BuyPreview = { ok: false, model: m || S.STADIUM_MODELS[0], price: 0, credit: 0, pay: 0, capNow, capNew: 0, carry, reset, qualityNow: qualityOf(s), qualityNew: 0, runNow: 0, runNew: 0, effNow: 0, effNew: 0, investedNow: invested };
+  if (!m) return { ...empty, err: 'unknown_model' }; if (m.id === cur) return { ...empty, err: 'already_owned', price: m.price };
+  if (LIVE.id) return { ...empty, err: 'match_active', price: m.price, pay: m.price }; if (active(s, 'stadsys').length || active(s, 'stadium').length) return { ...empty, err: 'job_exists', price: m.price, pay: m.price };
+  const tp = S.tradePreview(invested, id, { alreadyTraded: false }); const carried: Record<string, number> = {}; for (const c of carry) carried[c.id] = c.level;
+  const capNew = Math.min(S.physicalCap(m), Math.round(S.capacityOfModel(id, s.stadiumStage) * S.stadFx(carried).capacityMul)); const qNew = S.stadiumQuality(S.qualityParts(id, carried, e.maint, capNew));
+  const runNow = S.maintCost(s.stadiumStage, lg.tier) + S.sysUpkeep(cur, sys), runNew = Math.round(S.maintCost(s.stadiumStage, lg.tier) * (capNew / Math.max(1, capNow))) + S.sysUpkeep(id, carried);
+  return { ok: tp.ok, err: tp.reason, model: m, price: tp.newPrice, credit: tp.credit, pay: tp.pay, capNow, capNew, carry, reset, qualityNow: empty.qualityNow, qualityNew: qNew, runNow, runNew, effNow: S.efficiencyAt(S.modelById(cur) || S.STADIUM_MODELS[0], s.stadiumStage), effNew: S.efficiencyAt(m, s.stadiumStage), investedNow: invested };
 }
 const ensureStadRead = (s: Save): Stad => (s as any).stad || { ...starterStad(), invested: investedClassic(s.stadiumStage), model: modelOf(s) };
-/** Tek işlem: önce tüm kontroller; başarısızlıkta para ve stadyum DEĞİŞMEZ. İkinci modele geçerken eski model fiyatı yatırım değerine girer, takas payı yeni yatırım sayılmaz. */
-export function buyModel(s: Save, id: string): { ok: true; paid: number; credit: number } | { ok: false; err: string } {
+/** Tek işlem: önce tüm kontroller; başarısızlıkta para ve stadyum DEĞİŞMEZ. Taşınabilir ekipman yeni stadyuma geçer ve takasa ikinci kez eklenmez; diğer sistemler eski yatırımın %70'inde değerlendirilip sıfırlanır. */
+export function buyModel(s: Save, id: string): { ok: true; paid: number; credit: number; carried: number } | { ok: false; err: string } {
   const pv = previewBuy(s, id); if (!pv.ok) return { ok: false, err: pv.err || 'invalid' }; if (s.money < pv.pay) return { ok: false, err: 'transfer.noMoney' };
-  const d = ensureStad(s); const from = d.model;
+  const d = ensureStad(s); const from = d.model; const keep: Record<string, number> = {}; for (const c of pv.carry) keep[c.id] = c.level;
   C.book(s, { cat: 'upgrades', amt: -pv.pay, note: `stadium-model:${id}` });
-  d.model = id; d.invested = pv.pay; // yeni yatırım = gerçekten ödenen; takasla gelen değer ikinci kez takasa eklenmez
-  d.log.push({ at: Date.now(), kind: 'buy', model: id, from, paid: pv.pay, credit: pv.credit, season: s.season }); if (d.log.length > 200) d.log.splice(0, d.log.length - 200);
-  C.onStadiumUp(s); return { ok: true, paid: pv.pay, credit: pv.credit };
+  d.model = id; d.invested = pv.pay; d.sys = keep; d.traded = true; // yeni yatırım = gerçekten ödenen; takasla gelen değer ikinci kez takasa eklenmez
+  d.log.push({ at: Date.now(), kind: 'buy', model: id, from, paid: pv.pay, credit: pv.credit, season: s.season, carried: pv.carry, reset: pv.reset } as any); if (d.log.length > 200) d.log.splice(0, d.log.length - 200);
+  C.onStadiumUp(s); return { ok: true, paid: pv.pay, credit: pv.credit, carried: pv.carry.length };
 }
 
 /** Etkin kayıt için model tabanlı kapasiteyi ekonomi çekirdeğine bildirir (bilet, bilet kategorileri, gider hesapları aynı kapasiteyi görür). */
@@ -54,6 +65,6 @@ export function systemCards(s: Save): SysCard[] { const d = ensureStadRead(s); c
 export function startSystem(s: Save, id: string): { ok: true; cost: number } | { ok: false; err: string } {
   const def = S.sysById(id); if (!def) return { ok: false, err: 'unknown_system' }; const d = ensureStad(s); const lv = d.sys[id] || 0; if (lv >= def.max) return { ok: false, err: 'max' };
   if (active(s, 'stadsys').length) return { ok: false, err: 'job_exists' }; const cost = S.sysCost(d.model, def, lv); if (s.money < cost) return { ok: false, err: 'transfer.noMoney' };
-  C.book(s, { cat: 'upgrades', amt: -cost, note: `stadsys:${id}:${lv + 1}` }); d.invested += cost; const h = S.sysHours(lv);
+  C.book(s, { cat: 'upgrades', amt: -cost, note: `stadsys:${id}:${lv + 1}` }); if (!S.isPortable(id)) d.invested += cost; /* taşınabilir ekipman takas değerine girmez */ const h = S.sysHours(lv);
   jobsOf(s).push({ id: `ss${s.season}-${s.round}-${id}-${lv + 1}`, kind: 'stadsys', label: `${id} ${lv + 1}`, total: h, left: h, ads: 0, prods: 0, done: false, round: s.round, meta: { sys: id, level: lv + 1 } }); return { ok: true, cost };
 }
