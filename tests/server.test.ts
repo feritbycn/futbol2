@@ -23,7 +23,7 @@ describe('sunucu', () => {
     expect((await post('/api/login', { username: 'oyuncu1', password: 'secret1' })).status).toBe(200); expect((await post('/api/login', { username: 'oyuncu1', password: 'yanlis' })).status).toBe(401);
     expect((await fetch(base + '/api/me')).status).toBe(401);
   });
-  it('admin yetkisiz erişilemez', async () => { expect((await fetch(base + '/admin/users')).status).toBe(403); expect((await fetch(base + '/admin/users', { headers: { 'x-admin-token': 'adm' } })).status).toBe(200); });
+  it('admin yetkisiz erişilemez', async () => { expect((await fetch(base + '/admin/users')).status).toBe(401); expect((await fetch(base + '/admin/users', { headers: { 'x-admin-token': 'yanlis' } })).status).toBe(403); expect((await fetch(base + '/admin/users', { headers: { 'x-admin-token': 'adm' } })).status).toBe(200); });
   it('canlı maç: sunucu otoriter, rakip yoksa AI etiketli, komut sunucuda doğrulanır', async () => {
     const token = (await (await post('/api/register', { username: 'Canli1', password: 'secret1' })).json()).token;
     await post('/api/club', { name: 'Canlı FK', short: 'CAN', country: 'TR', gender: 'M', colors: ['#aa0000', '#ffffff'], emblem: { shape: 0, icon: 0, pattern: 0 } }, { authorization: `Bearer ${token}` });
@@ -54,7 +54,7 @@ describe('SkorX sunucu', () => {
   });
   it('yönetim ayarı yalnızca admin ile değişir ve kayda geçer', async () => {
     const A = { 'x-admin-token': 'adm' };
-    expect((await fetch(base + '/admin/club-config', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(403);
+    expect((await fetch(base + '/admin/club-config', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(401);
     expect((await fetch(base + '/admin/club-config', { method: 'PUT', headers: { 'content-type': 'application/json', ...A }, body: JSON.stringify({ skorx: { daily: 7 } }) })).status).toBe(200);
     expect((await (await fetch(base + '/api/club-config')).json()).skorx.daily).toBe(7);
     expect((await (await fetch(base + '/admin/config-log', { headers: A })).json()).length).toBeGreaterThan(0);

@@ -24,6 +24,7 @@ import { ShopService, type PlayVerifier } from './shop';
 import { registerShop } from './shopRoutes';
 import { PushService, type FcmSender } from './push';
 import { registerPush } from './pushRoutes';
+import { AdminAuth, ROLES } from './adminAuth';
 import { CloudSave, registerCloud } from './cloudsave';
 import { Bucket } from './boot';
 import { ClanCalendar, registerClanCal } from './clanCal';
@@ -43,7 +44,7 @@ import { ClanService } from './clan';
 import { registerClan } from './clanRoutes';
 import { GoogleKeys, KeyProvider } from './ssv';
 
-export interface Cfg { fcmSender?: FcmSender; playVerifier?: PlayVerifier; jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number; botWaitMs?: number; workerId?: string; leaseMs?: number; tickMs?: number }
+export interface Cfg { adminLegacy?: boolean; fcmSender?: FcmSender; playVerifier?: PlayVerifier; jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number; botWaitMs?: number; workerId?: string; leaseMs?: number; tickMs?: number }
 const NAME_RE = /^[\p{L}\p{N}_.]{3,16}$/u;
 
 /** Sunucu, kulüp kadrosunu KENDİ üretir (istemci kadro gönderemez) → hile engeli. */
@@ -118,9 +119,20 @@ export function createApp(store: Store, cfg: Cfg) {
   });
 
   // --- Admin ---
-  const admin: express.RequestHandler = (req, res, next) => (req.headers['x-admin-token'] === cfg.adminToken && cfg.adminToken ? next() : res.status(403).json({ error: 'forbidden' }));
+  const adminAuth = new AdminAuth(store, cfg.jwtSecret, cfg.adminToken, cfg.now || Date.now, cfg.adminLegacy !== false); const admin = adminAuth.middleware(); // RBAC + denetim kaydı (ADMIN_TOKEN yalnız acil/ilk kurulum, kapatılabilir)
   app.get('/admin/users', admin, async (_q, r) => r.json((await store.listUsers()).map((u) => ({ id: u.id, username: u.username, banned: u.banned, guest: u.guest, createdAt: u.createdAt }))));
   app.post('/admin/ban/:id', admin, async (q, r) => { await store.ban(Number(q.params.id), !!q.body?.banned); if (q.body?.banned) kick(Number(q.params.id)); r.json({ ok: true }); });
+  // ---- yönetici hesapları (RBAC): giriş, roller, hesap yönetimi, denetim geçmişi
+  const admErr = (r: any) => (r && r.error ? ({ locked: 429, bad_credentials: 401, exists: 409, not_found: 404 } as Record<string, number>)[r.error] || 400 : 200);
+  app.post('/admin/login', async (q, r) => { const o: any = await adminAuth.login(String(q.body?.name || ''), String(q.body?.password || '')); await adminAuth.audit({ admin: String(q.body?.name || '').slice(0, 32).toLowerCase(), roles: [], legacy: false, method: 'POST', path: '/admin/login', perm: 'login', status: admErr(o) }); r.status(admErr(o)).json(o); });
+  app.get('/admin/me', admin, async (q, r) => r.json({ name: (q as any).admin.name, roles: (q as any).admin.roles, legacy: (q as any).admin.legacy, perms: ROLES }));
+  app.get('/admin/accounts', admin, async (_q, r) => r.json({ accounts: await adminAuth.accounts(), roles: Object.keys(ROLES) }));
+  app.post('/admin/accounts', admin, async (q, r) => { const o: any = await adminAuth.create((q as any).admin.name, q.body || {}); r.status(admErr(o)).json(o); });
+  app.put('/admin/accounts/:name', admin, async (q, r) => { const o: any = await adminAuth.update(String(q.params.name), q.body || {}); r.status(admErr(o)).json(o); });
+  app.get('/admin/admin-audit', admin, async (q, r) => r.json(await adminAuth.auditList(Number(q.query.before) || undefined, Number(q.query.limit) || 50)));
+  app.get('/admin/admin-audit/verify', admin, async (_q, r) => r.json(await adminAuth.verifyAudit()));
+  app.get('/admin/overview', admin, async (_q, r) => { const us = await store.listUsers(); r.json({ users: us.length, banned: us.filter((u) => u.banned).length, guests: us.filter((u) => u.guest).length, disc: await disc.stats(), auditEntries: (await adminAuth.auditList(undefined, 1)).total }); });
+  app.get('/admin/release-status', admin, async (_q, r) => { const dc = await disc.cfg(); r.json({ fcm: !!cfg.fcmSender, admobUnit: !!(cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID), ssvKeys: true, billing: !!cfg.playVerifier, testAds: !!(cfg.discTest || process.env.DISC_ADS_TEST === '1'), adsEnabled: dc.adsEnabled, legacyAdminToken: cfg.adminLegacy !== false }); });
 
   registerSkorx(app, store, auth, admin, cfg.now || Date.now);
   const clans = new ClanService(store, cfg.now || Date.now);
