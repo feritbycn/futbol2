@@ -12,6 +12,11 @@ export function EffectFrame({ kind, animated = true, children }: { kind: S.Effec
   if (kind === 'none') return <>{children}</>;
   return <div className={`fxf ${kind}`} style={animated ? undefined : { animation: 'none' }}><div className="fxin">{children}</div></div>;
 }
+/** Arma halkası: ışık yalnız kenarda akar. */
+export function FxCrest({ kind, animated = true, children }: { kind: S.EffectKind; animated?: boolean; children: React.ReactNode }) {
+  if (kind === 'none' || !kind) return <>{children}</>;
+  return <span className={`fxc ${kind}`} style={animated ? undefined : { animation: 'none' }}>{children}</span>;
+}
 /** Oyuncu satırı efekti: üye adının etrafında ince çerçeve + parıltı. */
 export function PlayerFx({ kind, animated = true, children }: { kind: S.EffectKind; animated?: boolean; children: React.ReactNode }) {
   if (kind === 'none') return <>{children}</>;
@@ -96,14 +101,14 @@ function WeeklyBoard({ clanId }: { clanId?: number }) {
   if (!d) return null; const list: any[] = d[k] || [];
   return <div className="card"><h3>{t('v2.weekly.title')}</h3><p className="sm mut">{d.week ? t('v2.weekly.info') : t('v2.weekly.none')}</p>
     <div className="seg"><button className={k === 'clans' ? 'on' : ''} onClick={() => setK('clans')}>{t('v2.weekly.clans')}</button><button className={k === 'users' ? 'on' : ''} onClick={() => setK('users')}>{t('v2.weekly.users')}</button></div>
-    {list.map((r) => <div key={r.rank} className="row sm" style={{ padding: '4px 0', ...(k === 'clans' && r.id === clanId ? { color: 'var(--gold)' } : {}) }}><b style={{ width: 28 }}>{MEDAL[r.rank - 1] || r.rank}</b><span className="sp">{r.name}</span>{r.rank <= 2 && <Tag c="y">{t(r.rank === 1 ? 'v2.weekly.first' : 'v2.weekly.second')}</Tag>}<b>{r.score}</b></div>)}
+    {list.map((r) => <div key={r.rank} className="row sm" style={{ padding: '4px 0', ...(k === 'clans' && r.id === clanId ? { color: 'var(--gold)' } : {}) }}><b style={{ width: 28 }}>{MEDAL[r.rank - 1] || r.rank}</b><span className="sp">{k === 'clans' && r.rank <= 10 ? <PlayerFx kind={S.effectForRank(r.rank)} animated={S.ANIMATED[S.effectForRank(r.rank)]}>{r.name}</PlayerFx> : r.name}</span>{r.rank <= 2 && <Tag c="y">{t(r.rank === 1 ? 'v2.weekly.first' : 'v2.weekly.second')}</Tag>}<b>{r.score}</b></div>)}
   </div>;
 }
 function Overview({ clan, wallet, effect }: { clan: any; wallet: any; effect: any }) {
   const pt = S.prestigeTier(clan.prestige), ft = S.fanTitle(clan.fans); const go = useStore((x) => x.go);
   const tr = getTestRank(); const kind: S.EffectKind = tr ? S.effectForRank(tr) : effect?.kind || 'none'; const animated = tr ? S.ANIMATED[kind] : !!effect?.animated;
   return <>
-    <EffectFrame kind={kind} animated={animated}><div className="card"><div className="row2"><Crest id={clan.crest} size={52} /><b style={{ fontSize: 18 }}>{clan.name}</b><Tag>{clan.tag}</Tag>{kind !== 'none' && <Tag c="y">{t(`v2.effect.${kind}`)}</Tag>}</div><p className="sm mut">{clan.desc || '—'}</p>
+    <EffectFrame kind={kind} animated={animated}><div className="card"><div className="row2"><FxCrest kind={kind} animated={animated}><Crest id={clan.crest} size={52} /></FxCrest><b style={{ fontSize: 18 }}>{clan.name}</b><Tag>{clan.tag}</Tag>{kind !== 'none' && <Tag c="y">{t(`v2.effect.${kind}`)}</Tag>}</div><p className="sm mut">{clan.desc || '—'}</p>
       <div className="row sm"><span>{t('v2.members')}</span><span className="sp" /><b>{clan.memberCount}/{clan.cap}</b></div>
       <div className="row sm"><span>{t('v2.prestige')}</span><span className="sp" /><b>{Math.round(clan.prestige)} · {pt.name}</b></div><Bar v={clan.prestige} kind="y" />
       <div className="row sm" style={{ marginTop: 6 }}><span>{t('v2.motivation')}</span><span className="sp" /><b>{Math.round(clan.motivation)}</b></div><Bar v={clan.motivation} kind="g" />
@@ -152,7 +157,7 @@ function Wars({ clan, onChange }: { clan: any; onChange: () => void }) {
       <div className="row2" style={{ gap: 6 }}><button className="btn sm" onClick={() => loadAn(act.id)}>{t('v2.war.analysis')}</button>
         {w.d.canManage && act.status === 'scheduled' && <button className="btn sec sm" disabled={sel.length !== act.size} onClick={() => done(api('POST', '/api/war/roster', { warId: act.id, roster: sel }))}>{t('v2.war.setRoster')} ({sel.length}/{act.size})</button>}</div>
       {w.d.canManage && act.status === 'scheduled' && <div className="row2" style={{ gap: 4, flexWrap: 'wrap', marginTop: 6 }}>{mem.map((m) => <button key={m.userId} className={`btn sm ${sel.includes(m.userId) ? '' : 'sec'}`} onClick={() => toggle(m.userId)}>{m.name}</button>)}</div>}</div>}
-    {an && open && <div className="card"><div className="row2"><Crest id={an.clan.crest} size={40} /><b>{an.clan.name}</b><Tag>{an.clan.tag}</Tag><span className="sp" /><button className="btn sec sm" onClick={() => { setAn(null); setOpen(''); }}>×</button></div>
+    {an && open && <div className="card"><div className="row2"><FxCrest kind={an.clan.fx || 'none'} animated={S.ANIMATED[(an.clan.fx || 'none') as S.EffectKind]}><Crest id={an.clan.crest} size={40} /></FxCrest><PlayerFx kind={an.clan.fx || 'none'} animated={S.ANIMATED[(an.clan.fx || 'none') as S.EffectKind]}><b>{an.clan.name}</b></PlayerFx><Tag>{an.clan.tag}</Tag><span className="sp" /><button className="btn sec sm" onClick={() => { setAn(null); setOpen(''); }}>×</button></div>
       <div className="row sm"><span>{t('v2.war.an.league')}</span><span className="sp" /><b>{t(`v2.war.tier.${S.CLAN_TIERS.indexOf(an.clan.league)}`)}</b></div>
       <div className="row sm"><span>{t('v2.prestige')}</span><span className="sp" /><b>{an.clan.prestige}</b></div><div className="row sm"><span>{t('v2.war.an.motivation')}</span><span className="sp" /><b>{an.clan.motivation}</b></div>
       <div className="row sm"><span>{t('v2.fanPower')}</span><span className="sp" /><b>{an.clan.fans.toLocaleString('tr-TR')}</b></div><div className="row sm"><span>{t('v2.war.an.avg')}</span><span className="sp" /><b>{an.avgStrength}</b></div>
