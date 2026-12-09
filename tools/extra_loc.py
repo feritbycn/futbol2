@@ -1,0 +1,31 @@
+# Premium arayüz güncellemesi için ek çeviri anahtarları (tr/en). Diğer diller İngilizceye düşer.
+EN_X = {
+ 'ctier.bronze':'Bronze','ctier.silver':'Silver','ctier.gold':'Gold','ctier.diamond':'Diamond','ctier.elite':'Elite','ctier.legend':'Legend','ctier.icon':'Icon',
+ 'fx.buy':'NEW SIGNING!','fx.sell':'SOLD!','fx.upgrade':'CARD UPGRADE!','fx.star':'NEW STAR!','fx.ovrUp':'RATING UP!','fx.skill':'NEW SKILL!','fx.levelUp':'LEVEL UP!','fx.transfer':'TRANSFER COMPLETE','fx.legend':'LEGENDARY SIGNING!','fx.win':'VICTORY!','fx.trophy':'TROPHY!','fx.promotion':'PROMOTION!','fx.power':'TEAM POWER UP',
+ 'grp.GK':'Goalkeeper','grp.DEF':'Defence','grp.MID':'Midfield','grp.ATT':'Attack',
+ 'req.level':'Level','req.devPoints':'Development points','req.potential':'Potential','req.performance':'Match performance','req.max':'Max stars',
+ 'common.reset':'Reset','detail.abilities':'Abilities','detail.addBench':'Add to bench','detail.addXI':'Add to line-up','detail.develop':'Develop','detail.extend':'Extend contract','detail.starReq':'Star-up requirements missing','detail.teachSkill':'Teach skill','detail.train':'Train','detail.watch':'Add to watchlist','detail.unwatch':'Remove from watchlist',
+ 'dev.sub':'Star development','filter.country':'Country','filter.stars':'Stars','more.menu':'More',
+ 'mg.squad':'Squad','mg.dev':'Development','mg.devN':'{n} ready','mg.ready':'{n} ready','mg.skills':'Special skills','mg.skillsN':'{n} skills','mg.kits':'Kits','mg.formations':'Formations','mg.captain':'Captain','mg.bench':'Bench','mg.penalty':'Penalty taker','mg.freekick':'Free-kick taker','mg.corners':'Corner takers',
+ 'notif.title':'Notifications','notif.none':'No notifications.','notif.injured':'{n} injured player(s)','notif.suspended':'{n} suspended player(s)','notif.offers':'{n} transfer offer(s)','notif.starReady':'{n} player(s) ready for a star','notif.match':'Match ready to play','notif.seasonEnd':'Season finished',
+ 'picker.hint':'Pick a player from your starting XI. Best suited are listed first.','player.position':'Position',
+ 'skills.learn':'Learn','skills.new':'Not learned','skills.slots':'Skill slots','skills.upgrade':'Upgrade',
+ 'team.autoSetup':'Auto setup','team.best11':'Best XI',
+ 'transfer.accept':'Accept','transfer.decline':'Decline','transfer.missing':'Missing','transfer.noOffers':'No offers right now.','transfer.searchPlayer':'Search player...','transfer.subtitle':'Sign the best footballers in the world!','transfer.watchlist':'Watchlist','transfer.offers':'Offers','transfer.loans':'Loan players',
+ 'boost.xp':'XP boost',
+}
+TR_X = {
+ 'ctier.bronze':'Bronz','ctier.silver':'Gümüş','ctier.gold':'Altın','ctier.diamond':'Elmas','ctier.elite':'Elit','ctier.legend':'Efsane','ctier.icon':'İkon',
+ 'fx.buy':'YENİ TRANSFER!','fx.sell':'SATILDI!','fx.upgrade':'KART YÜKSELDİ!','fx.star':'YENİ YILDIZ!','fx.ovrUp':'GÜÇ ARTTI!','fx.skill':'YENİ YETENEK!','fx.levelUp':'SEVİYE ATLADIN!','fx.transfer':'TRANSFER TAMAM','fx.legend':'EFSANE TRANSFER!','fx.win':'GALİBİYET!','fx.trophy':'KUPA!','fx.promotion':'LİG YÜKSELDİN!','fx.power':'TAKIM GÜCÜ ARTTI',
+ 'grp.GK':'Kaleci','grp.DEF':'Defans','grp.MID':'Orta saha','grp.ATT':'Hücum',
+ 'req.level':'Seviye','req.devPoints':'Gelişim puanı','req.potential':'Potansiyel','req.performance':'Maç performansı','req.max':'Maksimum yıldız',
+ 'common.reset':'Sıfırla','detail.abilities':'Yetenekler','detail.addBench':'Yedeğe ekle','detail.addXI':'Kadroya ekle','detail.develop':'Geliştir','detail.extend':'Sözleşme uzat','detail.starReq':'Yıldız için eksikler','detail.teachSkill':'Yetenek öğret','detail.train':'Antrenman yap','detail.watch':'Takip listesine ekle','detail.unwatch':'Takipten çıkar',
+ 'dev.sub':'Yıldız gelişimi','filter.country':'Ülke','filter.stars':'Yıldız','more.menu':'Diğer',
+ 'mg.squad':'Kadro','mg.dev':'Gelişim','mg.devN':'{n} hazır','mg.ready':'{n} hazır','mg.skills':'Özel Yetenekler','mg.skillsN':'{n} yetenek','mg.kits':'Formalar','mg.formations':'Dizilişler','mg.captain':'Kaptan','mg.bench':'Yedekler','mg.penalty':'Penaltıcı','mg.freekick':'Frikikçi','mg.corners':'Korner Kullanıcıları',
+ 'notif.title':'Bildirimler','notif.none':'Bildirim yok.','notif.injured':'{n} sakat oyuncu','notif.suspended':'{n} cezalı oyuncu','notif.offers':'{n} transfer teklifi','notif.starReady':'{n} oyuncu yıldız için hazır','notif.match':'Maç oynanmaya hazır','notif.seasonEnd':'Sezon bitti',
+ 'picker.hint':'İlk 11\'den bir oyuncu seç. En uygun olanlar üstte.','player.position':'Mevki',
+ 'skills.learn':'Öğret','skills.new':'Öğrenilmedi','skills.slots':'Yetenek yuvası','skills.upgrade':'Geliştir',
+ 'team.autoSetup':'Otomatik Kur','team.best11':'En İyi 11',
+ 'transfer.accept':'Kabul et','transfer.decline':'Reddet','transfer.missing':'Eksik','transfer.noOffers':'Şu an teklif yok.','transfer.searchPlayer':'Oyuncu ara...','transfer.subtitle':'Dünyanın en iyi futbolcularını kadrona kat!','transfer.watchlist':'Takip Listem','transfer.offers':'Tekliflerim','transfer.loans':'Kiralık Oyuncular',
+ 'boost.xp':'XP desteği',
+}

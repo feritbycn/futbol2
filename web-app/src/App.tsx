@@ -1,0 +1,27 @@
+import React, { useEffect } from 'react';
+import { useStore } from './game/store';
+import { setLang, detectLanguage, onLangChange } from './i18n';
+import { CardDefs } from './ui/card';
+import { FxOverlay } from './ui/fx';
+import { Splash, LangSelect, Auth, ClubCreate } from './screens/onboarding';
+import { Home, Team, Tactics_, League, Transfer, Training } from './screens/main';
+import { PreMatch, Live, Report, SeasonEnd, Matches } from './screens/match';
+import { Roster, Bench, Picker, Kits, Formations, Skills, Development, Notifications } from './screens/squad';
+import { More, Stadium, Finance, Staff, Facilities, Store, Career, Achievements, Press, Profile, Clan, Social, Ranking, Online, Settings } from './screens/more';
+
+import { Fans, TicketsScreen, StadiumBiz, ClubShop, Sponsors, Reputation, NewsCenter, FinanceCenter } from './screens/club';
+import { SkorX } from './screens/skorx';
+import { Center } from './screens/center';
+const SCREENS: Record<string, React.ComponentType> = {
+  splash: Splash, lang: LangSelect, auth: Auth, club: ClubCreate, home: Home, team: Team, tactics: Tactics_, league: League, transfer: Transfer, training: Training,
+  prematch: PreMatch, live: Live, report: Report, seasonEnd: SeasonEnd, matches: Matches, more: Center, center: Center, stadium: Stadium, finance: FinanceCenter, staff: Staff, facilities: Facilities,
+  store: Store, career: Career, achievements: Achievements, press: Press, profile: Profile, clan: Clan, social: Social, ranking: Ranking, online: Online, settings: Settings, roster: Roster, bench: Bench, picker: Picker, kits: Kits, formations: Formations, skills: Skills, development: Development, notifications: Notifications, fans: Fans, tickets: TicketsScreen, bizs: StadiumBiz, shop: ClubShop, sponsors: Sponsors, reputation: Reputation, news: NewsCenter,  skorx: SkorX,
+};
+export function App() {
+  const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
+  const [, force] = React.useReducer((x) => x + 1, 0);
+  useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);
+  useEffect(() => { document.documentElement.dataset.theme = save?.settings.theme || 'dark'; document.body.classList.toggle('reduce', !!save?.settings.reduceMotion); document.body.classList.remove('q-high', 'q-medium', 'q-low'); document.body.classList.add('q-' + (save?.settings.quality || 'high')); }, [save?.settings.theme, save?.settings.reduceMotion, save?.settings.quality]);
+  const C = SCREENS[screen] || Home;
+  return <div className="app"><CardDefs /><C /><FxOverlay />{toast && <div className="toast">{toast}</div>}</div>;
+}

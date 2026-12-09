@@ -1,0 +1,439 @@
+// Oyun durumu ve kurallar (saf fonksiyonlar). Arayüz bu dosyayı store üzerinden çağırır.
+import {
+  Player, Tactics, DEFAULT_TACTICS, RoleId, Gender, buildWorld, ClubDef, LeagueDef, World, generateBotSquad, generatePlayer, createRng, hashString,
+  roundRobin, Fixture, Row, applyResult, sortTable, emptyRow, DEFAULT_ECONOMY, applyXp, marketValue, weeklySalary, maxSalePrice, transferTax, loanFee,
+  LoanTerm, LOAN_MATCHES, STADIUM_STAGES, stadiumUpgradeCost, attendance, getFormation, autoLineup, autoBench, teamStrength, TRAININGS, TrainingId,
+  getTraining, applyTraining, canStarUp, ovrAt, isAvailable, FORMATIONS, clamp, refreshOvr, emptyStats, COUNTRIES, SkillId, SKILL_FOR_GK, SKILL_FOR_FIELD,
+} from '@fi/shared';
+import type { Eco } from '@fi/shared';
+import * as C from './club';
+import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
+
+export const SAVE_KEY = 'fi-save-v1';
+export interface ClubInfo {
+  id: string; name: string; short: string; country: string; leagueId: string; gender: Gender; colors: [string, string];
+  emblem: { shape: number; icon: number; pattern: number }; stadiumName: string; slogan: string; awayColors: [string, string];
+}
+export interface HistoryItem { season: number; round: number; opp: string; home: boolean; gf: number; ga: number; xp: number; money: number; motm: string }
+export interface Offer { id: string; playerId: string; club: string; price: number }
+export interface Kit { c1: string; c2: string; pattern: number }
+export interface Settings {
+  crowd?: boolean; sound: boolean; vibration: boolean; reduceMotion: boolean; quality: 'high' | 'medium' | 'low'; colorblind: boolean; serverUrl: string; theme: 'dark' | 'light';
+}
+export interface Save {
+  v: 1; lang: string; username: string; clanCrest?: string; avatar?: string; avatarChanges?: number; guest: boolean; email?: string; createdAt: number;
+  managerLevel: number; xp: number; money: number; diamonds: number;
+  club: ClubInfo; players: Player[]; market: Player[]; marketSeed: number;
+  formationId: string; tactics: Tactics; lineupIds: string[]; benchIds: string[]; roles: Record<string, RoleId>;
+  chemistry: number; morale: number; tactical: number;
+  season: number; round: number; fixtures: Fixture[]; table: Record<string, Row>; leagueId: string; clubsInLeague: string[];
+  history: HistoryItem[]; trophies: number; titles: number;
+  stadiumStage: number; fans: number; ticketPrice: number; lastAttendance: number;
+  purchases: Record<string, { cost: number; value: number }>;
+  staff: Record<string, number>; facilities: Record<string, number>;
+  boosts: { shot: number; pass: number; fitness: number; morale: number; chemistry: number };
+  stats: { played: number; won: number; drawn: number; lost: number; gf: number; ga: number; cleanSheets: number; trained: number; bought: number };
+  claimed: string[]; adsToday: number; adsDay: number; exemptionCards: number;
+  mode: 'auto' | 'manual' | 'mixed'; watch: 'fast' | 'summary' | 'normal' | 'detailed';
+  settings: Settings; tutorialDone: boolean; watchlist?: string[]; offers?: Offer[]; setPieces?: Partial<SetPieceTakers>; kits?: { home: Kit; away: Kit; third: Kit }; pending?: { opp: string; home: boolean } | null; eco?: Eco;
+}
+
+let _world: World | null = null;
+export const world = (): World => (_world ||= buildWorld());
+export const leagueOf = (id: string): LeagueDef => world().leagues.find((l) => l.id === id) as LeagueDef;
+export const MY_ID = 'ME';
+
+export function clubDef(save: Save, id: string): ClubDef {
+  if (id === MY_ID) {
+    const c = save.club;
+    return { id: MY_ID, name: c.name, short: c.short, country: c.country, leagueId: save.leagueId, tier: leagueOf(save.leagueId).tier, gender: c.gender, colors: c.colors, emblem: c.emblem,
+      baseOvr: 60, fans: save.fans };
+  }
+  return world().clubs.find((c) => c.id === id) as ClubDef;
+}
+
+const botCache = new Map<string, Player[]>();
+export function botSquad(club: ClubDef, season: number): Player[] {
+  const k = `${club.id}:${season}`;
+  let s = botCache.get(k);
+  if (!s) {
+    // Botlar sezonlar içinde hafifçe gelişir/geriler (deterministik)
+    const drift = (hashString(`${club.id}:${season}`) % 7) - 3;
+    s = generateBotSquad(club, season, drift * 0.5);
+    botCache.set(k, s);
+    if (botCache.size > 160) botCache.delete(botCache.keys().next().value as string);
+  }
+  return s;
+}
+
+const POS22 = ['GK', 'GK', 'CB', 'CB', 'CB', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'ST', 'ST', 'CF', 'CM', 'CB', 'GK'] as const;
+function genMyPlayers(club: ClubInfo, baseOvr: number, seed: string): Player[] {
+  const rng = createRng(`start:${seed}`);
+  return POS22.map((pos, i) => {
+    const starter = i < 14;
+    const ovr = clamp(Math.round(baseOvr + rng.normal(starter ? 1 : -4, 2.5)), 35, 85);
+    const nat = rng.chance(0.7) ? club.country : undefined;
+    const p = generatePlayer(rng.fork(`p${i}`), { gender: club.gender, nationality: nat && ['TR', 'GB', 'ES', 'DE'].includes(nat) ? nat : undefined, position: pos, ovr, index: i + 1 });
+    p.id = `U${seed}-${i}`; p.fitness = 100; p.stats = emptyStats();
+    p.contract = { salary: weeklySalary(p.marketValue), seasonsLeft: 2 };
+    return p;
+  });
+}
+
+export function genMarket(save: Pick<Save, 'club' | 'leagueId' | 'managerLevel'>, seed: number, n = 48): Player[] {
+  const rng = createRng(`market:${seed}`);
+  const base = leagueOf(save.leagueId).baseOvr;
+  const out: Player[] = [];
+  for (let i = 0; i < n; i++) {
+    const pos = rng.pick([...POS22]);
+    const ovr = clamp(Math.round(base + rng.normal(0, 7)), 38, 96);
+    const p = generatePlayer(rng.fork(`m${i}`), { gender: save.club.gender, position: pos, ovr, index: 400 + (seed * 7 + i) % 4000 });
+    p.id = `M${seed}-${i}`; p.fitness = 100;
+    p.contract = { salary: weeklySalary(p.marketValue), seasonsLeft: rng.int(1, 4) };
+    out.push(p);
+  }
+  return out.sort((a, b) => b.ovr - a.ovr);
+}
+
+export interface NewGameOpts {
+  lang: string; username: string; guest: boolean; email?: string; club: Omit<ClubInfo, 'id' | 'leagueId' | 'awayColors'> & { leagueId: string }; difficultyBase?: number;
+}
+export function newSave(o: NewGameOpts): Save {
+  const lg = leagueOf(o.club.leagueId);
+  const club: ClubInfo = { ...o.club, id: MY_ID, awayColors: [o.club.colors[1], o.club.colors[0]] };
+  const seed = String(hashString(o.username + Date.now()) % 99999);
+  const players = genMyPlayers(club, lg.baseOvr - 1, seed);
+  const f = getFormation('4-4-2');
+  const xi = autoLineup(players, f);
+  const base: Save = {
+    v: 1, lang: o.lang, username: o.username, guest: o.guest, email: o.email, createdAt: Date.now(), managerLevel: 1, xp: 0, money: DEFAULT_ECONOMY.startBudget, diamonds: DEFAULT_ECONOMY.startDiamonds,
+    club, players, market: [], marketSeed: 1, formationId: '4-4-2', tactics: { ...DEFAULT_TACTICS }, lineupIds: xi.map((a) => a.player.id), benchIds: autoBench(players, xi).map((p) => p.id), roles: {},
+    chemistry: 55, morale: 60, tactical: 50, season: 1, round: 1, fixtures: [], table: {}, leagueId: lg.id, clubsInLeague: [], history: [], trophies: 0, titles: 0,
+    stadiumStage: 0, fans: Math.round(lg.teams * 120), ticketPrice: 20, lastAttendance: 0, purchases: {}, staff: {}, facilities: {}, boosts: { shot: 0, pass: 0, fitness: 0, morale: 0, chemistry: 0 },
+    stats: { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, cleanSheets: 0, trained: 0, bought: 0 }, claimed: [], adsToday: 0, adsDay: 0, exemptionCards: 0,
+    mode: 'mixed', watch: 'summary', tutorialDone: false,
+    settings: { sound: true, vibration: true, reduceMotion: false, quality: 'high', colorblind: false, serverUrl: '', theme: 'dark' },
+  };
+  base.market = genMarket(base, 1);
+  startSeason(base);
+  C.ensureEco(base); C.ensureSales(base);
+  return base;
+}
+
+/** Ligdeki kulüpler: bot kulüplerden biri çıkarılır, yerine oyuncunun kulübü girer. */
+export function startSeason(s: Save) {
+  const lg = leagueOf(s.leagueId);
+  let ids = world().clubs.filter((c) => c.leagueId === lg.id).map((c) => c.id);
+  if (!s.clubsInLeague.length) ids = [...ids.slice(0, ids.length - 1), MY_ID]; // en zayıf bot yerine oyuncu
+  else ids = world().clubs.filter((c) => c.leagueId === lg.id).slice(0, lg.teams - 1).map((c) => c.id).concat(MY_ID);
+  s.clubsInLeague = ids;
+  const rng = createRng(`fx:${s.season}:${lg.id}:${s.username}`);
+  s.fixtures = roundRobin(ids, rng);
+  s.table = Object.fromEntries(ids.map((id) => [id, emptyRow(id)]));
+  s.round = 1;
+}
+
+export const myFixture = (s: Save): Fixture | undefined => s.fixtures.find((f) => f.round === s.round && (f.home === MY_ID || f.away === MY_ID));
+export const totalRounds = (s: Save) => Math.max(...s.fixtures.map((f) => f.round));
+export const seasonOver = (s: Save) => s.round > totalRounds(s);
+export const standings = (s: Save) => sortTable(Object.values(s.table), s.fixtures.filter((f) => f.played));
+export const myRank = (s: Save) => standings(s).findIndex((r) => r.id === MY_ID) + 1;
+
+export function staffBonus(s: Save) { return clamp(Object.values(s.staff).reduce((a, b) => a + b * 0.004, 0), 0, 0.04); }
+
+export function mySetup(s: Save, over: Partial<{ mode: Save['mode']; tactics: Tactics }> = {}): TeamSetup {
+  const players = s.players.filter((p) => !(p as any)._loanedOut);
+  const b = s.boosts;
+  return buildSetup({
+    clubId: MY_ID, name: s.club.name, short: s.club.short, color: s.kits?.home.c1 || s.club.colors[0], gender: s.club.gender, players, formationId: s.formationId,
+    tactics: over.tactics || s.tactics, lineupIds: s.lineupIds.length === 11 ? s.lineupIds : undefined, benchIds: s.benchIds, roles: s.roles,
+    chemistry: clamp(s.chemistry + (b.chemistry > 0 ? 4 : 0), 0, 100), morale: clamp(s.morale + (b.morale > 0 ? 5 : 0), 0, 100), tactical: s.tactical, staffBonus: staffBonus(s), mode: over.mode || s.mode, setPieces: validSetPieces(s),
+  });
+}
+function validSetPieces(s: Save): Partial<SetPieceTakers> | undefined {
+  const sp = s.setPieces; if (!sp) return undefined; const ids = new Set(s.lineupIds); const out: any = {};
+  for (const k of Object.keys(sp) as (keyof SetPieceTakers)[]) if (sp[k] && ids.has(sp[k] as string)) out[k] = sp[k];
+  return out;
+}
+export function botSetup(s: Save, id: string): TeamSetup {
+  const c = clubDef(s, id);
+  const players = botSquad(c, s.season);
+  const forms = ['4-4-2', '4-3-3', '4-2-3-1', '4-5-1', '3-5-2'];
+  const f = forms[hashString(id + s.season) % forms.length];
+  const rng = createRng(`bt:${id}:${s.season}`);
+  return buildSetup({ clubId: id, name: c.name, short: c.short, color: c.colors[0], gender: c.gender, players, formationId: f, isBot: true, mode: 'auto',
+    tactics: { mentality: rng.pick(['defensive', 'balanced', 'balanced', 'attacking'] as const), press: rng.pick(['low', 'normal', 'normal', 'high'] as const), passing: rng.pick(['short', 'mixed', 'long'] as const) }, chemistry: 60, morale: 60, tactical: 55 });
+}
+export function matchConfig(s: Save, f: Fixture, my?: Partial<{ mode: Save['mode'] }>): MatchConfig {
+  const home = f.home === MY_ID ? mySetup(s, my) : botSetup(s, f.home);
+  const away = f.away === MY_ID ? mySetup(s, my) : botSetup(s, f.away);
+  return { id: f.id, seed: `${s.username}:${s.season}:${f.id}`, home, away, rules: C.homeRules(s, f) };
+}
+export const setupPower = (t: TeamSetup) => {
+  const f = getFormation(t.formationId);
+  const xi = t.lineup.map((l, i) => ({ player: l.player, slot: f.slots[i] || { pos: l.pos, x: l.x, y: l.y }, slotIndex: i }));
+  return teamStrength(xi as any, t.bench, { chemistry: t.chemistry, morale: t.morale, tactical: t.tactical });
+};
+
+export function addXp(s: Save, gain: number) {
+  const r = applyXp(s.managerLevel, s.xp, gain);
+  s.managerLevel = r.level; s.xp = r.xp;
+  return r.levelsGained;
+}
+
+/** Oynanan maçtan sonra tüm durumu günceller ve ligin diğer maçlarını simüle eder. */
+export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
+  const myHome = f.home === MY_ID, mySide = myHome ? 'home' : 'away';
+  const gf = res.score[myHome ? 0 : 1], ga = res.score[myHome ? 1 : 0];
+  f.played = true; f.hg = res.score[0]; f.ag = res.score[1];
+  applyResult(s.table, f.home, f.away, f.hg, f.ag, { home: res.stats.home.yellow + res.stats.home.red * 2, away: res.stats.away.yellow + res.stats.away.red * 2 });
+  const won = gf > ga, drew = gf === ga;
+  // Oyuncu istatistikleri / sakatlık / ceza
+  const byId = new Map(s.players.map((p) => [p.id, p]));
+  for (const ps of res.players.filter((x) => x.side === mySide)) {
+    const p = byId.get(ps.id); if (!p) continue;
+    const st = p.stats; st.apps++; if (ps.started) st.starts++;
+    st.goals += ps.goals; st.assists += ps.assists; st.shots += ps.shots; st.shotsOnTarget += ps.onTarget; st.passes += ps.passes; st.passesOk += ps.passesOk;
+    st.tackles += ps.tackles; st.saves += ps.saves; st.yellow += ps.yellow; st.red += ps.red; st.ratingSum += ps.rating;
+    if (ga === 0 && (ps.pos === 'GK' || ps.pos === 'CB') && ps.minutes >= 60) st.cleanSheets++;
+    p.fitness = clamp(ps.fitnessEnd, 0, 100);
+    p.xp += Math.round(ps.minutes / 9) + ps.goals * 3 + ps.assists * 2;
+    p.form = clamp(p.form + (ps.rating - 6.5) * 4, 10, 95);
+    p.morale = clamp(p.morale + (won ? 4 : drew ? 0 : -4), 10, 100);
+    while (p.xp >= 60 + p.level * 14 && p.level < 100) { p.xp -= 60 + p.level * 14; p.level++; p.devPoints++; }
+  }
+  for (const inj of res.injuries.filter((x) => x.side === mySide)) { const p = byId.get(inj.playerId); if (p) p.injury = { type: inj.type as any, matchesLeft: inj.matches }; }
+  for (const sp of res.suspensions.filter((x) => x.side === mySide)) { const p = byId.get(sp.playerId); if (p) p.suspension = Math.max(p.suspension, sp.matches); }
+  // Dinlenen oyuncular toparlanır; sakat/cezalı sayaçları düşer
+  const played = new Set(res.players.filter((x) => x.side === mySide).map((x) => x.id));
+  for (const p of s.players) {
+    if (!played.has(p.id)) p.fitness = clamp(p.fitness + 22, 0, 100);
+    else p.fitness = clamp(p.fitness + 12, 0, 100);
+    if (p.injury && !res.injuries.some((i) => i.playerId === p.id)) { p.injury.matchesLeft--; if (p.injury.matchesLeft <= 0) p.injury = null; }
+    if (p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id) && !played.has(p.id)) p.suspension--;
+    else if (p.suspension > 0 && played.has(p.id) === false) p.suspension--;
+  }
+  // temporary boosts decay
+  for (const k of Object.keys(s.boosts) as (keyof Save['boosts'])[]) if (s.boosts[k] > 0) s.boosts[k]--;
+  // Ekonomi (taraftar, bilet, işletme, mağaza, sponsor, giderler: club.ts)
+  const oppId = myHome ? f.away : f.home;
+  const eco = C.settleRound(s, f, { gf, ga, won, drew });
+  const money = eco.net;
+  if (s.money < 0) s.money = Math.max(s.money, -50_000); // Çevrimdışı koruma: borç sınırlı, kulüp asla silinmez
+  // Takım durumu
+  s.morale = clamp(s.morale + (won ? 3 : drew ? 0 : -3), 15, 100);
+  s.stats.played++; s.stats.gf += gf; s.stats.ga += ga; if (won) s.stats.won++; else if (drew) s.stats.drawn++; else s.stats.lost++; if (ga === 0) s.stats.cleanSheets++;
+  const xp = DEFAULT_ECONOMY.xpMatch + (won ? DEFAULT_ECONOMY.xpWin : drew ? DEFAULT_ECONOMY.xpDraw : 0);
+  addXp(s, xp);
+  s.history.unshift({ season: s.season, round: f.round, opp: oppId, home: myHome, gf, ga, xp, money, motm: res.motm });
+  s.history = s.history.slice(0, 60);
+  // Diğer maçlar
+  for (const o of s.fixtures.filter((x) => x.round === f.round && !x.played)) {
+    const r = simulateMatch(matchConfig(s, o));
+    o.played = true; o.hg = r.score[0]; o.ag = r.score[1];
+    applyResult(s.table, o.home, o.away, o.hg, o.ag, { home: r.stats.home.yellow, away: r.stats.away.yellow });
+    C.skxSettle(s, o.id, summarize(r));
+  }
+  s.round++;
+  // loans tick
+  for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) s.players = s.players.filter((x) => x.id !== p.id); } }
+  if (s.round % 4 === 0) { s.market = genMarket(s, ++s.marketSeed); genOffers(s); }
+  repairLineup(s);
+  return { gf, ga, xp, money, won, drew };
+}
+
+export interface SeasonSummary { rank: number; champion: boolean; promoted: boolean; relegated: boolean; prize: number; newLeagueId: string }
+export function endSeason(s: Save): SeasonSummary {
+  const st = standings(s); const rank = st.findIndex((r) => r.id === MY_ID) + 1;
+  const lg = leagueOf(s.leagueId);
+  const champion = rank === 1;
+  const promoted = lg.tier > 1 && rank <= lg.upSpots;
+  const relegated = lg.downSpots > 0 && rank > lg.teams - lg.downSpots;
+  const prize = Math.round(lg.prizeFirst * Math.max(0.05, 1 - (rank - 1) / lg.teams));
+  C.book(s, { cat: 'prizes', amt: prize, key: `prize:${s.season}` }); if (champion) { s.titles++; s.trophies++; addXp(s, 120); } addXp(s, 40);
+  let newLeagueId = s.leagueId;
+  if (promoted) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier - 1}`;
+  else if (relegated) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier + 1}`;
+  if (!world().leagues.some((l) => l.id === newLeagueId)) newLeagueId = s.leagueId;
+  C.onSeasonEnd(s, { rank, champion, promoted, relegated });
+  return { rank, champion, promoted, relegated, prize, newLeagueId };
+}
+export function startNextSeason(s: Save, sum: SeasonSummary) {
+  s.leagueId = sum.newLeagueId; s.season++; s.clubsInLeague = [];
+  for (const p of s.players) { p.age += 1; p.contract.seasonsLeft = Math.max(1, p.contract.seasonsLeft - 1);
+    if (p.age <= 24 && p.ovr < p.potential) { const k = (['pace', 'shortPass', 'finishing', 'defending', 'stamina'] as const)[p.age % 5]; p.attrs[k] = clamp(p.attrs[k] + 1, 1, 99); }
+    if (p.age >= 31) { p.attrs.pace = clamp(p.attrs.pace - 1, 1, 99); p.attrs.stamina = clamp(p.attrs.stamina - 1, 1, 99); }
+    refreshOvr(p); p.marketValue = marketValue(p.ovr, p.age, p.potential, p.contract.seasonsLeft, p.form); p.fitness = 100; }
+  s.market = genMarket(s, ++s.marketSeed);
+  startSeason(s);
+  C.onSeasonStart(s);
+}
+
+export function repairLineup(s: Save) {
+  const f = getFormation(s.formationId);
+  const avail = s.players.filter((p) => !(p as any)._loanedOut);
+  const ids = new Set(avail.map((p) => p.id));
+  const bad = s.lineupIds.length !== 11 || s.lineupIds.some((id) => !ids.has(id));
+  if (bad) { const xi = autoLineup(avail.filter(isAvailable), f); s.lineupIds = xi.map((a) => a.player.id); s.benchIds = autoBench(avail.filter(isAvailable), xi).map((p) => p.id); }
+  else s.benchIds = s.benchIds.filter((id) => ids.has(id) && !s.lineupIds.includes(id));
+}
+export function autoPick(s: Save) {
+  const f = getFormation(s.formationId);
+  const pool = s.players.filter(isAvailable);
+  const xi = autoLineup(pool.length >= 11 ? pool : s.players, f);
+  s.lineupIds = xi.map((a) => a.player.id); s.benchIds = autoBench(pool, xi).map((p) => p.id);
+}
+export const unlockedFormations = (s: Save) => FORMATIONS.filter((f) => f.unlockLevel <= s.managerLevel);
+
+// ---- Antrenman ----
+export function trainPlayer(s: Save, playerId: string, tid: TrainingId): { ok: boolean; err?: string; gained?: string[]; injured?: boolean } {
+  const t = getTraining(tid); const p = s.players.find((x) => x.id === playerId);
+  if (!p) return { ok: false, err: 'none' };
+  if (s.money < t.cost) return { ok: false, err: 'common.insufficient' };
+  const q = 2 + (s.staff.fitness || 0) * 0.08 + (s.facilities.training || 0) * 0.1;
+  const rng = createRng(`tr:${s.stats.trained}:${p.id}:${s.round}`);
+  C.book(s, { cat: 'training', amt: -t.cost }); s.stats.trained++;
+  if (t.team) { s.chemistry = clamp(s.chemistry + (t.chemistry || 0), 0, 100); s.tactical = clamp(s.tactical + (t.tactical || 0), 0, 100); for (const x of s.players) x.fitness = clamp(x.fitness - t.fitnessCost / 2, 0, 100); addXp(s, 6); return { ok: true, gained: [] }; }
+  const r = applyTraining(p, t, q, () => rng.next());
+  if (r.injured) p.injury = { type: 'muscle', matchesLeft: 2 };
+  if (t.recovery) p.fitness = clamp(p.fitness + 30, 0, 100);
+  if (t.temp) s.boosts[t.temp.kind] = Math.max(s.boosts[t.temp.kind], t.temp.matches);
+  addXp(s, 3);
+  p.marketValue = marketValue(p.ovr, p.age, p.potential, p.contract.seasonsLeft, p.form);
+  return { ok: true, gained: Object.keys(r.gained), injured: r.injured };
+}
+export function starUp(s: Save, id: string) {
+  const p = s.players.find((x) => x.id === id); if (!p) return false;
+  const c = canStarUp(p); if (!c.ok) return false;
+  p.stars++; p.devPoints = Math.max(0, p.devPoints - p.stars + 1); return true;
+}
+
+// ---- Transfer ----
+export function buyPrice(p: Player) { return p.marketValue; }
+export function buy(s: Save, id: string): { ok: boolean; err?: string } {
+  const p = s.market.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
+  const price = buyPrice(p);
+  if (s.money < price) return { ok: false, err: 'transfer.noMoney' };
+  if (s.players.length >= 40) return { ok: false, err: 'transfer.squadFull' };
+  s.money -= price; s.market = s.market.filter((x) => x.id !== id);
+  C.onBuyPlayer(s, p, price);
+  s.players.push({ ...p, fitness: 100, contract: { ...p.contract, salary: weeklySalary(p.marketValue) } });
+  s.purchases[p.id] = { cost: price, value: p.marketValue }; s.stats.bought++; s.chemistry = clamp(s.chemistry - 1, 0, 100);
+  addXp(s, 5); repairLineup(s); return { ok: true };
+}
+export function salePrice(s: Save, p: Player): number {
+  const rec = s.purchases[p.id];
+  if (!rec) return p.marketValue; // akademi / başlangıç kadrosu: piyasa değeri
+  return Math.min(p.marketValue, maxSalePrice(rec.cost, p.marketValue, rec.value));
+}
+export function sell(s: Save, id: string): { ok: boolean; err?: string; net?: number } {
+  const p = s.players.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
+  if ((p as any)._loanLeft != null) return { ok: false, err: 'transfer.cantSellLoaned' };
+  if (s.players.length <= 16) return { ok: false, err: 'transfer.squadFull' };
+  const price = salePrice(s, p), tax = transferTax(price);
+  s.money += price - tax; s.players = s.players.filter((x) => x.id !== id); delete s.purchases[id]; repairLineup(s);
+  C.onSellPlayer(s, p, price - tax);
+  return { ok: true, net: price - tax };
+}
+export function loanIn(s: Save, id: string, term: LoanTerm): { ok: boolean; err?: string } {
+  const p = s.market.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
+  const fee = loanFee(p.marketValue, term); if (s.money < fee) return { ok: false, err: 'transfer.noMoney' };
+  s.money -= fee; C.note(s, { cat: 'loans', amt: -fee }); s.market = s.market.filter((x) => x.id !== id);
+  const lp: any = { ...p, fitness: 100 }; lp._loanLeft = LOAN_MATCHES[String(term)]; s.players.push(lp); repairLineup(s); return { ok: true };
+}
+
+export const stadiumUpgradeCostOf = (s: Save) => stadiumUpgradeCost(s.stadiumStage);
+export function upgradeStadium(s: Save): { ok: boolean; err?: string } {
+  if (s.stadiumStage >= STADIUM_STAGES.length - 1) return { ok: false, err: 'stadium.max' };
+  const c = stadiumUpgradeCost(s.stadiumStage); if (s.money < c) return { ok: false, err: 'transfer.noMoney' };
+  C.book(s, { cat: 'upgrades', amt: -c, note: 'stadium' }); s.stadiumStage++; addXp(s, 15); C.onStadiumUp(s); return { ok: true };
+}
+export const STAFF_ROLES = ['assistant', 'attack', 'defense', 'keeper', 'fitness', 'youth', 'scout', 'doctor', 'physio', 'psych', 'analyst', 'director'] as const;
+export const FACILITIES = ['training', 'academy', 'medical', 'rehab', 'gym', 'housing', 'analysis', 'scout', 'shop', 'hq', 'press', 'fan'] as const;
+export const staffCost = (lvl: number) => 8000 * Math.pow(2.2, lvl);
+export function hireStaff(s: Save, role: string) {
+  const l = s.staff[role] || 0; if (l >= 5) return false; const c = staffCost(l); if (s.money < c) return false; C.book(s, { cat: 'staff', amt: -c, note: role }); s.staff[role] = l + 1; return true;
+}
+export function upgradeFacility(s: Save, f: string) {
+  const l = s.facilities[f] || 0; if (l >= 10) return false; const c = Math.round(20000 * Math.pow(1.9, l)); if (s.money < c) return false; C.book(s, { cat: 'upgrades', amt: -c, note: f }); s.facilities[f] = l + 1; return true;
+}
+
+export function load(): Save | null { try { const r = localStorage.getItem(SAVE_KEY); if (!r) return null; const sv = JSON.parse(r) as Save; try { C.ensureEco(sv); C.ensureSales(sv); } catch { /* göç başarısızsa eski kayıt aynen açılır */ } return sv; } catch { return null; } }
+export function persist(s: Save) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* kota */ } }
+export function wipe() { try { localStorage.removeItem(SAVE_KEY); } catch { /* */ } }
+export { COUNTRIES };
+
+// ---- Takip listesi, teklifler, yetenek öğretme, bildirimler ----
+export const isLoanListing = (p: Player) => hashString(p.id) % 4 === 0;
+export function toggleWatch(s: Save, id: string) { const w = (s.watchlist ||= []); const i = w.indexOf(id); if (i >= 0) w.splice(i, 1); else w.push(id); }
+export function genOffers(s: Save) {
+  const rng = createRng(`offers:${s.season}:${s.round}:${s.username}`);
+  const cand = s.players.filter((p) => p.ovr >= 52 && (p as any)._loanLeft == null);
+  const out: Offer[] = [];
+  for (let i = 0; i < Math.min(2, cand.length); i++) {
+    const p = rng.pick(cand); if (out.some((o) => o.playerId === p.id)) continue;
+    const clubs = world().clubs.filter((c) => c.gender === s.club.gender); const c = rng.pick(clubs);
+    out.push({ id: `O${s.round}-${p.id}`, playerId: p.id, club: c.name, price: Math.round(salePrice(s, p) * rng.float(0.85, 1)) }); // satış üst sınırını aşmaz
+  }
+  s.offers = out;
+}
+export function acceptOffer(s: Save, id: string): { ok: boolean; err?: string; net?: number } {
+  const o = (s.offers || []).find((x) => x.id === id); if (!o) return { ok: false, err: 'common.error' };
+  const p = s.players.find((x) => x.id === o.playerId); if (!p) { s.offers = (s.offers || []).filter((x) => x.id !== id); return { ok: false, err: 'common.error' }; }
+  if (s.players.length <= 16) return { ok: false, err: 'transfer.squadFull' };
+  const tax = transferTax(o.price); s.money += o.price - tax; C.onSellPlayer(s, p, o.price - tax); s.players = s.players.filter((x) => x.id !== p.id); delete s.purchases[p.id]; s.offers = (s.offers || []).filter((x) => x.playerId !== p.id); repairLineup(s);
+  return { ok: true, net: o.price - tax };
+}
+export const declineOffer = (s: Save, id: string) => { s.offers = (s.offers || []).filter((x) => x.id !== id); };
+export const SKILL_MAX = 3;
+export function skillCost(tier: number) { return 20000 * Math.pow(tier + 1, 2); }
+export function teachSkill(s: Save, playerId: string, skillId: SkillId): { ok: boolean; err?: string; tier?: number } {
+  const p = s.players.find((x) => x.id === playerId); if (!p) return { ok: false, err: 'common.error' };
+  const allowed = p.position === 'GK' ? SKILL_FOR_GK : SKILL_FOR_FIELD; if (!allowed.includes(skillId)) return { ok: false, err: 'common.error' };
+  const have = p.skills.find((k) => k.id === skillId);
+  if (!have && p.skills.length >= SKILL_MAX) return { ok: false, err: 'skills.max' };
+  if (have && have.tier >= 4) return { ok: false, err: 'skills.maxTier' };
+  const tier = (have ? have.tier : 0) + 1; const cost = skillCost(tier);
+  if (s.money < cost) return { ok: false, err: 'transfer.noMoney' };
+  s.money -= cost; if (have) have.tier = tier as any; else p.skills.push({ id: skillId, tier: 1 } as any);
+  addXp(s, 8); return { ok: true, tier };
+}
+export interface Notif { icon: string; key: string; p?: Record<string, string | number>; go?: string }
+export function notifications(s: Save): Notif[] {
+  const out: Notif[] = [];
+  const inj = s.players.filter((p) => p.injury).length; if (inj) out.push({ icon: 'injury', key: 'notif.injured', p: { n: inj }, go: 'team' });
+  const sus = s.players.filter((p) => p.suspension > 0).length; if (sus) out.push({ icon: 'redcard', key: 'notif.suspended', p: { n: sus }, go: 'team' });
+  if (s.offers?.length) out.push({ icon: 'swap', key: 'notif.offers', p: { n: s.offers.length }, go: 'transfer' });
+  const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });
+  const f = myFixture(s); if (f) out.push({ icon: 'ball', key: 'notif.match', go: 'matches' });
+  if (seasonOver(s)) out.push({ icon: 'trophy', key: 'notif.seasonEnd', go: 'seasonEnd' });
+  const off = C.ensureEco(s).notifOff || {}; for (const n of C.clubNotifs(s)) if (!off[n.type]) out.push({ icon: n.icon, key: n.key, p: n.p, go: n.go });
+  return out;
+}
+
+export const SQUAD_CAP = 40;
+/** Otomatik Kur: açık dizilişler içinde en yüksek takım gücünü veren dizilişi ve ilk 11'i seçer. */
+export function autoSetup(s: Save) {
+  const pool = s.players.filter((p) => isAvailable(p) && !(p as any)._loanedOut);
+  let best: { id: string; xi: ReturnType<typeof autoLineup>; v: number } | null = null;
+  for (const f of unlockedFormations(s)) {
+    const xi = autoLineup(pool.length >= 11 ? pool : s.players, f);
+    const v = teamStrength(xi, autoBench(pool, xi), { chemistry: s.chemistry, morale: s.morale, tactical: s.tactical }).effective;
+    if (!best || v > best.v) best = { id: f.id, xi, v };
+  }
+  if (best) { s.formationId = best.id; s.lineupIds = best.xi.map((a) => a.player.id); s.benchIds = autoBench(pool, best.xi).map((p) => p.id); }
+}
+export function extendContract(s: Save, id: string): { ok: boolean; err?: string } {
+  const p = s.players.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
+  if (p.contract.seasonsLeft >= 5) return { ok: false, err: 'detail.contractMax' };
+  const cost = p.contract.salary * 10; if (s.money < cost) return { ok: false, err: 'transfer.noMoney' };
+  C.book(s, { cat: 'other', amt: -cost, note: 'extend' }); p.contract.seasonsLeft++; C.onExtend(s, p); return { ok: true };
+}
+/** Kadroya ekle: oyuncuyu, kendi mevkisine en uygun yuvadaki en zayıf oyuncunun yerine ilk 11'e koyar. */
+export function addToXI(s: Save, id: string): boolean {
+  const p = s.players.find((x) => x.id === id); if (!p || s.lineupIds.includes(id)) return false;
+  const f = getFormation(s.formationId); let bi = -1, bv = 1e9;
+  f.slots.forEach((sl, i) => { const cur = s.players.find((x) => x.id === s.lineupIds[i]); const gain = ovrAt(p, sl.pos) - (cur ? ovrAt(cur, sl.pos) : 0); const fit = sl.pos === p.position ? -50 : 0; if (gain + fit < bv && (p.position === 'GK') === (sl.pos === 'GK')) { bv = gain + fit; bi = i; } });
+  if (bi < 0) return false;
+  const out = s.lineupIds[bi]; s.lineupIds[bi] = id; s.benchIds = [out, ...s.benchIds.filter((x) => x !== id && x !== out)].slice(0, 9); return true;
+}

@@ -1,0 +1,190 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MatchEngine, MatchEvent, MatchResult, Side, Frame, HEAT_COLS, HEAT_ROWS } from '@fi/match-engine';
+import { Tactics, getFormation } from '@fi/shared';
+import { t, tv, tCount, getLang } from '../i18n';
+import { useStore } from '../game/store';
+import * as G from '../game/state';
+import * as C from '../game/club';
+import { setCrowdEnabled, playEvent, setSfxEnabled, unlockSfx } from '../ui/sfx';
+import { Bar, Emblem, HeatMap, Modal, Nav, Tag, TopBar, Icon } from '../ui/common';
+const EvIcon = ({ t }: { t: string }) => { const m: Record<string, string> = { goal: 'ball', yellow: 'warn', red: 'redcard', secondYellow: 'redcard', injury: 'injury', sub: 'swap' }; return m[t] ? <Icon name={m[t]} size={13} style={{ marginInlineEnd: 5, color: t === 'yellow' ? '#ffd24a' : t === 'goal' ? '#fff' : undefined }} /> : null; };
+import { Page, TacticsPanel } from './main';
+
+const SPEED: Record<string, number> = { summary: 14, normal: 4, detailed: 2 }; // tick/sn → ~75 sn / 4 dk / 8 dk
+
+export function PreMatch() {
+  const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), mut = useStore((x) => x.mutate);
+  const f = G.myFixture(s)!; const opp = G.clubDef(s, f.home === G.MY_ID ? f.away : f.home);
+  const warn = s.lineupIds.some((id) => { const p = s.players.find((x) => x.id === id); return p && (p.injury || p.suspension > 0); });
+  return (
+    <Page title={t('match.start')} back>
+      <div className="card center"><div className="row" style={{ justifyContent: 'space-around' }}><Emblem club={f.home === G.MY_ID ? s.club : opp} size={60} /><b className="big">VS</b><Emblem club={f.home === G.MY_ID ? opp : s.club} size={60} /></div><p>{G.clubDef(s, f.home).name} – {G.clubDef(s, f.away).name}</p></div>
+      {warn && <div className="card" style={{ borderColor: 'var(--red)' }}><Icon name="warn" size={14} /> {t('team.warnInjured')} <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}>{t('team.autoLineup')}</button></div>}
+      <div className="card"><h3>{t('match.mode')}</h3>
+        <div className="seg">{(['auto', 'mixed', 'manual'] as const).map((m) => <button key={m} className={s.mode === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.mode = m; })}>{t(`match.${m}`)}</button>)}</div><p className="sm mut">{t(`match.${s.mode}Desc`)}</p>
+        <h3>{t('match.watch.summary').split('(')[0] && t('league.speed') && t('match.speed')}</h3>
+        <div className="seg" style={{ flexDirection: 'column' }}>{(['fast', 'summary', 'normal', 'detailed'] as const).map((m) => <button key={m} className={s.watch === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.watch = m; })}>{t(`match.watch.${m}`)}</button>)}</div></div>
+      <button className="btn full" onClick={() => { unlockSfx(); mut((x: G.Save) => { const ff = x.fixtures.find((q) => q.id === f.id); if (ff) C.beginMatch(x, ff); }); go('live', { fixtureId: f.id }); }}><Icon name="ball" size={16} /> {t('match.start')}</button>
+      <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => go('team')}>{t('nav.team')}</button>
+    </Page>
+  );
+}
+
+function commentary(ev: MatchEvent, home: string, away: string): string | null {
+  const key = ev.type === 'goal' && ev.assistName ? 'comm.goalAssist' : `comm.${ev.type}`;
+  if (!tCount(key)) return null;
+  const team = ev.side === 'home' ? home : away, oth = ev.side === 'home' ? away : home;
+  return tv(key, ev.variant, { player: ev.playerName || team, assist: ev.assistName || '', team, other: ev.otherName || oth, score: `${ev.score[0]}-${ev.score[1]}`, lane: '' });
+}
+const BIG = new Set(['goal', 'penaltyScored', 'penaltyMissed', 'penaltySaved', 'red', 'secondYellow', 'yellow', 'injury', 'sub', 'halftime', 'fulltime', 'kickoff', 'save', 'post', 'bigChance', 'penaltyAwarded', 'corner', 'offside', 'miss']);
+
+export function Live() {
+  const { save: s, params, go, mutate, root } = useStore() as any;
+  const save = s as G.Save;
+  const fx = save.fixtures.find((f) => f.id === params.fixtureId)!;
+  const cfg = useMemo(() => G.matchConfig(save, fx), []);
+  const engine = useMemo(() => new MatchEngine(cfg), []);
+  const mySide: Side = fx.home === G.MY_ID ? 'home' : 'away';
+  const att = useMemo(() => C.attendanceInfo(save, fx), []);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const [events, setEvents] = useState<MatchEvent[]>([]), [snap, setSnap] = useState(() => engine.snapshot()), [paused, setPaused] = useState(false), [panel, setPanel] = useState<string>(''), [speedMul, setSpeedMul] = useState(1);
+  const prev = useRef<Frame>(engine.frame()), cur = useRef<Frame>(engine.frame()), acc = useRef(0), t0 = useRef(performance.now()), ended = useRef(false), pausedRef = useRef(false), lastTs = useRef(0);
+  pausedRef.current = paused || !!panel;
+  const home = cfg.home, away = cfg.away;
+  const finish = () => {
+    if (ended.current) return; ended.current = true;
+    const res = engine.result();
+    mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === fx.id)!; return G.finishMyMatch(x, f, res); });
+    go('report', { result: res, cfg, mySide });
+  };
+  const pushEvents = (evs: MatchEvent[]) => { if (evs.length) { setSfxEnabled(!!save.settings.sound); setCrowdEnabled(save.settings.crowd !== false); const order = ['fulltime', 'halftime', 'red', 'secondYellow', 'goal', 'penaltyScored', 'penaltyAwarded', 'yellow', 'injury', 'offside', 'foul', 'kickoff', 'penaltySaved', 'penaltyMissed', 'post', 'bigChance']; const top = order.find((k) => evs.some((e) => e.type === k)); if (top) playEvent(top); } if (evs.length) setEvents((e) => [...evs.filter((x) => commentary(x, home.name, away.name)), ...e].slice(0, 60)); };
+  useEffect(() => {
+    if (save.watch === 'fast') { const r = engine.runToEnd(); setEvents([...r.events].reverse().filter((x) => commentary(x, home.name, away.name)).slice(0, 60)); finish(); return; }
+    let raf = 0; const tps = SPEED[save.watch] || 4;
+    const loop = (ts: number) => {
+      const dt = Math.min(0.1, (ts - (lastTs.current || ts)) / 1000); lastTs.current = ts;
+      if (!pausedRef.current && !engine.done) {
+        acc.current += dt * tps * speedMulRef.current;
+        let n = 0, evs: MatchEvent[] = [];
+        while (acc.current >= 1 && !engine.done && n < 40) { acc.current -= 1; const r = engine.step(); prev.current = cur.current; cur.current = r.frame; evs = evs.concat(r.events); n++; }
+        if (n) { pushEvents(evs); setSnap(engine.snapshot()); }
+        if (engine.done) { setTimeout(finish, 900); }
+      }
+      draw(Math.min(1, acc.current));
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  const speedMulRef = useRef(1); speedMulRef.current = speedMul;
+
+  function draw(a: number) {
+    const c = cv.current; if (!c) return; const W = c.clientWidth, H = Math.round(W * 0.64); if (c.width !== W * 2) { c.width = W * 2; c.height = H * 2; c.style.height = `${H}px`; }
+    const g = c.getContext('2d')!; g.setTransform(2, 0, 0, 2, 0, 0);
+    g.fillStyle = '#0d4d26'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#0f5a2c' : '#0d4d26'; g.fillRect((i * W) / 10, 0, W / 10, H); }
+    g.strokeStyle = '#ffffffaa'; g.lineWidth = 1.5; g.strokeRect(6, 6, W - 12, H - 12); g.beginPath(); g.moveTo(W / 2, 6); g.lineTo(W / 2, H - 6); g.stroke(); g.beginPath(); g.arc(W / 2, H / 2, H * 0.13, 0, 7); g.stroke();
+    g.strokeRect(6, H * 0.22, W * 0.14, H * 0.56); g.strokeRect(W - 6 - W * 0.14, H * 0.22, W * 0.14, H * 0.56); g.strokeRect(6, H * 0.36, W * 0.05, H * 0.28); g.strokeRect(W - 6 - W * 0.05, H * 0.36, W * 0.05, H * 0.28);
+    const px = (x: number) => 6 + x * (W - 12), py = (y: number) => 6 + y * (H - 12);
+    const L = (u: number, v: number) => u + (v - u) * a;
+    const pm = new Map(prev.current.players.map((p) => [p.id, p]));
+    for (const p of cur.current.players) {
+      const q = pm.get(p.id) || p; const x = px(L(q.x, p.x)), y = py(L(q.y, p.y));
+      const col = p.side === 'home' ? home.color : away.color; g.beginPath(); g.arc(x, y, p.hasBall ? 9 : 8, 0, 7); g.fillStyle = col; g.fill();
+      g.lineWidth = p.hasBall ? 3 : 1.5; g.strokeStyle = p.hasBall ? '#ffdf8a' : '#fff'; g.stroke();
+      g.fillStyle = luminance(col) > 0.6 ? '#000' : '#fff'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(p.num), x, y + 0.5);
+    }
+    const b = cur.current.ball, pb = prev.current.ball; g.beginPath(); g.arc(px(L(pb.x, b.x)), py(L(pb.y, b.y)), 4, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke();
+  }
+  const st = snap.stats, tot = Math.max(1, st.home.possessionTicks + st.away.possessionTicks), poss = Math.round((st.home.possessionTicks / tot) * 100);
+  const cmd = (c: any) => { const r = engine.command(mySide, c); useStore.getState().notify(r.ok ? t('match.cmd.ok') : r.error === 'cooldown' ? t('match.cmd.cooldown') : r.error || t('common.error')); setSnap(engine.snapshot()); };
+  const myActive = snap.lineups.filter((l) => l.side === mySide && l.active && !l.sentOff); const bench = snap.lineups.filter((l) => l.side === mySide && !l.active && !l.sentOff);
+  const byId = new Map([...home.lineup.map((l) => l.player), ...home.bench, ...away.lineup.map((l) => l.player), ...away.bench].map((p) => [p.id, p]));
+  const [subOut, setSubOut] = useState('');
+  return (
+    <div className="app" style={{ height: '100%' }}>
+      <div className="top"><div className="row sp" style={{ justifyContent: 'center', gap: 12 }}><Emblem club={{ colors: [home.color, '#fff'], emblem: { shape: 0, icon: 0, pattern: 0 } }} size={26} /><b className="sm">{home.short}</b><span className="big" style={{ fontSize: 24 }}>{snap.score[0]} - {snap.score[1]}</span><b className="sm">{away.short}</b><Emblem club={{ colors: [away.color, '#fff'], emblem: { shape: 0, icon: 0, pattern: 0 } }} size={26} /></div><span className="chip gold">⏱ {engine.displayMinute}'</span><span className="badge-demo">{t('match.live')}</span></div>
+      <div className="content">
+        <canvas ref={cv} className="pitch2d" style={{ width: '100%', height: 200 }} />
+        <div className="row" style={{ margin: '8px 0' }}>
+          <button className="btn sm sec" onClick={() => setPaused(!paused)}>{paused ? '▶' : '⏸'}</button>
+          <button className="btn sm sec" onClick={() => setSpeedMul(speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1)}>x{speedMul}</button>
+          <button className="btn sm" onClick={() => setPanel('tactics')}>{t('match.intervene')}</button><button className="btn sm sec" onClick={() => setPanel('subs')}>{t('match.subs')} ({snap.subsLeft[mySide]})</button>
+          <span className="sp" /><button className="btn sm sec" onClick={() => { engine.runToEnd(); setSnap(engine.snapshot()); finish(); }}>⏭ {t('match.skip')}</button></div>
+        <div className="card">
+          <div className="stat"><b>{poss}%</b><span>{t('match.possession')}</span><b>{100 - poss}%</b></div>
+          {([['shots', 'match.shots'], ['onTarget', 'match.shotsOn'], ['corners', 'match.corners'], ['fouls', 'match.fouls'], ['offsides', 'match.offsides']] as const).map(([k, l]) => <div className="stat" key={k}><b>{st.home[k]}</b><span>{t(l)}</span><b>{st.away[k]}</b></div>)}
+          <div className="stat"><b>{st.home.xg.toFixed(2)}</b><span>{t('match.xg')}</span><b>{st.away.xg.toFixed(2)}</b></div>
+        </div>
+        {att && <div className="card"><div className="row2 sm"><Icon name="crowd" size={16} /><b>{att.att.toLocaleString()}</b><span className="mut">/ {att.cap.toLocaleString()} · %{Math.round(att.fill * 100)}</span><span className="sp" /><Tag c={att.fill >= 0.95 ? 'g' : att.fill < 0.4 ? 'r' : undefined}>{t(att.fill >= 0.95 ? 'atm.full' : att.fill >= 0.7 ? 'atm.good' : att.fill >= 0.4 ? 'atm.half' : 'atm.empty')}</Tag></div></div>}
+        <div className="card"><h3>{t('match.timeline')}</h3>{events.map((e, i) => <div className="ev" key={i}><b>{e.minute}{e.extra ? `+${e.extra}` : ''}'</b><span>{<EvIcon t={e.type} />}{commentary(e, home.name, away.name)}</span></div>)}</div>
+      </div>
+      {panel === 'tactics' && <Modal onClose={() => setPanel('')}><h3 className="gold">{t('match.intervene')}</h3><p className="sm mut">{t('tactic.warnDisruption')}</p>
+        <TacticsPanel tactics={snap.tactics[mySide] as Tactics} onChange={(patch) => cmd({ type: 'tactics', patch })} />
+        <div className="grid2" style={{ marginTop: 10 }}><button className="btn sec" onClick={() => cmd({ type: 'calm' })}>{t('match.calm')}</button><button className="btn sec" onClick={() => cmd({ type: 'encourage' })}>{t('match.encourage')}</button></div>
+        <button className="btn full" style={{ marginTop: 10 }} onClick={() => setPanel('')}>{t('common.close')}</button></Modal>}
+      {panel === 'subs' && <Modal onClose={() => setPanel('')}><h3 className="gold">{t('match.subs')} · {t('match.subsLeft')}: {snap.subsLeft[mySide]}</h3>
+        <p className="sm mut">1) {t('common.view')} →</p>{myActive.map((l) => { const p = byId.get(l.id)!; return <div key={l.id} className="plist" onClick={() => setSubOut(l.id)} style={{ background: subOut === l.id ? '#f3c14b22' : '' }}><span className="sp">{p.name} ({t(`pos.${l.pos}`)})</span><span className="sm">{l.fit}%</span></div>; })}
+        <p className="sm mut">2) →</p>{bench.map((l) => { const p = byId.get(l.id)!; return <div key={l.id} className="plist"><span className="sp">{p.name} ({t(`pos.${p.position}`)}) · {p.ovr}</span><button className="btn sm" disabled={!subOut} onClick={() => { cmd({ type: 'sub', outId: subOut, inId: l.id }); setSubOut(''); }}>{t('common.confirm')}</button></div>; })}
+        <button className="btn full" style={{ marginTop: 10 }} onClick={() => setPanel('')}>{t('common.close')}</button></Modal>}
+    </div>
+  );
+}
+const luminance = (hex: string) => { const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+
+export function Report() {
+  const { params, root, save } = useStore() as any; const s = save as G.Save;
+  const r: MatchResult = params.result, cfg = params.cfg, my: Side = params.mySide;
+  const [heat, setHeat] = useState<string>('team');
+  const hm = G.myFixture; void hm;
+  const gf = r.score[my === 'home' ? 0 : 1], ga = r.score[my === 'home' ? 1 : 0];
+  const mine = r.players.filter((p) => p.side === my).sort((a, b) => b.rating - a.rating);
+  const motm = r.players.find((p) => p.id === r.motm);
+  const last = s.history[0];
+  const st = r.stats; const tot = Math.max(1, st.home.possessionTicks + st.away.possessionTicks);
+  const rows: [string, string, number, number][] = [['match.possession', '%', Math.round((st.home.possessionTicks / tot) * 100), 100 - Math.round((st.home.possessionTicks / tot) * 100)], ['match.shots', '', st.home.shots, st.away.shots], ['match.shotsOn', '', st.home.onTarget, st.away.onTarget],
+    ['match.xg', '', +st.home.xg.toFixed(2), +st.away.xg.toFixed(2)], ['match.passes', '', st.home.passes, st.away.passes], ['match.corners', '', st.home.corners, st.away.corners], ['match.offsides', '', st.home.offsides, st.away.offsides], ['match.fouls', '', st.home.fouls, st.away.fouls], ['match.yellow', '', st.home.yellow, st.away.yellow], ['match.red', '', st.home.red, st.away.red], ['match.saves', '', st.home.saves, st.away.saves]];
+  const goals = r.events.filter((e) => e.type === 'goal' || e.type === 'penaltyScored');
+  return (
+    <Page title={t('match.report')}>
+      <div className="card center"><div className="row" style={{ justifyContent: 'space-around' }}><b>{cfg.home.name}</b><span className="big">{r.score[0]} - {r.score[1]}</span><b>{cfg.away.name}</b></div>
+        {r.penalties && <div className="sm gold">{t('match.penalties')}: {r.penalties[0]}-{r.penalties[1]}</div>}
+        <Tag c={gf > ga ? 'g' : gf < ga ? 'r' : 'y'}>{t(gf > ga ? 'result.win' : gf < ga ? 'result.loss' : 'result.draw')}</Tag>
+        <div className="sm mut" style={{ marginTop: 6 }}>{t('match.xpGained')}: +{last?.xp} · {t('match.moneyGained')}: {last && (last.money >= 0 ? '+' : '')}{last?.money.toLocaleString()}</div></div>
+      {motm && <div className="card"><h3>{t('match.motm')}</h3><b>{motm.name}</b> · {motm.rating.toFixed(1)} · <Icon name="ball" size={13} /> {motm.goals} · <Icon name="boot" size={13} /> {motm.assists}</div>}
+      <div className="card"><h3>{t('match.goals')}</h3>{goals.map((e, i) => <div className="ev" key={i}><b>{e.minute}'</b><span>{e.side === 'home' ? cfg.home.short : cfg.away.short} · {e.playerName}{e.assistName ? ` (${e.assistName})` : ''} · {e.score[0]}-{e.score[1]}</span></div>)}{!goals.length && <span className="mut">-</span>}</div>
+      <div className="card"><h3>{cfg.home.short} – {cfg.away.short}</h3>{rows.map(([k, u, a, b]) => <div className="stat" key={k}><b>{a}{u}</b><span>{t(k)}<div className="b"><i style={{ width: `${(a / Math.max(1, a + b)) * 100}%`, background: cfg.home.color }} /><i style={{ width: `${(b / Math.max(1, a + b)) * 100}%`, background: cfg.away.color }} /></div></span><b>{b}{u}</b></div>)}</div>
+      <div className="card"><h3>{t('match.heatmap')}</h3><div className="seg" style={{ marginBottom: 8 }}><button className={heat === 'team' ? 'on' : ''} onClick={() => setHeat('team')}>{t('match.heat.team')}</button>{mine.slice(0, 3).map((p) => <button key={p.id} className={heat === p.id ? 'on' : ''} onClick={() => setHeat(p.id)}>{p.name.split(' ').pop()}</button>)}</div>
+        <HeatMap data={heat === 'team' ? r.heat.ball[my] : r.heat.players[heat]} cols={HEAT_COLS} rows={HEAT_ROWS} /></div>
+      <div className="card"><h3>{t('match.ratings')}</h3>{mine.map((p) => <div className="plist" key={p.id}><span className="sp sm">{p.name} ({t(`pos.${p.pos}`)})</span><span className="sm mut">{p.minutes}'</span><b style={{ color: p.rating >= 7.5 ? 'var(--green)' : p.rating < 6 ? 'var(--red)' : 'var(--txt)' }}>{p.rating.toFixed(1)}</b></div>)}</div>
+      {(r.injuries.filter((i) => i.side === my).length > 0) && <div className="card"><h3>{t('match.newInjuries')}</h3>{r.injuries.filter((i) => i.side === my).map((i) => <div key={i.playerId} className="sm"><Icon name="injury" size={13} /> {mine.find((p) => p.id === i.playerId)?.name} – {i.matches} {t('common.matches')}</div>)}</div>}
+      {(r.suspensions.filter((i) => i.side === my).length > 0) && <div className="card"><h3>{t('match.newSuspensions')}</h3>{r.suspensions.filter((i) => i.side === my).map((i) => <div key={i.playerId} className="sm"><Icon name="redcard" size={13} /> {mine.find((p) => p.id === i.playerId)?.name} – {i.matches}</div>)}</div>}
+      <button className="btn full" onClick={() => root('home')}>{t('match.continue')}</button>
+      <div style={{ height: 24 }} />
+    </Page>
+  );
+}
+
+export function SeasonEnd() {
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), root = useStore((x) => x.root);
+  const sum = useMemo(() => G.endSeason(structuredClone(s)), []);
+  const go = () => { mut((x: G.Save) => { const r = G.endSeason(x); G.startNextSeason(x, r); }); root('home'); };
+  return (
+    <Page title={t('league.seasonEnd')}>
+      <div className="card center"><div className="big gold">{sum.rank}.</div>{sum.champion && <h2><Icon name="trophy" size={22} /> {t('league.champion')}</h2>}{sum.promoted && <h3 style={{ color: 'var(--green)' }}>{t('league.promoted')}</h3>}{sum.relegated && <h3 style={{ color: 'var(--red)' }}>{t('league.relegated')}</h3>}
+        <p>{t('transfer.price')}: <Icon name="coin" size={14} /> {sum.prize.toLocaleString()}</p></div>
+      <button className="btn full" onClick={go}>{t('league.newSeason')}</button>
+    </Page>
+  );
+}
+
+export function Matches() {
+  const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go);
+  return (
+    <Page title={t('nav.matches')} nav>
+      <button className="btn full" disabled={G.seasonOver(s)} onClick={() => go('prematch')}>{<Icon name="ball" size={18} />} {t('home.playMatch')}</button>
+      <div className="card" style={{ marginTop: 12 }}><h3>{t('league.results')}</h3>{s.history.length === 0 && <span className="mut">-</span>}{s.history.map((h, i) => <div key={i} className="row plist sm"><span>{t('league.round')} {h.round}</span><span className="sp">{h.home ? s.club.short : G.clubDef(s, h.opp).short} - {h.home ? G.clubDef(s, h.opp).short : s.club.short}</span><b>{h.home ? `${h.gf}-${h.ga}` : `${h.ga}-${h.gf}`}</b><Tag c={h.gf > h.ga ? 'g' : h.gf < h.ga ? 'r' : 'y'}>{t(h.gf > h.ga ? 'result.W' : h.gf < h.ga ? 'result.L' : 'result.D')}</Tag></div>)}</div>
+      <button className="btn sec full" onClick={() => go('league')}>{t('more.table')}</button>
+    </Page>
+  );
+}

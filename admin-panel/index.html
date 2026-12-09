@@ -1,0 +1,13 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yönetim Paneli</title>
+<style>body{font-family:system-ui;background:#050b1f;color:#eef3ff;max-width:900px;margin:20px auto;padding:0 12px}input,button{padding:8px;border-radius:8px;border:1px solid #1f2f5c;background:#13234c;color:#fff}button{cursor:pointer;background:#d99e1d;color:#111;font-weight:700}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #1f2f5c;padding:6px;text-align:left}.warn{color:#ffd24a}</style>
+<h1>Futbol İmparatorluğu — Yönetim Paneli (iskelet)</h1>
+<p class="warn">Şu an: sunucu durumu, kullanıcı listesi, yasaklama/yasak kaldırma. Eksik: şikâyet kuyruğu, ekonomi/denge ayarları, bildirim gönderme, klan yönetimi, gelir raporu (docs/DURUM.md).</p>
+<input id="u" placeholder="Sunucu adresi (https://oyun.alanadiniz.com)" size="38"> <input id="t" type="password" placeholder="ADMIN_TOKEN"> <button onclick="load()">Bağlan</button>
+<p id="st"></p><table id="tb"></table>
+<script>
+const $=id=>document.getElementById(id);
+async function api(p,o={}){const r=await fetch($('u').value.replace(/\/$/,'')+p,{...o,headers:{'x-admin-token':$('t').value,'content-type':'application/json'}});if(!r.ok)throw new Error(r.status);return r.json()}
+async function load(){try{const h=await fetch($('u').value.replace(/\/$/,'')+'/health').then(r=>r.json());$('st').textContent='Sunucu: '+(h.ok?'çalışıyor v'+h.version:'?');
+const us=await api('/admin/users');$('tb').innerHTML='<tr><th>ID</th><th>Kullanıcı</th><th>Misafir</th><th>Durum</th><th></th></tr>'+us.map(u=>`<tr><td>${u.id}</td><td>${u.username.replace(/</g,'&lt;')}</td><td>${u.guest?'evet':''}</td><td>${u.banned?'YASAKLI':'aktif'}</td><td><button onclick="ban(${u.id},${!u.banned})">${u.banned?'Yasağı kaldır':'Yasakla'}</button></td></tr>`).join('')}catch(e){$('st').textContent='Hata: '+e.message}}
+async function ban(id,b){await api('/admin/ban/'+id,{method:'POST',body:JSON.stringify({banned:b})});load()}
+</script></html>

@@ -1,0 +1,24 @@
+{
+  "name": "futbol-imparatorlugu",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FUTBOL İMPARATORLUĞU – TEKNİK DİREKTÖR",
+  "workspaces": ["shared", "match-engine", "web-app", "server"],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -b shared match-engine web-app server --pretty false",
+    "dev:web": "npm -w web-app run dev",
+    "build:web": "npm -w web-app run build",
+    "build:pages": "npm -w web-app run build:pages",
+    "dev:server": "npm -w server run dev",
+    "gen:assets": "python3 tools/gen_portraits.py && python3 tools/gen_assets.py",
+    "balance": "tsx tests/balance/run-balance.ts",
+    "economy": "tsx tests/balance/run-economy.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}

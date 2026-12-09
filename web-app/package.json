@@ -1,0 +1,13 @@
+{
+  "name": "@fi/web-app", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": {
+    "dev": "vite", "build": "tsc --noEmit && vite build", "build:pages": "vite build --base=./",
+    "preview": "vite preview", "cap:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@fi/shared": "*", "@fi/match-engine": "*", "react": "^18.3.1", "react-dom": "^18.3.1", "zustand": "^5.0.2",
+    "@capacitor/core": "^6.2.0", "@capacitor/android": "^6.2.0", "@capacitor/haptics": "^6.0.2", "@capacitor/splash-screen": "^6.0.3",
+    "@capacitor/status-bar": "^6.0.2", "@capacitor/app": "^6.0.2", "@capacitor/preferences": "^6.0.3"
+  },
+  "devDependencies": { "@capacitor/cli": "^6.2.0", "@types/react": "^18.3.12", "@types/react-dom": "^18.3.1", "@vitejs/plugin-react": "^4.3.4", "vite": "^5.4.11", "typescript": "^5.6.3" }
+}

@@ -1,0 +1,59 @@
+name: Android (APK + AAB)
+on:
+  workflow_dispatch: {}
+  push: { branches: [main] }
+permissions: { contents: write }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:web
+      - run: npx cap sync android
+        working-directory: web-app
+      - name: Imza anahtari (secret varsa senin anahtarin, yoksa gecici test anahtari)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > $RUNNER_TEMP/release.keystore
+            echo "SIGN_PASS=$KS_PASS" >> $GITHUB_ENV; echo "SIGN_ALIAS=$KS_ALIAS" >> $GITHUB_ENV; echo "SIGN_KEYPASS=$KEY_PASS" >> $GITHUB_ENV
+          else
+            P=$(openssl rand -hex 12)
+            keytool -genkeypair -keystore $RUNNER_TEMP/release.keystore -alias fi-test -keyalg RSA -keysize 2048 -validity 10000 -storepass $P -keypass $P -dname "CN=Futbol Imparatorlugu Test"
+            echo "SIGN_PASS=$P" >> $GITHUB_ENV; echo "SIGN_ALIAS=fi-test" >> $GITHUB_ENV; echo "SIGN_KEYPASS=$P" >> $GITHUB_ENV
+            echo "UYARI: gecici test anahtari kullanildi"
+          fi
+      - name: APK + AAB derle
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease \
+            -Pandroid.injected.signing.store.file=$RUNNER_TEMP/release.keystore \
+            -Pandroid.injected.signing.store.password="$SIGN_PASS" \
+            -Pandroid.injected.signing.key.alias="$SIGN_ALIAS" \
+            -Pandroid.injected.signing.key.password="$SIGN_KEYPASS"
+        working-directory: web-app/android
+      - name: Dosyalari adlandir
+        run: |
+          mkdir out
+          cp web-app/android/app/build/outputs/apk/release/*.apk out/futbol-imparatorlugu.apk
+          cp web-app/android/app/build/outputs/bundle/release/*.aab out/futbol-imparatorlugu.aab
+      - uses: actions/upload-artifact@v4
+        with: { name: android-apk-aab, path: out/* }
+      - name: Release olarak yayinla (indirme baglantisi)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-android
+          name: Android APK + AAB (son derleme)
+          body: "APK telefona kurulur (Bilinmeyen kaynaklara izin ver). AAB Google Play icindir. Gecici test anahtariyla imzalandiysa Play Store icin kendi anahtarinla yeniden derle."
+          files: out/*
+          prerelease: true

@@ -1,0 +1,1 @@
+{ "extends": "../tsconfig.base.json", "compilerOptions": { "module": "ESNext", "moduleResolution": "Bundler", "types": ["node"], "paths": { "@fi/shared": ["../shared/src/index.ts"], "@fi/match-engine": ["../match-engine/src/index.ts"] } }, "include": ["src"] }

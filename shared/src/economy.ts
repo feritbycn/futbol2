@@ -1,0 +1,92 @@
+import { clamp } from './rng';
+
+export interface EconomyConfig {
+  xpFormulaBase: number; xpFormulaScale: number; xpFormulaExp: number;
+  xpMatch: number; xpWin: number; xpDraw: number;
+  transferTax: number; maxProfitRatio: number;
+  friendlyXpDailyCap: number; adXpDailyCap: number;
+  startBudget: number; startDiamonds: number;
+}
+export const DEFAULT_ECONOMY: EconomyConfig = {
+  xpFormulaBase: 100, xpFormulaScale: 25, xpFormulaExp: 1.4,
+  xpMatch: 10, xpWin: 10, xpDraw: 5,
+  transferTax: 0.05, maxProfitRatio: 0.5,
+  friendlyXpDailyCap: 3, adXpDailyCap: 0,
+  startBudget: 150_000, startDiamonds: 50,
+};
+
+/** Bir sonraki seviye için gerekli XP = 100 + 25 × seviye^1.4 */
+export function xpForNextLevel(level: number, cfg = DEFAULT_ECONOMY): number {
+  return Math.round(cfg.xpFormulaBase + cfg.xpFormulaScale * Math.pow(level, cfg.xpFormulaExp));
+}
+export function totalXpToReach(level: number, cfg = DEFAULT_ECONOMY): number {
+  let t = 0;
+  for (let l = 1; l < level; l++) t += xpForNextLevel(l, cfg);
+  return t;
+}
+export function applyXp(level: number, xp: number, gain: number, cfg = DEFAULT_ECONOMY) {
+  let lv = level, x = xp + gain, levelsGained = 0;
+  while (x >= xpForNextLevel(lv, cfg)) {
+    x -= xpForNextLevel(lv, cfg);
+    lv++;
+    levelsGained++;
+  }
+  return { level: lv, xp: x, levelsGained };
+}
+
+// ---- Piyasa değeri ----
+const ANCHORS: [number, number][] = [[35, 400], [40, 600], [50, 2000], [60, 10000], [70, 50000], [80, 250000], [85, 1_000_000], [90, 5_000_000], [95, 25_000_000], [99, 150_000_000]];
+export function baseValueForOvr(ovr: number): number {
+  const o = clamp(ovr, 35, 99);
+  for (let i = 0; i < ANCHORS.length - 1; i++) {
+    const [a, va] = ANCHORS[i], [b, vb] = ANCHORS[i + 1];
+    if (o >= a && o <= b) return Math.exp(Math.log(va) + ((Math.log(vb) - Math.log(va)) * (o - a)) / (b - a));
+  }
+  return ANCHORS[ANCHORS.length - 1][1];
+}
+export function marketValue(ovr: number, age: number, potential: number, contractSeasons = 2, form = 50): number {
+  let v = baseValueForOvr(ovr);
+  const gap = Math.max(0, potential - ovr);
+  if (age <= 23) v *= 1 + gap * 0.035;
+  if (age >= 30) v *= Math.max(0.3, 1 - 0.08 * (age - 29));
+  v *= 0.9 + Math.min(contractSeasons, 4) * 0.035;
+  v *= 0.96 + (form / 100) * 0.08;
+  return roundNice(v);
+}
+export function roundNice(v: number): number {
+  if (v < 1000) return Math.round(v / 10) * 10;
+  if (v < 100_000) return Math.round(v / 100) * 100;
+  if (v < 1_000_000) return Math.round(v / 1000) * 1000;
+  return Math.round(v / 10_000) * 10_000;
+}
+export const weeklySalary = (value: number) => Math.max(40, Math.round((value * 0.004) / 10) * 10);
+
+/**
+ * Satış üst sınırı: doğrulanmış alım maliyetinin en fazla %50 üstü; özellikler gerçekten değişmişse
+ * bağımsız piyasa değerlemesi de dikkate alınır (ama hiçbir zaman değerlemenin %125'ini aşamaz).
+ */
+export function maxSalePrice(buyCost: number, valueNow: number, valueAtPurchase: number, cfg = DEFAULT_ECONOMY): number {
+  const base = buyCost * (1 + cfg.maxProfitRatio);
+  const improved = valueNow > valueAtPurchase * 1.05;
+  const allowed = improved ? Math.max(base, Math.min(valueNow * 1.1, buyCost * 3)) : base;
+  return Math.max(0, Math.round(Math.min(allowed, valueNow * 1.25)));
+}
+export const transferTax = (price: number, cfg = DEFAULT_ECONOMY) => Math.round(price * cfg.transferTax);
+
+// ---- Kiralama ----
+export type LoanTerm = 1 | 3 | 5 | 10 | 'halfSeason' | 'fullSeason';
+export const LOAN_MATCHES: Record<string, number> = { '1': 1, '3': 3, '5': 5, '10': 10, halfSeason: 11, fullSeason: 22 };
+export function loanFee(value: number, term: LoanTerm): number {
+  const m = LOAN_MATCHES[String(term)];
+  return roundNice(value * 0.012 * m);
+}
+
+// ---- Stadyum ----
+export const STADIUM_STAGES = [2000, 5000, 10000, 20000, 35000, 50000, 75000, 90000, 100000];
+export function stadiumUpgradeCost(stage: number): number {
+  return Math.round(40_000 * Math.pow(2.1, stage));
+}
+export function attendance(capacity: number, fans: number, opponentPower: number, myPower: number, price: number, basePrice: number, form: number, rng: () => number): number {
+  const demand = fans * (0.55 + (opponentPower / Math.max(40, myPower)) * 0.25 + form / 400) * Math.pow(basePrice / Math.max(1, price), 0.8);
+  return Math.round(clamp(demand * (0.92 + rng() * 0.16), capacity * 0.12, capacity));
+}

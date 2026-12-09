@@ -1,0 +1,80 @@
+import type { Gender, Player, Position, RoleId, Tactics } from '@fi/shared';
+
+export type Side = 'home' | 'away';
+export const other = (s: Side): Side => (s === 'home' ? 'away' : 'home');
+
+export interface LineupEntry { player: Player; pos: Position; x: number; y: number; role: RoleId }
+export interface SetPieceTakers { captain: string; penalty: string; freeKick: string; cornerLeft: string; cornerRight: string }
+export type ManageMode = 'auto' | 'manual' | 'mixed';
+
+export interface TeamSetup {
+  clubId: string; name: string; short: string; color: string; gender: Gender;
+  formationId: string;
+  lineup: LineupEntry[]; // 11 kişi (kaleci dahil)
+  bench: Player[];
+  tactics: Tactics;
+  setPieces: SetPieceTakers;
+  chemistry: number; morale: number; tactical: number; // 0-100
+  staffBonus: number; // 0..0.04 teknik ekip katkısı (toplam)
+  isBot?: boolean;
+  mode: ManageMode;
+}
+export interface MatchRules {
+  maxSubs: number; extraTime: boolean; penalties: boolean; homeAdvantage: number; halfTicks: number;
+  neutral: boolean;
+}
+export interface MatchConfig { id: string; seed: number | string; home: TeamSetup; away: TeamSetup; rules?: Partial<MatchRules> }
+
+export type EventType =
+  | 'kickoff' | 'goal' | 'shot' | 'save' | 'post' | 'block' | 'miss' | 'bigChance' | 'corner' | 'throwIn' | 'offside' | 'foul'
+  | 'freeKick' | 'penaltyAwarded' | 'penaltyScored' | 'penaltyMissed' | 'penaltySaved' | 'yellow' | 'secondYellow' | 'red'
+  | 'injury' | 'sub' | 'tactic' | 'halftime' | 'fulltime' | 'extraTime' | 'shootoutKick' | 'tired' | 'counter' | 'attack';
+
+export interface MatchEvent {
+  tick: number; minute: number; extra: number; half: number;
+  type: EventType; side: Side;
+  playerId?: string; playerName?: string; assistId?: string; assistName?: string; otherId?: string; otherName?: string;
+  x?: number; y?: number; xg?: number; variant: number;
+  data?: Record<string, number | string | boolean>;
+  score: [number, number];
+}
+
+export interface FramePlayer { id: string; side: Side; num: number; x: number; y: number; fit: number; hasBall: boolean }
+export interface Frame { ball: { x: number; y: number }; players: FramePlayer[]; possession: Side }
+
+export type Command =
+  | { type: 'tactics'; patch: Partial<Tactics> }
+  | { type: 'formation'; id: string }
+  | { type: 'sub'; outId: string; inId: string }
+  | { type: 'swap'; aId: string; bId: string }
+  | { type: 'role'; playerId: string; role: RoleId }
+  | { type: 'captain' | 'penalty' | 'freeKick' | 'cornerLeft' | 'cornerRight'; playerId: string }
+  | { type: 'calm' | 'encourage' }
+  | { type: 'auto'; value: boolean };
+export interface CommandResult { ok: boolean; error?: string }
+export interface LoggedCommand { tick: number; side: Side; cmd: Command }
+
+export interface TeamStats {
+  possessionTicks: number; shots: number; onTarget: number; offTarget: number; blocked: number; xg: number; passes: number; passesOk: number;
+  corners: number; offsides: number; fouls: number; yellow: number; red: number; tackles: number; saves: number; dangerous: number; attacks: number;
+  bigChances: number; goalsFromSetPieces: number;
+}
+export interface PlayerMatchStat {
+  id: string; name: string; side: Side; pos: Position; minutes: number; goals: number; assists: number; shots: number; onTarget: number;
+  passes: number; passesOk: number; tackles: number; saves: number; yellow: number; red: number; fouls: number; rating: number;
+  fitnessEnd: number; started: boolean; injured: boolean; xg: number;
+}
+export interface MatchResult {
+  id: string; seed: number | string;
+  score: [number, number]; penalties?: [number, number]; winner: Side | 'draw'; extraTime: boolean;
+  events: MatchEvent[]; stats: Record<Side, TeamStats>; players: PlayerMatchStat[];
+  heat: { ball: Record<Side, number[]>; players: Record<string, number[]> };
+  shots: { side: Side; x: number; y: number; xg: number; result: string; playerId: string; minute: number }[];
+  passLinks: Record<Side, Record<string, number>>;
+  motm: string; ticks: number;
+  injuries: { playerId: string; side: Side; type: string; matches: number }[];
+  suspensions: { playerId: string; side: Side; matches: number }[];
+  commands: LoggedCommand[];
+  subsUsed: Record<Side, number>; tacticChanges: Record<Side, number>;
+}
+export const HEAT_COLS = 12, HEAT_ROWS = 8;

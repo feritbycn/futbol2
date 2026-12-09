@@ -1,0 +1,8 @@
+{
+  "appId": "com.futbolimparatorlugu.app",
+  "appName": "Futbol İmparatorluğu",
+  "webDir": "dist",
+  "backgroundColor": "#050b1f",
+  "android": { "allowMixedContent": false },
+  "plugins": { "SplashScreen": { "launchShowDuration": 1200, "backgroundColor": "#050b1f", "showSpinner": false } }
+}

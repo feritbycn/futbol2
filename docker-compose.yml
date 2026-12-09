@@ -1,0 +1,23 @@
+# Üretim/geliştirme: docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: fi, POSTGRES_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD .env içinde tanımlı olmalı}", POSTGRES_DB: fi }
+    volumes: [pgdata:/var/lib/postgresql/data]
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+  server:
+    build: { context: ., dockerfile: server/Dockerfile }
+    restart: unless-stopped
+    depends_on: [db, redis]
+    environment:
+      DATABASE_URL: "postgres://fi:${DB_PASSWORD}@db:5432/fi"
+      REDIS_URL: "redis://redis:6379"
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET zorunlu}"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN zorunlu}"
+      NODE_ENV: production
+      PORT: "3000"
+    ports: ["127.0.0.1:3000:3000"]
+volumes: { pgdata: {} }
