@@ -1,0 +1,78 @@
+// Şartname 21–25, 29–32, 56: klan kuralları (saf fonksiyonlar, sunucu ve istemci aynı kodu kullanır).
+export const TZ_OFFSET_MS = 3 * 3600_000; // Europe/Istanbul sabit UTC+3 (DST yok); DB UTC saklar
+export const istDay = (ts: number) => Math.floor((ts + TZ_OFFSET_MS) / 86_400_000);
+export const istDayStr = (ts: number) => new Date(ts + TZ_OFFSET_MS).toISOString().slice(0, 10);
+export const monthKey = (ts: number) => new Date(ts + TZ_OFFSET_MS).toISOString().slice(0, 7);
+export const weekKey = (ts: number) => Math.floor((istDay(ts) + 3) / 7); // Pazartesi başlangıçlı hafta
+
+export interface ClanCfg {
+  ad: { enabled: boolean; perView: number; perAccountPerDay: number; monthlyCap: number; reservationMs: number };
+  tasks: { login: { reward: number; frac: number }; wins: { goal: number; reward: number }; practice: { frac: number; reward: number }; donation: { goal: number; reward: number }; official: { members: number; reward: number }; weeklyWins: { goal: number; reward: number }; dailyCap: number; weeklyCap: number; clanWinReward: number; personalLogin: number };
+  fees: Record<string, number>;
+  memberCaps: number[]; centerLevels: number[]; startCap: number;
+}
+/** Üretim varsayılanı: ortak kasaya reklam katkısı KAPALI (AdMob ödül devredilemezliği, bkz. şartname 32). */
+export const DEFAULT_CLAN_CFG: ClanCfg = {
+  ad: { enabled: false, perView: 150, perAccountPerDay: 1, monthlyCap: 100_000, reservationMs: 15 * 60_000 },
+  tasks: { login: { reward: 200, frac: 0.75 }, wins: { goal: 10, reward: 500 }, practice: { frac: 0.75, reward: 300 }, donation: { goal: 20_000, reward: 500 }, official: { members: 10, reward: 750 }, weeklyWins: { goal: 50, reward: 2500 }, dailyCap: 1500, weeklyCap: 8000, clanWinReward: 250, personalLogin: 0 },
+  fees: { friendly: 0, weekly: 0, amateur: 5000, rising: 10000, continents: 15000, europe: 30000, champions: 50000, world: 75000 },
+  startCap: 20, centerLevels: [5, 10, 15, 20], memberCaps: [25, 30, 40, 50],
+};
+export function mergeClanCfg(over: any): ClanCfg {
+  const walk = (b: any, o: any): any => {
+    if (Array.isArray(b)) return Array.isArray(o) && o.length === b.length && o.every((x: any) => typeof x === 'number' && isFinite(x) && x >= 0) ? o : b;
+    if (b && typeof b === 'object') { const r: any = {}; for (const k of Object.keys(b)) r[k] = walk(b[k], o && typeof o === 'object' ? o[k] : undefined); return r; }
+    if (typeof b === 'number') return typeof o === 'number' && isFinite(o) && o >= 0 ? o : b;
+    if (typeof b === 'boolean') return typeof o === 'boolean' ? o : b;
+    return b;
+  };
+  return walk(DEFAULT_CLAN_CFG, over);
+}
+/** Gün başında dondurulan uygun üye sayısının %75'i yukarı yuvarlanır (20 → 15). Payda gerçek uygun üyedir. */
+export const loginThreshold = (eligible: number, frac = 0.75) => (eligible <= 0 ? 0 : Math.max(1, Math.ceil(eligible * frac - 1e-9)));
+export const practiceThreshold = loginThreshold;
+export function memberCap(centerLevel: number, cfg: ClanCfg = DEFAULT_CLAN_CFG): number { let cap = cfg.startCap; cfg.centerLevels.forEach((lv, i) => { if (centerLevel >= lv) cap = cfg.memberCaps[i]; }); return cap; }
+/** Aylık reklam katkı limiti: kalan miktarı aşan ödeme yapılmaz. */
+export const adRemaining = (monthTotal: number, reserved: number, cfg: ClanCfg = DEFAULT_CLAN_CFG) => Math.max(0, cfg.ad.monthlyCap - monthTotal - reserved);
+export const adPayout = (remaining: number, cfg: ClanCfg = DEFAULT_CLAN_CFG) => Math.min(cfg.ad.perView, Math.max(0, remaining));
+
+// ---- roller / izinler (21, 47)
+export type Role = 'leader' | 'deputy' | 'officer' | 'member';
+export const ROLE_RANK: Record<Role, number> = { leader: 4, deputy: 3, officer: 2, member: 1 };
+export type Perm = 'invite' | 'approve' | 'kick' | 'spend' | 'tournament' | 'facility' | 'announce' | 'viewFinance' | 'viewFinanceDetail' | 'setRoles' | 'settings' | 'vote';
+export const ROLE_PERMS: Record<Role, Perm[]> = {
+  leader: ['invite', 'approve', 'kick', 'spend', 'tournament', 'facility', 'announce', 'viewFinance', 'viewFinanceDetail', 'setRoles', 'settings', 'vote'],
+  deputy: ['invite', 'approve', 'kick', 'spend', 'tournament', 'facility', 'announce', 'viewFinance', 'viewFinanceDetail', 'vote'],
+  officer: ['invite', 'approve', 'tournament', 'viewFinance', 'viewFinanceDetail', 'vote'],
+  member: ['viewFinance', 'vote'],
+};
+export const can = (role: Role, p: Perm) => ROLE_PERMS[role].includes(p);
+
+// ---- puanlama (24)
+export const matchPoints = (my: number, opp: number) => (my > opp ? 3 : my === opp ? 1 : 0);
+export function clanMatchResult(a: number[], b: number[]) { const sa = a.reduce((x, y) => x + y, 0), sb = b.reduce((x, y) => x + y, 0); return { a: sa, b: sb, winner: sa > sb ? 'a' : sb > sa ? 'b' : 'draw' as 'a' | 'b' | 'draw', tablePointsA: matchPoints(sa, sb), tablePointsB: matchPoints(sb, sa) }; }
+// ---- klan prestij/motivasyon (30)
+export type ClanEv = 'win' | 'draw' | 'loss' | 'winStrong' | 'win5' | 'loss5' | 'promotion' | 'relegation' | 'champions' | 'europe' | 'continents' | 'world';
+export const CLAN_EV: Record<ClanEv, [number, number]> = { win: [1, 3], draw: [0, 1], loss: [-1, -3], winStrong: [3, 0], win5: [4, 0], loss5: [0, -4], promotion: [8, 0], relegation: [-5, 0], champions: [15, 0], europe: [10, 0], continents: [7, 0], world: [20, 0] };
+export const MAX_EV_PER_APPLY = 20; // aşırı toplam etkiyi sınırla
+export function applyClanEvents(st: { prestige: number; motivation: number; seen: string[] }, key: string, evs: ClanEv[]) {
+  if (st.seen.includes(key)) return false; let p = 0, m = 0; for (const e of evs) { p += CLAN_EV[e][0]; m += CLAN_EV[e][1]; }
+  const cl = (v: number) => Math.max(-MAX_EV_PER_APPLY, Math.min(MAX_EV_PER_APPLY, v));
+  st.prestige = Math.max(0, Math.min(100, st.prestige + cl(p))); st.motivation = Math.max(0, Math.min(100, st.motivation + cl(m))); st.seen.push(key); if (st.seen.length > 500) st.seen.shift(); return true;
+}
+/** Motivasyon günlük olarak normal seviyeye (50) yaklaşır. */
+export const motivationDrift = (m: number, normal = 50, rate = 0.1) => Math.round((m + (normal - m) * rate) * 100) / 100;
+// ---- şampiyonluk efektleri (29)
+export type EffectKind = 'gold' | 'silver' | 'bronze' | 'purple' | 'blue' | 'none';
+export const effectForRank = (rank: number): EffectKind => (rank === 1 ? 'gold' : rank === 2 ? 'silver' : rank === 3 ? 'bronze' : rank <= 5 && rank >= 4 ? 'purple' : rank >= 6 && rank <= 10 ? 'blue' : 'none');
+export const EFFECT_PRIORITY: EffectKind[] = ['gold', 'silver', 'bronze', 'purple', 'blue'];
+export const ANIMATED: Record<EffectKind, boolean> = { gold: true, silver: true, bronze: true, purple: false, blue: false, none: false };
+export interface Effect { kind: EffectKind; tournament: string; rank: number; from: number }
+/** Birden fazla aktif ödülde en prestijli; düşük donanımda animasyonsuz. Üye ayrılırsa klan görünümü gider. */
+export function activeEffect(list: Effect[], opts: { inClan: boolean; lowDevice?: boolean }): { kind: EffectKind; animated: boolean } {
+  if (!opts.inClan) return { kind: 'none', animated: false };
+  const best = [...list].sort((a, b) => EFFECT_PRIORITY.indexOf(a.kind) - EFFECT_PRIORITY.indexOf(b.kind))[0];
+  if (!best) return { kind: 'none', animated: false }; return { kind: best.kind, animated: ANIMATED[best.kind] && !opts.lowDevice };
+}
+/** Efekt, aynı turnuva türünün sonraki sonucu gelene kadar sürer. */
+export const supersedeEffects = (list: Effect[], t: string, next?: Effect) => [...list.filter((e) => e.tournament !== t), ...(next && next.kind !== 'none' ? [next] : [])];

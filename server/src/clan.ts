@@ -1,0 +1,368 @@
+import { createHash, randomBytes } from 'node:crypto';
+import * as S from '@fi/shared';
+import { Store } from './store';
+
+export type LedgerSource = 'ad' | 'donation' | 'task' | 'ticket' | 'sponsor' | 'tournament' | 'expense' | 'prize' | 'refund' | 'reversal' | 'admin';
+export interface LedgerEntry { id: string; seq: number; ts: number; dir: 'in' | 'out'; source: LedgerSource; amount: number; actor: number | null; anon: boolean; ref: string; prev: number; next: number; note: string; reverses?: string; verified: boolean; hash: string }
+interface LedgerDoc { entries: LedgerEntry[]; keys: Record<string, string> }
+export interface Member { userId: number; name: string; role: S.Role; joinedAt: number; lastActive: number }
+interface DayState { key: number; eligible: number[]; login: number[]; loginPaid: boolean; wins: number; winsPaid: boolean; practice: number[]; practicePaid: boolean; donation: number; donationPaid: boolean; winIds: string[]; taskPaid: number }
+interface WeekState { key: number; wins: number; winsPaid: boolean; taskPaid: number }
+export interface Proposal { id: string; kind: string; amount: number; note: string; by: number; ends: number; yes: number[]; no: number[]; status: 'open' | 'passed' | 'rejected' | 'executed' | 'expired'; eligible: number[] }
+export interface Clan {
+  id: number; name: string; tag: string; desc: string; crest: string; leaderId: number; createdAt: number; centerLevel: number; xp: number; prestige: number; motivation: number; seen: string[]; fans: number; fanSeen: string[];
+  balance: number; members: Record<number, Member>; joinMode: 'open' | 'approval' | 'invite'; minLevel: number; applications: number[]; invites: number[];
+  ad: { month: string; committed: number; reserved: Record<string, { amount: number; uid: number; exp: number; day: number }>; views: Record<string, number>; lifetimeViews: number; lifetimeAmount: number; byDay: Record<string, number>; byWeek: Record<string, number> };
+  day: DayState; week: WeekState; proposals: Proposal[]; effects: S.Effect[]; stats: { wins: number; draws: number; losses: number; streak: number };
+}
+export interface Wallet { balance: number; earned: number; diamonds: number; cosmetic: number }
+type Err = { error: string };
+const ok = <T>(v: T): T => v;
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+
+export class ClanService {
+  private chain: Promise<unknown> = Promise.resolve();
+  constructor(private store: Store, private now: () => number = Date.now) {}
+  /** Tüm değiştiren işlemler tek kuyrukta (atomik, çakışma yok). */
+  private lock<T>(fn: () => Promise<T>): Promise<T> { const r = this.chain.then(fn, fn); this.chain = r.catch(() => undefined); return r; }
+  run<T>(fn: () => Promise<T>) { return this.lock(fn); }
+
+  async cfg(): Promise<S.ClanCfg> { return S.mergeClanCfg(await this.store.kvGet('cfg:clan')); }
+  async setCfg(over: any, actor: string) { const cur = (await this.store.kvGet('cfg:clan')) || {}; const merged = deepMerge(cur, over); await this.store.kvPut('cfg:clan', merged); await this.audit(actor, 'cfg', over); return S.mergeClanCfg(merged); }
+  async audit(actor: string, action: string, detail: any) {
+    const log: any[] = (await this.store.kvGet('audit:log')) || []; const prev = log.length ? log[log.length - 1].hash : ''; const e = { seq: log.length + 1, ts: this.now(), actor, action, detail, prev, hash: '' }; e.hash = sha(prev + JSON.stringify([e.seq, e.ts, actor, action, detail])); log.push(e); await this.store.kvPut('audit:log', log);
+  }
+  async auditLog(): Promise<any[]> { return (await this.store.kvGet('audit:log')) || []; }
+
+  // ---------------------------------------------------------------- cüzdan (kişisel ONLINE hesap; reklam/satın alma kaynaklarından AYRI)
+  async wallet(uid: number): Promise<Wallet> { return (await this.store.kvGet(`wallet:${uid}`)) || { balance: 0, earned: 0, diamonds: 0, cosmetic: 0 }; }
+  private async putWallet(uid: number, w: Wallet) { await this.store.kvPut(`wallet:${uid}`, w); }
+  /** Kazanılmış (turnuva/ödül) oyun TL'si: bağış sayılabilir. Yönetici düzeltmesi 'earned' değildir. */
+  async creditWallet(uid: number, amount: number, origin: 'earned' | 'admin', key: string, diamonds = 0) {
+    return this.lock(async () => { const seen: Record<string, 1> = (await this.store.kvGet(`wkeys:${uid}`)) || {}; if (seen[key]) return false; const w = await this.wallet(uid); w.balance += amount; if (origin === 'earned') w.earned += Math.max(0, amount); w.diamonds += diamonds; if (w.balance < 0) return false; if (w.earned > w.balance) w.earned = w.balance; seen[key] = 1; await this.store.kvPut(`wkeys:${uid}`, seen); await this.putWallet(uid, w); return true; });
+  }
+
+  // ---------------------------------------------------------------- klan kayıtları
+  private async getClan(id: number): Promise<Clan | undefined> { return this.store.kvGet(`clan:${id}`); }
+  private async putClan(c: Clan) { await this.store.kvPut(`clan:${c.id}`, c); }
+  async clanIdOf(uid: number): Promise<number | undefined> { return this.store.kvGet(`userclan:${uid}`); }
+  async clanOf(uid: number) { const id = await this.clanIdOf(uid); return id ? this.getClan(id) : undefined; }
+  async getPublic(id: number) { return this.getClan(id); }
+  async listClans(): Promise<Clan[]> { return (await this.store.kvList('clan:')).map((x) => x.value as Clan).filter((c) => c && c.id); }
+  private async ledgerDoc(id: number): Promise<LedgerDoc> { return (await this.store.kvGet(`clanledger:${id}`)) || { entries: [], keys: {} }; }
+
+  async createClan(uid: number, uname: string, p: { name: string; tag: string; desc?: string; crest?: string; joinMode?: Clan['joinMode'] }): Promise<Clan | Err> {
+    return this.lock(async () => {
+      if (await this.clanIdOf(uid)) return { error: 'already_in_clan' };
+      const name = p.name.trim(), tag = p.tag.trim().toUpperCase(); if (!/^[\p{L}\p{N} _.-]{3,24}$/u.test(name) || !/^[A-Z0-9]{2,4}$/.test(tag)) return { error: 'invalid' };
+      const all = await this.listClans(); if (all.some((c) => c.name.toLowerCase() === name.toLowerCase())) return { error: 'name_taken' };
+      const cd = (await this.store.kvGet(`leftat:${uid}`)) as number | undefined; if (cd && this.now() - cd < 24 * 3600_000) return { error: 'switch_cooldown' };
+      const nid = ((await this.store.kvGet('clannext')) as number | undefined) || 1; await this.store.kvPut('clannext', nid + 1); const t = this.now();
+      const c: Clan = { id: nid, name, tag, desc: (p.desc || '').slice(0, 200), crest: p.crest || 'c01', leaderId: uid, createdAt: t, centerLevel: 1, xp: 0, prestige: 10, motivation: 50, seen: [], fans: 1000, fanSeen: [], balance: 0,
+        members: { [uid]: { userId: uid, name: uname, role: 'leader', joinedAt: t, lastActive: t } }, joinMode: p.joinMode || 'approval', minLevel: 0, applications: [], invites: [],
+        ad: { month: S.monthKey(t), committed: 0, reserved: {}, views: {}, lifetimeViews: 0, lifetimeAmount: 0, byDay: {}, byWeek: {} },
+        day: emptyDay(S.istDay(t)), week: { key: S.weekKey(t), wins: 0, winsPaid: false, taskPaid: 0 }, proposals: [], effects: [], stats: { wins: 0, draws: 0, losses: 0, streak: 0 } };
+      await this.putClan(c); await this.store.kvPut(`userclan:${uid}`, nid); await this.news(nid, 'member_join', { name: uname, founder: true }); return c;
+    });
+  }
+  async join(uid: number, uname: string, clanId: number): Promise<{ status: 'joined' | 'applied' } | Err> {
+    return this.lock(async () => {
+      if (await this.clanIdOf(uid)) return { error: 'already_in_clan' };
+      const c = await this.getClan(clanId); if (!c) return { error: 'not_found' }; const cfg = await this.cfg();
+      const cd = (await this.store.kvGet(`leftat:${uid}`)) as number | undefined; if (cd && this.now() - cd < 24 * 3600_000) return { error: 'switch_cooldown' };
+      if (Object.keys(c.members).length >= S.memberCap(c.centerLevel, cfg)) return { error: 'clan_full' };
+      const invited = c.invites.includes(uid);
+      if (c.joinMode === 'invite' && !invited) return { error: 'invite_only' };
+      if (c.joinMode === 'approval' && !invited) { if (!c.applications.includes(uid)) c.applications.push(uid); await this.putClan(c); return { status: 'applied' as const }; }
+      return this.addMember(c, uid, uname);
+    });
+  }
+  private async addMember(c: Clan, uid: number, uname: string) {
+    c.members[uid] = { userId: uid, name: uname, role: 'member', joinedAt: this.now(), lastActive: this.now() }; c.applications = c.applications.filter((x) => x !== uid); c.invites = c.invites.filter((x) => x !== uid);
+    await this.putClan(c); await this.store.kvPut(`userclan:${uid}`, c.id); await this.news(c.id, 'member_join', { name: uname }); return { status: 'joined' as const };
+  }
+  async approve(actor: number, target: number, accept: boolean): Promise<{ ok: true } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[actor].role, 'approve')) return { error: 'forbidden' };
+      if (!c.applications.includes(target)) return { error: 'no_application' }; if (!accept) { c.applications = c.applications.filter((x) => x !== target); await this.putClan(c); return { ok: true as const }; }
+      if (await this.clanIdOf(target)) { c.applications = c.applications.filter((x) => x !== target); await this.putClan(c); return { error: 'already_in_clan' }; }
+      const cfg = await this.cfg(); if (Object.keys(c.members).length >= S.memberCap(c.centerLevel, cfg)) return { error: 'clan_full' };
+      const u = await this.store.byId(target); await this.addMember(c, target, u?.username || `u${target}`); return { ok: true as const };
+    });
+  }
+  async invite(actor: number, target: number): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[actor].role, 'invite')) return { error: 'forbidden' }; if (!c.invites.includes(target)) c.invites.push(target); await this.putClan(c); return { ok: true as const }; });
+  }
+  async leave(uid: number): Promise<{ ok: true } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' };
+      if (c.leaderId === uid && Object.keys(c.members).length > 1) return { error: 'transfer_leadership_first' };
+      delete c.members[uid]; await this.store.kvDel(`userclan:${uid}`); await this.store.kvPut(`leftat:${uid}`, this.now());
+      if (!Object.keys(c.members).length) { c.balance = c.balance; await this.putClan({ ...c, members: {} }); } else await this.putClan(c);
+      await this.news(c.id, 'member_leave', { uid }); return { ok: true as const };
+    });
+  }
+  async kick(actor: number, target: number): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!S.can(c.members[actor].role, 'kick') || S.ROLE_RANK[c.members[actor].role] <= S.ROLE_RANK[c.members[target].role]) return { error: 'forbidden' };
+      delete c.members[target]; await this.store.kvDel(`userclan:${target}`); await this.store.kvPut(`leftat:${target}`, this.now()); await this.putClan(c); await this.news(c.id, 'member_kick', { uid: target }); return { ok: true as const }; });
+  }
+  async setRole(actor: number, target: number, role: S.Role): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!S.can(c.members[actor].role, 'setRoles') || target === actor) return { error: 'forbidden' };
+      if (role === 'leader') { c.members[actor].role = 'deputy'; c.leaderId = target; } c.members[target].role = role; await this.putClan(c); await this.news(c.id, role === 'leader' ? 'leader_change' : 'role_change', { uid: target, role }); return { ok: true as const }; });
+  }
+  async setSettings(actor: number, p: Partial<Pick<Clan, 'desc' | 'joinMode' | 'crest' | 'minLevel'>>): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[actor].role, 'settings')) return { error: 'forbidden' }; if (p.desc != null) c.desc = String(p.desc).slice(0, 200); if (p.joinMode) c.joinMode = p.joinMode; if (p.crest) c.crest = p.crest; if (p.minLevel != null) c.minLevel = Math.max(0, p.minLevel | 0); await this.putClan(c); return { ok: true as const }; });
+  }
+
+  // ---------------------------------------------------------------- değiştirilemez kasa defteri
+  /** Tek giriş noktası. Bakiye + defter aynı işlemde; idempotency anahtarı aynı olayın ikinci yazımını engeller; hash zinciri. */
+  private async post(c: Clan, e: { dir: 'in' | 'out'; source: LedgerSource; amount: number; actor: number | null; anon?: boolean; ref: string; key: string; note?: string; reverses?: string }): Promise<LedgerEntry | 'dup' | 'insufficient' | 'invalid'> {
+    if (!Number.isSafeInteger(e.amount) || e.amount <= 0) return 'invalid';
+    const doc = await this.ledgerDoc(c.id); if (doc.keys[e.key]) return 'dup';
+    if (e.dir === 'out' && c.balance < e.amount) return 'insufficient';
+    const prev = c.balance; const next = e.dir === 'in' ? prev + e.amount : prev - e.amount; const seq = doc.entries.length + 1; const last = doc.entries[doc.entries.length - 1];
+    const ent: LedgerEntry = { id: `K${c.id}-${seq}`, seq, ts: this.now(), dir: e.dir, source: e.source, amount: e.amount, actor: e.actor, anon: !!e.anon, ref: e.ref, prev, next, note: e.note || '', reverses: e.reverses, verified: true, hash: '' };
+    ent.hash = sha((last?.hash || '') + JSON.stringify([ent.id, ent.ts, ent.dir, ent.source, ent.amount, ent.actor, ent.ref, ent.prev, ent.next, ent.reverses || '']));
+    doc.entries.push(ent); doc.keys[e.key] = ent.id; c.balance = next; await this.store.kvPut(`clanledger:${c.id}`, doc); await this.putClan(c); return ent;
+  }
+  async verifyLedger(clanId: number): Promise<{ ok: boolean; badAt?: number; balanceOk: boolean }> {
+    const c = await this.getClan(clanId); const doc = await this.ledgerDoc(clanId); let prevHash = '', bal = 0;
+    for (const e of doc.entries) { const h = sha(prevHash + JSON.stringify([e.id, e.ts, e.dir, e.source, e.amount, e.actor, e.ref, e.prev, e.next, e.reverses || ''])); if (h !== e.hash || e.prev !== bal) return { ok: false, badAt: e.seq, balanceOk: false }; bal = e.dir === 'in' ? bal + e.amount : bal - e.amount; if (bal !== e.next) return { ok: false, badAt: e.seq, balanceOk: false }; prevHash = e.hash; }
+    return { ok: true, balanceOk: !!c && c.balance === bal };
+  }
+  /** Defteri silmek/değiştirmek için API YOKTUR; düzeltme yalnız ters kayıtla. */
+  async reverse(clanId: number, entryId: string, actor: string, note: string): Promise<LedgerEntry | Err> {
+    return this.lock(async () => {
+      const c = await this.getClan(clanId); if (!c) return { error: 'not_found' }; const doc = await this.ledgerDoc(clanId); const orig = doc.entries.find((e) => e.id === entryId); if (!orig) return { error: 'not_found' };
+      if (doc.entries.some((e) => e.reverses === entryId)) return { error: 'already_reversed' };
+      const r = await this.post(c, { dir: orig.dir === 'in' ? 'out' : 'in', source: 'reversal', amount: orig.amount, actor: null, ref: `reverse:${entryId}`, key: `rev:${entryId}`, note, reverses: entryId });
+      if (typeof r === 'string') return { error: r }; await this.audit(actor, 'ledger_reverse', { clanId, entryId, note }); return r;
+    });
+  }
+  /** Üye: özet; yetkili: ayrıntı. Anonimleştirme: ayrıntı yetkisi yoksa aktör gizlenir. */
+  async ledgerView(uid: number, q: { filter?: string; search?: string; page?: number; size?: number }): Promise<any | Err> {
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const role = c.members[uid].role; const detail = S.can(role, 'viewFinanceDetail'); const doc = await this.ledgerDoc(c.id);
+    const map: Record<string, LedgerSource[]> = { all: [], ad: ['ad'], donation: ['donation'], task: ['task'], ticket: ['ticket'], sponsor: ['sponsor'], tournament: ['tournament', 'prize'], expense: ['expense'] };
+    const f = q.filter && q.filter !== 'all' ? q.filter : 'all'; let rows = doc.entries.filter((e) => (f === 'all' ? true : f === 'expense' ? e.dir === 'out' : (map[f] || []).includes(e.source)));
+    const s = (q.search || '').toLowerCase().trim(); if (s) rows = rows.filter((e) => e.id.toLowerCase().includes(s) || e.note.toLowerCase().includes(s) || e.source.includes(s) || e.ref.toLowerCase().includes(s));
+    const size = Math.min(100, Math.max(1, q.size || 20)); const page = Math.max(1, q.page || 1); const total = rows.length; rows = [...rows].reverse().slice((page - 1) * size, page * size);
+    const t = this.now(); const dk = S.istDay(t), wk = S.weekKey(t), mk = S.monthKey(t); const sum = (pred: (e: LedgerEntry) => boolean) => { let i = 0, o = 0; for (const e of doc.entries) if (pred(e)) e.dir === 'in' ? (i += e.amount) : (o += e.amount); return { in: i, out: o, net: i - o }; };
+    const stats = { day: sum((e) => S.istDay(e.ts) === dk), week: sum((e) => S.weekKey(e.ts) === wk), month: sum((e) => S.monthKey(e.ts) === mk) };
+    const view = rows.map((e) => ({ id: e.id, ts: e.ts, dir: e.dir, source: e.source, amount: e.amount, prev: e.prev, next: e.next, verified: e.verified, ref: detail ? e.ref : undefined, note: detail ? e.note : '', actor: detail && !e.anon ? e.actor : null, reverses: e.reverses }));
+    return { balance: c.balance, stats, rows: view, total, page, size, detail };
+  }
+
+  // ---------------------------------------------------------------- gün/hafta durumu ve görevler
+  private async roll(c: Clan) {
+    const t = this.now(); const dk = S.istDay(t), wk = S.weekKey(t), mk = S.monthKey(t); const cfg = await this.cfg();
+    if (c.day.key !== dk) {
+      const start = dk * 86_400_000 - S.TZ_OFFSET_MS; // gün başı (UTC ms)
+      const claimed: number[] = []; // başka klanda bugün görev kasmış kişiler uygun sayılmaz
+      for (const m of Object.values(c.members)) { if (m.joinedAt > start) continue; const used = (await this.store.kvGet(`claimday:${m.userId}`)) as { day: number; clan: number } | undefined; if (used && used.day === dk && used.clan !== c.id) continue; claimed.push(m.userId); }
+      c.day = { ...emptyDay(dk), eligible: claimed };
+    }
+    if (c.week.key !== wk) c.week = { key: wk, wins: 0, winsPaid: false, taskPaid: 0 };
+    if (c.ad.month !== mk) c.ad = { ...c.ad, month: mk, committed: 0, reserved: {}, views: c.ad.views };
+    for (const [n, r] of Object.entries(c.ad.reserved)) if (r.exp < t) delete c.ad.reserved[n]; // tamamlanmayan reklam: hak tüketilmez, kota geri açılır
+    void cfg;
+  }
+  /** Günlük görevler günlük (1.500) VE haftalık (8.000) sınıra; haftalık/organizasyon görevleri yalnız haftalık sınıra tabidir. Turnuva ödülü/reklam/sponsor/bilet bu sınırın dışındadır. */
+  private async taskReward(c: Clan, amount: number, key: string, ref: string, note: string, kind: 'daily' | 'weekly' = 'daily'): Promise<number> {
+    const cfg = await this.cfg(); const remDay = kind === 'daily' ? Math.max(0, cfg.tasks.dailyCap - c.day.taskPaid) : Infinity, remWeek = Math.max(0, cfg.tasks.weeklyCap - c.week.taskPaid); const pay = Math.min(amount, remDay, remWeek);
+    if (pay <= 0) return 0; const r = await this.post(c, { dir: 'in', source: 'task', amount: pay, actor: null, ref, key, note }); if (typeof r === 'string') return 0; if (kind === 'daily') c.day.taskPaid += pay; c.week.taskPaid += pay; await this.putClan(c); return pay;
+  }
+  private async markClaim(uid: number, c: Clan) { await this.store.kvPut(`claimday:${uid}`, { day: c.day.key, clan: c.id }); }
+  /** Oyuna giriş: gerçek çevrimiçi aktivite. Uygun üyelerin %75'i (yukarı yuvarlı) girince klan kasasına TOPLAM +200, bir kez. */
+  async checkin(uid: number): Promise<{ counted: boolean; progress: number; need: number; paid: boolean; reward: number } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); const cfg = await this.cfg(); const need = S.loginThreshold(c.day.eligible.length, cfg.tasks.login.frac);
+      c.members[uid].lastActive = this.now(); let counted = false;
+      if (c.day.eligible.includes(uid) && !c.day.login.includes(uid)) { c.day.login.push(uid); counted = true; await this.markClaim(uid, c); }
+      let reward = 0; if (!c.day.loginPaid && need > 0 && c.day.login.length >= need) { c.day.loginPaid = true; reward = await this.taskReward(c, cfg.tasks.login.reward, `login:${c.id}:${c.day.key}`, `login:${c.day.key}`, 'Günlük ortak giriş'); if (reward) await this.news(c.id, 'task_done', { task: 'login', reward }); }
+      await this.putClan(c); return { counted, progress: c.day.login.length, need, paid: c.day.loginPaid, reward };
+    });
+  }
+  /** Geçerli sportif galibiyet (sunucuda sonuçlanan maç; matchId bir kez sayılır). */
+  async recordWin(uid: number, matchId: string): Promise<{ counted: boolean } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); const cfg = await this.cfg();
+      if (c.day.winIds.includes(matchId)) return { counted: false }; c.day.winIds.push(matchId); if (c.day.winIds.length > 300) c.day.winIds.shift();
+      await this.markClaim(uid, c); c.day.wins++; c.week.wins++; c.stats.wins++; c.stats.streak = Math.max(1, c.stats.streak + 1);
+      if (!c.day.winsPaid && c.day.wins >= cfg.tasks.wins.goal) { c.day.winsPaid = true; await this.taskReward(c, cfg.tasks.wins.reward, `wins:${c.id}:${c.day.key}`, `wins:${c.day.key}`, 'Günlük 10 galibiyet'); }
+      if (!c.week.winsPaid && c.week.wins >= cfg.tasks.weeklyWins.goal) { c.week.winsPaid = true; await this.taskReward(c, cfg.tasks.weeklyWins.reward, `wwins:${c.id}:${c.week.key}`, `wwins:${c.week.key}`, 'Haftalık 50 galibiyet', 'weekly'); }
+      S.applyClanEvents(c, `w:${matchId}`, ['win']); await this.putClan(c); return { counted: true };
+    });
+  }
+  async practice(uid: number): Promise<{ progress: number; need: number; paid: boolean } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); const cfg = await this.cfg(); const need = S.practiceThreshold(c.day.eligible.length, cfg.tasks.practice.frac);
+      if (c.day.eligible.includes(uid) && !c.day.practice.includes(uid)) { c.day.practice.push(uid); await this.markClaim(uid, c); }
+      if (!c.day.practicePaid && need > 0 && c.day.practice.length >= need) { c.day.practicePaid = true; await this.taskReward(c, cfg.tasks.practice.reward, `practice:${c.id}:${c.day.key}`, `practice:${c.day.key}`, 'Ortak antrenman'); }
+      await this.putClan(c); return { progress: c.day.practice.length, need, paid: c.day.practicePaid };
+    });
+  }
+  /** Bağış: kişisel ONLINE hesaptaki KAZANILMIŞ bakiyeden; bağışın kendisi kasaya girer, hedef ödülü sistemden (döngüsel transfer yok). */
+  async donate(uid: number, amount: number): Promise<{ ok: true; entry: string } | Err> {
+    return this.lock(async () => {
+      if (!Number.isSafeInteger(amount) || amount < 100 || amount > 5_000_000) return { error: 'invalid_amount' };
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); const cfg = await this.cfg(); const w = await this.wallet(uid);
+      if (w.earned < amount) return { error: 'insufficient_earned' };
+      const key = `don:${uid}:${this.now()}:${randomBytes(4).toString('hex')}`; const r = await this.post(c, { dir: 'in', source: 'donation', amount, actor: uid, ref: `donation:${uid}`, key, note: 'Bağış' }); if (typeof r === 'string') return { error: r };
+      w.balance -= amount; w.earned -= amount; await this.putWallet(uid, w);
+      c.day.donation += amount; if (!c.day.donationPaid && c.day.donation >= cfg.tasks.donation.goal) { c.day.donationPaid = true; await this.taskReward(c, cfg.tasks.donation.reward, `donation_goal:${c.id}:${c.day.key}`, `donation:${c.day.key}`, 'Bağış hedefi'); }
+      await this.putClan(c); if (amount >= 10_000) await this.news(c.id, 'big_donation', { uid, amount }); return { ok: true as const, entry: r.id };
+    });
+  }
+  async tasksView(uid: number): Promise<any | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); await this.putClan(c); const cfg = await this.cfg(); const t = this.now(); const eligible = c.day.eligible.length;
+      const rem = S.adRemaining(c.ad.committed, Object.values(c.ad.reserved).reduce((a, r) => a + r.amount, 0), cfg); const myUsed = ((await this.store.kvGet(`adday:${uid}`)) as { day: number; n: number } | undefined); const used = myUsed && myUsed.day === c.day.key ? myUsed.n : 0;
+      const nextMidnight = (c.day.key + 1) * 86_400_000 - S.TZ_OFFSET_MS;
+      return {
+        day: S.istDayStr(t), resetAt: nextMidnight, eligible, iAmEligible: c.day.eligible.includes(uid),
+        login: { progress: c.day.login.length, need: S.loginThreshold(eligible, cfg.tasks.login.frac), reward: cfg.tasks.login.reward, paid: c.day.loginPaid, done: c.day.login.includes(uid) },
+        wins: { progress: c.day.wins, need: cfg.tasks.wins.goal, reward: cfg.tasks.wins.reward, paid: c.day.winsPaid },
+        practice: { progress: c.day.practice.length, need: S.practiceThreshold(eligible, cfg.tasks.practice.frac), reward: cfg.tasks.practice.reward, paid: c.day.practicePaid, done: c.day.practice.includes(uid) },
+        donation: { progress: c.day.donation, need: cfg.tasks.donation.goal, reward: cfg.tasks.donation.reward, paid: c.day.donationPaid },
+        weekly: { wins: c.week.wins, need: cfg.tasks.weeklyWins.goal, reward: cfg.tasks.weeklyWins.reward, paid: c.week.winsPaid },
+        caps: { dayPaid: c.day.taskPaid, dayCap: cfg.tasks.dailyCap, weekPaid: c.week.taskPaid, weekCap: cfg.tasks.weeklyCap },
+        ad: { mode: cfg.ad.enabled ? 'clan' : 'off', enabled: cfg.ad.enabled, perView: cfg.ad.perView, perAccountPerDay: cfg.ad.perAccountPerDay, myUsedToday: used, canWatch: cfg.ad.enabled ? used < cfg.ad.perAccountPerDay && rem > 0 : false, monthCap: cfg.ad.monthlyCap, monthContributed: c.ad.committed, remaining: rem, lifetimeViews: c.ad.lifetimeViews, lifetimeAmount: c.ad.lifetimeAmount, closed: cfg.ad.enabled && rem <= 0,
+          todayContributed: c.ad.byDay[String(c.day.key)] || 0, weekContributed: c.ad.byWeek[String(c.week.key)] || 0, monthViews: c.ad.views[c.ad.month] || 0 },
+      };
+    });
+  }
+
+  // ---------------------------------------------------------------- reklam (SSV tabanlı; istemci callback'i tek başına HİÇBİR ödül vermez)
+  async adStart(uid: number): Promise<{ nonce: string; mode: 'clan' | 'personal'; amount: number; remaining: number; expires: number } | Err> {
+    return this.lock(async () => {
+      const cfg = await this.cfg(); const t = this.now(); const dk = S.istDay(t);
+      const used = (await this.store.kvGet(`adday:${uid}`)) as { day: number; n: number; pending?: Record<string, number> } | undefined; const cur: { day: number; n: number; pending: Record<string, number> } = used && used.day === dk ? { day: used.day, n: used.n, pending: used.pending || {} } : { day: dk, n: 0, pending: {} };
+      // bekleyen rezervasyonlar da hakkı tutar; süresi dolan serbest kalır
+      const pend: Record<string, number> = Object.fromEntries(Object.entries(cur.pending).filter(([, exp]) => exp > t)); cur.pending = pend;
+      if (cur.n + Object.keys(pend).length >= cfg.ad.perAccountPerDay) return { error: 'daily_limit' };
+      const nonce = randomBytes(16).toString('hex');
+      if (!cfg.ad.enabled) { // KAPALI mod: yalnız kişisel, devredilemez ödül; klan kasası etkilenmez
+        await this.store.kvPut(`adnonce:${nonce}`, { uid, mode: 'personal', amount: 0, exp: t + cfg.ad.reservationMs, day: dk }); pend[nonce] = t + cfg.ad.reservationMs; await this.store.kvPut(`adday:${uid}`, cur);
+        return { nonce, mode: 'personal' as const, amount: 0, remaining: 0, expires: t + cfg.ad.reservationMs };
+      }
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c);
+      const reserved = Object.values(c.ad.reserved).reduce((a, r) => a + r.amount, 0); const remaining = S.adRemaining(c.ad.committed, reserved, cfg); const amount = S.adPayout(remaining, cfg); if (amount <= 0) return { error: 'quota_full' };
+      c.ad.reserved[nonce] = { amount, uid, exp: t + cfg.ad.reservationMs, day: dk }; pend[nonce] = t + cfg.ad.reservationMs; await this.putClan(c); await this.store.kvPut(`adnonce:${nonce}`, { uid, mode: 'clan', clanId: c.id, amount, exp: t + cfg.ad.reservationMs, day: dk }); await this.store.kvPut(`adday:${uid}`, cur);
+      return { nonce, mode: 'clan' as const, amount, remaining: remaining - amount, expires: t + cfg.ad.reservationMs };
+    });
+  }
+  /** SSV doğrulandıktan SONRA çağrılır. Çift callback (transaction_id), yanlış kullanıcı, süresi dolmuş rezervasyon, klan değişimi ve bayrak kapatılması reddedilir. */
+  async adCommit(tx: string, uidStr: string, nonce: string, adUnit: string, expectedUnit: string): Promise<{ ok: true; credited: number; mode: string } | Err> {
+    return this.lock(async () => {
+      if (adUnit !== expectedUnit) return { error: 'bad_ad_unit' };
+      if (await this.store.kvGet(`adtx:${tx}`)) return { error: 'duplicate' };
+      const r = (await this.store.kvGet(`adnonce:${nonce}`)) as any; if (!r) return { error: 'unknown_nonce' }; if (String(r.uid) !== uidStr) return { error: 'user_mismatch' };
+      const t = this.now(); const cfg = await this.cfg(); const uid = Number(uidStr);
+      const used: { day: number; n: number; pending: Record<string, number> } = ((await this.store.kvGet(`adday:${uid}`)) as { day: number; n: number; pending: Record<string, number> } | undefined) || { day: r.day, n: 0, pending: {} };
+      used.pending = used.pending || {};
+      const done = async (x: any) => { await this.store.kvPut(`adtx:${tx}`, { nonce, at: t }); await this.store.kvDel(`adnonce:${nonce}`); return x; };
+      if (r.exp < t) { delete used.pending[nonce]; await this.store.kvPut(`adday:${uid}`, used); return done({ error: 'expired' }); }
+      if (used.day !== r.day) { used.day = r.day; used.n = 0; used.pending = used.pending || {}; }
+      delete used.pending[nonce];
+      if (r.mode === 'personal') { used.n++; await this.store.kvPut(`adday:${uid}`, used); const w = await this.wallet(uid); w.cosmetic += 1; await this.putWallet(uid, w); return done({ ok: true as const, credited: 0, mode: 'personal' }); }
+      const c = await this.getClan(r.clanId); if (!c) return done({ error: 'no_clan' }); await this.roll(c);
+      const res = c.ad.reserved[nonce]; delete c.ad.reserved[nonce];
+      if (!cfg.ad.enabled) { await this.putClan(c); return done({ error: 'flag_off' }); }       // bayrak kapatıldıysa ödeme yok
+      if (!c.members[uid]) { await this.putClan(c); return done({ error: 'membership_changed' }); } // klan değiştirildi → rezervasyon boşa
+      if (!res) { await this.putClan(c); return done({ error: 'reservation_gone' }); }
+      const amount = Math.min(res.amount, Math.max(0, cfg.ad.monthlyCap - c.ad.committed)); if (amount <= 0) { await this.putClan(c); return done({ error: 'quota_full' }); }
+      const e = await this.post(c, { dir: 'in', source: 'ad', amount, actor: uid, anon: true, ref: `ad:${tx}`, key: `ad:${tx}`, note: 'Günlük Klan Desteği (doğrulanmış izleme)' }); if (typeof e === 'string') return done({ error: e });
+      c.ad.committed += amount; c.ad.lifetimeViews++; c.ad.lifetimeAmount += amount; c.ad.views[c.ad.month] = (c.ad.views[c.ad.month] || 0) + 1; c.ad.byDay[String(c.day.key)] = (c.ad.byDay[String(c.day.key)] || 0) + amount; c.ad.byWeek[String(c.week.key)] = (c.ad.byWeek[String(c.week.key)] || 0) + amount;
+      used.n++; await this.store.kvPut(`adday:${uid}`, used); await this.putClan(c); return done({ ok: true as const, credited: amount, mode: 'clan' });
+    });
+  }
+
+  // ---------------------------------------------------------------- harcama ve oylama
+  async spend(uid: number, amount: number, note: string): Promise<{ ok: true; entry?: string; proposal?: string } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'spend')) return { error: 'forbidden' }; if (!Number.isSafeInteger(amount) || amount <= 0) return { error: 'invalid_amount' };
+      const reserve = Math.floor(c.balance * 0.1); if (c.balance - amount < reserve) return { error: 'reserve_floor' };
+      if (amount > Math.max(100_000, Math.floor(c.balance * 0.3))) { const ts = this.now(); const p: Proposal = { id: `P${c.id}-${ts}`, kind: 'spend', amount, note: note.slice(0, 80), by: uid, ends: ts + 48 * 3600_000, yes: [uid], no: [], status: 'open', eligible: Object.keys(c.members).map(Number) }; c.proposals.push(p); await this.putClan(c); return { ok: true as const, proposal: p.id }; }
+      const r = await this.post(c, { dir: 'out', source: 'expense', amount, actor: uid, ref: `spend:${note.slice(0, 20)}`, key: `sp:${c.id}:${this.now()}:${randomBytes(3).toString('hex')}`, note: note.slice(0, 80) }); if (typeof r === 'string') return { error: r }; return { ok: true as const, entry: r.id };
+    });
+  }
+  async vote(uid: number, pid: string, yes: boolean): Promise<{ status: Proposal['status'] } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const p = c.proposals.find((x) => x.id === pid); if (!p) return { error: 'not_found' }; await this.settleProposal(c, p);
+      if (p.status !== 'open') return { status: p.status }; if (!p.eligible.includes(uid)) return { error: 'not_eligible' }; if (p.yes.includes(uid) || p.no.includes(uid)) return { error: 'already_voted' };
+      (yes ? p.yes : p.no).push(uid); await this.settleProposal(c, p); await this.putClan(c); return { status: p.status };
+    });
+  }
+  private async settleProposal(c: Clan, p: Proposal) {
+    if (p.status !== 'open') return; const t = this.now(); const n = p.eligible.length; const voted = p.yes.length + p.no.length;
+    if (p.yes.length > n / 2) p.status = 'passed'; else if (p.no.length >= n / 2) p.status = 'rejected'; else if (t > p.ends) p.status = voted >= n / 2 && p.yes.length > p.no.length ? 'passed' : 'expired';
+    if (p.status === 'passed') { const r = await this.post(c, { dir: 'out', source: 'expense', amount: p.amount, actor: p.by, ref: `proposal:${p.id}`, key: `prop:${p.id}`, note: p.note }); p.status = typeof r === 'string' ? 'rejected' : 'executed'; }
+  }
+
+  // ---------------------------------------------------------------- turnuvalar
+  async createTournament(t: { kind: S.TournamentKind; name?: string; teamSize: 10 | 20; season: string; opensAt: number; locksAt: number }, actor: string) {
+    return this.lock(async () => { const id = `T${((await this.store.kvGet('tournext')) as number | undefined) || 1}`; await this.store.kvPut('tournext', Number(id.slice(1)) + 1); const cfg = await this.cfg();
+      const tour = { id, kind: t.kind, name: t.name || S.TOURNAMENT_NAMES[t.kind], teamSize: t.teamSize, season: t.season, fee: S.tournamentFee(t.kind, cfg.fees), opensAt: t.opensAt, locksAt: t.locksAt, status: 'open' as 'open' | 'locked' | 'done', regs: {} as Record<string, any>, rulesPublished: S.KNOCKOUT_RULES }; // ücret ilan anında dondurulur (geriye dönük değişmez)
+      await this.store.kvPut(`tour:${id}`, tour); await this.audit(actor, 'tournament_create', tour); return tour; });
+  }
+  async tournament(id: string): Promise<any> { return this.store.kvGet(`tour:${id}`); }
+  async listTournaments(): Promise<any[]> { return (await this.store.kvList('tour:')).map((x) => x.value); }
+  async register(uid: number, tid: string, members: number[]): Promise<{ ok: true; fee: number; reward: number } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'tournament')) return { error: 'forbidden' };
+      const tour = await this.tournament(tid); if (!tour) return { error: 'not_found' }; const t = this.now(); if (tour.status !== 'open' || t < tour.opensAt || t > tour.locksAt) return { error: 'closed' }; if (tour.regs[c.id]) return { error: 'already_registered' };
+      const set = [...new Set(members)]; if (set.length !== tour.teamSize || !set.every((m) => c.members[m])) return { error: 'bad_roster' };
+      await this.roll(c); const r = await this.post(c, { dir: 'out', source: 'tournament', amount: tour.fee, actor: uid, ref: `reg:${tid}`, key: `fee:${tid}:${c.id}`, note: `${tour.name} katılım ücreti` }); if (r === 'insufficient') return { error: 'insufficient_funds' }; if (typeof r === 'string' && tour.fee > 0) return { error: r };
+      tour.regs[c.id] = { clanId: c.id, roster: set, paid: tour.fee, refunded: false, played: {}, assigned: {} }; await this.store.kvPut(`tour:${tid}`, tour);
+      const cfg = await this.cfg(); let reward = 0; if (set.length >= cfg.tasks.official.members) reward = await this.taskReward(c, cfg.tasks.official.reward, `official:${tid}:${c.id}`, `official:${tid}`, 'Resmi turnuva katılımı', 'weekly'); await this.news(c.id, 'tournament_reg', { tid, name: tour.name });
+      return { ok: true as const, fee: tour.fee, reward };
+    });
+  }
+  /** İptalde tam iade, yalnız bir kez; kilitten sonra iade yok. */
+  async cancelRegistration(uid: number, tid: string): Promise<{ ok: true; refunded: number } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'tournament')) return { error: 'forbidden' }; const tour = await this.tournament(tid); const reg = tour?.regs?.[c.id]; if (!reg) return { error: 'not_registered' };
+      if (reg.refunded) return { error: 'already_refunded' }; if (tour.status !== 'open' || this.now() > tour.locksAt) return { error: 'locked' };
+      let amt = 0; if (reg.paid > 0) { const r = await this.post(c, { dir: 'in', source: 'refund', amount: reg.paid, actor: uid, ref: `refund:${tid}`, key: `refund:${tid}:${c.id}`, note: 'Turnuva iptal iadesi' }); if (typeof r === 'string' && r !== 'dup') return { error: r }; amt = reg.paid; }
+      reg.refunded = true; delete tour.regs[c.id]; await this.store.kvPut(`tour:${tid}`, tour); return { ok: true as const, refunded: amt };
+    });
+  }
+  async lockTournament(tid: string, actor: string) { return this.lock(async () => { const tour = await this.tournament(tid); if (!tour) return { error: 'not_found' } as Err; tour.status = 'locked'; for (const r of Object.values<any>(tour.regs)) { for (const m of r.roster) { r.assigned[m] = r.assigned[m] ?? 1; r.played[m] = r.played[m] ?? 0; } } await this.store.kvPut(`tour:${tid}`, tour); await this.audit(actor, 'tournament_lock', { tid }); return { ok: true as const }; }); }
+  async reportPlayed(tid: string, clanId: number, userId: number, played: number, assigned: number) { return this.lock(async () => { const tour = await this.tournament(tid); const r = tour?.regs?.[clanId]; if (!r || !r.roster.includes(userId) || tour.status === 'done') return { error: 'invalid' } as Err; r.played[userId] = played; r.assigned[userId] = assigned; await this.store.kvPut(`tour:${tid}`, tour); return { ok: true as const }; }); }
+  /** Sunucu ödülü TEK KEZ dağıtır: %90 hak kazananların kişisel ONLINE hesabına eşit, %10 klan kasasına; efekt ve elmas. */
+  async settle(tid: string, results: { clanId: number; rank: number }[], actor: string): Promise<{ ok: true; paid: any[] } | Err> {
+    return this.lock(async () => {
+      const tour = await this.tournament(tid); if (!tour) return { error: 'not_found' }; if (tour.status === 'done') return { error: 'already_settled' }; if (tour.status === 'open') return { error: 'not_locked' };
+      const paid: any[] = []; const t = this.now();
+      for (const res of results) {
+        const reg = tour.regs[res.clanId]; const c = await this.getClan(res.clanId); if (!reg || !c) continue;
+        const lockedList: S.Participant[] = reg.roster.map((u: number) => ({ userId: u, played: reg.played[u] || 0, assigned: reg.assigned[u] || 0 })); const st = S.settlePrize(tour.kind, res.rank, lockedList);
+        for (const p of st.payouts) { const w = (await this.store.kvGet(`wallet:${p.userId}`)) || { balance: 0, earned: 0, diamonds: 0, cosmetic: 0 }; const seen: Record<string, 1> = (await this.store.kvGet(`wkeys:${p.userId}`)) || {}; const k = `prize:${tid}`; if (seen[k]) continue; w.balance += p.amount; w.earned += p.amount; w.diamonds += p.diamonds; seen[k] = 1; await this.store.kvPut(`wkeys:${p.userId}`, seen); await this.putWallet(p.userId, w);
+          const eff = ((await this.store.kvGet(`effects:${p.userId}`)) as S.Effect[] | undefined) || []; const kind = S.effectForRank(res.rank); await this.store.kvPut(`effects:${p.userId}`, S.supersedeEffects(eff, tour.kind, { kind, tournament: tour.kind, rank: res.rank, from: t })); }
+        if (st.clanShare > 0) await this.post(c, { dir: 'in', source: 'prize', amount: st.clanShare, actor: null, ref: `prize:${tid}`, key: `prize:${tid}:${c.id}`, note: `${tour.name} #${res.rank} ödül payı` });
+        const evs: S.ClanEv[] = tour.kind === 'champions' ? ['champions'] : tour.kind === 'europe' ? ['europe'] : tour.kind === 'continents' ? ['continents'] : tour.kind === 'world' ? ['world'] : []; if (res.rank === 1 && evs.length) S.applyClanEvents(c, `title:${tid}`, evs);
+        c.effects = S.supersedeEffects(c.effects, tour.kind, { kind: S.effectForRank(res.rank), tournament: tour.kind, rank: res.rank, from: t }); await this.putClan(c);
+        await this.news(c.id, 'tournament_result', { tid, rank: res.rank, perPerson: st.perPerson }); paid.push({ clanId: c.id, rank: res.rank, ...st });
+      }
+      tour.status = 'done'; await this.store.kvPut(`tour:${tid}`, tour); await this.audit(actor, 'tournament_settle', { tid, results }); return { ok: true as const, paid };
+    });
+  }
+  async userEffect(uid: number, lowDevice = false) { const list = ((await this.store.kvGet(`effects:${uid}`)) as S.Effect[] | undefined) || []; return S.activeEffect(list, { inClan: !!(await this.clanIdOf(uid)), lowDevice }); }
+
+  // ---------------------------------------------------------------- haber + sohbet
+  async news(clanId: number, type: string, data: any) { const key = `clannews:${clanId}`; const list: any[] = (await this.store.kvGet(key)) || []; list.push({ id: list.length + 1, ts: this.now(), type, data }); if (list.length > 300) list.shift(); await this.store.kvPut(key, list); }
+  async newsList(uid: number): Promise<any[] | Err> { const id = await this.clanIdOf(uid); if (!id) return { error: 'no_clan' }; return [...((await this.store.kvGet(`clannews:${id}`)) || [])].reverse().slice(0, 50); }
+  async chatPost(uid: number, uname: string, body: string): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const id = await this.clanIdOf(uid); if (!id) return { error: 'no_clan' }; const b = String(body || '').trim().slice(0, 300); if (!b) return { error: 'empty' }; const key = `clanchat:${id}`; const list: any[] = (await this.store.kvGet(key)) || []; const blocked: number[] = (await this.store.kvGet(`blocks:${uid}`)) || []; void blocked;
+      const last = list.filter((m) => m.uid === uid).pop(); if (last && this.now() - last.ts < 1000) return { error: 'rate_limit' }; list.push({ id: list.length + 1, ts: this.now(), uid, name: uname, body: b, system: false }); if (list.length > 300) list.shift(); await this.store.kvPut(key, list); return { ok: true as const }; });
+  }
+  async chatList(uid: number): Promise<any[] | Err> { const id = await this.clanIdOf(uid); if (!id) return { error: 'no_clan' }; const blocked: number[] = (await this.store.kvGet(`blocks:${uid}`)) || []; return ((await this.store.kvGet(`clanchat:${id}`)) || []).filter((m: any) => !blocked.includes(m.uid)).slice(-60); }
+  async block(uid: number, target: number) { const k = `blocks:${uid}`; const l: number[] = (await this.store.kvGet(k)) || []; if (!l.includes(target)) l.push(target); await this.store.kvPut(k, l); return { ok: true as const }; }
+  async report(uid: number, target: number, reason: string) { return this.lock(async () => { const l: any[] = (await this.store.kvGet('reports')) || []; l.push({ id: l.length + 1, ts: this.now(), by: uid, target, reason: String(reason).slice(0, 200), status: 'open' }); await this.store.kvPut('reports', l); return { ok: true as const }; }); }
+  async reports() { return ((await this.store.kvGet('reports')) as any[]) || []; }
+  /** Hesap silme / mahremiyet: üyelik ve kişisel veriler silinir; kasa defteri kayıtları aktörü anonimleştirilerek kalır. */
+  async deleteAccountData(uid: number) { return this.lock(async () => { const c = await this.clanOf(uid); if (c) { if (c.leaderId === uid && Object.keys(c.members).length > 1) return { error: 'transfer_leadership_first' } as Err; delete c.members[uid]; await this.putClan(c); } for (const k of [`userclan:${uid}`, `wallet:${uid}`, `effects:${uid}`, `blocks:${uid}`, `adday:${uid}`, `claimday:${uid}`, `wkeys:${uid}`]) await this.store.kvDel(k); return { ok: true as const }; }); }
+}
+function emptyDay(key: number): DayState { return { key, eligible: [], login: [], loginPaid: false, wins: 0, winsPaid: false, practice: [], practicePaid: false, donation: 0, donationPaid: false, winIds: [], taskPaid: 0 }; }
+function deepMerge(a: any, b: any): any { if (b && typeof b === 'object' && !Array.isArray(b)) { const r = { ...(a && typeof a === 'object' ? a : {}) }; for (const k of Object.keys(b)) r[k] = deepMerge(r[k], b[k]); return r; } return b; }
+export { ok };

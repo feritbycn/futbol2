@@ -10,8 +10,11 @@ import { generateBotSquad, ClubDef, createRng, Player } from '@fi/shared';
 import { MatchEngine, buildSetup, MatchResult, Side, TeamSetup, Command } from '@fi/match-engine';
 import { Store, ClubRec } from './store';
 import { registerSkorx } from './skorx';
+import { ClanService } from './clan';
+import { registerClan } from './clanRoutes';
+import { GoogleKeys, KeyProvider } from './ssv';
 
-export interface Cfg { jwtSecret: string; adminToken: string; now?: () => number }
+export interface Cfg { jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string }
 const NAME_RE = /^[\p{L}\p{N}_.]{3,16}$/u;
 
 /** Sunucu, kulüp kadrosunu KENDİ üretir (istemci kadro gönderemez) → hile engeli. */
@@ -49,9 +52,10 @@ export function createApp(store: Store, cfg: Cfg) {
   });
   app.post('/api/login', async (req, res) => {
     const u = await store.byName(String(req.body?.username || '')); if (!u || u.banned || !(await bcrypt.compare(String(req.body?.password || ''), u.passHash))) return res.status(401).json({ error: 'bad_credentials' });
+    clans.checkin(u.id).catch(() => undefined); // gerçek çevrimiçi giriş: klan günlük ortak giriş görevi
     res.json({ token: sign(u.id), user: { id: u.id, username: u.username } });
   });
-  app.get('/api/me', auth, async (req, res) => { const u = (req as any).user; res.json({ id: u.id, username: u.username, club: (await store.clubOf(u.id)) || null }); });
+  app.get('/api/me', auth, async (req, res) => { const u = (req as any).user; clans.checkin(u.id).catch(() => undefined); res.json({ id: u.id, username: u.username, club: (await store.clubOf(u.id)) || null }); });
   const Club = z.object({ name: z.string().min(2).max(28), short: z.string().min(2).max(4), country: z.string().length(2), gender: z.enum(['M', 'F']), colors: z.tuple([z.string(), z.string()]), emblem: z.object({ shape: z.number(), icon: z.number(), pattern: z.number() }) });
   app.post('/api/club', auth, async (req, res) => {
     const p = Club.safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' });
@@ -64,6 +68,8 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/admin/ban/:id', admin, async (q, r) => { await store.ban(Number(q.params.id), !!q.body?.banned); r.json({ ok: true }); });
 
   registerSkorx(app, store, auth, admin, cfg.now || Date.now);
+  const clans = new ClanService(store, cfg.now || Date.now);
+  registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '' });
 
   // --- Canlı maç (sunucu otoriter) ---
   const queue: { sock: Socket; uid: number; at: number }[] = [];
@@ -83,7 +89,9 @@ export function createApp(store: Store, cfg: Cfg) {
     a.sock.join(room(l)); b.sock?.join(room(l));
     io.to(room(l)).emit('match:start', { id, home: { name: home.name }, away: { name: away.name, ai: !b.uid }, ai: !b.uid });
     l.timer = setInterval(() => {
-      if (engine.done) { clearInterval(l.timer); const r = engine.result(); io.to(room(l)).emit('match:end', { score: r.score, winner: r.winner, stats: r.stats }); for (const u of Object.values(l.users)) if (u) byUser.delete(u); lives.delete(id); return; }
+      if (engine.done) { clearInterval(l.timer); const r = engine.result(); io.to(room(l)).emit('match:end', { score: r.score, winner: r.winner, stats: r.stats });
+        // geçerli sportif galibiyet: yalnız iki gerçek oyuncu arasındaki sonuçlanmış maç (AI rakip sayılmaz)
+        if (!l.vsBot && (r.winner === 'home' || r.winner === 'away') && l.users[r.winner as Side]) clans.recordWin(l.users[r.winner as Side]!, l.id).catch(() => undefined); for (const u of Object.values(l.users)) if (u) byUser.delete(u); lives.delete(id); return; }
       const r = engine.step(); io.to(room(l)).emit('match:tick', { tick: engine.tick, minute: engine.displayMinute, score: engine.score, frame: r.frame, events: r.events });
     }, tickMs);
   }

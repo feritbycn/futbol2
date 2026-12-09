@@ -7,7 +7,7 @@ export interface Store {
   byName(name: string): Promise<User | undefined>; byId(id: number): Promise<User | undefined>;
   saveClub(c: ClubRec): Promise<void>; clubOf(userId: number): Promise<ClubRec | undefined>;
   listUsers(): Promise<User[]>; ban(id: number, v: boolean): Promise<void>;
-  kvGet(key: string): Promise<any | undefined>; kvPut(key: string, value: any): Promise<void>; kvList(prefix: string): Promise<{ key: string; value: any }[]>;
+  kvGet(key: string): Promise<any | undefined>; kvPut(key: string, value: any): Promise<void>; kvList(prefix: string): Promise<{ key: string; value: any }[]>; kvDel(key: string): Promise<void>;
 }
 export class MemoryStore implements Store {
   users = new Map<number, User>(); clubs = new Map<number, ClubRec>(); next = 1;
@@ -24,6 +24,7 @@ export class MemoryStore implements Store {
   kv = new Map<string, any>();
   async kvGet(k: string) { const v = this.kv.get(k); return v === undefined ? undefined : structuredClone(v); }
   async kvPut(k: string, v: any) { this.kv.set(k, structuredClone(v)); }
+  async kvDel(k: string) { this.kv.delete(k); }
   async kvList(prefix: string) { return [...this.kv.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, value]) => ({ key, value: structuredClone(value) })); }
 }
 /** PostgreSQL deposu (sql/schema.sql ile). DATABASE_URL tanımlıysa kullanılır. */
@@ -44,5 +45,6 @@ export class PgStore implements Store {
   async ban(id: number, v: boolean) { await this.pool.query('UPDATE users SET banned=$2 WHERE id=$1', [id, v]); }
   async kvGet(k: string) { const r = await this.pool.query('SELECT value FROM kv WHERE key=$1', [k]); return r.rows[0]?.value; }
   async kvPut(k: string, v: any) { await this.pool.query('INSERT INTO kv(key,value) VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2, updated_at=now()', [k, JSON.stringify(v)]); }
+  async kvDel(k: string) { await this.pool.query('DELETE FROM kv WHERE key=$1', [k]); }
   async kvList(prefix: string) { const r = await this.pool.query('SELECT key,value FROM kv WHERE key LIKE $1', [prefix.replace(/[%_]/g, '\\$&') + '%']); return r.rows.map((x) => ({ key: x.key, value: x.value })); }
 }

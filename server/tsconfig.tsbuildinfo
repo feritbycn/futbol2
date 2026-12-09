@@ -1,1 +1,1 @@
-{"root":["./src/app.ts","./src/index.ts","./src/skorx.ts","./src/store.ts"],"version":"5.9.3"}
+{"root":["./src/app.ts","./src/clan.ts","./src/clanRoutes.ts","./src/index.ts","./src/skorx.ts","./src/ssv.ts","./src/store.ts"],"version":"5.9.3"}

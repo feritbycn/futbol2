@@ -1,0 +1,72 @@
+import express from 'express';
+import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
+import * as S from '@fi/shared';
+import { ClanService } from './clan';
+import { KeyProvider, verifySsv } from './ssv';
+
+const code = (e: string) => (e === 'forbidden' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'duplicate' || e === 'already_in_clan' || e === 'name_taken' ? 409 : 400);
+export function registerClan(app: express.Express, svc: ClanService, auth: express.RequestHandler, admin: express.RequestHandler, opts: { keys: KeyProvider; adUnit: string }) {
+  const limiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
+  const R = express.Router(); R.use(auth, limiter);
+  const send = (res: express.Response, r: any) => (r && r.error ? res.status(code(r.error)).json(r) : res.json(r));
+  const uid = (req: express.Request) => (req as any).user.id as number; const uname = (req: express.Request) => (req as any).user.username as string;
+  const S1 = (x: z.ZodTypeAny, req: express.Request, res: express.Response) => { const p = x.safeParse(req.body); if (!p.success) { res.status(400).json({ error: 'invalid' }); return null; } return p.data; };
+  const brief = (c: any) => ({ id: c.id, name: c.name, tag: c.tag, desc: c.desc, crest: c.crest, joinMode: c.joinMode, members: Object.keys(c.members).length, cap: S.memberCap(c.centerLevel), prestige: c.prestige, prestigeTier: S.prestigeTier(c.prestige).name, fans: c.fans, fanTitle: S.fanTitle(c.fans).name, centerLevel: c.centerLevel });
+
+  R.get('/clans', async (_q, res) => res.json((await svc.listClans()).filter((c) => Object.keys(c.members).length).map(brief)));
+  R.get('/clan/me', async (req, res) => {
+    const c = await svc.clanOf(uid(req)); if (!c) return res.json({ clan: null, wallet: await svc.wallet(uid(req)) }); const me = c.members[uid(req)]; const full = S.can(me.role, 'viewFinanceDetail');
+    res.json({ clan: { ...brief(c), leaderId: c.leaderId, motivation: c.motivation, balance: c.balance, stats: c.stats, effects: c.effects, role: me.role, perms: S.ROLE_PERMS[me.role], applications: S.can(me.role, 'approve') ? c.applications : [], proposals: c.proposals.map((p) => ({ ...p, eligible: undefined })),
+      members: Object.values(c.members).map((m) => ({ userId: m.userId, name: m.name, role: m.role, lastActive: m.lastActive, joinedAt: m.joinedAt })) , detail: full }, wallet: await svc.wallet(uid(req)), effect: await svc.userEffect(uid(req)) });
+  });
+  R.post('/clan', async (req, res) => { const b = S1(z.object({ name: z.string(), tag: z.string(), desc: z.string().optional(), crest: z.string().optional(), joinMode: z.enum(['open', 'approval', 'invite']).optional() }), req, res); if (!b) return; const r: any = await svc.createClan(uid(req), uname(req), b); send(res, r.error ? r : { id: r.id }); });
+  R.post('/clan/join', async (req, res) => { const b = S1(z.object({ clanId: z.number().int() }), req, res); if (!b) return; send(res, await svc.join(uid(req), uname(req), b.clanId)); });
+  R.post('/clan/leave', async (req, res) => send(res, await svc.leave(uid(req))));
+  R.post('/clan/approve', async (req, res) => { const b = S1(z.object({ userId: z.number().int(), accept: z.boolean() }), req, res); if (!b) return; send(res, await svc.approve(uid(req), b.userId, b.accept)); });
+  R.post('/clan/invite', async (req, res) => { const b = S1(z.object({ userId: z.number().int() }), req, res); if (!b) return; send(res, await svc.invite(uid(req), b.userId)); });
+  R.post('/clan/kick', async (req, res) => { const b = S1(z.object({ userId: z.number().int() }), req, res); if (!b) return; send(res, await svc.kick(uid(req), b.userId)); });
+  R.post('/clan/role', async (req, res) => { const b = S1(z.object({ userId: z.number().int(), role: z.enum(['leader', 'deputy', 'officer', 'member']) }), req, res); if (!b) return; send(res, await svc.setRole(uid(req), b.userId, b.role)); });
+  R.post('/clan/settings', async (req, res) => { const b = S1(z.object({ desc: z.string().max(200).optional(), joinMode: z.enum(['open', 'approval', 'invite']).optional(), crest: z.string().max(12).optional(), minLevel: z.number().int().min(0).max(100).optional() }), req, res); if (!b) return; send(res, await svc.setSettings(uid(req), b)); });
+  // görevler / defter
+  R.post('/clan/checkin', async (req, res) => send(res, await svc.checkin(uid(req))));
+  R.post('/clan/practice', async (req, res) => send(res, await svc.practice(uid(req))));
+  R.post('/clan/donate', async (req, res) => { const b = S1(z.object({ amount: z.number().int() }), req, res); if (!b) return; send(res, await svc.donate(uid(req), b.amount)); });
+  R.get('/clan/tasks', async (req, res) => send(res, await svc.tasksView(uid(req))));
+  R.get('/clan/ledger', async (req, res) => send(res, await svc.ledgerView(uid(req), { filter: String(req.query.filter || 'all'), search: String(req.query.q || ''), page: Number(req.query.page) || 1, size: Number(req.query.size) || 20 })));
+  R.post('/clan/spend', async (req, res) => { const b = S1(z.object({ amount: z.number().int(), note: z.string().max(80) }), req, res); if (!b) return; send(res, await svc.spend(uid(req), b.amount, b.note)); });
+  R.post('/clan/vote', async (req, res) => { const b = S1(z.object({ id: z.string(), yes: z.boolean() }), req, res); if (!b) return; send(res, await svc.vote(uid(req), b.id, b.yes)); });
+  R.get('/clan/news', async (req, res) => send(res, await svc.newsList(uid(req))));
+  R.get('/clan/chat', async (req, res) => send(res, await svc.chatList(uid(req))));
+  R.post('/clan/chat', async (req, res) => { const b = S1(z.object({ body: z.string() }), req, res); if (!b) return; send(res, await svc.chatPost(uid(req), uname(req), b.body)); });
+  R.post('/block', async (req, res) => { const b = S1(z.object({ userId: z.number().int() }), req, res); if (!b) return; send(res, await svc.block(uid(req), b.userId)); });
+  R.post('/report', async (req, res) => { const b = S1(z.object({ userId: z.number().int(), reason: z.string() }), req, res); if (!b) return; send(res, await svc.report(uid(req), b.userId, b.reason)); });
+  // turnuvalar
+  R.get('/clan/tournaments', async (_q, res) => res.json((await svc.listTournaments()).map((t) => ({ ...t, regs: Object.keys(t.regs).length }))));
+  R.post('/clan/tournaments/:id/register', async (req, res) => { const b = S1(z.object({ members: z.array(z.number().int()) }), req, res); if (!b) return; send(res, await svc.register(uid(req), String(req.params.id), b.members)); });
+  R.post('/clan/tournaments/:id/cancel', async (req, res) => send(res, await svc.cancelRegistration(uid(req), String(req.params.id))));
+  // reklam: başlat → (AdMob oynatır) → SSV sunucudan sunucuya ödülü işler. İstemci "tamamlandı" demesi tek başına ödül vermez.
+  R.post('/ads/start', async (req, res) => send(res, await svc.adStart(uid(req))));
+  R.get('/me/wallet', async (req, res) => res.json(await svc.wallet(uid(req))));
+  app.get('/api/ads/ssv', async (req, res) => {
+    const raw = req.originalUrl.split('?')[1] || ''; const v = await verifySsv(raw, opts.keys); if (!v.ok || !v.params) return res.status(400).json({ error: v.reason });
+    const r: any = await svc.adCommit(v.params!.transaction_id, v.params!.user_id, v.params!.custom_data, v.params!.ad_unit, opts.adUnit);
+    // yinelenen çağrı başarılı sayılır (AdMob yeniden dener), ancak ikinci kez ödül yazılmaz
+    if (r.error === 'duplicate') return res.json({ ok: true, duplicate: true }); if (r.error) return res.status(r.error === 'expired' || r.error === 'flag_off' || r.error === 'membership_changed' || r.error === 'quota_full' ? 200 : 400).json({ ok: false, reason: r.error }); res.json({ ok: true });
+  });
+  app.use('/api', R);
+  // ---- yönetim
+  const A = express.Router(); A.use(admin);
+  A.get('/clan-cfg', async (_q, res) => res.json(await svc.cfg()));
+  A.put('/clan-cfg', async (req, res) => { const r = await svc.setCfg(req.body || {}, 'admin'); res.json(r); });
+  A.post('/clan/:id/ledger/:entry/reverse', async (req, res) => send(res, await svc.reverse(Number(req.params.id), String(req.params.entry), 'admin', String(req.body?.note || 'düzeltme'))));
+  A.get('/clan/:id/ledger/verify', async (req, res) => res.json(await svc.verifyLedger(Number(req.params.id))));
+  A.post('/wallet/:uid/adjust', async (req, res) => { const b = z.object({ amount: z.number().int(), key: z.string().min(4), diamonds: z.number().int().optional() }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); await svc.audit('admin', 'wallet_adjust', { uid: req.params.uid, ...b.data }); res.json({ ok: await svc.creditWallet(Number(req.params.uid), b.data.amount, 'admin', 'adm:' + b.data.key, b.data.diamonds || 0) }); });
+  A.post('/tournaments', async (req, res) => { const b = z.object({ kind: z.enum(['amateur', 'rising', 'continents', 'europe', 'champions', 'world']), teamSize: z.union([z.literal(10), z.literal(20)]), season: z.string(), opensAt: z.number(), locksAt: z.number() }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); res.json(await svc.createTournament(b.data, 'admin')); });
+  A.post('/tournaments/:id/lock', async (req, res) => send(res, await svc.lockTournament(String(req.params.id), 'admin')));
+  A.post('/tournaments/:id/played', async (req, res) => { const b = z.object({ clanId: z.number().int(), userId: z.number().int(), played: z.number().int(), assigned: z.number().int() }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.reportPlayed(String(req.params.id), b.data.clanId, b.data.userId, b.data.played, b.data.assigned)); });
+  A.post('/tournaments/:id/settle', async (req, res) => { const b = z.object({ results: z.array(z.object({ clanId: z.number().int(), rank: z.number().int().min(1).max(64) })) }).safeParse(req.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.settle(String(req.params.id), b.data.results, 'admin')); });
+  A.get('/audit', async (_q, res) => res.json(await svc.auditLog()));
+  A.get('/reports', async (_q, res) => res.json(await svc.reports()));
+  app.use('/admin', A);
+}
