@@ -1984,5 +1984,13 @@
  "tix.selling": "Satılıyor…",
  "league.tabTable": "Puan durumu",
  "league.tabFixtures": "Fikstür",
- "league.current": "bu hafta"
+ "league.current": "bu hafta",
+ "form.W": "G",
+ "form.D": "B",
+ "form.L": "M",
+ "team.last5": "Son 5 maç",
+ "match.summary": "Maç özeti",
+ "match.noEvents": "Kayıtlı önemli olay yok.",
+ "match.stats": "İstatistikler",
+ "match.onTarget": "İsabetli şut"
 }

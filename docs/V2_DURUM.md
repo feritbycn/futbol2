@@ -102,3 +102,5 @@ AdMob uygulama/reklam birimi ve SSV; Firebase/FCM; Google Play Billing; imza ana
 | Kombine bilet kampanyası kademeli (6 saat) | Tamamlandı + test; gelir bitince bir kez işlenir |
 | Lig ekranında Fikstür sekmesi (hafta hafta, skor ve tahmini saat) | Tamamlandı; cihazda denenmedi |
 | Olay akışında sarı/kırmızı kart ve ikinci sarıda üst üste sarı+kırmızı simge | Tamamlandı (CSS), ekran görüntüsüyle henüz doğrulanmadı |
+| Maç özeti geçmişten tekrar okunur (Maçlar → sonuca dokun: skor, gol/kart olayları, istatistik, maçın adamı); gol olaylarında top simgesi | Tamamlandı + test (yeni maçlar için; eski kayıtlarda olay verisi yok) |
+| Son 5 maç yuvarlak G/B/M rozetleri (Takımım ekranı ve lig tablosu) | Tamamlandı; cihazda denenmedi |

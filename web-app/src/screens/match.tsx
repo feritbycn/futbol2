@@ -6,12 +6,12 @@ import { useStore } from '../game/store';
 import * as G from '../game/state';
 import * as C from '../game/club';
 import { setCrowdEnabled, playEvent, setSfxEnabled, unlockSfx } from '../ui/sfx';
-import { Bar, Emblem, HeatMap, Modal, Nav, Tag, TopBar, Icon } from '../ui/common';
+import { Bar, Emblem, HeatMap, Modal, Nav, Tag, TopBar, Icon, FormBadges } from '../ui/common';
 const EvIcon = ({ t }: { t: string }) => {
   if (t === 'yellow') return <span className="cardi"><i className="cd y" /></span>;
   if (t === 'red') return <span className="cardi"><i className="cd r" /></span>;
   if (t === 'secondYellow') return <span className="cardi two"><i className="cd y" /><i className="cd r" /></span>;
-  const m: Record<string, string> = { goal: 'ball', injury: 'injury', sub: 'swap' };
+  const m: Record<string, string> = { goal: 'ball', penaltyScored: 'ball', injury: 'injury', sub: 'swap' };
   return m[t] ? <Icon name={m[t]} size={13} style={{ marginInlineEnd: 5, color: t === 'goal' ? '#fff' : undefined }} /> : null;
 };
 import { Page, TacticsPanel } from './main';
@@ -184,12 +184,34 @@ export function SeasonEnd() {
   );
 }
 
+const evBall = (ty: string) => ty === 'goal' || ty === 'penaltyScored';
+export function MatchSummary() {
+  const { params, save, back } = useStore() as any; const s = save as G.Save; const h = s.history[params?.i ?? 0] as G.HistoryItem | undefined;
+  if (!h) return <Page title={t('match.summary')} back><div className="card center mut">-</div></Page>;
+  const opp = G.clubDef(s, h.opp), hd = h.home ? s.club : opp, ad = h.home ? opp : s.club, sc = h.sc || (h.home ? [h.gf, h.ga] : [h.ga, h.gf]); const res = h.gf > h.ga ? 'W' : h.gf === h.ga ? 'D' : 'L';
+  const evs = (h.ev || []).filter((e) => e.ty !== 'sub' && e.ty !== 'injury' || true);
+  const nm = (side: 'home' | 'away') => (side === 'home' ? hd : ad).short;
+  return (
+    <Page title={t('match.summary')} back>
+      <div className="card center"><div className="row" style={{ justifyContent: 'space-around' }}><div><Emblem club={hd} size={54} /><div className="sm bold">{hd.short}</div></div><b className="big">{sc[0]} - {sc[1]}</b><div><Emblem club={ad} size={54} /><div className="sm bold">{ad.short}</div></div></div>
+        <div className="sm mut" style={{ marginTop: 6 }}>{t('home.season')} {h.season} · {t('league.round')} {h.round}</div><div style={{ marginTop: 6 }}><FormBadges res={[res]} n={1} /></div></div>
+      <div className="card"><h3>{t('match.timeline')}</h3>{evs.length === 0 && <span className="mut sm">{t('match.noEvents')}</span>}
+        {evs.map((e, i) => <div key={i} className="row sm plist" style={{ gap: 8 }}><b style={{ width: 34 }}>{e.m}'</b><span><EvIcon t={e.ty} /></span><span className="sp">{e.n} <span className="mut">({nm(e.side)})</span>{e.a && e.ty !== 'goal' ? '' : e.a ? <span className="mut"> · {e.a}</span> : null}</span></div>)}</div>
+      {h.st && <div className="card"><h3>{t('match.stats')}</h3>
+        {([['match.shots', h.st.shots], ['match.onTarget', h.st.onT], ['match.corners', h.st.corners], ['match.fouls', h.st.fouls]] as const).map(([k, v]) => <div key={k} className="row sm plist"><b style={{ width: 40 }}>{v[0]}</b><span className="sp center mut">{t(k)}</span><b style={{ width: 40, textAlign: 'end' }}>{v[1]}</b></div>)}
+        <div className="row sm plist"><b style={{ width: 40 }}>%{h.st.poss}</b><span className="sp center mut">{t('match.possession')}</span><b style={{ width: 40, textAlign: 'end' }}>%{100 - h.st.poss}</b></div></div>}
+      {h.motm && (() => { const p = s.players.find((x) => x.id === h.motm); return p ? <div className="card"><h3>{t('match.motm')}</h3><b>{p.name}</b></div> : null; })()}
+      <button className="btn sec full" onClick={back}>{t('common.back')}</button>
+    </Page>
+  );
+}
+
 export function Matches() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go);
   return (
     <Page title={t('nav.matches')} nav>
       <button className="btn full" disabled={G.seasonOver(s) || s.seasonStarted === false} onClick={() => go('prematch')}>{<Icon name="ball" size={18} />} {t('home.playMatch')}</button>
-      <div className="card" style={{ marginTop: 12 }}><h3>{t('league.results')}</h3>{s.history.length === 0 && <span className="mut">-</span>}{s.history.map((h, i) => <div key={i} className="row plist sm"><span>{t('league.round')} {h.round}</span><span className="sp">{h.home ? s.club.short : G.clubDef(s, h.opp).short} - {h.home ? G.clubDef(s, h.opp).short : s.club.short}</span><b>{h.home ? `${h.gf}-${h.ga}` : `${h.ga}-${h.gf}`}</b><Tag c={h.gf > h.ga ? 'g' : h.gf < h.ga ? 'r' : 'y'}>{t(h.gf > h.ga ? 'result.W' : h.gf < h.ga ? 'result.L' : 'result.D')}</Tag></div>)}</div>
+      <div className="card" style={{ marginTop: 12 }}><h3>{t('league.results')}</h3>{s.history.length === 0 && <span className="mut">-</span>}{s.history.map((h, i) => <button key={i} className="row plist sm" style={{ width: '100%', textAlign: 'start' }} onClick={() => go('matchsummary', { i })}><span>{t('league.round')} {h.round}</span><span className="sp">{h.home ? s.club.short : G.clubDef(s, h.opp).short} - {h.home ? G.clubDef(s, h.opp).short : s.club.short}</span><b>{h.home ? `${h.gf}-${h.ga}` : `${h.ga}-${h.gf}`}</b><Tag c={h.gf > h.ga ? 'g' : h.gf < h.ga ? 'r' : 'y'}>{t(h.gf > h.ga ? 'result.W' : h.gf < h.ga ? 'result.L' : 'result.D')}</Tag><span className="mut">›</span></button>)}</div>
       <button className="btn sec full" onClick={() => go('league')}>{t('more.table')}</button>
     </Page>
   );

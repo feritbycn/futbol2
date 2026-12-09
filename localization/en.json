@@ -1984,5 +1984,13 @@
  "tix.selling": "Selling…",
  "league.tabTable": "Standings",
  "league.tabFixtures": "Fixtures",
- "league.current": "current"
+ "league.current": "current",
+ "form.W": "W",
+ "form.D": "D",
+ "form.L": "L",
+ "team.last5": "Last 5 matches",
+ "match.summary": "Match summary",
+ "match.noEvents": "No key events recorded.",
+ "match.stats": "Statistics",
+ "match.onTarget": "Shots on target"
 }

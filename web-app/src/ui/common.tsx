@@ -109,3 +109,9 @@ export function Avatar({ id, size = 40 }: { id?: string; size?: number }) {
   if (!id || !AVATARS.some(([k]) => k === id)) return null;
   return <img className="avatar" src={asset(`avatars/${id}.png`)} width={size} height={size} alt="" />;
 }
+
+/** Son maç sonuçları: yuvarlak içinde G (galibiyet) / B (beraberlik) / M (mağlubiyet). Soldan sağa eskiden yeniye. */
+export function FormBadges({ res, n = 5 }: { res: ('W' | 'D' | 'L')[]; n?: number }) {
+  const list = res.slice(-n);
+  return <span className="fbs">{Array.from({ length: n }, (_, i) => { const r = list[i - (n - list.length)]; return r ? <i key={i} className={`fb ${r}`}>{t(`form.${r}`)}</i> : <i key={i} className="fb N">·</i>; })}</span>;
+}

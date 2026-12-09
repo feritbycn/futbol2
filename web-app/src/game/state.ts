@@ -15,7 +15,8 @@ export interface ClubInfo {
   id: string; name: string; short: string; country: string; leagueId: string; gender: Gender; colors: [string, string];
   emblem: { shape: number; icon: number; pattern: number }; logo?: string; stadiumName: string; slogan: string; awayColors: [string, string];
 }
-export interface HistoryItem { seasonStarted?: boolean; rt?: boolean; nextMatchAt?: number; season: number; round: number; opp: string; home: boolean; gf: number; ga: number; xp: number; money: number; motm: string }
+export interface HistEv { m: number; ty: string; side: 'home' | 'away'; n: string; a?: string }
+export interface HistoryItem { ev?: HistEv[]; sc?: [number, number]; st?: { shots: [number, number]; onT: [number, number]; poss: number; corners: [number, number]; fouls: [number, number] }; season: number; round: number; opp: string; home: boolean; gf: number; ga: number; xp: number; money: number; motm: string }
 export interface Offer { id: string; playerId: string; club: string; price: number }
 export interface Kit { c1: string; c2: string; pattern: number }
 export interface Settings {
@@ -226,7 +227,11 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   s.stats.played++; s.stats.gf += gf; s.stats.ga += ga; if (won) s.stats.won++; else if (drew) s.stats.drawn++; else s.stats.lost++; if (ga === 0) s.stats.cleanSheets++;
   const xp = DEFAULT_ECONOMY.xpMatch + (won ? DEFAULT_ECONOMY.xpWin : drew ? DEFAULT_ECONOMY.xpDraw : 0);
   addXp(s, xp);
-  s.history.unshift({ season: s.season, round: f.round, opp: oppId, home: myHome, gf, ga, xp, money, motm: res.motm });
+  const KEEP = new Set(['goal', 'penaltyScored', 'penaltyMissed', 'penaltySaved', 'yellow', 'secondYellow', 'red', 'injury', 'sub']);
+  const ev: HistEv[] = res.events.filter((e) => KEEP.has(e.type)).slice(0, 60).map((e) => ({ m: e.minute, ty: e.type, side: e.side, n: e.playerName || '', a: e.assistName || e.otherName }));
+  const H = res.stats.home, A = res.stats.away; const pt = Math.max(1, H.possessionTicks + A.possessionTicks);
+  s.history.unshift({ season: s.season, round: f.round, opp: oppId, home: myHome, gf, ga, xp, money, motm: res.motm, ev, sc: [res.score[0], res.score[1]],
+    st: { shots: [H.shots, A.shots], onT: [H.onTarget, A.onTarget], poss: Math.round((H.possessionTicks / pt) * 100), corners: [H.corners, A.corners], fouls: [H.fouls, A.fouls] } });
   s.history = s.history.slice(0, 60);
   // Diğer maçlar
   for (const o of s.fixtures.filter((x) => x.round === f.round && !x.played)) {

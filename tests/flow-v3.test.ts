@@ -44,3 +44,11 @@ describe('kademeli bilet satışı', () => {
 describe('sezon başlamadan satış yok', () => {
   it('rt kayıtta sezon başlamadan bilet satılmaz', () => { const s = mkSave('M-TR-4'); s.rt = true; s.seasonStarted = false; C.ensureEco(s).tickets = {}; C.ensureSales(s); expect(Object.keys(C.ensureEco(s).tickets).length).toBe(0); });
 });
+
+describe('maç özeti geçmişte saklanır', () => {
+  it('otomatik oynanan maç olaylarla birlikte history\'ye yazılır', () => {
+    const s = mkSave('M-TR-4'); s.seasonStarted = true; const t0 = 1_800_000_000_000; s.nextMatchAt = t0; expect(G.autoPlayDue(s, t0 + 10)).toBe(1);
+    const h = s.history[0]; expect(h.sc).toBeTruthy(); expect(h.st && h.st.poss).toBeGreaterThan(0); expect(Array.isArray(h.ev)).toBe(true);
+    expect((h.ev || []).filter((e) => e.ty === 'goal' || e.ty === 'penaltyScored').length).toBe(h.sc![0] + h.sc![1]);
+  });
+});

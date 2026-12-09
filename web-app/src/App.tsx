@@ -5,7 +5,7 @@ import { CardDefs } from './ui/card';
 import { FxOverlay } from './ui/fx';
 import { Splash, LangSelect, Auth, ClubCreate } from './screens/onboarding';
 import { Home, Team, Tactics_, League, Transfer, Training } from './screens/main';
-import { PreMatch, Live, Report, SeasonEnd, Matches } from './screens/match';
+import { PreMatch, Live, Report, SeasonEnd, Matches, MatchSummary } from './screens/match';
 import { Roster, Bench, Picker, Kits, Formations, Skills, Development, Notifications } from './screens/squad';
 import { More, Stadium, Finance, Staff, Facilities, Store, Career, Achievements, Press, Profile, Social, Ranking, Online, Settings } from './screens/more';
 
@@ -15,7 +15,7 @@ import { Center } from './screens/center';
 import { ClanHub, ClanTasks, ClanLedger, ClanTest } from './screens/clanv2';
 const SCREENS: Record<string, React.ComponentType> = {
   splash: Splash, lang: LangSelect, auth: Auth, club: ClubCreate, home: Home, team: Team, tactics: Tactics_, league: League, transfer: Transfer, training: Training,
-  prematch: PreMatch, live: Live, report: Report, seasonEnd: SeasonEnd, matches: Matches, more: Center, center: Center, stadium: Stadium, finance: FinanceCenter, staff: Staff, facilities: Facilities,
+  prematch: PreMatch, live: Live, report: Report, matchsummary: MatchSummary, seasonEnd: SeasonEnd, matches: Matches, more: Center, center: Center, stadium: Stadium, finance: FinanceCenter, staff: Staff, facilities: Facilities,
   store: Store, career: Career, achievements: Achievements, press: Press, profile: Profile, clan: ClanHub, social: Social, ranking: Ranking, online: Online, settings: Settings, roster: Roster, bench: Bench, picker: Picker, kits: Kits, formations: Formations, skills: Skills, development: Development, notifications: Notifications, fans: Fans, tickets: TicketsScreen, bizs: StadiumBiz, shop: ClubShop, sponsors: Sponsors, reputation: Reputation, news: NewsCenter,  skorx: SkorX, clanTasks: ClanTasks, clanLedger: ClanLedger, clanTest: ClanTest,
 };
 export function App() {

@@ -4,7 +4,7 @@ import { Player, FORMATIONS, getFormation, OUTFIELD_ATTRS, GK_ATTRS, TRAININGS, 
 import { t, fmt, getLang, tCount } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
-import { Bar, Emblem, Modal, Tag, TopBar, Nav, Jersey, HeatMap, Icon, PlayerCard, LargeCard, Stars, Flag, money, wrongPos, asset, UserName, Avatar } from '../ui/common';
+import { Bar, Emblem, Modal, Tag, TopBar, Nav, Jersey, HeatMap, Icon, PlayerCard, LargeCard, Stars, Flag, money, wrongPos, asset, UserName, Avatar, FormBadges } from '../ui/common';
 import { SkillBadge } from '../ui/icons';
 import * as C from '../game/club';
 import { SAT_COLORS, satLevel, clubCfg, repClass } from '@fi/shared';
@@ -154,6 +154,7 @@ function PowerPanel({ s }: { s: G.Save }) {
     </div>
   );
 }
+export const FORM5 = (s: G.Save): ('W' | 'D' | 'L')[] => [...s.history].slice(0, 5).reverse().map((h) => (h.gf > h.ga ? 'W' : h.gf === h.ga ? 'D' : 'L'));
 export function Team() {
   const s = useSave(), mut = useStore((x) => x.mutate), go = useStore((x) => x.go);
   const [sel, setSel] = useState<string | null>(null), [detail, setDetail] = useState<Player | null>(null);
@@ -179,6 +180,7 @@ export function Team() {
   const box = (ic: string, title: string, info: string | undefined, to: string, span: number, params?: any) => <button key={to + title} className="mbox" style={{ gridColumn: `span ${span}` }} onClick={() => go(to, params)}><Icon name={ic} size={26} /><b>{title}</b>{info && <small>{info}</small>}</button>;
   return (
     <Page title={t('team.title')} nav right={<button className="btn sec sm" onClick={() => go('tactics')}><Icon name="tactics" size={15} /> {t('tactic.title')}</button>}>
+      <div className="card row2"><b className="sp">{t('team.last5')}</b><span className="fbs lg"><FormBadges res={FORM5(s)} /></span></div>
       <div className="row" style={{ marginBottom: 10 }}>
         <div className="row sp" style={{ background: 'linear-gradient(180deg,#12306e,#0a1a45)', border: '1px solid #2a6bff', borderRadius: 14, padding: '4px 6px' }}>
           <button className="rbtn" style={{ width: 32, height: 32 }} onClick={() => step(-1)}><Icon name="back" size={16} /></button>
@@ -277,7 +279,7 @@ export function League() {
         <table className="lt"><thead><tr><th>#</th><th style={{ textAlign: 'start' }}>{t('league.club')}</th><th>{t('league.pow')}</th><th>{t('league.p')}</th><th>{t('league.gd')}</th><th>{t('league.pts')}</th><th>{t('league.form')}</th></tr></thead>
           <tbody>{rows.map((r, i) => { const c = G.clubDef(s, r.id); const up = lg.upSpots && i < lg.upSpots, dn = lg.downSpots && i >= rows.length - lg.downSpots; const pw = r.id === G.MY_ID ? G.setupPower(G.mySetup(s)).effective : Math.round(c.baseOvr);
             return <tr key={r.id} className={`${r.id === G.MY_ID ? 'me' : ''} ${up ? 'up' : ''} ${dn ? 'dn' : ''}`}><td>{i + 1}</td><td className="l"><div className="row"><Emblem club={c} size={22} /><span className="sm">{c.short}</span></div></td><td>{pw}</td><td>{r.played}</td><td>{r.gd}</td><td><b>{r.points}</b></td>
-              <td>{r.form.map((f, j) => <span key={j} style={{ color: f === 'W' ? 'var(--green)' : f === 'L' ? 'var(--red)' : 'var(--gold)' }}>●</span>)}</td></tr>; })}</tbody></table>
+              <td><FormBadges res={r.form as any} /></td></tr>; })}</tbody></table>
         <p className="sm mut">{t('league.promotionNote', { n: lg.upSpots, m: lg.downSpots })}</p></div>
       {top && <div className="card"><h3>{t('league.topScorer')} ({t('league.myClub')})</h3><div className="row"><PlayerCard p={top} variant="mini" /><b>{top.name}</b><span className="sp" /><span className="big gold">{top.stats.goals}</span></div></div>}
       <div className="card"><h3>{t('league.fixtures')}</h3>{s.fixtures.filter((f) => f.round >= s.round && f.round < s.round + 2 && (f.home === G.MY_ID || f.away === G.MY_ID)).map((f) => <div key={f.id} className="row sm"><span>{t('league.round')} {f.round}</span><span className="sp" /><span>{G.clubDef(s, f.home).short} - {G.clubDef(s, f.away).short}</span></div>)}</div>
