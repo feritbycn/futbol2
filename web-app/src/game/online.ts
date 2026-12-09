@@ -6,7 +6,7 @@ export const getSess = (): Sess | null => { try { return JSON.parse(localStorage
 export const setSess = (s: Sess | null) => { try { s ? localStorage.setItem(K, JSON.stringify(s)) : localStorage.removeItem(K); } catch { /* depolama kapalı */ } };
 export const serverUrl = () => (useStore.getState().save?.settings.serverUrl || getSess()?.url || '').replace(/\/$/, '');
 export interface ApiRes<T = any> { ok: boolean; status: number; data: T }
-export async function api<T = any>(method: 'GET' | 'POST' | 'PUT', path: string, body?: any, urlOverride?: string): Promise<ApiRes<T>> {
+export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: any, urlOverride?: string): Promise<ApiRes<T>> {
   const base = (urlOverride ?? serverUrl()); if (!base) return { ok: false, status: 0, data: { error: 'no_server' } as any };
   try {
     const sess = getSess(); const r = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...(sess ? { authorization: `Bearer ${sess.token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });

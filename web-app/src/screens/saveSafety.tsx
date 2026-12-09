@@ -6,6 +6,7 @@ import * as SG from '../game/saveguard';
 import * as CS from '../game/cloudsave';
 import { Icon, Modal } from '../ui/common';
 import { Page } from './main';
+import { api, getSess, setSess } from '../game/online';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const fmt = (t: number) => new Date(t).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB', { timeZone: 'Europe/Istanbul', hour12: false });
@@ -45,6 +46,18 @@ export function SaveCenter() {
     {conf && <Modal onClose={() => setConf(null)}><b>{L('İki cihaz çakışması', 'Two-device conflict')}</b><div className="sm" style={{ margin: '6px 0' }}>{L('Bulutta bu cihazdan farklı bir kayıt var. Hangisini tutmak istiyorsun? Diğeri yedeklenir, silinmez.', 'The cloud holds a different save than this device. Which to keep? The other is backed up, not deleted.')}</div>
       {conf.remote && <div className="sm mut">{L('Bulut', 'Cloud')}: rev {conf.remote.rev} · {fmt(conf.remote.savedAt)} | {L('Bu cihaz', 'This device')}: rev {st.rev} · {st.lastOkAt ? fmt(st.lastOkAt) : '-'}</div>}
       <div className="row" style={{ gap: 6, marginTop: 8 }}><button className="btn" disabled={busy} onClick={pull}>{L('Bulutu al', 'Use cloud')}</button><button className="btn sec" disabled={busy} onClick={() => push(true)}>{L('Bu cihazı tut', 'Keep this device')}</button></div></Modal>}
+    <AccountActions />
     {showImp && <Modal onClose={() => setShowImp(false)}><b>{L('Kaydı içe aktar', 'Import save')}</b><textarea className="input" style={{ width: '100%', minHeight: 120 }} value={imp} onChange={(e) => setImp(e.target.value)} placeholder={L('Dışa aktarılan JSON metnini yapıştır', 'Paste exported JSON')} /><button className="btn" style={{ marginTop: 6 }} onClick={doImport}>{L('İçe aktar', 'Import')}</button></Modal>}
   </Page>);
+}
+
+function AccountActions() {
+  const notify = useStore((x) => x.notify); const [pw, setPw] = useState(''), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const sess = getSess(); if (!sess) return null;
+  const outAll = async () => { setBusy(true); const r = await api('POST', '/api/logout-all'); setBusy(false); if (r.ok) { setSess(null); notify(L('Tüm cihazlardaki oturumlar kapatıldı', 'Signed out on all devices')); } else notify(L('İşlem başarısız', 'Failed')); };
+  const del = async () => { setBusy(true); const r = await api('DELETE', '/api/account', { password: pw }); setBusy(false); if (r.ok) { setSess(null); setOpen(false); notify(L('Çevrimiçi hesap silindi; yerel kayıt cihazında duruyor', 'Online account deleted; local save stays on this device')); } else notify(r.data?.error === 'transfer_leadership_first' ? L('Önce klan liderliğini devret', 'Transfer clan leadership first') : r.data?.error === 'bad_credentials' ? L('Şifre yanlış', 'Wrong password') : L('İşlem başarısız', 'Failed')); };
+  return (<div className="card"><b>{L('Çevrimiçi hesap', 'Online account')}: {sess.username}</b>
+    <button className="btn sec full" style={{ marginTop: 6, minHeight: 44 }} disabled={busy} onClick={outAll}>{L('Tüm cihazlardan çıkış', 'Sign out everywhere')}</button>
+    <button className="btn sec full" style={{ marginTop: 6, minHeight: 44, color: 'var(--red)' }} onClick={() => setOpen(true)}>{L('Hesabı sil', 'Delete account')}</button>
+    {open && <Modal onClose={() => setOpen(false)}><b>{L('Hesabı kalıcı sil', 'Delete account permanently')}</b><p className="sm mut">{L('Sunucudaki hesap, klan üyeliği ve bulut kaydı silinir. Bu cihazdaki yerel kayıt silinmez. Geri alınamaz.', 'Server account, clan membership and cloud save are deleted. The local save on this device is kept. This cannot be undone.')}</p><input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={L('Şifre', 'Password')} /><div className="row" style={{ gap: 6, marginTop: 8 }}><button className="btn sec" style={{ minHeight: 44 }} onClick={() => setOpen(false)}>{L('Vazgeç', 'Cancel')}</button><button className="btn" style={{ minHeight: 44 }} disabled={busy || pw.length < 1} onClick={del}>{L('Sil', 'Delete')}</button></div></Modal>}</div>);
 }

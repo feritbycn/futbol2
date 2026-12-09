@@ -18,6 +18,8 @@ import { Jobs } from './screens/jobs';
 import { SaveCenter } from './screens/saveSafety';
 import { CareerCalendar } from './screens/calendar';
 import { ClanCalendar } from './screens/clanCalendar';
+import { ManagerHome, NeedTeam } from './screens/managerHome';
+import { needsTeam } from './game/manager';
 import { MiniMatch } from './ui/MiniMatch';
 import * as MS from './game/matchservice';
 import { ClanHub, ClanTasks, ClanLedger, ClanTest } from './screens/clanv2';
@@ -32,6 +34,6 @@ export function App() {
   useEffect(() => { if (save) MS.recover(); }, [!!save]); // kapanan uygulamada yarım kalan maç: geçen süre deterministik telafi edilir
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);
   useEffect(() => { document.documentElement.dataset.theme = save?.settings.theme || 'dark'; document.body.classList.toggle('reduce', !!save?.settings.reduceMotion); document.body.classList.remove('q-high', 'q-medium', 'q-low'); document.body.classList.add('q-' + (save?.settings.quality || 'high')); }, [save?.settings.theme, save?.settings.reduceMotion, save?.settings.quality]);
-  const C = screen === 'team' && save?.pendingClub ? ClubCreate : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı
+  const C = screen === 'team' && save?.pendingClub ? ClubCreate : needsTeam(save, screen) ? NeedTeam : screen === 'home' && save?.pendingClub ? ManagerHome : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı
   return <div className="app"><CardDefs /><C /><FxOverlay /><MiniMatch />{toast && <div className="toast">{toast}</div>}</div>;
 }
