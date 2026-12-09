@@ -2014,5 +2014,6 @@
   "menu.jobs": "Processes & Speed-ups",
   "news.job.stadium": "Stadium works are complete.",
   "news.job.stadiumEarly": "Stadium works finished ahead of schedule!",
-  "news.job.scout": "Scout research finished: {n} candidate reports ready."
+  "news.job.scout": "Scout research finished: {n} candidate reports ready.",
+  "news.job.analysis": "Transfer analysis for {name} is complete. Report ready."
 }

@@ -2,14 +2,15 @@
 import { hashString } from '../rng';
 
 export type PenaltyKind = 'yellowAcc' | 'secondYellow' | 'redNormal' | 'redSevere' | 'board';
-export type ProductId = 'yellowPardon' | 'redReduce' | 'defenseFile' | 'disciplinePack' | 'treatBasic' | 'treatAdv' | 'treatPro' | 'energySmall' | 'energyMid' | 'energyTeam' | 'moraleIndiv' | 'moraleTeam' | 'moraleMeeting' | 'speed1' | 'speed3' | 'speed6' | 'speed12' | 'speed24';
-export type ProdCat = 'discipline' | 'health' | 'energy' | 'morale' | 'speed';
+export type ProductId = 'yellowPardon' | 'redReduce' | 'defenseFile' | 'disciplinePack' | 'treatBasic' | 'treatAdv' | 'treatPro' | 'energySmall' | 'energyMid' | 'energyTeam' | 'moraleIndiv' | 'moraleTeam' | 'moraleMeeting' | 'speed1' | 'speed3' | 'speed6' | 'speed12' | 'speed24' | 'trainFocus' | 'scoutPack';
+export type ProdCat = 'discipline' | 'health' | 'energy' | 'morale' | 'speed' | 'training' | 'scout';
 /** Ürün kataloğu: hedef türü ve kategori. Etki değerleri ve fiyatlar yönetim panelinden değiştirilebilir (DiscCfg). */
 export const DISC_PRODUCTS: Record<ProductId, { cat: ProdCat; target: 'player' | 'team' | 'none' }> = {
   yellowPardon: { cat: 'discipline', target: 'player' }, redReduce: { cat: 'discipline', target: 'player' }, defenseFile: { cat: 'discipline', target: 'player' }, disciplinePack: { cat: 'discipline', target: 'none' },
   treatBasic: { cat: 'health', target: 'player' }, treatAdv: { cat: 'health', target: 'player' }, treatPro: { cat: 'health', target: 'player' },
   energySmall: { cat: 'energy', target: 'player' }, energyMid: { cat: 'energy', target: 'player' }, energyTeam: { cat: 'energy', target: 'team' },
   moraleIndiv: { cat: 'morale', target: 'player' }, moraleTeam: { cat: 'morale', target: 'team' }, moraleMeeting: { cat: 'morale', target: 'team' },
+  trainFocus: { cat: 'training', target: 'none' }, scoutPack: { cat: 'scout', target: 'none' },
   speed1: { cat: 'speed', target: 'none' }, speed3: { cat: 'speed', target: 'none' }, speed6: { cat: 'speed', target: 'none' }, speed12: { cat: 'speed', target: 'none' }, speed24: { cat: 'speed', target: 'none' },
 };
 export type AppealResult = 'accepted' | 'partial' | 'rejected';
@@ -25,11 +26,11 @@ export interface DiscCfg {
 /** Reklam gereksinimi 0 = reklamla kaldırılamaz. Reklam sağlayıcı uygunluğu doğrulanana kadar adsEnabled KAPALI başlar. */
 export const DEFAULT_DISC_CFG: DiscCfg = {
   adsEnabled: false, catAdsPerDay: 5, totalAdsPerDay: 10, playersPerDay: 2, perPenaltyPerDay: 1,
-  effects: { yellowPardon: 1, redReduce: 1, defenseFile: 6, disciplinePack: 0, treatBasic: 1, treatAdv: 2, treatPro: 3, energySmall: 10, energyMid: 20, energyTeam: 10, moraleIndiv: 10, moraleTeam: 5, moraleMeeting: 8, speed1: 1, speed3: 3, speed6: 6, speed12: 12, speed24: 24 }, moraleProdCap: 85,
+  effects: { yellowPardon: 1, redReduce: 1, defenseFile: 6, disciplinePack: 0, treatBasic: 1, treatAdv: 2, treatPro: 3, energySmall: 10, energyMid: 20, energyTeam: 10, moraleIndiv: 10, moraleTeam: 5, moraleMeeting: 8, speed1: 1, speed3: 3, speed6: 6, speed12: 12, speed24: 24, trainFocus: 25, scoutPack: 1 }, moraleProdCap: 85,
   limits: { health: 2, fitness: 3, morale: 2, training: 2, stadium: 2, scout: 2, clan: 1 }, reward: { healthPct: 20, fitness: 10, morale: 5, speedTraining: 25, speedStadium: 10, speedScout: 25 },
   adsRequired: { yellowAcc: 1, secondYellow: 2, redNormal: 3, redSevere: 0, board: 0 },
-  prices: { yellowPardon: 10, redReduce: 20, defenseFile: 15, disciplinePack: 45, treatBasic: 10, treatAdv: 25, treatPro: 50, energySmall: 5, energyMid: 10, energyTeam: 35, moraleIndiv: 5, moraleTeam: 25, moraleMeeting: 40, speed1: 5, speed3: 12, speed6: 22, speed12: 40, speed24: 70 },
-  enabled: { yellowPardon: true, redReduce: true, defenseFile: true, disciplinePack: true, treatBasic: true, treatAdv: true, treatPro: true, energySmall: true, energyMid: true, energyTeam: true, moraleIndiv: true, moraleTeam: true, moraleMeeting: true, speed1: true, speed3: true, speed6: true, speed12: true, speed24: true },
+  prices: { yellowPardon: 10, redReduce: 20, defenseFile: 15, disciplinePack: 45, treatBasic: 10, treatAdv: 25, treatPro: 50, energySmall: 5, energyMid: 10, energyTeam: 35, moraleIndiv: 5, moraleTeam: 25, moraleMeeting: 40, speed1: 5, speed3: 12, speed6: 22, speed12: 40, speed24: 70, trainFocus: 12, scoutPack: 15 },
+  enabled: { yellowPardon: true, redReduce: true, defenseFile: true, disciplinePack: true, treatBasic: true, treatAdv: true, treatPro: true, energySmall: true, energyMid: true, energyTeam: true, moraleIndiv: true, moraleTeam: true, moraleMeeting: true, speed1: true, speed3: true, speed6: true, speed12: true, speed24: true, trainFocus: true, scoutPack: true },
 };
 export function mergeDiscCfg(o: any): DiscCfg {
   const c: DiscCfg = JSON.parse(JSON.stringify(DEFAULT_DISC_CFG)); if (!o || typeof o !== 'object') return c;

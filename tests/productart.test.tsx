@@ -6,7 +6,7 @@ import { ProductArt } from '../web-app/src/ui/productArt';
 
 describe('ürün görselleri', () => {
   it('tüm ürünler için özgün SVG üretilir; her ürünün kendi gradyan kimliği vardır', () => {
-    const ids = Object.keys(S.DISC_PRODUCTS) as S.ProductId[]; expect(ids.length).toBe(18); const seen = new Set<string>();
+    const ids = Object.keys(S.DISC_PRODUCTS) as S.ProductId[]; expect(ids.length).toBe(20); const seen = new Set<string>();
     for (const id of ids) { const h = renderToStaticMarkup(<ProductArt id={id} size={64} />); expect(h).toContain('<svg'); expect(h).toContain(`pa-${id}-m`); expect(h.length).toBeGreaterThan(900); seen.add(h); }
     expect(seen.size).toBe(ids.length); // hiçbir iki ürün aynı çizimi paylaşmaz
   });

@@ -50,7 +50,7 @@ describe('oyun döngüsü', () => {
     const ap = D.appealPenalty(s, z.id, false); expect(ap.ok).toBe(true); expect(z.suspension).toBeGreaterThanOrEqual(3); expect(D.appealPenalty(s, z.id, false)).toMatchObject({ ok: false, err: 'appeal_used' });
   });
   it('reklam ödülleri: sağlık ~%20 (ağır sakatlık tek reklamla geçmez), kondisyon +10, moral +5; kategori limitleri ve oyuncu başına günde 1', async () => {
-    const D = await import('../web-app/src/game/discipline'); const s = mk(); const p = s.players[3], q = s.players[4]; p.injury = { type: 'muscle' as any, matchesLeft: 10 }; p.fitness = 50; p.morale = 50; q.injury = { type: 'muscle' as any, matchesLeft: 1 };
+    const D = await import('../web-app/src/game/discipline'); const s = mk(); const p = s.players[3], q = s.players[4]; p.injury = { type: 'muscle' as any, matchesLeft: 10 }; p.fitness = 50; p.morale = 50; q.injury = { type: 'fatigue' as any, matchesLeft: 1 };
     expect(D.rewardAd(s, 'health', p.id).ok).toBe(true); expect(p.injury!.matchesLeft).toBe(8); expect(D.healAfter(4, 20)).toBe(3); expect(D.healAfter(2, 20)).toBe(1); expect(D.healAfter(1, 20)).toBe(0);
     expect(D.rewardAd(s, 'health', q.id).ok).toBe(true); expect(q.injury).toBeNull(); expect(D.rewardAd(s, 'health', p.id)).toMatchObject({ ok: false, err: 'category_limit' });
     expect(D.rewardAd(s, 'fitness', p.id).ok).toBe(true); expect(p.fitness).toBe(60); expect(D.rewardAd(s, 'fitness', p.id)).toMatchObject({ ok: false, err: 'player_once' }); expect(D.rewardAd(s, 'morale', p.id).ok).toBe(true); expect(p.morale).toBe(55);
@@ -91,7 +91,7 @@ describe('oyun döngüsü', () => {
     for (const k of ['treatBasic', 'treatPro', 'energySmall', 'energyTeam', 'moraleIndiv', 'moraleTeam'] as const) expect(D.buyProduct(s, k).ok).toBe(true); expect(s.diamonds).toBe(500 - 10 - 50 - 5 - 35 - 5 - 25); expect(D.disc(s).inv.treatPro).toBe(1);
     // sağlık: sakat değilken başarısız ve ürün düşmez; uzun sakatlık tek üründe tamamen geçmez
     expect(D.applyProduct(s, 'treatBasic', p.id)).toMatchObject({ ok: false, err: 'no_injury' }); expect(D.disc(s).inv.treatBasic).toBe(1);
-    p.injury = { type: 'long' as any, matchesLeft: 3 }; expect(D.applyProduct(s, 'treatPro', p.id).ok).toBe(true); expect(p.injury!.matchesLeft).toBe(1); expect(SH.treatAfter(1, 3)).toBe(0); expect(SH.treatAfter(5, 3)).toBe(2);
+    p.injury = { type: 'muscle' as any, matchesLeft: 3 }; expect(D.applyProduct(s, 'treatPro', p.id).ok).toBe(true); expect(p.injury!.matchesLeft).toBe(1); expect(SH.reduceInjury(1, 3, 'fatigue')).toBe(0); expect(SH.reduceInjury(5, 3, 'knee')).toBe(2);
     // enerji: +10, 100 üstü olmaz; dolu oyuncuda başarısız ve ürün düşmez
     q.fitness = 95; expect(D.applyProduct(s, 'energySmall', q.id).ok).toBe(true); expect(q.fitness).toBe(100); D.buyProduct(s, 'energySmall'); expect(D.applyProduct(s, 'energySmall', q.id)).toMatchObject({ ok: false, err: 'already_full' }); expect(D.disc(s).inv.energySmall).toBe(1);
     // takım enerjisi: sakat/cezalıya uygulanmaz
@@ -129,5 +129,22 @@ describe('oyun döngüsü', () => {
     expect(D.buyProduct(s, 'yellowPardon').ok).toBe(true); expect(s.diamonds).toBe(86); expect(D.buyProduct(s, 'redReduce')).toMatchObject({ ok: false, err: 'disabled' });
     const p = s.players[2]; p.injury = { type: 'muscle' as any, matchesLeft: 5 }; D.buyProduct(s, 'treatBasic'); D.applyProduct(s, 'treatBasic', p.id); expect(p.injury!.matchesLeft).toBe(3);
     expect(D.rewardAd(s, 'fitness', s.players[3].id)).toMatchObject({ ok: false, err: 'ads_disabled' });
+  });
+  it('sakatlık türü minimumları, Gözlemci/Odak paketleri, transfer analizi ve kozmetik envanteri', async () => {
+    const D = await import('../web-app/src/game/discipline'); const J = await import('../web-app/src/game/jobs'); const SH = await import('@fi/shared'); const s = mk(); s.money = 1e7; s.diamonds = 500; s.market = [] as any;
+    // tür minimumları: hafif sakatlık kapanır, ağır olan en az minimumda kalır, minimumdaysa değişmez
+    expect([SH.injMin('fatigue'), SH.injMin('contact'), SH.injMin('muscle'), SH.injMin('ankle'), SH.injMin('knee'), SH.injMin('long')]).toEqual([0, 0, 1, 1, 2, 3]); expect(SH.reduceInjury(2, 5, 'knee')).toBe(2); expect(SH.reduceInjury(6, 5, 'knee')).toBe(2); expect(SH.reduceInjury(1, 1, 'muscle')).toBe(1); expect(SH.reduceInjury(1, 1, 'contact')).toBe(0);
+    const p = s.players[3]; p.injury = { type: 'long' as any, matchesLeft: 3 }; D.buyProduct(s, 'treatPro'); expect(D.applyProduct(s, 'treatPro', p.id)).toMatchObject({ ok: false, err: 'min_reached' }); expect(D.disc(s).inv.treatPro).toBe(1); expect(p.injury!.matchesLeft).toBe(3);
+    p.injury = { type: 'long' as any, matchesLeft: 9 }; expect(D.rewardAd(s, 'health', p.id).ok).toBe(true); expect(p.injury!.matchesLeft).toBe(7); p.injury = { type: 'long' as any, matchesLeft: 3 }; const used0 = D.catUse(s, 'health'); expect(D.rewardAd(s, 'health', p.id)).toMatchObject({ ok: false, err: 'min_reached' }); expect(D.catUse(s, 'health')).toBe(used0); // hak harcanmaz
+    // Odak paketi: bir kez, yalnız antrenman sürecinde; etki ×1.25
+    const q = s.players[7]; J.startTraining(s, q.id, 'pace'); const tj = J.active(s, 'training')[0]; expect(J.applyJobProduct(s, tj.id, 'trainFocus')).toMatchObject({ ok: false, err: 'none_owned' }); D.buyProduct(s, 'trainFocus'); D.buyProduct(s, 'trainFocus'); expect(J.applyJobProduct(s, tj.id, 'trainFocus').ok).toBe(true); expect(tj.meta.focus).toBe(true); expect(J.applyJobProduct(s, tj.id, 'trainFocus')).toMatchObject({ ok: false, err: 'already_used' }); expect(D.disc(s).inv.trainFocus).toBe(1);
+    // Gözlemci paketi: +1 aday (4), kalite aynı
+    D.buyProduct(s, 'scoutPack'); J.startScout(s, 'ST'); const sj = J.active(s, 'scout')[0]; expect(J.applyJobProduct(s, sj.id, 'scoutPack').ok).toBe(true); expect(J.applyJobProduct(s, tj.id, 'scoutPack')).toMatchObject({ ok: false }); J.advanceJobs(s, 200); expect(s.market.length).toBe(4);
+    // transfer analizi: rapor analist seviyesine bağlı; reklam hızlandırır ama doğruluğu değiştirmez; scout limitini paylaşır
+    const target: any = s.market[0]; expect(J.startAnalysis(s, target.id).ok).toBe(true); const aj = J.active(s, 'analysis')[0]; expect(aj.total).toBe(72); expect(J.startAnalysis(s, target.id)).toMatchObject({ ok: false, err: 'job_exists' });
+    const rep = () => { const x = J.speedAd(s, aj.id); return x; }; expect(rep().ok).toBe(true); expect(rep().ok).toBe(true); expect(rep()).toMatchObject({ ok: false, err: 'job_ad_limit' }); J.advanceJobs(s, 200); const r: any = (s as any).reports[target.id]; expect(r.pot).toBeGreaterThanOrEqual(target.ovr); expect(r.err).toBe(4);
+    s.staff.analyst = 4; const t2: any = s.market[1]; J.startAnalysis(s, t2.id); J.advanceJobs(s, 200); expect((s as any).reports[t2.id].pot).toBe(Math.max(t2.ovr, t2.potential)); // en yüksek seviyede hata payı 0
+    // kozmetik envanteri okunabilir (kayıt alanı mevcut)
+    expect(Array.isArray((C.ensureEco(s) as any).skx.owned)).toBe(true);
   });
 });

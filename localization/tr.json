@@ -2014,5 +2014,6 @@
   "menu.jobs": "Süreçler ve Hızlandırma",
   "news.job.stadium": "Stadyum geliştirme çalışmaları tamamlandı.",
   "news.job.stadiumEarly": "Stadyum geliştirme çalışmaları planlanandan önce tamamlandı!",
-  "news.job.scout": "Gözlemci araştırması tamamlandı: {n} aday raporu hazır."
+  "news.job.scout": "Gözlemci araştırması tamamlandı: {n} aday raporu hazır.",
+  "news.job.analysis": "{name} için transfer analizi tamamlandı. Rapor hazır."
 }

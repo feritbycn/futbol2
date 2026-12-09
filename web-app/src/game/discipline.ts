@@ -73,7 +73,7 @@ export const staffHealth = (s: Save) => Math.min(20, ((s.staff?.doctor || 0) + (
 export type RewardCat = 'health' | 'fitness' | 'morale';
 export const catUse = (s: Save, c: RewardCat, now = Date.now()) => ((todayUse(s, now) as any).cats?.[c] || 0) as number;
 /** Sakatlıkta reklam başına ~%20 kalan süre azalır; en az 1 maç azalır, ancak 1 maçlık sakatlık dışında 0'a inmez (ağır sakatlık tek reklamla geçmez). */
-export const healAfter = (left: number, pct: number) => (left <= 1 ? 0 : Math.max(1, left - Math.max(1, Math.round((left * pct) / 100))));
+export const healAfter = (left: number, pct: number, type = 'fatigue') => S.reduceInjury(left, Math.max(1, Math.round((left * pct) / 100)), type);
 export function rewardAd(s: Save, cat: RewardCat, playerId: string | null, now = Date.now(), inMatch = false): R {
   const cfg = cfgOf(s), u: any = rollDay(s, now); if (!cfg.adsEnabled) return { ok: false, err: 'ads_disabled' }; if (inMatch || liveMatchId()) return { ok: false, err: 'in_match' }; u.cats ||= {}; u.byPlayer ||= {};
   if (u.total >= cfg.totalAdsPerDay) return { ok: false, err: 'total_limit' }; if ((u.cats[cat] || 0) >= cfg.limits[cat]) return { ok: false, err: 'category_limit' };
@@ -82,7 +82,7 @@ export function rewardAd(s: Save, cat: RewardCat, playerId: string | null, now =
   if (cat === 'fitness' && p.fitness >= 100) return { ok: false, err: 'already_full' }; if (cat === 'morale' && p.morale >= 100) return { ok: false, err: 'already_full' };
   if (cat !== 'health' && (u.byPlayer[`${cat}:${p.id}`] || 0) >= 1) return { ok: false, err: 'player_once' };
   u.total++; u.cats[cat] = (u.cats[cat] || 0) + 1; u.byPlayer[`${cat}:${p.id}`] = 1; let before = 0, after = 0;
-  if (cat === 'health' && p.injury) { before = p.injury.matchesLeft; after = healAfter(before, cfg.reward.healthPct + staffHealth(s)); p.injury.matchesLeft = after; if (after <= 0) { p.injury = null; discNews(s, 'news.disc.healed', { name: p.name }, 'pos'); } }
+  if (cat === 'health' && p.injury) { before = p.injury.matchesLeft; after = healAfter(before, cfg.reward.healthPct + staffHealth(s), p.injury.type); if (after === before) { u.total--; u.cats[cat]--; u.byPlayer[`${cat}:${p.id}`] = 0; return { ok: false, err: 'min_reached' }; } p.injury.matchesLeft = after; if (after <= 0) { p.injury = null; discNews(s, 'news.disc.healed', { name: p.name }, 'pos'); } }
   if (cat === 'fitness') { before = p.fitness; p.fitness = Math.min(100, p.fitness + cfg.reward.fitness); after = p.fitness; }
   if (cat === 'morale') { before = p.morale; p.morale = Math.min(100, p.morale + cfg.reward.morale); after = p.morale; }
   log(s, { ty: 'ad', pid: p.id, name: p.name, msg: `reward:${cat}`, p: { before, after } }); return { ok: true, info: { done: true, before, after } };
@@ -108,7 +108,7 @@ export function applyProduct(s: Save, product: S.ProductId, playerId?: string): 
   if (liveMatchId()) return { ok: false, err: 'in_match' }; const d = disc(s), cfg = cfgOf(s), def = S.DISC_PRODUCTS[product]; if (!def || def.cat === 'discipline') return { ok: false, err: 'wrong_kind' };
   if ((d.inv[product] || 0) <= 0) return { ok: false, err: 'none_owned' }; const val = cfg.effects[product]; const p = playerId ? s.players.find((x) => x.id === playerId) : undefined; if (def.target === 'player' && !p) return { ok: false, err: 'no_player' };
   const list = def.target === 'team' ? s.players.filter((x) => !x.injury && x.suspension <= 0) : p ? [p] : []; let changed = 0; const before = p ? (def.cat === 'health' ? p.injury?.matchesLeft ?? 0 : def.cat === 'energy' ? p.fitness : p.morale) : 0;
-  if (def.cat === 'health') { if (!p!.injury) return { ok: false, err: 'no_injury' }; p!.injury.matchesLeft = S.treatAfter(p!.injury.matchesLeft, val); if (p!.injury.matchesLeft <= 0) { p!.injury = null; discNews(s, 'news.disc.healed', { name: p!.name }, 'pos'); } changed = 1; }
+  if (def.cat === 'health') { if (!p!.injury) return { ok: false, err: 'no_injury' }; { const b0 = p!.injury.matchesLeft; const a0 = S.reduceInjury(b0, val, p!.injury.type); if (a0 === b0) return { ok: false, err: 'min_reached' }; p!.injury.matchesLeft = a0; } if (p!.injury.matchesLeft <= 0) { p!.injury = null; discNews(s, 'news.disc.healed', { name: p!.name }, 'pos'); } changed = 1; }
   else if (def.cat === 'energy') { for (const x of list) { const n = Math.min(100, x.fitness + val); if (n > x.fitness) { x.fitness = n; changed++; } } if (!changed) return { ok: false, err: 'already_full' }; }
   else { for (const x of list) { const n = Math.min(Math.max(x.morale, cfg.moraleProdCap), x.morale + val); if (n > x.morale) { x.morale = n; changed++; } } if (!changed) return { ok: false, err: 'already_full' }; } // ürünle moral tavanı: kötü yönetim ürünle tamamen çözülmez
   d.inv[product]--; const after = p ? (def.cat === 'health' ? p.injury?.matchesLeft ?? 0 : def.cat === 'energy' ? p.fitness : p.morale) : changed; log(s, { ty: 'product', pid: p?.id, name: p?.name || 'team', msg: product, p: { before, after, n: changed } }); return { ok: true, info: { before, after, n: changed } };

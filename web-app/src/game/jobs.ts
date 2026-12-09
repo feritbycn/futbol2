@@ -22,6 +22,11 @@ export function startStadium(s: Save): R {
   const c = Math.round(S.stadiumUpgradeCost(s.stadiumStage) * S.PLANNED_DISCOUNT); if (s.money < c) return { ok: false, err: 'common.insufficient' }; C.book(s, { cat: 'upgrades', amt: -c, note: 'stadium-planned' });
   const h = S.stadiumHours(s.stadiumStage); jobsOf(s).push({ id: uid(s, 'st'), kind: 'stadium', label: `stadium ${s.stadiumStage + 1}`, total: h, left: h, ads: 0, prods: 0, done: false, round: s.round, meta: { stage: s.stadiumStage + 1 } }); return { ok: true };
 }
+export const ANALYSIS_COST = 1500;
+export function startAnalysis(s: Save, playerId: string): R {
+  if (active(s, 'analysis').length) return { ok: false, err: 'job_exists' }; const pl: any = s.market.find((x: any) => x.id === playerId); if (!pl) return { ok: false, err: 'none' }; if (s.money < ANALYSIS_COST) return { ok: false, err: 'common.insufficient' };
+  C.book(s, { cat: 'other', amt: -ANALYSIS_COST, note: 'analysis' }); jobsOf(s).push({ id: uid(s, 'an'), kind: 'analysis', label: pl.name, total: S.JOB_HOURS.analysis, left: S.JOB_HOURS.analysis, ads: 0, prods: 0, done: false, round: s.round, meta: { playerId } }); return { ok: true };
+}
 export const SCOUT_COST = 3000;
 export function startScout(s: Save, pos: string): R {
   if (active(s, 'scout').length) return { ok: false, err: 'job_exists' }; if (s.money < SCOUT_COST) return { ok: false, err: 'common.insufficient' }; C.book(s, { cat: 'other', amt: -SCOUT_COST, note: 'scout' });
@@ -29,16 +34,19 @@ export function startScout(s: Save, pos: string): R {
 }
 /** Tamamlanma: ödül/fayda YALNIZCA bir kez (done bayrağı + completeJob içinde tekrar uygulanmaz). */
 function complete(s: Save, j: S.TimedJob) {
-  if (j.kind === 'training') { G.trainPlayer(s, j.meta.playerId, j.meta.tid, { free: true, qMul: 1.5 }); }
+  if (j.kind === 'training') { G.trainPlayer(s, j.meta.playerId, j.meta.tid, { free: true, qMul: 1.5 * (j.meta.focus ? 1 + cfgOf(s).effects.trainFocus / 100 : 1) }); }
   else if (j.kind === 'stadium') { s.stadiumStage = Math.max(s.stadiumStage, j.meta.stage); C.onStadiumUp(s); if (j.early) discNews(s, 'news.job.stadiumEarly', {}, 'pos'); else discNews(s, 'news.job.stadium', {}, 'pos'); }
   else { // gözlemci: kalite gözlemcinin seviyesine ve tesise bağlı; reklam/elmas kaliteyi artırmaz
-    const rng = createRng(`scout:${j.id}`); const base = 52 + j.meta.scoutLvl * 3 + j.meta.fac * 1.5; for (let i = 0; i < 3; i++) { const pl: any = generatePlayer(rng.fork(`p${i}`), { gender: s.club.gender, ovr: Math.min(88, Math.round(base + rng.next() * 8)), index: 300 + i }); pl.id = `SC${j.id}-${i}`; pl.position = j.meta.pos; s.market.push(pl); }
-    discNews(s, 'news.job.scout', { n: 3 }, 'pos'); }
+    const rng = createRng(`scout:${j.id}`); const base = 52 + j.meta.scoutLvl * 3 + j.meta.fac * 1.5; const nCand = 3 + (j.meta.extra || 0); for (let i = 0; i < nCand; i++) { const pl: any = generatePlayer(rng.fork(`p${i}`), { gender: s.club.gender, ovr: Math.min(88, Math.round(base + rng.next() * 8)), index: 300 + i }); pl.id = `SC${j.id}-${i}`; pl.position = j.meta.pos; s.market.push(pl); }
+    discNews(s, 'news.job.scout', { n: nCand }, 'pos'); }
+  if (j.kind === 'analysis') { // rapor kalitesi analistin seviyesine bağlıdır; reklam/elmas doğruluğu artırmaz
+    const pl: any = s.market.find((x: any) => x.id === j.meta.playerId) || s.players.find((x) => x.id === j.meta.playerId); const rng = createRng(`ana:${j.id}`); const lvl = s.staff.analyst || 0; const err = Math.round((4 - Math.min(4, lvl)) * (rng.next() * 2 - 1)); const reps = ((s as any).reports ||= {}) as Record<string, any>;
+    if (pl) { reps[pl.id] = { name: pl.name, ovr: pl.ovr, pot: Math.max(pl.ovr, pl.potential + err), err: 4 - Math.min(4, lvl), round: s.round }; discNews(s, 'news.job.analysis', { name: pl.name }, 'pos'); } }
 }
 /** Resmi maç haftası tamamlanınca çağrılır. */
 export function advanceJobs(s: Save, hours = S.HOURS_PER_ROUND) { const fin = S.tickJobs(jobsOf(s), hours); for (const j of fin) { j.early = j.ads + j.prods > 0; complete(s, j); } const all = jobsOf(s); if (all.length > 30) all.splice(0, all.length - 30); }
 
-const catOf = (k: S.TimedJobKind): JCat => k;
+const catOf = (k: S.TimedJobKind): JCat => (k === 'analysis' ? 'scout' : k); // transfer analizi gözlemci kategorisinin limitini paylaşır
 export function speedAd(s: Save, jobId: string, now = Date.now()): R {
   if (liveMatchId()) return { ok: false, err: 'in_match' }; const j = jobsOf(s).find((x) => x.id === jobId); if (!j) return { ok: false, err: 'none' }; const ck = S.canSpeedAd(j); if (!ck.ok) return { ok: false, err: ck.reason };
   const cfg = cfgOf(s); const u: any = todayUse(s, now); const d = disc(s); if (!cfg.adsEnabled) return { ok: false, err: 'ads_disabled' };
@@ -53,3 +61,12 @@ export function speedProduct(s: Save, jobId: string, product: S.ProductId): R {
   d.hist.unshift({ id: `T${String((d.seq = (d.seq || 0) + 1)).padStart(5, '0')}`, ver: 'local', t: Date.now(), ty: 'product', msg: product, p: { before, after: j.left } } as any); if (j.left <= 0) completeNow(s, j); return { ok: true, info: { before, after: j.left, cut } };
 }
 function completeNow(s: Save, j: S.TimedJob) { if (j.done) return; j.done = true; j.early = true; complete(s, j); }
+
+/** Antrenman Odak Paketi (antrenman süreci, süreç başına 1) ve Gözlemci Paketi (araştırma süreci, +1 aday raporu; kalite aynı). */
+export function applyJobProduct(s: Save, jobId: string, product: S.ProductId): R {
+  if (liveMatchId()) return { ok: false, err: 'in_match' }; const j = jobsOf(s).find((x) => x.id === jobId); if (!j || j.done) return { ok: false, err: 'none' }; const d = disc(s); if ((d.inv[product] || 0) <= 0) return { ok: false, err: 'none_owned' };
+  if (product === 'trainFocus') { if (j.kind !== 'training') return { ok: false, err: 'wrong_kind' }; if (j.meta.focus) return { ok: false, err: 'already_used' }; j.meta.focus = true; }
+  else if (product === 'scoutPack') { if (j.kind !== 'scout') return { ok: false, err: 'wrong_kind' }; if (j.meta.extra) return { ok: false, err: 'already_used' }; j.meta.extra = 1; }
+  else return { ok: false, err: 'wrong_kind' };
+  d.inv[product]--; d.hist.unshift({ id: `T${String((d.seq = (d.seq || 0) + 1)).padStart(5, '0')}`, ver: 'local', t: Date.now(), ty: 'product', msg: product, name: j.label, p: { job: j.id } } as any); return { ok: true };
+}
