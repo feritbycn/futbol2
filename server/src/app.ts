@@ -41,6 +41,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { Server as IO, Socket } from 'socket.io';
 import { generateBotSquad, ClubDef, createRng, Player, qualification } from '@fi/shared';
+import * as S from '@fi/shared';
 import { MatchEngine, replayMatch, buildSetup, MatchResult, Side, TeamSetup, Command, AUTO_RULE_KEYS, DEFAULT_AUTO_RULES } from '@fi/match-engine';
 import { Store, ClubRec } from './store';
 import { registerSkorx } from './skorx';
@@ -151,6 +152,12 @@ export function createApp(store: Store, cfg: Cfg) {
   registerSocial(app, socialSvc, auth, admin);
   registerFeedback(app, new FeedbackService(store, cfg.now || Date.now), auth, admin); // 62/64
   const flags = new FlagService(store, process.env, cfg.now || Date.now); // 56/68: merkezi bayraklar (kiralama, canlı skor, VAR…)
+  // 05/06: kalıcı sunucu zamanı — istemci saatine güvenilmez; ayarlar admin panelinden
+  const clockCfgNow = async () => S.clockCfg((await store.kvGet('clock:cfg')) || {});
+  app.get('/api/clock', async (q, r) => { const c = await clockCfgNow(); const now = (cfg.now || Date.now)(); const st = Number(q.query.start); r.json({ now, cfg: c, day: isFinite(st) && st > 0 ? S.careerDay(st, now, c) : undefined, nextDayIn: isFinite(st) && st > 0 ? S.nextDayIn(st, now, c) : undefined, trDay: S.trDayKey(now) }); });
+  app.post('/api/clock/heartbeat', auth, async (q, r) => { const id = (q as any).user.id; const now = (cfg.now || Date.now)(); const c = await clockCfgNow(); const key = `mclock:${id}`; const m: S.MatchClock = (await store.kvGet(key)) || S.newMatchClock(now); S.advanceMatch(m, now, c); const hb = S.heartbeat(m, now, c); await store.kvPut(key, m); r.status(hb.ok ? 200 : 429).json({ ok: hb.ok, err: hb.err, minute: Math.floor(m.minute), now }); });
+  app.get('/admin/clock', admin, async (_q, r) => r.json({ cfg: await clockCfgNow() }));
+  app.put('/admin/clock', admin, async (q, r) => { const c = S.clockCfg(q.body || {}); await store.kvPut('clock:cfg', c); r.json({ ok: true, cfg: c }); });
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });

@@ -30,3 +30,4 @@ export * from './v2/savesum';
 export * from './v2/careerCal';
 export * from './loanMarket';
 export * from './packs';
+export * from './clock';
