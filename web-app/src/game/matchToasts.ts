@@ -7,7 +7,7 @@ export interface RawEv { key: string; type: string; side: 'home' | 'away'; minut
 export interface Ctx { mySide: 'home' | 'away'; home: string; away: string; tr: boolean }
 import { varView, type VarView } from './varView';
 import { VC } from './varCfg';
-export interface MToast { vv?: VarView;  id: number; key: string; kind: MKind; min: string; who: string; label: string; extra?: string; score?: [number, number]; home: string; away: string; dur: number; big: boolean; at: number; rid?: string }
+export interface MToast { m: number; vv?: VarView;  id: number; key: string; kind: MKind; min: string; who: string; label: string; extra?: string; score?: [number, number]; home: string; away: string; dur: number; big: boolean; at: number; rid?: string }
 
 const IMPORTANT = new Set<MKind>(['goal', 'conceded', 'red', 'penalty', 'varDecision', 'injury', 'fulltime']);
 const COMPACT = new Set<MKind>([...IMPORTANT, 'yellow', 'varReview', 'halftime']);
@@ -46,7 +46,7 @@ export function toastFromEvent(e: RawEv, c: Ctx, mode: MNMode): Omit<MToast, 'id
   if (!kind || !modeAllows(mode, kind)) return null; if (mode !== 'detailed') extra = kind === 'varDecision' || kind === 'varReview' ? extra : undefined; // kompakt: tek satır; VAR kararının sonucu yine görünür
   const vv = (kind === 'varReview' || kind === 'varDecision') ? varView(e as any, tr) || undefined : undefined;
   if (vv && kind === 'varReview') { label = `VAR · ${min}`; extra = vv.title; } if (vv && kind === 'varDecision') { label = `VAR · ${vv.decision}`; extra = [vv.title, vv.reason].filter(Boolean).join(' · '); }
-  return { vv, key: e.key, kind, min, who, label, extra, score, home: c.home, away: c.away, dur: durOf(kind), big: durOf(kind) >= 4000, rid };
+  return { m: e.minute, vv, key: e.key, kind, min, who, label, extra, score, home: c.home, away: c.away, dur: durOf(kind), big: durOf(kind) >= 4000, rid };
 }
 
 // ---- kuyruk: aynı anda tek bildirim; kritik işlem (modal/onay) sırasında bekler; eski küçük olaylar atılır
@@ -59,14 +59,23 @@ export const EXIT_MS = 260, STALE_MS = 12_000, MAX_Q = 6;
 export let isHeld = (): boolean => typeof document !== 'undefined' && !!document.querySelector('.modal,[data-critical="1"]');
 export const setHeldProbe = (f: () => boolean) => { isHeld = f; };
 export function reset() { timers.forEach(clearTimeout); timers = []; q = []; cur = null; leaving = false; seen.clear(); bump(); }
+/** Maç saati kaynakları (canlı motor / otomatik şerit): bildirim bu saatten 2 oyun dakikasından eskiyse canlı kuyruğa girmez (maç geçmişinde zaten saklıdır). */
+const clocks: (() => number | undefined)[] = []; export const STALE_MIN = 2;
+export const addClock = (f: () => number | undefined) => { if (!clocks.includes(f)) clocks.push(f); };
+export const gameMinute = (): number | undefined => { for (const f of clocks) { const v = f(); if (typeof v === 'number') return v; } return undefined; };
+const staleByClock = (t: { m: number; kind?: MKind }) => { const g = gameMinute(); return g !== undefined && t.m < g - STALE_MIN; };
 export function push(t: Omit<MToast, 'id' | 'at'>, now = Date.now()): boolean {
-  if (seen.has(t.key)) return false; seen.add(t.key); if (seen.size > 600) { const it = seen.values().next().value as string; seen.delete(it); }
+  if (seen.has(t.key)) return false; seen.add(t.key); if (staleByClock(t)) return false; if (seen.size > 600) { const it = seen.values().next().value as string; seen.delete(it); }
   if (q.length >= MAX_Q) { const i = q.findIndex((x) => !x.big); if (i >= 0) q.splice(i, 1); else if (!t.big) return false; else q.shift(); }
-  q.push({ ...t, id: ++seq, at: now }); pump(); return true;
+  const nt = { ...t, id: ++seq, at: now };
+  if (t.big) { const i = q.findIndex((x) => !x.big); if (i >= 0) q.splice(i, 0, nt); else q.push(nt); /* önemli olay düşük öncelikliyi geçer */
+    if (cur && !cur.big && !leaving) { const id = cur.id; leaving = true; bump(); timers.push(setTimeout(() => { if (cur?.id !== id) return; cur = null; leaving = false; bump(); pump(); }, EXIT_MS)); } }
+  else q.push(nt);
+  pump(); return true;
 }
 function pump() {
   if (cur) return; if (isHeld()) { timers.push(setTimeout(pump, 500)); return; }
-  const now = Date.now(); let n: MToast | undefined; while ((n = q.shift())) { if (!n.big && now - n.at > STALE_MS) continue; break; } if (!n) return;
+  const now = Date.now(); let n: MToast | undefined; while ((n = q.shift())) { if (staleByClock(n) || (!n.big && now - n.at > STALE_MS)) continue; break; } if (!n) return;
   cur = n; leaving = false; bump(); const id = n.id;
   timers.push(setTimeout(() => { if (cur?.id !== id) return; leaving = true; bump(); timers.push(setTimeout(() => { if (cur?.id !== id) return; cur = null; leaving = false; bump(); pump(); }, EXIT_MS)); }, n.dur));
 }

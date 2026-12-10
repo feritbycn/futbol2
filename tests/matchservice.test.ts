@@ -1,3 +1,4 @@
+import { VC, mergeVarCfg } from '../web-app/src/game/varCfg';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { simulateMatch } from '@fi/match-engine';
 import * as G from '../web-app/src/game/state';
@@ -99,3 +100,5 @@ describe('5/64 maç kurtarma ve devam', () => {
   });
 });
 function rebuildRef(fixtureId: string, _cmdOk: boolean) { const s = useStore.getState().save as G.Save; void s; const sv = MS.get()!; const e = MS.rebuild(sv.cfg, sv.engine.commandLog as any, sv.engine.tick, sv.side, sv.handoffAt); return { score: e.score, tick: e.tick }; }
+
+VC.cfg = mergeVarCfg({ pause: { on: false } }); // bu dosya olay duraklamasız mekanik zamanlamayı sınar; duraklamalar live-pause-v6.test.ts'te

@@ -1,3 +1,4 @@
+import { VC, mergeVarCfg } from '../web-app/src/game/varCfg';
 import { describe, it, expect, vi } from 'vitest';
 import * as AB from '../web-app/src/game/autoBanner';
 import { mkSave } from './simlib';
@@ -20,3 +21,5 @@ describe('canlı akış + kalan süre', () => {
     const { nextMatchEta, etaTxt } = await import('../web-app/src/game/state'); const e = nextMatchEta(mkSave('M-TR-4'))!; expect(e.days).toBeGreaterThanOrEqual(0); expect(etaTxt(mkSave('M-TR-4'))).toMatch(/gün|maç günü/);
   });
 });
+
+VC.cfg = mergeVarCfg({ pause: { on: false } }); // bu dosya olay duraklamasız mekanik zamanlamayı sınar; duraklamalar live-pause-v6.test.ts'te

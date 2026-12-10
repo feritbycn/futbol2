@@ -21,3 +21,15 @@ export function VarReasonIcon({ k, size = 16 }: { k: 'offside' | 'foul' | 'hand'
     default: return <svg {...p}><circle cx="12" cy="12" r="8" /><path d="M12 8l3 2-1 4h-4l-1-4z" /></svg>;
   }
 }
+
+import type { LiveState } from '../game/matchHold';
+/** Üst canlı şerit durum ikonu: yeşil yayın (animasyonlu) / sarı duraklatma / mavi VAR / gri onay. Sabit 22×18 yuva: ikon değişince skor/saat kaymaz. Yazı yok. */
+export function LiveIcon({ st, tr }: { st: LiveState; tr: boolean }) {
+  const label = st === 'play' ? (tr ? 'Canlı yayın' : 'Live') : st === 'var' ? 'VAR' : st === 'done' ? (tr ? 'Maç bitti' : 'Full time') : (tr ? 'Maç duraklatıldı' : 'Match paused');
+  return <span className={`hl-ic hl-ic-${st}`} role="img" aria-label={label} title={label}>
+    {st === 'play' && <svg width="20" height="18" viewBox="0 0 20 18" className="hl-wave" fill="none" stroke="#35e07f" strokeWidth="1.7" strokeLinecap="round"><circle cx="10" cy="9" r="2.1" fill="#35e07f" stroke="none" /><path className="w1" d="M6.6 5.8a4.8 4.8 0 000 6.4M13.4 5.8a4.8 4.8 0 010 6.4" /><path className="w2" d="M4 3.6a8.4 8.4 0 000 10.8M16 3.6a8.4 8.4 0 010 10.8" /></svg>}
+    {(st === 'pause' || st === 'ht') && <svg width="16" height="16" viewBox="0 0 16 16"><rect x="3.2" y="2.5" width="3.2" height="11" rx="1" fill="#ffd24a" /><rect x="9.6" y="2.5" width="3.2" height="11" rx="1" fill="#ffd24a" /></svg>}
+    {st === 'var' && <VarIcon size={12} glow={false} />}
+    {st === 'done' && <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.6" stroke="#9aa4b8" strokeWidth="1.5" /><path d="M5 8.3l2.2 2.2L11.2 6" stroke="#9aa4b8" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+  </span>;
+}

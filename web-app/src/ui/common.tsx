@@ -42,7 +42,7 @@ const ICO = {
 /** Kırmızı kart göstergesi: 10×14 hafif eğik kart + sağ üstte 11 px beyaz rozet (sayı). 0 ise hiç görünmez; şerit yüksekliğini değiştirmez. */
 const Reds = ({ n }: { n: number }) => (n > 0 ? <span className="hl-red" role="img" aria-label={`${n} red`}><i />{<b>{Math.min(n, 9)}</b>}</span> : null);
 const Crest18 = ({ id }: { id: string }) => { const s = useStore((x) => x.save)!; const club = id === MY_ID ? s.club : id ? clubDef(s, id) : undefined; return <span className="hl-crest" style={{ display: 'inline-flex' }}>{club ? <Emblem club={club as any} size={18} /> : <span style={{ width: 20, display: 'inline-block' }} />}</span>; };
-import { VarIcon } from './VarIcon';
+import { VarIcon, LiveIcon } from './VarIcon';
 function HeaderCaps() {
   const s = useStore((x) => x.save)!, go = useStore((x) => x.go); useSyncExternalStore(MS.subscribe, MS.version); useSyncExternalStore(AB.subscribe, AB.version);
   const [, force] = React.useReducer((x: number) => x + 1, 0); React.useEffect(() => { const i = setInterval(force, 1000); return () => clearInterval(i); }, []);
@@ -52,11 +52,11 @@ function HeaderCaps() {
   const dateCap = <button className="hc hc-date" onClick={() => go('calendar')} aria-label={tr ? 'Kariyer takvimi' : 'Career calendar'}><Ic d={ICO.cal} /><b>{vm.date}</b></button>;
   if (vm.mode === 'live' && vm.live) { const L = vm.live; return <div className="hlive" role="group" aria-label={tr ? 'Canlı maç' : 'Live match'}>
     <span className="hl-date">{vm.date}</span><i className="vsep hl-date" />
-    <span className="hl-pill"><i />{tr ? 'CANLI' : 'LIVE'}</span><b className="hl-clock">{L.clock}</b>{L.varOn && <span className="hl-var" aria-label="VAR"><VarIcon size={11} glow={false} /></span>}<i className="vsep" />
+    <LiveIcon st={L.st} tr={tr} /><b className="hl-clock">{L.clock}</b><i className="vsep" />
     <button className="hl-main" onClick={openLive} aria-label={tr ? 'Maç Merkezi' : 'Match Center'}><Crest18 id={L.home.id} /><span className="hl-short">{L.home.short}</span><Reds n={L.reds[0]} /><span key={L.score[0] + '-' + L.score[1]} className="hl-score">{L.score[0]} – {L.score[1]}</span><span className="hl-short">{L.away.short}</span><Reds n={L.reds[1]} /><Crest18 id={L.away.id} /></button>
     <i className="vsep" /><button className="hl-center" onClick={openLive}><span className="hl-ctxt">{tr ? 'Maç Merkezi' : 'Match Center'}</span> ›</button></div>; }
   if (vm.mode === 'ended' && vm.ended) { const E = vm.ended; return <div className="hlive" role="group" aria-label={tr ? 'Maç sonu' : 'Full time'}>
-    <span className="hl-pill hl-end">{tr ? 'MAÇ SONU' : 'FULL TIME'}</span><i className="vsep" />
+    <LiveIcon st="done" tr={tr} /><i className="vsep" />
     <button className="hl-main" onClick={openEnd}><Crest18 id={E.home.id} /><span className="hl-short">{E.home.short}</span><span className="hl-score">{E.score[0]} – {E.score[1]}</span><span className="hl-short">{E.away.short}</span><Crest18 id={E.away.id} /></button>
     <i className="vsep" /><button className="hl-center" onClick={openEnd}><span className="hl-ctxt">{tr ? 'Sonucu Gör' : 'See result'}</span> ›</button></div>; }
   return <div className="hcaps">{dateCap}

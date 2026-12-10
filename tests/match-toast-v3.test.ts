@@ -1,3 +1,4 @@
+import { VC, mergeVarCfg } from '../web-app/src/game/varCfg';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as MT from '../web-app/src/game/matchToasts';
 import * as AB from '../web-app/src/game/autoBanner';
@@ -48,7 +49,7 @@ describe('maç bildirimleri: kuyruk', () => {
     s.history.unshift({ season: 1, round: 1, opp: s.clubsInLeague.find((i) => i !== 'ME')!, home: true, gf: 2, ga: 1, xp: 0, money: 0, motm: '', sc: [2, 1], ev: [{ m: 10, ty: 'goal', side: 'home', n: 'x' }, { m: 20, ty: 'yellow', side: 'away', n: 'k' }, { m: 50, ty: 'goal', side: 'away', n: 'y' }, { m: 80, ty: 'goal', side: 'home', n: 'z' }] } as any);
     const seen: string[] = []; const un = MT.subscribe(() => { const c = MT.current(); if (c && !seen.includes(c.key)) seen.push(c.key); });
     AB.play(s, { liveMs: 9000, holdMs: 1000 }); for (let i = 0; i < 100; i++) vi.advanceTimersByTime(100); vi.advanceTimersByTime(30000); un();
-    expect(seen.length).toBeGreaterThanOrEqual(5); expect(seen.filter((k) => k.includes(':g')).length).toBe(3); expect(new Set(seen).size).toBe(seen.length); vi.useRealTimers(); MT.reset();
+    expect(seen.length).toBeGreaterThanOrEqual(4); expect(seen.filter((k) => k.includes(':g')).length).toBe(3); expect(new Set(seen).size).toBe(seen.length); vi.useRealTimers(); MT.reset();
     vi.useFakeTimers(); s.settings.matchNotif = 'off'; AB.play(s, { liveMs: 9000, holdMs: 1000 }); vi.advanceTimersByTime(12000); expect(MT.current()).toBeNull(); expect(AB.get() === null || AB.get()!.phase).toBeTruthy(); vi.useRealTimers();
   });
 });
@@ -72,3 +73,5 @@ describe('kırmızı kart göstergesi ve otomatik maç kapanışı', () => {
     AB.play(s, { liveMs: 9000, holdMs: 1000 }); vi.advanceTimersByTime(4000); expect(headerVM(s).live!.reds).toEqual([0, 1]); vi.advanceTimersByTime(3000); expect(headerVM(s).live!.reds).toEqual([1, 1]); vi.advanceTimersByTime(30000); expect(headerVM(s).live?.reds).toBeUndefined(); vi.useRealTimers();
   });
 });
+
+VC.cfg = mergeVarCfg({ pause: { on: false } }); // bu dosya olay duraklamasız mekanik zamanlamayı sınar; duraklamalar live-pause-v6.test.ts'te

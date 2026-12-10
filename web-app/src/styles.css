@@ -481,3 +481,8 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 .vlr{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:#0a1b45;border:1px solid #2b5fb0;margin:4px 0;font-size:13px}.vlr.dec{border-color:var(--vc)}.vlr b{color:#dff6ff}
 .mt-var{height:auto!important;min-height:44px;padding:6px 14px 8px;border-radius:18px;max-width:94vw}.mt-var .mt-body{display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.2}.mt-var .mt-x{white-space:normal;font-size:12px}.mt-var .vt-st{font-size:10.5px}
 .mt.mt-var{max-height:none}
+
+/* Canlı durum ikonu */
+.hl-ic{display:inline-grid;place-items:center;width:22px;height:18px;flex:none}.hl-wave{filter:drop-shadow(0 0 3px #35e07f99);animation:hlglow 2s ease-in-out infinite}.hl-wave .w1{animation:hlw 2s ease-in-out infinite}.hl-wave .w2{animation:hlw 2s ease-in-out .35s infinite}
+@keyframes hlglow{50%{filter:drop-shadow(0 0 6px #35e07fcc)}}@keyframes hlw{0%,100%{opacity:.35}50%{opacity:1}}
+body.q-low .hl-wave,body.q-low .hl-wave *,body.reduce .hl-wave,body.reduce .hl-wave *{animation:none}@media(prefers-reduced-motion:reduce){.hl-wave,.hl-wave .w1,.hl-wave .w2{animation:none}}

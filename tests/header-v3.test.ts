@@ -1,3 +1,4 @@
+import { VC, mergeVarCfg } from '../web-app/src/game/varCfg';
 import { describe, it, expect, vi } from 'vitest';
 import * as AB from '../web-app/src/game/autoBanner';
 import { headerVM, clockText, etaOf } from '../web-app/src/game/headerState';
@@ -27,3 +28,5 @@ describe('üst bilgi paneli: merkezi durum', () => {
   });
 });
 void G;
+
+VC.cfg = mergeVarCfg({ pause: { on: false } }); // bu dosya olay duraklamasız mekanik zamanlamayı sınar; duraklamalar live-pause-v6.test.ts'te

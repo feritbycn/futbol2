@@ -1,3 +1,4 @@
+import { holdFor, type HoldKind } from './matchHold';
 /** Merkezi canlı maç servisi: simülasyon tick'i EKRANDAN bağımsızdır. Live ekranı yalnız çizim/komut arayüzüdür; ekran kapansa da
  *  maç gerçek (duvar) saatine göre ilerler, sonuç tek kez uygulanır. Aynı anda tek maç. */
 import { MatchEngine, MatchConfig, MatchEvent, MatchResult, Side, Frame } from '@fi/match-engine';
@@ -14,16 +15,19 @@ import * as SG from './saveguard';
 export const SPEED: Record<string, number> = { summary: 14, normal: 4, detailed: 2 }; // tick/sn → ~75 sn / 4 dk / 8 dk
 export interface Svc {
   id: string; fixtureId: string; cfg: MatchConfig; engine: MatchEngine; side: Side; events: MatchEvent[]; speed: number; paused: boolean; panelPause: boolean; tps: number; acc: number; lastWall: number; startedAt: number;
-  prev: Frame; cur: Frame; finished: boolean; applied: boolean; result?: MatchResult; handedOff: boolean; handoffAt?: number; lastEventAt: number; anomaly?: { kind: 'clock_back' | 'clock_forward'; deltaMs: number }; recovered?: boolean;
+  prev: Frame; cur: Frame; finished: boolean; applied: boolean; result?: MatchResult; handedOff: boolean; handoffAt?: number; lastEventAt: number; holdUntil?: number; holdKind?: HoldKind; anomaly?: { kind: 'clock_back' | 'clock_forward'; deltaMs: number }; recovered?: boolean;
 }
 let svc: Svc | null = null; let timer: ReturnType<typeof setInterval> | null = null; let ver = 0;
 const subs = new Set<() => void>(); const evSubs = new Set<(evs: MatchEvent[]) => void>();
+/** Şu an aktif duraklama (ikon için). */
+export const holdNow = (now = Date.now()): HoldKind | undefined => (svc && svc.holdUntil !== undefined && now < svc.holdUntil ? svc.holdKind : undefined);
 export const get = () => svc; export const version = () => ver; export const isActive = () => !!svc && !svc.finished;
 export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const onEvents = (f: (evs: MatchEvent[]) => void) => { evSubs.add(f); return () => { evSubs.delete(f); }; };
 const bump = () => { ver++; subs.forEach((f) => f()); };
 export const touch = () => { persist(true); bump(); }
 const tr = () => getLang() === 'tr';
+MT.addClock(() => (svc && !svc.finished ? svc.engine.minute : undefined));
 
 
 // ---------------- Kalıcılık ve kurtarma ----------------
@@ -87,10 +91,14 @@ export function start(fixtureId: string, now = Date.now()): { ok: boolean; error
 
 /** Duvar saatine göre ilerlet. Ekran açık olmasa da timer çağırır; tarayıcı kısıtlamasından dönüşte (visibilitychange) çağrılır. */
 export function advance(now = Date.now()) {
-  const s = svc; if (!s || s.finished) return; const dt = Math.max(0, (now - s.lastWall) / 1000); s.lastWall = now;
+  const s = svc; if (!s || s.finished) return;
+  if (s.holdUntil !== undefined) { if (now < s.holdUntil) return; /* duraklama: motor adımı ve yeni pozisyon üretimi yok; bitince kaldığı yerden */ s.lastWall = Math.max(s.lastWall, s.holdUntil); s.holdUntil = undefined; s.holdKind = undefined; bump(); }
+  const dt = Math.max(0, (now - s.lastWall) / 1000); s.lastWall = now;
   if (s.paused || s.panelPause) return;
-  s.acc += Math.min(dt, 3600) * s.tps * s.speed; let n = 0; const evs: MatchEvent[] = [];
-  while (s.acc >= 1 && !s.engine.done && n < 4000) { s.acc -= 1; const r = s.engine.step(); s.prev = s.cur; s.cur = r.frame; for (const e of r.events) evs.push(e); n++; }
+  const rate = s.tps * s.speed; s.acc += Math.min(dt, 3600) * rate; let n = 0; const evs: MatchEvent[] = [];
+  while (s.acc >= 1 && !s.engine.done && n < 4000) { s.acc -= 1; const r = s.engine.step(); s.prev = s.cur; s.cur = r.frame; for (const e of r.events) evs.push(e); n++;
+    const h = quiet ? null : holdFor(r.events as any);
+    if (h) { const need = (h.ms / 1000) * rate; /* gerçek saniye: geçen duvar süresi duraklamadan düşülür (telafide de aynı) */ if (s.acc >= need) s.acc -= need; else { const left = (need - s.acc) / rate; s.acc = 0; s.holdUntil = now + left * 1000; s.holdKind = h.kind; break; } } }
   if (n) {
     if (evs.length) { s.events = [...evs.slice().reverse(), ...s.events].slice(0, 300); LIVE.events = s.events; s.lastEventAt = now; evSubs.forEach((f) => f(evs)); notifyBackground(s, evs); for (const e of evs) if (e.side === s.side && (e.type === 'injury' || e.type === 'red' || e.type === 'secondYellow')) void import('./push').then((m) => m.relayEvent(e.type === 'injury' ? 'injury' : 'suspension', `${s.id}:${e.tick}:${e.type}`, { name: e.playerName || '' })); }
     LIVE.speed = s.speed; persist(false, now); bump();
