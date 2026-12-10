@@ -24,6 +24,8 @@ import { ShopService, type PlayVerifier } from './shop';
 import { registerShop } from './shopRoutes';
 import { PushService, type FcmSender } from './push';
 import { registerPush } from './pushRoutes';
+import { FeedbackService } from './feedback';
+import { registerFeedback } from './feedbackRoutes';
 import { AdminAuth, ROLES } from './adminAuth';
 import { CloudSave, registerCloud } from './cloudsave';
 import { Bucket } from './boot';
@@ -62,7 +64,7 @@ interface Live { home: TeamSetup; away: TeamSetup; id: string; engine: MatchEngi
 
 export function createApp(store: Store, cfg: Cfg) {
   const app = express();
-  app.use(helmet()); app.use(cors()); app.use((q, r, n) => (q.path.startsWith('/api/cloudsave') ? n() : express.json({ limit: '50kb' })(q, r, n)));
+  app.use(helmet()); app.use(cors()); app.use((q, r, n) => (q.path.startsWith('/api/cloudsave') || (q.method === 'POST' && q.path === '/api/feedback') ? n() : express.json({ limit: '50kb' })(q, r, n)));
   app.use('/api', rateLimit({ windowMs: 60_000, limit: cfg.apiLimit ?? 1200, standardHeaders: true, legacyHeaders: false })); // genel API hız sınırı (IP başına)
   const server = http.createServer(app);
   const io = new IO(server, { cors: { origin: '*' } });
@@ -145,6 +147,7 @@ export function createApp(store: Store, cfg: Cfg) {
   // 38/64 arkadaşlar/mesajlar: dostluk/rövanş maçı GERÇEK motorla sunucuda koşulur (iki kulüp de kayıtlı olmalı); ödül/lig etkisi yok.
   socialSvc = new SocialService(store, clans, cfg.now || Date.now, (uids, ev, p) => { for (const u of uids) io.to(`u:${u}`).emit(ev, p); if (ev === 'dm' && p?.to && pushRef) void pushRef.notify(p.to, `dm:${p.from}:${p.to}:${p.id}`, { tpl: 'dm', go: 'friends' }).catch(() => undefined); /* yalnız ilgili alıcıya */ }, async (a, b, seed) => { const cA = await store.clubOf(a), cB = await store.clubOf(b); if (!cA || !cB) return null; const r = new MatchEngine({ id: seed, seed, home: setupFor(cA), away: setupFor(cB) }).runToEnd(); return { score: [r.score[0], r.score[1]] as [number, number] }; });
   registerSocial(app, socialSvc, auth, admin);
+  registerFeedback(app, new FeedbackService(store, cfg.now || Date.now), auth, admin); // 62/64
   const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket'])); registerPush(app, push, auth); pushRef = push;
   contrib.attach(); registerContrib(app, contrib, auth);
   const grank = new GlobalRank(store, clans, contrib, { stadium: async (id) => cstad.summary(id), power: async (u) => war.official.rating(await war.official.get(u)) }, cfg.now || Date.now); registerGlobalRank(app, grank, auth);

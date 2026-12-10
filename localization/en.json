@@ -2139,5 +2139,6 @@
   "news.watch.up": "{name} value rose: {from} → {to}",
   "news.watch.down": "{name} value fell: {from} → {to}",
   "menu.templates": "Squad and tactic templates",
-  "menu.fanClub": "Supporters clubs"
+  "menu.fanClub": "Supporters clubs",
+  "menu.support": "Careers and feedback"
 }

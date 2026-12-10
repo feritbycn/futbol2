@@ -3,7 +3,7 @@ import { shortOf, DEFAULT_ECONOMY } from '@fi/shared';
 import { LIVE } from './live';
 
 /** 9/64 Takımlarım: bir menajer (hesap) → en fazla iki takım (erkek + kadın). Hesap alanları ortaktır; takım alanları ayrıdır. */
-export const MANAGER_KEYS = new Set(['v', 'lang', 'username', 'clanCrest', 'clan', 'avatar', 'avatarChanges', 'guest', 'email', 'createdAt', 'pendingClub', 'managerLevel', 'xp', 'diamonds', 'claimed', 'adsToday', 'adsDay', 'exemptionCards', 'settings', 'tutorialDone', 'guide', 'teams', 'disc']);
+export const MANAGER_KEYS = new Set(['v', 'lang', 'username', 'clanCrest', 'clan', 'avatar', 'avatarChanges', 'guest', 'email', 'createdAt', 'pendingClub', 'managerLevel', 'xp', 'diamonds', 'claimed', 'adsToday', 'adsDay', 'exemptionCards', 'settings', 'tutorialDone', 'guide', 'trash', 'fbLog', 'teams', 'disc']);
 export const TEAM_FEE_DIAMONDS = 50;
 export const NEW_TEAM = { money: 150_000, players: 22, fans: 500, rep: 10, sat: 70, morale: 75 } as const;
 export interface TeamRef { id: string; gender: 'M' | 'F'; name: string; short: string; country: string; season: number }
@@ -12,6 +12,8 @@ export interface Teams { active: string; list: TeamRef[]; stash: Record<string, 
 const ref = (s: Save, id: string): TeamRef => ({ id, gender: s.club.gender as any, name: s.club.name, short: s.club.short, country: s.club.country, season: s.season });
 const takeTeam = (s: any) => { const d: Record<string, any> = {}; for (const k of Object.keys(s)) if (!MANAGER_KEYS.has(k)) { d[k] = s[k]; } return d; };
 const clearTeam = (s: any) => { for (const k of Object.keys(s)) if (!MANAGER_KEYS.has(k)) delete s[k]; };
+/** Takım verisi (aktif: canlı kayıttan, pasif: saklıdan). */
+export const teamData = (s: Save, id: string): Record<string, any> | null => { const t = ensureTeams(s); if (!t) return null; return id === t.active ? takeTeam(s) : (t.stash[id] ?? null); };
 export function ensureTeams(s: Save): Teams | null {
   const x = s as any; if (x.pendingClub) return null;
   if (!x.teams) x.teams = { active: 'T1', list: [ref(s, 'T1')], stash: {}, feePaid: false, seq: 1 } as Teams;
@@ -22,7 +24,8 @@ export const activeTeamId = (s: Save) => ensureTeams(s)?.active || '';
 export type TeamErr = 'pending' | 'live_match' | 'unknown_team' | 'already_active' | 'limit' | 'gender_taken' | 'need_diamonds' | 'invalid';
 export function canCreate(s: Save, gender: 'M' | 'F'): { ok: true; fee: number } | { ok: false; err: TeamErr } {
   const t = ensureTeams(s); if (!t) return { ok: false, err: 'pending' }; if (LIVE.id) return { ok: false, err: 'live_match' };
-  if (t.list.length >= 2) return { ok: false, err: 'limit' }; if (t.list.some((r) => r.gender === gender)) return { ok: false, err: 'gender_taken' };
+  const tr = Object.values(((s as any).trash || {}) as Record<string, { ref: TeamRef }>).map((x) => x.ref); // 62/64: arşivdeki takım yuvayı tutar (kalıcı silinene kadar)
+  if (t.list.length + tr.length >= 2) return { ok: false, err: 'limit' }; if (t.list.some((r) => r.gender === gender) || tr.some((r) => r.gender === gender)) return { ok: false, err: 'gender_taken' };
   const fee = t.feePaid ? 0 : TEAM_FEE_DIAMONDS; if (s.diamonds < fee) return { ok: false, err: 'need_diamonds' }; return { ok: true, fee };
 }
 /** Takım değiştir: mevcut takımın tüm verisi saklanır, hedef takım yüklenir; hesap alanları (elmas, XP, klan, ayarlar) ortak kalır. */

@@ -13,6 +13,7 @@ export * from './leagues';
 export * from './botSquad';
 export * from './svg';
 export * from './cardstyle';
+export * from './redact';
 export * from './clubeco';
 export * from './clubcommerce';
 export * from './v2/prestige';
