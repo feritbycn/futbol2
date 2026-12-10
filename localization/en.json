@@ -2123,5 +2123,10 @@
   "news.bank.watch": "Debt-to-wage-budget ratio rose: watch level.",
   "news.bank.excess": "Excessive debt: new credit is frozen and paid transfers are restricted.",
   "news.bank.normal": "Debt ratio is back to normal; restrictions lifted.",
-  "bank.transferBlocked": "Paid transfers are blocked due to excessive debt; reduce your debt first."
+  "bank.transferBlocked": "Paid transfers are blocked due to excessive debt; reduce your debt first.",
+  "menu.national": "National Team",
+  "news.nt.accepted": "You accepted the {country} national team job.",
+  "news.nt.title": "{country} won the tournament!",
+  "news.nt.qualified": "{country} reached the tournament but missed the trophy.",
+  "news.nt.out": "{country} were eliminated in qualifying."
 }

@@ -98,3 +98,13 @@ export function overlayBotSquad(s: Save, club: ClubDef, filler: Player[]): Playe
   return out;
 }
 export const clubName = (s: Save, id: string | null) => (id === null ? 'Serbest' : clubDef(s, id)?.name || id);
+
+/** 56/64: bir ülkenin (milliyet) oyuncu havuzu — dünya kaydı + bizim oyuncular; mülkiyet DEĞİŞMEZ, yalnızca okunur. */
+export function byNationality(s: Save, cc: string, gender: 'M' | 'F'): Player[] {
+  const seen = new Set<string>(), out: Player[] = [];
+  for (const p of s.players) if (p.nationality === cc && p.gender === gender) { seen.add(p.id); out.push(p); }
+  for (const p of reg().players.values()) if (p.nationality === cc && p.gender === gender && !seen.has(p.id)) { const cur = playerOf(s, p.id); if (cur && cur.nationality === cc) out.push(cur); }
+  for (const p of Object.values(wmOf(s).extra || {})) if (p.nationality === cc && p.gender === gender && !seen.has(p.id) && !out.some((x) => x.id === p.id)) out.push(p);
+  return out.sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1));
+}
+
