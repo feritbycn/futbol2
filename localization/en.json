@@ -2137,5 +2137,6 @@
   "menu.guide": "Manager guide",
   "menu.watchlist": "Watchlist and compare",
   "news.watch.up": "{name} value rose: {from} → {to}",
-  "news.watch.down": "{name} value fell: {from} → {to}"
+  "news.watch.down": "{name} value fell: {from} → {to}",
+  "menu.templates": "Squad and tactic templates"
 }

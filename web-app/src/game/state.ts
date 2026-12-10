@@ -17,6 +17,7 @@ import * as Legends from './legends';
 import * as Bank from './bank';
 import * as TW from './transferWindow';
 import * as Watch from './watch';
+import * as Tpl from './templates';
 import * as National from './national';
 import * as Cups from './cups';
 import * as WN from './worldNews';
@@ -353,7 +354,7 @@ export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
   let n = 0;
   while (n < max && now >= (s.nextMatchAt as number) && !seasonOver(s)) {
     const f = myFixture(s); if (!f) break;
-    const due: number = s.nextMatchAt!; C.ensureSales(s, due); C.tickCombine(s, due); C.beginMatch(s, f); repairLineup(s); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = due + MATCH_INTERVAL_MS; n++;
+    const due: number = s.nextMatchAt!; C.ensureSales(s, due); C.tickCombine(s, due); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = due + MATCH_INTERVAL_MS; n++;
   }
   if (n === max && now >= (s.nextMatchAt as number)) s.nextMatchAt = now + MATCH_INTERVAL_MS;
   return n;

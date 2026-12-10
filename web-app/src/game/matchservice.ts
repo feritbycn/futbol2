@@ -2,6 +2,7 @@
  *  maç gerçek (duvar) saatine göre ilerler, sonuç tek kez uygulanır. Aynı anda tek maç. */
 import { MatchEngine, MatchConfig, MatchEvent, MatchResult, Side, Frame } from '@fi/match-engine';
 import { getLang } from '../i18n';
+import * as Tpl from './templates';
 import { useStore } from './store';
 import * as G from './state';
 import { LIVE } from './live';
@@ -84,6 +85,7 @@ export function start(fixtureId: string, now = Date.now()): { ok: boolean; error
   const save = useStore.getState().save as G.Save | null; if (!save) return { ok: false, error: 'no_save' };
   if (svc && !svc.finished) return svc.fixtureId === fixtureId ? { ok: true, svc } : { ok: false, error: 'other_active' };
   const fx = save.fixtures.find((f) => f.id === fixtureId); if (!fx) return { ok: false, error: 'no_fixture' }; if (fx.played) return { ok: false, error: 'played' };
+  Tpl.beforeMatch(save, fx.home === G.MY_ID ? 'home' : 'away'); // 60/64: sonraki maç için şablon/rotasyon, canlı snapshot'a dokunmaz
   const cfg = G.matchConfig(save, fx); const engine = new MatchEngine(cfg); const frame = engine.frame();
   svc = { id: fx.id, fixtureId: fx.id, cfg, engine, side: fx.home === G.MY_ID ? 'home' : 'away', events: [], speed: 1, paused: false, panelPause: false, tps: SPEED[save.watch] || 4, acc: 0, lastWall: now, startedAt: now, prev: frame, cur: frame, finished: false, applied: false, handedOff: false, lastEventAt: now };
   LIVE.id = fx.id; LIVE.engine = engine; LIVE.cfg = cfg; LIVE.events = svc.events; LIVE.speed = 1;
