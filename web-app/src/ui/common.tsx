@@ -39,6 +39,8 @@ const ICO = {
   ball: <><circle cx="12" cy="12" r="9" /><path d="m12 8 3.4 2.4-1.3 4H9.9l-1.3-4L12 8ZM12 3v5M15.4 10.4l5-1.6M14.1 14.4l3 4M9.9 14.4l-3 4M8.6 10.4l-5-1.6" /></>,
   watch: <><circle cx="12" cy="13.5" r="7" /><path d="M12 10v4l2.5 1.5M9.5 3h5M12 3v3.5" /></>,
 };
+/** Kırmızı kart göstergesi: 10×14 hafif eğik kart + sağ üstte 11 px beyaz rozet (sayı). 0 ise hiç görünmez; şerit yüksekliğini değiştirmez. */
+const Reds = ({ n }: { n: number }) => (n > 0 ? <span className="hl-red" role="img" aria-label={`${n} red`}><i />{<b>{Math.min(n, 9)}</b>}</span> : null);
 const Crest18 = ({ id }: { id: string }) => { const s = useStore((x) => x.save)!; const club = id === MY_ID ? s.club : id ? clubDef(s, id) : undefined; return <span className="hl-crest" style={{ display: 'inline-flex' }}>{club ? <Emblem club={club as any} size={20} /> : <span style={{ width: 20, display: 'inline-block' }} />}</span>; };
 function HeaderCaps() {
   const s = useStore((x) => x.save)!, go = useStore((x) => x.go); useSyncExternalStore(MS.subscribe, MS.version); useSyncExternalStore(AB.subscribe, AB.version);
@@ -50,7 +52,7 @@ function HeaderCaps() {
   if (vm.mode === 'live' && vm.live) { const L = vm.live; return <div className="hlive" role="group" aria-label={tr ? 'Canlı maç' : 'Live match'}>
     <span className="hl-date">{vm.date}</span><i className="vsep hl-date" />
     <span className="hl-pill"><i />{tr ? 'CANLI' : 'LIVE'}</span><b className="hl-clock">{L.clock}</b><i className="vsep" />
-    <button className="hl-main" onClick={openLive} aria-label={tr ? 'Maç Merkezi' : 'Match Center'}><Crest18 id={L.home.id} /><span className="hl-short">{L.home.short}</span><span key={L.score[0] + '-' + L.score[1]} className="hl-score">{L.score[0]} – {L.score[1]}</span><span className="hl-short">{L.away.short}</span><Crest18 id={L.away.id} /></button>
+    <button className="hl-main" onClick={openLive} aria-label={tr ? 'Maç Merkezi' : 'Match Center'}><Crest18 id={L.home.id} /><span className="hl-short">{L.home.short}</span><Reds n={L.reds[0]} /><span key={L.score[0] + '-' + L.score[1]} className="hl-score">{L.score[0]} – {L.score[1]}</span><span className="hl-short">{L.away.short}</span><Reds n={L.reds[1]} /><Crest18 id={L.away.id} /></button>
     <i className="vsep" /><button className="hl-center" onClick={openLive}><span className="hl-ctxt">{tr ? 'Maç Merkezi' : 'Match Center'}</span> ›</button></div>; }
   if (vm.mode === 'ended' && vm.ended) { const E = vm.ended; return <div className="hlive" role="group" aria-label={tr ? 'Maç sonu' : 'Full time'}>
     <span className="hl-pill hl-end">{tr ? 'MAÇ SONU' : 'FULL TIME'}</span><i className="vsep" />

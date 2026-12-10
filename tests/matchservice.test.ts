@@ -58,6 +58,10 @@ class FakeLS { m = new Map<string, string>(); get length() { return this.m.size;
 describe('5/64 maç kurtarma ve devam', () => {
   let ls: FakeLS; beforeEach(() => { ls = new FakeLS(); (globalThis as any).localStorage = ls; init(); });
   const crash = () => { /* uygulama kapandı: bellekteki servis gider, kalıcı kayıt kalır */ const raw = ls.getItem(MS.LIVE_KEY); MS.reset(); if (raw) ls.setItem(MS.LIVE_KEY, raw); };
+  it('otomatik yönetimdeki maç: uygulama tamamen kapanıp kısa sürede açılsa da maç SONUÇLANMIŞ gelir; elle yönetilen maç yalnız geçen süre kadar ilerler', () => {
+    const f = fxOf(); const sv = MS.start(f.id, T0).svc!; MS.advance(T0 + 20_000); MS.handoff(); MS.persist(true, T0 + 20_000); const raw = ls.getItem(MS.LIVE_KEY); MS.reset(); ls.setItem(MS.LIVE_KEY, raw!);
+    const r = MS.recover(T0 + 25_000); expect(r.ok).toBe(true); expect(r.finished).toBe(true); expect((useStore.getState().save as G.Save).fixtures.find((x) => x.id === f.id)!.played).toBe(true); void sv;
+  });
   it('uygulama kapanıp açılınca maç aynı yerden devam eder; geçen süre AYNI simülasyondan telafi edilir (kesintisiz çalışmayla birebir aynı)', () => {
     const f = fxOf(); const sv = MS.start(f.id, T0).svc!; MS.advance(T0 + 40_000); const t40 = sv.engine.tick; MS.persist(true, T0 + 40_000); expect(MS.hasPersisted()).toBe(true);
     // komut ver (taktik değişikliği) → komut günlüğüne yazılır

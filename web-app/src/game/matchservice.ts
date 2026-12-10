@@ -6,6 +6,7 @@ import * as Tpl from './templates';
 import { useStore } from './store';
 import * as G from './state';
 import * as MT from './matchToasts';
+import { fastMode } from './autoTd';
 import { LIVE } from './live';
 import * as SG from './saveguard';
 
@@ -63,7 +64,10 @@ export function recover(now = Date.now()): RecoverResult {
   LIVE.id = p.fixtureId; LIVE.engine = engine; LIVE.cfg = p.cfg; LIVE.events = svc.events; LIVE.speed = svc.speed; const t0 = engine.tick;
   if (typeof setInterval !== 'undefined' && !timer) timer = setInterval(() => advance(), 250);
   if (anomaly) useStore.getState().notify(tr() ? (anomaly.kind === 'clock_back' ? 'Cihaz saati geri alınmış görünüyor; maç ilerlemesi sınırlandı.' : 'Cihaz saati ileri alınmış görünüyor; maç ilerlemesi sınırlandı.') : (anomaly.kind === 'clock_back' ? 'Device clock moved back; match progress limited.' : 'Device clock jumped forward; match progress limited.'));
-  advance(now); bump(); return { ok: true, anomaly, caughtUp: (svc?.engine.tick ?? 0) - t0, finished: !!svc?.finished };
+  /* Otomatik yönetimdeki maç (teknik ekibe devredilmiş / tam otomatik / otomatik sezon): uygulama tamamen kapalıyken oynanmış sayılır → açılışta maç SONUÇLANMIŞ gelir (olay yağmuru bildirimi yok). Elle yönetilen maç yalnız geçen süre kadar telafi edilir. */
+  const autoManaged = !p.paused && (p.handoffAt !== undefined || (engine.sides[p.side].setup as any).mode === 'auto' || fastMode(save));
+  if (autoManaged && delta > 0) { quiet = true; try { for (let i = 0; i < 12 && svc && !svc.engine.done && !svc.finished; i++) { svc.lastWall = now - 3600_000; advance(now); } } finally { quiet = false; } }
+  else advance(now); bump(); return { ok: true, anomaly, caughtUp: (svc?.engine.tick ?? 0) - t0, finished: !!svc?.finished };
 }
 
 /** Maçı başlatır ya da (aynı maç) kaldığı yerden döndürür. Başka maç sürerken ikinci maç engellenir. */
@@ -93,7 +97,9 @@ export function advance(now = Date.now()) {
   if (s.engine.done) finalize();
 }
 /** Maç bildirimleri: gerçek motor olayları → MT kuyruğu (canlı maç ekranı kendi akışını gösterir; mod 'off'/'strip' ise yok). Maç motoru bildirimden bağımsız çalışır. */
+let quiet = false;
 function notifyBackground(s: Svc, evs: MatchEvent[]) {
+  if (quiet) return;
   const st = useStore.getState(); if (st.screen === 'live' || !st.save) return; const mode = ((st.save as G.Save).settings.matchNotif || 'compact') as MT.MNMode; if (mode === 'off' || mode === 'strip') return;
   const c: MT.Ctx = { mySide: s.side, home: s.cfg.home.short || s.cfg.home.name, away: s.cfg.away.short || s.cfg.away.name, tr: tr() };
   MT.ingest(evs.map((e) => ({ key: `${s.id}:${e.tick}:${e.type}:${e.playerId || ''}:${e.side}`, type: e.type, side: e.side, minute: e.minute, extra: e.extra, playerName: e.playerName, otherName: e.type === 'goal' || e.type === 'penaltyScored' ? e.assistName : e.otherName, data: e.data as any, score: e.score as [number, number] })), c, mode);

@@ -4,6 +4,7 @@ import * as AB from '../web-app/src/game/autoBanner';
 import { mkSave } from './simlib';
 import { MemoryStore } from '../server/src/store';
 import { PushService } from '../server/src/push';
+import { redsOf, headerVM } from '../web-app/src/game/headerState';
 
 const C: MT.Ctx = { mySide: 'home', home: 'YEN', away: 'KKA', tr: true };
 const ev = (type: string, o: Partial<MT.RawEv> = {}): MT.RawEv => ({ key: `k:${type}:${Math.random()}`, type, side: 'home', minute: 12, playerName: 'Ali', ...o });
@@ -59,5 +60,15 @@ describe('FCM: sakatlık/disiplin/şampiyonluk/maç sonucu şablonları', () => 
     expect(await p.notify(1, 'ev:injury:a', { tpl: 'injury', go: 'health', params: { name: 'Ali' } })).toMatchObject({ push: 'sent' }); expect(await p.notify(1, 'ev:injury:a', { tpl: 'injury', go: 'health', params: { name: 'Ali' } })).toMatchObject({ dup: true });
     await p.notify(1, 's', { tpl: 'suspension', go: 'discipline', params: { name: 'Veli' } }); await p.notify(1, 'c', { tpl: 'champion', go: 'league', params: { name: 'Yeni FK' } }); await p.notify(1, 'm', { tpl: 'matchResult', go: 'matches', params: { kind: 'Lig', score: 'YEN 2–1 KKA' } });
     expect(sent.map((m) => m.title)).toEqual(['Önemli sakatlık', 'Disiplin kararı', 'Şampiyonluk!', 'Maç sonucu']); expect(sent[3].body).toBe('Lig — YEN 2–1 KKA');
+  });
+});
+
+describe('kırmızı kart göstergesi ve otomatik maç kapanışı', () => {
+  it('redsOf: motordaki ihraçlar iki takım için bağımsız sayılır (ikinci sarı dahil)', () => {
+    const e: any = { sides: { home: { live: [{ sentOff: true }, { sentOff: true }, { sentOff: false }] }, away: { live: [{ sentOff: false }] } } }; expect(redsOf(e)).toEqual([2, 0]); expect(redsOf(undefined)).toEqual([0, 0]);
+  });
+  it('otomatik şerit: kırmızı/ikinci sarı dakikasına göre artar, canlı panelde reds taşır', () => {
+    vi.useFakeTimers(); const s = mkSave('M-TR-4'); s.seasonStarted = true; s.history.unshift({ season: 1, round: 1, opp: s.clubsInLeague.find((i) => i !== 'ME')!, home: true, gf: 0, ga: 0, xp: 0, money: 0, motm: '', sc: [0, 0], ev: [{ m: 30, ty: 'red', side: 'away', n: 'a' }, { m: 60, ty: 'secondYellow', side: 'home', n: 'b' }, { m: 70, ty: 'yellow', side: 'home', n: 'c' }] } as any);
+    AB.play(s, { liveMs: 9000, holdMs: 1000 }); vi.advanceTimersByTime(4000); expect(headerVM(s).live!.reds).toEqual([0, 1]); vi.advanceTimersByTime(3000); expect(headerVM(s).live!.reds).toEqual([1, 1]); vi.advanceTimersByTime(30000); expect(headerVM(s).live?.reds).toBeUndefined(); vi.useRealTimers();
   });
 });
