@@ -26,6 +26,7 @@ import { PushService, type FcmSender } from './push';
 import { registerPush } from './pushRoutes';
 import { FeedbackService } from './feedback';
 import { registerFeedback } from './feedbackRoutes';
+import { EventLedger } from './events';
 import { AdminAuth, ROLES } from './adminAuth';
 import { CloudSave, registerCloud } from './cloudsave';
 import { Bucket } from './boot';
@@ -148,7 +149,10 @@ export function createApp(store: Store, cfg: Cfg) {
   socialSvc = new SocialService(store, clans, cfg.now || Date.now, (uids, ev, p) => { for (const u of uids) io.to(`u:${u}`).emit(ev, p); if (ev === 'dm' && p?.to && pushRef) void pushRef.notify(p.to, `dm:${p.from}:${p.to}:${p.id}`, { tpl: 'dm', go: 'friends' }).catch(() => undefined); /* yalnız ilgili alıcıya */ }, async (a, b, seed) => { const cA = await store.clubOf(a), cB = await store.clubOf(b); if (!cA || !cB) return null; const r = new MatchEngine({ id: seed, seed, home: setupFor(cA), away: setupFor(cB) }).runToEnd(); return { score: [r.score[0], r.score[1]] as [number, number] }; });
   registerSocial(app, socialSvc, auth, admin);
   registerFeedback(app, new FeedbackService(store, cfg.now || Date.now), auth, admin); // 62/64
-  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket'])); registerPush(app, push, auth); pushRef = push;
+  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket'])); registerPush(app, push, auth); pushRef = push;
+  // 63/64 kalıcı olay defteri: ödül olayı → uygulama içi kutu + FCM (olay kimliği anahtarıyla kullanıcı başına tek kez)
+  const events = new EventLedger(store, cfg.now || Date.now); clans.events = events;
+  events.consumer('push', ['reward'], async (ev) => { for (const u of (ev.data?.uids || []) as number[]) { const r: any = await push.notify(u, `ev:${ev.id}`, { tpl: 'prize', go: 'prizes', params: { name: String(ev.data?.name || '') } }); if (r?.error && r.error !== 'invalid') throw new Error(r.error); } });
   contrib.attach(); registerContrib(app, contrib, auth);
   const grank = new GlobalRank(store, clans, contrib, { stadium: async (id) => cstad.summary(id), power: async (u) => war.official.rating(await war.official.get(u)) }, cfg.now || Date.now); registerGlobalRank(app, grank, auth);
   const cstad = new ClanStadiums(clans, store, cfg.now || Date.now); registerClanStadium(app, cstad, auth); registerClanFacilities(app, new ClanFacilities(clans, store, cfg.now || Date.now), auth, new ClanStaff(clans, store, cfg.now || Date.now), new ClanSponsors(clans, store, cfg.now || Date.now), new ClanMuseum(clans, store));
@@ -242,5 +246,5 @@ export function createApp(store: Store, cfg: Cfg) {
     });
     sock.on('disconnect', () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) queue.splice(i, 1); /* maç sunucuda devam eder; yeniden bağlanınca match:resume */ });
   });
-  return { app, server, io, lives, clans, war, tourney, disc, shop, push, contrib, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
+  return { app, server, io, lives, clans, war, tourney, disc, shop, push, contrib, events, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
 }

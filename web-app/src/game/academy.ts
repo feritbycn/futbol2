@@ -1,6 +1,7 @@
 // 35/64 akademi + gözlemciler: genç yetenek üretimi/gelişimi (tesis + gençlik antrenörü), özel yetenek, profesyonel geçiş (uygun sözleşme),
 // satış; gözlemci ülke/uzmanlık/deneyim/kalite, süreli araştırma → güven aralıklı rapor. Sonuç job id ile tohumlanır: hızlandırma sonucu DEĞİŞTİRMEZ.
 import * as S from '@fi/shared';
+import * as Goals from './goals';
 import { createRng, generatePlayer } from '@fi/shared';
 import type { Player } from '@fi/shared';
 import type { Save } from './state';
@@ -50,7 +51,7 @@ export const ready = (y: { age: number }) => y.age >= MIN_PRO_AGE;
 export function promote(s: Save, id: string): { ok: boolean; err?: string } {
   const a = aOf(s), y = a.youth.find((x) => x.id === id); if (!y) return { ok: false, err: 'not_found' }; if (!ready(y)) return { ok: false, err: 'too_young' }; if (s.players.length >= MAX_SQUAD) return { ok: false, err: 'squad_full' };
   const { trait, joined, boosted, src, ...pl } = y as any; const p = pl as Player; const sal = Math.max(300, Math.round(K.demand(s, { ...p, contract: { seasonsLeft: 1, salary: 0 } } as Player, 3) * 0.6)); p.contract = { seasonsLeft: 3, salary: sal }; p.marketValue = S.marketValue(p.ovr, p.age, p.potential, 3, 50);
-  (p as any).trait = trait; a.youth = a.youth.filter((x) => x.id !== id); s.players.push(p); WM.adopt(s, p, MY_ID); log(s, 'acad.promoted', p.name, p.ovr); C.applySatPublic(s, 'academy'); C.ensureEco(s); Board.onYouth(s); return { ok: true };
+  (p as any).trait = trait; a.youth = a.youth.filter((x) => x.id !== id); s.players.push(p); WM.adopt(s, p, MY_ID); log(s, 'acad.promoted', p.name, p.ovr); C.applySatPublic(s, 'academy'); C.ensureEco(s); Board.onYouth(s); Goals.bump(s, 'academy'); return { ok: true };
 }
 export const saleValue = (y: Youth) => Math.round(S.marketValue(y.ovr, y.age, y.potential, 3, 50) * 0.8 / 100) * 100;
 export function sell(s: Save, id: string): { ok: boolean; err?: string; fee?: number } {

@@ -2140,5 +2140,6 @@
   "news.watch.down": "{name} value fell: {from} → {to}",
   "menu.templates": "Squad and tactic templates",
   "menu.fanClub": "Supporters clubs",
-  "menu.support": "Careers and feedback"
+  "menu.support": "Careers and feedback",
+  "menu.goals": "XP goals"
 }

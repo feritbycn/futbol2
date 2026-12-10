@@ -2140,5 +2140,6 @@
   "news.watch.down": "{name} değeri düştü: {from} → {to}",
   "menu.templates": "Kadro ve taktik şablonları",
   "menu.fanClub": "Taraftar dernekleri",
-  "menu.support": "Kariyerler ve geri bildirim"
+  "menu.support": "Kariyerler ve geri bildirim",
+  "menu.goals": "XP hedefleri"
 }

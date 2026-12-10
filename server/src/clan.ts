@@ -23,6 +23,8 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 export interface ClanHooks { win?(uid: number, matchId: string): Promise<unknown>; donate?(uid: number, amount: number, key: string): Promise<unknown>; checkin?(uid: number, day: string): Promise<unknown>; practice?(uid: number, day: string): Promise<unknown>; ad?(uid: number, key: string): Promise<unknown>; tour?(uid: number, matchId: string): Promise<unknown> }
 export class ClanService {
   hooks: ClanHooks = {};
+  /** 63/64: kalıcı olay defteri (isteğe bağlı bağlanır); ödül/sonuç olayları buradan tüketicilere dağıtılır. */
+  events?: import('./events').EventLedger;
   private chain: Promise<unknown> = Promise.resolve();
   constructor(private store: Store, private now: () => number = Date.now) {}
   /** Tüm değiştiren işlemler tek kuyrukta (atomik, çakışma yok). */
@@ -463,7 +465,7 @@ export class ClanService {
         if (st.clanShare > 0) await this.post(c, { dir: 'in', source: 'prize', amount: st.clanShare, actor: null, ref: `prize:${tid}`, key: `prize:${tid}:${c.id}`, note: `${tour.name} #${res.rank} ödül payı` });
         const evs: S.ClanEv[] = tour.kind === 'champions' ? ['champions'] : tour.kind === 'europe' ? ['europe'] : tour.kind === 'continents' ? ['continents'] : tour.kind === 'world' ? ['world'] : []; if (res.rank === 1 && evs.length) S.applyClanEvents(c, `title:${tid}`, evs);
         c.effects = S.supersedeEffects(c.effects, tour.kind, { kind: S.effectForRank(res.rank), tournament: tour.kind, rank: res.rank, from: t }); await this.putClan(c);
-        await this.news(c.id, 'tournament_result', { tid, rank: res.rank, perPerson: st.perPerson }); paid.push({ clanId: c.id, rank: res.rank, ...st });
+        await this.news(c.id, 'tournament_result', { tid, rank: res.rank, perPerson: st.perPerson }); await this.events?.emit({ id: `reward:${tid}:${c.id}`, kind: 'reward', clanId: c.id, data: { name: tour.name, rank: res.rank, uids: Object.keys(c.members).map(Number) } }); paid.push({ clanId: c.id, rank: res.rank, ...st });
       }
       tour.results = paid.map((x) => ({ clanId: x.clanId, rank: x.rank, memberShare: x.playersPool, clanShare: x.clanShare, perPerson: x.perPerson, paidMembers: x.payouts.length, ineligible: x.ineligible.length })); tour.status = 'done'; await this.store.kvPut(`tour:${tid}`, tour); await this.audit(actor, 'tournament_settle', { tid, results }); return { ok: true as const, paid };
     }

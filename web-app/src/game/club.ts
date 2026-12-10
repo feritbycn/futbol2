@@ -9,6 +9,7 @@ import {
 import { PRED_TYPES, validPick, judge, summarize, skxLevel, MatchSummary } from '@fi/match-engine';
 import type { Save } from './state';
 import * as S from './state';
+import * as Goals from './goals';
 import * as SH from '@fi/shared';
 import * as Bank from './bank';
 
@@ -186,7 +187,7 @@ export function signSponsor(s: Save, offerId: string): { ok: boolean; err?: stri
   if (e.sponsors.active.some((a) => a.slot === off!.slot && a.seasonsLeft > 0)) return { ok: false, err: 'spons.slotTaken' };
   const c: Sponsor = { ...off, since: s.season, seasonsLeft: off.seasons, condDone: off.conds.map(() => false) }; e.sponsors.active.push(c);
   e.sponsors.offers[off.slot] = (e.sponsors.offers[off.slot] || []).filter((x) => x.id !== offerId);
-  book(s, { cat: 'sponsor', amt: off.signBonus, key: `signbonus:${off.id}` }); pushNews(e, { tone: 'pos', icon: 'handshake', key: 'news.sponsor', p: { brand: off.brand } }, s.season, s.round);
+  Goals.bump(s, 'sponsor'); book(s, { cat: 'sponsor', amt: off.signBonus, key: `signbonus:${off.id}` }); pushNews(e, { tone: 'pos', icon: 'handshake', key: 'news.sponsor', p: { brand: off.brand } }, s.season, s.round);
   return { ok: true };
 }
 export function adExtraOffer(s: Save): boolean { refreshOffers(s, true); return true; }

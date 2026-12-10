@@ -18,6 +18,7 @@ import * as Bank from './bank';
 import * as TW from './transferWindow';
 import * as Watch from './watch';
 import * as Tpl from './templates';
+import * as Goals from './goals';
 import * as National from './national';
 import * as Cups from './cups';
 import * as WN from './worldNews';
@@ -362,7 +363,7 @@ export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
 export function starUp(s: Save, id: string) {
   const p = s.players.find((x) => x.id === id); if (!p) return false;
   const c = canStarUp(p); if (!c.ok) return false;
-  p.stars++; p.devPoints = Math.max(0, p.devPoints - p.stars + 1); return true;
+  p.stars++; p.devPoints = Math.max(0, p.devPoints - p.stars + 1); Goals.bump(s, 'stat'); return true;
 }
 
 // ---- Transfer ----
