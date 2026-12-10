@@ -9,6 +9,7 @@ export * from './generator';
 export * from './training';
 export * from './team';
 export * from './schedule';
+export * from './realTeams';
 export * from './leagues';
 export * from './botSquad';
 export * from './svg';

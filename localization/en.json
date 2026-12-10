@@ -2229,5 +2229,7 @@
   "spons.sameCat": "A brand of the same category is active on another kit area.",
   "menu.emergency": "Emergency Center",
   "notif.newsUnread": "Unread news: {n}",
-  "menu.community": "Our Community"
+  "menu.community": "Our Community",
+  "menu.seasonPass": "Season Pass",
+  "menu.favTeam": "My Team"
 }

@@ -2229,5 +2229,7 @@
   "spons.sameCat": "Aynı kategoriden bir marka başka forma alanında aktif.",
   "menu.emergency": "Acil Yönetim Merkezi",
   "notif.newsUnread": "Okunmamış haber: {n}",
-  "menu.community": "Topluluk Kanallarımız"
+  "menu.community": "Topluluk Kanallarımız",
+  "menu.seasonPass": "Sezon Bileti",
+  "menu.favTeam": "Tuttuğum Takım"
 }

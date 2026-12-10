@@ -6,7 +6,8 @@ export const FLAGS: FlagDef[] = [
   { key: 'userLoanMarket', def: false, desc: 'Kullanıcılar arası anonim kiralama (USER_LOAN_MARKET_ENABLED)', prereq: (e) => (e.USER_LOAN_RISK_VERIFIED === '1' ? null : 'risk_checks_not_verified') },
   { key: 'globalMarket', def: false, desc: 'Anonim global transfer pazarı (aşamalı yayın; düşük likiditede kapalı başlar)' },
   { key: 'varEnabled', def: true, desc: 'VAR incelemesi (yeni maçlar; geçmiş maçlar değişmez)' },
-  { key: 'liveScore', def: false, desc: 'Gerçek canlı skor altyapısı', prereq: (e) => (e.LIVE_SCORE_API_KEY ? null : 'api_key_missing') },
+  { key: 'liveScore', def: false, desc: 'Gerçek canlı skor altyapısı', prereq: (e) => (!e.LIVE_SCORE_API_KEY ? 'api_key_missing' : e.LIVE_SCORE_LICENSE_OK !== '1' ? 'commercial_license_unverified' : e.LIVE_SCORE_NO_CRESTS_OK !== '1' ? 'crest_free_use_unverified' : null) },
+  { key: 'favRealTeams', def: true, desc: 'Tuttuğum Takım kataloğu (kapatılırsa liste devre dışı)' },
   { key: 'playBilling', def: false, desc: 'Google Play ödemeleri', prereq: (e) => (e.PLAY_BILLING_VERIFIED === '1' ? null : 'billing_not_verified') },
 ];
 export class FlagService {

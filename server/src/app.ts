@@ -1,4 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { LiveScore } from './liveScore';
+import { GlobalChat } from './chatSafety';
 import { Community } from './community';
 import rateLimit from 'express-rate-limit';
 import { WarService } from './war';
@@ -187,6 +189,16 @@ export function createApp(store: Store, cfg: Cfg) {
   app.put('/admin/community', admin, async (q, r) => r.json(await comm.put(q.body || {})));
   app.get('/admin/clock', admin, async (_q, r) => r.json({ cfg: await clockCfgNow() }));
   app.put('/admin/clock', admin, async (q, r) => { const c = S.clockCfg(q.body || {}); await store.kvPut('clock:cfg', c); r.json({ ok: true, cfg: c }); });
+  const live = new LiveScore(store, async () => !!(await flags.all()).liveScore, process.env, cfg.now || Date.now);
+  app.get('/api/live-score/status', async (_q, r) => r.json({ enabled: !!(await flags.all()).liveScore }));
+  app.get('/api/live-score/:team', auth, async (q, r) => { const o = await live.get(String(q.params.team)); r.status(o.enabled ? 200 : 404).json(o.enabled ? o : { enabled: false }); });
+  app.get('/admin/live-score', admin, async (_q, r) => r.json(await live.status()));
+  app.post('/admin/live-score/health', admin, async (q, r) => { const rd = await live.readiness(); await live.recordHealth(!!q.body?.ok && !rd.missing.includes('api_key_missing'), String(q.body?.err || '')); r.json(await live.status()); });
+  app.get('/api/real-teams', async (_q, r) => { const on = (await flags.all()).favRealTeams; const dis = ((await store.kvGet('realteams:disabled')) as string[] | undefined) || []; r.json(on ? { enabled: true, disabled: dis } : { enabled: false, disabled: [] }); });
+  app.put('/admin/real-teams', admin, async (q, r) => { const ids = Array.isArray(q.body?.disabled) ? q.body.disabled.map(String).slice(0, 500) : []; await store.kvPut('realteams:disabled', ids); r.json({ disabled: ids }); });
+  const gchat = new GlobalChat(store, cfg.now || Date.now);
+  app.get('/api/chat/global', auth, async (q, r) => r.json({ msgs: await gchat.list((q as any).user.id, Math.max(0, Number(q.query.after) || 0)) }));
+  app.post('/api/chat/global', auth, async (q, r) => { const u = (q as any).user; const o: any = await gchat.post(u.id, u.name || u.username || `#${u.id}`, q.body?.body, (m) => { try { (io as any).emit?.('gchat', m); } catch { /* bağlı değil */ } }); r.status(o.error ? 400 : 200).json(o); });
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });

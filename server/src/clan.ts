@@ -1,3 +1,4 @@
+import { screen as screenMsg } from './chatSafety';
 import { createHash, randomBytes } from 'node:crypto';
 import * as S from '@fi/shared';
 import { Store } from './store';
@@ -508,7 +509,7 @@ export class ClanService {
       if (!(await this.systemChat(c.id, `Duyuru: ${b}`))) return { error: 'private_detail' }; await this.news(c.id, 'announcement', { text: b, by: c.members[uid].name }); return { ok: true as const }; });
   }
   async chatPost(uid: number, uname: string, body: string): Promise<{ ok: true } | Err> {
-    return this.lock(async () => { const id = await this.clanIdOf(uid); if (!id) return { error: 'no_clan' }; const b = String(body || '').trim().slice(0, 300); if (!b) return { error: 'empty' }; const key = `clanchat:${id}`; const list: any[] = (await this.store.kvGet(key)) || []; const blocked: number[] = (await this.store.kvGet(`blocks:${uid}`)) || []; void blocked;
+    return this.lock(async () => { const id = await this.clanIdOf(uid); if (!id) return { error: 'no_clan' }; const sc = screenMsg(body); if (!sc.ok) return { error: sc.error }; const b = sc.text; const key = `clanchat:${id}`; const list: any[] = (await this.store.kvGet(key)) || []; const blocked: number[] = (await this.store.kvGet(`blocks:${uid}`)) || []; void blocked;
       const last = list.filter((m) => m.uid === uid).pop(); if (last && this.now() - last.ts < 1000) return { error: 'rate_limit' }; list.push({ id: list.length + 1, ts: this.now(), uid, name: uname, body: b, system: false }); if (list.length > 300) list.shift(); await this.store.kvPut(key, list); return { ok: true as const }; });
   }
   async chatList(uid: number): Promise<any[] | Err> { const id = await this.clanIdOf(uid); if (!id) return { error: 'no_clan' }; const blocked: number[] = (await this.store.kvGet(`blocks:${uid}`)) || []; return ((await this.store.kvGet(`clanchat:${id}`)) || []).filter((m: any) => !blocked.includes(m.uid)).slice(-60); }

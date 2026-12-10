@@ -1,3 +1,4 @@
+import { screen as screenMsg } from './chatSafety';
 // 38/64 arkadaşlar ve mesajlar: istek/kabul/red/engel, yalnız iki alıcılı DM, klan duyurusu (yalnız GÜNCEL üyeler), davet, şikayet + moderasyon, son aktif (gizlilik), ezeli rakip/dostluk/rövanş, haftalık rapor.
 // Sunucu otoriterdir: yetkisiz alıcıya mesaj gitmez, klan üyeliği bitince klan duyurularına erişim kapanır. Hiçbir ödül/ekonomi etkisi yoktur.
 import * as S from '@fi/shared';
@@ -72,7 +73,7 @@ export class SocialService {
     const me = await this.soc(a), them = await this.soc(b); if (!me.friends.some((f) => f.id === b) || !them.friends.some((f) => f.id === a)) return { error: 'not_friends' }; if (them.privacy.dm === 'nobody') return { error: 'dm_closed' }; return null;
   }
   async send(uid: number, to: number, body: string): Promise<{ ok: true; id: number } | Err> {
-    const b = String(body || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, DM_MAX); if (!b) return { error: 'empty' };
+    const sc = screenMsg(body); if (!sc.ok) return { error: sc.error === 'too_long' ? 'too_long' : sc.error }; const b = sc.text.slice(0, DM_MAX); if (!b) return { error: 'empty' };
     return this.lock(async () => { const e = await this.canDm(uid, to); if (e) return e; const key = `dm:${pair(uid, to)}`; let id = 0; let rate = false;
       await this.store.kvUpdate(key, (c: { seq: number; msgs: DmMsg[] } | undefined) => { const cur = c || { seq: 0, msgs: [] }; const last = [...cur.msgs].reverse().find((m) => m.from === uid); if (last && this.now() - last.at < 800) { rate = true; return cur; } id = ++cur.seq; cur.msgs.push({ id, from: uid, body: b, at: this.now() }); if (cur.msgs.length > DM_KEEP) cur.msgs.splice(0, cur.msgs.length - DM_KEEP); return cur; });
       if (rate) return { error: 'rate_limit' }; await this.bump(uid, 'dmSent'); await this.bump(to, 'dmRecv'); this.emit([uid, to], 'dm', { from: uid, to, id, body: b, at: this.now() }); return { ok: true as const, id }; });

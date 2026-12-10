@@ -24,6 +24,7 @@ import * as TD from './autoTd';
 import * as IC from './injuryCase';
 import * as FDK from './fdk';
 import * as Cel from './celebrate';
+import * as SP from './seasonPass';
 import * as Coach from './coach';
 import * as WR from './wageReq';
 import * as Prep from './prep';
@@ -275,7 +276,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   Loans.onMatchFinal(s, f.id, new Set(res.players.filter((x) => x.side === mySide && (x.started || x.minutes > 0)).map((x) => x.id)), !(f as any).friendly);
   IC.afterMatch(s, new Set(res.players.filter((x) => x.side === mySide && x.minutes > 0).map((x) => x.id)), `${s.username}:${s.season}:${f.id}`); // 24: erken dönenin nüksü
   { const reds = res.players.filter((x) => x.side === mySide && x.red > 0).map((x) => ({ id: x.id, name: x.name })); FDK.afterOfficialMatch(s); if (!(f as any).friendly) FDK.onMatchDone(s, { matchId: f.id, round: f.round, home: myHome, gf, ga, reds, allReds: res.players.filter((x) => x.red > 0).length, tension: 0.3 + (gf < ga ? 0.15 : 0) + (reds.length ? 0.2 : 0) }); } // 25: FDK sevki (nadir, deterministik)
-  WR.tick(s); WR.scan(s); Prep.afterMatch(s, f, gf > ga); Coach.afterMatch(s, f, gf, ga);
+  SP.addXp(s, won ? 'match_win' : drew ? 'match_draw' : 'match_loss', `match:${s.season}:${f.id}`); WR.tick(s); WR.scan(s); Prep.afterMatch(s, f, gf > ga); Coach.afterMatch(s, f, gf, ga);
   TD.after(s, f, f.round >= totalRounds(s)); // 03: otomatik teknik ekip sayacı/kapsam sonu
   // loans tick
   for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null && !(p as any)._loanId) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) { WM.claim(s, p.id, MY_ID, (p as any)._loanFrom ?? null, { kind: 'loan' }); s.players = s.players.filter((x) => x.id !== p.id); } } }
