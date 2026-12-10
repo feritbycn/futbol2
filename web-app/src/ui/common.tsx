@@ -41,7 +41,7 @@ const ICO = {
 };
 /** Kırmızı kart göstergesi: 10×14 hafif eğik kart + sağ üstte 11 px beyaz rozet (sayı). 0 ise hiç görünmez; şerit yüksekliğini değiştirmez. */
 const Reds = ({ n }: { n: number }) => (n > 0 ? <span className="hl-red" role="img" aria-label={`${n} red`}><i />{<b>{Math.min(n, 9)}</b>}</span> : null);
-const Crest18 = ({ id }: { id: string }) => { const s = useStore((x) => x.save)!; const club = id === MY_ID ? s.club : id ? clubDef(s, id) : undefined; return <span className="hl-crest" style={{ display: 'inline-flex' }}>{club ? <Emblem club={club as any} size={20} /> : <span style={{ width: 20, display: 'inline-block' }} />}</span>; };
+const Crest18 = ({ id }: { id: string }) => { const s = useStore((x) => x.save)!; const club = id === MY_ID ? s.club : id ? clubDef(s, id) : undefined; return <span className="hl-crest" style={{ display: 'inline-flex' }}>{club ? <Emblem club={club as any} size={18} /> : <span style={{ width: 20, display: 'inline-block' }} />}</span>; };
 import { VarIcon } from './VarIcon';
 function HeaderCaps() {
   const s = useStore((x) => x.save)!, go = useStore((x) => x.go); useSyncExternalStore(MS.subscribe, MS.version); useSyncExternalStore(AB.subscribe, AB.version);
