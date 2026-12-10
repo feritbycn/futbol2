@@ -2134,5 +2134,8 @@
   "transfer.offerExpired": "The offer has expired.",
   "news.tw.deadline": "Deadline day: {n} more rival transfers completed.",
   "news.tw.closed": "The window closed: {offers} incoming and {counters} counter offers expired.",
-  "menu.guide": "Manager guide"
+  "menu.guide": "Manager guide",
+  "menu.watchlist": "Watchlist and compare",
+  "news.watch.up": "{name} value rose: {from} → {to}",
+  "news.watch.down": "{name} value fell: {from} → {to}"
 }

@@ -2134,5 +2134,8 @@
   "transfer.offerExpired": "Teklifin süresi doldu.",
   "news.tw.deadline": "Transfer son günü: {n} rakip transferi daha tamamlandı.",
   "news.tw.closed": "Transfer dönemi kapandı: {offers} gelen teklif ve {counters} karşı teklif sona erdi.",
-  "menu.guide": "Menajer eğitimi"
+  "menu.guide": "Menajer eğitimi",
+  "menu.watchlist": "Takip ve karşılaştırma",
+  "news.watch.up": "{name} değeri yükseldi: {from} → {to}",
+  "news.watch.down": "{name} değeri düştü: {from} → {to}"
 }

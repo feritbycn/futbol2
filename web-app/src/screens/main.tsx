@@ -11,6 +11,7 @@ import { SAT_COLORS, satLevel, clubCfg, repClass } from '@fi/shared';
 import { NewsList } from './club';
 import { liveMatchId } from '../game/live';
 import * as Guide from '../game/guide';
+import * as Watch from '../game/watch';
 import { GuideCard } from './guide';
 
 export const Page = ({ title, back, children, nav = false, right, sub, banner }: { title: string; back?: boolean; children: React.ReactNode; nav?: boolean; right?: React.ReactNode; sub?: string; banner?: string }) => (
@@ -330,7 +331,7 @@ export function Transfer() {
   const [tab, setTab] = useState<TTab>('market'), [pos, setPos] = useState('ALL'), [det, setDet] = useState<{ p: Player; ctx: 'market' | 'squad' } | null>(null);
   const [q, setQ] = useState(''), [sort, setSort] = useState('ovr'), [flt, setFlt] = useState<Flt>(FLT0), [showF, setShowF] = useState(false), [confirm, setConfirm] = useState<{ p: Player; kind: 'buy' | 'loan' | 'sell'; term?: LoanTerm } | null>(null), [limit, setLimit] = useState(30);
   const watch = s.watchlist || [];
-  const base = tab === 'mine' ? s.players : tab === 'watch' ? [...s.market, ...s.players].filter((p) => watch.includes(p.id)) : tab === 'loans' ? s.players.filter((p) => (p as any)._loanLeft != null) : s.market;
+  const base = tab === 'mine' ? s.players : tab === 'watch' ? Watch.rows(s).map((r) => r.p).filter(Boolean) as Player[] : tab === 'loans' ? s.players.filter((p) => (p as any)._loanLeft != null) : s.market;
   const list = useMemo(() => {
     const ql = q.trim().toLowerCase();
     const f = base.filter((p) => (pos === 'ALL' || posGroup(p.position) === pos) && (!ql || p.name.toLowerCase().includes(ql)) && p.ovr >= flt.minOvr && p.age <= flt.maxAge && p.potential >= flt.minPot && p.stars >= flt.minStars && p.marketValue <= flt.maxPrice

@@ -16,6 +16,7 @@ import * as Awards from './awards';
 import * as Legends from './legends';
 import * as Bank from './bank';
 import * as TW from './transferWindow';
+import * as Watch from './watch';
 import * as National from './national';
 import * as Cups from './cups';
 import * as WN from './worldNews';
@@ -261,7 +262,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   s.round++; s.nextMatchAt = Date.now() + MATCH_INTERVAL_MS; WN.nextOpponentNews(s, (() => { const nf = myFixture(s); return nf ? (nf.home === MY_ID ? nf.away : nf.home) : undefined; })());
   // loans tick
   for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) { WM.claim(s, p.id, MY_ID, (p as any)._loanFrom ?? null, { kind: 'loan' }); s.players = s.players.filter((x) => x.id !== p.id); } } }
-  if (s.round % 4 === 0) { WM.botTransfers(s, s.marketSeed + 1); s.market = genMarket(s, ++s.marketSeed); genOffers(s); }
+  if (s.round % 4 === 0) { WM.botTransfers(s, s.marketSeed + 1); s.market = genMarket(s, ++s.marketSeed); genOffers(s); } Watch.sync(s); // 59/64: gerçek değer değişimi (opt-in haber)
   repairLineup(s); Press.tick(s); Press.generate(s);
   return { gf, ga, xp, money, won, drew };
 }
@@ -446,7 +447,7 @@ export { COUNTRIES };
 
 // ---- Takip listesi, teklifler, yetenek öğretme, bildirimler ----
 export const isLoanListing = (p: Player) => hashString(p.id) % 4 === 0;
-export function toggleWatch(s: Save, id: string) { const w = (s.watchlist ||= []); const i = w.indexOf(id); if (i >= 0) w.splice(i, 1); else w.push(id); }
+export function toggleWatch(s: Save, id: string) { Watch.toggle(s, id); } // 59/64: kimlik bazlı kalıcı takip + fiyat anlık görüntüsü
 export function genOffers(s: Save) {
   const rng = createRng(`offers:${s.season}:${s.round}:${s.username}`);
   const cand = s.players.filter((p) => p.ovr >= 52 && (p as any)._loanLeft == null);
