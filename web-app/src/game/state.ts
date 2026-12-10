@@ -23,6 +23,7 @@ import * as Tpl from './templates';
 import * as Goals from './goals';
 import * as Loans from './loans';
 import * as TD from './autoTd';
+import * as CK from './clockAcct';
 import * as IC from './injuryCase';
 import * as TrainJobs from './train';
 import * as FDK from './fdk';
@@ -373,12 +374,13 @@ export { MATCH_INTERVAL_MS } from './club';
 /** Oyun içi TARİH oyundayken gerçek zamanla ilerler (5/10 dk ≈ bir maç haftası; kapalıyken 3 saat ≈ bir hafta). Elle oynayanda maç gününde durur, maçı kullanıcı oynar. Otomatik modda ilerler (gerçek zamanla: maç aralığı/7 = bir oyun günü); maç günü gelince lig maçı oynanır, aradaki günler takvim kurallarıyla (iş, basın, transfer dönemi, sözleşme) işlenir. */
 export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play = true): number {
   if ((play && !TD.fastMode(s)) || s.seasonStarted === false || seasonOver(s)) return 0;
-  const a = s as any; const st = (a.calTick ||= { at: now }); const seenAt = st.seen ?? st.at; st.seen = now; if (LIVE.id) { st.at = now; return 0; } /* canlı maç sürerken tarih beklemez; maç bitince birikmiş süre yığılmaz */
-  const gap = now - st.at; if (gap < 0) { st.at = now; return 0; }
-  const visMs = TD.intervalMs(s) / 7, bgMs = CT.dayClosedMin * 60_000; let days: number;
-  if (now - seenAt > 120_000) { /* uygulama arka plandaydı/kapalıydı: 3 saat ≈ 1 hafta; kısa kesintide (≤15 dk, ör. maç ekranı) görünür hız. Kalan süre BİRİKTİRİLMEZ → hız kalıcı yavaşlamaz */ days = Math.max(Math.floor(gap / bgMs), gap <= 15 * 60_000 ? Math.floor(gap / visMs) : 0); st.at = now; }
-  else { days = Math.floor(gap / visMs); if (days > 0) st.at += Math.round(days * visMs); }
-  days = Math.min(7 * maxMatches + 7, days); if (days <= 0) { /* maç gününe gelinmişse (gün uzunluğu artık dakikalar) maç bir sonraki gün sınırını beklemeden oynanır */ if (!play) return 0; const nf = myFixture(s); if (!nf || S_matchDay(nf.round) > Cal.calRead(s).day) return 0; days = 1; } let n = 0;
+  const a = s as any; const st = (a.calTick ||= { at: now }); const last: number = st.seen ?? st.at; const prevProg: number = st.prog ?? 0;
+  if (now < last) { st.seen = now; return 0; } /* geriye alınmış saat: kredi yok, ileri alınırsa yalnız yeni süre sayılır */
+  st.seen = now; if (LIVE.id) return 0; /* canlı maç sürerken tarih beklemez; o süre kredilenmez */
+  const f = (s.settings as any)?.testMode ? 1 : CT.dayOpenMin / CT.dayClosedMin; const dayFg = TD.fgDayMs(s);
+  const fg = CK.fgCredit(last, now, f, CK.takeCold()); CK.dev({ at: now, src: 'cal', realMs: now - last, fgMs: fg, note: `vis=${TD.isVisible()}` });
+  st.prog = prevProg + fg; let days = Math.floor(st.prog / dayFg); if (days > 0) st.prog -= days * dayFg; st.at = now - st.prog; /* kalan süre kaybolmaz */
+  if (days > 7 * maxMatches + 7) { st.prog += (days - (7 * maxMatches + 7)) * dayFg; days = 7 * maxMatches + 7; } /* işlem paketi sınırlı; fazlası sonraki turda */ if (days <= 0) { /* maç gününe gelinmişse (gün uzunluğu artık dakikalar) maç bir sonraki gün sınırını beklemeden oynanır */ if (!play) return 0; const nf = myFixture(s); if (!nf || S_matchDay(nf.round) > Cal.calRead(s).day) return 0; days = 1; } let n = 0;
   while (days > 0 && !seasonOver(s) && !LIVE.id) {
     const r = Cal.advanceDay(s);
     if (r.ok) { days--; continue; }
@@ -391,12 +393,12 @@ export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play
 export function etaTxt(s: Save, now = Date.now()): string { const e = nextMatchEta(s, now); const tr = s.lang !== 'en'; if (!e) return '—'; if (e.days === 0 && e.hours === 0 && e.md <= e.today) return tr ? 'bugün maç günü' : 'match day'; return tr ? `${e.days} gün ${e.hours} sa` : `${e.days}d ${e.hours}h`; }
 export function nextMatchEta(s: Save, now = Date.now()): { days: number; hours: number; realMs: number; day: number; md: number; today: number; frac: number } | null {
   const f = myFixture(s); if (!f || seasonOver(s)) return null; const c = Cal.calRead(s); const md = S_matchDay(f.round); const left0 = md - c.day; if (left0 <= 0) return { days: 0, hours: 0, realMs: 0, day: c.day, md, today: c.day, frac: 1 };
-  const dayMs = TD.intervalMs(s) / 7; const st = (s as any).calTick; const flowing = s.seasonStarted !== false && (TD.fastMode(s) || TD.isVisible()); const frac = flowing && st ? Math.max(0, Math.min(0.999, (now - st.at) / dayMs)) : 0; const exact = Math.max(0, left0 - frac);
-  return { days: Math.floor(exact), hours: Math.floor((exact - Math.floor(exact)) * 24), realMs: exact * dayMs, day: c.day, md, today: c.day, frac };
+  const dayMs = TD.fgDayMs(s); const st = (s as any).calTick; const flowing = s.seasonStarted !== false && (TD.fastMode(s) || TD.isVisible()); const base = st ? (st.prog ?? 0) + (now - (st.seen ?? st.at)) * (st.prog === undefined && st.seen === undefined ? 1 : 1) : 0; const frac = flowing && st ? Math.max(0, Math.min(0.999, base / dayMs)) : 0; const exact = Math.max(0, left0 - frac);
+  return { days: Math.floor(exact), hours: Math.floor((exact - Math.floor(exact)) * 24), realMs: exact * TD.intervalMs(s) / 7, day: c.day, md, today: c.day, frac };
 }
 /** Ödüllü reklam sonrası: maça kalan GERÇEK süre %pct azalır (takvim kesri + otomatik maç zamanı birlikte). Teknik ekip bunu ÇAĞIRMAZ. */
 export function speedUpMatch(s: Save, now = Date.now(), pct = CT.adReducePct): { before: number; after: number } {
-  const e = nextMatchEta(s, now); if (!e || e.realMs <= 0 || s.seasonStarted === false) return { before: 0, after: 0 }; const st = ((s as any).calTick ||= { at: now }); const cut = Math.round(e.realMs * pct / 100); st.at -= cut; st.seen = now; if (s.nextMatchAt) s.nextMatchAt = now + Math.round(Math.max(0, (s.nextMatchAt as number) - now) * (1 - pct / 100)); autoCalendarTick(s, now, 8, false); return { before: e.realMs, after: e.realMs - cut };
+  const e = nextMatchEta(s, now); if (!e || e.realMs <= 0 || s.seasonStarted === false) return { before: 0, after: 0 }; const st = ((s as any).calTick ||= { at: now }); const cut = Math.round(e.realMs * pct / 100); st.prog = (st.prog ?? 0) + cut; st.seen = now; if (s.nextMatchAt) s.nextMatchAt = now + Math.round(Math.max(0, (s.nextMatchAt as number) - now) * (1 - pct / 100)); autoCalendarTick(s, now, 8, false); return { before: e.realMs, after: e.realMs - cut };
 }
 /** Test yardımcısı: görünür bir maç haftası (ms). */
 export const TD_intervalProbe = (s: Save) => TD.intervalMs(s);

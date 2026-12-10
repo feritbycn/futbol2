@@ -70,7 +70,7 @@ describe('5/64 maç kurtarma ve devam', () => {
     // komut ver (taktik değişikliği) → komut günlüğüne yazılır
     const cmdRes = sv.engine.command(sv.side, { type: 'tactics', patch: { press: 'high' } } as any); MS.touch();
     MS.persist(true, T0 + 40_000); const cmds = sv.engine.commandLog.length; crash(); const r = MS.recover(T0 + 40_000 + 20_000); expect(r.ok).toBe(true); const sv2 = MS.get()!; expect(sv2.recovered).toBe(true); expect(sv2.engine.commandLog.length).toBe(cmds);
-    expect(sv2.engine.tick).toBeGreaterThanOrEqual(t40 + 75); // 20 sn × 4 tick/sn telafi
+    expect(sv2.engine.tick).toBeGreaterThanOrEqual(t40 + 25); // uygulama kapalıyken akış 10 dk hızında: 20 sn × 4 tick/sn × 0.5 telafi
     // referans: hiç kapanmadan aynı süre çalışan maç ile aynı durumda mı?
     const ref = rebuildRef(f.id, cmdRes.ok); expect(sv2.engine.score).toEqual(ref.score); expect(sv2.engine.tick).toBe(ref.tick);
   });

@@ -12,6 +12,7 @@ import { CT } from './careerTime';
 import { fastMode } from './autoTd';
 import { LIVE } from './live';
 import * as SG from './saveguard';
+import * as CK from './clockAcct';
 
 export const SPEED: Record<string, number> = { summary: 14, normal: 4, detailed: 2 }; // tick/sn → ~75 sn / 4 dk / 8 dk
 export interface Svc {
@@ -69,7 +70,7 @@ export function recover(now = Date.now()): RecoverResult {
   let lastWall = p.wallAt;
   if (delta < 0) { anomaly = { kind: 'clock_back', deltaMs: delta }; lastWall = now; }
   else if (delta > FORWARD_ANOMALY_MS) { anomaly = { kind: 'clock_forward', deltaMs: delta }; lastWall = now - Math.min(delta, MAX_CATCHUP_MS); }
-  else lastWall = now - Math.min(delta, MAX_CATCHUP_MS);
+  else lastWall = now - Math.min(delta, MAX_CATCHUP_MS) * (CT.matchOpenMin / CT.matchClosedMin); /* uygulama kapalıyken akış 10 dk hızında */
   if (p.paused) lastWall = now; // duraklatılmış maç telafi edilmez
   svc = { id: p.id, fixtureId: p.fixtureId, cfg: p.cfg, engine, side: p.side, events: [], speed: p.speed || 1, paused: p.paused, panelPause: false, tps: p.tps, acc: 0, lastWall, startedAt: p.wallAt, prev: frame, cur: frame, finished: false, applied: false, handedOff: p.handoffAt !== undefined, handoffAt: p.handoffAt, lastEventAt: now, anomaly, recovered: true };
   LIVE.id = p.fixtureId; LIVE.engine = engine; LIVE.cfg = p.cfg; LIVE.events = svc.events; LIVE.speed = svc.speed; const t0 = engine.tick;
@@ -110,7 +111,7 @@ function flushLate(s: Svc, now: number, force = false) { const l = (s as any).la
 export function advance(now = Date.now()) {
   const s = svc; if (!s || s.finished) return; flushLate(s, now);
   if (s.holdUntil !== undefined) { if (now < s.holdUntil) return; /* duraklama: motor adımı ve yeni pozisyon üretimi yok; bitince kaldığı yerden */ s.lastWall = Math.max(s.lastWall, s.holdUntil); s.holdUntil = undefined; s.holdKind = undefined; bump(); }
-  const dt = Math.max(0, (now - s.lastWall) / 1000); s.lastWall = now;
+  const wall = Math.max(0, now - s.lastWall); const fgMs = (s.cfg as any) && quiet ? wall : CK.fgCredit(s.lastWall, now, CT.matchOpenMin / CT.matchClosedMin); const dt = fgMs / 1000; CK.dev({ at: now, src: 'match', realMs: wall, fgMs, note: s.id }); s.lastWall = now;
   if (s.paused || s.panelPause) return;
   const rate = s.tps * s.speed; s.acc += Math.min(dt, 3600) * rate; let n = 0; const evs: MatchEvent[] = [];
   while (s.acc >= 1 && !s.engine.done && n < 4000) { s.acc -= 1; const r = s.engine.step(); s.prev = s.cur; s.cur = r.frame; n++;
