@@ -582,3 +582,8 @@ body.reduce .rotg-ph{animation:none}
 .awd-c ul{margin:0;padding:0 0 0 18px;font-size:14px;line-height:1.55;color:#dfe6f7}
 .pslot{position:absolute}.pslot .fatdot{position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;border:1.5px solid #06122e;z-index:4;pointer-events:none}
 .fgrid-sm{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}.fgrid-sm .fcard{min-height:84px;padding:5px 3px}
+
+/* ---- performans: ekran dışı satırlar çizilmez (sanal liste benzeri), düşük grafik modunda süs animasyonları kapalı ---- */
+.nrow,.trw{content-visibility:auto;contain-intrinsic-size:auto 56px}
+body.q-low .nrow,body.q-low .trw{transition:none}
+body.q-low .fcard,body.q-low .trc,body.q-low .ntab{transition:none}

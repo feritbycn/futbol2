@@ -72,3 +72,25 @@ describe('2/5: sen yokken özeti, oyun içi tercihler, cihazlar arası birleşti
     expect(NL.mergeSaveJson('{"a":1}', '{"b":2}')).toBe('{"a":1}'); expect(NL.mergeSaveJson('bozuk', '{}')).toBe('bozuk');
   });
 });
+
+describe('4/5: saklama süresi, yönetim ayarı, performans', () => {
+  it('saklama: süresi dolan okunmuş ve işlem beklemeyen silinir; okunmamış ve bekleyen işlem kalır', () => {
+    const s = mk('p1'); NL.sync(s, T0); const old = T0 - 40 * 86_400_000;
+    NL.addEntry(s, { id: 'o-read', cat: 'system', icon: 'gear', title: 'a', read: 1 }, old); NL.addEntry(s, { id: 'o-unread', cat: 'system', icon: 'gear', title: 'b' }, old); NL.addEntry(s, { id: 'o-pend', cat: 'team', icon: 'bell', title: 'c', read: 1, pend: 1 }, old); NL.addEntry(s, { id: 'o-arch', cat: 'system', icon: 'gear', title: 'd', arch: 1 }, old); NL.addEntry(s, { id: 'new-read', cat: 'system', icon: 'gear', title: 'e', read: 1 }, T0 - 86_400_000);
+    expect(NL.prune(s, T0, 30)).toBe(2); const ids = ((s as any).nlog as NL.NEntry[]).map((x) => x.id); expect(ids).toEqual(expect.arrayContaining(['o-unread', 'o-pend', 'new-read'])); expect(ids).not.toContain('o-read'); expect(ids).not.toContain('o-arch');
+    expect(NL.prune(s, T0, 0.5)).toBe(1); // yarım gün: 'new-read' (1 gün önce) süresi doldu
+  });
+  it('sunucu: bildirim ayarı varsayılanı, yönetici güncellemesi, sınırlar ve telefon varsayılan tercihi', async () => {
+    const { createApp } = await import('../server/src/app'); const { MemoryStore } = await import('../server/src/store'); const { mergeNotifCfg } = await import('../server/src/notifCfg');
+    expect(mergeNotifCfg({ retentionDays: 99999, pushHourly: -4 })).toMatchObject({ retentionDays: 365, pushHourly: 0 }); expect(mergeNotifCfg(null)).toMatchObject({ retentionDays: 30, pushHourly: 8 });
+    const { server } = createApp(new MemoryStore(), { jwtSecret: 't', adminToken: 'adm' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address().port)}`;
+    try { expect((await (await fetch(`${base}/api/notif/config`)).json()).cfg.retentionDays).toBe(30);
+      const put = await fetch(`${base}/admin/notif-cfg`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-admin-token': 'adm' }, body: JSON.stringify({ retentionDays: 7, pushDefaults: { sponsor: false } }) }); expect(put.status).toBe(200);
+      const c = (await (await fetch(`${base}/api/notif/config`)).json()).cfg; expect(c.retentionDays).toBe(7); expect(c.pushDefaults.sponsor).toBe(false); expect(c.pushDefaults.match).toBe(true);
+      expect((await fetch(`${base}/admin/notif-cfg`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBeGreaterThanOrEqual(401);
+    } finally { server.close(); }
+  });
+  it('görsel önbelleği sınırlı ve tekrarsız', async () => {
+    const { preload, cacheSize } = await import('../web-app/src/ui/imgCache'); preload('a.webp'); preload('a.webp'); expect(cacheSize()).toBeLessThanOrEqual(1); // testte Image yoksa no-op
+  });
+});

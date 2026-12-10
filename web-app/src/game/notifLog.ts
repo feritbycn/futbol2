@@ -9,6 +9,11 @@ export type NCat = 'match' | 'transfer' | 'team' | 'training' | 'finance' | 'cla
 export const NCATS: NCat[] = ['match', 'transfer', 'team', 'training', 'finance', 'clan', 'system'];
 export interface NEntry { id: string; at: number; cat: NCat; icon: string; tone?: 'pos' | 'neg' | 'neu'; key?: string; p?: Record<string, string | number>; title?: string; body?: string; go?: string; params?: Record<string, any>; read?: 1; arch?: 1; pend?: 1 }
 export const NLOG_MAX = 400;
+/** Yönetim panelinden gelen saklama süresi (gün). */
+export const NC = { retentionDays: 30 };
+export async function syncNotifCfg() { try { const { api } = await import('./online'); const r = await api('GET', '/api/notif/config'); if (r.ok && r.data?.cfg?.retentionDays) NC.retentionDays = Math.max(1, Math.min(365, Number(r.data.cfg.retentionDays) || 30)); } catch { /* çevrimdışı: varsayılan */ } }
+/** Süresi dolan OKUNMUŞ veya arşivlenmiş ve İŞLEM BEKLEMEYEN kayıtlar silinir; okunmamış/bekleyen kayıtlar korunur. */
+export function prune(s: Save, now = Date.now(), days = NC.retentionDays): number { const L = ((s as any).nlog || []) as NEntry[]; const cut = now - days * 86_400_000; const keep = L.filter((x) => !(x.at < cut && !x.pend && (x.read || x.arch))); const n = L.length - keep.length; if (n) { L.length = 0; L.push(...keep); } return n; }
 const ACTION = new Set(['notif.offers', 'notif.wageReq', 'notif.contractWarn', 'notif.suspended', 'notif.injured', 'notif.starReady', 'notif.pressOpen', 'notif.cupDue', 'notif.away', 'notif.seasonEnd']);
 const log = (s: Save): NEntry[] => ((s as any).nlog ||= []) as NEntry[];
 
@@ -35,7 +40,7 @@ export function addEntry(s: Save, e: Omit<NEntry, 'at'> & { at?: number }, now =
 }
 /** Oyun durumundan türeyen bildirimleri, haberleri ve maç sonuçlarını kalıcı günlüğe yansıtır (idempotent). İlk görüldüğü an gerçek zaman olur. */
 export function sync(s: Save, now = Date.now()): void {
-  const L = log(s); const first = !(s as any).nlogInit; (s as any).nlogInit = 1;
+  prune(s, now); const L = log(s); const first = !(s as any).nlogInit; (s as any).nlogInit = 1;
   const derived = G.notifications(s); const live = new Set<string>();
   for (const d of derived) {
     const id = `d:${d.sig}`; live.add(id); const act = ACTION.has(d.key);

@@ -1,4 +1,5 @@
 // Futbolcu kartı: ayrı katmanlar (vektör çerçeve + arka plan deseni, portre, dinamik metin). Metinler resme gömülü değildir.
+import { preload } from './imgCache';
 import React from 'react';
 import { Player, cardClass, CARD_CLASSES, flag, faceStats, isAvailable, positionFit, CardClass } from '@fi/shared';
 import { t } from '../i18n';
@@ -94,7 +95,7 @@ export function FitName({ text, basePct = 10.5, className = 'pc-name', style, ba
 }
 
 export const PlayerCard = React.memo(function PlayerCard({ p, variant, small, selected, bad, pos, warnPos, boost, onClick, upgrade, width, hideStatus }: CardProps) {
-  const v = variant || (small ? 'mini' : 'medium');
+  const v = variant || (small ? 'mini' : 'medium'); if (p.portrait) preload(asset(`player-portraits/${p.portrait}.webp`));
   const g = p.gender, cls = cardClass(p.ovr, g), w = width || SZ[v];
   const last = p.name.split(' ').slice(-1)[0];
   const card = (

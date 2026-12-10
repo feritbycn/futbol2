@@ -1,5 +1,6 @@
 // 48/64 Bildirim merkezi (sunucu): cihaz jetonu yaşam döngüsü, kategori tercihleri, olay bazlı tek-kez bildirim, uygulama içi kutu ve FCM teslimi.
 // FCM anahtarı yoksa gönderici YOKTUR: bildirimler yalnız uygulama içi kutuya düşer ve durum 'fcm_not_configured' raporlanır (anahtar uydurulmaz).
+import { mergeNotifCfg } from './notifCfg';
 import type { Store } from './store';
 
 export type Cat = 'match' | 'tournament' | 'transfer' | 'health' | 'develop' | 'sponsor' | 'message' | 'system';
@@ -47,7 +48,7 @@ export class PushService {
   async unregister(uid: number, token: string) { return this.lock(async () => { const l = ((await this.store.kvGet(`pushdev:${uid}`)) || []) as Device[]; await this.store.kvPut(`pushdev:${uid}`, l.filter((d) => d.token !== token)); if ((await this.store.kvGet(`pushtok:${token}`)) === uid) await this.store.kvDel(`pushtok:${token}`); return { ok: true as const }; }); }
   async devices(uid: number) { return ((await this.store.kvGet(`pushdev:${uid}`)) || []) as Device[]; }
   // ---- tercihler
-  async prefs(uid: number): Promise<Prefs> { const p = (await this.store.kvGet(`pushpref:${uid}`)) as Partial<Prefs> | undefined; const d = DEFAULT_PREFS(); return { enabled: p?.enabled ?? d.enabled, cats: { ...d.cats, ...(p?.cats || {}) } }; }
+  async prefs(uid: number): Promise<Prefs> { const p = (await this.store.kvGet(`pushpref:${uid}`)) as Partial<Prefs> | undefined; const d = DEFAULT_PREFS(); const nc = mergeNotifCfg(await this.store.kvGet('notifcfg')); return { enabled: p?.enabled ?? d.enabled, cats: { ...d.cats, ...(nc.pushDefaults as any), ...(p?.cats || {}) } }; }
   async setPrefs(uid: number, o: { enabled?: boolean; cats?: Partial<Record<Cat, boolean>> }): Promise<Prefs> { return this.lock(async () => { const cur = await this.prefs(uid); if (typeof o.enabled === 'boolean') cur.enabled = o.enabled; for (const c of CATS) if (typeof o.cats?.[c] === 'boolean') cur.cats[c] = o.cats[c]!; await this.store.kvPut(`pushpref:${uid}`, cur); return cur; }); }
   // ---- bildirim: olay anahtarı (key) başına kullanıcıya TEK KEZ (çift bildirim yok)
   async notify(uid: number, key: string, m: Msg): Promise<{ ok: true; dup: boolean; push: InboxItem['push'] } | Err> {
@@ -56,7 +57,7 @@ export class PushService {
       if (!(await this.store.kvPutIfAbsent(`pushev:${uid}:${key}`, this.now()))) return { ok: true as const, dup: true, push: 'skipped_pref' as const };
       const pr = await this.prefs(uid); const devs = await this.devices(uid); let push: InboxItem['push'] = 'queued';
       const hk = `pushrate:${uid}:${Math.floor(this.now() / 3600_000)}`; const sentH = ((await this.store.kvGet(hk)) ?? 0) as number;
-      if (!pr.enabled || !pr.cats[cat]) push = 'skipped_pref'; else if (sentH >= PUSH_HOURLY) push = 'throttled'; else if (!devs.length) push = 'no_device'; else if (!this.sender) push = 'not_configured';
+      if (!pr.enabled || !pr.cats[cat]) push = 'skipped_pref'; else if (sentH >= (mergeNotifCfg(await this.store.kvGet('notifcfg')).pushHourly ?? PUSH_HOURLY)) push = 'throttled'; else if (!devs.length) push = 'no_device'; else if (!this.sender) push = 'not_configured';
       else { let any = false, fail = false; const keep: Device[] = []; for (const d of devs) { const [title, body] = this.render(m, d.lang); const r = await this.sender.send(d.token, { title, body, data: { go: m.go, key, cat }, image: typeof m.params?.img === 'string' && /^https:\/\/[^\s]+$/.test(m.params.img) ? m.params.img : undefined }); if (r === 'unregistered') { await this.store.kvDel(`pushtok:${d.token}`); continue; } keep.push(d); if (r === 'ok') { any = true; d.lastOk = this.now(); } else fail = true; } if (keep.length !== devs.length || any) await this.store.kvPut(`pushdev:${uid}`, keep); push = any ? 'sent' : fail ? 'failed' : 'no_device'; }
       if (push !== 'skipped_pref' && push !== 'throttled' && push !== 'no_device' && push !== 'not_configured') await this.store.kvPut(hk, sentH + 1);
       const inbox = ((await this.store.kvGet(`inbox:${uid}`)) || []) as InboxItem[]; const [ti, bo] = this.render(m, devs[0]?.lang); inbox.unshift({ id: `${this.now().toString(36)}${inbox.length}`, key, at: this.now(), read: false, push, cat, title: ti, body: bo, ...m }); await this.store.kvPut(`inbox:${uid}`, inbox.slice(0, INBOX_MAX));
