@@ -47,7 +47,7 @@ export function quote(s: Save, offerId: string, term: LoanMatches): Quote {
   if (active(s).length >= LOAN_LIMITS.active) return { ok: false, err: 'loan.limit', ...q };
   if (ninety && active(s).some((c) => c.ovr0 >= 90)) return { ok: false, err: 'loan.limit90', ...q };
   if (s.money < price) return { ok: false, err: 'loan.noMoney', ...q };
-  if (s.players.length >= 30) return { ok: false, err: 'loan.squadFull', ...q };
+  if (s.players.length >= S.CARD_STORE_MAX) return { ok: false, err: 'loan.squadFull', ...q };
   if (endDay <= dayOf(s)) return { ok: false, err: 'loan.seasonEnd', ...q };
   if (s.players.some((p) => p.id === o.id)) return { ok: false, err: 'loan.already', ...q };
   return { ok: true, ...q };

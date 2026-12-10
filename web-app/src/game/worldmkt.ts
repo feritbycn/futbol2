@@ -73,7 +73,7 @@ export function negotiate(s: Save, id: string, bid: number): { status: 'accepted
 export function signFrom(s: Save, id: string, price: number, kind: 'buy' | 'free'): { ok: boolean; err?: string } {
   const p = playerOf(s, id); const own = ownerOf(s, id); if (!p || own === undefined) return { ok: false, err: 'transfer.unknown' }; if (own === MY_ID) return { ok: false, err: 'transfer.already' }; if (kind === 'free' && own !== null) return { ok: false, err: 'transfer.notFree' };
   { const g = TW.gate(s, own === null ? 'free' : 'buy'); if (!g.ok) return g; } // 57/64: kulüpten alım dönem ister, serbest oyuncu istisna
-  if (s.money < price) return { ok: false, err: 'transfer.noMoney' }; if (s.players.length >= 40) return { ok: false, err: 'transfer.squadFull' };
+  if (s.money < price) return { ok: false, err: 'transfer.noMoney' }; if (s.players.length >= S.CARD_STORE_MAX) return { ok: false, err: 'transfer.squadFull' };
   const c = claim(s, id, own, MY_ID, { fee: price, kind }); if (!c.ok) return { ok: false, err: c.err === 'player_moved' ? 'transfer.moved' : 'transfer.unknown' }; const ct = contractOf(s, id)!;
   s.money -= price; s.players.push({ ...p, contract: { salary: kind === 'free' ? Math.round(S.weeklySalary(value(s, p)) * 1.1) : ct.salary, seasonsLeft: Math.max(2, ct.seasonsLeft) }, fitness: 100 }); (s.purchases ||= {} as any)[p.id] = { cost: price, value: p.marketValue }; return { ok: true };
 }

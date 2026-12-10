@@ -1,7 +1,7 @@
 // Futbolcu paketleri: satın alma (altın) → envanter → açma (sonuç ÖNCEDEN tohumla belirlenir; yeniden açma/kapatma sonucu değiştirmez).
 // Açılış tek işlemde: paket tüketimi + futbolcu teslimi; başarısızlıkta hiçbiri. Gizli oran yok, garanti yok, harcamaya bağlı ayar yok.
 import * as S from '@fi/shared';
-import { PACKS, PACK_TYPES, PACK_PROB_VERSION, rarityOf, rollOvr, generatePlayer, createRng, type PackType, type Rarity, type Player } from '@fi/shared';
+import { CARD_STORE_MAX, PACKS, PACK_TYPES, PACK_PROB_VERSION, rarityOf, rollOvr, generatePlayer, createRng, type PackType, type Rarity, type Player } from '@fi/shared';
 import type { Save } from './state';
 import { isTest } from './cards';
 
@@ -32,7 +32,7 @@ export function preview(s: Save, pk: Pack): { ovr: number; position: string; age
 export function open(s: Save, packId: string): { ok: boolean; err?: string; rec?: OpenRec; player?: Player; again?: boolean } {
   const p = pOf(s); const done = p.results[packId]; if (done) return { ok: true, rec: done, player: s.players.find((x) => x.id === done.playerId), again: true }; // çift açma/çoğaltma yok
   const pk = p.inv.find((x) => x.id === packId && !x.opened); if (!pk) return { ok: false, err: 'not_found' };
-  if (s.players.length >= 30) return { ok: false, err: 'squad_full' };
+  if (s.players.length >= CARD_STORE_MAX) return { ok: false, err: 'squad_full' };
   const pv = preview(s, pk); const r = createRng(`packgen:${s.username}:${pk.id}`);
   const pl = generatePlayer(r, { gender: s.club.gender, ovr: pv.ovr, position: pv.position as any, age: pv.age, index: p.seq + 500, seedKey: pk.id }); pl.id = `PP-${pk.id}`; pl.form = Math.max(pl.form, 60); (pl as any)._src = pk.test ? 'paid_pack' : pk.source === 'store' ? 'paid_pack' : 'free_pack'; (pl as any)._ovr0 = pv.ovr;
   if (pk.type === 'youth') pl.potential = Math.max(pl.potential, Math.min(95, pv.ovr + 12));

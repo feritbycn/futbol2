@@ -2212,5 +2212,6 @@
   "news.fdk.referred": "{no}: {name} {cls} nedeniyle Disiplin Kurulu'na sevk edildi. Savunma süresi başladı.",
   "news.fdk.decided": "{no}: Disiplin Kurulu kararı açıklandı ({n} maç). İtiraz süresi başladı.",
   "news.fdk.appeal": "{no}: İtiraz sonuçlandı ({out}). Yeni karar sürümü yayınlandı.",
-  "news.fdk.final": "{no}: Karar kesinleşti ve uygulandı ({n} maç)."
+  "news.fdk.final": "{no}: Karar kesinleşti ve uygulandı ({n} maç).",
+  "menu.stock": "Kart deposu (400)"
 }

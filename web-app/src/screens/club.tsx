@@ -262,7 +262,7 @@ export function FinanceCenter() {
   const R = s.round, last = Math.max(1, R - 1), wk = ledgerSum(e, (x) => x.season === s.season && x.round === last), mo = ledgerSum(e, (x) => x.season === s.season && x.round > last - 4 && x.round <= last), se = ledgerSum(e, (x) => x.season === s.season);
   const series = roundSeries(e, s.season, last, 10), mx = Math.max(1, ...series.flatMap((r) => [r.inc, r.exp]));
   const cs = C.crisisOf(s), run = stadiumRunCosts(e, s.stadiumStage, lg.tier, true).total;
-  const wages = s.players.reduce((a, p) => a + p.contract.salary, 0);
+  const wages = C.wageBill(s);
   const sums = (cats: readonly string[], sign: number) => cats.map((c) => [c, ledgerSum(e, (x) => x.season === s.season && x.cat === c && Math.sign(x.amt) === sign)] as const).map(([c, r]) => [c, sign > 0 ? r.inc : r.exp] as const).filter(([, v]) => v > 0);
   const inc = sums(INCOME_CATS, 1), exp = sums(EXPENSE_CATS, -1), incMax = Math.max(1, ...inc.map(([, v]) => v)), expMax = Math.max(1, ...exp.map(([, v]) => v));
   const upcoming = [[t('fin.up.wages'), -wages], [t('fin.up.stadium'), -run], [t('fin.up.staff'), -Object.values(s.staff).reduce((a, b) => a + b * 150, 0)], [t('fin.up.sponsor'), e.sponsors.active.reduce((a, x) => a + sponsorPayment(x), 0)], [t('fin.up.tv'), lg.tvIncome]] as [string, number][];

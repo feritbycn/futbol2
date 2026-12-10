@@ -49,7 +49,7 @@ export function Stadium() {
 
 export function Finance() {
   const s = useSave(); const lg = G.leagueOf(s.leagueId);
-  const wages = s.players.reduce((a, p) => a + p.contract.salary, 0), staff = Object.values(s.staff).reduce((a, b) => a + b * 150, 0), upkeep = (s.stadiumStage + 1) * 120;
+  const wages = C.wageBill(s), staff = Object.values(s.staff).reduce((a, b) => a + b * 150, 0), upkeep = (s.stadiumStage + 1) * 120;
   const tv = lg.tvIncome, sponsor = Math.round(lg.sponsorPotential * 18 * (1 + s.fans / 5000));
   const row = (k: string, v: number) => <div className="row sm plist" key={k}><span className="sp">{t(k)}</span><b style={{ color: v >= 0 ? 'var(--green)' : 'var(--red)' }}>{v >= 0 ? '+' : ''}{v.toLocaleString()}</b></div>;
   return (

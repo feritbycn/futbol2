@@ -26,7 +26,7 @@ describe('futbolcu paketleri', () => {
   });
   it('kadro dolu: açılmaz ve paket tüketilmez; mevki paketi doğru mevkide; genç/tecrübeli yaş aralığı', () => {
     const s = mkSave('M-TR-4'); (s as any).gold = 500; const g = P.buy(s, 'gk').pack!; const y = P.buy(s, 'youth').pack!; const v = P.buy(s, 'veteran').pack!;
-    const full = s.players.length; while (s.players.length < 30) s.players.push({ ...s.players[0], id: `x${s.players.length}` }); expect(P.open(s, g.id)).toMatchObject({ ok: false, err: 'squad_full' }); expect(P.pOf(s).inv.length).toBe(3); s.players.length = full;
+    const full = s.players.length; while (s.players.length < 400) s.players.push({ ...s.players[0], id: `x${s.players.length}` }); expect(P.open(s, g.id)).toMatchObject({ ok: false, err: 'squad_full' }); expect(P.pOf(s).inv.length).toBe(3); s.players.length = full;
     expect(P.open(s, g.id).player!.position).toBe('GK'); const ya = P.open(s, y.id).player!.age; expect(ya).toBeGreaterThanOrEqual(17); expect(ya).toBeLessThanOrEqual(21); const va = P.open(s, v.id).player!.age; expect(va).toBeGreaterThanOrEqual(29);
   });
   it('geçmiş/albüm: işlem kimliği, başlangıç GEN ve nadirlik değişmez (antrenmanla artsa da); satılsa da albümde kalır', () => {

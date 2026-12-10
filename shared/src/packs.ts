@@ -19,6 +19,8 @@ export const PACKS: Record<PackType, PackDef> = {
   veteran: { id: 'veteran', cost: 35, ovr: [65, 78], table: T([65, 69, 55], [70, 73, 30], [74, 77, 12], [78, 78, 3]), age: [29, 34] },
 };
 export const PACK_TYPES = Object.keys(PACKS) as PackType[];
+/** Kart depolama sınırı: paket/transfer/kiralama/akademi bu sınıra kadar "kadro dolu" demez. */
+export const CARD_STORE_MAX = 400;
 export const rarityOf = (ovr: number): Rarity => (ovr >= 90 ? 'legendary' : ovr >= 85 ? 'elite' : ovr >= 80 ? 'rare' : ovr >= 70 ? 'gold' : ovr >= 60 ? 'silver' : 'bronze');
 /** Her paketin yüzdeleri toplamı %100 olmalıdır (doğrulanır). */
 export const probSum = (d: PackDef) => d.table.reduce((a, r) => a + r[2], 0);

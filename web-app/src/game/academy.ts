@@ -12,7 +12,7 @@ import * as K from './contracts';
 import * as Board from './board';
 import * as Bank from './bank';
 
-export const MIN_PRO_AGE = 18, SIGN_AGE_MAX = 17, MAX_SQUAD = 40, BOOST_COST = 2000;
+export const MIN_PRO_AGE = 18, SIGN_AGE_MAX = 17, MAX_SQUAD = 400, BOOST_COST = 2000;
 export type Trait = 'sprint' | 'vision' | 'wall' | 'sniper' | 'engine' | 'lateBloom';
 export const TRAITS: Trait[] = ['sprint', 'vision', 'wall', 'sniper', 'engine', 'lateBloom'];
 export interface Youth extends Player { trait: Trait | null; joined: number; boosted: number; src: 'academy' | 'scout' }

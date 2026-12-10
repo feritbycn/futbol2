@@ -6,14 +6,14 @@ import * as P from '../game/packs';
 import * as Shop from '../game/shop';
 import { BUNDLES } from '../game/shop';
 import { isTest } from '../game/cards';
-import { PACK_TYPES, PACKS, type PackType, type Player } from '@fi/shared';
+import { CARD_STORE_MAX, PACK_TYPES, PACKS, type PackType, type Player } from '@fi/shared';
 import { Page } from './main';
 import { Modal, PlayerCard } from '../ui/common';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const NAME: Record<PackType, [string, string]> = { bronze: ['Bronz', 'Bronze'], silver: ['Gümüş', 'Silver'], gold: ['Altın', 'Gold'], premium: ['Premium', 'Premium'], gk: ['Kaleci', 'Goalkeeper'], def: ['Defans', 'Defender'], mid: ['Orta saha', 'Midfielder'], fwd: ['Forvet', 'Forward'], wing: ['Kanat', 'Winger'], youth: ['Genç (17–21)', 'Youth (17–21)'], veteran: ['Tecrübeli (29–34)', 'Veteran (29–34)'] };
 const SECS: Record<string, number> = { bronze: 1.5, silver: 2, gold: 2.5, rare: 3.5, elite: 4.5, legendary: 6 };
-const ERR: Record<string, [string, string]> = { no_gold: ['Altın yetersiz', 'Not enough gold'], squad_full: ['Kadro dolu (30)', 'Squad full (30)'], not_found: ['Paket bulunamadı', 'Pack not found'], price_changed: ['Fiyat değişti', 'Price changed'] };
+const ERR: Record<string, [string, string]> = { no_gold: ['Altın yetersiz', 'Not enough gold'], squad_full: ['Kart deposu dolu (400): fazla kartları sat', 'Card storage full (400): sell extra cards'], not_found: ['Paket bulunamadı', 'Pack not found'], price_changed: ['Fiyat değişti', 'Price changed'] };
 const RC: Record<string, string> = { bronze: '#b0703a', silver: '#b8c0c8', gold: '#f0c040', rare: '#7a5cff', elite: '#111', legendary: '#6fd6ff' };
 const RN: Record<string, [string, string]> = { bronze: ['Bronz', 'Bronze'], silver: ['Gümüş', 'Silver'], gold: ['Altın', 'Gold'], rare: ['Nadir', 'Rare'], elite: ['Elit', 'Elite'], legendary: ['EFSANEVİ', 'LEGENDARY'] };
 /** Paket mağazası/envanter/açılış. Sonuç animasyondan ÖNCE belirlenir; "Atla" yalnız görseli geçer, sonucu değiştirmez. */
@@ -25,6 +25,7 @@ export function PacksScreen() {
   const d = PACKS[sel], pc = P.compareTo(s, res?.player || ({} as any));
   return <Page title={L('Futbolcu paketleri', 'Player packs')} back>
     <div className="card sm"><b>{L('Altın', 'Gold')}: {P.goldOf(s)}</b>{test && <button className="btn sm sec" style={{ marginLeft: 8 }} onClick={() => { mut((x: G.Save) => P.grantTestGold(x)); notify('+1000 TEST'); }}>+1000 {L('test altını', 'test gold')}</button>}<div className="mut">{L('Her paket 1 futbolcu verir. Olasılıklar sabit ve herkes için aynıdır; garanti, gizli oran ve harcamaya bağlı ayar yoktur. Altın gerçek paraya çevrilemez/aktarılamaz; bu sürümde mağaza ödemesi kapalıdır.', 'Each pack gives 1 player. Odds are fixed and identical for everyone; no guarantees, hidden odds or spend-based tuning. Gold cannot be cashed out or transferred; store payments are off in this build.')}</div></div>
+    <button className="card row" style={{ width: '100%', minHeight: 48, textAlign: 'left' }} onClick={() => useStore.getState().go('stock')}><span className="sp"><b>{L('Kart deposu', 'Card storage')}</b>: {s.players.length} / {CARD_STORE_MAX}</span><b className="gold">{L('Fazlaları sat', 'Sell extras')}</b></button>
     <div className="seg scroll">{([['shop', L('Mağaza', 'Shop')], ['inv', `${L('Envanter', 'Inventory')} (${rec.inv.length})`], ['hist', L('Geçmiş', 'History')], ['album', L('Albüm', 'Album')]] as const).map(([k, n]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k as any)}>{n}</button>)}</div>
     {tab === 'shop' && <><div className="seg scroll">{PACK_TYPES.map((t) => <button key={t} className={sel === t ? 'on' : ''} onClick={() => setSel(t)}>{L(...NAME[t])}</button>)}</div>
       <div className="card"><b>{L(...NAME[sel])} • {d.cost} {L('altın', 'gold')} • 1 {L('futbolcu', 'player')}</b><div className="sm mut">{L('Olasılık tablosu', 'Odds table')} (v{P.info(sel).version}) • GEN {d.ovr[0]}–{d.ovr[1]}{d.positions ? ` • ${d.positions.join('/')}` : ''}{d.age ? ` • ${L('yaş', 'age')} ${d.age[0]}–${d.age[1]}` : ''}</div>

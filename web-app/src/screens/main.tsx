@@ -74,7 +74,7 @@ function Assistant() {
   if (s.tactics.press === 'high' || s.tactics.press === 'full') msgs.push(t('assistant.pressTired'));
   if (s.chemistry < 50) msgs.push(t('assistant.chem'));
   const gks = s.players.filter((p) => p.position === 'GK'); if (gks.length && Math.max(...gks.map((g) => g.ovr)) < G.leagueOf(s.leagueId).baseOvr - 6) msgs.push(t('assistant.keeper'));
-  const wages = s.players.reduce((a, p) => a + p.contract.salary, 0); if (wages * 8 > s.money) msgs.push(t('assistant.wage'));
+  const wages = C.wageBill(s); if (wages * 8 > s.money) msgs.push(t('assistant.wage'));
   const bf = s.players.find((p) => !s.lineupIds.includes(p.id) && p.position === 'ST' && p.form > 70); if (bf) msgs.push(t('assistant.benchForm'));
   return <div className="card"><h3><Icon name="wand" size={14} /> {t('assistant.title')}</h3>{msgs.length ? msgs.slice(0, 4).map((m, i) => <p key={i} className="sm" style={{ margin: '4px 0' }}>• {m}</p>) : <span className="mut sm">{t('assistant.none')}</span>}<p className="mut" style={{ fontSize: 10 }}>{t('assistant.rule')}</p></div>;
 }
