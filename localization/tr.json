@@ -2138,5 +2138,6 @@
   "menu.watchlist": "Takip ve karşılaştırma",
   "news.watch.up": "{name} değeri yükseldi: {from} → {to}",
   "news.watch.down": "{name} değeri düştü: {from} → {to}",
-  "menu.templates": "Kadro ve taktik şablonları"
+  "menu.templates": "Kadro ve taktik şablonları",
+  "menu.fanClub": "Taraftar dernekleri"
 }

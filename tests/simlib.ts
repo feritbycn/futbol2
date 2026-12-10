@@ -4,7 +4,10 @@ import { simulateMatch } from '@fi/match-engine';
 import { BIZ, bizUnlocked, bizBuildCost, CATS, catRef, PRODUCTS } from '@fi/shared';
 
 export type Policy = { buy?: 'rich' | 'normal'; price: number; invest: boolean; sponsors: boolean; leagueId: string; gender?: 'M' | 'F'; ads?: boolean };
-export const mkSave = (leagueId: string, gender: 'M' | 'F' = 'M') => G.newSave({ lang: 'tr', username: 'Sim' + leagueId, guest: true, club: { name: 'Sim FK', short: 'SIM', country: 'TR', leagueId, gender, colors: ['#123456', '#ffcc00'], emblem: { shape: 0, icon: 0, pattern: 0 } } as any } as any);
+/** Deterministik: newSave tohumu Date.now() içerir; test kaydı sabit zamanla kurulur (aynı lig → aynı kadro). */
+const FIXED_NOW = 1_700_000_000_000;
+export const mkSave = (leagueId: string, gender: 'M' | 'F' = 'M') => { const real = Date.now; Date.now = () => FIXED_NOW; try { return mkSave0(leagueId, gender); } finally { Date.now = real; } };
+const mkSave0 = (leagueId: string, gender: 'M' | 'F' = 'M') => G.newSave({ lang: 'tr', username: 'Sim' + leagueId, guest: true, club: { name: 'Sim FK', short: 'SIM', country: 'TR', leagueId, gender, colors: ['#123456', '#ffcc00'], emblem: { shape: 0, icon: 0, pattern: 0 } } as any } as any);
 export function buyStep(s: G.Save, p: Policy) {
   if (!p.buy) return;
   if (p.buy === 'rich' && !(s as any)._rich) { (s as any)._rich = 1; s.money += 4_000_000; }
