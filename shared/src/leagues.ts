@@ -47,7 +47,7 @@ const SUFFIX_TR = ['Spor', 'Gücü', 'Yıldızı', 'Kartalları', 'Aslanları', 
 const PALETTE = ['#0b3d91', '#c8102e', '#f2b705', '#0a7d4b', '#6a1b9a', '#111827', '#e85d04', '#0891b2', '#be185d', '#475569', '#7c2d12', '#1d4ed8'];
 const WPALETTE = ['#be185d', '#7e22ce', '#e11d74', '#9d174d', '#c026d3', '#f43f5e', '#a21caf', '#db2777'];
 
-export const TEAMS_PER_LEAGUE = 12;
+export const TEAMS_PER_LEAGUE = 20;
 
 function leagueBaseOvr(tier: number): number { return [76, 66, 58, 52, 48][Math.min(tier, 4)]; }
 

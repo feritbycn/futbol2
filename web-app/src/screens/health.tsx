@@ -6,7 +6,7 @@ import * as G from '../game/state';
 import * as D from '../game/discipline';
 import { Icon, Modal, PlayerCard } from '../ui/common';
 import { Page } from './main';
-import { ProdIcon, useCfgSync } from './discipline';
+import { ProdIcon, useCfgSync, errTxt } from './discipline';
 import { useConfirm } from './productPanel';
 import { useAdWatch } from './adFlow';
 import { dateStr } from '../game/calendar';
@@ -45,7 +45,7 @@ export function HealthCenter() {
 function InjDetail({ p }: { p: G.Save['players'][number] }) {
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const c = IC.caseOf(s, p); const [busy, setBusy] = useState(false); if (!c) return null; const cfg = D.cfgOf(s); const lang = getLang() === 'tr' ? 'tr' : 'en';
   const hist = D.disc(s).hist.filter((h: any) => h.pid === p.id).slice(0, 5); const after = IC.planAfter(c.left, c.type);
-  const plan = async () => { setBusy(true); try { for (let i = 0; i < 2; i++) { const r = await A.playAd({ cat: 'health', pid: p.id }); if (!r.ok) { notify(L('Reklam tamamlanmadı; plan uygulanmadı, hak harcanmadı.', 'Ad not completed; plan not applied, nothing spent.')); return; } } const r = mut((x: G.Save) => IC.intensivePlan(x, p.id, { day: (y) => D.rollDay(y), limitHealth: D.cfgOf(x).limits.health, limitTotal: D.cfgOf(x).totalAdsPerDay })) as any; notify(r.ok ? `${r.before} → ${r.after} ${L('maç', 'match')}` : String(r.err)); } finally { setBusy(false); } };
+  const plan = async () => { if (IC.planAfter(c.left, c.type) >= c.left) { notify(errTxt('min_reached')); return; } setBusy(true); try { for (let i = 0; i < 2; i++) { const r = await A.playAd({ cat: 'health', pid: p.id }); if (!r.ok) { notify(L('Reklam tamamlanmadı; plan uygulanmadı, hak harcanmadı.', 'Ad not completed; plan not applied, nothing spent.')); return; } } const r = mut((x: G.Save) => IC.intensivePlan(x, p.id, { day: (y) => D.rollDay(y), limitHealth: D.cfgOf(x).limits.health, limitTotal: D.cfgOf(x).totalAdsPerDay })) as any; notify(r.ok ? `${r.before} → ${r.after} ${L('maç', 'match')}` : errTxt(r.err)); } finally { setBusy(false); } };
   return <div className="sm" style={{ marginTop: 6, borderTop: '1px solid var(--line,#333)', paddingTop: 6 }}>
     <div>{L('Ağırlık', 'Severity')}: <b>{{ light: L('Hafif', 'Light'), medium: L('Orta', 'Medium'), serious: L('Ağır', 'Serious') }[c.severity]}</b> • {L('Normal iyileşme', 'Normal recovery')}: {c.normalLeft} {L('maç', 'match')} (~{IC.daysFor(c.normalLeft)} {L('gün', 'days')}) • {L('Güncel', 'Current')}: <b>{c.left} {L('maç', 'match')}</b> (~{IC.daysFor(c.left)} {L('gün', 'days')})</div>
     <div>{L('Başlangıç', 'Started')}: {L('Sezon', 'Season')} {c.startSeason}, {L('hafta', 'week')} {c.startRound} • {L('Minimum güvenli oyun', 'Min safe play')}: {c.minSafe} {L('maç', 'match')} • {L('Sağlık ekibi etkisi', 'Medical staff')}: %{D.staffHealth(s)}</div>

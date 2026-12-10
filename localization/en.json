@@ -1111,7 +1111,7 @@
   "notif.suspended": "{n} suspended player(s)",
   "notif.offers": "{n} transfer offer(s)",
   "notif.starReady": "{n} player(s) ready for a star",
-  "notif.match": "Match ready to play",
+  "notif.match": "Match ready: {opp} (round {round}, {ha})",
   "notif.cupDue": "Your cup match is ready to play.",
   "notif.seasonEnd": "Season finished",
   "picker.hint": "Pick a player from your starting XI. Best suited are listed first.",

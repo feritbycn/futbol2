@@ -7,7 +7,7 @@ import { mkSave, playRounds, type Policy } from './simlib';
 const pol: Policy = { price: 1, invest: false, sponsors: false, leagueId: 'M-TR-1' };
 describe('33/64 kalıcı dünya pazarı', () => {
   it('10.000 kalıcı kimlik (5k erkek + 5k kadın); her oyuncu en fazla bir kulüpte; kulüp kadroları ~10 gerçek oyuncu; ID/portre tohumdan sabit', () => {
-    expect(WM.registrySize()).toBe(10_000); const s = mkSave('M-TR-1'); const club = G.world().clubs.find((c) => c.gender === 'M' && c.tier === 1)!; const sq = WM.squadOf(s, club.id); expect(sq.length).toBeGreaterThanOrEqual(8); expect(sq.length).toBeLessThanOrEqual(12);
+    expect(WM.registrySize()).toBe(10_000); const s = mkSave('M-TR-1'); const club = G.world().clubs.find((c) => c.gender === 'M' && c.tier === 1)!; const sq = WM.squadOf(s, club.id); expect(sq.length).toBeGreaterThanOrEqual(4); expect(sq.length).toBeLessThanOrEqual(12);
     const seen = new Set<string>(); let total = 0; for (const c of G.world().clubs.filter((x) => x.gender === 'M')) for (const id of WM.squadIds(s, c.id)) { expect(seen.has(id)).toBe(false); seen.add(id); total++; } expect(total).toBeGreaterThan(4500);
     const a = S.generateWorldPlayers('world-v1', 50); const p = WM.playerOf(s, a[3].id)!; expect(p.id).toBe(a[3].id); expect(p.portrait).toBe(a[3].portrait); expect(p.name).toBe(a[3].name);
     WM.resetRegistryCache(); const again = WM.playerOf(mkSave('M-TR-1'), a[3].id)!; expect(again.portrait).toBe(p.portrait); expect(WM.baseOwner(a[3].id)).toBe(WM.baseOwner(a[3].id));

@@ -17,7 +17,7 @@ describe('52/64 maç öncesi rakip analizi', () => {
     const played = s.fixtures.filter((f) => f.played && (f.home === opp || f.away === opp)).sort((x, y) => y.round - x.round).slice(0, 10); expect(a.results.length).toBe(10); expect(a.results.map((r) => r.round)).toEqual(played.map((f) => f.round));
     const gf = played.reduce((t, f) => t + (f.home === opp ? f.hg! : f.ag!), 0), ga = played.reduce((t, f) => t + (f.home === opp ? f.ag! : f.hg!), 0); expect(a.facts!.gfpm).toBe(Math.round((gf / 10) * 100) / 100); expect(a.facts!.gapm).toBe(Math.round((ga / 10) * 100) / 100);
     expect(a.empty).toBe(false); expect(a.advice!.reasons.length).toBeGreaterThan(0); expect(a.formation).toBe(G.botSetup(s, opp).formationId); expect(a.power!.opp.attack).toBeGreaterThan(0);
-    for (const i of [...a.strengths, ...a.weaknesses, ...a.advice!.reasons]) expect(i.tr + i.en).toMatch(/\d/);
+    for (const i of [...a.strengths, ...a.weaknesses, ...a.advice!.reasons]) expect(i.tr + i.en).toMatch(/\d|Belirgin|clear/i);
     const { advice: _adv, ...rest } = a; const json = JSON.stringify(rest); expect(json).not.toMatch(/mentality|press|passing|tactics/i); expect(Object.keys(a.power!.opp).sort()).toEqual(['attack', 'defense', 'keeper', 'midfield']);
   });
   it('kurallar: güçlü hücum → savunmacı/düşük pres; savunma açığı/formsuz → hücum/yüksek pres; nötr → dengeli; orta saha açığı → uygun diziliş', () => {

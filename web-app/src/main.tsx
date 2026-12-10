@@ -17,6 +17,6 @@ document.addEventListener('visibilitychange', () => {
 
 // Otomatik maç ilerlemesi: açıkken 30 sn'de bir, arka plandan dönünce hemen kontrol edilir.
 const tickAuto = () => { const st = useStore.getState(); if (!st.save) return; if ((st.save as G.Save).seasonStarted === true) st.mutate((x: G.Save) => { C.ensureSales(x); C.tickCombine(x); }); const due = (st.save as G.Save).nextMatchAt; if (due && Date.now() >= due) st.mutate((x: G.Save) => { const n = G.autoPlayDue(x); if (n) setTimeout(() => useStore.getState().notify?.(`⚽ ${n}`), 0); }); };
-setInterval(tickAuto, 30_000);
+setInterval(tickAuto, 10_000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tickAuto(); });
 setTimeout(tickAuto, 1500);

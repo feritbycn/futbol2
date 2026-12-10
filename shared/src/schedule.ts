@@ -14,7 +14,8 @@ export function roundRobin(teamIds: string[], rng?: Rng): Fixture[] {
     for (let i = 0; i < half; i++) {
       let h = arr[i], a = arr[n - 1 - i];
       if (h === '__bye__' || a === '__bye__') continue;
-      if ((r + i) % 2 === 1) [h, a] = [a, h];
+      // Berger: sabit takım (i=0) tur boyu dönüşümlü; diğer çiftlerde ev sahibi dönüşümlü → art arda iç/dış saha en aza iner (takım başına ~1 kırılma)
+      if (i === 0 ? r % 2 === 1 : r % 2 === 0) [h, a] = [a, h];
       first.push({ round: r + 1, home: h, away: a, played: false, id: `r${r + 1}_${h}_${a}` });
     }
     arr.splice(1, 0, arr.pop() as string);

@@ -273,6 +273,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   IC.afterMatch(s, new Set(res.players.filter((x) => x.side === mySide && x.minutes > 0).map((x) => x.id)), `${s.username}:${s.season}:${f.id}`); // 24: erken dönenin nüksü
   { const reds = res.players.filter((x) => x.side === mySide && x.red > 0).map((x) => ({ id: x.id, name: x.name })); FDK.afterOfficialMatch(s); if (!(f as any).friendly) FDK.onMatchDone(s, { matchId: f.id, round: f.round, home: myHome, gf, ga, reds, allReds: res.players.filter((x) => x.red > 0).length, tension: 0.3 + (gf < ga ? 0.15 : 0) + (reds.length ? 0.2 : 0) }); } // 25: FDK sevki (nadir, deterministik)
   TD.after(s, f, f.round >= totalRounds(s)); // 03: otomatik teknik ekip sayacı/kapsam sonu
+  if (TD.fastMode(s)) s.nextMatchAt = Date.now(); // 'kontrolü geri alana kadar'/'sezon sonuna kadar' otomatik: sonraki maç 3 saat beklemeden gelir
   // loans tick
   for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null && !(p as any)._loanId) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) { WM.claim(s, p.id, MY_ID, (p as any)._loanFrom ?? null, { kind: 'loan' }); s.players = s.players.filter((x) => x.id !== p.id); } } }
   if (s.round % 4 === 0) { WM.botTransfers(s, s.marketSeed + 1); s.market = genMarket(s, ++s.marketSeed); genOffers(s); } Watch.sync(s); // 59/64: gerçek değer değişimi (opt-in haber)
@@ -363,12 +364,12 @@ export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
   if (s.seasonStarted === false || seasonOver(s)) return 0;
   if (LIVE.id) return 0; // canlı maç sürerken otomatik ikinci maç oynanmaz
   if (!s.nextMatchAt) { s.nextMatchAt = now + MATCH_INTERVAL_MS; return 0; }
-  let n = 0;
-  while (n < max && now >= (s.nextMatchAt as number) && !seasonOver(s)) {
+  let n = 0; if (TD.fastMode(s)) max = Math.max(max, 60);
+  while (n < max && (now >= (s.nextMatchAt as number) || TD.fastMode(s)) && !seasonOver(s)) {
     const f = myFixture(s); if (!f) break;
-    const due: number = s.nextMatchAt!; C.ensureSales(s, due); C.tickCombine(s, due); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); TD.prepare(s, f); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = due + MATCH_INTERVAL_MS; n++;
+    const due: number = s.nextMatchAt!; C.ensureSales(s, due); C.tickCombine(s, due); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); TD.prepare(s, f); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = TD.fastMode(s) ? now : due + MATCH_INTERVAL_MS; n++;
   }
-  if (n === max && now >= (s.nextMatchAt as number)) s.nextMatchAt = now + MATCH_INTERVAL_MS;
+  if (n === max && now >= (s.nextMatchAt as number) && !TD.fastMode(s)) s.nextMatchAt = now + MATCH_INTERVAL_MS;
   return n;
 }
 /** Yıldız yükseltme GERÇEKTEN maç gücünü artırır: her yıldız tüm özelliklere +2 (en çok 99). */
@@ -498,7 +499,7 @@ export function teachSkill(s: Save, playerId: string, skillId: SkillId): { ok: b
   s.money -= cost; if (have) have.tier = tier as any; else p.skills.push({ id: skillId, tier: 1 } as any);
   addXp(s, 8); return { ok: true, tier };
 }
-export interface Notif { icon: string; key: string; p?: Record<string, string | number>; go?: string }
+export interface Notif { icon: string; key: string; p?: Record<string, string | number>; go?: string; sig?: string; seen?: boolean }
 export function notifications(s: Save): Notif[] {
   const out: Notif[] = [];
   const inj = s.players.filter((p) => p.injury).length; if (inj) out.push({ icon: 'injury', key: 'notif.injured', p: { n: inj }, go: 'team' });
@@ -506,15 +507,20 @@ export function notifications(s: Save): Notif[] {
   const ret = s.players.filter((p) => p.suspension === 1).length; if (ret) out.push({ icon: 'redcard', key: 'notif.discReturn', p: { n: ret }, go: 'discipline' });
   if (s.offers?.length) out.push({ icon: 'swap', key: 'notif.offers', p: { n: s.offers.length }, go: 'transfer' });
   const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });
-  const f = myFixture(s); if (f) out.push({ icon: 'ball', key: 'notif.match', go: 'matches' });
+  const f = myFixture(s); if (f) { const oid = f.home === MY_ID ? f.away : f.home; out.push({ icon: 'ball', key: 'notif.match', p: { opp: clubDef(s, oid)?.name || oid, round: f.round, ha: f.home === MY_ID ? 'İç saha' : 'Deplasman' }, go: 'matches', sig: `match:${f.id}` }); }
   if (seasonOver(s)) out.push({ icon: 'trophy', key: 'notif.seasonEnd', go: 'seasonEnd' });
   if (Contracts.expiring(s).length) out.push({ icon: 'handshake', key: 'notif.contractWarn', go: 'contracts' });
   if (Away.unreadCount(s) > 0) out.push({ icon: 'clock', key: 'notif.away', go: 'away' });
   if (Press.openQuestion(s)) out.push({ icon: 'press', key: 'notif.pressOpen', go: 'press' });
   if (Cups.dueCupFixtures(s).length) out.push({ icon: 'trophy', key: 'notif.cupDue', go: 'cups' });
   const off = C.ensureEco(s).notifOff || {}; for (const n of C.clubNotifs(s)) if (!off[n.type]) out.push({ icon: n.icon, key: n.key, p: n.p, go: n.go });
-  return out;
+  const seen = ((s as any).notifSeen || {}) as Record<string, number>;
+  for (const n of out) { n.sig ||= `${n.key}:${JSON.stringify(n.p || {})}`; n.seen = !!seen[n.sig]; }
+  return out.sort((a, b) => Number(!!a.seen) - Number(!!b.seen));
 }
+/** Bildirim açılınca/okununca "görüldü" işaretlenir; içerik (sayı, maç) değişince yeniden yeni sayılır. */
+export function markNotifSeen(s: Save, sig?: string) { const a = s as any; a.notifSeen ||= {}; if (sig) a.notifSeen[sig] = s.round; else for (const n of notifications(s)) a.notifSeen[n.sig!] = s.round; const ks = Object.keys(a.notifSeen); if (ks.length > 200) for (const k of ks.slice(0, 100)) delete a.notifSeen[k]; }
+export const unseenNotifs = (s: Save) => notifications(s).filter((n) => !n.seen).length;
 
 export const SQUAD_CAP = 40;
 /** Otomatik Kur: açık dizilişler içinde en yüksek takım gücünü veren dizilişi ve ilk 11'i seçer. */

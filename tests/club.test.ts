@@ -20,6 +20,7 @@ describe('kabul testleri (§43)', () => {
   });
   it('aynı maçın bilet geliri iki kez yazılmaz', () => {
     const s = mkSave('M-TR-4'); const f = G.myFixture(s)!; C.ensureSales(s); C.beginMatch(s, f);
+    if (f.home !== G.MY_ID) return; // yeni fikstürde ilk maç deplasman olabilir: bilet geliri yalnız iç sahada
     const e = C.ensureEco(s), key = `tix:${f.id}`; const before = e.ledger.filter((x) => x.key === key).length;
     const r = simulateMatch(G.matchConfig(s, f)); G.finishMyMatch(s, f, r);
     const n1 = e.ledger.filter((x) => x.key === key).length; expect(n1 - before).toBeLessThanOrEqual(1);

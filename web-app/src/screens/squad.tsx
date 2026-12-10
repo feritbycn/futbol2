@@ -108,7 +108,7 @@ export function Development() {
 }
 
 export function Notifications() {
-  const s = useSave(), go = useStore((x) => x.go), notify = useStore((x) => x.notify);
+  const s = useSave(), go = useStore((x) => x.go), notify = useStore((x) => x.notify), mut = useStore((x) => x.mutate);
   const list = G.notifications(s); const lang = getLang() === 'en' ? 'en' : 'tr'; const T = (tr: string, en: string) => (lang === 'tr' ? tr : en);
   const [inbox, setInbox] = React.useState<any[]>([]); const [prefs, setPrefs] = React.useState<Awaited<ReturnType<typeof P.loadPrefs>>>(null); const [st, setSt] = React.useState<Awaited<ReturnType<typeof P.pushStatus>>>(null); const [open, setOpen] = React.useState(false);
   const refresh = () => { void P.loadInbox().then(setInbox); void P.pushStatus().then(setSt); };
@@ -122,7 +122,7 @@ export function Notifications() {
     {list.length === 0 && inbox.length === 0 && local.length === 0 && <div className="card center mut">{t('notif.none')}</div>}
     {inbox.map((n) => <button key={n.id} className="card row" style={{ width: '100%', textAlign: 'start', opacity: n.read ? 0.7 : 1 }} onClick={() => tap(n)}><Icon name={n.cat === 'match' ? 'ball' : n.cat === 'message' ? 'chat' : n.cat === 'health' ? 'injury' : 'bell'} size={24} /><div className="sp"><b>{n.title}</b><div className="sm mut">{n.body}</div></div>{!n.read && <Tag c="g">{T('Yeni', 'New')}</Tag>}</button>)}
     {local.map((n: any) => <button key={n.id} className="card row" style={{ width: '100%', textAlign: 'start' }} onClick={() => tap(n)}><Icon name="bell" size={24} /><div className="sp"><b>{n.title}</b></div></button>)}
-    {list.map((n, i) => <button key={i} className="card row" style={{ width: '100%', textAlign: 'start' }} onClick={() => n.go && go(n.go)}><Icon name={n.icon} size={24} style={{ color: 'var(--gold)' }} /><span className="sp">{t(n.key, n.p)}</span></button>)}
+    {list.map((n, i) => <button key={i} className="card row" style={{ width: '100%', textAlign: 'start', opacity: n.seen ? 0.6 : 1 }} onClick={() => { mut((x: G.Save) => G.markNotifSeen(x, n.sig)); if (n.go) go(n.go); }}><Icon name={n.icon} size={24} style={{ color: n.seen ? 'var(--mut)' : 'var(--gold)' }} /><span className="sp">{t(n.key, n.p)}</span>{!n.seen && <Tag c="g">{T('Yeni', 'New')}</Tag>}</button>)}
     {open && <Modal onClose={() => setOpen(false)}><h3 style={{ marginTop: 0 }}>{T('Bildirim tercihleri', 'Notification preferences')}</h3>
       {!prefs ? <p className="sm mut">{T('Tercihler hesabına bağlıdır; çevrimiçi giriş yap.', 'Preferences are tied to your account; sign in online.')}</p> : <>
         <label className="row" style={{ justifyContent: 'space-between', padding: '6px 0' }}><span>{T('Tüm bildirimler', 'All notifications')}</span><input type="checkbox" checked={prefs.enabled} onChange={async (e) => { const r = await P.savePrefs({ enabled: e.target.checked }); if (r) setPrefs(r as any); }} /></label>

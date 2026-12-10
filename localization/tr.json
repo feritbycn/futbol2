@@ -1111,7 +1111,7 @@
   "notif.suspended": "{n} cezalı oyuncu",
   "notif.offers": "{n} transfer teklifi",
   "notif.starReady": "{n} oyuncu yıldız için hazır",
-  "notif.match": "Maç oynanmaya hazır",
+  "notif.match": "{ha} maçı hazır: {opp} ({round}. hafta)",
   "notif.cupDue": "Kupa maçınız oynanmayı bekliyor.",
   "notif.seasonEnd": "Sezon bitti",
   "picker.hint": "İlk 11'den bir oyuncu seç. En uygun olanlar üstte.",
