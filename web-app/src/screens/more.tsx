@@ -90,7 +90,7 @@ export function Store() {
   const ad = () => { if (s.adsDay === today && s.adsToday >= 5) return notify(t('store.adLimit')); mut((x: G.Save) => { if (x.adsDay !== today) { x.adsDay = today; x.adsToday = 0; } x.adsToday++; x.diamonds += 5; }); notify('+5 (test)'); };
   return (
     <Page title={t('store.title')} back>
-      <div className="seg" style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>{CATS.map(([id, tr, en]) => <button key={id} className={cat === id ? 'on' : ''} style={{ whiteSpace: 'nowrap' }} onClick={() => setCat(id)}>{getLang() === 'tr' ? tr : en}</button>)}</div>
+      <div className="seg scroll">{CATS.map(([id, tr, en]) => <button key={id} className={cat === id ? 'on' : ''} style={{ whiteSpace: 'nowrap' }} onClick={() => setCat(id)}>{getLang() === 'tr' ? tr : en}</button>)}</div>
       {cat === 'feat' && <ProductPanel mode="store" only={['disciplinePack', 'treatPro', 'energyTeam', 'moraleTeam', 'speed24']} />}
       {cat === 'gold' && <GoldShop only="gold" />}{cat === 'trainBox' && <GoldShop only="cards" />}
       {cat === 'gems' && <>      <div className="card"><p className="sm" style={{ color: 'var(--gold)' }}>{t('store.demoNote')}</p><p className="sm mut">{t('store.noPayToWin')}</p></div>

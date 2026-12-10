@@ -61,7 +61,8 @@ export function after(s: Save, f: { id: string; home: string; away: string; hg?:
 /** Aktif ve süreli (maç başına bekleme istemeyen) mod: kontrolü geri alana / sezon sonuna kadar. */
 /** Uygulama açıkken maç aralığı (5 ya da 10 dk, kullanıcı seçer); kapalı/arka planda 3 saat. Arka planda hızlandırma yok. */
 export const isVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
-export const intervalMs = (_s: Save) => 7 * (isVisible() ? CT.dayOpenMin : CT.dayClosedMin) * 60_000; // bir maç haftası = 7 oyun günü; gün süresi yönetim panelinden
+export const TEST_DAY_MS = 1000; // TEST MODU: oyun günü 1 gerçek sn → maçlar arası dakika beklemesi yok
+export const intervalMs = (s: Save) => (s.settings as any)?.testMode ? 7 * TEST_DAY_MS : 7 * (isVisible() ? CT.dayOpenMin : CT.dayClosedMin) * 60_000; // bir maç haftası = 7 oyun günü; gün süresi yönetim panelinden
 export function setOpenMin(s: Save, m: 5 | 10) { tdOf(s).openMin = m === 10 ? 10 : 5; }
 /** Uygulama tekrar görünür olunca bekleme 5/10 dk'ya indirilir (3 saatlik bekleme açık uygulamada sürmez). */
 export function clampVisible(_s: Save, _now = Date.now()) { return false; } // tarih tabanlı çalışma: bekleme hesabı autoCalendarTick içinde

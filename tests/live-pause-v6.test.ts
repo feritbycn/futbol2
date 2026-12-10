@@ -67,3 +67,10 @@ describe('canlı motor: duraklama gerçekten motoru durdurur', () => {
     expect(b.engine.tick).toBeLessThanOrEqual(noPause); VC.cfg = mergeVarCfg(null);
   });
 });
+
+describe('test modu: maç beklemesi yok', () => {
+  it('test modu açıkken bir maç haftası 7 sn, kapalıyken yönetim panelindeki süre', async () => {
+    const TD = await import('../web-app/src/game/autoTd'); const s = mk(); expect(TD.intervalMs(s)).toBeGreaterThan(60_000);
+    (s.settings as any).testMode = true; expect(TD.intervalMs(s)).toBe(7000); (s.settings as any).testMode = false; expect(TD.intervalMs(s)).toBeGreaterThan(60_000);
+  });
+});
