@@ -1,6 +1,8 @@
-import { nextMatchEta } from '../game/state';
-import { dateStr, calRead } from '../game/calendar';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import * as MS from '../game/matchservice';
+import * as AB from '../game/autoBanner';
+import { headerVM } from '../game/headerState';
+import { clubDef, MY_ID } from '../game/state';
 import { emblemSvg, jerseySvg, xpForNextLevel, effectForRank, ANIMATED } from '@fi/shared';
 import { t, fmt, getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -30,25 +32,44 @@ export const money = (n: number) => (Math.abs(n) >= 10_000_000 ? fmt(n) : Math.r
 export function Capsule({ icon, value, onPlus, kind }: { icon: string; value: string; onPlus?: () => void; kind: 'gold' | 'gem' }) {
   return <div className={`cap ${kind}`}><Icon name={icon} size={18} /><b>{value}</b>{onPlus && <button aria-label="+" onClick={onPlus}><Icon name="plus" size={13} /></button>}</div>;
 }
-/** Oyun tarihi: profil bloğunun altında küçük satır (kutu yok). Maç gününde yalnız "Maç günü"; aksi hâlde maça kalan süre. Tarih gerçek zamanla kendiliğinden akar. */
-const CalIco = () => <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden style={{ flex: 'none' }}><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
-function DateLine() {
-  const s = useStore((x) => x.save); const [, force] = React.useReducer((x: number) => x + 1, 0); React.useEffect(() => { const i = setInterval(force, 2000); return () => clearInterval(i); }, []);
-  if (!s) return null; const tr = getLang() === 'tr'; const lg = tr ? 'tr' : 'en'; const e = nextMatchEta(s); const md = !!e && e.days === 0 && e.hours === 0 && e.md <= e.today;
-  return <span className="dateline" style={{ display: 'flex', flexDirection: 'column', fontSize: 10.5, lineHeight: 1.25, opacity: 0.95, whiteSpace: 'nowrap', marginTop: 1 }}>
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><CalIco />{tr ? 'Bugün' : 'Today'}: <b>{dateStr(s, calRead(s).day, lg)}</b></span>
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: md ? 'var(--gold)' : undefined }}>{!e ? (tr ? 'Sezon bitti' : 'Season over') : <>{tr ? 'Maç' : 'Match'}: <b>{dateStr(s, e.md, lg)}</b>{md ? <b> · {tr ? 'Maç günü' : 'Match day'}</b> : <> · {tr ? `${e.days}g ${e.hours}sa` : `${e.days}d ${e.hours}h`}</>}</>}</span></span>;
+/** Kompakt üst bilgi paneli (ekran referansına göre): normal modda tarih · sonraki maç · geri sayım; canlı maçta tek bir canlı skor şeridine dönüşür. Tek merkezi durum: game/headerState. */
+const Ic = ({ d, size = 14 }: { d: React.ReactNode; size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden style={{ flex: 'none' }} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
+const ICO = {
+  cal: <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  ball: <><circle cx="12" cy="12" r="9" /><path d="m12 8 3.4 2.4-1.3 4H9.9l-1.3-4L12 8ZM12 3v5M15.4 10.4l5-1.6M14.1 14.4l3 4M9.9 14.4l-3 4M8.6 10.4l-5-1.6" /></>,
+  watch: <><circle cx="12" cy="13.5" r="7" /><path d="M12 10v4l2.5 1.5M9.5 3h5M12 3v3.5" /></>,
+};
+const Crest18 = ({ id }: { id: string }) => { const s = useStore((x) => x.save)!; const club = id === MY_ID ? s.club : id ? clubDef(s, id) : undefined; return <span className="hl-crest" style={{ display: 'inline-flex' }}>{club ? <Emblem club={club as any} size={20} /> : <span style={{ width: 20, display: 'inline-block' }} />}</span>; };
+function HeaderCaps() {
+  const s = useStore((x) => x.save)!, go = useStore((x) => x.go); useSyncExternalStore(MS.subscribe, MS.version); useSyncExternalStore(AB.subscribe, AB.version);
+  const [, force] = React.useReducer((x: number) => x + 1, 0); React.useEffect(() => { const i = setInterval(force, 1000); return () => clearInterval(i); }, []);
+  const tr = s.lang !== 'en'; const vm = headerVM(s); const fx = s.fixtures.find((f) => !f.played && (f.home === MY_ID || f.away === MY_ID));
+  const openLive = () => { const sv = MS.get(); if (vm.live?.source === 'manual' && sv) go('live', { fixtureId: sv.fixtureId }); else go('matchsummary', { i: 0 }); };
+  const openEnd = () => { const sv = MS.get(); if (vm.ended?.source === 'manual' && sv?.result) { const r = { result: sv.result, cfg: sv.cfg, mySide: sv.side }; MS.dismiss(); go('report', r); } else go('matchsummary', { i: 0 }); };
+  const dateCap = <button className="hc hc-date" onClick={() => go('calendar')} aria-label={tr ? 'Kariyer takvimi' : 'Career calendar'}><Ic d={ICO.cal} /><b>{vm.date}</b></button>;
+  if (vm.mode === 'live' && vm.live) { const L = vm.live; return <div className="hlive" role="group" aria-label={tr ? 'Canlı maç' : 'Live match'}>
+    <span className="hl-date">{vm.date}</span><i className="vsep hl-date" />
+    <span className="hl-pill"><i />{tr ? 'CANLI' : 'LIVE'}</span><b className="hl-clock">{L.clock}</b><i className="vsep" />
+    <button className="hl-main" onClick={openLive} aria-label={tr ? 'Maç Merkezi' : 'Match Center'}><Crest18 id={L.home.id} /><span className="hl-short">{L.home.short}</span><span key={L.score[0] + '-' + L.score[1]} className="hl-score">{L.score[0]} – {L.score[1]}</span><span className="hl-short">{L.away.short}</span><Crest18 id={L.away.id} /></button>
+    <i className="vsep" /><button className="hl-center" onClick={openLive}><span className="hl-ctxt">{tr ? 'Maç Merkezi' : 'Match Center'}</span> ›</button></div>; }
+  if (vm.mode === 'ended' && vm.ended) { const E = vm.ended; return <div className="hlive" role="group" aria-label={tr ? 'Maç sonu' : 'Full time'}>
+    <span className="hl-pill hl-end">{tr ? 'MAÇ SONU' : 'FULL TIME'}</span><i className="vsep" />
+    <button className="hl-main" onClick={openEnd}><Crest18 id={E.home.id} /><span className="hl-short">{E.home.short}</span><span className="hl-score">{E.score[0]} – {E.score[1]}</span><span className="hl-short">{E.away.short}</span><Crest18 id={E.away.id} /></button>
+    <i className="vsep" /><button className="hl-center" onClick={openEnd}><span className="hl-ctxt">{tr ? 'Sonucu Gör' : 'See result'}</span> ›</button></div>; }
+  return <div className="hcaps">{dateCap}
+    {vm.mode === 'seasonOver' ? <span className="hc hc-gold"><b>{tr ? 'Sezon Tamamlandı' : 'Season Complete'}</b></span> : <>
+      <button className="hc hc-match" onClick={() => go(fx ? 'prematch' : 'matches')} aria-label={tr ? 'Sonraki maç' : 'Next match'}><Ic d={ICO.ball} /><b>{vm.nextMatch} {tr ? 'Maç' : 'Match'}</b></button>
+      {vm.eta && vm.eta.kind !== 'none' && <button className={`hc hc-gold${vm.eta.kind === 'matchday' ? ' md' : ''}`} onClick={() => go('calendar')} aria-label={tr ? 'Maça kalan süre' : 'Time to match'}>{vm.eta.kind !== 'matchday' && <Ic d={ICO.watch} />}<b>{vm.eta.text}</b></button>}</>}</div>;
 }
 export function ProfileBar() {
   const s = useStore((x) => x.save), go = useStore((x) => x.go);
   if (!s) return null;
-  const need = xpForNextLevel(s.managerLevel);
   return (
-    <div className="pbar">
-      <button className="pb-club" onClick={() => go('profile')}><Emblem club={s.club} size={44} />
-        <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={14} />} <UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={14} /> · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span><DateLine /></span></button>
-      <Capsule kind="gold" icon="coin" value={money(s.money)} onPlus={() => go('store')} />
-      <Capsule kind="gem" icon="gem" value={s.diamonds.toLocaleString()} onPlus={() => go('store')} />
+    <div className="hdr">
+      <button className="hdr-club" onClick={() => go('profile')}><Emblem club={s.club} size={36} />
+        <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={12} />} <UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={12} /> · Lv. {s.managerLevel}</small></span></button>
+      <HeaderCaps />
+      <div className="hdr-bal"><Capsule kind="gold" icon="coin" value={money(s.money)} onPlus={() => go('store')} /><Capsule kind="gem" icon="gem" value={s.diamonds.toLocaleString()} onPlus={() => go('store')} /></div>
     </div>
   );
 }

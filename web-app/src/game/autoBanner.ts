@@ -2,7 +2,7 @@ import type { Save } from './state';
 import { clubDef, MY_ID } from './state';
 
 /** Otomatik (arka plan) maçlar için üst skor şeridi: yeni maç başlayınca 0-0 CANLI, goller sırayla efektle girer, biter, bir süre sonra kaybolur. Eski maçın skoru yeni maç başlarken temizlenir. */
-export interface Banner { id: number; phase: 'live' | 'final'; home: string; away: string; sc: [number, number]; pop: number; round: number; min?: number; flash?: 'home' | 'away' }
+export interface Banner { id: number; phase: 'live' | 'final'; home: string; away: string; homeId?: string; awayId?: string; sc: [number, number]; pop: number; round: number; min?: number; flash?: 'home' | 'away' }
 let cur: Banner | null = null, ver = 0, seq = 0, timers: ReturnType<typeof setTimeout>[] = []; const subs = new Set<() => void>();
 const bump = () => { ver++; subs.forEach((f) => f()); };
 export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
@@ -19,7 +19,7 @@ export function goalSteps(ev: { m: number; ty: string; side: 'home' | 'away' }[]
 export function play(s: Save, opts: { stepMs?: number; holdMs?: number; liveMs?: number } = {}) {
   const h = s.history[0]; if (!h) return; clear(); const mine = h.home; const hid = mine ? MY_ID : h.opp, aid = mine ? h.opp : MY_ID; const nm = (id: string) => (id === MY_ID ? s.club.short : clubDef(s, id).short);
   const final: [number, number] = h.sc ? [h.sc[0], h.sc[1]] : mine ? [h.gf, h.ga] : [h.ga, h.gf]; const steps = goalSteps(h.ev as any, final); const id = ++seq; const step = opts.stepMs ?? STEP_MS;
-  cur = { id, phase: 'live', home: nm(hid), away: nm(aid), sc: [0, 0], pop: 0, round: h.round, min: 0 }; bump(); let t = step; const sc: [number, number] = [0, 0];
+  cur = { id, phase: 'live', home: nm(hid), away: nm(aid), homeId: hid, awayId: aid, sc: [0, 0], pop: 0, round: h.round, min: 0 }; bump(); let t = step; const sc: [number, number] = [0, 0];
   if (opts.liveMs) { /* CANLI akış: gerçek gol dakikalarına göre (dakika/90 × süre); dakika sayacı ilerler, gol efektle girer, sonra BİTTİ */
     const ev = ((h.ev as any[]) || []).filter((e) => e.ty === 'goal' || e.ty === 'penaltyScored' || e.ty === 'ownGoal').sort((a, b) => a.m - b.m); const list = ev.length === steps.length ? ev.map((e) => ({ m: e.m as number, side: e.side as 'home' | 'away' })) : steps.map((side, i) => ({ m: Math.round(((i + 1) * 85) / (steps.length + 1)), side }));
     const per = opts.liveMs / 90; for (let m = 1; m <= 90; m += 1) timers.push(setTimeout(() => { if (cur && cur.id === id && cur.phase === 'live') { cur = { ...cur, min: m }; bump(); } }, m * per));
