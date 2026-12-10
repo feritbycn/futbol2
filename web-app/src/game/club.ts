@@ -1,7 +1,8 @@
 // Kulüp yönetimi entegrasyonu: taraftar, bilet, işletme, mağaza, sponsor, itibar, finans, haber, kriz, SkorX (yerel demo).
 // Saf kural kodu shared paketindedir; burası Save ile köprüdür. Para değişimi yalnızca book()/note() üzerinden olur.
+import { TC } from './stadiumTierCfg';
 import {
-  Eco, newEco, Flow, ledgerAdd, applySat, raiseSat, fansTick, fansBump, repUpdate, pushNews, crisisStage, clubCfg, SatKind, satLevel, ledgerSum, DAYS_PER_ROUND,
+  tierMatchEconomy, Eco, newEco, Flow, ledgerAdd, applySat, raiseSat, fansTick, fansBump, repUpdate, pushNews, crisisStage, clubCfg, SatKind, satLevel, ledgerSum, DAYS_PER_ROUND,
   advanceSales, closeSales, newSale, SaleCtx, SaleRec, soldTotal, capacities, combineDemand, combineRefPrice, combineLimit, BIZ, bizOf, bizMatchDay, bizWeekly, bizBuildCost, bizUnlocked, bizCat, BIZ_MAX,
   stadiumRunCosts, maintCost, shopWeek, starHype, orderProduct, prodOf, prodUnitCost, genSponsorOffers, sponsorEligible, sponsorPayment, condMet, SeasonFacts, SLOTS, FAN_EVENTS, fanEventOf, fanEventCost,
   adUse, adLeft, dayKey, jobsDone, seasonRounds, stadiumCapacity, usableFrac, forecast, recommendedPrices, CatId, BizId, ProdId, Sponsor, CouponLeg, newSkx, NewsItem, DemandIn, curPrice, CATS, catRef,
@@ -247,6 +248,7 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
     const rec = (e.tickets[f.id] ||= newSale()); if (!rec.closed) closeSales(e, rec, saleCtx(s, f)); att = rec.att; s.lastAttendance = att;
     if (!rec.settled) {
       rec.settled = true; ticketRev = Math.round(rec.rev); book(s, { cat: 'tickets', amt: ticketRev, key: `tix:${f.id}`, note: String(att) }); book(s, { cat: 'stadiumStaff', amt: -Math.round(rec.svc), key: `tixsvc:${f.id}` });
+      { const st: any = (s as any).stt; if (st && !(e as any).tierEco?.[f.id]) { const te = tierMatchEconomy(st.level, att, e.sat, TC.cfg); ((e as any).tierEco ||= {})[f.id] = 1; if (te.income) book(s, { cat: 'stadiumStaff', amt: te.income, key: `tier:in:${f.id}`, note: 'stadium-tier' }); if (te.upkeep) book(s, { cat: 'upgrades', amt: -te.upkeep, key: `tier:up:${f.id}`, note: 'stadium-tier-upkeep' }); } }
       const vipSold = (rec.sold.vip || 0) + (rec.sold.box || 0);
       for (const b of BIZ) { if (b.weekly) continue; const r = bizMatchDay(e, b, { att, sat: e.sat, tier: lg.tier, fans: e.fans, vipSold, rep: e.rep }); if (!r.lvl) continue;
         book(s, { cat: bizCat(b.id), amt: r.gross, key: `biz:${b.id}:${f.id}` }); book(s, { cat: 'biz', amt: -(r.staff + r.maint), key: `bizc:${b.id}:${f.id}` }); }

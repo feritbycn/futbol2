@@ -63,4 +63,11 @@ describe('kademeli stadyum', () => {
     expect((await j('PUT', '/admin/stadium-cfg', { maxCap: 300000 })).s).toBeGreaterThanOrEqual(401); const H = { 'x-admin-token': 'adm' };
     const ok = await j('PUT', '/admin/stadium-cfg', { maxCap: 300000, gold: [6, 11, 16, 26, 41] }, H); expect(ok.s).toBeLessThan(300); expect((await j('GET', '/api/stadium/config')).d.cfg).toMatchObject({ maxCap: 300000, gold: [6, 11, 16, 26, 41] }); server.close();
   });
+  it('seviyeye özel gelir/bakım: seviye yükseldikçe maç başına net etki artar; memnuniyet geliri etkiler; ayar doğrulanır', () => {
+    const c = S.DEFAULT_STAD_TIER_CFG; const a = S.tierMatchEconomy(1, 5000, 70, c), b = S.tierMatchEconomy(6, 75000, 70, c); expect(a.income).toBe(0); expect(b.income).toBeGreaterThan(b.upkeep); expect(S.tierMatchEconomy(5, 50000, 100, c).income).toBeGreaterThan(S.tierMatchEconomy(5, 50000, 0, c).income);
+    expect(S.mergeStadTierCfg({ upkeep: [1, 2] }).upkeep).toEqual(c.upkeep); expect(S.mergeStadTierCfg({ upkeep: [0, 1, 2, 3, 4, 5], incomePerFan: [0, 1, 1, 2, 2, 3] })).toMatchObject({ upkeep: [0, 1, 2, 3, 4, 5], incomePerFan: [0, 1, 1, 2, 2, 3] });
+  });
+  it('kişisel stadyum geliştirmesi klan verisine ve TL bakiyesine dokunmaz (klan stadyumu bağımsız)', () => {
+    const s = fresh(); (s as any).clan = { id: 7, tag: 'ABC', treasury: 123456 }; const money = s.money; const clan = JSON.stringify((s as any).clan); up(s, 4); expect(JSON.stringify((s as any).clan)).toBe(clan); expect(s.money).toBe(money);
+  });
 });

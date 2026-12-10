@@ -8,7 +8,8 @@ import { getLang } from '../i18n';
 import { capacityOf } from './stadium';
 
 export interface Stt { level: number; step: number; total: number; entry: number; post: number; bonus: number; keys: string[]; pending: { level: number; from: number; cap: number; feats: string[]; at: number } | null; fanGain: number; satGain: number }
-export const TC: { cfg: S.StadTierCfg } = { cfg: S.mergeStadTierCfg(null) };
+export { TC } from './stadiumTierCfg';
+import { TC } from './stadiumTierCfg';
 export const applyTierCfg = (o: any) => { TC.cfg = S.mergeStadTierCfg(o); };
 export async function syncTierCfg() { try { const { api } = await import('./online'); const r = await api('GET', '/api/stadium/config'); if (r.ok && r.data?.cfg) applyTierCfg(r.data.cfg); } catch { /* çevrimdışı: varsayılan */ } }
 
@@ -50,7 +51,7 @@ export function upgradeTier(s: Save, reqId: string): UpRes {
   const sg = S.satFor(t.total, levelUp, cfg) * Math.max(0.25, 1 - e.sat / 110); /* azalan getiri */ e.sat = Math.min(100, Math.round((e.sat + sg) * 10) / 10); t.satGain += sg;
   if (levelUp) {
     const from = L, now = capacityOf(s); t.level = L + 1; t.step = 0; t.entry = now; const feats = tierInfo(t.level).featTr; t.pending = { level: t.level, from: cap, cap: now, feats, at: Date.now() };
-    S.pushNews(e, { tone: 'pos', icon: 'stadium', key: 'stadtier.news', cat: 'club', ev: `stadlv${t.level}`, img: tierImg(t.level), p: { tier: t.level, from: cap, to: now, react: Math.abs(now + t.total) % 3 } }, s.season, s.round); void from; void import('./push').then((m) => m.relayEvent('stadiumLevel', `lv${t.level}`, { name: tierInfo(t.level).tr, cap: now })).catch(() => undefined);
+    S.pushNews(e, { tone: 'pos', icon: 'stadium', key: 'stadtier.news', cat: 'club', ev: `stadlv${t.level}`, img: tierImg(t.level), p: { tier: t.level, from: cap, to: now, react: Math.abs(now + t.total) % 3 } }, s.season, s.round); void from; void import('./push').then((m) => m.relayEvent('stadiumLevel', `lv${t.level}`, { name: tierInfo(t.level).tr, cap: now, ...(typeof location !== 'undefined' && /^https:/.test(location.origin) ? { img: `${location.origin}${location.pathname.replace(/[^/]*$/, '')}assets/${tierImg(t.level)}` } : {}) })).catch(() => undefined);
   }
   return { ok: true, levelUp, gain, cost, level: t.level };
 }

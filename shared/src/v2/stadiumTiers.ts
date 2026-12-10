@@ -6,12 +6,13 @@ export interface StadTierCfg {
   gold: number[];         // seviye başına geliştirme altını (5 değer)
   postGoldBase: number; postGoldGrowth: number; postGain: number; maxCap: number; // 6. seviye sonrası
   fanSmall: [number, number]; fanLevel: [number, number]; satSmall: [number, number]; satLevel: [number, number]; // taraftar artışı oranı (kesir) ve memnuniyet puanı
+  incomePerFan: number[]; upkeep: number[]; // seviye başına maç günü ek gelir (VIP/restoran/mağaza, seyirci başına TL) ve bakım (iç saha maçı başına TL)
   notify: boolean; // yeni seviye bildirimleri
 }
 export const DEFAULT_STAD_TIER_CFG: StadTierCfg = {
   targets: [5000, 12500, 22000, 35000, 50000, 75000], needs: [10, 20, 40, 60, 100], gold: [5, 10, 15, 25, 40],
   postGoldBase: 60, postGoldGrowth: 1.03, postGain: 250, maxCap: 250_000,
-  fanSmall: [0.0005, 0.0015], fanLevel: [0.005, 0.015], satSmall: [0.2, 1], satLevel: [2, 5], notify: true,
+  incomePerFan: [0, 0.5, 1, 1.5, 2.5, 4], upkeep: [0, 800, 2500, 6000, 12000, 25000], fanSmall: [0.0005, 0.0015], fanLevel: [0.005, 0.015], satSmall: [0.2, 1], satLevel: [2, 5], notify: true,
 };
 export interface StadTierInfo { lvl: number; img: string; tr: string; en: string; featTr: string[]; featEn: string[] }
 export const STAD_TIERS: StadTierInfo[] = [
@@ -25,9 +26,10 @@ export const STAD_TIERS: StadTierInfo[] = [
 const nn = (v: any, d: number, min = 0) => { const x = Number(v); return Number.isFinite(x) && x >= min ? x : d; };
 export function mergeStadTierCfg(o: any): StadTierCfg {
   const c: StadTierCfg = JSON.parse(JSON.stringify(DEFAULT_STAD_TIER_CFG)); if (!o || typeof o !== 'object') return c;
-  const arr = (a: any, d: number[], n: number, min: number) => (Array.isArray(a) && a.length === n && a.every((v) => Number.isFinite(Number(v)) && Number(v) >= min) ? a.map((v: any) => Math.floor(Number(v))) : d);
+  const arr = (a: any, d: number[], n: number, min: number, fl = true) => (Array.isArray(a) && a.length === n && a.every((v) => Number.isFinite(Number(v)) && Number(v) >= min) ? a.map((v: any) => (fl ? Math.floor(Number(v)) : Math.round(Number(v) * 100) / 100)) : d);
   c.targets = arr(o.targets, c.targets, 6, 1); if (!c.targets.every((v, i) => i === 0 || v > c.targets[i - 1])) c.targets = DEFAULT_STAD_TIER_CFG.targets; // artan olmak zorunda
   c.needs = arr(o.needs, c.needs, 5, 1); c.gold = arr(o.gold, c.gold, 5, 0);
+  c.incomePerFan = arr(o.incomePerFan, c.incomePerFan, 6, 0, false); c.upkeep = arr(o.upkeep, c.upkeep, 6, 0);
   c.postGoldBase = Math.floor(nn(o.postGoldBase, c.postGoldBase, 0)); c.postGoldGrowth = Math.min(1.2, Math.max(1, nn(o.postGoldGrowth, c.postGoldGrowth, 1))); c.postGain = Math.floor(nn(o.postGain, c.postGain, 0)); c.maxCap = Math.floor(nn(o.maxCap, c.maxCap, c.targets[5]));
   const pair = (p: any, d: [number, number]): [number, number] => (Array.isArray(p) && p.length === 2 && Number(p[0]) >= 0 && Number(p[1]) >= Number(p[0]) ? [Number(p[0]), Number(p[1])] : d); c.fanSmall = pair(o.fanSmall, c.fanSmall); c.fanLevel = pair(o.fanLevel, c.fanLevel); c.satSmall = pair(o.satSmall, c.satSmall); c.satLevel = pair(o.satLevel, c.satLevel);
   c.notify = typeof o.notify === 'boolean' ? o.notify : c.notify; return c;
@@ -47,3 +49,5 @@ export const fanPctFor = (total: number, levelUp: boolean, cfg: StadTierCfg = DE
 export const satFor = (total: number, levelUp: boolean, cfg: StadTierCfg = DEFAULT_STAD_TIER_CFG) => Math.round(lerp(levelUp ? cfg.satLevel : cfg.satSmall, total) * 10) / 10;
 /** Teknik seviye (modernlik değeri): görsel seviye + toplam geliştirme; 100/500+ olabilir. */
 export const modernity = (level: number, total: number) => Math.round(level * 10 + total * 0.5);
+/** İç saha maçı başına seviye geliştirmesinden ek gelir ve bakım (seyirci, memnuniyet ve seviyeye bağlı). */
+export const tierMatchEconomy = (level: number, att: number, sat: number, cfg: StadTierCfg = DEFAULT_STAD_TIER_CFG) => { const i = Math.max(1, Math.min(6, level)) - 1; return { income: Math.round(att * cfg.incomePerFan[i] * (0.5 + Math.min(100, Math.max(0, sat)) / 200)), upkeep: cfg.upkeep[i] }; };
