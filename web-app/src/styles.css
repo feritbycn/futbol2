@@ -318,9 +318,9 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 .mt-body{display:flex;flex-direction:column;min-width:0;line-height:1.15}.mt-label{font-weight:800;font-size:11.5px;letter-spacing:.3px;color:var(--c);white-space:nowrap}.mt-who{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mt-x{font-size:10.5px;color:var(--h-mut,#9eafca);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mt-min{flex:none;font-weight:800;font-variant-numeric:tabular-nums;color:var(--fg)}
 .mt-sc{flex:none;font-weight:800;font-size:11.5px;font-variant-numeric:tabular-nums;color:#ffd76a;padding-inline-start:7px;border-inline-start:1px solid #ffffff33;white-space:nowrap}
-.mt-card{display:inline-block;width:11px;height:15px;border-radius:2px;background:#06101f}
+.mt-card{display:inline-block;width:13px;height:18px;border-radius:2px;box-shadow:0 1px 3px #0009}.mt-yellow .mt-ic,.mt-red .mt-ic{background:none;min-width:20px;padding:0}
 .mt-goal{--c:#6ee787;--bg:#123d25}.mt-conceded{--c:#ff9a8a;--bg:#4a1a1a}.mt-conceded .mt-ic{background:#ff9a8a}
-.mt-yellow{--c:#ffd84a;--bg:#3f3406}.mt-yellow .mt-card{background:#06101f}.mt-red{--c:#ff5c5c;--bg:#531010}.mt-red .mt-card{background:#2a0505}
+.mt-yellow{--c:#ffd84a;--bg:#3f3406}.mt-yellow .mt-card{background:#ffd600}.mt-red{--c:#ff5c5c;--bg:#531010}.mt-red .mt-card{background:#e0141e}
 .mt-offside{--c:#b4bdd0;--bg:#262e3f}.mt-varReview,.mt-varDecision{--c:#7db3ff;--bg:#10305e}.mt-varDecision{box-shadow:0 4px 14px #0007,0 0 12px #3b82f666}
 .mt-penalty{--c:#ffd76a;--bg:#3a2c08}.mt-injury{--c:#f0a6ff;--bg:#40184a}.mt-sub{--c:#6ee7d8;--bg:#0f3d3d}.mt-halftime,.mt-fulltime{--c:#eac05e;--bg:#10213b}
 :root[data-theme=light] .mt{--fg:#0b1430;background:linear-gradient(180deg,#fff,#eef3ff)}
@@ -343,3 +343,11 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 .gcat:focus-within{outline:2px solid #ffd76a;outline-offset:2px}.gcats.bad .gcat:not(.on){border-color:#ff8a80}
 @media (max-width:380px){.gcat{height:88px}.gcat-tx b{font-size:14px}.gcat-tx small{font-size:10.5px}.gcat img{width:38%}}
 :root[data-theme=light] .gcat{color:#f5f7ff}
+
+/* ===== Yaklaşan maç kartı (Maçlar) ===== */
+.mtc{padding:10px 12px;margin-bottom:10px}.mtc-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.mtc-t{display:flex;align-items:center;gap:6px;min-width:0}.mtc-t b{font-size:15px}
+.mtc-mid{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}.mtc-mid small{color:var(--h-mut,#9eafca);font-size:11px}.mtc-mid b{font-size:13px;color:var(--gold)}
+.mtc-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 6px}.mtc-stats span{display:flex;flex-direction:column;background:#10213b;border:1px solid #315ea555;border-radius:10px;padding:4px 6px;min-width:0}.mtc-stats small{font-size:9.5px;color:#9eafca;line-height:1.1}.mtc-stats b{font-size:13px;font-variant-numeric:tabular-nums}
+.mtc-bar{height:6px;border-radius:99px;background:#0b1526;border:1px solid #315ea566;overflow:hidden}.mtc-bar i{display:block;height:100%;background:linear-gradient(90deg,#c9961b,#ffd76a);transition:width .6s}
+.mtc-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.mtc-btns .btn{min-height:40px;font-size:12px;padding:6px 8px}.mtc-btns .btn:first-child{grid-column:1/-1}
+@media (max-width:380px){.mtc-stats{grid-template-columns:repeat(2,1fr)}}

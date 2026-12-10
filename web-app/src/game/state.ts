@@ -1,4 +1,5 @@
 // Oyun durumu ve kurallar (saf fonksiyonlar). Arayüz bu dosyayı store üzerinden çağırır.
+import { CT } from './careerTime';
 import {
   Player, Tactics, DEFAULT_TACTICS, RoleId, Gender, buildWorld, ClubDef, LeagueDef, World, generateBotSquad, generatePlayer, createRng, hashString,
   roundRobin, Fixture, Row, applyResult, sortTable, emptyRow, DEFAULT_ECONOMY, applyXp, marketValue, weeklySalary, maxSalePrice, transferTax, loanFee,
@@ -153,7 +154,7 @@ export function startSeason(s: Save) {
   const rng = createRng(`fx:${s.season}:${lg.id}:${s.username}`);
   s.fixtures = roundRobin(ids, rng);
   s.table = Object.fromEntries(ids.map((id) => [id, emptyRow(id)]));
-  s.round = 1; s.seasonStarted = true; Cups.onSeasonStart(s); s.nextMatchAt = Date.now() + 4 * MATCH_INTERVAL_MS; // ilk maç 12 saat sonra: bilet satışı o süreye yayılır
+  s.round = 1; s.seasonStarted = true; Cups.onSeasonStart(s); s.nextMatchAt = Date.now() + 4 * C.MATCH_INTERVAL_MS; // ilk maç 12 saat sonra: bilet satışı o süreye yayılır
 }
 
 export const myFixture = (s: Save): Fixture | undefined => s.fixtures.find((f) => f.round === s.round && (f.home === MY_ID || f.away === MY_ID));
@@ -271,7 +272,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     C.skxSettle(s, o.id, summarize(r));
   }
   WN.afterMatch(s, f, res, wnSnap); Press.onMatch(s, res.players.filter((x) => x.side === mySide && x.started).map((x) => x.id)); if (myHome) Press.afterHomeMatch(s);
-  s.round++; s.nextMatchAt = Date.now() + MATCH_INTERVAL_MS; WN.nextOpponentNews(s, (() => { const nf = myFixture(s); return nf ? (nf.home === MY_ID ? nf.away : nf.home) : undefined; })());
+  s.round++; s.nextMatchAt = Date.now() + C.MATCH_INTERVAL_MS; WN.nextOpponentNews(s, (() => { const nf = myFixture(s); return nf ? (nf.home === MY_ID ? nf.away : nf.home) : undefined; })());
   // 56/70: NPC kiralama hakları (yalnız resmî maçta fiilen oynayan; fixture başına bir kez) + iade
   Loans.onMatchFinal(s, f.id, new Set(res.players.filter((x) => x.side === mySide && (x.started || x.minutes > 0)).map((x) => x.id)), !(f as any).friendly);
   IC.afterMatch(s, new Set(res.players.filter((x) => x.side === mySide && x.minutes > 0).map((x) => x.id)), `${s.username}:${s.season}:${f.id}`); // 24: erken dönenin nüksü
@@ -363,16 +364,16 @@ export function trainSquad(s: Save, tid: TrainingId): { ok: boolean; err?: strin
 }
 /** Otomatik maç: sezon başladıysa her MATCH_INTERVAL_MS'de bir sıradaki maç mevcut diziliş/taktikle otomatik oynanır.
  *  Uygulama kapalı/arka plandayken geçen süre, uygulama açılınca (en çok 8 maç) telafi edilir. Gerçek arka plan servisi (FCM/WorkManager) cihaz testi gerektirir. */
-export const MATCH_INTERVAL_MS = C.MATCH_INTERVAL_MS;
+export { MATCH_INTERVAL_MS } from './club';
 /** Oyun içi TARİH oyundayken gerçek zamanla ilerler (5/10 dk ≈ bir maç haftası; kapalıyken 3 saat ≈ bir hafta). Elle oynayanda maç gününde durur, maçı kullanıcı oynar. Otomatik modda ilerler (gerçek zamanla: maç aralığı/7 = bir oyun günü); maç günü gelince lig maçı oynanır, aradaki günler takvim kurallarıyla (iş, basın, transfer dönemi, sözleşme) işlenir. */
 export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play = true): number {
   if ((play && !TD.fastMode(s)) || s.seasonStarted === false || seasonOver(s)) return 0;
-  const a = s as any; const st = (a.calTick ||= { at: now }); if (LIVE.id) { st.at = now; return 0; } /* canlı maç sürerken tarih beklemez; maç bitince birikmiş süre yığılmaz */
+  const a = s as any; const st = (a.calTick ||= { at: now }); const seenAt = st.seen ?? st.at; st.seen = now; if (LIVE.id) { st.at = now; return 0; } /* canlı maç sürerken tarih beklemez; maç bitince birikmiş süre yığılmaz */
   const gap = now - st.at; if (gap < 0) { st.at = now; return 0; }
-  const visMs = TD.intervalMs(s) / 7, bgMs = 3 * 3600_000 / 7; let days: number;
-  if (gap > 120_000) { /* uygulama arka plandaydı/kapalıydı: 3 saat ≈ 1 hafta; kısa kesintide (≤15 dk, ör. maç ekranı) görünür hız. Kalan süre BİRİKTİRİLMEZ → hız kalıcı yavaşlamaz */ days = Math.max(Math.floor(gap / bgMs), gap <= 15 * 60_000 ? Math.floor(gap / visMs) : 0); st.at = now; }
+  const visMs = TD.intervalMs(s) / 7, bgMs = CT.dayClosedMin * 60_000; let days: number;
+  if (now - seenAt > 120_000) { /* uygulama arka plandaydı/kapalıydı: 3 saat ≈ 1 hafta; kısa kesintide (≤15 dk, ör. maç ekranı) görünür hız. Kalan süre BİRİKTİRİLMEZ → hız kalıcı yavaşlamaz */ days = Math.max(Math.floor(gap / bgMs), gap <= 15 * 60_000 ? Math.floor(gap / visMs) : 0); st.at = now; }
   else { days = Math.floor(gap / visMs); if (days > 0) st.at += Math.round(days * visMs); }
-  days = Math.min(7 * maxMatches + 7, days); if (days <= 0) return 0; let n = 0;
+  days = Math.min(7 * maxMatches + 7, days); if (days <= 0) { /* maç gününe gelinmişse (gün uzunluğu artık dakikalar) maç bir sonraki gün sınırını beklemeden oynanır */ if (!play) return 0; const nf = myFixture(s); if (!nf || S_matchDay(nf.round) > Cal.calRead(s).day) return 0; days = 1; } let n = 0;
   while (days > 0 && !seasonOver(s) && !LIVE.id) {
     const r = Cal.advanceDay(s);
     if (r.ok) { days--; continue; }
@@ -388,17 +389,23 @@ export function nextMatchEta(s: Save, now = Date.now()): { days: number; hours: 
   const dayMs = TD.intervalMs(s) / 7; const st = (s as any).calTick; const flowing = s.seasonStarted !== false && (TD.fastMode(s) || TD.isVisible()); const frac = flowing && st ? Math.max(0, Math.min(0.999, (now - st.at) / dayMs)) : 0; const exact = Math.max(0, left0 - frac);
   return { days: Math.floor(exact), hours: Math.floor((exact - Math.floor(exact)) * 24), realMs: exact * dayMs, day: c.day, md, today: c.day, frac };
 }
+/** Ödüllü reklam sonrası: maça kalan GERÇEK süre %pct azalır (takvim kesri + otomatik maç zamanı birlikte). Teknik ekip bunu ÇAĞIRMAZ. */
+export function speedUpMatch(s: Save, now = Date.now(), pct = CT.adReducePct): { before: number; after: number } {
+  const e = nextMatchEta(s, now); if (!e || e.realMs <= 0 || s.seasonStarted === false) return { before: 0, after: 0 }; const st = ((s as any).calTick ||= { at: now }); const cut = Math.round(e.realMs * pct / 100); st.at -= cut; st.seen = now; if (s.nextMatchAt) s.nextMatchAt = now + Math.round(Math.max(0, (s.nextMatchAt as number) - now) * (1 - pct / 100)); autoCalendarTick(s, now, 8, false); return { before: e.realMs, after: e.realMs - cut };
+}
+/** Test yardımcısı: görünür bir maç haftası (ms). */
+export const TD_intervalProbe = (s: Save) => TD.intervalMs(s);
 export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
   if (TD.fastMode(s)) return autoCalendarTick(s, now, max);
   if (s.seasonStarted === false || seasonOver(s)) return 0;
   if (LIVE.id) return 0; // canlı maç sürerken otomatik ikinci maç oynanmaz
-  if (!s.nextMatchAt) { s.nextMatchAt = now + MATCH_INTERVAL_MS; return 0; }
+  if (!s.nextMatchAt) { s.nextMatchAt = now + C.MATCH_INTERVAL_MS; return 0; }
   let n = 0;
   while (n < max && now >= (s.nextMatchAt as number) && !seasonOver(s)) {
     const f = myFixture(s); if (!f) break;
-    const due: number = s.nextMatchAt!; C.ensureSales(s, due); C.tickCombine(s, due); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); TD.prepare(s, f); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = due + MATCH_INTERVAL_MS; n++;
+    const due: number = s.nextMatchAt!; C.ensureSales(s, due); C.tickCombine(s, due); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); TD.prepare(s, f); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = due + C.MATCH_INTERVAL_MS; n++;
   }
-  if (n === max && now >= (s.nextMatchAt as number)) s.nextMatchAt = now + MATCH_INTERVAL_MS;
+  if (n === max && now >= (s.nextMatchAt as number)) s.nextMatchAt = now + C.MATCH_INTERVAL_MS;
   return n;
 }
 /** Yıldız yükseltme GERÇEKTEN maç gücünü artırır: her yıldız tüm özelliklere +2 (en çok 99). */

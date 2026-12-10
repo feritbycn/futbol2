@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react';
+import { getLang } from '../i18n';
+import { useStore } from '../game/store';
+import * as G from '../game/state';
+import * as Cal from '../game/calendar';
+import * as S from '@fi/shared';
+import * as CTm from '../game/careerTime';
+import { playAd } from '../game/ads';
+import { Emblem } from '../ui/common';
+
+const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
+export const fmtMs = (ms: number) => { const t = Math.max(0, Math.round(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60; return h ? `${h}${L('sa', 'h')} ${m}${L('dk', 'm')}` : `${m}:${String(sec).padStart(2, '0')}`; };
+/** Maç Tarihine Git: önce doğrula, sunucudan hak al (tek-kez anahtar), sonra takvimi maç gününe ilerlet. Başarısızsa hak iade edilir. Aradaki günler Cal.advanceDay ile TEK TEK işlenir. */
+export async function jumpToMatch(): Promise<{ ok: boolean; err?: string; resetMs?: number; days?: number }> {
+  const st = useStore.getState(); const s = st.save as G.Save; const nm = Cal.nextMatch(s); if (!nm || s.seasonStarted === false) return { ok: false, err: 'none' };
+  const cal = Cal.calRead(s); if (S.matchDay(nm.round) <= cal.day) return { ok: false, err: 'already_today' };
+  const c = await CTm.claimJump(s); if (!c.ok) return { ok: false, err: c.err, resetMs: c.resetMs };
+  const r = st.mutate((x: G.Save) => { const res = Cal.goToNextMatch(x); if (res.days > 0) (x as any).calTick = { at: Date.now() }; return res; }) as any;
+  if (!r || !r.days) { await c.release(); return { ok: false, err: r?.reason || 'blocked' }; }
+  return { ok: true, days: r.days };
+}
+/** Reklamla süreyi azalt: reklam TAMAMLANMADAN ödül yok; yüklenmezse/kapatılırsa hak tüketilmez. */
+export async function adSpeedUp(): Promise<{ ok: boolean; err?: string; before?: number; after?: number }> {
+  const st = useStore.getState(); const s0 = st.save as G.Save; const a = await CTm.adState(s0); if (a.left <= 0) return { ok: false, err: 'no_ads_left' };
+  const r = await playAd({ cat: 'time', pid: 'time' }); if (!r.ok) return { ok: false, err: r.err };
+  if (a.source === 'local') CTm.noteLocalAd(st.save as G.Save);
+  const out = st.mutate((x: G.Save) => G.speedUpMatch(x, Date.now())) as any; return { ok: true, before: out?.before, after: out?.after };
+}
+const errTxt = (e?: string) => ({ no_jumps_left: L('Bugünkü ücretsiz hakların bitti.', 'No free jumps left today.'), no_ads_left: L('Bugünkü reklam hakkın bitti.', 'No ad speed-ups left today.'), ads_unavailable: L('Reklam şu an kullanılamıyor.', 'Ads are unavailable right now.'), already_today: L('Zaten maç günündesin.', 'It is already match day.'), no_fill: L('Reklam yüklenemedi; hak harcanmadı.', 'Ad did not load; nothing spent.') } as Record<string, string>)[e || ''] || L('İşlem yapılamadı; hak harcanmadı.', 'Could not complete; nothing was spent.');
+/** Yaklaşan karşılaşma kartı (Maçlar ekranı): rakip, armalar, tür, tarih, kalan oyun günü, kalan gerçek süre, ilerleme çubuğu, haklar ve altı eylem. */
+export function MatchTimeCard() {
+  const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [, tick] = useState(0); const [js, setJs] = useState<CTm.JumpState | null>(null), [ad, setAd] = useState<CTm.AdState | null>(null), [busy, setBusy] = useState(false);
+  const refresh = () => { void CTm.jumpState(s).then(setJs); void CTm.adState(s).then(setAd); };
+  useEffect(() => { refresh(); const id = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(id); }, []);
+  const nm = Cal.nextMatch(s); if (!nm || G.seasonOver(s)) return null; const tr = getLang() === 'tr';
+  const home = nm.home === G.MY_ID, oppId = home ? nm.away : nm.home, opp = G.clubDef(s, oppId), md = S.matchDay(nm.round), today = Cal.calRead(s).day, left = Math.max(0, md - today); const eta = G.nextMatchEta(s, Date.now());
+  const prev = Cal.myFixtures(s).filter((f) => f.played).map((f) => S.matchDay(f.round)).pop() ?? 0; const span = Math.max(1, md - prev), prog = Math.min(1, Math.max(0, (today - prev + (eta ? eta.frac : 0)) / span));
+  const matchDay = left === 0, started = s.seasonStarted !== false;
+  const run = async (f: () => Promise<{ ok: boolean; err?: string; resetMs?: number }>, okMsg: string) => { if (busy) return; setBusy(true); try { const r = await f(); notify(r.ok ? okMsg : errTxt(r.err)); } finally { setBusy(false); refresh(); } };
+  const jumpLbl = `${L('Maç Tarihine Git', 'Go to Match Date')} — ${js ? `${js.left}/${js.max}` : '…'} ${L('Hak', 'left')}`;
+  return <div className="card mtc" aria-label={L('Yaklaşan maç', 'Upcoming match')}>
+    <div className="mtc-top"><div className="mtc-t"><Emblem club={home ? s.club : opp} size={34} /><b>{home ? s.club.short : opp.short}</b></div><div className="mtc-mid"><small>{L('Lig maçı', 'League match')} · {L('Hafta', 'Week')} {nm.round}</small><b>{Cal.dateStr(s, md, tr ? 'tr' : 'en')}</b></div><div className="mtc-t"><b>{home ? opp.short : s.club.short}</b><Emblem club={home ? opp : s.club} size={34} /></div></div>
+    <div className="mtc-stats"><span><small>{L('Kalan oyun günü', 'Game days left')}</small><b>{matchDay ? L('Maç günü', 'Match day') : left}</b></span><span><small>{L('Kalan gerçek süre', 'Real time left')}</small><b>{matchDay || !started ? '—' : fmtMs(eta?.realMs ?? 0)}</b></span><span><small>{L('Ücretsiz atlama', 'Free jumps')}</small><b>{js ? `${js.left}/${js.max}` : '…'}</b></span><span><small>{L('Reklamla hızlandırma', 'Ad speed-ups')}</small><b>{ad ? `${ad.left}/${ad.max}` : '…'}</b></span></div>
+    <div className="mtc-bar" role="progressbar" aria-valuenow={Math.round(prog * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.round(prog * 100)}%` }} /></div>
+    <div className="mtc-btns">
+      <button className="btn sm" disabled={busy || matchDay || !started || !js || js.left <= 0} onClick={() => run(async () => { const r = await jumpToMatch(); return r; }, L('Maç gününe gelindi.', 'Match day reached.'))}>{jumpLbl}</button>
+      <button className="btn sm sec" disabled={busy || matchDay || !started || !ad || ad.left <= 0} onClick={() => run(adSpeedUp, L('Kalan süre yarıya indi.', 'Remaining time cut.'))}>{L('Reklamla Süreyi Azalt', 'Watch Ad to Cut Time')}</button>
+      <button className="btn sm sec" onClick={() => go('home')}>{L('Normal İlerlemeyi Bekle', 'Wait Normally')}</button>
+      <button className="btn sm sec" onClick={() => go('autotd')}>{L('Teknik Ekibe Devret', 'Hand to Staff')}</button>
+      <button className="btn sm sec" onClick={() => go('oppAnalysis', { opp: oppId })}>{L('Rakibi İncele', 'Scout Opponent')}</button>
+      <button className="btn sm sec" onClick={() => go('team')}>{L('Kadroyu Hazırla', 'Prepare Squad')}</button>
+    </div>
+    {js && js.left <= 0 && <p className="sm mut" style={{ margin: '6px 0 0' }}>{L('Ücretsiz haklar yenilenmesine', 'Free jumps renew in')} {fmtMs(js.resetMs)} {js.source === 'local' ? L('(yerel demo: sunucu bağlantısı yok)', '(local demo: no server)') : ''}</p>}
+    {ad && ad.left <= 0 && <p className="sm mut" style={{ margin: '4px 0 0' }}>{L('Reklam hakkı yenilenmesine', 'Ad rights renew in')} {fmtMs(js?.resetMs ?? 0)}</p>}
+  </div>;
+}

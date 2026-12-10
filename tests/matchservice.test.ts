@@ -4,11 +4,13 @@ import * as G from '../web-app/src/game/state';
 import { useStore } from '../web-app/src/game/store';
 import * as MS from '../web-app/src/game/matchservice';
 import { LIVE } from '../web-app/src/game/live';
+import { CT } from '../web-app/src/game/careerTime';
 
 const mk = () => G.newSave({ lang: 'tr', username: 'Test', guest: true, club: { name: 'Test FK', short: 'TFK', country: 'TR', leagueId: 'M-TR-4', gender: 'M', colors: ['#123456', '#ffcc00'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: 'A', slogan: '' } });
 const init = () => { MS.reset(); const s = mk(); s.watch = 'normal'; useStore.setState({ save: s, screen: 'home', stack: [], toast: null } as any); return s; };
 const fxOf = () => G.myFixture(useStore.getState().save as G.Save)!;
 const T0 = 1_000_000;
+CT.matchOpenMin = 3.75; // bu dosyadaki mekanik testler 4 tick/sn varsayar (900 tick / 225 sn); varsayılan 5 dk (3 tick/sn) careerTime testinde sınanır
 
 describe('4/64 canlı maç arka planda', () => {
   beforeEach(() => { init(); });

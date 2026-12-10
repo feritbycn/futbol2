@@ -94,7 +94,9 @@ export function saleCtx(s: Save, f: { home: string; away: string; id: string }):
   return { stage: s.stadiumStage, tier: lg.tier, maint: e.maint, combineSeats: e.combine.booked ? e.combine.sold : 0, demand };
 }
 /** Maç yaklaştıkça kademeli satış: yalnızca satış penceresi içindeki, henüz başlamamış iç saha maçları. */
-export const MATCH_INTERVAL_MS = 3 * 3600_000;
+/** Maç haftası (7 oyun günü) gerçek süresi, uygulama kapalıyken: yönetim panelinden (careerTime) ayarlanır. */
+export let MATCH_INTERVAL_MS = 7 * 20 * 60_000;
+export const setMatchInterval = (ms: number) => { if (isFinite(ms) && ms > 0) MATCH_INTERVAL_MS = ms; };
 export const COMBINE_MS = 6 * 3600_000;
 /** Gerçek zamanlı sezonda bilet satışı maça kadar geçen süreye yayılır (satış penceresi = saleWindow × maç aralığı). */
 const realtime = (s: Save) => s.seasonStarted === true && !!s.nextMatchAt;

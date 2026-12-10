@@ -5,7 +5,7 @@ import * as S from '@fi/shared';
 import type { Store } from './store';
 
 type Err = { error: string };
-export type AdCat = 'penalty' | 'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'clan' | 'analysis';
+export type AdCat = 'penalty' | 'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'clan' | 'analysis' | 'time';
 interface Pend { cat: AdCat; pid: string; pen?: string; kind?: S.PenaltyKind; exp: number }
 interface UState { day: number; total: number; cats: Record<string, number>; players: string[]; byTarget: Record<string, number>; pen: Record<string, number>; penDay: Record<string, number>; pend: Record<string, Pend>; done: string[]; log: any[] }
 const CAT_LIMIT = (cat: AdCat, c: S.DiscCfg) => (cat === 'penalty' ? c.catAdsPerDay : c.limits[cat]);
