@@ -25,6 +25,7 @@ import * as IC from './injuryCase';
 import * as FDK from './fdk';
 import * as Cel from './celebrate';
 import * as Coach from './coach';
+import * as WR from './wageReq';
 import * as Prep from './prep';
 import * as Packs from './packs';
 import * as National from './national';
@@ -274,7 +275,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   Loans.onMatchFinal(s, f.id, new Set(res.players.filter((x) => x.side === mySide && (x.started || x.minutes > 0)).map((x) => x.id)), !(f as any).friendly);
   IC.afterMatch(s, new Set(res.players.filter((x) => x.side === mySide && x.minutes > 0).map((x) => x.id)), `${s.username}:${s.season}:${f.id}`); // 24: erken dönenin nüksü
   { const reds = res.players.filter((x) => x.side === mySide && x.red > 0).map((x) => ({ id: x.id, name: x.name })); FDK.afterOfficialMatch(s); if (!(f as any).friendly) FDK.onMatchDone(s, { matchId: f.id, round: f.round, home: myHome, gf, ga, reds, allReds: res.players.filter((x) => x.red > 0).length, tension: 0.3 + (gf < ga ? 0.15 : 0) + (reds.length ? 0.2 : 0) }); } // 25: FDK sevki (nadir, deterministik)
-  Prep.afterMatch(s, f, gf > ga); Coach.afterMatch(s, f, gf, ga);
+  WR.tick(s); WR.scan(s); Prep.afterMatch(s, f, gf > ga); Coach.afterMatch(s, f, gf, ga);
   TD.after(s, f, f.round >= totalRounds(s)); // 03: otomatik teknik ekip sayacı/kapsam sonu
   if (TD.fastMode(s)) s.nextMatchAt = Date.now() + TD.intervalMs(s); // otomatik mod: uygulama açıkken 5/10 dk, kapalıyken 3 saatte bir
   // loans tick
@@ -295,7 +296,7 @@ export function endSeason(s: Save): SeasonSummary {
   const promoted = lg.tier > 1 && rank <= lg.upSpots;
   const relegated = lg.downSpots > 0 && rank > lg.teams - lg.downSpots;
   const prize = Math.round(lg.prizeFirst * Math.max(0.05, 1 - (rank - 1) / lg.teams));
-  C.book(s, { cat: 'prizes', amt: prize, key: `prize:${s.season}` }); if (champion) { s.titles++; s.trophies++; addXp(s, 120); Cel.noteLeagueTitle(s); Prep.payChampPrime(s); Packs.grantPack(s, 'gold', `title:${s.season}`); } addXp(s, 40); Coach.onSeasonEnd(s, !!champion);
+  C.book(s, { cat: 'prizes', amt: prize, key: `prize:${s.season}` }); if (champion) { s.titles++; s.trophies++; addXp(s, 120); Cel.noteLeagueTitle(s); Prep.payChampPrime(s); Packs.grantPack(s, 'gold', `title:${s.season}`); } addXp(s, 40); Coach.onSeasonEnd(s, !!champion); WR.onSeasonEnd(s);
   let newLeagueId = s.leagueId;
   if (promoted) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier - 1}`;
   else if (relegated) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier + 1}`;
@@ -514,6 +515,7 @@ export function notifications(s: Save): Notif[] {
   const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });
   const f = myFixture(s); if (f) { const oid = f.home === MY_ID ? f.away : f.home; out.push({ icon: 'ball', key: 'notif.match', p: { opp: clubDef(s, oid)?.name || oid, round: f.round, ha: f.home === MY_ID ? 'İç saha' : 'Deplasman' }, go: 'matches', sig: `match:${f.id}` }); }
   if (seasonOver(s)) out.push({ icon: 'trophy', key: 'notif.seasonEnd', go: 'seasonEnd' });
+  { const nw = WR.wOf(s).reqs.filter((r) => r.status === 'open'); if (nw.length) out.push({ icon: 'handshake', key: 'notif.wageReq', p: { n: nw.length, name: s.players.find((x) => x.id === nw[0].pid)?.name || '' }, go: 'wageReq', sig: `wr:${nw.map((r) => r.id).join()}` }); }
   { const ex = Contracts.expiring(s); if (ex.length) out.push({ icon: 'handshake', key: 'notif.contractWarn', p: { n: ex.length, names: ex.slice(0, 3).map((p) => p.name).join(', ') }, go: 'contracts' }); }
   { const T = TD.tdRead(s); if (TD.fastMode(s)) { const nf = myFixture(s); if (nf) out.push({ icon: 'clock', key: 'notif.autoNext', p: { opp: clubDef(s, nf.home === MY_ID ? nf.away : nf.home)?.name || '', min: Math.max(0, Math.ceil((((s.nextMatchAt as number) || Date.now()) - Date.now()) / 60000)), round: nf.round }, go: 'autotd', sig: `autoNext:${nf.id}` }); if (T.last) out.push({ icon: 'ball', key: 'notif.autoLast', p: { opp: T.last.opp, sc: T.last.home ? `${T.last.hg}-${T.last.ag}` : `${T.last.ag}-${T.last.hg}` }, go: 'matches', sig: `autoLast:${T.played}` }); } }
   if (Away.unreadCount(s) > 0) out.push({ icon: 'clock', key: 'notif.away', go: 'away' });

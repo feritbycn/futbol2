@@ -187,7 +187,7 @@ export function orderProduct(e: Eco, id: ProdId, qty: number, round: number): { 
 // ------------------------------------------------------------------ SPONSORLAR
 export const BRANDS = ['Aksu Enerji', 'Mavi Kıyı Bank', 'Demirpars Çelik', 'Yıldızyol Havayolu', 'Nova Telekom', 'Kuzey Sigorta', 'Ege Gıda', 'Atlas Lojistik', 'Zirve Mobilya', 'Pınar Su', 'Orion Yazılım', 'Kaya İnşaat', 'Bora Otomotiv', 'Altın Başak', 'Sahil Turizm', 'Rüzgar Spor', 'Helios Solar', 'Meridyen Medya', 'Efe Market', 'Titan Teknik', 'Lale Kozmetik', 'Boğaz Feribot', 'Kristal Cam', 'Vega Elektronik'];
 export const SLOTS: { id: SlotId; w: number; stage: number }[] = [
-  { id: 'main', w: 0.35, stage: 0 }, { id: 'sleeve', w: 0.08, stage: 0 }, { id: 'back', w: 0.06, stage: 1 }, { id: 'stadium', w: 0.2, stage: 3 }, { id: 'training', w: 0.06, stage: 1 },
+  { id: 'main', w: 0.35, stage: 0 }, { id: 'back', w: 0.21, stage: 0 }, { id: 'sleeve', w: 0.105, stage: 0 }, { id: 'sleeveL', w: 0.105, stage: 0 }, { id: 'shorts', w: 0.07, stage: 0 }, { id: 'socks', w: 0.035, stage: 0 }, { id: 'boots', w: 0.049, stage: 0 }, { id: 'stadium', w: 0.2, stage: 3 }, { id: 'training', w: 0.06, stage: 1 },
   { id: 'digital', w: 0.08, stage: 2 }, { id: 'transport', w: 0.05, stage: 1 }, { id: 'equipment', w: 0.06, stage: 0 }, { id: 'store', w: 0.06, stage: 1 },
   { id: 'tribune', w: 0.07, stage: 2 }, { id: 'broadcast', w: 0.1, stage: 3 }, { id: 'champion', w: 0.05, stage: 2 },
 ];
@@ -225,6 +225,15 @@ function condFor(k: SponsorCond['kind'], teams: number, e: Eco, pay: number, sea
     default: return { kind: 'goals', target: Math.round(((teams - 1) * 2) * 1.3), bonus };
   }
 }
+/** 35: forma slotları; marka kategorisi sabit hash'ten (8 kurgusal kategori). Aynı marka iki forma alanında, aynı kategori iki forma alanında aktif olamaz. */
+export const KIT_SLOTS: SlotId[] = ['main', 'back', 'sleeve', 'sleeveL', 'shorts', 'socks', 'boots'];
+export const BRAND_CATS = ['energy', 'bank', 'air', 'telecom', 'food', 'logistics', 'tech', 'retail'] as const;
+export const brandCat = (brand: string) => BRAND_CATS[hashString(`bc:${brand}`) % BRAND_CATS.length];
+export function kitConflict(e: Eco, o: { slot: SlotId; brand: string }): 'same_brand' | 'same_category' | null {
+  if (!KIT_SLOTS.includes(o.slot)) return null; for (const a of e.sponsors.active) { if (a.seasonsLeft <= 0 || !KIT_SLOTS.includes(a.slot) || a.slot === o.slot) continue; if (a.brand === o.brand) return 'same_brand'; if (brandCat(a.brand) === brandCat(o.brand)) return 'same_category'; } return null;
+}
+export type KitStatus = 'empty' | 'offer' | 'active' | 'expiring';
+export function slotStatus(e: Eco, slot: SlotId): KitStatus { const a = e.sponsors.active.find((x) => x.slot === slot && x.seasonsLeft > 0); if (a) return a.seasonsLeft <= 1 ? 'expiring' : 'active'; return (e.sponsors.offers[slot] || []).length ? 'offer' : 'empty'; }
 export function sponsorEligible(e: Eco, s: Sponsor) { return e.rep >= s.minRep && e.fans >= s.minFans; }
 export function sponsorPayment(s: Sponsor) { return Math.round(s.pay * s.penaltyMult); }
 export interface SeasonFacts { rank: number; promoted: boolean; wins: number; goals: number; occupancy: number; fans: number; rep: number }

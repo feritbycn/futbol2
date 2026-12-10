@@ -1511,7 +1511,7 @@
   "slot.broadcast": "Yayın sponsoru",
   "slot.champion": "Şampiyonluk sponsoru",
   "slot.main": "Forma ana sponsoru",
-  "slot.sleeve": "Kol sponsoru",
+  "slot.sleeve": "Sağ kol",
   "slot.back": "Forma arkası",
   "slot.stadium": "Stadyum isim hakkı",
   "slot.training": "Antrenman kıyafeti",
@@ -2218,5 +2218,13 @@
   "news.celebration": "Kutlama yapıldı: {name}",
   "menu.coachHub": "Teknik Direktör ve Prim",
   "notif.autoNext": "Otomatik: sıradaki maç {opp} ({round}. hafta) ~{min} dk sonra",
-  "notif.autoLast": "Otomatik maç bitti: {opp} {sc}"
+  "notif.autoLast": "Otomatik maç bitti: {opp} {sc}",
+  "notif.wageReq": "Maaş talebi ({n}): {name}",
+  "menu.wageReq": "Maaş talepleri",
+  "slot.sleeveL": "Sol kol",
+  "slot.shorts": "Şort",
+  "slot.socks": "Çorap",
+  "slot.boots": "Krampon",
+  "spons.sameBrand": "Bu marka zaten başka bir forma alanında.",
+  "spons.sameCat": "Aynı kategoriden bir marka başka forma alanında aktif."
 }

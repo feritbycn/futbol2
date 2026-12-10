@@ -7,6 +7,7 @@ import {
   adUse, adLeft, dayKey, jobsDone, seasonRounds, stadiumCapacity, usableFrac, forecast, recommendedPrices, CatId, BizId, ProdId, Sponsor, CouponLeg, newSkx, NewsItem, DemandIn, curPrice, CATS, catRef,
 } from '@fi/shared';
 import { PRED_TYPES, validPick, judge, summarize, skxLevel, MatchSummary } from '@fi/match-engine';
+import { kitConflict } from '@fi/shared';
 import type { Save } from './state';
 import * as S from './state';
 import * as Goals from './goals';
@@ -188,6 +189,7 @@ export function signSponsor(s: Save, offerId: string): { ok: boolean; err?: stri
   const e = ensureEco(s); let off: Sponsor | undefined; for (const l of Object.values(e.sponsors.offers)) { const f = l.find((x) => x.id === offerId); if (f) off = f; }
   if (!off) return { ok: false, err: 'common.error' }; if (!sponsorEligible(e, off)) return { ok: false, err: 'spons.locked' };
   if (e.sponsors.active.some((a) => a.slot === off!.slot && a.seasonsLeft > 0)) return { ok: false, err: 'spons.slotTaken' };
+  { const cf = kitConflict(e, off); if (cf) return { ok: false, err: cf === 'same_brand' ? 'spons.sameBrand' : 'spons.sameCat' }; }
   const c: Sponsor = { ...off, since: s.season, seasonsLeft: off.seasons, condDone: off.conds.map(() => false) }; e.sponsors.active.push(c);
   e.sponsors.offers[off.slot] = (e.sponsors.offers[off.slot] || []).filter((x) => x.id !== offerId);
   Goals.bump(s, 'sponsor'); book(s, { cat: 'sponsor', amt: off.signBonus, key: `signbonus:${off.id}` }); pushNews(e, { tone: 'pos', icon: 'handshake', key: 'news.sponsor', p: { brand: off.brand } }, s.season, s.round);
@@ -490,3 +492,9 @@ export function syncClan(s: Save, c: { id: number; name: string; tag: string; cr
   s.clan = { id: String(c.id), name: c.name, tag: c.tag, crest: /^\d\d$/.test(c.crest) ? c.crest : '01', members: c.memberCount ?? s.clan?.members ?? 1, leader: String(c.leaderId ?? ''), createdAt: s.clan?.createdAt ?? Date.now() } as any;
 }
 
+
+/** 35: erken fesih — kalan süre kadar (en çok 8 hafta ücreti) cezai bedel gerçek finans kaydıyla ödenir; slot boşalır, çift gelir yok. */
+export function terminateSponsor(s: Save, id: string): { ok: boolean; err?: string; paid?: number } {
+  const e = ensureEco(s); const a = e.sponsors.active.find((x) => x.id === id && x.seasonsLeft > 0); if (!a) return { ok: false, err: 'common.error' }; const fee = Math.round(a.pay * 8 * Math.min(1, a.seasonsLeft / Math.max(1, a.seasons) + 0.25)); if (s.money < fee) return { ok: false, err: 'transfer.noMoney' };
+  if (!book(s, { cat: 'sponsor', amt: -fee, key: `sponsorterm:${a.id}:${s.season}`, note: a.brand })) return { ok: false, err: 'duplicate' }; a.seasonsLeft = 0; e.sponsors.active = e.sponsors.active.filter((x) => x !== a); return { ok: true, paid: fee };
+}

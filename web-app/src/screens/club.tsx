@@ -3,14 +3,14 @@ import { api } from '../game/online';
 import React, { useMemo, useState } from 'react';
 import {
   SAT_COLORS, SAT_ICONS, satLevel, fanGroups, activeFans, loyalFans, fansDelta30, repClass, CATS, catRef, curPrice, capacities, unlockedCats, stadiumCapacity, BIZ, bizOf, bizBuildCost, bizUnlocked, bizMatchDay, bizWeekly, BIZ_MAX,
-  PRODUCTS, prodPrice, prodRef, prodUnitCost, prodAvailable, prodDemand, FAN_EVENTS, fanEventCost, SLOTS, sponsorEligible, sponsorPayment, stadiumRunCosts, maintCost, ledgerSum, roundSeries, INCOME_CATS, EXPENSE_CATS,
+  PRODUCTS, prodPrice, prodRef, prodUnitCost, prodAvailable, prodDemand, FAN_EVENTS, fanEventCost, SLOTS, sponsorEligible, KIT_SLOTS, slotStatus, brandCat, sponsorPayment, stadiumRunCosts, maintCost, ledgerSum, roundSeries, INCOME_CATS, EXPENSE_CATS,
   soldTotal, combineRefPrice, recommendedPrices, seasonRounds, REP_CLASSES, REP_MIN, camiaTitle, clubCfg, crisisStage, CRISIS_STAGES, AD_KINDS, usableFrac, tierPriceMult,
 } from '@fi/shared';
-import { t, fmt } from '../i18n';
+import { t, fmt, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
 import * as C from '../game/club';
-import { Bar, Icon, Tag, Modal, money } from '../ui/common';
+import { Bar, Icon, Tag, Modal, money, Jersey } from '../ui/common';
 import { BrandLogo } from '../ui/brand';
 import { Page } from './main';
 
@@ -188,6 +188,19 @@ export function ClubShop() {
 
 // ------------------------------------------------------------------ Sponsorluk
 const condText = (c: { kind: string; target: number; bonus: number }) => t(`cond.${c.kind}`, { n: c.target });
+const SLOT_POS: Record<string, { f: 'front' | 'back'; x: number; y: number }> = { main: { f: 'front', x: 50, y: 40 }, sleeve: { f: 'front', x: 88, y: 28 }, sleeveL: { f: 'front', x: 12, y: 28 }, back: { f: 'back', x: 50, y: 38 } };
+const STAT_C: Record<string, string> = { empty: 'var(--mut)', offer: '#f0b323', active: '#3ecf6e', expiring: '#ff7a45' };
+const STAT_T: Record<string, [string, string]> = { empty: ['Boş', 'Empty'], offer: ['Teklif var', 'Offer'], active: ['Aktif', 'Active'], expiring: ['Bitiş yaklaşıyor', 'Ending soon'] };
+/** 35: forma ön/arka önizleme; imzalı sponsor logosu gerçek konumda, her slotun durumu görünür. */
+function KitPreview() {
+  const { s, e } = useEco(); const k = s.kits?.home || { c1: s.club.colors[0], c2: s.club.colors[1] || '#fff', pattern: 0 }; const tr = getLang() === 'tr';
+  const act = (slot: string) => e.sponsors.active.find((a) => a.slot === slot && a.seasonsLeft > 0);
+  const face = (f: 'front' | 'back') => <div style={{ position: 'relative', width: 140, height: 150 }}><Jersey c1={k.c1} c2={k.c2} pattern={k.pattern} size={140} num={f === 'back' ? 10 : undefined} />
+    {Object.entries(SLOT_POS).filter(([, v]) => v.f === f).map(([slot, v]) => { const a = act(slot); return a ? <div key={slot} style={{ position: 'absolute', left: `${v.x}%`, top: `${v.y}%`, transform: 'translate(-50%,-50%)' }}><BrandLogo name={a.brand} size={slot === 'main' ? 34 : 20} /></div> : null; })}</div>;
+  return <div className="card"><h3>{tr ? 'Forma önizleme' : 'Kit preview'}</h3><div className="row" style={{ justifyContent: 'center', gap: 12 }}>{face('front')}{face('back')}</div>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{KIT_SLOTS.map((sl) => { const st = slotStatus(e, sl), a = act(sl); return <span key={sl} className="sm" style={{ border: `1px solid ${STAT_C[st]}`, borderRadius: 8, padding: '2px 8px', color: STAT_C[st] }}>{t(`slot.${sl}`)}: {tr ? STAT_T[st][0] : STAT_T[st][1]}{a ? ` · ${a.brand} (${brandCat(a.brand)})` : ''}</span>; })}</div>
+    <p className="sm mut">{tr ? 'Ödeme: her hafta, slot başına bağımsız. Aynı marka/kategori iki forma alanında olamaz. Kurgusal markalar; gerçek marka yok.' : 'Paid weekly per slot. Same brand/category cannot hold two kit areas. Fictional brands only.'}</p></div>;
+}
 export function Sponsors() {
   const { s, e, lg } = useEco(); const mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [open, setOpen] = useState<string | null>(null);
   const per = lg.teams * 2 - 2;
@@ -196,8 +209,10 @@ export function Sponsors() {
   return (
     <Page title={t('menu.sponsors')} back>
       <div className="kgrid g2" style={{ marginBottom: 10 }}><Kpi l={t('spons.perRound')} v={money(total)} /><Kpi l={t('spons.active')} v={active.length} /></div>
+      <KitPreview />
       <div className="card"><h3>{t('spons.contracts')}</h3>{active.length === 0 && <p className="mut sm">-</p>}
-        {active.map((a) => <div key={a.id} className="biz"><BrandLogo name={a.brand} /><div className="sp"><b className="sm">{a.brand}</b><div className="sm mut">{t(`slot.${a.slot}`)} · {money(sponsorPayment(a))}/{t('shop.wk')} · {t('spons.left', { n: a.seasonsLeft })}</div>
+        {active.map((a) => <div key={a.id} className="biz"><BrandLogo name={a.brand} /><div className="sp"><b className="sm">{a.brand}</b><div className="sm mut">{t(`slot.${a.slot}`)} · {money(sponsorPayment(a))}/{t('shop.wk')} · {t('spons.left', { n: a.seasonsLeft })}{a.seasonsLeft <= 1 ? ` · ${getLang() === 'tr' ? 'bitiş yaklaşıyor' : 'ending soon'}` : ''}</div>
+          <button className="btn sec sm" onClick={() => { if (confirm(getLang() === 'tr' ? 'Erken fesih cezası ödenecek. Onaylıyor musun?' : 'An early-termination fee applies. Confirm?')) { const r = mut((x: G.Save) => C.terminateSponsor(x, a.id)); notify(r.ok ? `${getLang() === 'tr' ? 'Feshedildi' : 'Terminated'}: -${money(r.paid || 0)}` : errMsg(r.err)); } }}>{getLang() === 'tr' ? 'Erken fesih' : 'Terminate early'}</button>
           {a.conds.map((c, i) => <small key={i} className="mut" style={{ display: 'block' }}>• {condText(c)} (+{money(c.bonus)})</small>)}</div></div>)}
         <button className="btn sec sm full" disabled={C.adRemain(s, 'sponsorOffer') <= 0} onClick={() => { const r = mut((x: G.Save) => C.claimAd(x, 'sponsorOffer')); notify(r.ok ? t('spons.moreOffers') : errMsg(r.err)); }}><Icon name="ads" size={13} /> {t('spons.adOffers')} ({C.adRemain(s, 'sponsorOffer')})</button></div>
       {SLOTS.filter((sl) => s.stadiumStage >= sl.stage).map((sl) => { const taken = active.find((a) => a.slot === sl.id), offers = e.sponsors.offers[sl.id] || [];

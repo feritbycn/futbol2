@@ -69,7 +69,7 @@ export function satCoef(v: number, cfg = clubCfg()): number { for (const [min, c
 export type CatId = 'normal' | 'behind' | 'marathon' | 'family' | 'premium' | 'vip' | 'box';
 export type BizId = 'jersey' | 'scarf' | 'food' | 'drink' | 'restaurant' | 'cafe' | 'vipbox' | 'parking' | 'museum' | 'tour' | 'fanzone' | 'digital' | 'hotel' | 'fun';
 export type ProdId = 'home' | 'away' | 'third' | 'gk' | 'special' | 'star' | 'scarf' | 'flag' | 'cap' | 'collect' | 'champ';
-export type SlotId = 'main' | 'sleeve' | 'back' | 'stadium' | 'training' | 'digital' | 'transport' | 'equipment' | 'store' | 'tribune' | 'broadcast' | 'champion';
+export type SlotId = 'main' | 'sleeve' | 'sleeveL' | 'shorts' | 'socks' | 'boots' | 'back' | 'stadium' | 'training' | 'digital' | 'transport' | 'equipment' | 'store' | 'tribune' | 'broadcast' | 'champion';
 
 export interface SaleRec { sold: Partial<Record<CatId, number>>; rev: number; svc: number; prices: Partial<Record<CatId, number>>; progress: number; closed: boolean; settled: boolean; att: number; cap: number; combine: number; importance: number; promo: boolean; sat: number }
 export interface SponsorCond { kind: 'top' | 'wins' | 'occupancy' | 'promote' | 'fans' | 'rep' | 'goals'; target: number; bonus: number }

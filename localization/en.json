@@ -1511,7 +1511,7 @@
   "slot.broadcast": "Broadcast sponsor",
   "slot.champion": "Championship sponsor",
   "slot.main": "Main shirt sponsor",
-  "slot.sleeve": "Sleeve sponsor",
+  "slot.sleeve": "Right sleeve",
   "slot.back": "Shirt back",
   "slot.stadium": "Stadium naming",
   "slot.training": "Training kit",
@@ -2218,5 +2218,13 @@
   "news.celebration": "Celebration held: {name}",
   "menu.coachHub": "Head Coach & Bonus",
   "notif.autoNext": "Auto: next match {opp} (round {round}) in ~{min} min",
-  "notif.autoLast": "Auto match finished: {opp} {sc}"
+  "notif.autoLast": "Auto match finished: {opp} {sc}",
+  "notif.wageReq": "Wage request ({n}): {name}",
+  "menu.wageReq": "Wage requests",
+  "slot.sleeveL": "Left sleeve",
+  "slot.shorts": "Shorts",
+  "slot.socks": "Socks",
+  "slot.boots": "Boots",
+  "spons.sameBrand": "This brand already sponsors another kit area.",
+  "spons.sameCat": "A brand of the same category is active on another kit area."
 }
