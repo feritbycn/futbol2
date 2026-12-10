@@ -83,3 +83,7 @@ export function setLook(s: Save, patch: Partial<StadLook> & { name?: string }): 
   const d = ensureStad(s); const cur = { ...DEFAULT_LOOK, ...(d.look || {}) }; if (patch.tribune !== undefined) cur.tribune = patch.tribune; if (patch.seat !== undefined) cur.seat = patch.seat; if (patch.choreo !== undefined) cur.choreo = patch.choreo; if (patch.led !== undefined) cur.led = cleanText(patch.led, 16);
   d.look = cur; if (patch.name !== undefined) s.club.stadiumName = cleanText(patch.name, 24); return { ok: true };
 }
+
+/** 36: inşaat aşaması gerçek iş ilerlemesinden: plan (0–25%) → vinç/tribün inşaatı (25–75%) → bitiriş (75–100%) → tamamlandı. Bitiş tarihi oyun takvimine göre. */
+export type BuildPhase = 'plan' | 'crane' | 'finish' | 'done';
+export function buildPhase(job: { total: number; left: number; done?: boolean }): { phase: BuildPhase; pct: number } { if (job.done || job.left <= 0) return { phase: 'done', pct: 100 }; const pct = Math.max(0, Math.min(99, Math.round(((job.total - job.left) / Math.max(1, job.total)) * 100))); return { phase: pct < 25 ? 'plan' : pct < 75 ? 'crane' : 'finish', pct }; }

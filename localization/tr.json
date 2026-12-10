@@ -2226,5 +2226,7 @@
   "slot.socks": "Çorap",
   "slot.boots": "Krampon",
   "spons.sameBrand": "Bu marka zaten başka bir forma alanında.",
-  "spons.sameCat": "Aynı kategoriden bir marka başka forma alanında aktif."
+  "spons.sameCat": "Aynı kategoriden bir marka başka forma alanında aktif.",
+  "menu.emergency": "Acil Yönetim Merkezi",
+  "notif.newsUnread": "Okunmamış haber: {n}"
 }

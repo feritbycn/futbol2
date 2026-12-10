@@ -3,14 +3,14 @@
 import * as S from '@fi/shared';
 import type { Store } from './store';
 import type { ClanService, Clan } from './clan';
-import { ClanContrib, sportPts, periodKey } from './clanContrib';
+import { ClanContrib, sportPts, supportPts, periodKey } from './clanContrib';
 
 export type Scope = 'clan' | 'user';
 export type Period = 'wk' | 'mo' | 'se' | 'all';
 export const CLAN_CATS = ['sport', 'power', 'prestige', 'fans', 'cup', 'stadiumCap', 'stadiumValue', 'stadiumLevel', 'economy', 'streak'] as const;
-export const USER_CATS = ['sport', 'manager', 'power', 'cup', 'predict'] as const;
+export const USER_CATS = ['sport', 'manager', 'power', 'cup', 'predict', 'support'] as const; // 'support' = destekçi puanı: doğrulanmış görev/klan katkısı/gönüllü etkinlik; GERÇEK PARA harcaması ile ilgisi yok, sportif puanla karışmaz
 /** Bu kategoriler dönemle değişmez (anlık durum): 'now'. Sportif/tahmin dönemlidir. */
-export const PERIODIC: Record<Scope, string[]> = { clan: ['sport'], user: ['sport', 'predict'] };
+export const PERIODIC: Record<Scope, string[]> = { clan: ['sport'], user: ['sport', 'predict', 'support'] };
 export const SPORT_FRAMES = ['gold', 'silver', 'bronze'] as const;
 export interface Row { rank: number; id: number; name: string; score: number; sub?: number; tag?: string; crest?: string; frame?: 'gold' | 'silver' | 'bronze' | null }
 export const PAGE_MAX = 50;
@@ -47,6 +47,7 @@ export class GlobalRank {
     switch (cat) {
       case 'sport': { const s = await this.userSport(uid, per); return { score: s.pts, sub: s.win }; }
       case 'manager': { const lv = ((await this.store.kvGet(`level:${uid}`)) as number | undefined) ?? 1; const xp = ((await this.store.kvGet(`mxp:${uid}`)) as any)?.accepted || 0; return { score: lv > 1 || xp > 0 ? lv : 0, sub: xp }; } // yalnız sunucunun kabul ettiği XP
+      case 'support': { const { su } = await this.contrib.stats(uid, per); return { score: supportPts(su), sub: su.checkin + su.practice }; }
       case 'power': { if (!this.src.power) return null; return { score: await this.src.power(uid), sub: 0 }; }
       case 'cup': { const h = ((await this.store.kvGet(`prizehist:${uid}`)) as { rank: number }[] | undefined) || []; return { score: h.filter((x) => x.rank === 1).length, sub: h.length }; }
       case 'predict': { const u = (await this.store.kvGet(`skx:${uid}`)) as any; if (!u) return null; const t = this.now(); if (per === 'all') return { score: u.tp || 0, sub: u.correct || 0 }; const key = ({ wk: weekKey(t), mo: new Date(t).toISOString().slice(0, 7), se: String(new Date(t).getUTCMonth() >= 6 ? new Date(t).getUTCFullYear() : new Date(t).getUTCFullYear() - 1) } as any)[per]; const c = u.per?.[({ wk: 'week', mo: 'month', se: 'season' } as any)[per]]; return { score: c && c.key === key ? c.tp : 0, sub: u.correct || 0 }; }

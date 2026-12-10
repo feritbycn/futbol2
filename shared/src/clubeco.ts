@@ -78,7 +78,7 @@ export interface Job { id: string; kind: 'build' | 'maint' | 'kit' | 'event' | '
 export interface LedgerEntry { id: number; season: number; round: number; cat: string; amt: number; note?: string }
 export type NewsCat = 'club' | 'league' | 'transfer' | 'fans' | 'cups' | 'clan' | 'world';
 /** 30/64: haber = salt GÖSTERİM kaydı. Ekonomik/sportif etki ilgili gerçek olayda bir kez uygulanır; haber ikinci etki yaratmaz. */
-export interface NewsItem { id: number; season: number; round: number; tone: 'pos' | 'neg' | 'neu'; icon: string; key: string; p?: Record<string, string | number>; cat?: NewsCat; go?: string; day?: number; ev?: string }
+export interface NewsItem { id: number; season: number; round: number; tone: 'pos' | 'neg' | 'neu'; icon: string; key: string; p?: Record<string, string | number>; cat?: NewsCat; go?: string; day?: number; ev?: string; read?: 1 }
 const NEWS_CAT: [RegExp, NewsCat][] = [[/transfer|starSold|loan/i, 'transfer'], [/cup|trophy/i, 'cups'], [/fan|sellout|emptyStands|boycott|combine|shirts|crowd/i, 'fans'], [/rival|leader|roundBig|worldGoal|derby/i, 'league'], [/clan/i, 'clan'], [/world/i, 'world']];
 export const newsCatOf = (n: { key: string; cat?: NewsCat }): NewsCat => n.cat || NEWS_CAT.find(([re]) => re.test(n.key))?.[1] || 'club';
 export interface SkxState {
@@ -221,10 +221,14 @@ export function roundSeries(e: Eco, season: number, round: number, n = 12) {
   for (let r = Math.max(1, round - n + 1); r <= round; r++) { const s = ledgerSum(e, (x) => x.season === season && x.round === r); out.push({ r, inc: s.inc, exp: s.exp }); }
   return out;
 }
+export const NEWS_MAX = 1000;
+export const newsUnread = (e: Eco) => e.news.filter((n) => !n.read).length;
+/** Okundu işareti yalnız gösterim durumudur (ekonomik etki yok, tekrar uygulanmaz); kayıtla birlikte cihazlar arası taşınır. */
+export function markNewsRead(e: Eco, ids?: number[]) { let c = 0; for (const n of e.news) if (!n.read && (!ids || ids.includes(n.id))) { n.read = 1; c++; } return c; }
 export function pushNews(e: Eco, n: Omit<NewsItem, 'id' | 'season' | 'round'>, season: number, round: number, dedup = true): boolean {
   const key = n.ev ? `${n.key}:${n.ev}` : `${n.key}:${season}:${round}`; if ((dedup || n.ev) && e.newsKeys[key]) return false; e.newsKeys[key] = 1;
-  e.news.unshift({ ...n, id: e.nextNews++, season, round }); if (e.news.length > 150) e.news.length = 150;
-  const ks = Object.keys(e.newsKeys); if (ks.length > 300) for (const k of ks.slice(0, 150)) delete e.newsKeys[k];
+  e.news.unshift({ ...n, id: e.nextNews++, season, round }); if (e.news.length > NEWS_MAX) e.news.length = NEWS_MAX; // kalıcı arşiv: 1000 haber (eski sınır 150 haberleri kaybettiriyordu)
+  const ks = Object.keys(e.newsKeys); if (ks.length > NEWS_MAX * 3) for (const k of ks.slice(0, NEWS_MAX)) delete e.newsKeys[k];
   return true;
 }
 

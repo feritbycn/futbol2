@@ -4,7 +4,7 @@ import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import { Page } from './main';
 import type { Save } from '../game/state';
-import { systemCards, startSystem, fxOf, qualityOf, capacityOf, modelOf } from '../game/stadium';
+import { systemCards, startSystem, fxOf, qualityOf, capacityOf, modelOf, buildPhase } from '../game/stadium';
 import { active } from '../game/jobs';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -24,7 +24,7 @@ export function StadiumSystems() {
   return <Page title={L('Teknik sistemler', 'Technical systems')} back>
     <div className="card"><div className="row2"><b>{modelOf(s)} • {capacityOf(s).toLocaleString('tr-TR')}</b><span className="sp" /><span className="tag">{'★'.repeat(stars)}{'☆'.repeat(5 - stars)} {q}</span></div>
       <div className="sm mut">{L('Talep', 'Demand')} ×{fx.demandMul.toFixed(3)} • VIP ×{fx.vipMul.toFixed(2)} • {L('Yayın', 'Broadcast')} ×{fx.broadcastMul.toFixed(2)} • {L('Aşınma', 'Wear')} ×{fx.decayMul.toFixed(2)} • {L('Güvenlik', 'Safety')} {Math.round(fx.safety * 100)}% • {fx.cameras} {L('kamera', 'cams')} {fx.resolution}</div>
-      {job && <div className="sm" style={{ color: 'var(--gold)' }}>{L('Sürüyor', 'In progress')}: {job.label} — {Math.ceil(job.left / 24)} {L('gün kaldı', 'days left')}</div>}</div>
+      {job && (() => { const b = buildPhase(job); const PH: Record<string, [string, string]> = { plan: ['Plan', 'Plan'], crane: ['Vinç / tribün inşaatı', 'Crane / stand construction'], finish: ['Bitiriş', 'Finishing'], done: ['Tamamlandı', 'Done'] }; return <div className="sm" style={{ color: 'var(--gold)' }}>{L('Sürüyor', 'In progress')}: {job.label} — {L(...PH[b.phase])} %{b.pct} — {Math.ceil(job.left / 24)} {L('gün kaldı', 'days left')}<div style={{ height: 6, background: 'var(--card2,#222)', borderRadius: 3, marginTop: 4 }}><div style={{ width: `${b.pct}%`, height: 6, borderRadius: 3, background: 'var(--gold)' }} /></div></div>; })()}</div>
     {cards.map((c) => { const n = NAMES[c.def.id]; return <div className="card" key={c.def.id}><div className="row2"><b>{L(n[0], n[1])}</b><span className="sp" /><span className="tag">{label(c.def.id, c.level)}</span></div>
       <div className="sm mut">{n[2]}</div>
       {c.next === null ? <div className="sm">{L('En yüksek seviye', 'Max level')}</div> : <div className="row2" style={{ gap: 8 }}><span className="sm">{label(c.def.id, c.level)} → {label(c.def.id, c.next)} • {fmt(c.cost)} TL • {Math.ceil(c.hours / 24)} {L('gün', 'days')}</span><span className="sp" />

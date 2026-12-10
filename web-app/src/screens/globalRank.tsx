@@ -6,7 +6,7 @@ import { Page } from './main';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const fmt = (n: number) => n.toLocaleString('tr-TR');
-const CAT: Record<string, [string, string]> = { sport: ['Sportif', 'Sporting'], power: ['Güç', 'Power'], prestige: ['Prestij', 'Prestige'], fans: ['Taraftar', 'Fans'], cup: ['Kupa', 'Cups'], stadiumCap: ['Stadyum kapasitesi', 'Stadium capacity'], stadiumValue: ['Stadyum değeri', 'Stadium value'], stadiumLevel: ['Stadyum seviyesi', 'Stadium level'], economy: ['Ekonomi', 'Economy'], streak: ['Seri', 'Streak'], manager: ['Menajer', 'Manager'], predict: ['Tahmin', 'Predict'] };
+const CAT: Record<string, [string, string]> = { sport: ['Sportif', 'Sporting'], power: ['Güç', 'Power'], prestige: ['Prestij', 'Prestige'], fans: ['Taraftar', 'Fans'], cup: ['Kupa', 'Cups'], stadiumCap: ['Stadyum kapasitesi', 'Stadium capacity'], stadiumValue: ['Stadyum değeri', 'Stadium value'], stadiumLevel: ['Stadyum seviyesi', 'Stadium level'], economy: ['Ekonomi', 'Economy'], streak: ['Seri', 'Streak'], manager: ['Menajer', 'Manager'], predict: ['Tahmin', 'Predict'], support: ['Destekçi', 'Supporter'] };
 const PER: [string, string, string][] = [['wk', 'Hafta', 'Week'], ['mo', 'Ay', 'Month'], ['se', 'Sezon', 'Season'], ['all', 'Tümü', 'All']];
 const FRAME: Record<string, string> = { gold: '#fbbf24', silver: '#cbd5e1', bronze: '#c2773a' };
 export function GlobalRankScreen() {

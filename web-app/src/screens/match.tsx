@@ -8,7 +8,7 @@ import * as TD from '../game/autoTd';
 import { LineupFix, problemsOf } from './lineupFix';
 import * as G from '../game/state';
 import * as C from '../game/club';
-import { setCrowdEnabled, playEvent, setSfxEnabled, unlockSfx } from '../ui/sfx';
+import { setCrowdEnabled, playEvent, setSfxEnabled, unlockSfx, setVolumes, playContext } from '../ui/sfx';
 import { Bar, Emblem, HeatMap, Modal, Nav, Tag, TopBar, Icon, FormBadges } from '../ui/common';
 const EvIcon = ({ t }: { t: string }) => {
   if (t === 'yellow') return <span className="cardi"><i className="cd y" /></span>;
@@ -87,7 +87,7 @@ function LiveView({ sv }: { sv: MS.Svc }) {
   const snap = engine.snapshot(); const events = sv.events.filter((x) => commentary(x, home.name, away.name)).slice(0, 60); const paused = sv.paused, speedMul = sv.speed;
   useEffect(() => { MS.setPanel(!!panel || exitOpen); }, [panel, exitOpen]);
   useEffect(() => () => MS.background(), []); // ekran kapanınca maç arka planda sürer (çizim durur, motor durmaz)
-  useEffect(() => MS.onEvents((evs) => { if (!evs.length) return; setSfxEnabled(!!save.settings.sound); setCrowdEnabled(save.settings.crowd !== false); const order = ['fulltime', 'halftime', 'red', 'secondYellow', 'goal', 'penaltyScored', 'penaltyAwarded', 'yellow', 'injury', 'offside', 'foul', 'kickoff', 'penaltySaved', 'penaltyMissed', 'post', 'bigChance']; const top = order.find((k) => evs.some((e) => e.type === k)); if (top) playEvent(top); }), []);
+  useEffect(() => MS.onEvents((evs) => { if (!evs.length) return; setSfxEnabled(!!save.settings.sound); setCrowdEnabled(save.settings.crowd !== false); { const v = save.settings.vol; if (v) setVolumes(v); const fxs = save.fixtures.find((q) => q.id === MS.get()?.fixtureId); if (fxs) { const rec = C.ensureEco(save).tickets[fxs.id]; const opp = fxs.home === G.MY_ID ? fxs.away : fxs.home; if (evs.some((e) => e.type === 'kickoff')) playContext({ derby: C.isDerby(save, opp), cup: false, occupancy: rec?.cap ? rec.att / rec.cap : 0.7 }, 'kickoff'); } } const order = ['fulltime', 'halftime', 'red', 'secondYellow', 'goal', 'penaltyScored', 'penaltyAwarded', 'yellow', 'injury', 'offside', 'foul', 'kickoff', 'penaltySaved', 'penaltyMissed', 'post', 'bigChance']; const top = order.find((k) => evs.some((e) => e.type === k)); if (top) playEvent(top); }), []);
   useEffect(() => { let raf = 0; const loop = () => { draw(Math.min(1, sv.acc)); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf); }, []);
 
   function draw(a: number) {
