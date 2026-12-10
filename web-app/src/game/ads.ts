@@ -4,7 +4,7 @@ import type { Save } from './state';
 import * as D from './discipline';
 import * as J from './jobs';
 
-export type AdReq = { cat: 'penalty' | 'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout'; pid: string; pen?: string; kind?: any };
+export type AdReq = { cat: 'penalty' | 'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'analysis'; pid: string; pen?: string; kind?: any };
 export type AdOutcome = { ok: true; mode: 'native' | 'test'; verified: boolean } | { ok: false; err: string };
 export type AdUi = { kind: 'test' | 'verify'; left?: number } | null;
 let ui: AdUi = null; const subs = new Set<() => void>(); const setUi = (v: AdUi) => { ui = v; subs.forEach((f) => f()); };
