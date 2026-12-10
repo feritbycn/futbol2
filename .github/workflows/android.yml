@@ -18,6 +18,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:web
+        env:
+          VITE_APP_VERSION: ${{ github.run_number }}-${{ github.sha }}
       - run: npx cap sync android
         working-directory: web-app
       - name: Mod, sürüm kodu ve yayın kapısı

@@ -1,3 +1,5 @@
+> **GÜNCEL DURUM:** Bu dosyadaki tablo eski bir turdan kalmadır. Güncel eşleme için `docs/KABUL_MATRISI.md` (62 kabul maddesi × commit × test), `docs/DAGITIM.md` ve `docs/TEST_SONUCLARI.md` dosyalarına bakın.
+
 # V2 Durum Raporu — şartname maddelerine göre (dürüst liste)
 
 Bu rapor `docs/v2/futbol_guncelleme_promptu_v2.txt` (65 madde) karşısında **ne yapıldığını ve ne yapılmadığını** gösterir.

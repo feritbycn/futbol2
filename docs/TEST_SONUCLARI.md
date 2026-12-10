@@ -1,3 +1,13 @@
+# Test Sonuçları (güncel — 64/64)
+- Temiz klonda `npm ci` → `npm run typecheck` → `npm run build:web`: geçti.
+- `npx vitest run`: 84 dosya / 589 test geçti (bu sayı commit anındaki değerdir).
+- Gerçek PostgreSQL: `tests/pg-integration.test.ts` yerel geçici PG 16 kümesinde 6/6 geçti (PG yoksa test ATLANDI görünür, geçti sayılmaz).
+- Tarayıcı: Playwright/Chromium ile derlenmiş web uygulaması 390×844 ve 768×1024'te açıldı; ekran görüntüleri (mobil 390×844 + tablet 768×1024) `docs/screenshots/v3`; sayfa hatası 0.
+- **Yapılmayan:** gerçek Android cihaz/emülatör, FCM, AdMob, Play Billing, gerçek VPS.
+
+---
+(Aşağıdaki bölüm eski bir turun çıktısıdır.)
+
 # Test Sonuçları
 Çalıştırma: bu geliştirme ortamında (Linux, Node 20+). **Gerçek Android cihazda veya gerçek VPS'te test EDİLMEDİ.**
 
