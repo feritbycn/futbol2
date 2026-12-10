@@ -4,6 +4,7 @@ import { Tactics, getFormation } from '@fi/shared';
 import { t, tv, tCount, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as TD from '../game/autoTd';
+import { LineupFix, problemsOf } from './lineupFix';
 import * as G from '../game/state';
 import * as C from '../game/club';
 import { setCrowdEnabled, playEvent, setSfxEnabled, unlockSfx } from '../ui/sfx';
@@ -25,17 +26,19 @@ export function PreMatch() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), mut = useStore((x) => x.mutate);
   const f = G.myFixture(s)!; const opp = G.clubDef(s, f.home === G.MY_ID ? f.away : f.home);
   const warn = s.lineupIds.some((id) => { const p = s.players.find((x) => x.id === id); return p && (p.injury || p.suspension > 0); });
-  const banned = s.lineupIds.map((id) => s.players.find((x) => x.id === id)).filter((p) => p && p.suspension > 0) as G.Save['players']; const [bm, setBm] = useState(false); const tr = getLang() === 'tr';
+  const banned = s.lineupIds.map((id) => s.players.find((x) => x.id === id)).filter((p) => p && p.suspension > 0) as G.Save['players']; const [bm, setBm] = useState(false); const [fix, setFix] = useState(false); const tr = getLang() === 'tr';
+  const doStart = () => { if (MS.isActive() && MS.get()!.fixtureId !== f.id) return useStore.getState().notify(getLang() === 'tr' ? 'Başka bir maç sürüyor; aynı anda tek maç.' : 'Another match is running; one match at a time.'); unlockSfx(); mut((x: G.Save) => { const ff = x.fixtures.find((q) => q.id === f.id); if (ff) C.beginMatch(x, ff); }); go('live', { fixtureId: f.id }); };
   return (
     <Page title={t('match.start')} back>
+      {fix && <LineupFix onClose={() => setFix(false)} onStart={doStart} />}
       {bm && <Modal onClose={() => setBm(false)}><h3 style={{ marginTop: 0 }}>{tr ? 'Cezalı oyuncu kadroda' : 'Suspended player in XI'}</h3><p className="sm">{banned.map((p) => p.name).join(', ')} {tr ? 'cezalı olduğu için oynayamaz.' : 'cannot play (suspended).'}</p><button className="btn full" onClick={() => { setBm(false); go('discipline'); }}>{tr ? 'Disiplin Merkezine Git' : 'Go to Discipline Center'}</button><button className="btn full" style={{ marginTop: 6 }} onClick={() => { mut((x: G.Save) => G.autoPick(x)); setBm(false); }}>{tr ? 'Uygun Yedek Seç' : 'Pick eligible replacement'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setBm(false)}>{tr ? 'İptal' : 'Cancel'}</button></Modal>}
       <div className="card center"><div className="row" style={{ justifyContent: 'space-around' }}><Emblem club={f.home === G.MY_ID ? s.club : opp} size={60} /><b className="big">VS</b><Emblem club={f.home === G.MY_ID ? opp : s.club} size={60} /></div><p>{G.clubDef(s, f.home).name} – {G.clubDef(s, f.away).name}</p></div>
-      {warn && <div className="card" style={{ borderColor: 'var(--red)' }}><Icon name="warn" size={14} /> {t('team.warnInjured')} <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}>{t('team.autoLineup')}</button></div>}
+      {warn && <div className="card" style={{ borderColor: 'var(--red)' }}><Icon name="warn" size={14} /> {t('team.warnInjured')} <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}>{t('team.autoLineup')}</button> <button className="btn sm sec" style={{ minHeight: 44 }} onClick={() => setFix(true)}>{tr ? 'Sakatlığı gider' : 'Fix'}</button></div>}
       <div className="card"><h3>{t('match.mode')}</h3>
         <div className="seg">{(['auto', 'mixed', 'manual'] as const).map((m) => <button key={m} className={s.mode === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.mode = m; })}>{t(`match.${m}`)}</button>)}</div><p className="sm mut">{t(`match.${s.mode}Desc`)}</p>
         <h3>{t('match.watch.summary').split('(')[0] && t('league.speed') && t('match.speed')}</h3>
         <div className="seg" style={{ flexDirection: 'column' }}>{(['fast', 'summary', 'normal', 'detailed'] as const).map((m) => <button key={m} className={s.watch === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.watch = m; })}>{t(`match.watch.${m}`)}</button>)}</div></div>
-      <button className="btn full" onClick={() => { if (banned.length) return setBm(true); if (MS.isActive() && MS.get()!.fixtureId !== f.id) return useStore.getState().notify(getLang() === 'tr' ? 'Başka bir maç sürüyor; aynı anda tek maç.' : 'Another match is running; one match at a time.'); unlockSfx(); mut((x: G.Save) => { const ff = x.fixtures.find((q) => q.id === f.id); if (ff) C.beginMatch(x, ff); }); go('live', { fixtureId: f.id }); }}><Icon name="ball" size={16} /> {t('match.start')}</button>
+      <button className="btn full" onClick={() => { if (problemsOf(s).injured.length || problemsOf(s).banned.length) return setFix(true); if (banned.length) return setBm(true); if (MS.isActive() && MS.get()!.fixtureId !== f.id) return useStore.getState().notify(getLang() === 'tr' ? 'Başka bir maç sürüyor; aynı anda tek maç.' : 'Another match is running; one match at a time.'); unlockSfx(); mut((x: G.Save) => { const ff = x.fixtures.find((q) => q.id === f.id); if (ff) C.beginMatch(x, ff); }); go('live', { fixtureId: f.id }); }}><Icon name="ball" size={16} /> {t('match.start')}</button>
       <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => go('oppAnalysis', { opp: f.home === G.MY_ID ? f.away : f.home })}>{tr ? 'Rakip analizi' : 'Opponent analysis'}</button>
       <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => go('team')}>{t('nav.team')}</button>
     </Page>

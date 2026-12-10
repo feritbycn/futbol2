@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { LineupFix } from './lineupFix';
 import { Player, FORMATIONS, getFormation, OUTFIELD_ATTRS, GK_ATTRS, TRAININGS, TrainingId, xpForNextLevel, canStarUp, starUpRequirements,
   ROLES, isAvailable, leagueName, countryName, flag, Tactics, LOAN_MATCHES, loanFee, LoanTerm, transferTax, posGroup, cardClass, faceStats, positionFit, teamStrength, autoLineup, autoBench, COUNTRIES, SKILL_FOR_FIELD, SKILL_FOR_GK } from '@fi/shared';
 import { t, fmt, getLang, tCount } from '../i18n';
@@ -184,6 +185,7 @@ export function Team() {
   const my = G.mySetup(s), sp = my.setPieces, nm = (id: string) => (byId.get(id)?.name || '-').split(' ').slice(-1)[0];
   const ready = s.players.filter((p) => !p.injury && p.fitness >= 50).length, dev = s.players.filter((p) => canStarUp(p).ok || p.devPoints > 0).length;
   const skillsN = s.players.reduce((a, p) => a + p.skills.length, 0);
+  const [fixOpen, setFixOpen] = useState(false);
   const warn = s.lineupIds.some((id) => byId.get(id)?.injury) ? t('team.warnInjured') : s.lineupIds.some((id) => (byId.get(id)?.suspension || 0) > 0) ? t('team.warnSuspended') : '';
   const box = (ic: string, title: string, info: string | undefined, to: string, span: number, params?: any) => <button key={to + title} className="mbox" style={{ gridColumn: `span ${span}` }} onClick={() => go(to, params)}><Icon name={ic} size={26} /><b>{title}</b>{info && <small>{info}</small>}</button>;
   return (
@@ -197,7 +199,7 @@ export function Team() {
         <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoSetup(x))}><Icon name="wand" size={15} /> {t("team.autoSetup")}</button>
         <button className="btn sec sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}><Icon name="crown" size={15} /> {t('team.best11')}</button>
       </div>
-      {warn && <p className="sm" style={{ color: 'var(--red)', margin: '0 0 8px' }}><Icon name="warn" size={14} /> {warn}</p>}
+      {warn && <p className="sm" style={{ color: 'var(--red)', margin: '0 0 8px' }}><Icon name="warn" size={14} /> {warn} <button className="btn sm" style={{ minHeight: 44, marginLeft: 6 }} onClick={() => setFixOpen(true)}>{getLang() === 'tr' ? 'Çöz: reklam/tedavi/otomatik' : 'Fix: ad / treatment / auto'}</button></p>}{fixOpen && <LineupFix onClose={() => setFixOpen(false)} />}
       {s.players.some((p) => p.suspension > 0) && <button className="btn sm sec" style={{ marginBottom: 8 }} onClick={() => go('discipline')}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${s.players.filter((p) => p.suspension > 0).length} cezalı)` : `Discipline Center (${s.players.filter((p) => p.suspension > 0).length} suspended)`}</button>}
       {block && <Modal onClose={() => setBlock(null)}><h3 style={{ marginTop: 0 }}>{getLang() === 'tr' ? 'Cezalı futbolcu' : 'Suspended player'}</h3><p className="sm">{block.name}: {getLang() === 'tr' ? 'Bu futbolcu kart cezası nedeniyle karşılaşmada forma giyemez.' : 'This player cannot play because of a card suspension.'}</p><button className="btn full" onClick={() => { setBlock(null); go('discipline', { focus: block.id }); }}>{getLang() === 'tr' ? 'Disiplin Merkezine Git' : 'Go to Discipline Center'}</button><button className="btn full" style={{ marginTop: 6 }} onClick={() => { mut((x: G.Save) => G.autoPick(x)); setBlock(null); }}>{getLang() === 'tr' ? 'Uygun Yedek Oyuncu Seç' : 'Pick eligible replacement'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setBlock(null)}>{getLang() === 'tr' ? 'İptal' : 'Cancel'}</button></Modal>}
       <PitchLineup s={s} selected={sel} onTap={tap} />

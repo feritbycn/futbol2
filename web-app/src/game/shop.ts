@@ -24,3 +24,11 @@ function buy0(s: Save, id: string, quotedCost?: number): { ok: boolean; err?: 'u
   const c = K.cardsOf(s); for (const it of b.items) { const k = `${it.t}:${it.q}`; const pool = test ? c.test : c.real; pool[k] = Math.min(K.MAX_STACK, (pool[k] || 0) + it.n); }
   rec.n++; r.log.unshift({ id, day: d, cost: b.cost, test }); if (r.log.length > 100) r.log.length = 100; return { ok: true };
 }
+
+/** TEST MODU: istenen miktarda TL / altın / elmas ekler. Yalnız test modu açıkken; kayıt tutulur (gerçek ekonomi kaynağı değildir, global pazar/klan/resmi kuralları etkilemez). */
+export type TestRes = 'money' | 'gold' | 'diamonds';
+export function grantTestResource(s: Save, kind: TestRes, amount: number): { ok: boolean; err?: 'test_off' | 'bad_amount' } {
+  if (!K.isTest(s)) return { ok: false, err: 'test_off' }; const n = Math.floor(amount); if (!Number.isFinite(n) || n < 1 || n > 1_000_000_000) return { ok: false, err: 'bad_amount' };
+  if (kind === 'money') s.money += n; else if (kind === 'diamonds') s.diamonds += n; else P.pOf(s).goldTest += n;
+  const a = s as any; (a.testLog ||= []).unshift({ kind, n, at: Date.now() }); if (a.testLog.length > 50) a.testLog.length = 50; return { ok: true };
+}
