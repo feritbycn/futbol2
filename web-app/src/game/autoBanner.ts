@@ -1,0 +1,26 @@
+import type { Save } from './state';
+import { clubDef, MY_ID } from './state';
+
+/** Otomatik (arka plan) maçlar için üst skor şeridi: yeni maç başlayınca 0-0 CANLI, goller sırayla efektle girer, biter, bir süre sonra kaybolur. Eski maçın skoru yeni maç başlarken temizlenir. */
+export interface Banner { id: number; phase: 'live' | 'final'; home: string; away: string; sc: [number, number]; pop: number; round: number }
+let cur: Banner | null = null, ver = 0, seq = 0, timers: ReturnType<typeof setTimeout>[] = []; const subs = new Set<() => void>();
+const bump = () => { ver++; subs.forEach((f) => f()); };
+export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+export const get = () => cur; export const version = () => ver;
+const clear = () => { timers.forEach(clearTimeout); timers = []; };
+export const hide = () => { clear(); if (cur) { cur = null; bump(); } };
+export const STEP_MS = 700, HOLD_MS = 10_000;
+/** Sıralı gol listesi: [{side:'home'|'away'}] dakikaya göre. */
+export function goalSteps(ev: { m: number; ty: string; side: 'home' | 'away' }[] | undefined, final: [number, number]): ('home' | 'away')[] {
+  const g = (ev || []).filter((e) => e.ty === 'goal' || e.ty === 'penaltyScored' || e.ty === 'ownGoal').sort((a, b) => a.m - b.m).map((e) => e.side); const h = g.filter((x) => x === 'home').length, a = g.filter((x) => x === 'away').length;
+  if (h === final[0] && a === final[1]) return g; const out: ('home' | 'away')[] = []; for (let i = 0; i < final[0]; i++) out.push('home'); for (let i = 0; i < final[1]; i++) out.push('away'); return out;
+}
+/** Bitmiş son maçı (s.history[0]) animasyonla oynat. Eski şerit hemen yenisiyle değişir. */
+export function play(s: Save, opts: { stepMs?: number; holdMs?: number } = {}) {
+  const h = s.history[0]; if (!h) return; clear(); const mine = h.home; const hid = mine ? MY_ID : h.opp, aid = mine ? h.opp : MY_ID; const nm = (id: string) => (id === MY_ID ? s.club.short : clubDef(s, id).short);
+  const final: [number, number] = h.sc ? [h.sc[0], h.sc[1]] : mine ? [h.gf, h.ga] : [h.ga, h.gf]; const steps = goalSteps(h.ev as any, final); const id = ++seq; const step = opts.stepMs ?? STEP_MS;
+  cur = { id, phase: 'live', home: nm(hid), away: nm(aid), sc: [0, 0], pop: 0, round: h.round }; bump(); let t = step; const sc: [number, number] = [0, 0];
+  for (const side of steps) { timers.push(setTimeout(() => { if (!cur || cur.id !== id) return; side === 'home' ? sc[0]++ : sc[1]++; cur = { ...cur, sc: [sc[0], sc[1]], pop: cur.pop + 1 }; bump(); }, t)); t += step; }
+  timers.push(setTimeout(() => { if (!cur || cur.id !== id) return; cur = { ...cur, phase: 'final', sc: final, pop: cur.pop + 1 }; bump(); }, t));
+  timers.push(setTimeout(() => { if (cur && cur.id === id) hide(); }, t + (opts.holdMs ?? HOLD_MS)));
+}
