@@ -328,3 +328,18 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 @keyframes mtin{from{opacity:0;transform:translateY(-8px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes mtout{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-6px) scale(.97)}}
 @media (prefers-reduced-motion:reduce){.mt,.mt-out{animation:none}.mt-out{opacity:0}}
+
+/* ===== Futbol kategorisi kartları (takım oluşturma) ===== */
+.gcats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px}.gcats-h{grid-column:1/-1;font-size:13px;color:var(--h-mut,#aabad4)}
+.gcat{position:relative;display:flex;align-items:stretch;height:96px;border-radius:12px;overflow:hidden;cursor:pointer;border:1.5px solid var(--gc);background:linear-gradient(100deg,var(--gb1),var(--gb2));color:#f5f7ff;-webkit-tap-highlight-color:transparent;transition:border-color .15s,box-shadow .15s}
+.gcat-M{--gc:#4eaced;--gb1:#0d2a55;--gb2:#0a1c3d}.gcat-F{--gc:#a66ad0;--gb1:#3a1a66;--gb2:#1c1040}
+.gcat input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.gcat img{flex:none;width:42%;height:100%;object-fit:cover;object-position:center top;-webkit-mask-image:linear-gradient(90deg,#000 55%,transparent);mask-image:linear-gradient(90deg,#000 55%,transparent)}
+.gcat-tx{display:flex;flex-direction:column;justify-content:center;min-width:0;flex:1;padding:6px 8px 6px 2px;gap:1px}
+.gcat-sym{font-style:normal;font-size:20px;line-height:1;font-weight:700;color:var(--gc)}.gcat-F .gcat-sym{color:#e86fb4}
+.gcat-tx b{font-size:15px}.gcat-tx small{font-size:11px;line-height:1.2;color:#aabad4}
+.gcat-ring{position:absolute;top:6px;inset-inline-end:6px;width:20px;height:20px;border-radius:50%;border:1.5px solid #f5f7ffcc;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;color:#1a1204}
+.gcat.on{border-color:#eac05e;box-shadow:0 0 0 1px #eac05e,0 0 14px #eac05e66}.gcat.on .gcat-ring{background:linear-gradient(180deg,#ffd76a,#eac05e);border-color:#eac05e}
+.gcat:focus-within{outline:2px solid #ffd76a;outline-offset:2px}.gcats.bad .gcat:not(.on){border-color:#ff8a80}
+@media (max-width:380px){.gcat{height:88px}.gcat-tx b{font-size:14px}.gcat-tx small{font-size:10.5px}.gcat img{width:38%}}
+:root[data-theme=light] .gcat{color:#f5f7ff}

@@ -79,14 +79,29 @@ export function Auth() {
 }
 
 const PALETTE = ['#c0392b', '#e67e22', '#f1c40f', '#27ae60', '#16a085', '#2980b9', '#1f3a93', '#8e44ad', '#d81b60', '#ecf0f1', '#2c3e50', '#111111'];
+/** Futbol kategorisi: iki yatay görsel kart (native radio grubu). Başlangıçta ikisi de seçili değil; yalnız seçilen kart altın çerçeve + onay işareti alır. */
+const GENDERS: { v: Gender; img: string; sym: string; tr: [string, string]; en: [string, string] }[] = [
+  { v: 'M', img: 'erkek', sym: '♂', tr: ['Erkek', 'Erkek futbol takımı oluştur.'], en: ['Men', 'Create a men’s football team.'] },
+  { v: 'F', img: 'kadin', sym: '♀', tr: ['Kadın', 'Kadın futbol takımı oluştur.'], en: ['Women', 'Create a women’s football team.'] }];
+export function GenderPick({ value, onChange, tr, invalid }: { value: Gender | null; onChange: (g: Gender) => void; tr: boolean; invalid: boolean }) {
+  return <div role="radiogroup" aria-label={t('club.gender')} aria-required="true" aria-invalid={invalid} className={`gcats${invalid ? ' bad' : ''}`}>
+    <span className="gcats-h">{t('club.gender')}</span>
+    {GENDERS.map((g) => { const on = value === g.v, [title, desc] = tr ? g.tr : g.en; return <label key={g.v} className={`gcat gcat-${g.v}${on ? ' on' : ''}`}>
+      <input type="radio" name="club-gender" value={g.v} checked={on} onChange={() => onChange(g.v)} />
+      <img src={asset(`gender/${g.img}.webp`)} alt="" width={96} height={80} draggable={false} />
+      <span className="gcat-tx"><i className="gcat-sym" aria-hidden="true">{g.sym}</i><b>{title}</b><small>{desc}</small></span>
+      <span className="gcat-ring" aria-hidden="true">{on ? '✓' : ''}</span></label>; })}
+  </div>;
+}
 export function ClubCreate() {
   const { params, setSave, root, save: old } = useStore() as any; const fromTeam = !!old?.pendingClub; const P = fromTeam ? { username: old.username, guest: old.guest, email: old.email } : params;
-  const [name, setName] = useState(''), [country, setCountry] = useState(navigator.language.toLowerCase().startsWith('tr') ? 'TR' : 'GB'), [gender, setGender] = useState<Gender>('M');
+  const [name, setName] = useState(''), [country, setCountry] = useState(navigator.language.toLowerCase().startsWith('tr') ? 'TR' : 'GB'), [gender, setGender] = useState<Gender | null>(null); /* varsayılan YOK: kullanıcı kendisi seçer */
   const [c1, setC1] = useState('#1f3a93'), [c2, setC2] = useState('#f1c40f'), [shape, setShape] = useState(0), [icon, setIcon] = useState(0), [pattern, setPattern] = useState(0), [kp, setKp] = useState(1);
   const [stadium, setStadium] = useState(''), [slogan, setSlogan] = useState(''), [tag, setTag] = useState(''), [logo, setLogo] = useState('01');
-  const lg = world().leagues.filter((l) => l.country === country && l.gender === gender).sort((a, b) => b.tier - a.tier)[0];
+  const lg = gender ? world().leagues.filter((l) => l.country === country && l.gender === gender).sort((a, b) => b.tier - a.tier)[0] : undefined; const [tried, setTried] = useState(false), trT = getLang() === 'tr';
   const emblem = { shape, icon, pattern }, colors: [string, string] = [c1, c2];
   const start = () => {
+    if (!gender || !lg) { setTried(true); return; } // kategori seçilmeden ve eşleşen lig yokken takım kurulmaz
     const nm = name.trim() || 'Yeni FK';
     const s = newSave({ lang: getLang(), username: P.username, guest: P.guest, email: P.email,
       club: { name: nm, short: (tag.length >= 2 ? tag : shortOf(nm)).toUpperCase().slice(0, 4), country, leagueId: lg.id, gender, colors, emblem, stadiumName: stadium || `${nm} Arena`, slogan } }); s.rt = true; s.club.logo = logo || undefined; s.logoChanges = 0;
@@ -106,9 +121,8 @@ export function ClubCreate() {
         <label>{t('club.tag')}</label><input value={tag} onChange={(e) => setTag(e.target.value.toUpperCase().replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3))} placeholder={shortOf(name.trim() || 'Yeni FK').slice(0, 3)} maxLength={3} style={{ textTransform: 'uppercase', letterSpacing: 3, width: 110 }} />
         <p className="sm mut">{t('club.tagInfo')}</p>
         <label>{t('club.country')}</label><CountryPicker value={country} onChange={setCountry} />
-        <label>{t('club.gender')}</label>
-        <div className="seg"><button className={gender === 'M' ? 'on' : ''} onClick={() => setGender('M')}>{t('club.male')}</button><button className={gender === 'F' ? 'on' : ''} onClick={() => setGender('F')}>{t('club.female')}</button></div>
-        <label>{t('club.league')}</label><div className="chip">{leagueName(lg, getLang())}</div>
+        <GenderPick value={gender} onChange={setGender} tr={trT} invalid={tried && !gender} />
+        <label>{t('club.league')}</label><div className="chip">{lg ? leagueName(lg, getLang()) : <span className="mut">{gender ? (trT ? 'Bu ülke için uygun lig yok' : 'No league for this country') : (trT ? 'Önce futbol kategorisini seç' : 'Choose the football category first')}</span>}</div>
       </div>
       <div className="card"><h3>{t('club.design')}</h3><p className="sm mut">{t('club.designInfo')}</p>
         <label>{t('club.colors')} 1</label><Pick v={c1} set={setC1} /><label>{t('club.colors')} 2</label><Pick v={c2} set={setC2} />
@@ -120,7 +134,8 @@ export function ClubCreate() {
         <label>{t('club.stadium')}</label><input value={stadium} onChange={(e) => setStadium(e.target.value)} maxLength={30} />
         <label>{t('club.slogan')}</label><input value={slogan} onChange={(e) => setSlogan(e.target.value)} maxLength={40} />
       </div>
-      <button className="btn full" onClick={start}>{t('club.start')}</button>
+      {!gender && <p className="sm mut center" role="status" style={tried ? { color: '#ff8a80' } : undefined}>{trT ? 'Lütfen futbol kategorisini seç.' : 'Please choose the football category.'}</p>}
+      <button className="btn full" onClick={start} disabled={!gender || !lg} aria-disabled={!gender || !lg}>{t('club.start')}</button>
       <div style={{ height: 30 }} />
     </div>
   );
