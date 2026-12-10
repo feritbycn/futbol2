@@ -8,9 +8,9 @@ export type PermKey = (typeof PERM_KEYS)[number];
 /** Varsayılan: sportif yetkiler açık; bütün harcama yetkileri kapalı ve değiştirilemez. */
 export const DEFAULT_PERMS: Record<PermKey, boolean> = { lineup: true, tactics: true, subs: true, fitness: true, rotation: true, training: true, captain: true, penalty: true, youth: false, cupRotation: true, opponent: true };
 export interface TdLog { at: number; day: number; round: number; kind: string; text: string; critical?: boolean }
-export interface TdState { mode: TdMode; season: number; since: number; fixtureId?: string; perms: Record<PermKey, boolean>; played: number; w: number; d: number; l: number; last?: { hg: number; ag: number; opp: string; home: boolean }; log: TdLog[]; awaitingNewSeason?: boolean; ended?: string; applied: string[] }
+export interface TdState { mode: TdMode; season: number; since: number; fixtureId?: string; perms: Record<PermKey, boolean>; played: number; w: number; d: number; l: number; last?: { hg: number; ag: number; opp: string; home: boolean }; primeCap?: number; log: TdLog[]; awaitingNewSeason?: boolean; ended?: string; applied: string[] }
 export const FORBIDDEN = ['buy', 'sell', 'loan', 'pack', 'gold', 'diamond', 'realMoney', 'bigInvestment', 'clanTreasury', 'ad', 'bonus'] as const;
-export const hooks: { autoPick: (s: Save) => void; repair: (s: Save) => void; rank: (s: Save) => number; opp: (s: Save, id: string) => string } = { autoPick: () => {}, repair: () => {}, rank: () => 0, opp: (_s, id) => id };
+export const hooks: { autoPick: (s: Save) => void; repair: (s: Save) => void; rank: (s: Save) => number; opp: (s: Save, id: string) => string; coach: (s: Save) => void; prime: (s: Save, cap: number) => void } = { autoPick: () => {}, repair: () => {}, rank: () => 0, opp: (_s, id) => id, coach: () => {}, prime: () => {} };
 export const tdOf = (s: Save): TdState => { const a = s as any; if (!a.autoTd) a.autoTd = { mode: 'off', season: s.season, since: 0, perms: { ...DEFAULT_PERMS }, played: 0, w: 0, d: 0, l: 0, log: [], applied: [] } as TdState; return a.autoTd as TdState; };
 export const tdRead = (s: Save): TdState => (s as any).autoTd || { mode: 'off', season: s.season, since: 0, perms: { ...DEFAULT_PERMS }, played: 0, w: 0, d: 0, l: 0, log: [], applied: [] };
 export const isActive = (s: Save) => tdRead(s).mode !== 'off';
@@ -22,6 +22,7 @@ export function guard(s: Save, action: string): { ok: boolean; err?: 'forbidden'
   return t.perms[action as PermKey] ? { ok: true } : { ok: false, err: 'no_permission' };
 }
 export function log(s: Save, kind: string, text: string, critical = false, now = Date.now()) { const t = tdOf(s); t.log.unshift({ at: now, day: (s as any).cal?.day ?? 0, round: s.round, kind, text, critical }); if (t.log.length > 120) t.log.length = 120; }
+export function setPrimeCap(s: Save, cap: number) { tdOf(s).primeCap = Math.max(0, Math.min(25000, Math.round(cap) || 0)); }
 export function setPerm(s: Save, k: PermKey, v: boolean) { if (!(PERM_KEYS as readonly string[]).includes(k)) return false; tdOf(s).perms[k] = !!v; return true; }
 export function start(s: Save, mode: Exclude<TdMode, 'off'>, fixtureId?: string, now = Date.now()): { ok: boolean; err?: 'season_over' | 'live' | 'already' } {
   const t = tdOf(s); if (s.round > (s as any).fixtures.filter((f: any) => f.home === 'ME' || f.away === 'ME').length) return { ok: false, err: 'season_over' };
@@ -44,6 +45,7 @@ export function prepare(s: Save, f: { id: string; round: number; home: string; a
     }
     if (s.lineupIds.join() !== before) log(s, 'lineup', 'XI');
   }
+  if (T.perms.tactics) hooks.coach(s); if ((T.primeCap || 0) > 0) hooks.prime(s, T.primeCap!); // prim: yalnız kullanıcının önceden verdiği tavan, varsayılan kapalı
   const avail = s.players.filter((p) => !p.injury && p.suspension <= 0).length;
   if (avail < 11) log(s, 'critical', `avail:${avail}`, true);
 }

@@ -2215,5 +2215,6 @@
   "news.fdk.final": "{no}: Decision is final and executed ({n} match(es)).",
   "menu.stock": "Card storage (400)",
   "menu.celebrate": "Celebration & Derby",
-  "news.celebration": "Celebration held: {name}"
+  "news.celebration": "Celebration held: {name}",
+  "menu.coachHub": "Head Coach & Bonus"
 }

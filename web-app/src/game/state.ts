@@ -24,6 +24,8 @@ import * as TD from './autoTd';
 import * as IC from './injuryCase';
 import * as FDK from './fdk';
 import * as Cel from './celebrate';
+import * as Coach from './coach';
+import * as Prep from './prep';
 import * as Packs from './packs';
 import * as National from './national';
 import * as Cups from './cups';
@@ -272,6 +274,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   Loans.onMatchFinal(s, f.id, new Set(res.players.filter((x) => x.side === mySide && (x.started || x.minutes > 0)).map((x) => x.id)), !(f as any).friendly);
   IC.afterMatch(s, new Set(res.players.filter((x) => x.side === mySide && x.minutes > 0).map((x) => x.id)), `${s.username}:${s.season}:${f.id}`); // 24: erken dönenin nüksü
   { const reds = res.players.filter((x) => x.side === mySide && x.red > 0).map((x) => ({ id: x.id, name: x.name })); FDK.afterOfficialMatch(s); if (!(f as any).friendly) FDK.onMatchDone(s, { matchId: f.id, round: f.round, home: myHome, gf, ga, reds, allReds: res.players.filter((x) => x.red > 0).length, tension: 0.3 + (gf < ga ? 0.15 : 0) + (reds.length ? 0.2 : 0) }); } // 25: FDK sevki (nadir, deterministik)
+  Prep.afterMatch(s, f, gf > ga); Coach.afterMatch(s, f, gf, ga);
   TD.after(s, f, f.round >= totalRounds(s)); // 03: otomatik teknik ekip sayacı/kapsam sonu
   if (TD.fastMode(s)) s.nextMatchAt = Date.now(); // 'kontrolü geri alana kadar'/'sezon sonuna kadar' otomatik: sonraki maç 3 saat beklemeden gelir
   // loans tick
@@ -292,7 +295,7 @@ export function endSeason(s: Save): SeasonSummary {
   const promoted = lg.tier > 1 && rank <= lg.upSpots;
   const relegated = lg.downSpots > 0 && rank > lg.teams - lg.downSpots;
   const prize = Math.round(lg.prizeFirst * Math.max(0.05, 1 - (rank - 1) / lg.teams));
-  C.book(s, { cat: 'prizes', amt: prize, key: `prize:${s.season}` }); if (champion) { s.titles++; s.trophies++; addXp(s, 120); Cel.noteLeagueTitle(s); Packs.grantPack(s, 'gold', `title:${s.season}`); } addXp(s, 40);
+  C.book(s, { cat: 'prizes', amt: prize, key: `prize:${s.season}` }); if (champion) { s.titles++; s.trophies++; addXp(s, 120); Cel.noteLeagueTitle(s); Prep.payChampPrime(s); Packs.grantPack(s, 'gold', `title:${s.season}`); } addXp(s, 40); Coach.onSeasonEnd(s, !!champion);
   let newLeagueId = s.leagueId;
   if (promoted) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier - 1}`;
   else if (relegated) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier + 1}`;
@@ -374,6 +377,8 @@ export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
 }
 /** Yıldız yükseltme GERÇEKTEN maç gücünü artırır: her yıldız tüm özelliklere +2 (en çok 99). */
 export const STAR_ATTR_GAIN = 2;
+TD.hooks.coach = (s) => { if (Coach.autoStage(s) >= 3) autoSetup(s); };
+TD.hooks.prime = (s, cap) => { const t = Prep.PRIME_TIERS.filter((x) => x.amt > 0 && x.amt <= cap && x.amt <= s.money * 0.2).pop(); if (t) Prep.setPrime(s, Prep.PRIME_TIERS.indexOf(t), true); };
 TD.hooks.autoPick = (s) => autoPick(s); TD.hooks.repair = (s) => repairLineup(s); TD.hooks.rank = (s) => myRank(s);
 Loans.hooks.autoPick = (s) => autoPick(s); Loans.hooks.live = () => !!LIVE.id;
 export function starUp(s: Save, id: string) {
