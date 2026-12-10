@@ -17,3 +17,10 @@ describe('kullanıcı günlüğü + oyuncu/klan raporu', () => {
     expect(JSON.stringify(lg.d)).not.toMatch(/secret12|yanlis123|password/); expect((await j('GET', `/admin/user-log/${a.id}`)).status).toBe(401); server.close();
   });
 });
+
+import { permFor } from '../server/src/adminAuth';
+describe('RBAC: /api/admin/* yolları da izin tablosuna bağlanır', () => {
+  it('rapor yolları social.moderate, günlük users.read, canlı skor/gerçek takım config', () => {
+    expect(permFor('POST', '/api/admin/social/reports/3')).toBe('social.moderate'); expect(permFor('GET', '/admin/user-log/5')).toBe('users.read'); expect(permFor('PUT', '/admin/live-score')).toBe('config.write'); expect(permFor('PUT', '/admin/real-teams')).toBe('config.write'); expect(permFor('GET', '/admin/community')).toBe('config.read');
+  });
+});

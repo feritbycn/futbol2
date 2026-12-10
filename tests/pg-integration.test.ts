@@ -14,12 +14,12 @@ if (!env) console.warn('PostgreSQL bulunamadı: pg-integration testleri ATLANDI'
 
 d('3/64 gerçek PostgreSQL entegrasyonu', () => {
   it('migration: ilk kurulum uygulanır, tekrar çalıştırma no-op, değiştirilmiş migration reddedilir, bozuk migration geri alınır', async () => {
-    const a = new PgStore(env!.url); const r1 = await a.migrate(files); expect(r1.applied).toEqual([1, 2]); expect(r1.current).toBe(2);
+    const a = new PgStore(env!.url); const r1 = await a.migrate(files); const vs = files.map((f) => f.version).sort((x, y) => x - y); const last = vs[vs.length - 1]; expect(r1.applied).toEqual(vs); expect(r1.current).toBe(last);
     const r2 = await a.migrate(files); expect(r2.applied).toEqual([]);
-    await expect(a.migrate(files.map((f) => (f.version === 2 ? { ...f, sql: f.sql + '\n-- değişti' } : f)))).rejects.toThrow(/değiştirilmiş/);
-    await expect(a.migrate([...files, { version: 3, name: '003_bozuk.sql', sql: 'CREATE TABLE ok_tablo(x int); SELECT bozuk_fonksiyon();' }])).rejects.toThrow();
+    await expect(a.migrate(files.map((f) => (f.version === last ? { ...f, sql: f.sql + '\n-- değişti' } : f)))).rejects.toThrow(/değiştirilmiş/);
+    await expect(a.migrate([...files, { version: last + 1, name: '999_bozuk.sql', sql: 'CREATE TABLE ok_tablo(x int); SELECT bozuk_fonksiyon();' }])).rejects.toThrow();
     expect((await a.pool.query("SELECT to_regclass('ok_tablo') t")).rows[0].t).toBeNull(); // transaction geri alındı
-    expect(Number((await a.pool.query('SELECT MAX(version) v FROM schema_migrations')).rows[0].v)).toBe(2); await a.pool.end();
+    expect(Number((await a.pool.query('SELECT MAX(version) v FROM schema_migrations')).rows[0].v)).toBe(last); await a.pool.end();
   });
   it('iki bağlantı: eşzamanlı kvUpdate kayıpsız (satır kilidi), kvPutIfAbsent tek kazanan', async () => {
     const a = new PgStore(env!.url), b = new PgStore(env!.url); await a.migrate(files);
@@ -53,5 +53,15 @@ d('3/64 gerçek PostgreSQL entegrasyonu', () => {
     const b = new PgStore(env!.url); await b.pool.query("DELETE FROM kv WHERE key='bak:1'"); expect(await b.kvGet('bak:1')).toBeUndefined(); await b.pool.end();
     const rest = run(join(bin, 'psql'), ['-h', '127.0.0.1', '-p', String(env!.port), '-U', 'fi', '-d', 'fitest', '-v', 'ON_ERROR_STOP=1', '-q'], dump.stdout); expect(rest.status).toBe(0);
     const c = new PgStore(env!.url); expect(await c.kvGet('bak:1')).toEqual({ x: 42 }); await c.pool.end(); void root;
+  }, 60000);
+
+  it('49/68 alan tabloları gerçek PostgreSQL\'de: FK, UNIQUE, CHECK, kısmi benzersiz indeks, eşzamanlı çift yazım tek kazanır, eksi bakiye reddedilir', async () => {
+    const a = new PgStore(env!.url); await a.migrate(files); const q = (s: string, p: any[] = []) => a.pool.query(s, p);
+    const u = (await q("INSERT INTO users(username,pass_hash) VALUES('tbl_u1','x') RETURNING id")).rows[0].id; await q("INSERT INTO wallet_ledger(user_id,currency,amount,balance_after,reason,idem_key) VALUES($1,'TL',100,100,'t','k1')", [u]);
+    await expect(q("INSERT INTO wallet_ledger(user_id,currency,amount,balance_after,reason,idem_key) VALUES($1,'TL',1,101,'t','k1')", [u])).rejects.toThrow(); await expect(q("INSERT INTO wallet_ledger(user_id,currency,amount,balance_after,reason,idem_key) VALUES($1,'TL',-500,-400,'t','k2')", [u])).rejects.toThrow(); await expect(q("INSERT INTO wallet_ledger(user_id,currency,amount,balance_after,reason,idem_key) VALUES(99999999,'TL',1,1,'t','k3')")).rejects.toThrow();
+    const rs = await Promise.allSettled([1, 2, 3, 4, 5].map(() => q("INSERT INTO community_claims(user_id,kind,amount) VALUES($1,'gold',5)", [u]))); expect(rs.filter((r) => r.status === 'fulfilled').length).toBe(1); // 5 eşzamanlı istek, tek hediye
+    await q("INSERT INTO loan_price_versions(version,matrix,created_by) VALUES(1,'{}','t') ON CONFLICT DO NOTHING"); const o1 = (await q("INSERT INTO loan_offers(source,player_ref,ovr,matches,price,price_version) VALUES('npc','P1',80,5,1000,1) RETURNING id")).rows[0].id; const o2 = (await q("INSERT INTO loan_offers(source,player_ref,ovr,matches,price,price_version) VALUES('npc','P1',80,5,1000,1) RETURNING id")).rows[0].id;
+    await q("INSERT INTO loan_contracts(offer_id,borrower_id,player_ref,matches_total,matches_left,expires_season,idem_key) VALUES($1,$2,'P1',5,5,1,'a')", [o1, u]); await expect(q("INSERT INTO loan_contracts(offer_id,borrower_id,player_ref,matches_total,matches_left,expires_season,idem_key) VALUES($1,$2,'P1',5,5,1,'b')", [o2, u])).rejects.toThrow(); // aynı oyuncu iki kiracıya aynı anda kiralanamaz
+    await q("INSERT INTO match_finalizations(fixture_id,final_home,final_away,event_id) VALUES('FX',1,0,'ev1')"); await expect(q("INSERT INTO match_finalizations(fixture_id,final_home,final_away,event_id) VALUES('FX',3,0,'ev2')")).rejects.toThrow(); await a.pool.end();
   }, 60000);
 });

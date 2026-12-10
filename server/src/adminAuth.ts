@@ -27,7 +27,7 @@ const RULES: [RegExp, Record<string, Perm>][] = [
   [/^\/admin\/(disc-stats|disc-suspects|skx\/suspicious|overview|release-status)/, { '*': 'ops.read' }],
   [/^\/admin\/tournaments/, { '*': 'tournaments.write' }], [/^\/admin\/social\//, { '*': 'social.moderate' }], [/^\/admin\/feedback/, { '*': 'social.moderate' }], [/^\/admin\/flags/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/(live-score|real-teams)/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/clock/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/community/, { GET: 'config.read', '*': 'config.write' }],
 ];
-export const permFor = (method: string, path: string): Perm | '*owner' => { for (const [re, m] of RULES) if (re.test(path)) return (m[method] || m['*'] || '*owner') as Perm; return '*owner'; };
+export const permFor = (method: string, path0: string): Perm | '*owner' => { const path = path0.replace(/^\/api(?=\/admin\/)/, ''); for (const [re, m] of RULES) if (re.test(path)) return (m[method] || m['*'] || '*owner') as Perm; return '*owner'; };
 export const can = (roles: string[], perm: Perm | '*owner') => roles.some((r) => { const p = ROLES[r]; if (!p) return false; if ((p as string[]).includes('*')) return true; if (perm === '*owner') return false; return (p as string[]).includes(perm); });
 interface Acct { name: string; salt: string; hash: string; roles: string[]; disabled?: boolean; createdAt: number; by: string }
 const SECRET_KEYS = /pass|token|secret|key|signature/i;
