@@ -13,7 +13,7 @@ jobs:
       - run: npm run build:web
         env:
           VITE_APP_VERSION: web-${{ github.run_number }}-${{ github.sha }}
-        env: { VITE_BASE: "./" }
+          VITE_BASE: "./"
       - uses: actions/upload-pages-artifact@v3
         with: { path: web-app/dist }
   deploy:

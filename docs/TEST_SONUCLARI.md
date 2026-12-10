@@ -1,3 +1,10 @@
+# Test Sonuçları (güncel — 70 bölüm turu)
+- `npx vitest run` (tam paket): **111 dosya / 708 test, 708 geçti, 0 başarısız** (bu turun son commit öncesi koşusu).
+- `npm run build:web`: geçti. `tsc` (web-app, server, shared, match-engine): temiz.
+- Gerçek PostgreSQL (yerel geçici küme): `tests/pg-integration.test.ts` 7/7 geçti — migration 001–004, kısıtlar (FK/UNIQUE/CHECK/kısmi indeks), eşzamanlı çift yazımda tek kazanan, yedekle/geri yükle.
+- GitHub Actions: Android APK+AAB derlemesi her push'ta başarılı (kalıcı imza sırrı yoksa TEST imzası, TEST etiketli).
+- **Yapılmayan / koşulmayan:** gerçek Android cihaz/emülatör, FCM, AdMob SSV, Play Billing, gerçek VPS, çoklu worker yük testi, gerçek RTL dili, ekran görüntüsü yenileme.
+
 # Test Sonuçları (güncel — 64/64)
 - Temiz klonda `npm ci` → `npm run typecheck` → `npm run build:web`: geçti.
 - `npx vitest run`: 84 dosya / 589 test geçti (bu sayı commit anındaki değerdir).
