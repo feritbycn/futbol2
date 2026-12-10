@@ -4,6 +4,7 @@ import { modelOf, qualityOf } from '../game/stadium';
 import { STADIUM_STAGES, stadiumUpgradeCost, stadiumCapacityAt, extLevel, extEfficiency, qualityStars, stadiumQuality, COUNTRIES, leagueName, getFormation, createRng, generatePlayer, Gender, cardTier } from '@fi/shared';
 import { t, fmt, getLang, setLang, LANGS } from '../i18n';
 import { useStore } from '../game/store';
+import * as Cards from '../game/cards';
 import * as G from '../game/state';
 import { Modal, Bar, Emblem, Tag, Nav, PlayerCard, asset, Icon, Stars, UserName, Crest, CLAN_CRESTS, Avatar, AVATARS, AVATAR_COST, TEAM_LOGOS, TEAM_LOGO_COST } from '../ui/common';
 import { ProductPanel } from './productPanel';
@@ -142,13 +143,15 @@ export function Online() {
 }
 
 export function Settings() {
-  const s = useSave(), mut = useStore((x) => x.mutate), reset = useStore((x) => x.reset);
+  const s = useSave(), mut = useStore((x) => x.mutate), reset = useStore((x) => x.reset), notify = useStore((x) => x.notify), go = useStore((x) => x.go);
   const tog = (k: keyof G.Settings, label: string) => <div className="row plist"><span className="sp">{t(label)}</span><button className={`btn sm ${(s.settings as any)[k] ? '' : 'sec'}`} onClick={() => mut((x: G.Save) => { (x.settings as any)[k] = !(x.settings as any)[k]; })}>{(s.settings as any)[k] ? 'ON' : 'OFF'}</button></div>;
   return <Page title={t('settings.title')} back>
     <div className="card"><label>{t('settings.language')}</label><select value={s.lang} onChange={(e) => { setLang(e.target.value); mut((x: G.Save) => { x.lang = e.target.value; }); }}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select>
       <label>{t('settings.theme')}</label><div className="seg"><button className={s.settings.theme === 'dark' ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.theme = 'dark'; })}>{t('settings.dark')}</button><button className={s.settings.theme === 'light' ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.theme = 'light'; })}>{t('settings.light')}</button></div>
       <label>{t('settings.quality')}</label><div className="seg">{(['high', 'medium', 'low'] as const).map((q) => <button key={q} className={s.settings.quality === q ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.quality = q; })}>{t(`settings.${q}`)}</button>)}</div>
       {tog('sound', 'settings.sound')}{tog('crowd', 'settings.crowd')}{tog('vibration', 'settings.vibration')}{tog('reduceMotion', 'settings.animations')}{tog('colorblind', 'settings.colorblind')}{C.NOTIF_TYPES.map((n) => <div key={n} className="row plist"><span className="sp sm">{t(`notifT.${n}`)}</span><button className={`btn sm ${C.ensureEco(s).notifOff[n] ? 'sec' : ''}`} onClick={() => mut((x: G.Save) => { const o = C.ensureEco(x).notifOff; o[n] = !o[n]; })}>{C.ensureEco(s).notifOff[n] ? 'OFF' : 'ON'}</button></div>)}<p className="sm mut">{t('settings.fcmNote')}</p></div>
+    <div className="card"><div className="row plist"><span className="sp"><b>{t('settings.testMode')}</b><br /><span className="sm mut">{t('settings.testModeInfo')}</span></span><button className={`btn sm ${(s.settings as any).testMode ? '' : 'sec'}`} onClick={() => mut((x: G.Save) => { Cards.setTestMode(x, !(x.settings as any).testMode); })}>{(s.settings as any).testMode ? t('common.on') : t('common.off')}</button></div>
+      {(s.settings as any).testMode && <><button className="btn sm full" style={{ marginTop: 6 }} onClick={() => { const r = mut((x: G.Save) => Cards.grantTest(x)); notify(r.ok ? `+${r.n}` : '!'); }}>{t('menu.cards')}: +{Cards.TEST_GRANT} × {Cards.CARD_TYPES.length * Cards.QUALITIES.length}</button><button className="btn sm sec full" style={{ marginTop: 6 }} onClick={() => go('cards')}>{t('menu.cards')}</button></>}</div>
     <div className="card"><h3>{t('settings.assets')}</h3><p className="sm mut">assets/LICENSES.md</p><p className="sm mut">{t('settings.version')}: 0.1.0 ({t('common.demo')})</p></div>
     <div className="card"><button className="btn sec full" onClick={() => { const b = new Blob([JSON.stringify(s)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'futbol-imparatorlugu-kayit.json'; a.click(); }}>{t('settings.export')}</button>
       <button className="btn danger full" style={{ marginTop: 8 }} onClick={() => { if (confirm(t('settings.resetConfirm'))) reset(); }}>{t('settings.reset')}</button></div></Page>;

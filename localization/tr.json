@@ -2141,5 +2141,10 @@
   "menu.templates": "Kadro ve taktik şablonları",
   "menu.fanClub": "Taraftar dernekleri",
   "menu.support": "Kariyerler ve geri bildirim",
-  "menu.goals": "XP hedefleri"
+  "menu.goals": "XP hedefleri",
+  "menu.cards": "Gelişim kartları",
+  "settings.testMode": "TEST MODU (kart alma, sınırsız)",
+  "settings.testModeInfo": "Yalnızca denemek içindir: kapalıyken test kartları kullanılamaz, açıkken klan seviyesi sunucuya bildirilmez.",
+  "common.on": "Açık",
+  "common.off": "Kapalı"
 }

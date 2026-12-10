@@ -43,7 +43,7 @@ export interface HistoryItem { ev?: HistEv[]; sc?: [number, number]; st?: { shot
 export interface Offer { id: string; playerId: string; club: string; price: number; expires?: number }
 export interface Kit { c1: string; c2: string; pattern: number }
 export interface Settings {
-  crowd?: boolean; sound: boolean; vibration: boolean; reduceMotion: boolean; quality: 'high' | 'medium' | 'low'; colorblind: boolean; serverUrl: string; theme: 'dark' | 'light';
+  crowd?: boolean; sound: boolean; vibration: boolean; reduceMotion: boolean; quality: 'high' | 'medium' | 'low'; colorblind: boolean; testMode?: boolean; serverUrl: string; theme: 'dark' | 'light';
 }
 export interface Save {
   v: 1; lang: string; username: string; clanCrest?: string; clan?: MyClan; logoChanges?: number; avatar?: string; avatarChanges?: number; guest: boolean; email?: string; createdAt: number; pendingClub?: boolean;
@@ -227,8 +227,8 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   // Dinlenen oyuncular toparlanır; sakat/cezalı sayaçları düşer
   const played = new Set(res.players.filter((x) => x.side === mySide).map((x) => x.id)); const susBefore = s.players.filter((p) => p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id)).map((p) => p.id);
   for (const p of s.players) {
-    if (!played.has(p.id)) p.fitness = clamp(p.fitness + 22, 0, 100);
-    else p.fitness = clamp(p.fitness + 12, 0, 100);
+    if (!played.has(p.id)) p.fitness = clamp(p.fitness + 45, 0, 100);
+    else p.fitness = clamp(p.fitness + 28, 0, 100);
     if (p.injury && !res.injuries.some((i) => i.playerId === p.id)) { p.injury.matchesLeft--; if (p.injury.matchesLeft <= 0) p.injury = null; }
     if (p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id) && !played.has(p.id)) p.suspension--;
     else if (p.suspension > 0 && played.has(p.id) === false) p.suspension--;
@@ -360,10 +360,12 @@ export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
   if (n === max && now >= (s.nextMatchAt as number)) s.nextMatchAt = now + MATCH_INTERVAL_MS;
   return n;
 }
+/** Yıldız yükseltme GERÇEKTEN maç gücünü artırır: her yıldız tüm özelliklere +2 (en çok 99). */
+export const STAR_ATTR_GAIN = 2;
 export function starUp(s: Save, id: string) {
   const p = s.players.find((x) => x.id === id); if (!p) return false;
   const c = canStarUp(p); if (!c.ok) return false;
-  p.stars++; p.devPoints = Math.max(0, p.devPoints - p.stars + 1); Goals.bump(s, 'stat'); return true;
+  p.stars++; p.devPoints = Math.max(0, p.devPoints - p.stars + 1); for (const k of Object.keys(p.attrs) as (keyof Player['attrs'])[]) (p.attrs as any)[k] = Math.min(99, (p.attrs as any)[k] + STAR_ATTR_GAIN); refreshOvr(p); Goals.bump(s, 'stat'); return true;
 }
 
 // ---- Transfer ----

@@ -81,7 +81,7 @@ function NoClan({ wallet, onChange }: { wallet: any; onChange: () => void }) {
   const act = async (path: string, body: any) => { const r = await api('POST', path, body); notify(r.ok ? (r.data.status === 'applied' ? t('v2.applied') : t('common.success')) : errText(r.data?.error)); if (r.ok) onChange(); };
   const create = async () => {
     if (!okLevel || !okMoney) return;
-    await api('POST', '/api/me/level', { level: lvl, xp: save?.xp ?? 0 }); // seviye bildirimi: sunucu günlük artışı sınırlar ve şartı kendisi doğrular
+    if (!(save?.settings as any)?.testMode) await api('POST', '/api/me/level', { level: lvl, xp: save?.xp ?? 0 }); // seviye bildirimi: sunucu günlük artışı sınırlar ve şartı kendisi doğrular
     const r = await api<any>('POST', '/api/clan', { name, tag, crest, joinMode: 'approval' });
     if (!r.ok) { notify(errText(r.data?.error)); return; }
     mut((x: any) => C.chargeClan(x, r.data.id)); notify(t('common.success')); onChange();
