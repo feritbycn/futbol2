@@ -1,7 +1,7 @@
 // VAR ayarları (yönetim paneli): açık/kapalı, inceleme süresi, animasyon/ses, inceleme türleri, sıklık dengesi. Tüm kullanıcılara (resmî çevrimiçi maçlar dahil) aynı uygulanır; ücret/reklam/seviyeye bağlı değildir.
 import express from 'express';
 import type { Store } from './store';
-const D = { enabled: true, reviewMs: 3500, decisionMs: 4500, animations: true, sound: true, types: { goal: true, penalty: true, red: true, wrongPlayer: true }, freq: { penVarGive: 0.025, penCheckClear: 0.03, redCheckClear: 0.12, goalQuickCheck: 0.22 }, pause: { on: true, goal: 2000, red: 2000, penalty: 2000, injury: 1500, halftime: 15000, halftimeClosed: 5000, start: 2000, end: 3000 } };
+const D = { enabled: true, reviewMs: 3500, decisionMs: 4500, animations: true, sound: true, types: { goal: true, penalty: true, red: true, wrongPlayer: true }, freq: { penVarGive: 0.025, penCheckClear: 0.03, redCheckClear: 0.12, goalQuickCheck: 0.22 }, pause: { on: true, goal: 2000, red: 2000, penalty: 6000, injury: 1500, halftime: 15000, halftimeClosed: 5000, start: 2000, end: 3000 } };
 const num = (v: any, a: number, b: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
 export function mergeVar(o: any) { const x = o || {}; return { enabled: x.enabled !== false, reviewMs: Math.round(num(x.reviewMs, 3000, 6000, D.reviewMs)), decisionMs: Math.round(num(x.decisionMs, 2500, 8000, D.decisionMs)), animations: x.animations !== false, sound: x.sound !== false,
   types: { goal: x.types?.goal !== false, penalty: x.types?.penalty !== false, red: x.types?.red !== false, wrongPlayer: x.types?.wrongPlayer !== false },

@@ -603,11 +603,11 @@ export class MatchEngine {
       this.takeShot(P, Q, 'pen', tk);
       let last: EventType | '' = '';
       for (let i = ex; i < this.events.length; i++) {
-        const e = this.events[i];
+        const e = this.events[i]; const orig = e.type;
         if (e.type === 'goal') { e.type = 'penaltyScored'; }
         else if (e.type === 'save') e.type = 'penaltySaved';
         else if (e.type === 'miss' || e.type === 'post') e.type = 'penaltyMissed';
-        if (['penaltyScored', 'penaltySaved', 'penaltyMissed'].includes(e.type)) { e.data = { ...(e.data || {}), kickId, attemptNo, ...(viol ? { violation: viol } : {}) }; last = e.type; }
+        if (['penaltyScored', 'penaltySaved', 'penaltyMissed'].includes(e.type)) { e.data = { ...(e.data || {}), kickId, attemptNo, outcome: orig === 'goal' ? 'goal' : orig === 'save' ? 'saved' : orig, ...(viol ? { violation: viol } : {}) }; last = e.type; }
       }
       const res = this.penCtx.result; this.penCtx = null;
       const retake = res === 'retake' || (viol === 'gkOff' && last !== 'penaltyScored');

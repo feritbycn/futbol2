@@ -491,3 +491,8 @@ body.q-low .hl-wave,body.q-low .hl-wave *,body.reduce .hl-wave,body.reduce .hl-w
 .whs{display:block;filter:drop-shadow(0 1px 3px #0009)}.whs-green{filter:drop-shadow(0 0 5px #35e07f88)}.whs-gold,.whs-metal{filter:drop-shadow(0 0 5px #f6d36a88)}.mt-cd{font-variant-numeric:tabular-nums;color:#ffd24a;margin-left:2px}
 .mt-start,.mt-secondHalf{--c:#35e07f;--bg:#0c2e22}.mt-halftime{--c:#f6d36a;--bg:#33290b}.mt-fulltime{--c:#e9c04e;--bg:#2b2107}.mt-phase{--c:#4aa3ff;--bg:#10305e}
 .mt-start .mt-ic,.mt-secondHalf .mt-ic,.mt-halftime .mt-ic,.mt-fulltime .mt-ic{background:transparent!important;width:34px}
+
+.whs{object-fit:contain}.whs-green{filter:hue-rotate(92deg) saturate(1.15) drop-shadow(0 0 4px #35e07f88)}.whs-gold{filter:drop-shadow(0 0 4px #f6d36a77)}.whs-metal{filter:drop-shadow(0 0 4px #f6d36a99) brightness(1.05)}
+.mt-start .mt-ic,.mt-secondHalf .mt-ic,.mt-halftime .mt-ic,.mt-fulltime .mt-ic{width:42px}
+
+.mt-layer .mt.mt-click{pointer-events:auto;cursor:pointer}

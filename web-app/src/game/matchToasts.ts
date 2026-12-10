@@ -3,16 +3,16 @@
 export type MKind = 'goal' | 'conceded' | 'yellow' | 'red' | 'offside' | 'varReview' | 'varDecision' | 'penalty' | 'injury' | 'sub' | 'halftime' | 'fulltime' | 'start' | 'secondHalf' | 'phase';
 export type MNMode = 'detailed' | 'compact' | 'important' | 'strip' | 'off';
 export const MN_MODES: MNMode[] = ['detailed', 'compact', 'important', 'strip', 'off'];
-export interface RawEv { until?: number; key: string; type: string; side: 'home' | 'away'; minute: number; extra?: number; playerName?: string; otherName?: string; data?: Record<string, any>; score?: [number, number] }
+export interface RawEv { pid?: string; until?: number; key: string; type: string; side: 'home' | 'away'; minute: number; extra?: number; playerName?: string; otherName?: string; data?: Record<string, any>; score?: [number, number] }
 export interface Ctx { mySide: 'home' | 'away'; home: string; away: string; tr: boolean }
 import { varView, type VarView } from './varView';
 import { VC } from './varCfg';
-export interface MToast { until?: number; m: number; vv?: VarView;  id: number; key: string; kind: MKind; min: string; who: string; label: string; extra?: string; score?: [number, number]; home: string; away: string; dur: number; big: boolean; at: number; rid?: string }
+export interface MToast { pid?: string; until?: number; m: number; vv?: VarView;  id: number; key: string; kind: MKind; min: string; who: string; label: string; extra?: string; score?: [number, number]; home: string; away: string; dur: number; big: boolean; at: number; rid?: string }
 
 const IMPORTANT = new Set<MKind>(['start', 'secondHalf', 'phase', 'halftime', 'goal', 'conceded', 'red', 'penalty', 'varDecision', 'injury', 'fulltime']);
 const COMPACT = new Set<MKind>([...IMPORTANT, 'yellow', 'varReview', 'halftime']);
 export function modeAllows(mode: MNMode, k: MKind): boolean { return mode === 'detailed' ? true : mode === 'compact' ? COMPACT.has(k) : mode === 'important' ? IMPORTANT.has(k) : false; }
-export const durOf = (k: MKind): number => { const P = VC.cfg.pause; switch (k) { case 'start': return P.start; case 'secondHalf': return 2000; case 'phase': return 3000; case 'halftime': return P.halftime; case 'fulltime': return P.end; case 'varReview': return VC.cfg.reviewMs; case 'varDecision': return VC.cfg.decisionMs; case 'yellow': case 'offside': case 'sub': return 2000; default: return 4000; } };
+export const durOf = (k: MKind): number => { const P = VC.cfg.pause; switch (k) { case 'start': return P.start; case 'secondHalf': return 2000; case 'penalty': return 2000; case 'phase': return 3000; case 'halftime': return P.halftime; case 'fulltime': return P.end; case 'varReview': return VC.cfg.reviewMs; case 'varDecision': return VC.cfg.decisionMs; case 'yellow': case 'offside': case 'sub': return 2000; default: return 4000; } };
 
 const SUBJ: Record<string, [string, string]> = { goal: ['Gol kontrolü', 'Goal check'], penalty: ['Penaltı kontrolü', 'Penalty check'], red: ['Kırmızı kart kontrolü', 'Red card check'], wrongPlayer: ['Yanlış oyuncu kontrolü', 'Mistaken identity'] };
 const WHY: Record<string, [string, string]> = { offside: ['ofsayt', 'offside'], foul: ['faul', 'foul'], handball: ['el', 'handball'], clean: ['pozisyon temiz', 'clean'], not_serious_enough: ['kart sertliği yetersiz', 'not serious enough'], wrong_player: ['yanlış oyuncu', 'wrong player'] };
@@ -23,10 +23,10 @@ export function toastFromEvent(e: RawEv, c: Ctx, mode: MNMode): Omit<MToast, 'id
   const min = e.type === 'halftime' ? `45'` : e.type === 'fulltime' ? `90'` : `${e.minute}${e.extra ? '+' + e.extra : ''}'`; const who = e.playerName || '';
   let kind: MKind | null = null, label = '', extra: string | undefined, score: [number, number] | undefined, rid: string | undefined;
   switch (e.type) {
-    case 'goal': case 'penaltyScored': kind = e.side === c.mySide ? 'goal' : 'conceded'; label = kind === 'goal' ? T('GOL', 'GOAL') : T('YENİLEN GOL', 'GOAL CONCEDED'); score = e.score; if (e.otherName || e.data?.assist) extra = T('Asist: ', 'Assist: ') + (e.otherName || ''); break;
-    case 'penaltyAwarded': kind = 'penalty'; label = T('PENALTI', 'PENALTY'); break;
-    case 'penaltyMissed': kind = 'penalty'; label = T('Penaltı kaçtı', 'Penalty missed'); score = e.score; break;
-    case 'penaltySaved': kind = 'penalty'; label = T('Penaltı kurtarıldı', 'Penalty saved'); score = e.score; break;
+    case 'goal': case 'penaltyScored': kind = e.side === c.mySide ? 'goal' : 'conceded'; label = e.type === 'penaltyScored' ? T('PENALTIDAN GOL!', 'PENALTY GOAL!') : kind === 'goal' ? T('GOL', 'GOAL') : T('YENİLEN GOL', 'GOAL CONCEDED'); score = e.score; if (e.otherName || e.data?.assist) extra = T('Asist: ', 'Assist: ') + (e.otherName || ''); break;
+    case 'penaltyAwarded': kind = 'penalty'; label = T('PENALTI!', 'PENALTY!'); extra = e.otherName ? T('Penaltıyı kullanacak oyuncu: ', 'Taker: ') + e.otherName : undefined; break; /* skor DEĞİŞMEZ: sonuç ayrı olay */
+    case 'penaltyMissed': kind = 'penalty'; if (d.annulled) return null; label = d.outcome === 'post' ? T('PENALTI DİREKTEN DÖNDÜ!', 'PENALTY HIT THE POST!') : T('PENALTI KAÇTI!', 'PENALTY MISSED!'); extra = d.outcome === 'post' ? undefined : T('Top auta gitti.', 'The ball went wide.'); break;
+    case 'penaltySaved': kind = 'penalty'; label = T('PENALTI KURTARILDI!', 'PENALTY SAVED!'); extra = T('Kaleci harika bir kurtarış yaptı.', 'What a save by the keeper.'); break;
     case 'yellow': kind = 'yellow'; label = T('SARI KART', 'YELLOW CARD'); break;
     case 'secondYellow': kind = 'red'; label = T('İKİNCİ SARI · KIRMIZI', 'SECOND YELLOW · RED'); break;
     case 'red': kind = 'red'; label = T('KIRMIZI KART', 'RED CARD'); break;
@@ -46,11 +46,12 @@ export function toastFromEvent(e: RawEv, c: Ctx, mode: MNMode): Omit<MToast, 'id
     case 'shootoutKick': if (!(d.round === 1 && d.attemptNo === 1)) return null; kind = 'phase'; label = T('PENALTI ATIŞLARI BAŞLADI', 'PENALTY SHOOTOUT'); break;
     default: return null;
   }
-  if (!kind || !modeAllows(mode, kind)) return null; if (mode !== 'detailed') extra = ['varDecision', 'varReview', 'start', 'halftime', 'secondHalf', 'fulltime'].includes(kind) ? extra : undefined; // kompakt: tek satır; VAR kararının sonucu yine görünür
+  if (!kind || !modeAllows(mode, kind)) return null; if (mode !== 'detailed') extra = ['varDecision', 'varReview', 'start', 'halftime', 'secondHalf', 'fulltime'].includes(kind) || (kind === 'penalty' && e.type !== 'penaltyAwarded') || e.type === 'penaltyAwarded' ? extra : undefined; // kompakt: tek satır; VAR kararının sonucu yine görünür
   const vv = (kind === 'varReview' || kind === 'varDecision') ? varView(e as any, tr) || undefined : undefined;
   if (vv && kind === 'varReview') { label = `VAR · ${min}`; extra = vv.title; } if (vv && kind === 'varDecision') { label = `VAR · ${vv.decision}`; extra = [vv.title, vv.reason].filter(Boolean).join(' · '); }
   const key2 = e.type === 'shootoutKick' ? `${e.key.split(':')[0]}:soStart` : e.key;
-  return { until: e.until, m: e.minute, vv, key: key2, kind, min, who, label, extra, score, home: c.home, away: c.away, dur: durOf(kind), big: durOf(kind) >= 4000, rid };
+  const pid = ['yellow', 'secondYellow', 'red', 'injury', 'goal', 'penaltyScored', 'penaltyAwarded', 'penaltyMissed', 'penaltySaved'].includes(e.type) ? e.pid : undefined;
+  return { pid, until: e.until, m: e.minute, vv, key: key2, kind, min, who, label, extra, score, home: c.home, away: c.away, dur: durOf(kind), big: durOf(kind) >= 4000, rid };
 }
 
 // ---- kuyruk: aynı anda tek bildirim; kritik işlem (modal/onay) sırasında bekler; eski küçük olaylar atılır
@@ -85,3 +86,6 @@ function pump() {
 }
 /** Motor olay grubunu işler. mode 'off'/'strip' ise hiçbir şey gösterilmez (maç motoru etkilenmez). */
 export function ingest(evs: RawEv[], c: Ctx, mode: MNMode) { for (const e of evs) { const t = toastFromEvent(e, c, mode); if (t) push(t); } }
+
+/** Geçerli bildirimi hemen kapat (kullanıcı dokundu). */
+export function dismissCurrent() { if (!cur) return; const id = cur.id; leaving = true; bump(); timers.push(setTimeout(() => { if (cur?.id !== id) return; cur = null; leaving = false; bump(); pump(); }, EXIT_MS)); }

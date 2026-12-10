@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import * as MT from '../game/matchToasts';
+import { useStore } from '../game/store';
 import { VarIcon, VarReasonIcon } from './VarIcon';
 import { Whistle, type WhistleTone } from './Whistle';
 import { playEvent } from './sfx';
@@ -14,13 +15,15 @@ export function MatchToast() {
   useSyncExternalStore(MT.subscribe, MT.version); const t = MT.current(), out = MT.isLeaving(); const [top, setTop] = useState(8); const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!t) return; const h = document.querySelector('.hdr') as HTMLElement | null; if (h) setTop(Math.round(h.getBoundingClientRect().bottom) + 4); }, [t?.id]);
   useEffect(() => { if (t && SND[t.kind] && !document.hidden) playEvent(SND[t.kind]!, 'notif'); }, [t?.id]);
+  const sv = useStore((x) => x.save); const mineP = t?.pid && sv ? (sv as any).players?.some((q: any) => q.id === t.pid) : false; const canOpen = !!mineP; const go = useStore((x) => x.go);
+  const openP = () => { if (t?.pid) { MT.dismissCurrent(); go('roster', { pid: t.pid }); } };
   if (!t) return null;
   if (t.vv) { const v = t.vv; return <div className="mt-layer" style={{ top }} aria-live="polite" role="status"><div key={t.id} className={`mt mt-var vt-${v.tone}${out ? ' mt-out' : ''}${VC.cfg.animations ? ' vt-anim' : ''}`} data-kind={t.kind} style={{ ['--vd' as any]: `${t.dur}ms` }}>
     <span className="mt-vic"><VarIcon size={20} /></span>
     <span className="mt-body"><b className="mt-label">{t.label}</b><span className="mt-x"><VarReasonIcon k={v.reasonIcon} size={13} /> {t.extra}{t.who ? ` · ${t.who}` : ''}</span>{v.phase === 'review' && <span className="vt-st">{v.decision}<i className="vt-dots" /></span>}</span>
     {v.phase === 'review' && <span className="vt-bar"><i /></span>}
   </div></div>; }
-  return <div className="mt-layer" style={{ top }} aria-live="polite" role="status"><div ref={ref} key={t.id} className={`mt mt-${t.kind}${out ? ' mt-out' : ''}`} data-kind={t.kind}>
+  return <div className="mt-layer" style={{ top }} aria-live="polite" role="status"><div ref={ref} key={t.id} className={`mt mt-${t.kind}${out ? ' mt-out' : ''}${canOpen ? ' mt-click' : ''}`} data-kind={t.kind} role={canOpen ? 'button' : undefined} onClick={canOpen ? openP : undefined}>
     <span className="mt-ic">{TONE[t.kind] ? <Whistle tone={TONE[t.kind]!} size={26} /> : t.kind === 'yellow' || t.kind === 'red' ? <i className="mt-card" /> : GLYPH[t.kind]}</span>
     <span className="mt-body"><b className="mt-label">{t.label}</b>{t.who && <span className="mt-who">{t.who}</span>}{t.extra && <span className="mt-x">{t.extra}{t.kind === 'halftime' && t.until ? <> <Count until={t.until} /></> : null}</span>}</span>
     <span className="mt-min">{t.min}</span>

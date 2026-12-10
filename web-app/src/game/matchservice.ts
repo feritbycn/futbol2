@@ -1,3 +1,4 @@
+import { VC } from './varCfg';
 import { holdFor, type HoldKind } from './matchHold';
 /** Merkezi canlı maç servisi: simülasyon tick'i EKRANDAN bağımsızdır. Live ekranı yalnız çizim/komut arayüzüdür; ekran kapansa da
  *  maç gerçek (duvar) saatine göre ilerler, sonuç tek kez uygulanır. Aynı anda tek maç. */
@@ -95,28 +96,40 @@ export function start(fixtureId: string, now = Date.now()): { ok: boolean; error
 }
 
 /** Duvar saatine göre ilerlet. Ekran açık olmasa da timer çağırır; tarayıcı kısıtlamasından dönüşte (visibilitychange) çağrılır. */
+const PEN_RESULT = new Set(['penaltyScored', 'penaltySaved', 'penaltyMissed']);
+/** Penaltı: motor kararı+vuruşu aynı adımda hesaplar; sonuç olayları (gol/kurtarış/kaçan) ve skor, "karar → hazırlık → vuruş" süresi dolana kadar gösterilmez. Sonuç motorda yalnız BİR kez hesaplanır; bu yalnızca gösterim gecikmesidir. */
+export const penLagMs = () => Math.max(0, VC.cfg.pause.penalty - 2000);
+/** Ekranda görünen skor: bekleyen penaltı golü henüz açıklanmadıysa düşülür. */
+export function visibleScore(s: Svc = svc as Svc): [number, number] { const sc = s.engine.score as [number, number]; const late = (s as any).late as { evs: MatchEvent[] } | undefined; if (!late) return [sc[0], sc[1]]; const d: [number, number] = [0, 0]; for (const e of late.evs) if (e.type === 'penaltyScored') d[e.side === 'home' ? 0 : 1]++; return [sc[0] - d[0], sc[1] - d[1]]; }
+function deliver(s: Svc, evs: MatchEvent[], now: number) {
+  if (!evs.length) return; s.events = [...evs.slice().reverse(), ...s.events].slice(0, 300); LIVE.events = s.events; s.lastEventAt = now; evSubs.forEach((f) => f(evs)); notifyBackground(s, evs);
+  for (const e of evs) if (e.side === s.side && (e.type === 'injury' || e.type === 'red' || e.type === 'secondYellow')) void import('./push').then((m) => m.relayEvent(e.type === 'injury' ? 'injury' : 'suspension', `${s.id}:${e.tick}:${e.type}`, { name: e.playerName || '' }));
+}
+function flushLate(s: Svc, now: number, force = false) { const l = (s as any).late as { at: number; evs: MatchEvent[] } | undefined; if (l && (force || now >= l.at)) { (s as any).late = undefined; deliver(s, l.evs, now); bump(); } }
+/** Duvar saatine göre ilerlet. Ekran açık olmasa da timer çağırır; tarayıcı kısıtlamasından dönüşte (visibilitychange) çağrılır. */
 export function advance(now = Date.now()) {
-  const s = svc; if (!s || s.finished) return;
+  const s = svc; if (!s || s.finished) return; flushLate(s, now);
   if (s.holdUntil !== undefined) { if (now < s.holdUntil) return; /* duraklama: motor adımı ve yeni pozisyon üretimi yok; bitince kaldığı yerden */ s.lastWall = Math.max(s.lastWall, s.holdUntil); s.holdUntil = undefined; s.holdKind = undefined; bump(); }
   const dt = Math.max(0, (now - s.lastWall) / 1000); s.lastWall = now;
   if (s.paused || s.panelPause) return;
   const rate = s.tps * s.speed; s.acc += Math.min(dt, 3600) * rate; let n = 0; const evs: MatchEvent[] = [];
-  while (s.acc >= 1 && !s.engine.done && n < 4000) { s.acc -= 1; const r = s.engine.step(); s.prev = s.cur; s.cur = r.frame; for (const e of r.events) evs.push(e); n++;
+  while (s.acc >= 1 && !s.engine.done && n < 4000) { s.acc -= 1; const r = s.engine.step(); s.prev = s.cur; s.cur = r.frame; n++;
+    const live = !quiet && dt <= 5 && penLagMs() > 0 && r.events.some((e) => e.type === 'penaltyAwarded') && r.events.some((e) => PEN_RESULT.has(e.type));
+    if (live) { const late = r.events.filter((e) => PEN_RESULT.has(e.type)); for (const e of r.events) if (!PEN_RESULT.has(e.type)) evs.push(e); const cur = (s as any).late; (s as any).late = { at: now + penLagMs(), evs: [...(cur?.evs || []), ...late] }; } else for (const e of r.events) evs.push(e);
     const h = quiet ? null : holdFor(r.events as any, dt > 5);
     if (h) { const need = (h.ms / 1000) * rate; /* gerçek saniye: geçen duvar süresi duraklamadan düşülür (telafide de aynı) */ if (s.acc >= need) s.acc -= need; else { const left = (need - s.acc) / rate; s.acc = 0; s.holdUntil = now + left * 1000; s.holdKind = h.kind; if (h.kind === 'ht') { (s as any).htStart = now; (s as any).htTotal = h.ms; } break; } } }
-  if (n) {
-    if (evs.length) { s.events = [...evs.slice().reverse(), ...s.events].slice(0, 300); LIVE.events = s.events; s.lastEventAt = now; evSubs.forEach((f) => f(evs)); notifyBackground(s, evs); for (const e of evs) if (e.side === s.side && (e.type === 'injury' || e.type === 'red' || e.type === 'secondYellow')) void import('./push').then((m) => m.relayEvent(e.type === 'injury' ? 'injury' : 'suspension', `${s.id}:${e.tick}:${e.type}`, { name: e.playerName || '' })); }
-    LIVE.speed = s.speed; persist(false, now); bump();
-  }
-  if (s.engine.done) finalize();
+  if (n) { deliver(s, evs, now); LIVE.speed = s.speed; persist(false, now); bump(); }
+  if (s.engine.done) { flushLate(s, now, true); finalize(); }
 }
 /** Maç bildirimleri: gerçek motor olayları → MT kuyruğu (canlı maç ekranı kendi akışını gösterir; mod 'off'/'strip' ise yok). Maç motoru bildirimden bağımsız çalışır. */
 let quiet = false;
 function notifyBackground(s: Svc, evs: MatchEvent[]) {
+  /* penaltı kararı bildirimine penaltıyı kullanacak oyuncu eklenir (sonuç olayı bekleyen listede) */
+  const taker = (s as any).late?.evs?.find((x: MatchEvent) => PEN_RESULT.has(x.type))?.playerName as string | undefined;
   if (quiet) return;
   const st = useStore.getState(); if (st.screen === 'live' || !st.save) return; const mode = ((st.save as G.Save).settings.matchNotif || 'compact') as MT.MNMode; if (mode === 'off' || mode === 'strip') return;
   const c: MT.Ctx = { mySide: s.side, home: s.cfg.home.short || s.cfg.home.name, away: s.cfg.away.short || s.cfg.away.name, tr: tr() };
-  MT.ingest(evs.map((e) => ({ key: `${s.id}:${e.tick}:${e.type}:${e.playerId || ''}:${e.side}`, type: e.type, side: e.side, minute: e.minute, extra: e.extra, playerName: e.playerName, otherName: e.type === 'goal' || e.type === 'penaltyScored' ? e.assistName : e.otherName, data: e.data as any, score: e.score as [number, number], until: e.type === 'halftime' && s.holdKind === 'ht' ? s.holdUntil : undefined })), c, mode);
+  MT.ingest(evs.map((e) => ({ key: `${s.id}:${e.tick}:${e.type}:${e.playerId || ''}:${e.side}`, type: e.type, side: e.side, minute: e.minute, extra: e.extra, pid: e.playerId, playerName: e.playerName, otherName: e.type === 'goal' || e.type === 'penaltyScored' ? e.assistName : e.type === 'penaltyAwarded' ? taker : e.otherName, data: e.data as any, score: e.score as [number, number], until: e.type === 'halftime' && s.holdKind === 'ht' ? s.holdUntil : undefined })), c, mode);
 }
 
 /** Sonucu TEK kez uygular (fikstür 'played' ise bir daha asla). */

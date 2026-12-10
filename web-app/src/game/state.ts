@@ -541,11 +541,11 @@ export function teachSkill(s: Save, playerId: string, skillId: SkillId): { ok: b
   s.money -= cost; if (have) have.tier = tier as any; else p.skills.push({ id: skillId, tier: 1 } as any);
   addXp(s, 8); return { ok: true, tier };
 }
-export interface Notif { icon: string; key: string; p?: Record<string, string | number>; go?: string; sig?: string; seen?: boolean }
+export interface Notif { icon: string; key: string; p?: Record<string, string | number>; go?: string; params?: Record<string, any>; sig?: string; seen?: boolean }
 export function notifications(s: Save): Notif[] {
   const out: Notif[] = [];
-  const inj = s.players.filter((p) => p.injury).length; if (inj) out.push({ icon: 'injury', key: 'notif.injured', p: { n: inj }, go: 'team' });
-  const sus = s.players.filter((p) => p.suspension > 0).length; if (sus) out.push({ icon: 'redcard', key: 'notif.suspended', p: { n: sus }, go: 'team' });
+  const injL = s.players.filter((p) => p.injury), inj = injL.length; if (inj) out.push({ icon: 'injury', key: 'notif.injured', p: { n: inj }, go: inj === 1 ? 'roster' : 'team', params: inj === 1 ? { pid: injL[0].id } : undefined });
+  const susL = s.players.filter((p) => p.suspension > 0), sus = susL.length; if (sus) out.push({ icon: 'redcard', key: 'notif.suspended', p: { n: sus }, go: sus === 1 ? 'roster' : 'team', params: sus === 1 ? { pid: susL[0].id } : undefined });
   const ret = s.players.filter((p) => p.suspension === 1).length; if (ret) out.push({ icon: 'redcard', key: 'notif.discReturn', p: { n: ret }, go: 'discipline' });
   if (s.offers?.length) out.push({ icon: 'swap', key: 'notif.offers', p: { n: s.offers.length }, go: 'transfer' });
   const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });

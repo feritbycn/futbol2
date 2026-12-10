@@ -11,7 +11,7 @@ import { Page, PlayerDetail } from './main';
 const useSave = () => useStore((s) => s.save as G.Save);
 
 export function Roster() {
-  const s = useSave(), go = useStore((x) => x.go); const [det, setDet] = useState<Player | null>(null), [f, setF] = useState('ALL'), [sort, setSort] = useState('ovr');
+  const s = useSave(), go = useStore((x) => x.go), rp = useStore((x) => x.params) as any; const [det, setDet] = useState<Player | null>(() => (rp?.pid ? s.players.find((q) => q.id === rp.pid) || null : null)), [f, setF] = useState('ALL'), [sort, setSort] = useState('ovr');
   const list = s.players.filter((p) => f === 'ALL' || posGroup(p.position) === f).sort((a, b) => (sort === 'ovr' ? b.ovr - a.ovr : sort === 'age' ? a.age - b.age : b.potential - a.potential));
   return (
     <Page title={t('mg.squad')} sub={`${s.players.length}/${G.SQUAD_CAP}`} back>
@@ -115,7 +115,7 @@ export function Notifications() {
   React.useEffect(() => { refresh(); void P.loadPrefs().then(setPrefs); }, []);
   const local = ((s as any).eco?.news || []).filter((n: any) => P.LOCAL_EVENTS[n.key] && !n.read).slice(0, 8).map((n: any) => ({ id: `n${n.id}`, ...P.LOCAL_EVENTS[n.key], title: lang === 'en' ? P.LOCAL_EVENTS[n.key].en : P.LOCAL_EVENTS[n.key].tr, at: 0, read: true, local: true }));
   const CATN: Record<P.PushCat, [string, string]> = { match: ['Maç', 'Match'], tournament: ['Turnuva / kura / ödül', 'Tournament / draw / prize'], transfer: ['Transfer', 'Transfer'], health: ['Sakatlık / ceza', 'Injury / discipline'], develop: ['Geliştirme', 'Development'], sponsor: ['Sponsor', 'Sponsor'], message: ['Mesaj', 'Messages'], system: ['Sistem', 'System'] };
-  const tap = (n: any) => { if (!n.local && !n.read) void P.markRead([n.id]).then(refresh); const g = String(n.go || '').split('/')[0]; if (g) go(g); };
+  const tap = (n: any) => { if (!n.local && !n.read) void P.markRead([n.id]).then(refresh); const g = String(n.go || '').split('/')[0]; if (g) go(g, n.params); };
   const setCat = async (c: P.PushCat, v: boolean) => { const r = await P.savePrefs({ cats: { [c]: v } }); if (r) setPrefs(r as any); else notify(T('Tercihler için çevrimiçi hesap gerekir.', 'An online account is needed for preferences.')); };
   return <Page title={t('notif.title')} back>
     <div className="card row" style={{ justifyContent: 'space-between' }}><div className="sp sm"><b>{T('Bildirim durumu', 'Notification status')}</b><div className="mut">{st ? (st.fcm === 'configured' ? T('Anlık bildirim (FCM) açık', 'Push (FCM) enabled') : T('Anlık bildirim yapılandırılmadı — yalnız uygulama içi kutu', 'Push not configured — in-app inbox only')) : T('Çevrimdışı / misafir: yalnız uygulama içi bildirimler', 'Offline / guest: in-app notifications only')}{st ? ` · ${T('cihaz', 'devices')} ${st.devices} · ${T('Android izni/kanalı gerçek cihazda sınanır', 'Android permission/channel is verified on a device')}` : ''}</div></div><button className="btn sm" onClick={() => setOpen(true)}>{T('Bildirim tercihleri', 'Preferences')}</button></div>

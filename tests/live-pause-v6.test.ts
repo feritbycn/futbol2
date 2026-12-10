@@ -10,13 +10,13 @@ import { CT } from '../web-app/src/game/careerTime';
 
 describe('duraklatma kuralları (saf)', () => {
   beforeEach(() => { VC.cfg = mergeVarCfg(null); });
-  it('süreler: gol/kırmızı/penaltı 2 sn, sakatlık 1,5 sn; sarı/ofsayt/değişiklik duraklatmaz', () => {
+  it('süreler: gol/kırmızı 2 sn, penaltı süreci 6 sn, sakatlık 1,5 sn; sarı/ofsayt/değişiklik duraklatmaz', () => {
     expect(holdFor([{ type: 'goal' }])).toEqual({ ms: 2000, kind: 'goal' }); expect(holdFor([{ type: 'red' }])?.ms).toBe(2000); expect(holdFor([{ type: 'secondYellow' }])?.kind).toBe('red');
-    expect(holdFor([{ type: 'penaltyAwarded' }])?.ms).toBe(2000); expect(holdFor([{ type: 'injury' }])?.ms).toBe(1500);
+    expect(holdFor([{ type: 'penaltyAwarded' }])?.ms).toBe(6000); /* karar 2 + hazırlık 1 + vuruş 1 + sonuç 2 */ expect(holdFor([{ type: 'injury' }])?.ms).toBe(1500);
     for (const t of ['yellow', 'offside', 'sub', 'foul', 'corner', 'shot']) expect(holdFor([{ type: t }])).toBeNull();
   });
   it('aynı tick: toplanmaz, en uzun; VAR inceleme süresi kadar; admin ayarı geçerli; 0 = kapalı', () => {
-    expect(holdFor([{ type: 'penaltyAwarded' }, { type: 'penaltyScored' }])?.ms).toBe(2000);
+    expect(holdFor([{ type: 'penaltyAwarded' }, { type: 'penaltyScored' }])?.ms).toBe(6000);
     expect(holdFor([{ type: 'varReview', data: { subject: 'goal' } }])).toEqual({ ms: 3500, kind: 'var' });
     VC.cfg = mergeVarCfg({ pause: { goal: 5000, injury: 0 } }); expect(holdFor([{ type: 'goal' }])?.ms).toBe(5000); expect(holdFor([{ type: 'injury' }])).toBeNull();
     VC.cfg = mergeVarCfg({ enabled: false }); expect(holdFor([{ type: 'varReview', data: { subject: 'goal' } }])).toBeNull();
@@ -104,5 +104,38 @@ describe('devre arası / düdük / ses', () => {
     MS.reset(); const s = mk(); s.watch = 'normal'; useStore.setState({ save: s, screen: 'home', stack: [], toast: null } as any); const f = G.myFixture(s)!; const sv = MS.start(f.id, 1_000_000).svc!;
     sv.holdKind = 'ht'; sv.holdUntil = 1_000_000 + 15000; expect(MS.extendHalftime(10000, 1_000_000)).toBe(true); expect(sv.holdUntil).toBe(1_000_000 + 25000); expect(MS.extendHalftime(30000, 1_000_000)).toBe(true); expect(sv.holdUntil).toBe(1_000_000 + 35000); expect(MS.extendHalftime(10000, 1_000_000)).toBe(false);
     expect(MS.skipHalftime(1_000_500)).toBe(true); expect(MS.holdNow(1_000_501)).toBeUndefined();
+  });
+});
+
+describe('penaltı: skor sonuç açıklanana kadar değişmez; bildirimler ve tıklama', () => {
+  const mkU = (u: string) => G.newSave({ lang: 'tr', username: u, guest: true, club: { name: 'Test FK', short: 'TFK', country: 'TR', leagueId: 'M-TR-4', gender: 'M', colors: ['#123456', '#ffcc00'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: 'A', slogan: '' } } as any);
+  it('penaltı kararında skor aynı kalır; sonuç gecikmeden sonra gelir ve gol YALNIZ bir kez sayılır; olay listesi de gecikir', () => {
+    VC.cfg = mergeVarCfg({ enabled: false }); let found = 0;
+    for (let k = 0; k < 120 && found < 2; k++) {
+      MS.reset(); MT.reset(); const s = mkU('pen' + k); s.watch = 'normal'; useStore.setState({ save: s, screen: 'home', stack: [], toast: null } as any); const f = G.myFixture(s)!; let t = 7_000_000; const sv = MS.start(f.id, t).svc!;
+      for (let i = 0; i < 6000 && !sv.engine.done; i++) {
+        const before = MS.visibleScore(sv).slice(), engBefore = (sv.engine.score as number[]).slice(); t += 250; MS.advance(t);
+        const late = (sv as any).late as { evs: any[] } | undefined;
+        if (late && late.evs.length) { found++; const sc = MS.visibleScore(sv);
+          expect(sv.events.some((e) => e.type === 'penaltyAwarded' && e.tick === sv.engine.tick) || sv.events.some((e) => e.type === 'penaltyAwarded')).toBe(true);
+          const pend = late.evs[0]; expect(sv.events.some((e) => e.tick === pend.tick && e.type === pend.type)).toBe(false); // sonuç olayı henüz listede yok
+          const scored = late.evs.some((e) => e.type === 'penaltyScored'); if (scored) { expect(sc[0] + sc[1]).toBe(engBefore[0] + engBefore[1] === (sv.engine.score as number[])[0] + (sv.engine.score as number[])[1] ? sc[0] + sc[1] : (sv.engine.score as number[])[0] + (sv.engine.score as number[])[1] - 1); expect(sc[0] + sc[1]).toBe((before[0] + before[1])); }
+          else expect(sc).toEqual(sv.engine.score);
+          const total = (sv.engine.score as number[])[0] + (sv.engine.score as number[])[1]; t += MS.penLagMs() + 500; MS.advance(t);
+          expect((sv as any).late).toBeUndefined(); const sc2 = MS.visibleScore(sv); expect(sc2[0] + sc2[1]).toBeGreaterThanOrEqual(total); expect(sv.events.some((e) => e.tick === pend.tick && e.type === pend.type)).toBe(true);
+          const n = sv.events.filter((e) => e.tick === pend.tick && e.type === pend.type).length; expect(n).toBe(1); break; }
+      }
+    }
+    expect(found).toBeGreaterThan(0); VC.cfg = mergeVarCfg(null);
+  });
+  it('penaltı bildirim metinleri (karar / gol / kurtarış / auta / direk), tıklanabilir oyuncu kimliği', () => {
+    const C = { mySide: 'home' as const, home: 'YEN', away: 'EKA', tr: true }; const t = (type: string, extra: any = {}) => MT.toastFromEvent({ key: type + JSON.stringify(extra), type, side: 'home', minute: 63, playerName: 'Diana Vasco', pid: 'p1', ...extra }, C, 'detailed')!;
+    expect(t('penaltyAwarded', { otherName: 'Diana Vasco' })).toMatchObject({ label: 'PENALTI!', extra: 'Penaltıyı kullanacak oyuncu: Diana Vasco', score: undefined }); expect(t('penaltyScored', { score: [3, 1] })).toMatchObject({ label: 'PENALTIDAN GOL!', score: [3, 1] });
+    expect(t('penaltySaved')).toMatchObject({ label: 'PENALTI KURTARILDI!', extra: 'Kaleci harika bir kurtarış yaptı.' }); expect(t('penaltyMissed', { data: { outcome: 'miss' } })).toMatchObject({ label: 'PENALTI KAÇTI!', extra: 'Top auta gitti.' }); expect(t('penaltyMissed', { data: { outcome: 'post' } }).label).toBe('PENALTI DİREKTEN DÖNDÜ!');
+    expect(t('yellow').pid).toBe('p1'); expect(t('injury').pid).toBe('p1'); expect(t('sub').pid).toBeUndefined();
+  });
+  it('bildirim listesi: tek sakat/cezalı oyuncu doğrudan o oyuncuya; birden fazlaysa takım ekranı', () => {
+    const s = mkU('nt'); s.players[0].injury = { matches: 2 } as any; let n = G.notifications(s).find((x) => x.key === 'notif.injured')!; expect(n).toMatchObject({ go: 'roster', params: { pid: s.players[0].id } });
+    s.players[1].injury = { matches: 1 } as any; n = G.notifications(s).find((x) => x.key === 'notif.injured')!; expect(n.go).toBe('team');
   });
 });
