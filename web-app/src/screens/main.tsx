@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CoachCard } from '../ui/CoachCard';
+import * as KC from '../game/coach';
+import { PlayerPicker } from '../ui/PlayerPicker';
 import { LineupFix } from './lineupFix';
 import { Player, FORMATIONS, getFormation, OUTFIELD_ATTRS, GK_ATTRS, TRAININGS, TrainingId, xpForNextLevel, canStarUp, starUpRequirements,
   ROLES, isAvailable, leagueName, countryName, flag, Tactics, LOAN_MATCHES, loanFee, LoanTerm, transferTax, posGroup, cardClass, faceStats, positionFit, teamStrength, autoLineup, autoBench, COUNTRIES, SKILL_FOR_FIELD, SKILL_FOR_GK } from '@fi/shared';
@@ -202,6 +205,7 @@ export function Team() {
       {warn && <p className="sm" style={{ color: 'var(--red)', margin: '0 0 8px' }}><Icon name="warn" size={14} /> {warn} <button className="btn sm" style={{ minHeight: 44, marginLeft: 6 }} onClick={() => setFixOpen(true)}>{getLang() === 'tr' ? 'Çöz: reklam/tedavi/otomatik' : 'Fix: ad / treatment / auto'}</button></p>}{fixOpen && <LineupFix onClose={() => setFixOpen(false)} />}
       {s.players.some((p) => p.suspension > 0) && <button className="btn sm sec" style={{ marginBottom: 8 }} onClick={() => go('discipline')}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${s.players.filter((p) => p.suspension > 0).length} cezalı)` : `Discipline Center (${s.players.filter((p) => p.suspension > 0).length} suspended)`}</button>}
       {block && <Modal onClose={() => setBlock(null)}><h3 style={{ marginTop: 0 }}>{getLang() === 'tr' ? 'Cezalı futbolcu' : 'Suspended player'}</h3><p className="sm">{block.name}: {getLang() === 'tr' ? 'Bu futbolcu kart cezası nedeniyle karşılaşmada forma giyemez.' : 'This player cannot play because of a card suspension.'}</p><button className="btn full" onClick={() => { setBlock(null); go('discipline', { focus: block.id }); }}>{getLang() === 'tr' ? 'Disiplin Merkezine Git' : 'Go to Discipline Center'}</button><button className="btn full" style={{ marginTop: 6 }} onClick={() => { mut((x: G.Save) => G.autoPick(x)); setBlock(null); }}>{getLang() === 'tr' ? 'Uygun Yedek Oyuncu Seç' : 'Pick eligible replacement'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setBlock(null)}>{getLang() === 'tr' ? 'İptal' : 'Cancel'}</button></Modal>}
+      <TeamCoachStrip />
       <PitchLineup s={s} selected={sel} onTap={tap} />
       <p className="sm mut" style={{ margin: '6px 2px 10px' }}>{t('team.dragHint')}</p>
       <PowerPanel s={s} />
@@ -398,10 +402,10 @@ export function Training() {
   };
   return (
     <Page title={t('training.title')} back>
-      <div className="card"><label>{t('training.pickPlayer')}</label><select value={p.id} onChange={(e) => setPid(e.target.value)}>{s.players.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.ovr}/{x.potential})</option>)}</select>
+      <div className="card"><label>{t('training.pickPlayer')}</label><PlayerPicker players={s.players} value={p.id} onChange={setPid} />
         <div className="row" style={{ marginTop: 10 }}><PlayerCard p={p} variant="medium" /><div className="sp sm"><div>{t('player.fitness')}</div><Bar v={p.fitness} kind={p.fitness < 40 ? 'r' : 'g'} /><div className="mut" style={{ marginTop: 4 }}>{t('player.potential')}: {p.potential} · {t('player.level')} {p.level} · {t('player.devPoints')} {p.devPoints}</div>{p.fitness < 35 && <div style={{ color: 'var(--red)' }}><Icon name="warn" size={13} /> {t('training.overtrain')}</div>}</div></div></div>
       <div className="card"><h3>{t('training.squad')}</h3><p className="sm mut">{t('training.squadInfo')}</p>
-        <div className="col">{TRAININGS.filter((tr) => !tr.team && tr.id !== 'gkReflex').map((tr) => { const n = G.squadTrainTargets(s, tr.id).length, cost = G.squadTrainCost(s, tr.id); return <button key={tr.id} className="trow2" disabled={!n || s.money < cost} onClick={() => { const r = mut((x: G.Save) => G.trainSquad(x, tr.id)); notify(r.ok ? t('training.squadDone', { n: r.n || 0, paid: (r.paid || 0).toLocaleString(), inj: r.injured || 0 }) : t(r.err || 'common.error')); }}><div className="sp"><b>{t(`training.${tr.id === 'recovery' ? 'recoveryName' : tr.id}`)}</b><small>{n} × {tr.cost.toLocaleString()}</small></div><b className="gold">{cost.toLocaleString()}</b></button>; })}</div></div>
+        <div className="col">{TRAININGS.filter((tr) => !tr.team && tr.id !== 'gkReflex').map((tr) => { const n = G.squadTrainTargets(s, tr.id).length, cost = G.squadTrainCost(s, tr.id), unit = G.squadUnitCost(s, tr.id), disc = Math.round(G.bulkDiscount(n) * 100); return <button key={tr.id} className="trow2" disabled={!n || s.money < cost} onClick={() => { const r = mut((x: G.Save) => G.trainSquad(x, tr.id)); notify(r.ok ? t('training.squadDone', { n: r.n || 0, paid: (r.paid || 0).toLocaleString(), inj: r.injured || 0 }) : t(r.err || 'common.error')); }}><div className="sp"><b>{t(`training.${tr.id === 'recovery' ? 'recoveryName' : tr.id}`)}</b><small>{n} × {unit.toLocaleString()}{disc ? ` (−%${disc} ${t('training.bulk') === 'training.bulk' ? 'toplu indirim' : t('training.bulk')})` : ''}</small></div><b className="gold">{cost.toLocaleString()}</b></button>; })}</div></div>
       <div className="card"><h3>{t('training.boost')}</h3>{Object.entries(s.boosts).filter(([, v]) => v > 0).map(([k, v]) => <Tag key={k} c="g">{t(`boost.${k}`)} · {v}</Tag>)}<p className="sm mut">{t('boost.noStack')}</p></div>
       <div className="grid2">{TRAININGS.filter((tr) => (p.position === 'GK' ? true : tr.id !== 'gkReflex')).map((tr) => <div className="card" key={tr.id} style={{ margin: 0 }}><div className="bold sm">{t(`training.${tr.id === 'recovery' ? 'recoveryName' : tr.id}`)}</div><div className="sm mut">{t('training.cost')}: {tr.cost} · −{tr.fitnessCost}%</div>{tr.team ? <Tag>{t('training.team')}</Tag> : tr.temp ? <Tag c="y">{t('training.temp')}</Tag> : <Tag>{t('training.permanent')}</Tag>}<button className="btn sm full" style={{ marginTop: 6 }} disabled={s.money < tr.cost} onClick={() => run(tr.id)}>{t('training.start')}</button></div>)}</div>
     </Page>
@@ -420,4 +424,11 @@ function TodayList() {
     {row('skx', 'SkorX', t('home.skxSub'), `${C.skxLeft(s)}/${clubCfg().skorx.daily}`, 'skorx', '#ffcb2f')}
     {row('heartFill', t('home.squadStatus'), hurt ? t('assistant.injured', { n: hurt }) : t('home.noInjury'), hurt ? hurt : '✓', 'team', hurt ? '#ff7a3d' : '#34d27a')}
     {e.news[0] && <div style={{ padding: '4px 0 0' }}><NewsList limit={1} /></div>}</div>;
+}
+
+/** Takım ekranında aktif teknik direktör: küçük kart, yıldız/GEN/seviye, dokununca Teknik Direktör merkezi. */
+function TeamCoachStrip() {
+  const s = useSave(), go = useStore((x) => x.go); const cur = KC.coachSt(s).cur;
+  return <div className="card" style={{ padding: 8, marginBottom: 8 }}><div className="sm mut" style={{ marginBottom: 4 }}>{getLang() === 'tr' ? 'Teknik direktör' : 'Head coach'}</div>
+    {cur ? <CoachCard c={cur} gender={s.club.gender} compact onClick={() => go('coachHub')} /> : <button className="btn sec full" style={{ minHeight: 44 }} onClick={() => go('coachHub')}>{getLang() === 'tr' ? 'Teknik direktör ata / ara' : 'Assign / find a head coach'}</button>}</div>;
 }

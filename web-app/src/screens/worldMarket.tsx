@@ -8,11 +8,13 @@ import * as WM from '../game/worldmkt';
 import * as TW from '../game/transferWindow';
 import { Modal } from '../ui/common';
 import { PlayerCard } from '../ui/card';
+import { CoachBrowse } from './coachHub';
+import { Flag } from '../ui/common';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const fmt = (n: number) => n.toLocaleString('tr-TR');
 export function WorldMarket() {
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'search' | 'clubs' | 'free'>('search'); const [q, setQ] = useState(''); const [pos, setPos] = useState(''); const [minOvr, setMinOvr] = useState(0);
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'search' | 'clubs' | 'free' | 'coach'>('search'); const [q, setQ] = useState(''); const [pos, setPos] = useState(''); const [minOvr, setMinOvr] = useState(0);
   const [club, setClub] = useState(''); const [sel, setSel] = useState<string | null>(null); const [bid, setBid] = useState(0); const [msg, setMsg] = useState(''); const [swapWith, setSwapWith] = useState('');
   const clubs = useMemo(() => G.world().clubs.filter((c) => c.gender === s.club.gender && c.leagueId === s.leagueId), [s.leagueId, s.club.gender]);
   const rows = useMemo(() => WM.search(s, { q, pos: pos || undefined, minOvr: minOvr || undefined, club: tab === 'clubs' ? club || clubs[0]?.id : undefined, free: tab === 'free', limit: 40 }), [s, q, pos, minOvr, tab, club]);
@@ -21,11 +23,15 @@ export function WorldMarket() {
   const doNeg = () => { const r = WM.negotiate(s, sel!, bid); if (r.status === 'accepted') { const x = mut((z) => WM.signFrom(z as G.Save, sel!, bid, own === null ? 'free' : 'buy')); setMsg(x.ok ? L('Anlaşma sağlandı!', 'Deal done!') : L(`Olmadı: ${x.err}`, `Failed: ${x.err}`)); if (x.ok) setSel(null); } else if (r.status === 'counter') { mut((z) => { TW.registerCounter(z as G.Save, sel!, bid, r.price!); }); setMsg(L(`Karşı teklif: ${fmt(r.price!)} TL`, `Counter offer: ${fmt(r.price!)}`)); } else setMsg(L('Müsait değil', 'Unavailable')); };
   const doSwap = () => { const x = mut((z) => WM.swap(z as G.Save, swapWith, sel!, 0)); setMsg(x.ok ? L('Takas tamam', 'Swap done') : L(`Reddedildi: ${x.err}`, `Refused: ${x.err}`)); if (x.ok) setSel(null); };
   return <Page title={L('Futbolcu ara', 'Find players')} back>
-    <div className="row2" style={{ gap: 6, flexWrap: 'wrap' }}>{([['search', L('Ara', 'Search')], ['clubs', L('Kulüp kadroları', 'Club squads')], ['free', L('Serbest', 'Free agents')]] as const).map(([k, l]) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} style={{ minHeight: 44 }} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className="row2" style={{ gap: 6, flexWrap: 'wrap' }}>{([['search', L('Ara', 'Search')], ['clubs', L('Kulüp kadroları', 'Club squads')], ['free', L('Serbest', 'Free agents')], ['coach', L('Teknik direktör', 'Coaches')]] as const).map(([k, l]) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} style={{ minHeight: 44 }} onClick={() => setTab(k)}>{l}</button>)}</div>
+    {tab === 'coach' && <CoachBrowse mode="market" />}
+    {tab !== 'coach' && <>
     {tab === 'clubs' && <select value={club || clubs[0]?.id} onChange={(e) => setClub(e.target.value)} style={{ width: '100%', minHeight: 44, margin: '6px 0' }}>{clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
     <div className="row2" style={{ gap: 6, margin: '6px 0' }}><input className="inp" style={{ flex: 1, minHeight: 44 }} placeholder={L('İsim veya ID', 'Name or ID')} value={q} onChange={(e) => setQ(e.target.value)} /><select value={pos} onChange={(e) => setPos(e.target.value)} style={{ minHeight: 44 }}>{['', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <option key={g} value={g}>{g || L('Hepsi', 'All')}</option>)}</select><select value={minOvr} onChange={(e) => setMinOvr(Number(e.target.value))} style={{ minHeight: 44 }}>{[0, 60, 70, 80].map((v) => <option key={v} value={v}>≥{v}</option>)}</select></div>
     {rows.length === 0 && <div className="card sm mut">{L('Sonuç yok', 'No results')}</div>}
-    {rows.map(({ p: pl, club: c }) => <button key={pl.id} className="card row2 sm" style={{ width: '100%', minHeight: 44, textAlign: 'left' }} onClick={() => { setSel(pl.id); setBid(Math.round(pl.marketValue)); setMsg(''); setSwapWith(''); }}><span style={{ flex: 1 }}><b>{pl.name}</b> • {pl.position} • {pl.age} {L('yaş', 'y')} • {pl.ovr} • {pl.id}<br /><span className="mut">{WM.clubName(s, c)} • {fmt(Math.round(pl.marketValue))} TL</span></span></button>)}
+    <div className="wm-list">{rows.map(({ p: pl, club: c }) => <button key={pl.id} className="wm-row" onClick={() => { setSel(pl.id); setBid(Math.round(pl.marketValue)); setMsg(''); setSwapWith(''); }}>
+      <PlayerCard p={pl} variant="medium" /><span className="wm-info"><b><Flag cc={pl.nationality} /> {pl.name}</b><small>{pl.position} · {pl.age} {L('yaş', 'y')} · {pl.ovr}/{pl.potential}</small><small className="mut">{WM.clubName(s, c)}</small><span className="gold">{fmt(Math.round(pl.marketValue))} TL</span></span></button>)}</div>
+    </>}
     {p && <Modal onClose={() => setSel(null)}><div className="row2"><PlayerCard p={p} variant="medium" /><div className="sm" style={{ marginLeft: 8 }}><b>{p.name}</b><br />ID: {p.id} • {p.position} • {p.age} • {p.ovr}/{p.potential}<br />{L('Kulüp', 'Club')}: {WM.clubName(s, own ?? null)}<br />{L('Sözleşme', 'Contract')}: {WM.contractOf(s, p.id)?.seasonsLeft} {L('sezon', 'seasons')} • {fmt(WM.contractOf(s, p.id)?.salary || 0)} TL/{L('hf', 'wk')}<br />{L('Değer', 'Value')}: {fmt(value)} TL</div></div>
       <div className="sm" style={{ margin: '6px 0' }}><b>{L('Geçmiş', 'History')}</b>{hist.length === 0 ? <div className="mut">{L('Kayıtlı transfer yok', 'No recorded moves')}</div> : hist.slice().reverse().map((h, i) => <div key={i}>{L('Sezon', 'S')}{h.season}/{h.round}: {WM.clubName(s, h.from)} → {WM.clubName(s, h.to)} • {h.kind}{h.fee ? ` • ${fmt(h.fee)} TL` : ''}</div>)}</div>
       {own !== G.MY_ID && own !== undefined && <><div className="row2" style={{ gap: 6 }}><input className="inp" type="number" style={{ flex: 1, minHeight: 44 }} value={bid} onChange={(e) => setBid(Number(e.target.value))} /><button className="btn" style={{ minHeight: 44 }} onClick={doNeg}>{own === null ? L('Serbest imza teklifi', 'Free-agent offer') : L('Teklif et', 'Make offer')}</button></div>

@@ -45,17 +45,28 @@ export function write(json: string, opts: { force?: boolean; now?: number } = {}
   const ls = store(); const now = opts.now ?? Date.now();
   if (!ls) { status.ok = false; status.lastError = 'no_storage'; status.failures++; emit(); return { ok: false, error: 'no_storage' }; }
   const meta = readMeta(); const rev = meta.rev + 1; const env = seal(json, rev, now); const raw = JSON.stringify(env);
-  try {
-    ls.setItem(TMP, raw);
-    const back = open(ls.getItem(TMP)); if (!back.ok || back.json !== json) throw new Error('verify_failed');
+  const commit = (viaTmp: boolean) => {
+    if (viaTmp) { ls.setItem(TMP, raw); const back = open(ls.getItem(TMP)); if (!back.ok || back.json !== json) throw new Error('verify_failed'); }
     const prev = ls.getItem(MAIN);
-    if (prev && (opts.force || now - meta.lastBackup >= BACKUP_EVERY_MS)) rotate(prev, now);
-    ls.setItem(MAIN, raw); ls.removeItem(TMP);
+    if (viaTmp && prev && (opts.force || now - meta.lastBackup >= BACKUP_EVERY_MS)) rotate(prev, now);
+    ls.setItem(MAIN, raw); try { ls.removeItem(TMP); } catch { /* */ }
+  };
+  const isQuota = (e: any) => e?.name === 'QuotaExceededError' || e?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || /quota|storage/i.test(String(e?.message));
+  try {
+    try { commit(true); }
+    catch (e: any) {
+      if (!isQuota(e)) throw e;
+      // Depolama dolu: önce eski yedekleri sırayla boşalt (en eskiden), geçici kaydı kaldır, sonra doğrudan ana kayda yaz. Ana kayıt asla önceden silinmez.
+      let done = false; try { ls.removeItem(TMP); } catch { /* */ }
+      for (let i = BACKUPS; i >= 1 && !done; i--) { try { ls.removeItem(BAK(i)); } catch { /* */ } try { commit(i > 1); done = true; } catch (e2: any) { if (!isQuota(e2)) throw e2; } }
+      if (!done) { try { commit(false); done = true; } catch { /* */ } }
+      if (!done) throw e;
+    }
     writeMeta({ rev, lastBackup: readMeta().lastBackup });
     status.ok = true; status.lastError = null; status.lastOkAt = now; status.rev = rev; refreshBackups(); emit(); return { ok: true };
   } catch (e: any) {
     try { ls.removeItem(TMP); } catch { /* */ }
-    const name = e?.name === 'QuotaExceededError' || /quota/i.test(String(e?.message)) ? 'quota' : String(e?.message || 'write_failed');
+    const name = isQuota(e) ? 'quota' : String(e?.message || 'write_failed');
     status.ok = false; status.lastError = name; status.failures++; emit(); return { ok: false, error: name };
   }
 }

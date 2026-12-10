@@ -368,3 +368,32 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 @keyframes stcp{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
 .stc-s{margin:6px 0}
 @media (prefers-reduced-motion:reduce){.stc-glow,.stc-t{animation:none}.stc-imgs img{transition:none}}
+
+/* modern oyuncu seçici */
+.pp-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:6px 10px;border-radius:14px;background:linear-gradient(180deg,#14234a,#0d1733);border:1.5px solid #d4af37;color:#fff;text-align:left}
+.pp-txt{display:flex;flex-direction:column;flex:1;min-width:0;gap:2px}.pp-txt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pp-txt small{opacity:.75}
+.pp-head{position:sticky;top:0;z-index:2;background:#0b1530;padding-bottom:6px}.pp-q{width:100%;min-height:44px;margin-bottom:6px}
+.pp-chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}.pp-chip{min-height:34px;padding:0 12px;border-radius:999px;background:#13204a;border:1px solid #2b3d78;color:#cfd8ff}.pp-chip.on{background:linear-gradient(180deg,#f6d36a,#c9961f);color:#2a1d00;border-color:#f6d36a;font-weight:800}
+.pp-list{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto;padding:2px}
+.pp-row{display:flex;align-items:center;gap:10px;min-height:92px;padding:6px 10px;border-radius:14px;background:#10204a;border:1px solid #243468;color:#fff;text-align:left}.pp-row.sel{border-color:#ffcb2f;box-shadow:0 0 12px #ffcb2f55}
+
+/* teknik direktör kartları */
+.tdc{display:flex;flex-direction:column;width:100%;background:linear-gradient(180deg,#12204a,#0a1330);border:1px solid #2b3d78;border-radius:16px;overflow:hidden;color:#fff;text-align:left;padding:0}
+.tdc.r5{border-color:#f6d36a;box-shadow:0 0 16px #f6d36a55}.tdc.r4{border-color:#a96bff}.tdc.sel{outline:2px solid #ffcb2f}.tdc.dim{opacity:.55;filter:grayscale(.5)}
+.tdc-img{position:relative;width:100%;max-height:300px;background:#060b1c;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.tdc-img img{width:100%;height:100%;object-fit:contain;display:block}
+.tdc-td{position:absolute;left:6px;top:6px;background:linear-gradient(180deg,#f6d36a,#b88a16);color:#1b1300;font-weight:900;font-size:11px;padding:2px 6px;border-radius:6px}
+.tdc-flag{position:absolute;right:6px;top:6px;background:#0008;border-radius:6px;padding:1px 4px}
+.tdc-info{padding:8px 10px 10px;display:flex;flex-direction:column;gap:4px}.tdc-name{font-weight:800;font-size:15px;line-height:1.15}
+.tdc-stars{display:inline-flex;gap:1px}.tdc-stars i{font-style:normal;color:#3a4678}.tdc-stars i.on{color:#ffd24a;text-shadow:0 0 6px #ffcb2f88}
+.tdc-stats{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;opacity:.95}.tdc-rar{margin-left:auto;color:#ffd24a;font-weight:700}
+.tdc-xp small{font-size:11px;opacity:.75}.tdc-sp{display:flex;gap:4px;flex-wrap:wrap}.tdc-sp em{font-style:normal;font-size:11px;background:#1c2d63;border:1px solid #34478c;border-radius:999px;padding:2px 8px}
+.tdc.compact{flex-direction:row;align-items:center;gap:8px;min-height:64px}.tdc.compact .tdc-img{width:72px;max-height:84px;flex:none}.tdc.compact .tdc-info{padding:6px 8px 6px 0;min-width:0}.tdc.compact .tdc-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tdc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:700px){.tdc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tdp{position:fixed;inset:0;z-index:210;background:rgba(4,7,16,.92);display:flex;align-items:center;justify-content:center;padding:14px}.tdp-box{width:min(88vw,340px);animation:tdpin .7s ease-out both;position:relative}
+.tdp.gold::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#ffd24a55,transparent 60%);animation:stcg 2s ease-out both}
+.tdp .spark{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffd24a;left:50%;top:45%;animation:tdsp 1.6s ease-out both}
+@keyframes tdpin{from{opacity:0;transform:scale(.7) rotate(-3deg)}to{opacity:1;transform:none}}@keyframes tdsp{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+
+.wm-list{display:flex;flex-direction:column;gap:10px}.wm-row{display:flex;align-items:center;gap:12px;width:100%;min-height:96px;padding:8px 10px;border-radius:16px;background:linear-gradient(180deg,#132250,#0b1431);border:1px solid #2b3d78;color:#fff;text-align:left}
+.wm-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}.wm-info b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wm-info small{opacity:.8}

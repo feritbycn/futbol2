@@ -10,8 +10,8 @@ export interface StadTierCfg {
   notify: boolean; // yeni seviye bildirimleri
 }
 export const DEFAULT_STAD_TIER_CFG: StadTierCfg = {
-  targets: [5000, 12500, 22000, 35000, 50000, 75000], needs: [10, 20, 40, 60, 100], gold: [5, 10, 15, 25, 40],
-  postGoldBase: 60, postGoldGrowth: 1.03, postGain: 250, maxCap: 250_000,
+  targets: [5000, 12500, 22000, 35000, 50000, 75000], needs: [10, 20, 40, 60, 100], gold: [25, 40, 60, 90, 140],
+  postGoldBase: 200, postGoldGrowth: 1.03, postGain: 250, maxCap: 250_000,
   incomePerFan: [0, 0.5, 1, 1.5, 2.5, 4], upkeep: [0, 800, 2500, 6000, 12000, 25000], fanSmall: [0.0005, 0.0015], fanLevel: [0.005, 0.015], satSmall: [0.2, 1], satLevel: [2, 5], notify: true,
 };
 export interface StadTierInfo { lvl: number; img: string; tr: string; en: string; featTr: string[]; featEn: string[] }

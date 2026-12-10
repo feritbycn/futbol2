@@ -16,7 +16,7 @@ const up = (s: G.Save, n = 1) => { let r: any; for (let i = 0; i < n; i++) r = T
 describe('kademeli stadyum', () => {
   it('seviye tablosu: 6 seviye, kapasiteler, gereken geliştirmeler 10/20/40/60/100 (toplam 230)', () => {
     const c = S.DEFAULT_STAD_TIER_CFG; expect(c.targets).toEqual([5000, 12500, 22000, 35000, 50000, 75000]); expect(c.needs).toEqual([10, 20, 40, 60, 100]); expect(c.needs.reduce((a, b) => a + b)).toBe(230); expect(S.STAD_TIERS.map((t) => t.img)).toEqual(['seviye_01', 'seviye_02', 'seviye_03', 'seviye_04', 'seviye_05', 'seviye_06']);
-    expect(c.gold).toEqual([5, 10, 15, 25, 40]);
+    expect(c.gold).toEqual([25, 40, 60, 90, 140]);
   });
   it('geliştirme başına kapasite: 5.000 başlangıç için +750,+475,+325,+250,+250 (10 adımda hedef tam)', () => {
     const c = S.DEFAULT_STAD_TIER_CFG; const sum = (lvl: number, entry: number) => { let t = 0; for (let i = 0; i < c.needs[lvl - 1]; i++) t += S.stepGain(lvl, i, entry, entry + t, c); return t; };
@@ -25,7 +25,7 @@ describe('kademeli stadyum', () => {
     expect(5000 + sum(1, 2000) - 5000).toBeGreaterThan(0); expect(2000 + sum(1, 2000)).toBe(12500); // daha küçük başlangıçtan da hedef tam tutar
   });
   it('doğru altın düşer, kapasite artar, ilerleme/toplam saklanır; yetersiz altında hiçbir şey değişmez', () => {
-    const s = fresh(20); const cap0 = capacityOf(s); const t = T.ensureStt(s); expect(t.level).toBeGreaterThanOrEqual(1);
+    const s = fresh(60); const cap0 = capacityOf(s); const t = T.ensureStt(s); expect(t.level).toBeGreaterThanOrEqual(1);
     const lv0 = t.level, g0 = P.goldOf(s); const r = up(s); expect(r.ok).toBe(true); expect(P.goldOf(s)).toBe(g0 - S.goldFor(lv0, 0)); expect(capacityOf(s)).toBeGreaterThan(cap0); expect(T.ensureStt(s)).toMatchObject({ step: 1, total: 1 });
     const poor = fresh(1); const c1 = capacityOf(poor); const before = JSON.stringify((poor as any).stt || null); const x = up(poor); expect(x).toMatchObject({ ok: false, err: 'no_gold' }); expect(P.goldOf(poor)).toBe(1); expect(capacityOf(poor)).toBe(c1); expect(T.ensureStt(poor).total).toBe(0); void before;
   });

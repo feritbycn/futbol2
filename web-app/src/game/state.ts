@@ -336,13 +336,13 @@ export function autoPick(s: Save) {
 export const unlockedFormations = (s: Save) => FORMATIONS.filter((f) => f.unlockLevel <= s.managerLevel);
 
 // ---- Antrenman ----
-export function trainPlayer(s: Save, playerId: string, tid: TrainingId, opt: { free?: boolean; qMul?: number } = {}): { ok: boolean; err?: string; gained?: string[]; injured?: boolean } {
+export function trainPlayer(s: Save, playerId: string, tid: TrainingId, opt: { free?: boolean; qMul?: number; cost?: number } = {}): { ok: boolean; err?: string; gained?: string[]; injured?: boolean } {
   const t = getTraining(tid); const p = s.players.find((x) => x.id === playerId);
   if (!p) return { ok: false, err: 'none' };
-  if (!opt.free && s.money < t.cost) return { ok: false, err: 'common.insufficient' };
+  const price = opt.cost ?? t.cost; if (!opt.free && s.money < price) return { ok: false, err: 'common.insufficient' };
   const q = (2 + (s.staff.fitness || 0) * 0.08 + (s.facilities.training || 0) * 0.1) * (opt.qMul || 1);
   const rng = createRng(`tr:${s.stats.trained}:${p.id}:${s.round}`);
-  if (!opt.free) C.book(s, { cat: 'training', amt: -t.cost }); s.stats.trained++;
+  if (!opt.free) C.book(s, { cat: 'training', amt: -price }); s.stats.trained++;
   if (t.team) { s.chemistry = clamp(s.chemistry + (t.chemistry || 0), 0, 100); s.tactical = clamp(s.tactical + (t.tactical || 0), 0, 100); for (const x of s.players) x.fitness = clamp(x.fitness - t.fitnessCost / 2, 0, 100); addXp(s, 6); return { ok: true, gained: [] }; }
   const r = applyTraining(p, t, q, () => rng.next());
   if (r.injured) p.injury = { type: 'muscle', matchesLeft: 2 };
@@ -354,12 +354,15 @@ export function trainPlayer(s: Save, playerId: string, tid: TrainingId, opt: { f
 }
 /** Toplu antrenman: seçilen antrenman uygun oyunculara uygulanır; toplam ücret önceden hesaplanır ve oyuncu başına düşülür. */
 export function squadTrainTargets(s: Save, tid: TrainingId) { const t = getTraining(tid); if (t.team) return []; return s.players.filter((p) => !p.injury && (tid !== 'gkReflex' || p.position === 'GK')); }
-export const squadTrainCost = (s: Save, tid: TrainingId) => (getTraining(tid).team ? getTraining(tid).cost : getTraining(tid).cost * squadTrainTargets(s, tid).length);
+/** Toplu antrenman indirimi: 11+ oyuncuda %10, 18+ oyuncuda %20 (oyuncu başına birim fiyat düşer). */
+export const bulkDiscount = (n: number) => (n >= 18 ? 0.2 : n >= 11 ? 0.1 : 0);
+export const squadUnitCost = (s: Save, tid: TrainingId) => Math.round(getTraining(tid).cost * (1 - bulkDiscount(squadTrainTargets(s, tid).length)));
+export const squadTrainCost = (s: Save, tid: TrainingId) => (getTraining(tid).team ? getTraining(tid).cost : squadUnitCost(s, tid) * squadTrainTargets(s, tid).length);
 export function trainSquad(s: Save, tid: TrainingId): { ok: boolean; err?: string; n?: number; paid?: number; gained?: number; injured?: number } {
   const t = getTraining(tid); const targets = t.team ? [s.players[0]] : squadTrainTargets(s, tid); if (!targets.length || !targets[0]) return { ok: false, err: 'none' };
   const total = squadTrainCost(s, tid); if (s.money < total) return { ok: false, err: 'common.insufficient' };
   const m0 = s.money; let gained = 0, injured = 0, n = 0;
-  for (const p of targets) { const r = trainPlayer(s, p.id, tid); if (!r.ok) break; n++; gained += r.gained?.length || 0; if (r.injured) injured++; }
+  const unit = t.team ? undefined : squadUnitCost(s, tid); for (const p of targets) { const r = trainPlayer(s, p.id, tid, { cost: unit }); if (!r.ok) break; n++; gained += r.gained?.length || 0; if (r.injured) injured++; }
   return { ok: n > 0, n, paid: m0 - s.money, gained, injured };
 }
 /** Otomatik maç: sezon başladıysa her MATCH_INTERVAL_MS'de bir sıradaki maç mevcut diziliş/taktikle otomatik oynanır.
