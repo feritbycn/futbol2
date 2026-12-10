@@ -57,6 +57,8 @@ export interface Player {
   devPoints: number;
   form: number; // 0-100
   fitness: number; // 0-100 kondisyon
+  fatigue?: number; // 0-100 birikmiş yorgunluk (maç + antrenman yükü; maçta sakatlık riskini artırır)
+  tp?: Partial<Record<AttrKey, number>>; // özellik başına kesirli antrenman ilerlemesi (gerçek gelişim hesabı)
   morale: number; // 0-100
   injury: Injury | null;
   suspension: number; // kalan ceza maçı

@@ -27,6 +27,7 @@ import { registerDisc } from './discRoutes';
 import { CareerService, registerCareer } from './career';
 import { StadiumCfgService, registerStadiumCfg } from './stadiumCfg';
 import { VarCfgService, registerVarCfg } from './varCfg';
+import { TrainCfgService, registerTrainCfg } from './trainCfg';
 import { ShopService, type PlayVerifier } from './shop';
 import { registerShop } from './shopRoutes';
 import { PushService, type FcmSender } from './push';
@@ -162,6 +163,7 @@ export function createApp(store: Store, cfg: Cfg) {
   registerCareer(app, new CareerService(store, cfg.now || Date.now), disc, auth, admin);
   registerStadiumCfg(app, new StadiumCfgService(store), admin);
   registerVarCfg(app, new VarCfgService(store), admin);
+  registerTrainCfg(app, new TrainCfgService(store), admin);
   registerAway(app, new AwayService(clans, store), auth);
   // 38/64 arkadaşlar/mesajlar: dostluk/rövanş maçı GERÇEK motorla sunucuda koşulur (iki kulüp de kayıtlı olmalı); ödül/lig etkisi yok.
   socialSvc = new SocialService(store, clans, cfg.now || Date.now, (uids, ev, p) => { for (const u of uids) io.to(`u:${u}`).emit(ev, p); if (ev === 'dm' && p?.to && pushRef) void pushRef.notify(p.to, `dm:${p.from}:${p.to}:${p.id}`, { tpl: 'dm', go: 'friends' }).catch(() => undefined); /* yalnız ilgili alıcıya */ }, async (a, b, seed) => { const cA = await store.clubOf(a), cB = await store.clubOf(b); if (!cA || !cB) return null; const r = new MatchEngine({ id: seed, seed, home: setupFor(cA), away: setupFor(cB) }).runToEnd(); return { score: [r.score[0], r.score[1]] as [number, number] }; });

@@ -24,6 +24,7 @@ export const POSITION_WEIGHTS: Record<Position, W> = {
 };
 
 const NORMALIZED: Record<string, Record<string, number>> = {};
+export function normalizedWeights(pos: Position) { return normalized(pos); }
 function normalized(pos: Position) {
   if (!NORMALIZED[pos]) {
     const w = POSITION_WEIGHTS[pos];

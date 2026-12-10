@@ -1,6 +1,6 @@
 import {
   AttrKey, Position, Tactics, Player, createRng, Rng, clamp, positionFit, getRole, roleEffect, skillBonus,
-  FORMATIONS, getFormation, DEFAULT_TACTICS, RoleId, posGroup,
+  FORMATIONS, getFormation, fullMatchInjury, DEFAULT_TACTICS, RoleId, posGroup,
 } from '@fi/shared';
 import { TUNING } from './tuning';
 import { REF as RF, RULE_VERSION, makeReferee, Referee, Incident } from './rules';
@@ -270,7 +270,7 @@ export class MatchEngine {
         const st = l.p.attrs.stamina, endu = 1 - skillBonus(l.p, 'enduranceMaster') * 2;
         l.fit = Math.max(0, l.fit - f * act * (1.35 - st / 100) * endu);
         l.heat[0] += 0; // no-op
-        const pInj = TUNING.injuryBase * (1 + (100 - l.fit) / 60) * (t.tackling === 'aggressive' ? 1.0 : 1) * (this.sides[other(sd)].tactics.tackling === 'aggressive' ? 1.2 : 1) * (l.pos === 'GK' ? 0.4 : 1);
+        const pInj = (fullMatchInjury(l.p) / TUNING.injuryTicks) * (1 + Math.max(0, l.p.fitness - l.fit) / 200) * (t.tackling === 'aggressive' ? 1.0 : 1) * (this.sides[other(sd)].tactics.tackling === 'aggressive' ? 1.15 : 1) * (l.pos === 'GK' ? 0.4 : 1);
         if (this.rng.next() < pInj) this.injure(s, l);
       }
     }

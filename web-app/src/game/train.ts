@@ -1,0 +1,80 @@
+// Süreli antrenman / dinlenme: iş kayıtları, tamamlanma (tek sefer), yorgunluk, bildirimler, otomatik teknik direktör yönetimi.
+// Zaman kaynağı: tek yönlü saat (geri alınan telefon saati süreyi uzatmaz/dondurmaz). Sunucu otoritesi için ayrı not: oyun kaydı cihazdadır.
+import { TC, mergeTrainCfg, T_AREAS, AREA_ATTRS, applySession, applyRest, effFatigue, fatLevel, genProgress, restEtaMin, type TArea, type Intensity, type AttrKey, type Player } from '@fi/shared';
+import type { Save } from './state';
+import * as KC from './coach';
+import * as NL from './notifLog';
+import { t } from '../i18n';
+
+export interface TJob { id: string; pid: string; kind: 'train' | 'rest'; area?: TArea; attr?: AttrKey; intensity?: Intensity; startAt: number; endAt: number; auto?: 1 }
+export const jobs = (s: Save): TJob[] => ((s as any).tj ||= []) as TJob[];
+const done = (s: Save): Record<string, 1> => ((s as any).tDone ||= {});
+/** Tek yönlü saat: görülen en büyük zaman. */
+export function clock(s: Save, now = Date.now()): number { const a = s as any; a.tClock = Math.max(a.tClock || 0, now); return a.tClock; }
+export const jobOf = (s: Save, pid: string) => jobs(s).find((j) => j.pid === pid);
+export const leftMs = (j: TJob, now: number) => Math.max(0, j.endAt - now);
+export const ctxOf = (s: Save) => ({ coachStars: ((KC.coachSt(s).cur as any)?.stars as number) || 0, facility: s.facilities.training || 0, staff: s.staff.fitness || 0 });
+export type PStatus = { kind: 'training' | 'rest' | 'completed' | 'restAdvised' | 'injured' | 'idle'; left?: number };
+export function statusOf(s: Save, p: Player, now = Date.now()): PStatus {
+  const j = jobOf(s, p.id); if (p.injury) return { kind: 'injured' }; if (j) return { kind: j.kind === 'rest' ? 'rest' : 'training', left: leftMs(j, clock(s, now)) };
+  const lt = (p as any).lastTrain; if (lt && now - lt.at < 3_600_000 && !lt.seen) return { kind: 'completed' };
+  return effFatigue(p) >= 60 ? { kind: 'restAdvised' } : { kind: 'idle' };
+}
+export type StartErr = 'notfound' | 'injured' | 'busy' | 'suspended' | 'badArea';
+export interface StartRes { started: string[]; rejected: { pid: string; err: StartErr }[]; risky: string[] }
+let seq = 0;
+const nid = (s: Save, now: number) => `T${now.toString(36)}${(seq++).toString(36)}${Math.floor(((s as any).tSeq = ((s as any).tSeq || 0) + 1))}`;
+export function start(s: Save, pids: string[], area: TArea, attr: AttrKey | undefined, intensity: Intensity, now = Date.now(), auto = false): StartRes {
+  const res: StartRes = { started: [], rejected: [], risky: [] }; const at = clock(s, now); if (!T_AREAS.includes(area)) { for (const pid of pids) res.rejected.push({ pid, err: 'badArea' }); return res; }
+  for (const pid of pids) {
+    const p = s.players.find((x) => x.id === pid); if (!p) { res.rejected.push({ pid, err: 'notfound' }); continue; }
+    if (p.injury) { res.rejected.push({ pid, err: 'injured' }); continue; } if (jobOf(s, pid)) { res.rejected.push({ pid, err: 'busy' }); continue; }
+    if ((area === 'keeper') !== (p.position === 'GK')) { res.rejected.push({ pid, err: 'badArea' }); continue; }
+    const a = attr && AREA_ATTRS[area].includes(attr) ? attr : AREA_ATTRS[area][0]; if (fatLevel(effFatigue(p)) === 'exhausted') res.risky.push(pid);
+    jobs(s).push({ id: nid(s, at), pid, kind: 'train', area, attr: a, intensity, startAt: at, endAt: at + TC.cfg.mins[intensity] * 60_000, ...(auto ? { auto: 1 as const } : {}) }); res.started.push(pid);
+  }
+  return res;
+}
+export function startRest(s: Save, pids: string[], now = Date.now()): StartRes {
+  const res: StartRes = { started: [], rejected: [], risky: [] }; const at = clock(s, now);
+  for (const pid of pids) { const p = s.players.find((x) => x.id === pid); if (!p) { res.rejected.push({ pid, err: 'notfound' }); continue; } if (jobOf(s, pid)) { res.rejected.push({ pid, err: 'busy' }); continue; }
+    jobs(s).push({ id: nid(s, at), pid, kind: 'rest', startAt: at, endAt: at + TC.cfg.restMin * 60_000 }); res.started.push(pid); }
+  return res;
+}
+const lang = (s: Save) => (s.lang === 'en' ? 'en' : 'tr');
+/** Süresi dolan işleri BİR KEZ uygular (benzersiz iş kimliği); uygulama kapalıyken de bir sonraki açılışta tamamlanır. */
+export function tick(s: Save, now = Date.now()): number {
+  const at = clock(s, now); const L = jobs(s); let n = 0; const D = done(s); const tr = lang(s) === 'tr';
+  for (const j of [...L]) {
+    if (j.endAt > at) continue; L.splice(L.indexOf(j), 1); if (D[j.id]) continue; D[j.id] = 1; const p = s.players.find((x) => x.id === j.pid); if (!p) continue; n++;
+    if (j.kind === 'rest') { const r = applyRest(p, ctxOf(s)); NL.addEntry(s, { id: `tr:${j.id}`, cat: 'training', icon: 'heart', tone: 'pos', title: tr ? 'DİNLENME TAMAMLANDI' : 'REST COMPLETE', body: `${p.name} · ${tr ? 'Kondisyon' : 'Fitness'} +${r.fitGain}`, go: 'training', params: { pid: p.id } }, at); continue; }
+    const r = applySession(p, j.area!, j.attr, j.intensity!, ctxOf(s)); (p as any).lastTrain = { at, area: j.area, gains: r.gains, ovrFrom: r.ovrFrom, ovrTo: r.ovrTo, intensity: j.intensity };
+    const g = r.gains.map((q) => `${t(`attr.${q.attr}`)} ${q.from} → ${q.to}`).join(', '); const first = r.gains[0];
+    NL.addEntry(s, { id: `tr:${j.id}`, cat: 'training', icon: 'dumbbell', tone: 'neu', title: tr ? 'ANTRENMAN TAMAMLANDI' : 'TRAINING COMPLETE', body: `${p.name} · ${first ? `${t(`attr.${first.attr}`)} +1` : tr ? 'gelişim ilerledi' : 'progress made'}`, go: 'training', params: { pid: p.id } }, at);
+    if (r.ovrTo > r.ovrFrom) { p.marketValue = Math.max(p.marketValue, Math.round(p.marketValue * (1 + 0.04 * (r.ovrTo - r.ovrFrom)))); NL.addEntry(s, { id: `gen:${j.id}`, cat: 'training', icon: 'star', tone: 'pos', title: tr ? 'GEN SEVİYESİ YÜKSELDİ' : 'OVR INCREASED', body: `${p.name} · GEN ${r.ovrFrom} → ${r.ovrTo}${g ? ` · ${g}` : ''}`, go: 'training', params: { pid: p.id } }, at); }
+  }
+  return n;
+}
+/** Maç oynayan oyuncuların devam eden işleri maç süresi kadar duraklatılır (ertelenir) ve maçtan sonra kaldığı yerden sürer. */
+export function onMatchPlayed(s: Save, ids: Set<string>) { const ms = TC.cfg.matchPauseMin * 60_000; if (ms <= 0) return; for (const j of jobs(s)) if (ids.has(j.pid)) j.endAt += ms; }
+export const resetSeen = (s: Save, pid: string) => { const p: any = s.players.find((x) => x.id === pid); if (p?.lastTrain) p.lastTrain.seen = 1; };
+export const progressOf = (p: Player) => genProgress(p);
+export const restEta = (p: Player) => restEtaMin(p);
+
+// ---- otomatik teknik direktör antrenmanı (yetki verildiğinde) ----
+const AREA_BY_POS = (p: Player): TArea => { if (p.position === 'GK') return 'keeper'; if (['ST', 'CF', 'LW', 'RW', 'CAM'].includes(p.position)) return p.age <= 22 ? 'shoot' : 'shoot'; if (['CM', 'CDM', 'LM', 'RM'].includes(p.position)) return 'pass'; return 'defend'; };
+/** Aşırı yormaz: yorgun → dinlendirir; sakat → dokunmaz; maçta oynama ihtimali yüksek (ilk 11) oyuncuya yalnız hafif; ücretli ürün/elmas HARCAMAZ. */
+export function autoManage(s: Save, now = Date.now()): { trained: number; rested: number } {
+  const out = { trained: 0, rested: 0 }; const at = clock(s, now); const day = Math.floor(at / 86_400_000); const a = s as any; a.tAuto ||= {}; const xi = new Set(s.lineupIds);
+  for (const p of s.players) {
+    if (p.injury || jobOf(s, p.id)) continue; const ent = (a.tAuto[p.id] ||= { day, n: 0 }); if (ent.day !== day) { ent.day = day; ent.n = 0; } if (ent.n >= TC.cfg.autoMaxPerDay) continue;
+    const f = effFatigue(p);
+    if (f >= 45 || p.fitness < 55) { startRest(s, [p.id], at); ent.n++; out.rested++; continue; }
+    const intensity: Intensity = xi.has(p.id) ? 'light' : p.age <= 23 && f < 25 ? 'normal' : p.age >= 31 || f >= 30 ? 'light' : 'normal';
+    const area = AREA_BY_POS(p); const keys = AREA_ATTRS[area]; const weakest = [...keys].sort((x, y) => p.attrs[x] - p.attrs[y])[0];
+    const r = start(s, [p.id], area, weakest, intensity, at, true); if (r.started.length) { ent.n++; out.trained++; }
+  }
+  return out;
+}
+
+export async function syncTrainCfg() { try { const { api } = await import('./online'); const r = await api('GET', '/api/train/config'); if (r.ok && r.data?.cfg) TC.cfg = mergeTrainCfg(r.data.cfg); } catch { /* çevrimdışı: varsayılan */ } }

@@ -4,7 +4,7 @@ import { CT } from './careerTime';
 import {
   Player, Tactics, DEFAULT_TACTICS, RoleId, Gender, buildWorld, ClubDef, LeagueDef, World, generateBotSquad, generatePlayer, createRng, hashString,
   roundRobin, Fixture, Row, applyResult, sortTable, emptyRow, DEFAULT_ECONOMY, applyXp, marketValue, weeklySalary, maxSalePrice, transferTax, loanFee,
-  LoanTerm, LOAN_MATCHES, STADIUM_STAGES, stadiumUpgradeCost, attendance, getFormation, autoLineup, autoBench, teamStrength, TRAININGS, TrainingId,
+  LoanTerm, LOAN_MATCHES, STADIUM_STAGES, stadiumUpgradeCost, attendance, getFormation, autoLineup, autoBench, teamStrength, TRAININGS, TrainingId, TC,
   getTraining, applyTraining, canStarUp, ovrAt, isAvailable, FORMATIONS, clamp, refreshOvr, emptyStats, COUNTRIES, SkillId, SKILL_FOR_GK, SKILL_FOR_FIELD,
 } from '@fi/shared';
 import type { Eco } from '@fi/shared';
@@ -24,6 +24,7 @@ import * as Goals from './goals';
 import * as Loans from './loans';
 import * as TD from './autoTd';
 import * as IC from './injuryCase';
+import * as TrainJobs from './train';
 import * as FDK from './fdk';
 import * as Cel from './celebrate';
 import * as SP from './seasonPass';
@@ -228,7 +229,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     st.tackles += ps.tackles; st.saves += ps.saves; st.yellow += ps.yellow; st.red += ps.red; st.ratingSum += ps.rating;
     if (ps.yellow > 0 && !res.suspensions.some((x) => x.playerId === ps.id)) { p.yAcc = (p.yAcc || 0) + ps.yellow; if (p.yAcc >= YELLOW_LIMIT) { p.yAcc -= YELLOW_LIMIT; p.suspension = Math.max(p.suspension, 1); recordPenalty(s, p.id, { kind: 'yellowAcc', total: 1, matchId: `${s.season}-${f.round ?? s.round}-${f.id ?? ''}`, opponent: f.home === MY_ID ? f.away : f.home, comp: 'league', round: s.round, minute: res.events.filter((e) => e.type === 'yellow' && e.playerId === ps.id).slice(-1)[0]?.minute ?? 0, reason: 'yellow_acc', ctx: res.events.filter((e) => e.type === 'yellow' && e.playerId === ps.id).slice(-1)[0]?.data }); } } // sarı kart birikimi: 3 sarı → 1 maç ceza
     if (ga === 0 && (ps.pos === 'GK' || ps.pos === 'CB') && ps.minutes >= 60) st.cleanSheets++;
-    p.fitness = clamp(ps.fitnessEnd, 0, 100);
+    p.fitness = clamp(ps.fitnessEnd, 0, 100); p.fatigue = clamp((p.fatigue || 0) + ps.minutes * 0.18, 0, 100); // birikmiş yorgunluk: oynanan dakikayla artar
     p.xp += Math.round(ps.minutes / 9) + ps.goals * 3 + ps.assists * 2;
     p.form = clamp(p.form + (ps.rating - 6.5) * 4, 10, 95);
     p.morale = clamp(p.morale + (won ? 4 : drew ? 0 : -4), 10, 100);
@@ -239,12 +240,13 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   // Dinlenen oyuncular toparlanır; sakat/cezalı sayaçları düşer
   const played = new Set(res.players.filter((x) => x.side === mySide).map((x) => x.id)); const susBefore = s.players.filter((p) => p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id)).map((p) => p.id);
   for (const p of s.players) {
-    if (!played.has(p.id)) p.fitness = clamp(p.fitness + 45, 0, 100);
-    else p.fitness = clamp(p.fitness + 28, 0, 100);
+    if (!played.has(p.id)) { p.fitness = clamp(p.fitness + 45, 0, 100); p.fatigue = clamp((p.fatigue || 0) - TC.cfg.matchRecovery, 0, 100); }
+    else { p.fitness = clamp(p.fitness + 28, 0, 100); p.fatigue = clamp((p.fatigue || 0) - 4, 0, 100); }
     if (p.injury && !res.injuries.some((i) => i.playerId === p.id)) { p.injury.matchesLeft--; if (p.injury.matchesLeft <= 0) { const c0 = { ...(IC.caseOf(s, p) as IC.InjCase), left: 0 }; if (c0.treated > 0 || (p.injury as any)._planned) IC.markEarly(s, p, c0); p.injury = null; } }
     if (p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id) && !played.has(p.id)) p.suspension--;
     else if (p.suspension > 0 && played.has(p.id) === false) p.suspension--;
   }
+  TrainJobs.onMatchPlayed(s, played);
   Locker.onMatch(s, { won, drew, started: res.players.filter((x) => x.side === mySide && x.started).map((x) => x.id), played: [...played] });
   onSuspensionsTick(s, susBefore); Cal.onMatchDone(s, f); Cups.settleOverdue(s, S_matchDay(f.round)); National.settleDue(s, S_matchDay(f.round)); // süreli işler + kariyer tarihi (gün bazlı kredi: tur başına toplam 168 saat)
   // temporary boosts decay
@@ -346,7 +348,6 @@ export function trainPlayer(s: Save, playerId: string, tid: TrainingId, opt: { f
   if (!opt.free) C.book(s, { cat: 'training', amt: -price }); s.stats.trained++;
   if (t.team) { s.chemistry = clamp(s.chemistry + (t.chemistry || 0), 0, 100); s.tactical = clamp(s.tactical + (t.tactical || 0), 0, 100); for (const x of s.players) x.fitness = clamp(x.fitness - t.fitnessCost / 2, 0, 100); addXp(s, 6); return { ok: true, gained: [] }; }
   const r = applyTraining(p, t, q, () => rng.next());
-  if (r.injured) p.injury = { type: 'muscle', matchesLeft: 2 };
   if (t.recovery) p.fitness = clamp(p.fitness + 30, 0, 100);
   if (t.temp) s.boosts[t.temp.kind] = Math.max(s.boosts[t.temp.kind], t.temp.matches);
   addXp(s, 3);

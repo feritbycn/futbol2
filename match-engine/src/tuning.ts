@@ -12,7 +12,8 @@ export const TUNING = {
   foulBase: 0.027,
   yellowPerFoul: 0.19,
   redPerFoul: 0.002,
-  injuryBase: 1.8e-5,
+  injuryBase: 1.8e-5, // eski model (kullanılmıyor; geriye uyum)
+  injuryTicks: 800, // tam maçtaki ortalama tik: sakatlık riski (yorgunluk tablosu) buna bölünerek oynanan süreye dağıtılır
   fatigueBase: 0.05,
   goalScale: 0.86,
   penaltyShare: 0.05,

@@ -7,7 +7,8 @@ import { setLang, detectLanguage, onLangChange } from './i18n';
 import { CardDefs } from './ui/card';
 import { FxOverlay } from './ui/fx';
 import { Splash, LangSelect, Auth, ClubCreate } from './screens/onboarding';
-import { Home, Team, Tactics_, League, Transfer, Training } from './screens/main';
+import { Home, Team, Tactics_, League, Transfer } from './screens/main';
+import { Training } from './screens/training';
 import { PreMatch, Live, Report, SeasonEnd, Matches, MatchSummary } from './screens/match';
 import { Roster, Bench, Picker, Kits, Formations, Skills, Development, Notifications } from './screens/squad';
 import { More, Stadium, Finance, Staff, Facilities, Store, Career, Achievements, Profile, Social, Ranking, Online, Settings } from './screens/more';
@@ -83,7 +84,7 @@ export function App() {
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
   const [, force] = React.useReducer((x) => x + 1, 0);
   useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => m.setupPush(save.lang || 'tr')); }); }, [!!save]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)
-  useEffect(() => { if (save) void import('./game/careerTime').then((m) => m.syncConfig()); if (save) void import('./game/stadiumTiers').then((m) => m.syncTierCfg()); if (save) void import('./game/varCfg').then((m) => m.syncVarCfg()); }, [!!save]); // yönetim paneli zaman ayarları + sunucu saati ofseti
+  useEffect(() => { if (save) void import('./game/train').then((m) => m.syncTrainCfg()); if (save) void import('./game/careerTime').then((m) => m.syncConfig()); if (save) void import('./game/stadiumTiers').then((m) => m.syncTierCfg()); if (save) void import('./game/varCfg').then((m) => m.syncVarCfg()); }, [!!save]); // yönetim paneli zaman ayarları + sunucu saati ofseti
   useEffect(() => { if (save) MS.recover(); }, [!!save]); // kapanan uygulamada yarım kalan maç: geçen süre deterministik telafi edilir
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);
   useEffect(() => { { const th = save?.settings.theme || 'dark'; const mq = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-color-scheme: light)') : null; const apply = () => { document.documentElement.dataset.theme = th === 'system' ? (mq?.matches ? 'light' : 'dark') : th; }; apply(); mq?.addEventListener?.('change', apply); document.documentElement.style.setProperty('--ts', String({ small: 0.9, normal: 1, large: 1.15 }[save?.settings.textScale || 'normal'])); } setSndFlags((save?.settings as any)?.snd); document.body.classList.toggle('reduce', !!save?.settings.reduceMotion); document.body.classList.remove('q-high', 'q-medium', 'q-low'); document.body.classList.add('q-' + (save?.settings.quality || 'high')); }, [save?.settings.theme, save?.settings.textScale, save?.settings.reduceMotion, save?.settings.quality, (save?.settings as any)?.snd]);

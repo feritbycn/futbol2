@@ -20,7 +20,11 @@ document.addEventListener('visibilitychange', () => {
 import * as TD from './game/autoTd';
 import * as AB from './game/autoBanner';
 import * as MS from './game/matchservice';
+import * as TR from './game/train';
 const tickAuto = () => { const st = useStore.getState(); if (!st.save) return; if ((st.save as G.Save).seasonStarted === true) st.mutate((x: G.Save) => { C.ensureSales(x); C.tickCombine(x); }); const sv = st.save as G.Save; const auto = TD.fastMode(sv); if (!auto && sv.seasonStarted === true && TD.isVisible()) st.mutate((x: G.Save) => { G.autoCalendarTick(x, Date.now(), 8, false); }); const due = sv.nextMatchAt; if (auto || (due && Date.now() >= due)) { const r0 = sv.round; const name = (x: G.Save, rr: number) => { const f = x.fixtures.find((q) => q.round === rr && (q.home === G.MY_ID || q.away === G.MY_ID)); return f ? G.clubDef(x, f.home === G.MY_ID ? f.away : f.home)?.name : ''; }; const opp = name(sv, r0); if (MS.get()?.finished) MS.dismiss(); st.mutate((x: G.Save) => { const n = G.autoPlayDue(x); if (n) setTimeout(() => { AB.play(useStore.getState().save as G.Save, { liveMs: 60_000 }); const cur = useStore.getState().save as G.Save; const t = TD.tdRead(cur).last; void t; void opp; /* skor şeridi (AB.play) başlangıç ve sonucu zaten gösterir */ }, 0); }); } };
 setInterval(tickAuto, 10_000);
+/* süreli antrenman: süresi dolan işler (uygulama açıkken) saniyeler içinde tamamlanır; otomatik TD yetkisi varsa dinlendirir/antrenman verir */
+setInterval(() => { const st = useStore.getState(); const sv = st.save as G.Save | null; if (!sv) return; const now = Date.now(); const L = ((sv as any).tj || []) as { endAt: number }[]; if (L.some((j) => j.endAt <= Math.max(now, (sv as any).tClock || 0))) st.mutate((x: G.Save) => { TR.tick(x, now); }); }, 2000);
+setInterval(() => { const st = useStore.getState(); const sv = st.save as G.Save | null; if (sv && sv.seasonStarted === true && TD.fastMode(sv)) st.mutate((x: G.Save) => { TR.autoManage(x, Date.now()); }); }, 60_000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tickAuto(); });
 setTimeout(tickAuto, 1500);

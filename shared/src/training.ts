@@ -46,7 +46,7 @@ export function applyTraining(p: Player, t: TrainingDef, qualityMult: number, ro
   let blocked = false;
   p.fitness = clamp(p.fitness - t.fitnessCost, 0, 100);
   const overtrained = p.fitness < 35;
-  const injured = !t.recovery && roll() < (overtrained ? 0.06 : p.fitness < 55 ? 0.02 : 0.004);
+  roll(); const injured = false; // antrenmanda doğrudan sakatlık YOK: yük yorgunluğa yazılır, risk maçta ortaya çıkar
   p.xp += t.xp;
   const keys = Object.keys(t.permanent) as AttrKey[];
   if (keys.length) {

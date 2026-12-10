@@ -7,6 +7,7 @@ export * from './economy';
 export * from './names';
 export * from './generator';
 export * from './training';
+export * from './trainx';
 export * from './team';
 export * from './schedule';
 export * from './realTeams';
