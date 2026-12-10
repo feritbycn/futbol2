@@ -2217,7 +2217,7 @@
   "menu.celebrate": "Celebration & Derby",
   "news.celebration": "Celebration held: {name}",
   "menu.coachHub": "Head Coach & Bonus",
-  "notif.autoNext": "Auto: next match {opp} (round {round}) in ~{min} min",
+  "notif.autoNext": "Auto: next match {opp} (round {round}) – {date}",
   "notif.autoLast": "Auto match finished: {opp} {sc}",
   "notif.wageReq": "Wage request ({n}): {name}",
   "menu.wageReq": "Wage requests",

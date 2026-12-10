@@ -2217,7 +2217,7 @@
   "menu.celebrate": "Kutlama ve Derbi",
   "news.celebration": "Kutlama yapıldı: {name}",
   "menu.coachHub": "Teknik Direktör ve Prim",
-  "notif.autoNext": "Otomatik: sıradaki maç {opp} ({round}. hafta) ~{min} dk sonra",
+  "notif.autoNext": "Otomatik: sıradaki maç {opp} ({round}. hafta) – {date}",
   "notif.autoLast": "Otomatik maç bitti: {opp} {sc}",
   "notif.wageReq": "Maaş talebi ({n}): {name}",
   "menu.wageReq": "Maaş talepleri",

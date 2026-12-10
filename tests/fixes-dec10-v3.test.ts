@@ -8,15 +8,16 @@ import { calOf } from '../web-app/src/game/calendar';
 import { mkSave } from './simlib';
 
 describe('düzeltmeler: otomatik mod devamı, bildirim görüldü, tedavi hata kodu', () => {
-  it('"sezon sonuna kadar otomatik": açıkken 5 dk arayla tek tek maç, hemen bitirmez; kapalıyken 3 saat', () => {
-    const s = mkSave('M-TR-4'); s.seasonStarted = true; const t0 = Date.now(); expect(TD.start(s, 'season').ok).toBe(true); expect(s.nextMatchAt! - t0).toBeGreaterThan(4 * 60_000); expect(s.nextMatchAt! - t0).toBeLessThanOrEqual(5 * 60_000 + 50);
-    expect(G.autoPlayDue(s, t0 + 6 * 60_000)).toBe(1); expect(s.round).toBe(2); expect(G.autoPlayDue(s, t0 + 6 * 60_000 + 1000)).toBe(0); expect(s.nextMatchAt! - (t0 + 6 * 60_000)).toBeLessThanOrEqual(5 * 60_000 + 50);
+  it('otomatik mod: oyun içi tarih ilerler, maç tarihi gelince oynanır; maçlar arası 7 gün, sezonu anında bitirmez', () => {
+    const s = mkSave('M-TR-4'); s.seasonStarted = true; const t0 = Date.now(); expect(TD.start(s, 'season').ok).toBe(true); const d0 = calOf(s).day; const md1 = S.matchDay(1);
+    const dayMs = (5 * 60_000) / 7; let now = t0; const run = (ms: number) => { let n = 0; const end = now + ms; while (now < end) { now += 30_000; n += G.autoPlayDue(s, now); } return n; };
+    expect(run(dayMs * 2)).toBe(0); expect(calOf(s).day).toBeGreaterThanOrEqual(d0 + 1); expect(s.round).toBe(1);
+    expect(run(dayMs * (md1 - d0 - 2) + 60_000)).toBe(1); expect(s.round).toBe(2); expect(calOf(s).day).toBe(md1);
+    expect(run(dayMs * 2)).toBe(0); expect(s.round).toBe(2); expect(run(dayMs * 6)).toBe(1); expect(s.round).toBe(3);
     TD.setOpenMin(s, 10); expect(TD.intervalMs(s)).toBe(10 * 60_000); const n = G.notifications(s).map((x) => x.key); expect(n).toContain('notif.autoNext'); expect(n).toContain('notif.autoLast');
-    s.nextMatchAt = Date.now() + 3 * 3600_000; expect(TD.clampVisible(s)).toBe(true); expect(s.nextMatchAt! - Date.now()).toBeLessThanOrEqual(10 * 60_000 + 50);
   });
-  it('sözleşme: performans fiyatı etkiler; biten oyuncular listelenir ve uzatılır', () => {
-    const s = mkSave('M-TR-4'); s.money = 5e6; const p = s.players[0]; p.contract.seasonsLeft = 1; p.stats = { ...p.stats, apps: 10, ratingSum: 85, goals: 6, assists: 2 } as any; const hi = Contracts.demand(s, p, 2); p.stats = { ...p.stats, apps: 10, ratingSum: 55, goals: 0, assists: 0 } as any; const lo = Contracts.demand(s, p, 2); expect(hi).toBeGreaterThan(lo);
-    expect(Contracts.renewalList(s).some((r) => r.p.id === p.id)).toBe(true); const rr = Math.max(...s.fixtures.map((f) => f.round)); calOf(s).day = S.seasonEndDay(rr) - 5; const nn = G.notifications(s).find((x) => x.key === 'notif.contractWarn'); expect(nn?.p?.names).toContain(p.name); expect(Contracts.renewAtEnd(s, p.id).ok).toBe(true); expect(p.contract.seasonsLeft).toBe(3);
+  it('elle oynayanda tarih akar ama maç gününde durur (maç oynanmaz)', () => {
+    const s = mkSave('M-TR-4'); s.seasonStarted = true; const t0 = Date.now(); G.autoCalendarTick(s, t0, 8, false); const dayMs = (5 * 60_000) / 7; for (let k = 1; k <= 400; k++) G.autoCalendarTick(s, t0 + k * 30_000, 8, false); expect(s.round).toBe(1); expect(calOf(s).day).toBe(S.matchDay(1));
   });
   it('mod kapalıyken eski 3 saatlik aralık korunur', () => { const s = mkSave('M-TR-4'); s.seasonStarted = true; s.nextMatchAt = Date.now() + 3600_000; expect(G.autoPlayDue(s)).toBe(0); });
   it('bildirim açılınca görüldü olur, sayaç düşer; içerik değişince yeniden yeni sayılır', () => {

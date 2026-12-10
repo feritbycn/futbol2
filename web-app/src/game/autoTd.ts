@@ -28,7 +28,7 @@ export function start(s: Save, mode: Exclude<TdMode, 'off'>, fixtureId?: string,
   const t = tdOf(s); if (s.round > (s as any).fixtures.filter((f: any) => f.home === 'ME' || f.away === 'ME').length) return { ok: false, err: 'season_over' };
   if (t.mode === mode && t.season === s.season) return { ok: false, err: 'already' };
   t.mode = mode; t.season = s.season; t.since = now; t.fixtureId = mode === 'match' ? fixtureId : undefined; t.awaitingNewSeason = false; t.ended = undefined;
-  t.played = 0; t.w = 0; t.d = 0; t.l = 0; t.applied = []; if (mode === 'until_back' || mode === 'season') (s as any).nextMatchAt = now + intervalMs(s);
+  t.played = 0; t.w = 0; t.d = 0; t.l = 0; t.applied = []; if (mode === 'until_back' || mode === 'season') (s as any).calTick = { at: now };
   log(s, 'start', mode, false, now); return { ok: true };
 }
 export function stop(s: Save, why = 'user', now = Date.now()) { const t = tdOf(s); if (t.mode === 'off') return false; t.ended = why; log(s, 'stop', why, false, now); t.mode = 'off'; t.fixtureId = undefined; return true; }
@@ -63,6 +63,6 @@ export const isVisible = () => typeof document === 'undefined' || document.visib
 export const intervalMs = (s: Save) => (isVisible() ? (tdRead(s).openMin === 10 ? 10 : 5) * 60_000 : 3 * 3600_000);
 export function setOpenMin(s: Save, m: 5 | 10) { tdOf(s).openMin = m === 10 ? 10 : 5; }
 /** Uygulama tekrar görünür olunca bekleme 5/10 dk'ya indirilir (3 saatlik bekleme açık uygulamada sürmez). */
-export function clampVisible(s: Save, now = Date.now()) { if (fastMode(s) && isVisible() && s.nextMatchAt && s.nextMatchAt - now > intervalMs(s)) { s.nextMatchAt = now + intervalMs(s); return true; } return false; }
+export function clampVisible(_s: Save, _now = Date.now()) { return false; } // tarih tabanlı çalışma: bekleme hesabı autoCalendarTick içinde
 export const fastMode = (s: Save) => { const m = tdRead(s).mode; return m === 'until_back' || m === 'season'; };
 export const rankOf = (s: Save) => hooks.rank(s);
