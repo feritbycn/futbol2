@@ -41,6 +41,7 @@ export function startRest(s: Save, pids: string[], now = Date.now()): StartRes {
     jobs(s).push({ id: nid(s, at), pid, kind: 'rest', startAt: at, endAt: at + TC.cfg.restMin * 60_000 }); res.started.push(pid); }
   return res;
 }
+const relay = (k: any, key: string, params: Record<string, string | number>) => import('./push').then((m) => m.relayEvent(k, key, params)).catch(() => undefined);
 const lang = (s: Save) => (s.lang === 'en' ? 'en' : 'tr');
 /** Süresi dolan işleri BİR KEZ uygular (benzersiz iş kimliği); uygulama kapalıyken de bir sonraki açılışta tamamlanır. */
 export function tick(s: Save, now = Date.now()): number {
@@ -48,7 +49,7 @@ export function tick(s: Save, now = Date.now()): number {
   for (const j of [...L]) {
     if (j.endAt > at) continue; L.splice(L.indexOf(j), 1); if (D[j.id]) continue; D[j.id] = 1; const p = s.players.find((x) => x.id === j.pid); if (!p) continue; n++;
     if (j.kind === 'rest') { const r = applyRest(p, ctxOf(s)); NL.addEntry(s, { id: `tr:${j.id}`, cat: 'training', icon: 'heart', tone: 'pos', title: tr ? 'DİNLENME TAMAMLANDI' : 'REST COMPLETE', body: `${p.name} · ${tr ? 'Kondisyon' : 'Fitness'} +${r.fitGain}`, go: 'training', params: { pid: p.id } }, at); continue; }
-    const r = applySession(p, j.area!, j.attr, j.intensity!, ctxOf(s)); (p as any).lastTrain = { at, area: j.area, gains: r.gains, ovrFrom: r.ovrFrom, ovrTo: r.ovrTo, intensity: j.intensity };
+    const r = applySession(p, j.area!, j.attr, j.intensity!, ctxOf(s)); void relay('trainDone', `tr:${j.id}`, { name: p.name }); if (r.ovrTo > r.ovrFrom) void relay('genUp', `gen:${j.id}`, { name: `${p.name} · GEN ${r.ovrFrom} → ${r.ovrTo}` }); (p as any).lastTrain = { at, area: j.area, gains: r.gains, ovrFrom: r.ovrFrom, ovrTo: r.ovrTo, intensity: j.intensity };
     const g = r.gains.map((q) => `${t(`attr.${q.attr}`)} ${q.from} → ${q.to}`).join(', '); const first = r.gains[0];
     NL.addEntry(s, { id: `tr:${j.id}`, cat: 'training', icon: 'dumbbell', tone: 'neu', title: tr ? 'ANTRENMAN TAMAMLANDI' : 'TRAINING COMPLETE', body: `${p.name} · ${first ? `${t(`attr.${first.attr}`)} +1` : tr ? 'gelişim ilerledi' : 'progress made'}`, go: 'training', params: { pid: p.id } }, at);
     if (r.ovrTo > r.ovrFrom) { p.marketValue = Math.max(p.marketValue, Math.round(p.marketValue * (1 + 0.04 * (r.ovrTo - r.ovrFrom)))); NL.addEntry(s, { id: `gen:${j.id}`, cat: 'training', icon: 'star', tone: 'pos', title: tr ? 'GEN SEVİYESİ YÜKSELDİ' : 'OVR INCREASED', body: `${p.name} · GEN ${r.ovrFrom} → ${r.ovrTo}${g ? ` · ${g}` : ''}`, go: 'training', params: { pid: p.id } }, at); }

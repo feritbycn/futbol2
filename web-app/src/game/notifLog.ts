@@ -51,7 +51,9 @@ export function sync(s: Save, now = Date.now()): void {
     addEntry(s, { id, cat: 'match', icon: h.gf > h.ga ? 'trophy' : 'ball', tone: h.gf > h.ga ? 'pos' : h.gf < h.ga ? 'neg' : 'neu', title: t('notif.matchDone'), body: sc, go: 'matches', ...(first ? { read: 1 as const } : {}) }, now);
   }
 }
-export const visible = (s: Save) => log(s).filter((x) => !x.arch);
+/** Oyun içi kategori tercihi: kapalı kategoriler sayıdan ve listeden çıkar (kayıtlar silinmez; telefon bildirimi tercihlerinden AYRI). */
+export const catOff = (s: Save): Partial<Record<NCat, boolean>> => ((s.settings as any).nOff ||= {});
+export const visible = (s: Save) => { const off = (s.settings as any)?.nOff || {}; return log(s).filter((x) => !x.arch && !off[x.cat]); };
 export function unreadByCat(s: Save): Record<NCat | 'all', number> {
   const o: any = { all: 0 }; for (const c of NCATS) o[c] = 0; for (const x of visible(s)) if (!x.read) { o[x.cat]++; o.all++; } return o;
 }
@@ -71,3 +73,39 @@ export function ago(at: number, now = Date.now(), tr = true): string {
   return d.toLocaleDateString(tr ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'long' });
 }
 export function dayGroup(at: number, now = Date.now()): 'today' | 'yesterday' | 'older' { const d = new Date(at).toDateString(); if (d === new Date(now).toDateString()) return 'today'; if (d === new Date(now - 86400000).toDateString()) return 'yesterday'; return 'older'; }
+
+// ---- cihazlar arası birleştirme: kimliğe göre birleşim; okundu/arşiv "herhangi bir cihazda" ise okundu/arşiv ----
+export function mergeNlog(a: NEntry[] = [], b: NEntry[] = []): NEntry[] {
+  const m = new Map<string, NEntry>();
+  for (const x of [...a, ...b]) { const o = m.get(x.id); if (!o) { m.set(x.id, { ...x }); continue; } if (x.read || o.read) o.read = 1; if (x.arch || o.arch) o.arch = 1; if (!(x.pend && o.pend)) delete o.pend; o.at = Math.min(o.at, x.at); }
+  return [...m.values()].sort((p, q) => q.at - p.at).slice(0, NLOG_MAX + 100);
+}
+/** Bulut kaydı yerel kayda alınırken yerel bildirim durumu kaybolmasın (okunmuşlar tekrar yeni görünmesin). */
+export function mergeSaveJson(remoteJson: string, localJson: string): string {
+  try { const r = JSON.parse(remoteJson), l = JSON.parse(localJson); if (!r || !l || (!r.nlog && !l.nlog)) return remoteJson; r.nlog = mergeNlog(r.nlog, l.nlog); r.nlogInit = 1; return JSON.stringify(r); } catch { return remoteJson; }
+}
+
+// ---- "Sen yokken" özeti: yalnız gerçek günlük kayıtlarından ----
+export interface Digest { mins: number; matches: number; wins: number; draws: number; losses: number; trainings: number; genUps: number; rests: number; offers: number; healed: number; finance: number; total: number }
+export const touchSeen = (s: Save, now = Date.now()) => { (s as any).lastSeen = now; };
+export function awayDigest(s: Save, since: number, now = Date.now()): Digest {
+  const d: Digest = { mins: Math.round((now - since) / 60000), matches: 0, wins: 0, draws: 0, losses: 0, trainings: 0, genUps: 0, rests: 0, offers: 0, healed: 0, finance: 0, total: 0 };
+  for (const x of log(s)) { if (x.at <= since || x.id.startsWith('away:')) continue;
+    if (x.id.startsWith('m:')) { d.matches++; if (x.tone === 'pos') d.wins++; else if (x.tone === 'neg') d.losses++; else d.draws++; }
+    else if (x.id.startsWith('gen:')) d.genUps++; else if (x.id.startsWith('tr:')) { if (x.icon === 'heart') d.rests++; else d.trainings++; }
+    else if (x.key === 'notif.offers') d.offers++; else if (/healed|disc\.ended/.test(x.key || '')) d.healed++; else if (x.cat === 'finance') d.finance++; }
+  d.total = d.matches + d.trainings + d.genUps + d.rests + d.offers + d.healed + d.finance; return d;
+}
+export function digestLines(d: Digest, tr = true): string[] {
+  const o: string[] = []; const T = (a: string, b: string) => (tr ? a : b);
+  if (d.matches) o.push(T(`${d.matches} maç oynandı${d.matches ? ` (${[d.wins && `${d.wins} galibiyet`, d.draws && `${d.draws} beraberlik`, d.losses && `${d.losses} mağlubiyet`].filter(Boolean).join(', ')})` : ''}.`, `${d.matches} match(es) played (${[d.wins && `${d.wins} W`, d.draws && `${d.draws} D`, d.losses && `${d.losses} L`].filter(Boolean).join(', ')}).`));
+  if (d.trainings) o.push(T(`${d.trainings} antrenman tamamlandı.`, `${d.trainings} training session(s) completed.`)); if (d.genUps) o.push(T(`${d.genUps} futbolcu GEN kazandı.`, `${d.genUps} player(s) gained OVR.`));
+  if (d.rests) o.push(T(`${d.rests} futbolcu dinlenip toparlandı.`, `${d.rests} player(s) rested and recovered.`)); if (d.healed) o.push(T(`${d.healed} futbolcu iyileşti / cezası bitti.`, `${d.healed} player(s) recovered/served ban.`));
+  if (d.offers) o.push(T(`${d.offers} yeni transfer teklifi.`, `${d.offers} new transfer offer(s).`)); if (d.finance) o.push(T(`${d.finance} finansal gelişme.`, `${d.finance} financial update(s).`)); return o;
+}
+/** Özeti bir kez üretir (aynı "yokluk" için tekrar göstermez) ve Bildirim Merkezi'ne kalıcı kayıt olarak ekler. */
+export function takeAwayDigest(s: Save, now = Date.now(), minMs = 5 * 60_000): { d: Digest; lines: string[] } | null {
+  const since = (s as any).lastSeen as number | undefined; if (!since || now - since < minMs || (s as any).awayShown === since) return null;
+  const d = awayDigest(s, since, now); (s as any).awayShown = since; if (!d.total) return null; const tr = s.lang !== 'en'; const lines = digestLines(d, tr);
+  addEntry(s, { id: `away:${since}`, cat: 'system', icon: 'clock', title: tr ? 'SEN YOKKEN KULÜBÜNDE' : 'WHILE YOU WERE AWAY', body: lines.join(' '), read: 1 }, now); return { d, lines };
+}

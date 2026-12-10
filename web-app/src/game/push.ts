@@ -39,4 +39,4 @@ export const LOCAL_EVENTS: Record<string, { cat: PushCat; tr: string; en: string
 };
 
 /** Oyun olayını (sonuç/sakatlık/ceza/şampiyonluk) sunucuya ilet → FCM. Oturum yoksa sessizce atlanır; anahtar tek-kez garantisi sunucudadır. Uygulama kapalıyken teslim, sunucunun olayı alabilmesine bağlıdır. */
-export async function relayEvent(kind: 'matchResult' | 'injury' | 'suspension' | 'champion' | 'stadiumLevel', key: string, params: Record<string, string | number>) { try { const { api, getSess } = await on(); if (!getSess()) return; await api('POST', '/api/push/event', { kind, key: key.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 80), params }); } catch { /* çevrimdışı */ } }
+export async function relayEvent(kind: 'matchResult' | 'injury' | 'suspension' | 'champion' | 'stadiumLevel' | 'trainDone' | 'genUp' | 'injuryHealed' | 'clanApply', key: string, params: Record<string, string | number>) { try { const { api, getSess } = await on(); if (!getSess()) return; await api('POST', '/api/push/event', { kind, key: key.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 80), params }); } catch { /* çevrimdışı */ } }

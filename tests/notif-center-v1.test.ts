@@ -45,3 +45,30 @@ describe('bildirim merkezi günlüğü', () => {
     const m = ((s as any).nlog as NL.NEntry[]).filter((x) => x.id === `m:${s.season}:99`); expect(m.length).toBe(1); expect(m[0].tone).toBe('pos'); expect(m[0].cat).toBe('match'); expect(m[0].body).toContain('3–1');
   });
 });
+
+describe('2/5: sen yokken özeti, oyun içi tercihler, cihazlar arası birleştirme', () => {
+  it('özet yalnız yokken oluşan gerçek kayıtlardan; sayılar doğru; aynı yokluk için bir kez; kalıcı sistem kaydı', () => {
+    const s = mk('a1'); NL.sync(s, T0); NL.touchSeen(s, T0 + 1000); const away = T0 + 3 * 3600_000;
+    NL.addEntry(s, { id: 'm:1:1', cat: 'match', icon: 'trophy', tone: 'pos', title: 'x' }, away); NL.addEntry(s, { id: 'm:1:2', cat: 'match', icon: 'ball', tone: 'neu', title: 'x' }, away + 1); NL.addEntry(s, { id: 'm:1:3', cat: 'match', icon: 'ball', tone: 'neg', title: 'x' }, away + 2);
+    NL.addEntry(s, { id: 'tr:a', cat: 'training', icon: 'dumbbell', title: 't' }, away); NL.addEntry(s, { id: 'tr:b', cat: 'training', icon: 'dumbbell', title: 't' }, away); NL.addEntry(s, { id: 'gen:a', cat: 'training', icon: 'star', title: 'g' }, away); NL.addEntry(s, { id: 'tr:r', cat: 'training', icon: 'heart', title: 'r' }, away);
+    NL.addEntry(s, { id: 'old', cat: 'match', icon: 'ball', title: 'eski' }, T0 - 5000); NL.addEntry(s, { id: 'm:0:9', cat: 'match', icon: 'ball', tone: 'pos', title: 'eski' }, T0 - 5000);
+    const r = NL.takeAwayDigest(s, away + 10_000)!; expect(r.d).toMatchObject({ matches: 3, wins: 1, draws: 1, losses: 1, trainings: 2, genUps: 1, rests: 1 });
+    expect(r.lines.join(' ')).toContain('3 maç oynandı'); expect(r.lines.join(' ')).toContain('2 antrenman tamamlandı'); expect(NL.takeAwayDigest(s, away + 20_000)).toBeNull();
+    expect(((s as any).nlog as NL.NEntry[]).some((x) => x.id === `away:${T0 + 1000}` && x.cat === 'system')).toBe(true);
+  });
+  it('kısa yokluk (5 dk altı) ve hiç gerçek olay yoksa özet gösterilmez', () => {
+    const s = mk('a2'); NL.sync(s, T0); NL.touchSeen(s, T0); expect(NL.takeAwayDigest(s, T0 + 60_000)).toBeNull(); const s2 = mk('a3'); NL.sync(s2, T0); NL.touchSeen(s2, T0); expect(NL.takeAwayDigest(s2, T0 + 3600_000)).toBeNull();
+  });
+  it('oyun içi kategori kapatılınca liste ve sayıdan çıkar, kayıt silinmez; telefon tercihinden bağımsız', () => {
+    const s = mk('a4'); NL.sync(s, T0); NL.addEntry(s, { id: 'f1', cat: 'finance', icon: 'coin', title: 'F' }, T0); NL.addEntry(s, { id: 'c1', cat: 'clan', icon: 'shield', title: 'C' }, T0); expect(NL.unreadTotal(s)).toBe(2);
+    NL.catOff(s).finance = true; expect(NL.unreadTotal(s)).toBe(1); expect(NL.visible(s).some((x) => x.id === 'f1')).toBe(false); expect(((s as any).nlog as NL.NEntry[]).some((x) => x.id === 'f1')).toBe(true); NL.catOff(s).finance = false; expect(NL.unreadTotal(s)).toBe(2);
+  });
+  it('cihazlar arası birleştirme: okundu/arşiv herhangi bir cihazda ise korunur; kayıp yok; bekleyen işlem yalnız iki tarafta da bekliyorsa kalır', () => {
+    const a: NL.NEntry[] = [{ id: 'x', at: 5, cat: 'team', icon: 'bell', title: 'x', read: 1 }, { id: 'y', at: 4, cat: 'team', icon: 'bell', title: 'y', pend: 1 }, { id: 'only-a', at: 3, cat: 'match', icon: 'ball', title: 'a' }];
+    const b: NL.NEntry[] = [{ id: 'x', at: 6, cat: 'team', icon: 'bell', title: 'x' }, { id: 'y', at: 4, cat: 'team', icon: 'bell', title: 'y' }, { id: 'only-b', at: 9, cat: 'match', icon: 'ball', title: 'b', arch: 1 }];
+    const m = NL.mergeNlog(a, b); expect(m.map((e) => e.id)).toEqual(['only-b', 'x', 'y', 'only-a']); const g = (id: string) => m.find((e) => e.id === id)!;
+    expect(g('x').read).toBe(1); expect(g('x').at).toBe(5); expect(g('y').pend).toBeUndefined(); expect(g('only-b').arch).toBe(1); expect(m.length).toBe(4);
+    const j = JSON.parse(NL.mergeSaveJson(JSON.stringify({ nlog: b, k: 1 }), JSON.stringify({ nlog: a }))); expect(j.k).toBe(1); expect(j.nlog.find((e: any) => e.id === 'x').read).toBe(1);
+    expect(NL.mergeSaveJson('{"a":1}', '{"b":2}')).toBe('{"a":1}'); expect(NL.mergeSaveJson('bozuk', '{}')).toBe('bozuk');
+  });
+});

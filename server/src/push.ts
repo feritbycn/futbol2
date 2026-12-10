@@ -5,6 +5,8 @@ import type { Store } from './store';
 export type Cat = 'match' | 'tournament' | 'transfer' | 'health' | 'develop' | 'sponsor' | 'message' | 'system';
 export const CATS: Cat[] = ['match', 'tournament', 'transfer', 'health', 'develop', 'sponsor', 'message', 'system'];
 /** Bildirim şablonları (sunucu): FCM metni kullanıcı dilinde (tr/en; diğer diller en'e düşer). İstemci kutuda aynı tpl+params'ı kendi yerelleştirmesiyle de gösterebilir. */
+/** Gereksiz sık telefon bildirimi olmasın: kullanıcı başına saatte en çok bu kadar anlık bildirim (gelen kutusuna yine yazılır). */
+export const PUSH_HOURLY = 8;
 export const TPL = {
   match30: { cat: 'match', tr: ['Maça 30 dakika', '{kind} — {time}'], en: ['30 minutes to kickoff', '{kind} — {time}'] }, match5: { cat: 'match', tr: ['Maça 5 dakika', '{kind} — {time}'], en: ['5 minutes to kickoff', '{kind} — {time}'] },
   matchStart: { cat: 'match', tr: ['Maç başladı', '{kind}'], en: ['Match started', '{kind}'] }, matchResult: { cat: 'match', tr: ['Maç sonucu', '{kind} — {score}'], en: ['Match result', '{kind} — {score}'] },
@@ -12,13 +14,14 @@ export const TPL = {
   draw: { cat: 'tournament', tr: ['Turnuva kurası çekildi', '{name}'], en: ['Tournament draw is out', '{name}'] }, prize: { cat: 'tournament', tr: ['Ödül hesabında', '{name}'], en: ['Prize credited', '{name}'] },
   transfer: { cat: 'transfer', tr: ['Transfer güncellemesi', '{name}'], en: ['Transfer update', '{name}'] }, discEnded: { cat: 'health', tr: ['Ceza sona erdi', 'Futbolcun kadroya hazır'], en: ['Suspension served', 'Your player is available'] },
   injuryHealed: { cat: 'health', tr: ['Sakatlık geçti', '{name} kadroya hazır'], en: ['Injury recovered', '{name} is available'] }, jobDone: { cat: 'develop', tr: ['Geliştirme tamamlandı', '{name}'], en: ['Development complete', '{name}'] },
+  trainDone: { cat: 'develop', tr: ['Antrenman tamamlandı', '{name}'], en: ['Training complete', '{name}'] }, genUp: { cat: 'develop', tr: ['Futbolcun GEN kazandı', '{name}'], en: ['Your player gained OVR', '{name}'] }, clanApply: { cat: 'system', tr: ['Klan başvurusu geldi', '{name}'], en: ['New clan application', '{name}'] },
   sponsor: { cat: 'sponsor', tr: ['Sponsor güncellemesi', '{name}'], en: ['Sponsor update', '{name}'] }, dm: { cat: 'message', tr: ['Yeni özel mesaj', 'Yeni bir mesajın var'], en: ['New private message', 'You have a new message'] }, system: { cat: 'system', tr: ['Bildirim', '{name}'], en: ['Notification', '{name}'] },
 } as const;
 export type Tpl = keyof typeof TPL;
 export interface Msg { tpl: Tpl; go: string; params?: Record<string, string | number> }
 export interface Device { token: string; platform: 'android' | 'ios' | 'web'; at: number; lastOk?: number; lang?: string }
 export interface Prefs { enabled: boolean; cats: Record<Cat, boolean> }
-export interface InboxItem extends Msg { cat: Cat; title: string; body: string; id: string; key: string; at: number; read: boolean; push: 'sent' | 'skipped_pref' | 'no_device' | 'not_configured' | 'failed' | 'queued' }
+export interface InboxItem extends Msg { cat: Cat; title: string; body: string; id: string; key: string; at: number; read: boolean; push: 'sent' | 'skipped_pref' | 'no_device' | 'not_configured' | 'failed' | 'queued' | 'throttled' }
 export type SendResult = 'ok' | 'unregistered' | 'error';
 export interface FcmSender { send(token: string, m: { title: string; body: string; data: Record<string, string>; image?: string }): Promise<SendResult> }
 type Err = { error: string };
@@ -52,8 +55,10 @@ export class PushService {
     return this.lock(async () => {
       if (!(await this.store.kvPutIfAbsent(`pushev:${uid}:${key}`, this.now()))) return { ok: true as const, dup: true, push: 'skipped_pref' as const };
       const pr = await this.prefs(uid); const devs = await this.devices(uid); let push: InboxItem['push'] = 'queued';
-      if (!pr.enabled || !pr.cats[cat]) push = 'skipped_pref'; else if (!devs.length) push = 'no_device'; else if (!this.sender) push = 'not_configured';
+      const hk = `pushrate:${uid}:${Math.floor(this.now() / 3600_000)}`; const sentH = ((await this.store.kvGet(hk)) ?? 0) as number;
+      if (!pr.enabled || !pr.cats[cat]) push = 'skipped_pref'; else if (sentH >= PUSH_HOURLY) push = 'throttled'; else if (!devs.length) push = 'no_device'; else if (!this.sender) push = 'not_configured';
       else { let any = false, fail = false; const keep: Device[] = []; for (const d of devs) { const [title, body] = this.render(m, d.lang); const r = await this.sender.send(d.token, { title, body, data: { go: m.go, key, cat }, image: typeof m.params?.img === 'string' && /^https:\/\/[^\s]+$/.test(m.params.img) ? m.params.img : undefined }); if (r === 'unregistered') { await this.store.kvDel(`pushtok:${d.token}`); continue; } keep.push(d); if (r === 'ok') { any = true; d.lastOk = this.now(); } else fail = true; } if (keep.length !== devs.length || any) await this.store.kvPut(`pushdev:${uid}`, keep); push = any ? 'sent' : fail ? 'failed' : 'no_device'; }
+      if (push !== 'skipped_pref' && push !== 'throttled' && push !== 'no_device' && push !== 'not_configured') await this.store.kvPut(hk, sentH + 1);
       const inbox = ((await this.store.kvGet(`inbox:${uid}`)) || []) as InboxItem[]; const [ti, bo] = this.render(m, devs[0]?.lang); inbox.unshift({ id: `${this.now().toString(36)}${inbox.length}`, key, at: this.now(), read: false, push, cat, title: ti, body: bo, ...m }); await this.store.kvPut(`inbox:${uid}`, inbox.slice(0, INBOX_MAX));
       return { ok: true as const, dup: false, push };
     });

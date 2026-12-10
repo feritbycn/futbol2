@@ -19,9 +19,10 @@ export async function cloudPull(): Promise<{ ok: boolean; json?: string; error?:
   const r = await api('GET', '/api/cloudsave'); if (!r.ok) return { ok: false, error: r.data?.error || 'failed' };
   const chk = SG.open(JSON.stringify({ schema: r.data.schema, rev: r.data.rev, ts: r.data.ts, device: r.data.device, sum: r.data.sum, data: r.data.data })); if (!chk.ok) return { ok: false, error: 'remote_corrupt' };
   const cur = SG.exportText(); if (cur) { /* mevcut yerel kayıt dönen yedeğe girer */ SG.write(JSON.parse(cur).data, { force: true }); }
-  const w = SG.write(chk.json, { force: true }); if (!w.ok) return { ok: false, error: w.error };
+  let merged = chk.json; try { const loc = cur ? JSON.parse(cur).data : null; if (loc) merged = (await import('./notifLog')).mergeSaveJson(chk.json, typeof loc === 'string' ? loc : JSON.stringify(loc)); } catch { /* */ }
+  const w = SG.write(merged, { force: true }); if (!w.ok) return { ok: false, error: w.error };
   try { localStorage.setItem('fi-cloud-rev', String(r.data.meta.rev)); } catch { /* */ }
-  return { ok: true, json: chk.json };
+  return { ok: true, json: merged };
 }
 /** Açılışta/girişte: yerel ve bulut karşılaştırılır. 'diverged' ise kullanıcıya seçim gösterilir. */
 export async function checkConflict(): Promise<{ kind: SG.Conflict['kind'] | 'offline' | 'no_remote'; remote?: CloudMeta }> {
