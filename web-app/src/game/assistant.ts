@@ -14,7 +14,7 @@ export const RULE_TEXT: Record<AutoRuleKey, { tr: [string, string]; en: [string,
 export const isAuto = (ev: any): boolean => !!ev?.data && (ev.data.rule || ev.data.kind === 'auto');
 /** Olay günlüğü satırı: asistan müdahalesi → insan okunur metin; asistan olayı değilse null. */
 export function autoLine(ev: any, lang: string, team: string): string | null {
-  const r = ev?.data?.rule as AutoRuleKey | undefined; if (!r) return null; const tr = lang === 'tr'; const who = ev.playerName || '', out = ev.otherName || '';
+  const r = ev?.data?.rule as AutoRuleKey | 'emergencyKeeper' | 'shapeAfterLoss' | undefined; if (!r) return null; const tr = lang === 'tr'; const who = ev.playerName || '', out = ev.otherName || '';
   const head = tr ? `Asistan (${team}): ` : `Assistant (${team}): `;
   switch (r) {
     case 'unavailableStarter': return head + (tr ? `${out} yerine ${who} ilk 11'de` : `${who} starts in place of ${out}`);
@@ -23,6 +23,8 @@ export function autoLine(ev: any, lang: string, team: string): string | null {
     case 'redCardReshape': return head + (tr ? 'kırmızı kart sonrası diziliş yeniden düzenlendi' : 'formation reshaped after the red card');
     case 'trailingAttack': return head + (tr ? 'geride: hücuma geçildi' : 'trailing: switched to attack');
     case 'leadingDefend': return head + (tr ? 'önde: savunma güçlendirildi' : 'leading: defence strengthened');
+    case 'emergencyKeeper': return head + (tr ? `kaleci yok, yedek/hak yok: ${who} kaleye geçti` : `no keeper/sub left: ${who} goes in goal`);
+    case 'shapeAfterLoss': return head + (tr ? `${ev.data.men} kişiyle diziliş uyarlandı` : `shape adapted to ${ev.data.men} men`);
     case 'takerFix': return head + (tr ? 'duran top atıcısı güncellendi' : 'set-piece taker updated');
   }
 }

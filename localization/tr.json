@@ -2205,5 +2205,6 @@
   "var.rule": "Kural sürümü",
   "var.none": "Bu maçta VAR incelemesi olmadı.",
   "menu.loans": "Kiralama pazarı",
-  "menu.packs": "Futbolcu paketleri"
+  "menu.packs": "Futbolcu paketleri",
+  "menu.autotd": "Otomatik teknik ekip"
 }

@@ -284,8 +284,22 @@ export class MatchEngine {
     this.extraTicks += 3;
     // oyuncu çıkması gerekir: otomatik asistan yoksa 10 kişi devam eder (oyuncu hâlâ sahada ama %60 etkin)
     l.fit = Math.min(l.fit, 35);
-    if (s.auto && s.rules.injurySub) this.autoSub(s, l, true, 'injurySub');
-    else { l.active = false; l.offTick = this.tick; }
+    if (s.auto && s.rules.injurySub && this.autoSub(s, l, true, 'injurySub')) return;
+    // hak/yedek yok: sakat çıkar, 10/9 kişiyle devam (hak yaratılmaz); kaleciyse sahadaki uygun oyuncu kaleye geçer
+    l.active = false; l.offTick = this.tick; this.afterLoss(s, l);
+  }
+  /** 04: oyuncu eksilince (sakat/kırmızı): kaleci kalmadıysa en uygun saha oyuncusu kaleye geçer; dizilim uyarlanır; asgari oyuncu (7) altına inilirse maç organizasyon kuralıyla sona erer. */
+  private afterLoss(s: SideState, l: Live) {
+    const act = this.active(s);
+    if (act.length < 7 && this.phase !== 'ended') { // kurgusal organizasyon kuralı: eksik takım hükmen yenik, sonuç kaydedilir
+      const o = this.sides[s.side === 'home' ? 'away' : 'home']; if (o.score - s.score < 3) o.score = s.score + 3;
+      this.emit('fulltime', s.side, { data: { abandoned: true, reason: 'minPlayers', min: 7 } }); this.phase = 'ended'; return;
+    }
+    if (!act.some((x) => x.pos === 'GK') && act.length) {
+      const k = act.map((x) => ({ x, sc: positionFit(x.p, 'GK') * x.p.ovr })).sort((a, b) => b.sc - a.sc)[0].x; k.pos = 'GK';
+      this.emit('tactic', s.side, { playerId: k.p.id, playerName: k.p.name, data: { kind: 'auto', rule: 'emergencyKeeper', out: l.p.id } });
+    }
+    if (s.auto) { this.layout(s.side); this.emit('tactic', s.side, { data: { kind: 'auto', rule: 'shapeAfterLoss', out: l.p.id, men: act.length } }); }
   }
 
   // ---------- oyun mantığı ----------
@@ -623,6 +637,7 @@ export class MatchEngine {
     }
     if (s.auto && s.rules.takerFix) for (const k of ['captain', 'penalty', 'freeKick', 'cornerLeft', 'cornerRight'] as const) if (s.takers[k] === l.p.id) { s.takers[k] = this.bestTaker(s, k); this.emit('tactic', s.side, { data: { kind: 'auto', rule: 'takerFix', taker: k, playerId: s.takers[k] } }); }
     if (s.auto && s.rules.redCardReshape && l.pos !== 'GK') { this.layout(s.side); this.emit('tactic', s.side, { data: { kind: 'auto', rule: 'redCardReshape', out: l.p.id } }); }
+    { const act = this.active(s); if (act.length < 7 || !act.some((x) => x.pos === 'GK')) this.afterLoss(s, l); }
   }
 
   // ---------- oyuncu değişikliği / komutlar ----------

@@ -3,6 +3,7 @@ import { MatchEngine, MatchConfig, MatchEvent, MatchResult, Side, Frame, HEAT_CO
 import { Tactics, getFormation } from '@fi/shared';
 import { t, tv, tCount, getLang } from '../i18n';
 import { useStore } from '../game/store';
+import * as TD from '../game/autoTd';
 import * as G from '../game/state';
 import * as C from '../game/club';
 import { setCrowdEnabled, playEvent, setSfxEnabled, unlockSfx } from '../ui/sfx';
@@ -114,6 +115,8 @@ function LiveView({ sv }: { sv: MS.Svc }) {
       {exitOpen && <Modal onClose={() => setExitOpen(false)}><h3 style={{ marginTop: 0 }}>{tr ? 'Maçtan çık' : 'Leave match'}</h3><p className="sm mut">{tr ? 'Maç tek kimlikle sürer; çıkınca kaybolmaz. Aktif kadro maç başında sabitlendi, transferler sonraki maça etki eder.' : 'The match keeps its single identity; leaving does not lose it. The active squad is fixed at kickoff; transfers apply to the next match.'}</p>
         <button className="btn full" onClick={() => { setExitOpen(false); MS.background(); root('home'); }}>{tr ? 'Arka planda devam et' : 'Continue in background'}</button>
         <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => { setExitOpen(false); MS.handoff(); root('home'); }}>{tr ? 'Teknik ekibe devret' : 'Hand over to staff'}</button>
+        <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => { setExitOpen(false); MS.handoff(); useStore.getState().mutate((x: G.Save) => { TD.start(x, 'until_back'); }); root('home'); }}>{tr ? 'Kontrolü geri alana kadar otomatik' : 'Auto until I take control back'}</button>
+        <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => { setExitOpen(false); MS.handoff(); useStore.getState().mutate((x: G.Save) => { TD.start(x, 'season'); }); root('home'); }}>{tr ? 'Sezon sonuna kadar otomatik' : 'Auto until season end'}</button>
         <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => { setExitOpen(false); MS.quick(); }}>{tr ? 'Mevcut durumdan hızlı sonuç' : 'Quick result from current state'}</button>
         <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setExitOpen(false)}>{tr ? 'Maça dön' : 'Back to match'}</button></Modal>}
       <div className="top"><div className="row sp" style={{ justifyContent: 'center', gap: 12 }}><Emblem club={clubOf(fx.home)} size={26} /><b className="sm">{home.short}</b><span className="big" style={{ fontSize: 24 }}>{snap.score[0]} - {snap.score[1]}</span><b className="sm">{away.short}</b><Emblem club={clubOf(fx.away)} size={26} /></div><span className="chip gold">⏱ {engine.displayMinute}'</span><span className="badge-demo">{t('match.live')}</span></div>

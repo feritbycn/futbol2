@@ -20,6 +20,7 @@ import * as Watch from './watch';
 import * as Tpl from './templates';
 import * as Goals from './goals';
 import * as Loans from './loans';
+import * as TD from './autoTd';
 import * as Packs from './packs';
 import * as National from './national';
 import * as Cups from './cups';
@@ -266,6 +267,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   s.round++; s.nextMatchAt = Date.now() + MATCH_INTERVAL_MS; WN.nextOpponentNews(s, (() => { const nf = myFixture(s); return nf ? (nf.home === MY_ID ? nf.away : nf.home) : undefined; })());
   // 56/70: NPC kiralama hakları (yalnız resmî maçta fiilen oynayan; fixture başına bir kez) + iade
   Loans.onMatchFinal(s, f.id, new Set(res.players.filter((x) => x.side === mySide && (x.started || x.minutes > 0)).map((x) => x.id)), !(f as any).friendly);
+  TD.after(s, f, f.round >= totalRounds(s)); // 03: otomatik teknik ekip sayacı/kapsam sonu
   // loans tick
   for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null && !(p as any)._loanId) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) { WM.claim(s, p.id, MY_ID, (p as any)._loanFrom ?? null, { kind: 'loan' }); s.players = s.players.filter((x) => x.id !== p.id); } } }
   if (s.round % 4 === 0) { WM.botTransfers(s, s.marketSeed + 1); s.market = genMarket(s, ++s.marketSeed); genOffers(s); } Watch.sync(s); // 59/64: gerçek değer değişimi (opt-in haber)
@@ -359,13 +361,14 @@ export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
   let n = 0;
   while (n < max && now >= (s.nextMatchAt as number) && !seasonOver(s)) {
     const f = myFixture(s); if (!f) break;
-    const due: number = s.nextMatchAt!; C.ensureSales(s, due); C.tickCombine(s, due); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = due + MATCH_INTERVAL_MS; n++;
+    const due: number = s.nextMatchAt!; C.ensureSales(s, due); C.tickCombine(s, due); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); TD.prepare(s, f); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = due + MATCH_INTERVAL_MS; n++;
   }
   if (n === max && now >= (s.nextMatchAt as number)) s.nextMatchAt = now + MATCH_INTERVAL_MS;
   return n;
 }
 /** Yıldız yükseltme GERÇEKTEN maç gücünü artırır: her yıldız tüm özelliklere +2 (en çok 99). */
 export const STAR_ATTR_GAIN = 2;
+TD.hooks.autoPick = (s) => autoPick(s); TD.hooks.repair = (s) => repairLineup(s); TD.hooks.rank = (s) => myRank(s);
 Loans.hooks.autoPick = (s) => autoPick(s); Loans.hooks.live = () => !!LIVE.id;
 export function starUp(s: Save, id: string) {
   const p = s.players.find((x) => x.id === id); if (!p || (p as any)._loanId) return false;

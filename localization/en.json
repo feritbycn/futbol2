@@ -2205,5 +2205,6 @@
   "var.rule": "Rule version",
   "var.none": "No VAR reviews in this match.",
   "menu.loans": "Loan market",
-  "menu.packs": "Player packs"
+  "menu.packs": "Player packs",
+  "menu.autotd": "Auto technical staff"
 }
