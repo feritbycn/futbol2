@@ -31,10 +31,13 @@ export function Capsule({ icon, value, onPlus, kind }: { icon: string; value: st
   return <div className={`cap ${kind}`}><Icon name={icon} size={18} /><b>{value}</b>{onPlus && <button aria-label="+" onClick={onPlus}><Icon name="plus" size={13} /></button>}</div>;
 }
 /** Oyun tarihi: profil bloğunun altında küçük satır (kutu yok). Maç gününde yalnız "Maç günü"; aksi hâlde maça kalan süre. Tarih gerçek zamanla kendiliğinden akar. */
+const CalIco = () => <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden style={{ flex: 'none' }}><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
 function DateLine() {
   const s = useStore((x) => x.save); const [, force] = React.useReducer((x: number) => x + 1, 0); React.useEffect(() => { const i = setInterval(force, 2000); return () => clearInterval(i); }, []);
-  if (!s) return null; const tr = getLang() === 'tr'; const e = nextMatchEta(s); const md = !!e && e.days === 0 && e.hours === 0 && e.md <= e.today;
-  return <small className="dateline" style={{ display: 'block', fontSize: 10.5, opacity: 0.9, whiteSpace: 'nowrap', marginTop: 1 }}>{dateStr(s, calRead(s).day, tr ? 'tr' : 'en')} · <b style={{ color: md ? 'var(--gold)' : undefined }}>{!e ? (tr ? 'Sezon bitti' : 'Season over') : md ? (tr ? 'Maç günü' : 'Match day') : (tr ? `Maça ${e.days}g ${e.hours}sa` : `Match in ${e.days}d ${e.hours}h`)}</b></small>;
+  if (!s) return null; const tr = getLang() === 'tr'; const lg = tr ? 'tr' : 'en'; const e = nextMatchEta(s); const md = !!e && e.days === 0 && e.hours === 0 && e.md <= e.today;
+  return <span className="dateline" style={{ display: 'flex', flexDirection: 'column', fontSize: 10.5, lineHeight: 1.25, opacity: 0.95, whiteSpace: 'nowrap', marginTop: 1 }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><CalIco />{tr ? 'Bugün' : 'Today'}: <b>{dateStr(s, calRead(s).day, lg)}</b></span>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: md ? 'var(--gold)' : undefined }}>{!e ? (tr ? 'Sezon bitti' : 'Season over') : <>{tr ? 'Maç' : 'Match'}: <b>{dateStr(s, e.md, lg)}</b>{md ? <b> · {tr ? 'Maç günü' : 'Match day'}</b> : <> · {tr ? `${e.days}g ${e.hours}sa` : `${e.days}d ${e.hours}h`}</>}</>}</span></span>;
 }
 export function ProfileBar() {
   const s = useStore((x) => x.save), go = useStore((x) => x.go);

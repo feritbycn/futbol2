@@ -275,5 +275,7 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
   .content>.full,.content>table,.content>.seg,.content>input,.content>select{grid-column:1/-1}
   .nav{margin:0 calc(env(safe-area-inset-right) + 24px) 4px calc(env(safe-area-inset-left) + 24px)}
   .nav button{padding:3px 0}
-  .minimatch{top:calc(env(safe-area-inset-top,0px) + 44px)!important}
+  .minimatch{top:calc(env(safe-area-inset-top,0px) + 40px)!important}
 }
+@keyframes mmblink{50%{opacity:.25}}
+@keyframes mmpop{0%{transform:scale(.5);opacity:.2}60%{transform:scale(1.5)}100%{transform:scale(1);opacity:1}}
