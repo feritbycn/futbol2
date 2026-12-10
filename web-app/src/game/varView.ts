@@ -16,7 +16,8 @@ export function decisionOf(subject: string, initial: string, final: string, tr: 
 export function varView(e: { type: string; data?: Record<string, any> }, tr: boolean): VarView | null {
   const d = e.data || {}; if (e.type !== 'varReview' && e.type !== 'varDecision') return null; const subject = String(d.subject || 'goal');
   if (e.type === 'varReview') return { phase: 'review', subject, title: SUBJECT_TITLE(subject, tr), reasonIcon: iconOf(subject), tone: 'review', incidentId: String(d.incidentId || ''), decision: T(tr, 'Hakem pozisyonu inceliyor', 'Referee is reviewing') };
-  const dec = decisionOf(subject, String(d.initial || ''), String(d.final || ''), tr);
+  const init = String(d.initial || (subject === 'goal' ? 'goal' : '')), fin = String(d.final || (d.status === 'confirmed' ? init : ''));
+  const dec = decisionOf(subject, init, fin, tr);
   return { phase: 'decision', subject, title: SUBJECT_TITLE(subject, tr), reasonIcon: iconOf(subject, String(d.reason || '')), reason: reasonText(String(d.reason || ''), tr), decision: dec.label, tone: dec.tone, incidentId: String(d.incidentId || '') };
 }
 /** Maç Merkezi satırı: "62' — VAR: Potansiyel penaltı" / "63' — VAR kararı: Penaltı verildi". */
