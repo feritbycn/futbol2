@@ -13,7 +13,7 @@ export const goldOf = (s: Save) => ((s as any).gold ?? 0) + (isTest(s) ? pOf(s).
 /** Altın kaynağı: görev/sezon başarısı/koleksiyon. Gerçek para (Play Billing) bu sürümde bağlı DEĞİL. */
 export function addGold(s: Save, n: number) { (s as any).gold = Math.max(0, ((s as any).gold ?? 0) + n); }
 export function grantTestGold(s: Save, n = 1000) { if (!isTest(s)) return { ok: false, err: 'test_off' }; pOf(s).goldTest += n; return { ok: true }; }
-function spend(s: Save, n: number): boolean { const p = pOf(s); let rest = n; if (isTest(s) && p.goldTest > 0) { const t = Math.min(p.goldTest, rest); p.goldTest -= t; rest -= t; } const g = (s as any).gold ?? 0; if (g < rest) { p.goldTest += n - rest; return false; } (s as any).gold = g - rest; return true; }
+export function spend(s: Save, n: number): boolean { const p = pOf(s); let rest = n; if (isTest(s) && p.goldTest > 0) { const t = Math.min(p.goldTest, rest); p.goldTest -= t; rest -= t; } const g = (s as any).gold ?? 0; if (g < rest) { p.goldTest += n - rest; return false; } (s as any).gold = g - rest; return true; }
 export function info(type: PackType) { const d = PACKS[type]; return { ...d, count: 1, version: PACK_PROB_VERSION, tableTxt: d.table.map(([a, b, p]) => `${a === b ? a : `${a}–${b}`}: %${p}`) }; }
 /** Satın alma: bakiye düşer, pakete olasılık sürümü bağlanır; envantere girer (hemen açmak zorunda değil). */
 export function buy(s: Save, type: PackType, source = 'store', quotedCost?: number): { ok: boolean; err?: string; pack?: Pack } {

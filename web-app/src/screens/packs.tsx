@@ -3,6 +3,8 @@ import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
 import * as P from '../game/packs';
+import * as Shop from '../game/shop';
+import { BUNDLES } from '../game/shop';
 import { isTest } from '../game/cards';
 import { PACK_TYPES, PACKS, type PackType, type Player } from '@fi/shared';
 import { Page } from './main';
@@ -38,4 +40,19 @@ export function PacksScreen() {
         <div className="row sm" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}><button className="btn sm" onClick={() => { const ok = mut((x: G.Save) => P.addToXI(x, res.rec.playerId)) as unknown as boolean; notify(ok ? L('İlk 11\'e eklendi', 'Added to XI') : L('Mevkide daha iyi oyuncu var; rezervde', 'A better player exists; kept in reserve')); }}>{L('Kadroya ekle', 'Add to XI')}</button><button className="btn sm sec" onClick={() => { setRes(null); }}>{L('Rezerv', 'Reserve')}</button><button className="btn sm sec" onClick={() => { setRes(null); setTab('album'); }}>{L('Koleksiyon', 'Collection')}</button></div></div>}
     </Modal>}
   </Page>;
+}
+
+/** 08/15: Mağaza — altın/elmas açıklaması, futbolcu paketleri bağlantısı, sabit içerikli antrenman kutuları. */
+export function GoldShop({ only }: { only?: 'gold' | 'cards' }) {
+  const s = useStore((x) => x.save)!, mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go); const tr = getLang() === 'tr';
+  const ERR: Record<string, [string, string]> = { no_gold: ['Yeterli altın yok', 'Not enough gold'], limit: ['Günlük sınıra ulaştın', 'Daily limit reached'], price_changed: ['Fiyat değişti', 'Price changed'], unknown: ['Ürün yok', 'Unknown item'] };
+  const nm = (t: string) => ({ shot: 'Şut', pass: 'Pas', speed: 'Hız', dribble: 'Top sürme', defense: 'Savunma', physical: 'Fizik', stamina: 'Dayanıklılık', keeper: 'Kalecilik', vision: 'Oyun görüşü', finishing: 'Bitiricilik', freekick: 'Frikik', penalty: 'Penaltı', xp: 'XP' } as Record<string, string>)[t] || t;
+  return <>
+    {only !== 'cards' && <div className="card"><b>{L('Altın', 'Gold')}: {P.goldOf(s)}</b> • {L('Elmas', 'Diamonds')}: {s.diamonds}
+      <p className="sm mut">{L('İki ayrı premium birim: ALTIN futbolcu paketleri ve antrenman kutuları içindir; ELMAS eski mağaza ürünleri içindir. Aralarında dönüşüm yok, ikisi de gerçek paraya çevrilemez ve oyuncular arasında aktarılamaz. Altın görev, sezon başarısı ve şampiyonlukla ücretsiz kazanılır.', 'Two separate premium units: GOLD is for player packs and training boxes; DIAMONDS are for the legacy store. No conversion between them; neither converts to real money or can be transferred. Gold is earned free from goals, season success and titles.')}</p>
+      <button className="btn full" style={{ minHeight: 48 }} onClick={() => go('packs')}>{L('Futbolcu paketleri', 'Player packs')}</button></div>}
+    {only !== 'gold' && BUNDLES.map((b) => <div className="card" key={b.id}><div className="row"><b className="sp">{b.name[tr ? 0 : 1]}</b><span>{b.cost} {L('altın', 'gold')}</span></div>
+      <div className="sm mut">{b.items.map((i) => `${i.n}× ${nm(i.t)} (${i.q})`).join(' • ')} • {L('günlük sınır', 'daily limit')} {b.dayLimit}</div>
+      <button className="btn sm" style={{ minHeight: 44, marginTop: 6 }} onClick={() => { const r = mut((x: G.Save) => Shop.buy(x, b.id, b.cost)) as any; void r; const res = Shop.lastBuy; notify(res?.ok ? L('Satın alındı', 'Purchased') : (ERR[res?.err || 'unknown'][tr ? 0 : 1])); }}>{L('Satın al', 'Buy')}</button></div>)}
+  </>;
 }

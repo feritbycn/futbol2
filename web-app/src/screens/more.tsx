@@ -8,6 +8,7 @@ import * as Cards from '../game/cards';
 import * as G from '../game/state';
 import { Modal, Bar, Emblem, Tag, Nav, PlayerCard, asset, Icon, Stars, UserName, Crest, CLAN_CRESTS, Avatar, AVATARS, AVATAR_COST, TEAM_LOGOS, TEAM_LOGO_COST } from '../ui/common';
 import { ProductPanel } from './productPanel';
+import { GoldShop } from './packs';
 import { Page, PlayerDetail } from './main';
 import * as C from '../game/club';
 import { SkorxLogo } from '../ui/brand';
@@ -70,7 +71,7 @@ export function Facilities() {
 
 // ---- Mağaza (yer tutucu satın alma, reklam) ----
 const PACKS = [{ id: 'bronze', cost: 20, odds: { 'Bronz/Bronze': 70, 'Gümüş/Silver': 25, 'Altın/Gold': 5 }, lo: 45, hi: 70 }, { id: 'silver', cost: 60, odds: { 'Bronz/Bronze': 25, 'Gümüş/Silver': 50, 'Altın/Gold': 22, 'Safir/Sapphire': 3 }, lo: 55, hi: 78 }, { id: 'gold', cost: 150, odds: { 'Gümüş/Silver': 30, 'Altın/Gold': 50, 'Safir/Sapphire': 17, 'Elmas/Diamond': 3 }, lo: 65, hi: 88 }];
-const CATS: [string, string, string][] = [['feat', 'Öne Çıkanlar', 'Featured'], ['gems', 'Elmas Paketleri', 'Gem Packs'], ['disc', 'Disiplin', 'Discipline'], ['health', 'Sağlık', 'Health'], ['energy', 'Kondisyon', 'Fitness'], ['morale', 'Motivasyon', 'Motivation'], ['speed', 'Hızlandırıcılar', 'Speed-ups'], ['prog', 'Antrenman ve Gözlemci', 'Training & Scout'], ['cos', 'Kozmetik Ürünler', 'Cosmetics'], ['inv', 'Envanterim', 'Inventory']];
+const CATS: [string, string, string][] = [['feat', 'Öne Çıkanlar', 'Featured'], ['gold', 'Altın ve Paketler', 'Gold & Packs'], ['trainBox', 'Antrenman Kartları', 'Training Cards'], ['gems', 'Elmas Paketleri', 'Gem Packs'], ['disc', 'Disiplin', 'Discipline'], ['health', 'Sağlık', 'Health'], ['energy', 'Kondisyon', 'Fitness'], ['morale', 'Motivasyon', 'Motivation'], ['speed', 'Hızlandırıcılar', 'Speed-ups'], ['prog', 'Antrenman ve Gözlemci', 'Training & Scout'], ['cos', 'Kozmetik Ürünler', 'Cosmetics'], ['inv', 'Envanterim', 'Inventory']];
 export function Store() {
   const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go); const [got, setGot] = useState<any>(null); const [cat, setCat] = useState('feat');
   const today = new Date().getDate();
@@ -86,6 +87,7 @@ export function Store() {
     <Page title={t('store.title')} back>
       <div className="seg" style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>{CATS.map(([id, tr, en]) => <button key={id} className={cat === id ? 'on' : ''} style={{ whiteSpace: 'nowrap' }} onClick={() => setCat(id)}>{getLang() === 'tr' ? tr : en}</button>)}</div>
       {cat === 'feat' && <ProductPanel mode="store" only={['disciplinePack', 'treatPro', 'energyTeam', 'moraleTeam', 'speed24']} />}
+      {cat === 'gold' && <GoldShop only="gold" />}{cat === 'trainBox' && <GoldShop only="cards" />}
       {cat === 'gems' && <>      <div className="card"><p className="sm" style={{ color: 'var(--gold)' }}>{t('store.demoNote')}</p><p className="sm mut">{t('store.noPayToWin')}</p></div>
       <div className="card"><h3>{t('store.ads')}</h3><button className="btn full" onClick={ad}>{I_AD} {t('store.adReward')} · {t('store.adLimit')} 5</button><p className="sm mut">{t('store.adNoMatch')}</p></div>
       <div className="card"><h3>{t('store.packs')}</h3>{PACKS.map((pk) => <div key={pk.id} className="plist"><div className="sp"><div className="bold">{t(`store.pack.${pk.id}`)}</div><div className="sm mut">{t('store.odds')}: {Object.entries(pk.odds).map(([k, v]) => `${k.split('/')[getLang() === 'tr' ? 0 : 1]} %${v}`).join(' · ')}</div></div><button className="btn sm" onClick={() => open(pk)}>{I_GEM}{pk.cost}</button></div>)}</div>

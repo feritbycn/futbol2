@@ -27,6 +27,7 @@ import { registerPush } from './pushRoutes';
 import { FeedbackService } from './feedback';
 import { registerFeedback } from './feedbackRoutes';
 import { FlagService } from './flags';
+import { PurchaseService, SKUS } from './purchases';
 import { EventLedger } from './events';
 import { AdminAuth, ROLES } from './adminAuth';
 import { CloudSave, registerCloud } from './cloudsave';
@@ -154,6 +155,11 @@ export function createApp(store: Store, cfg: Cfg) {
   const flags = new FlagService(store, process.env, cfg.now || Date.now); // 56/68: merkezi bayraklar (kiralama, canlı skor, VAR…)
   // 05/06: kalıcı sunucu zamanı — istemci saatine güvenilmez; ayarlar admin panelinden
   const clockCfgNow = async () => S.clockCfg((await store.kvGet('clock:cfg')) || {});
+  const purchases = new PurchaseService(store, process.env, cfg.now || Date.now, (cfg as any).playVerifier);
+  app.get('/api/purchases/skus', async (_q, r) => r.json({ skus: Object.keys(SKUS), enabled: (await flags.all()).playBilling, note: 'Fiyat Play Console / Billing ProductDetails üzerinden gelir.' }));
+  app.post('/api/purchases/redeem', auth, async (q, r) => { if (!(await flags.all()).playBilling && process.env.PLAY_TEST_MODE !== '1') return r.status(503).json({ ok: false, err: 'billing_disabled' }); const o = await purchases.redeem((q as any).user.id, String(q.body?.sku || ''), String(q.body?.token || '')); r.status(o.ok ? 200 : o.err === 'not_configured' ? 503 : 400).json(o); });
+  app.get('/api/purchases/balance', auth, async (q, r) => r.json(await purchases.balance((q as any).user.id)));
+  app.get('/api/purchases/restore', auth, async (q, r) => r.json({ purchases: (await purchases.restore((q as any).user.id)).map((p) => ({ sku: p.sku, state: p.state, test: p.test })) }));
   app.get('/api/clock', async (q, r) => { const c = await clockCfgNow(); const now = (cfg.now || Date.now)(); const st = Number(q.query.start); r.json({ now, cfg: c, day: isFinite(st) && st > 0 ? S.careerDay(st, now, c) : undefined, nextDayIn: isFinite(st) && st > 0 ? S.nextDayIn(st, now, c) : undefined, trDay: S.trDayKey(now) }); });
   app.post('/api/clock/heartbeat', auth, async (q, r) => { const id = (q as any).user.id; const now = (cfg.now || Date.now)(); const c = await clockCfgNow(); const key = `mclock:${id}`; const m: S.MatchClock = (await store.kvGet(key)) || S.newMatchClock(now); S.advanceMatch(m, now, c); const hb = S.heartbeat(m, now, c); await store.kvPut(key, m); r.status(hb.ok ? 200 : 429).json({ ok: hb.ok, err: hb.err, minute: Math.floor(m.minute), now }); });
   app.get('/admin/clock', admin, async (_q, r) => r.json({ cfg: await clockCfgNow() }));
