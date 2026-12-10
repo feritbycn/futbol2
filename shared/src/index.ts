@@ -21,6 +21,7 @@ export * from './v2/prestige';
 export * from './v2/fans';
 export * from './v2/stadiums';
 export * from './v2/stadiumSys';
+export * from './v2/stadiumTiers';
 export * from './v2/clanRules';
 export * from './v2/tournaments';
 export * from './v2/cups';

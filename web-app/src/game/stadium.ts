@@ -21,7 +21,7 @@ export function ensureStad(s: Save): Stad {
 export const modelOf = (s: Save): string => (s as any).stad?.model || S.migrateModel(S.classicCapacityAt(s.stadiumStage), s.stadiumStage);
 export const fxOf = (s: Save): S.StadFx => S.stadFx((s as any).stad?.sys || {});
 /** Kapasite = model/seviye eğrisi × (kapasite + turnike sistemi); fiziksel tavanı aşmaz. */
-export const capacityOf = (s: Save) => { const m = S.modelById(modelOf(s)) || S.STADIUM_MODELS[0]; return Math.min(S.physicalCap(m), Math.round(S.capacityOfModel(m.id, s.stadiumStage) * fxOf(s).capacityMul)); };
+export const capacityOf = (s: Save) => { const m = S.modelById(modelOf(s)) || S.STADIUM_MODELS[0]; return Math.min(S.physicalCap(m), Math.round(S.capacityOfModel(m.id, s.stadiumStage) * fxOf(s).capacityMul)) + Math.max(0, Math.floor((s as any).stt?.bonus || 0)); };
 export const qualityOf = (s: Save) => { const e = C.ensureEco(s); return S.stadiumQuality(S.qualityParts(modelOf(s), (s as any).stad?.sys || {}, e.maint, capacityOf(s))); };
 export const starterStad = (): Stad => ({ model: 'neighborhood', invested: 0, sys: {}, log: [], traded: false });
 export const addInvested = (s: Save, amt: number) => { ensureStad(s).invested += Math.max(0, Math.round(amt)); };

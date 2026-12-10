@@ -2231,5 +2231,8 @@
   "notif.newsUnread": "Unread news: {n}",
   "menu.community": "Our Community",
   "menu.seasonPass": "Season Pass",
-  "menu.favTeam": "My Team"
+  "menu.favTeam": "My Team",
+  "stadtier.news": "{name} opened! Capacity {from} → {to}. {react}",
+  "stadtier.title": "Stadium Development",
+  "stadtier.go": "UPGRADE STADIUM"
 }

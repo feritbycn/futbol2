@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { capacityOfModel, STADIUM_MODELS } from '@fi/shared';
-import { modelOf, qualityOf } from '../game/stadium';
+import { modelOf, qualityOf, capacityOf } from '../game/stadium';
+import { TierPanel } from './stadiumTier';
+const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 import { STADIUM_STAGES, stadiumUpgradeCost, stadiumCapacityAt, extLevel, extEfficiency, qualityStars, stadiumQuality, COUNTRIES, leagueName, getFormation, createRng, generatePlayer, Gender, cardTier } from '@fi/shared';
 import { setVolumes } from '../ui/sfx';
 import { t, fmt, getLang, setLang, LANGS } from '../i18n';
@@ -29,12 +31,13 @@ export function More() {
 
 export function Stadium() {
   const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
-  const st = s.stadiumStage, cap = stadiumCapacityAt(st), nextCap = capacityOfModel(modelOf(s), st + 1), n = Math.min(9, st + 1), lvl = extLevel(st), art = STADIUM_STAGES[Math.min(st, STADIUM_STAGES.length - 1)];
+  const st = s.stadiumStage, cap = capacityOf(s), nextCap = cap + capacityOfModel(modelOf(s), st + 1) - capacityOfModel(modelOf(s), st), n = Math.min(9, st + 1), lvl = extLevel(st), art = STADIUM_STAGES[Math.min(st, STADIUM_STAGES.length - 1)];
   const cost = stadiumUpgradeCost(st); const [tab, setTab] = useState<'tickets' | 'bizs'>('tickets'); const e = C.ensureEco(s);
   const q = qualityOf(s), stars = qualityStars(q); void e;
   return (
     <Page title={t('stadium.title')} back>
-      <div className="card"><img src={asset(`stadium-assets/stadium_${n}_${art}.webp`)} style={{ width: '100%', borderRadius: 12 }} alt="" />
+      <TierPanel />
+      <div className="card"><h3 style={{ margin: '0 0 6px' }}>{L('Altyapı (TL) ve model', 'Infrastructure (TL) and model')}</h3>
         <div className="row" style={{ marginTop: 8 }}><b>{s.club.stadiumName}</b><span className="sp" /><Tag>{lvl > 0 ? `${t('stadium.level')} ${lvl}` : `${t('stadium.stage')} ${st + 1}/${STADIUM_STAGES.length}`}</Tag><Tag c="y">{'★'.repeat(stars)}{'☆'.repeat(5 - stars)} {q}</Tag></div>
         <div className="grid2 sm" style={{ margin: '8px 0' }}><div>{t('stadium.capacity')}<br /><b className="gold">{cap.toLocaleString()}</b></div><div>{t('stadium.attendance')}<br /><b>{s.lastAttendance.toLocaleString()}</b></div></div>
         <button className="btn full" style={{ marginTop: 10 }} disabled={s.money < cost} onClick={() => { const r = mut((x: G.Save) => G.upgradeStadium(x)); notify(r.ok ? t('common.success') : t(r.err || 'common.error')); }}>{`${t('stadium.upgrade')} → ${nextCap.toLocaleString()}${nextCap === cap ? '' : ` (+${(nextCap - cap).toLocaleString()})`} · ${fmt(cost)}`}</button>

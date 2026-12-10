@@ -1,4 +1,5 @@
 import { MatchToast } from './ui/MatchToast';
+import { TierBanner } from './screens/stadiumTier';
 import React, { useEffect } from 'react';
 import { useStore } from './game/store';
 import { setLang, detectLanguage, onLangChange } from './i18n';
@@ -81,10 +82,10 @@ export function App() {
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
   const [, force] = React.useReducer((x) => x + 1, 0);
   useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => m.setupPush(save.lang || 'tr')); }); }, [!!save]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)
-  useEffect(() => { if (save) void import('./game/careerTime').then((m) => m.syncConfig()); }, [!!save]); // yönetim paneli zaman ayarları + sunucu saati ofseti
+  useEffect(() => { if (save) void import('./game/careerTime').then((m) => m.syncConfig()); if (save) void import('./game/stadiumTiers').then((m) => m.syncTierCfg()); }, [!!save]); // yönetim paneli zaman ayarları + sunucu saati ofseti
   useEffect(() => { if (save) MS.recover(); }, [!!save]); // kapanan uygulamada yarım kalan maç: geçen süre deterministik telafi edilir
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);
   useEffect(() => { { const th = save?.settings.theme || 'dark'; const mq = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-color-scheme: light)') : null; const apply = () => { document.documentElement.dataset.theme = th === 'system' ? (mq?.matches ? 'light' : 'dark') : th; }; apply(); mq?.addEventListener?.('change', apply); document.documentElement.style.setProperty('--ts', String({ small: 0.9, normal: 1, large: 1.15 }[save?.settings.textScale || 'normal'])); } document.body.classList.toggle('reduce', !!save?.settings.reduceMotion); document.body.classList.remove('q-high', 'q-medium', 'q-low'); document.body.classList.add('q-' + (save?.settings.quality || 'high')); }, [save?.settings.theme, save?.settings.textScale, save?.settings.reduceMotion, save?.settings.quality]);
   const C = screen === 'team' && save?.pendingClub ? ClubCreate : needsTeam(save, screen) ? NeedTeam : screen === 'home' && save?.pendingClub ? ManagerHome : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı
-  return <div className="app"><CardDefs /><C /><FxOverlay /><MiniMatch /><MatchToast /><AdOverlay />{toast && <div className="toast">{toast}</div>}</div>;
+  return <div className="app"><CardDefs /><C /><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay />{toast && <div className="toast">{toast}</div>}</div>;
 }

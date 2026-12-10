@@ -78,7 +78,7 @@ export interface Job { id: string; kind: 'build' | 'maint' | 'kit' | 'event' | '
 export interface LedgerEntry { id: number; season: number; round: number; cat: string; amt: number; note?: string }
 export type NewsCat = 'club' | 'league' | 'transfer' | 'fans' | 'cups' | 'clan' | 'world';
 /** 30/64: haber = salt GÖSTERİM kaydı. Ekonomik/sportif etki ilgili gerçek olayda bir kez uygulanır; haber ikinci etki yaratmaz. */
-export interface NewsItem { id: number; season: number; round: number; tone: 'pos' | 'neg' | 'neu'; icon: string; key: string; p?: Record<string, string | number>; cat?: NewsCat; go?: string; day?: number; ev?: string; read?: 1 }
+export interface NewsItem { id: number; season: number; round: number; tone: 'pos' | 'neg' | 'neu'; icon: string; key: string; p?: Record<string, string | number>; cat?: NewsCat; go?: string; day?: number; ev?: string; read?: 1; img?: string }
 const NEWS_CAT: [RegExp, NewsCat][] = [[/transfer|starSold|loan/i, 'transfer'], [/cup|trophy/i, 'cups'], [/fan|sellout|emptyStands|boycott|combine|shirts|crowd/i, 'fans'], [/rival|leader|roundBig|worldGoal|derby/i, 'league'], [/clan/i, 'clan'], [/world/i, 'world']];
 export const newsCatOf = (n: { key: string; cat?: NewsCat }): NewsCat => n.cat || NEWS_CAT.find(([re]) => re.test(n.key))?.[1] || 'club';
 export interface SkxState {

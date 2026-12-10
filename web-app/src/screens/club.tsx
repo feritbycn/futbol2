@@ -1,4 +1,4 @@
-import { prestigeTier, fanTitle, fanReport, newsCatOf, dateOf, matchDay } from '@fi/shared';
+import { STAD_TIERS, prestigeTier, fanTitle, fanReport, newsCatOf, dateOf, matchDay } from '@fi/shared';
 import { api } from '../game/online';
 import React, { useMemo, useState } from 'react';
 import {
@@ -10,7 +10,7 @@ import { t, fmt, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
 import * as C from '../game/club';
-import { Bar, Icon, Tag, Modal, money, Jersey } from '../ui/common';
+import { Bar, Icon, Tag, Modal, money, Jersey, asset } from '../ui/common';
 import { BrandLogo } from '../ui/brand';
 import { Page } from './main';
 
@@ -247,12 +247,12 @@ export function Reputation() {
 
 // ------------------------------------------------------------------ Haberler
 export const newsText = (n: { key: string; p?: Record<string, string | number> }) => {
-  const p = { ...(n.p || {}) } as Record<string, string | number>; if (p.biz) p.biz = t(`biz.${p.biz}`); if (p.ev) p.ev = t(`fev.${p.ev}`); return t(n.key, p);
+  const p = { ...(n.p || {}) } as Record<string, string | number>; if (p.tier) { const ti = STAD_TIERS[Number(p.tier) - 1]; p.name = ti ? (getLang() === 'tr' ? ti.tr : ti.en) : ''; p.react = getLang() === 'tr' ? ['Taraftarlar yeni stadyumu coşkuyla karşıladı.', 'Tribünlerde bayram havası var.', 'Taraftar grupları büyük memnuniyet bildirdi.'][Number(p.react) % 3] : ['Fans greeted the new stadium with joy.', 'A festive mood fills the stands.', 'Supporter groups reported great satisfaction.'][Number(p.react) % 3]; p.from = Number(p.from).toLocaleString('tr-TR'); p.to = Number(p.to).toLocaleString('tr-TR'); } if (p.biz) p.biz = t(`biz.${p.biz}`); if (p.ev) p.ev = t(`fev.${p.ev}`); return t(n.key, p);
 };
 export function NewsList({ limit }: { limit?: number }) {
   const { e } = useEco(); const items = e.news.slice(0, limit || 40);
   if (!items.length) return <div className="card center mut sm">{t('news.none')}</div>;
-  return <>{items.map((n) => <div key={n.id} className={`news ${n.tone}`}><div className="ni"><Icon name={n.icon} size={20} /></div><div className="sp"><div className="nt">{newsText(n)}</div><small>{t('tix.week', { n: n.round })} · {t('stadium.season', { n: n.season })}</small></div></div>)}</>;
+  return <>{items.map((n) => <div key={n.id} className={`news ${n.tone}`}><div className="ni"><Icon name={n.icon} size={20} /></div><div className="sp"><div className="nt">{newsText(n)}</div>{(n as any).img && <img src={asset((n as any).img)} alt="" style={{ width: '100%', maxWidth: 260, borderRadius: 8, marginTop: 4, aspectRatio: 'auto' }} />}<small>{t('tix.week', { n: n.round })} · {t('stadium.season', { n: n.season })}</small></div></div>)}</>;
 }
 const NEWS_TABS = ['all', 'club', 'league', 'transfer', 'fans', 'cups', 'clan', 'world'] as const;
 /** 30/64 haber merkezi: kategori sekmeleri, arama, tarih, ilgili ekrana bağlantı, klan haberleri/duyurular. Haberler salt gösterimdir (ikinci ekonomik etki yok). */

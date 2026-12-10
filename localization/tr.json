@@ -2231,5 +2231,8 @@
   "notif.newsUnread": "Okunmamış haber: {n}",
   "menu.community": "Topluluk Kanallarımız",
   "menu.seasonPass": "Sezon Bileti",
-  "menu.favTeam": "Tuttuğum Takım"
+  "menu.favTeam": "Tuttuğum Takım",
+  "stadtier.news": "{name} açıldı! Kapasite {from} → {to}. {react}",
+  "stadtier.title": "Stadyum Geliştirme",
+  "stadtier.go": "STADYUMU GELİŞTİR"
 }
