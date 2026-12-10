@@ -265,7 +265,7 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 .ctag{color:var(--gold);font-weight:700}
 
 /* Yatay (landscape) telefon: tam genişlik, geniş üst menü, içerik iki sütun; dikeyde değişiklik yok */
-@media (orientation:landscape) and (max-height:620px){
+@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
   .app{max-width:none;width:100%}
   .pbar{padding:calc(env(safe-area-inset-top) + 4px) calc(env(safe-area-inset-right) + 14px) 4px calc(env(safe-area-inset-left) + 14px);gap:14px}
   .pbar .cap{padding:4px 12px}.pb-club{flex:1;min-width:0}
