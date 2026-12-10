@@ -2204,5 +2204,6 @@
   "var.referee": "Hakem",
   "var.rule": "Kural sürümü",
   "var.none": "Bu maçta VAR incelemesi olmadı.",
-  "menu.loans": "Kiralama pazarı"
+  "menu.loans": "Kiralama pazarı",
+  "menu.packs": "Futbolcu paketleri"
 }

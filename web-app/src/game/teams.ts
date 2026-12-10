@@ -3,7 +3,7 @@ import { shortOf, DEFAULT_ECONOMY } from '@fi/shared';
 import { LIVE } from './live';
 
 /** 9/64 Takımlarım: bir menajer (hesap) → en fazla iki takım (erkek + kadın). Hesap alanları ortaktır; takım alanları ayrıdır. */
-export const MANAGER_KEYS = new Set(['v', 'lang', 'username', 'clanCrest', 'clan', 'avatar', 'avatarChanges', 'guest', 'email', 'createdAt', 'pendingClub', 'managerLevel', 'xp', 'diamonds', 'claimed', 'adsToday', 'adsDay', 'exemptionCards', 'settings', 'tutorialDone', 'guide', 'cards', 'trash', 'fbLog', 'teams', 'disc']);
+export const MANAGER_KEYS = new Set(['v', 'lang', 'username', 'clanCrest', 'clan', 'avatar', 'avatarChanges', 'guest', 'email', 'createdAt', 'pendingClub', 'managerLevel', 'xp', 'diamonds', 'claimed', 'adsToday', 'adsDay', 'exemptionCards', 'settings', 'tutorialDone', 'guide', 'cards', 'gold', 'packs', 'trash', 'fbLog', 'teams', 'disc']);
 export const TEAM_FEE_DIAMONDS = 50;
 export const NEW_TEAM = { money: 150_000, players: 22, fans: 500, rep: 10, sat: 70, morale: 75 } as const;
 export interface TeamRef { id: string; gender: 'M' | 'F'; name: string; short: string; country: string; season: number }

@@ -2204,5 +2204,6 @@
   "var.referee": "Referee",
   "var.rule": "Rule version",
   "var.none": "No VAR reviews in this match.",
-  "menu.loans": "Loan market"
+  "menu.loans": "Loan market",
+  "menu.packs": "Player packs"
 }

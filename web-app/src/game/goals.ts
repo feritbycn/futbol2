@@ -3,6 +3,7 @@
 import type { Save } from './state';
 import { addXp } from './state';
 import { calRead } from './calendar';
+import * as Packs from './packs';
 
 export type Metric = 'played' | 'won' | 'bought' | 'trained' | 'stat' | 'academy' | 'sponsor';
 export type Period = 'daily' | 'weekly' | 'season';
@@ -28,7 +29,7 @@ export interface GoalView extends GoalDef { progress: number; done: boolean; cla
 export function view(s: Save): GoalView[] { roll(s); const g = gOf(s); return GOALS.map((d) => { const progress = Math.max(0, total(s, d.metric) - ((g.base[d.period][d.metric] as number) ?? 0)); return { ...d, progress: Math.min(progress, d.target), done: progress >= d.target, claimed: g.claimed[d.id] === g.keys[d.period] }; }); }
 export function claim(s: Save, id: string): { ok: boolean; err?: string; xp?: number } {
   const v = view(s).find((x) => x.id === id); if (!v) return { ok: false, err: 'unknown' }; if (!v.done) return { ok: false, err: 'not_done' }; const g = gOf(s); if (v.claimed) return { ok: false, err: 'claimed' };
-  g.claimed[id] = g.keys[v.period]; addXp(s, v.xp); return { ok: true, xp: v.xp };
+  g.claimed[id] = g.keys[v.period]; addXp(s, v.xp); if (v.period === 'weekly') Packs.grantPack(s, 'bronze', `goal:${id}`); else if (v.period === 'season') Packs.grantPack(s, 'silver', `goal:${id}`); return { ok: true, xp: v.xp };
 }
 /** Bir dönemde kazanılabilecek en çok XP (denge doğrulaması). */
 export const maxXp = (p: Period) => GOALS.filter((x) => x.period === p).reduce((a, x) => a + x.xp, 0);
