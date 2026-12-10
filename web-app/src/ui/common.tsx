@@ -30,13 +30,11 @@ export const money = (n: number) => (Math.abs(n) >= 10_000_000 ? fmt(n) : Math.r
 export function Capsule({ icon, value, onPlus, kind }: { icon: string; value: string; onPlus?: () => void; kind: 'gold' | 'gem' }) {
   return <div className={`cap ${kind}`}><Icon name={icon} size={18} /><b>{value}</b>{onPlus && <button aria-label="+" onClick={onPlus}><Icon name="plus" size={13} /></button>}</div>;
 }
-/** Oyun tarihi + altında sonraki maça kalan süre ve günün ilerleme çubuğu (tarih gerçek zamanla kendiliğinden akar; maç gününde durur). */
-function DateStrip() {
+/** Oyun tarihi: profil bloğunun altında küçük satır (kutu yok). Maç gününde yalnız "Maç günü"; aksi hâlde maça kalan süre. Tarih gerçek zamanla kendiliğinden akar. */
+function DateLine() {
   const s = useStore((x) => x.save); const [, force] = React.useReducer((x: number) => x + 1, 0); React.useEffect(() => { const i = setInterval(force, 2000); return () => clearInterval(i); }, []);
-  if (!s) return null; const tr = getLang() === 'tr'; const e = nextMatchEta(s); const total = e ? Math.max(1, e.md - Math.max(0, e.md - 7)) : 1; const pct = e ? Math.round(100 * (1 - Math.min(total, e.days + e.hours / 24) / total)) : 100;
-  return <div className="cap date" title={tr ? 'Oyun tarihi' : 'Game date'} style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2, padding: '3px 8px', minWidth: 96 }}><b style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{dateStr(s, calRead(s).day, tr ? 'tr' : 'en')}</b>
-    <span style={{ display: 'block', height: 3, borderRadius: 2, background: '#ffffff22', overflow: 'hidden' }}><i style={{ display: 'block', width: `${pct}%`, height: '100%', background: 'var(--gold)' }} /></span>
-    <small style={{ fontSize: 9.5, opacity: 0.85, whiteSpace: 'nowrap' }}>{e ? (e.days === 0 && e.hours === 0 ? (tr ? 'Maç günü — tarih durdu' : 'Match day — paused') : (tr ? `Maça ${e.days}g ${e.hours}sa` : `Match in ${e.days}d ${e.hours}h`)) : (tr ? 'Sezon bitti' : 'Season over')}</small></div>;
+  if (!s) return null; const tr = getLang() === 'tr'; const e = nextMatchEta(s); const md = !!e && e.days === 0 && e.hours === 0 && e.md <= e.today;
+  return <small className="dateline" style={{ display: 'block', fontSize: 10.5, opacity: 0.9, whiteSpace: 'nowrap', marginTop: 1 }}>{dateStr(s, calRead(s).day, tr ? 'tr' : 'en')} · <b style={{ color: md ? 'var(--gold)' : undefined }}>{!e ? (tr ? 'Sezon bitti' : 'Season over') : md ? (tr ? 'Maç günü' : 'Match day') : (tr ? `Maça ${e.days}g ${e.hours}sa` : `Match in ${e.days}d ${e.hours}h`)}</b></small>;
 }
 export function ProfileBar() {
   const s = useStore((x) => x.save), go = useStore((x) => x.go);
@@ -45,8 +43,7 @@ export function ProfileBar() {
   return (
     <div className="pbar">
       <button className="pb-club" onClick={() => go('profile')}><Emblem club={s.club} size={44} />
-        <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={14} />} <UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={14} /> · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span></span></button>
-      <DateStrip />
+        <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={14} />} <UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={14} /> · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span><DateLine /></span></button>
       <Capsule kind="gold" icon="coin" value={money(s.money)} onPlus={() => go('store')} />
       <Capsule kind="gem" icon="gem" value={s.diamonds.toLocaleString()} onPlus={() => go('store')} />
     </div>

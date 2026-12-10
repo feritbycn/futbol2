@@ -366,9 +366,13 @@ export function trainSquad(s: Save, tid: TrainingId): { ok: boolean; err?: strin
 export const MATCH_INTERVAL_MS = C.MATCH_INTERVAL_MS;
 /** Oyun içi TARİH oyundayken gerçek zamanla ilerler (5/10 dk ≈ bir maç haftası; kapalıyken 3 saat ≈ bir hafta). Elle oynayanda maç gününde durur, maçı kullanıcı oynar. Otomatik modda ilerler (gerçek zamanla: maç aralığı/7 = bir oyun günü); maç günü gelince lig maçı oynanır, aradaki günler takvim kurallarıyla (iş, basın, transfer dönemi, sözleşme) işlenir. */
 export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play = true): number {
-  if ((play && !TD.fastMode(s)) || s.seasonStarted === false || seasonOver(s) || LIVE.id) return 0;
-  const a = s as any; const st = (a.calTick ||= { at: now }); const gap = now - st.at; if (gap < 0) { st.at = now; return 0; }
-  const dayMs = (gap > 120_000 ? 3 * 3600_000 : TD.intervalMs(s)) / 7; let days = Math.min(7 * maxMatches + 7, Math.floor(gap / dayMs)); if (days <= 0) return 0; st.at += Math.round(days * dayMs); if (st.at > now) st.at = now; let n = 0;
+  if ((play && !TD.fastMode(s)) || s.seasonStarted === false || seasonOver(s)) return 0;
+  const a = s as any; const st = (a.calTick ||= { at: now }); if (LIVE.id) { st.at = now; return 0; } /* canlı maç sürerken tarih beklemez; maç bitince birikmiş süre yığılmaz */
+  const gap = now - st.at; if (gap < 0) { st.at = now; return 0; }
+  const visMs = TD.intervalMs(s) / 7, bgMs = 3 * 3600_000 / 7; let days: number;
+  if (gap > 120_000) { /* uygulama arka plandaydı/kapalıydı: 3 saat ≈ 1 hafta; kısa kesintide (≤15 dk, ör. maç ekranı) görünür hız. Kalan süre BİRİKTİRİLMEZ → hız kalıcı yavaşlamaz */ days = Math.max(Math.floor(gap / bgMs), gap <= 15 * 60_000 ? Math.floor(gap / visMs) : 0); st.at = now; }
+  else { days = Math.floor(gap / visMs); if (days > 0) st.at += Math.round(days * visMs); }
+  days = Math.min(7 * maxMatches + 7, days); if (days <= 0) return 0; let n = 0;
   while (days > 0 && !seasonOver(s) && !LIVE.id) {
     const r = Cal.advanceDay(s);
     if (r.ok) { days--; continue; }

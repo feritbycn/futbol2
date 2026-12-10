@@ -263,3 +263,17 @@ html,body{max-width:100vw;overflow-x:hidden}.app{width:100%;min-width:0}.card{mi
 html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 .set-h{margin:14px 4px 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
 .ctag{color:var(--gold);font-weight:700}
+
+/* Yatay (landscape) telefon: tam genişlik, geniş üst menü, içerik iki sütun; dikeyde değişiklik yok */
+@media (orientation:landscape) and (max-height:620px){
+  .app{max-width:none;width:100%}
+  .pbar{padding:calc(env(safe-area-inset-top) + 4px) calc(env(safe-area-inset-right) + 14px) 4px calc(env(safe-area-inset-left) + 14px);gap:14px}
+  .pbar .cap{padding:4px 12px}.pb-club{flex:1;min-width:0}
+  .thead{padding:4px calc(env(safe-area-inset-right) + 14px) 6px calc(env(safe-area-inset-left) + 14px)}
+  .content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start;padding:8px calc(env(safe-area-inset-right) + 16px) 10px calc(env(safe-area-inset-left) + 16px)}
+  .content>*{margin-top:0!important;margin-bottom:0!important}
+  .content>.full,.content>table,.content>.seg,.content>input,.content>select{grid-column:1/-1}
+  .nav{margin:0 calc(env(safe-area-inset-right) + 24px) 4px calc(env(safe-area-inset-left) + 24px)}
+  .nav button{padding:3px 0}
+  .minimatch{top:calc(env(safe-area-inset-top,0px) + 44px)!important}
+}
