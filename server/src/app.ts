@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { Community } from './community';
 import rateLimit from 'express-rate-limit';
 import { WarService } from './war';
 import { TourneyService } from './tourney';
@@ -178,6 +179,12 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/fdk/pdf', auth, async (q, r) => { try { const buf = await buildPdf(q.body || {}); r.setHeader('Content-Type', 'application/pdf'); r.setHeader('Content-Disposition', `inline; filename="fdk-${String(q.body?.no || 'karar').replace(/[^A-Za-z0-9_-]/g, '')}.pdf"`); r.setHeader('Cache-Control', 'private, no-store'); r.send(buf); } catch { r.status(500).json({ error: 'pdf_failed' }); } });
   app.get('/api/clock', async (q, r) => { const c = await clockCfgNow(); const now = (cfg.now || Date.now)(); const st = Number(q.query.start); r.json({ now, cfg: c, day: isFinite(st) && st > 0 ? S.careerDay(st, now, c) : undefined, nextDayIn: isFinite(st) && st > 0 ? S.nextDayIn(st, now, c) : undefined, trDay: S.trDayKey(now) }); });
   app.post('/api/clock/heartbeat', auth, async (q, r) => { const id = (q as any).user.id; const now = (cfg.now || Date.now)(); const c = await clockCfgNow(); const key = `mclock:${id}`; const m: S.MatchClock = (await store.kvGet(key)) || S.newMatchClock(now); S.advanceMatch(m, now, c); const hb = S.heartbeat(m, now, c); await store.kvPut(key, m); r.status(hb.ok ? 200 : 429).json({ ok: hb.ok, err: hb.err, minute: Math.floor(m.minute), now }); });
+  const comm = new Community(store, cfg.now);
+  app.get('/api/community', async (q, r) => { let uid: number | undefined; try { uid = (q as any).user?.id; } catch { /* misafir */ } r.json(await comm.view(uid)); });
+  app.get('/api/community/me', auth, async (q, r) => r.json(await comm.view((q as any).user.id)));
+  app.post('/api/community/gift', auth, async (q, r) => { const res = await comm.claim((q as any).user.id); r.status('error' in res ? 400 : 200).json(res); });
+  app.get('/admin/community', admin, async (_q, r) => r.json(await comm.cfg()));
+  app.put('/admin/community', admin, async (q, r) => r.json(await comm.put(q.body || {})));
   app.get('/admin/clock', admin, async (_q, r) => r.json({ cfg: await clockCfgNow() }));
   app.put('/admin/clock', admin, async (q, r) => { const c = S.clockCfg(q.body || {}); await store.kvPut('clock:cfg', c); r.json({ ok: true, cfg: c }); });
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));

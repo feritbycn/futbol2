@@ -21,6 +21,12 @@ const ok = <T>(v: T): T => v;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 export interface ClanHooks { win?(uid: number, matchId: string): Promise<unknown>; donate?(uid: number, amount: number, key: string): Promise<unknown>; checkin?(uid: number, day: string): Promise<unknown>; practice?(uid: number, day: string): Promise<unknown>; ad?(uid: number, key: string): Promise<unknown>; tour?(uid: number, matchId: string): Promise<unknown> }
+/** 43: klan kısaltması 2–5 büyük harf/rakam; normalize + benzer-görünüm iskeleti (0→O, 1→I, 5→S, 8→B) ile global benzersiz; uygunsuz/taklit kısaltmalar reddedilir. */
+const TAG_BLOCK = ['SEX', 'PORN', 'FUCK', 'FCK', 'SHIT', 'AMK', 'AQ', 'SIK', 'SIKTIR', 'OROS', 'PIC', 'NAZI', 'KKK', 'ISIS', 'PKK'];
+const TAG_RESERVED = ['ADMIN', 'MOD', 'STAFF', 'DEV', 'GM', 'SYS', 'FIFA', 'UEFA', 'TFF', 'NIKE', 'ADIDAS', 'CLAUDE', 'ANTHR'];
+export const normTag = (t: string) => String(t || '').normalize('NFKC').toUpperCase().replace(/[\s\[\]]/g, '');
+export const tagSkeleton = (t: string) => normTag(t).replace(/0/g, 'O').replace(/1/g, 'I').replace(/5/g, 'S').replace(/8/g, 'B').replace(/Z/g, '2').replace(/2/g, 'Z');
+export function tagCheck(raw: string): 'ok' | 'invalid' | 'blocked' | 'reserved' { const t = normTag(raw); if (!/^[A-Z0-9]{2,5}$/.test(t)) return 'invalid'; const sk = tagSkeleton(t); if (TAG_BLOCK.some((b) => sk.includes(tagSkeleton(b)))) return 'blocked'; if (TAG_RESERVED.some((r) => sk === tagSkeleton(r))) return 'reserved'; return 'ok'; }
 export class ClanService {
   hooks: ClanHooks = {};
   /** 63/64: kalıcı olay defteri (isteğe bağlı bağlanır); ödül/sonuç olayları buradan tüketicilere dağıtılır. */
@@ -116,8 +122,8 @@ export class ClanService {
   async createClan(uid: number, uname: string, p: { name: string; tag: string; desc?: string; crest?: string; joinMode?: Clan['joinMode'] }): Promise<Clan | Err> {
     return this.lock(async () => {
       if (await this.clanIdOf(uid)) return { error: 'already_in_clan' };
-      const name = p.name.trim(), tag = p.tag.trim().toUpperCase(); if (!/^[\p{L}\p{N} _.-]{3,24}$/u.test(name) || !/^[A-Z0-9]{2,4}$/.test(tag)) return { error: 'invalid' };
-      const all = await this.listClans(); if (all.some((c) => c.name.toLowerCase() === name.toLowerCase())) return { error: 'name_taken' };
+      const name = p.name.trim(), tag = normTag(p.tag); if (!/^[\p{L}\p{N} _.-]{3,24}$/u.test(name)) return { error: 'invalid' }; { const tc = tagCheck(tag); if (tc !== 'ok') return { error: tc === 'invalid' ? 'invalid' : 'tag_' + tc }; }
+      const all = await this.listClans(); if (all.some((c) => c.name.toLowerCase() === name.toLowerCase())) return { error: 'name_taken' }; if (all.some((c) => tagSkeleton(c.tag) === tagSkeleton(tag))) return { error: 'tag_taken' };
       const cd = (await this.store.kvGet(`leftat:${uid}`)) as number | undefined; if (cd && this.now() - cd < 24 * 3600_000) return { error: 'switch_cooldown' };
       const nid = ((await this.store.kvGet('clannext')) as number | undefined) || 1; await this.store.kvPut('clannext', nid + 1); const t = this.now();
       const c: Clan = { id: nid, name, tag, desc: (p.desc || '').slice(0, 200), crest: p.crest || 'c01', leaderId: uid, createdAt: t, centerLevel: 1, xp: 0, prestige: 10, motivation: 50, seen: [], fans: 1000, fanSeen: [], balance: 0,
@@ -487,6 +493,16 @@ export class ClanService {
   /** 30/64: sistem sohbet mesajı (olay haberi). Özel reklam/satın alma/bağış tutarı gibi ayrıntılar KABUL EDİLMEZ (kara liste). */
   async systemChat(clanId: number, text: string) { if (/reklam|ad[ _]?view|satın|satin|purchase|bağış tutar|tutar|TL\b/i.test(text)) return false; const key = `clanchat:${clanId}`; const list: any[] = (await this.store.kvGet(key)) || []; list.push({ id: list.length + 1, ts: this.now(), uid: 0, name: 'Sistem', body: text.slice(0, 200), system: true }); if (list.length > 300) list.shift(); await this.store.kvPut(key, list); return true; }
   /** Klan duyurusu: yalnız 'announce' yetkisi (başkan/yardımcı); haber akışına ve sistem sohbetine yazılır; kısa ve ayrıntısız metin. */
+  /** Lider kısaltmayı değiştirir (mevcut klanlar için güvenli geçiş: kısaltma kuralı ihlal ediyorsa tagPending işaretlidir). Üyelik kısaltmayı kullanıcı adına KAYDETMEZ; gösterim klandan türetilir. */
+  async setTag(uid: number, raw: string): Promise<{ ok: true; tag: string } | Err> {
+    return this.lock(async () => { const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (c.members[uid]?.role !== 'leader') return { error: 'forbidden' }; const tag = normTag(raw); const tc = tagCheck(tag); if (tc !== 'ok') return { error: tc === 'invalid' ? 'invalid' : 'tag_' + tc };
+      if ((await this.listClans()).some((o) => o.id !== c.id && tagSkeleton(o.tag) === tagSkeleton(tag))) return { error: 'tag_taken' }; const last = (c as any).tagAt as number | undefined; if (last && this.now() - last < 7 * 24 * 3600_000 && !(c as any).tagPending) return { error: 'tag_cooldown' };
+      c.tag = tag; (c as any).tagAt = this.now(); delete (c as any).tagPending; await this.putClan(c); return { ok: true as const, tag }; });
+  }
+  /** Açılışta/yönetimde çağrılır: kuralı ihlal eden ya da çakışan mevcut etiketleri değiştirmeden "seçim bekliyor" işaretler (veri kaybı yok). */
+  async tagMigration(): Promise<number> {
+    return this.lock(async () => { const all = (await this.listClans()).sort((a, b) => a.createdAt - b.createdAt || a.id - b.id); const seen = new Set<string>(); let n = 0; for (const c of all) { const sk = tagSkeleton(c.tag); const bad = tagCheck(c.tag) !== 'ok' && !/^[A-Z0-9]{2,4}$/.test(c.tag); const dup = seen.has(sk); if ((bad || dup) && !(c as any).tagPending) { (c as any).tagPending = true; await this.putClan(c); n++; } else if (!dup) seen.add(sk); } return n; });
+  }
   async announce(uid: number, text: string): Promise<{ ok: true } | Err> {
     return this.lock(async () => { const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'announce')) return { error: 'forbidden' }; const b = String(text || '').trim().slice(0, 200); if (!b) return { error: 'empty' };
       if (!(await this.systemChat(c.id, `Duyuru: ${b}`))) return { error: 'private_detail' }; await this.news(c.id, 'announcement', { text: b, by: c.members[uid].name }); return { ok: true as const }; });

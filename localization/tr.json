@@ -2228,5 +2228,6 @@
   "spons.sameBrand": "Bu marka zaten başka bir forma alanında.",
   "spons.sameCat": "Aynı kategoriden bir marka başka forma alanında aktif.",
   "menu.emergency": "Acil Yönetim Merkezi",
-  "notif.newsUnread": "Okunmamış haber: {n}"
+  "notif.newsUnread": "Okunmamış haber: {n}",
+  "menu.community": "Topluluk Kanallarımız"
 }

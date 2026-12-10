@@ -35,7 +35,7 @@ export function ProfileBar() {
   return (
     <div className="pbar">
       <button className="pb-club" onClick={() => go('profile')}><Emblem club={s.club} size={44} />
-        <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={14} />} <UserName name={s.username} crest={s.clan?.crest} size={14} /> · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span></span></button>
+        <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={14} />} <UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={14} /> · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span></span></button>
       <Capsule kind="gold" icon="coin" value={money(s.money)} onPlus={() => go('store')} />
       <Capsule kind="gem" icon="gem" value={s.diamonds.toLocaleString()} onPlus={() => go('store')} />
     </div>
@@ -96,9 +96,9 @@ const myFx = (): { kind: string; animated: boolean } => {
   } catch { /* depolama kapalı */ }
   return { kind: 'none', animated: false };
 };
-export const UserName = ({ name, crest, size = 18, self = true }: { name: string; crest?: string; size?: number; self?: boolean }) => {
+export const UserName = ({ name, crest, size = 18, self = true, tag }: { name: string; crest?: string; size?: number; self?: boolean; tag?: string }) => {
   const fx = self ? myFx() : { kind: 'none', animated: false };
-  const inner = <><Crest id={crest} size={size} />{name}</>;
+  const inner = <><Crest id={crest} size={size} />{tag ? <b className="ctag">[{tag}] </b> : null}{name}</>;
   return <span className="uname">{fx.kind === 'none' ? inner : <span className={`fxp ${fx.kind}`} style={fx.animated ? undefined : { animation: 'none' }}>{inner}</span>}</span>;
 };
 

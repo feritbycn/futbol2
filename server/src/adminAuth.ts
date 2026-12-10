@@ -25,7 +25,7 @@ const RULES: [RegExp, Record<string, Perm>][] = [
   [/^\/admin\/clan\/[^/]+\/ledger\/verify/, { '*': 'ops.read' }], [/^\/admin\/clan\/[^/]+\/ledger\//, { GET: 'payments.read', '*': 'payments.write' }],
   [/^\/admin\/(disc-cfg|clan-cfg|club-config|config-log)/, { GET: 'config.read', '*': 'config.write' }],
   [/^\/admin\/(disc-stats|disc-suspects|skx\/suspicious|overview|release-status)/, { '*': 'ops.read' }],
-  [/^\/admin\/tournaments/, { '*': 'tournaments.write' }], [/^\/admin\/social\//, { '*': 'social.moderate' }], [/^\/admin\/feedback/, { '*': 'social.moderate' }], [/^\/admin\/flags/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/clock/, { GET: 'config.read', '*': 'config.write' }],
+  [/^\/admin\/tournaments/, { '*': 'tournaments.write' }], [/^\/admin\/social\//, { '*': 'social.moderate' }], [/^\/admin\/feedback/, { '*': 'social.moderate' }], [/^\/admin\/flags/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/clock/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/community/, { GET: 'config.read', '*': 'config.write' }],
 ];
 export const permFor = (method: string, path: string): Perm | '*owner' => { for (const [re, m] of RULES) if (re.test(path)) return (m[method] || m['*'] || '*owner') as Perm; return '*owner'; };
 export const can = (roles: string[], perm: Perm | '*owner') => roles.some((r) => { const p = ROLES[r]; if (!p) return false; if ((p as string[]).includes('*')) return true; if (perm === '*owner') return false; return (p as string[]).includes(perm); });

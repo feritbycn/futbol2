@@ -19,7 +19,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   R.get('/clans', async (_q, res) => res.json((await svc.listClans()).filter((c) => Object.keys(c.members).length).map(brief)));
   R.get('/clan/me', async (req, res) => {
     const c = await svc.clanOf(uid(req)); if (!c) return res.json({ clan: null, wallet: await svc.wallet(uid(req)) }); const me = c.members[uid(req)]; const full = S.can(me.role, 'viewFinanceDetail');
-    res.json({ clan: { ...brief(c), center: await svc.centerInfo(c), leaderId: c.leaderId, motivation: c.motivation, balance: c.balance, stats: c.stats, effects: c.effects, role: me.role, perms: S.ROLE_PERMS[me.role], applications: S.can(me.role, 'approve') ? c.applications : [], proposals: c.proposals.map((p) => ({ ...p, eligible: undefined })),
+    res.json({ clan: { ...brief(c), center: await svc.centerInfo(c), leaderId: c.leaderId, tagPending: !!(c as any).tagPending, motivation: c.motivation, balance: c.balance, stats: c.stats, effects: c.effects, role: me.role, perms: S.ROLE_PERMS[me.role], applications: S.can(me.role, 'approve') ? c.applications : [], proposals: c.proposals.map((p) => ({ ...p, eligible: undefined })),
       members: Object.values(c.members).map((m) => ({ userId: m.userId, name: m.name, role: m.role, lastActive: m.lastActive, joinedAt: m.joinedAt })) , detail: full }, wallet: await svc.wallet(uid(req)), effect: await svc.userEffect(uid(req)) });
   });
   R.post('/clan', async (req, res) => { const b = S1(z.object({ name: z.string(), tag: z.string(), desc: z.string().optional(), crest: z.string().optional(), joinMode: z.enum(['open', 'approval', 'invite']).optional() }), req, res); if (!b) return;
@@ -46,6 +46,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   R.get('/clan/ledger', async (req, res) => send(res, await svc.ledgerView(uid(req), { filter: String(req.query.filter || 'all'), search: String(req.query.q || ''), page: Number(req.query.page) || 1, size: Number(req.query.size) || 20 })));
   R.post('/clan/spend', async (req, res) => { const b = S1(z.object({ amount: z.number().int(), note: z.string().max(80) }), req, res); if (!b) return; send(res, await svc.spend(uid(req), b.amount, b.note)); });
   R.post('/clan/vote', async (req, res) => { const b = S1(z.object({ id: z.string(), yes: z.boolean() }), req, res); if (!b) return; send(res, await svc.vote(uid(req), b.id, b.yes)); });
+  R.post('/clan/tag', async (req, res) => { const b = S1(z.object({ tag: z.string().min(1).max(8) }), req, res); if (!b) return; const r = await svc.setTag(uid(req), b.tag); res.status('error' in r ? (r.error === 'forbidden' ? 403 : 400) : 200).json(r); });
   R.post('/clan/announce', async (req, res) => { const b = S1(z.object({ text: z.string().max(200) }), req, res); if (!b) return; const r = await svc.announce(uid(req), b.text); res.status('error' in r ? (r.error === 'forbidden' ? 403 : 400) : 200).json(r); });
   R.get('/clan/news', async (req, res) => send(res, await svc.newsList(uid(req))));
   R.get('/clan/chat', async (req, res) => send(res, await svc.chatList(uid(req))));

@@ -2228,5 +2228,6 @@
   "spons.sameBrand": "This brand already sponsors another kit area.",
   "spons.sameCat": "A brand of the same category is active on another kit area.",
   "menu.emergency": "Emergency Center",
-  "notif.newsUnread": "Unread news: {n}"
+  "notif.newsUnread": "Unread news: {n}",
+  "menu.community": "Our Community"
 }

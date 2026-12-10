@@ -66,7 +66,7 @@ export function ClanHub() {
     {me.d && !clan && <NoClan wallet={me.d.wallet} onChange={refresh} />}
     {clan && <>
       <div className="row2" style={{ gap: 4, overflowX: 'auto', margin: '0 0 8px' }}>{TABS.map((x) => <button key={x} className={`btn sm ${tab === x ? '' : 'sec'}`} onClick={() => setTab(x)}>{t(`v2.tab.${x}`)}</button>)}</div>
-      {tab === 'overview' && <><Overview clan={clan} wallet={me.d.wallet} effect={me.d.effect} /><CenterCard clan={clan} onChange={refresh} /></>}
+      {tab === 'overview' && <><Overview clan={clan} wallet={me.d.wallet} effect={me.d.effect} onChange={refresh} /><CenterCard clan={clan} onChange={refresh} /></>}
       {tab === 'members' && <Members clan={clan} onChange={refresh} effect={me.d.effect} />}
       {tab === 'tournaments' && <Tournaments clan={clan} onChange={refresh} />}
       {tab === 'news' && <News />}
@@ -112,11 +112,12 @@ function CenterCard({ clan, onChange }: { clan: any; onChange: () => void }) {
   return <div className="card"><b>Klan Merkezi — Seviye {c.level} • kapasite {c.cap}</b><div className="sm mut">Klan XP (resmi sportif olaylardan): <b>{fmt(c.xp)}</b> • Merkez seviyesi klan XP&apos;den ayrıdır{c.nextCapAt ? ` • Seviye ${c.nextCapAt}: kapasite ${c.nextCap}` : ''}</div>
     {c.cost != null ? <button className="btn full" style={{ marginTop: 6, minHeight: 44 }} disabled={!can || busy || clan.balance < c.cost} onClick={up}>Geliştir ({fmt(c.cost)} TL)</button> : <div className="sm">En yüksek seviye</div>}{!can && <div className="sm mut">Geliştirme yetkisi: başkan / yardımcı</div>}{can && c.cost != null && clan.balance < c.cost && <div className="sm" style={{ color: 'var(--red)' }}>Kasa yetersiz</div>}</div>;
 }
-function Overview({ clan, wallet, effect }: { clan: any; wallet: any; effect: any }) {
+function Overview({ clan, wallet, effect, onChange }: { clan: any; wallet: any; effect: any; onChange: () => void }) {
   const pt = S.prestigeTier(clan.prestige), ft = S.fanTitle(clan.fans); const go = useStore((x) => x.go);
   const tr = getTestRank(); const kind: S.EffectKind = tr ? S.effectForRank(tr) : effect?.kind || 'none'; const animated = tr ? S.ANIMATED[kind] : !!effect?.animated;
   return <>
     <EffectFrame kind={kind} animated={animated}><div className="card"><div className="row2"><FxCrest kind={kind} animated={animated}><Crest id={clan.crest} size={52} /></FxCrest><b style={{ fontSize: 18 }}>{clan.name}</b><Tag>{clan.tag}</Tag>{kind !== 'none' && <Tag c="y">{t(`v2.effect.${kind}`)}</Tag>}</div><p className="sm mut">{clan.desc || '—'}</p>
+      {clan.perms?.includes('setRoles') ? <TagEdit cur={clan.tag} pending={clan.tagPending} done={onChange} /> : null}
       <div className="row sm"><span>{t('v2.members')}</span><span className="sp" /><b>{clan.memberCount}/{clan.cap}</b></div>
       <div className="row sm"><span>{t('v2.prestige')}</span><span className="sp" /><b>{Math.round(clan.prestige)} · {pt.name}</b></div><Bar v={clan.prestige} kind="y" />
       <div className="row sm" style={{ marginTop: 6 }}><span>{t('v2.motivation')}</span><span className="sp" /><b>{Math.round(clan.motivation)}</b></div><Bar v={clan.motivation} kind="g" />
@@ -403,4 +404,11 @@ export function ClanTest() {
     <div className="card"><h3>{t('v2.test.member')}</h3>{names.map((n, i) => <div className="plist" key={n}><span className="sp"><PlayerFx kind={kind} animated={animated}><b>{n.split(' ')[0]}</b></PlayerFx> {kind !== 'none' && <span className={`fxtag ${kind}`}>{t(`v2.effect.${kind}`)}</span>}<br /><small className="mut">{t(`v2.role.${i === 0 ? 'leader' : 'member'}`)}</small></span></div>)}</div>
     <div className="card"><h3>{t('v2.test.chat')}</h3><div className="sm"><PlayerFx kind={kind} animated={animated}><b>{names[0].split(' ')[0]}</b></PlayerFx> {kind !== 'none' && <span className={`fxtag ${kind}`}>{t(`v2.effect.${kind}`)}</span>}: Selam klan! 👋</div></div>
   </Page>;
+}
+
+function TagEdit({ cur, pending, done }: { cur: string; pending?: boolean; done: () => void }) {
+  const notify = useStore((x) => x.notify); const [v, setV] = useState(cur);
+  const msg: Record<string, string> = { tag_length: 'Etiket 2–5 karakter olmalı', tag_chars: 'Yalnız harf ve rakam', tag_blocked: 'Bu etiket kullanılamaz', tag_reserved: 'Ayrılmış etiket', tag_taken: 'Etiket kullanımda', tag_cooldown: 'Etiket 7 günde bir değişir' };
+  const save = async () => { const r = await api<any>('POST', '/api/clan/tag', { tag: v }); notify(r.ok ? 'Etiket güncellendi' : (msg[r.data?.error] || 'Değiştirilemedi')); if (r.ok) done(); };
+  return <div className="row sm" style={{ gap: 6 }}><span>Etiket{pending ? ' ⚠ (seçim bekliyor)' : ''}</span><span className="sp" /><input style={{ width: 80, minHeight: 44 }} maxLength={5} value={v} onChange={(e) => setV(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /><button className="btn sm" disabled={v.length < 2 || v === cur && !pending} onClick={save}>Kaydet</button></div>;
 }
