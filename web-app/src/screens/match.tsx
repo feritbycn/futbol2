@@ -21,6 +21,8 @@ import { Page, TacticsPanel } from './main';
 import { LIVE } from '../game/live';
 import * as MS from '../game/matchservice';
 import * as D from '../game/discipline';
+import * as S from '@fi/shared';
+import * as Cal from '../game/calendar';
 
 
 export function PreMatch() {
@@ -39,7 +41,8 @@ export function PreMatch() {
         <div className="seg">{(['auto', 'mixed', 'manual'] as const).map((m) => <button key={m} className={s.mode === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.mode = m; })}>{t(`match.${m}`)}</button>)}</div><p className="sm mut">{t(`match.${s.mode}Desc`)}</p>
         <h3>{t('match.watch.summary').split('(')[0] && t('league.speed') && t('match.speed')}</h3>
         <div className="seg" style={{ flexDirection: 'column' }}>{(['fast', 'summary', 'normal', 'detailed'] as const).map((m) => <button key={m} className={s.watch === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.watch = m; })}>{t(`match.watch.${m}`)}</button>)}</div></div>
-      <button className="btn full" onClick={() => { if (problemsOf(s).injured.length || problemsOf(s).banned.length) return setFix(true); if (banned.length) return setBm(true); if (MS.isActive() && MS.get()!.fixtureId !== f.id) return useStore.getState().notify(getLang() === 'tr' ? 'Başka bir maç sürüyor; aynı anda tek maç.' : 'Another match is running; one match at a time.'); unlockSfx(); mut((x: G.Save) => { const ff = x.fixtures.find((q) => q.id === f.id); if (ff) C.beginMatch(x, ff); }); go('live', { fixtureId: f.id }); }}><Icon name="ball" size={16} /> {t('match.start')}</button>
+      {(() => { const md = S.matchDay(f.round), today = Cal.calRead(s).day, wait = md - today; const lg = getLang() === 'tr'; return <div className="card row" style={{ gap: 8 }}><Icon name="clock" size={16} /><span className="sp sm">{lg ? 'Maç tarihi' : 'Match date'}: <b>{Cal.dateStr(s, md, lg ? 'tr' : 'en')}</b><br /><span className="mut">{lg ? 'Bugün' : 'Today'}: {Cal.dateStr(s, today, lg ? 'tr' : 'en')}{wait > 0 ? ` · ${wait} ${lg ? 'gün kaldı' : 'days left'}` : ''}</span></span>{wait > 0 && <button className="btn sm" onClick={() => mut((x: G.Save) => Cal.goToNextMatch(x))}>{lg ? 'Maç gününe git' : 'Go to match day'}</button>}</div>; })()}
+      <button className="btn full" disabled={S.matchDay(f.round) > Cal.calRead(s).day} onClick={() => { if (problemsOf(s).injured.length || problemsOf(s).banned.length) return setFix(true); if (banned.length) return setBm(true); if (MS.isActive() && MS.get()!.fixtureId !== f.id) return useStore.getState().notify(getLang() === 'tr' ? 'Başka bir maç sürüyor; aynı anda tek maç.' : 'Another match is running; one match at a time.'); unlockSfx(); mut((x: G.Save) => { const ff = x.fixtures.find((q) => q.id === f.id); if (ff) C.beginMatch(x, ff); }); go('live', { fixtureId: f.id }); }}><Icon name="ball" size={16} /> {t('match.start')}</button>
       <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => go('oppAnalysis', { opp: f.home === G.MY_ID ? f.away : f.home })}>{tr ? 'Rakip analizi' : 'Opponent analysis'}</button>
       <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => go('team')}>{t('nav.team')}</button>
     </Page>

@@ -1,3 +1,4 @@
+import { dateStr, calRead } from '../game/calendar';
 import React, { useEffect, useRef } from 'react';
 import { emblemSvg, jerseySvg, xpForNextLevel, effectForRank, ANIMATED } from '@fi/shared';
 import { t, fmt, getLang } from '../i18n';
@@ -36,6 +37,7 @@ export function ProfileBar() {
     <div className="pbar">
       <button className="pb-club" onClick={() => go('profile')}><Emblem club={s.club} size={44} />
         <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={14} />} <UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={14} /> · Lv. {s.managerLevel}</small><span className="xp"><i style={{ width: `${Math.min(100, (s.xp / need) * 100)}%` }} /></span></span></button>
+      <span className="cap date" title="Oyun tarihi"><Icon name="clock" size={14} /><b style={{ fontSize: 11 }}>{dateStr(s, calRead(s).day, getLang() === 'tr' ? 'tr' : 'en')}</b></span>
       <Capsule kind="gold" icon="coin" value={money(s.money)} onPlus={() => go('store')} />
       <Capsule kind="gem" icon="gem" value={s.diamonds.toLocaleString()} onPlus={() => go('store')} />
     </div>
