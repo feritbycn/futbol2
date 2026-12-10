@@ -388,7 +388,7 @@ export function buy(s: Save, id: string): { ok: boolean; err?: string } {
   { const own = (p as any)._seller !== undefined ? (p as any)._seller : WM.ownerOf(s, id); const cl = WM.claim(s, id, own === undefined ? null : own, MY_ID, { fee: price, kind: 'buy' }); if (!cl.ok) { s.market = s.market.filter((x) => x.id !== id); return { ok: false, err: cl.err === 'player_moved' ? 'transfer.moved' : 'transfer.unknown' }; } } // CAS: tek kazanan
   s.money -= price; s.market = s.market.filter((x) => x.id !== id);
   C.onBuyPlayer(s, p, price);
-  s.players.push({ ...p, fitness: 100, contract: { ...p.contract, salary: weeklySalary(p.marketValue) } });
+  s.players.push({ ...p, fitness: 100, _src: 'normal_transfer', contract: { ...p.contract, salary: weeklySalary(p.marketValue) } } as Player);
   s.purchases[p.id] = { cost: price, value: p.marketValue }; s.stats.bought++; s.chemistry = clamp(s.chemistry - 1, 0, 100);
   addXp(s, 5); repairLineup(s); Press.onBuy(s, p); return { ok: true };
 }

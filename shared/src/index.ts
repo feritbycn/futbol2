@@ -31,3 +31,4 @@ export * from './v2/careerCal';
 export * from './loanMarket';
 export * from './packs';
 export * from './clock';
+export * from './globalMarket';

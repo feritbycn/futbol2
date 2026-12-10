@@ -34,7 +34,7 @@ export function open(s: Save, packId: string): { ok: boolean; err?: string; rec?
   const pk = p.inv.find((x) => x.id === packId && !x.opened); if (!pk) return { ok: false, err: 'not_found' };
   if (s.players.length >= 30) return { ok: false, err: 'squad_full' };
   const pv = preview(s, pk); const r = createRng(`packgen:${s.username}:${pk.id}`);
-  const pl = generatePlayer(r, { gender: s.club.gender, ovr: pv.ovr, position: pv.position as any, age: pv.age, index: p.seq + 500, seedKey: pk.id }); pl.id = `PP-${pk.id}`; pl.form = Math.max(pl.form, 60); (pl as any)._src = pk.test ? 'test-pack' : 'pack'; (pl as any)._ovr0 = pv.ovr;
+  const pl = generatePlayer(r, { gender: s.club.gender, ovr: pv.ovr, position: pv.position as any, age: pv.age, index: p.seq + 500, seedKey: pk.id }); pl.id = `PP-${pk.id}`; pl.form = Math.max(pl.form, 60); (pl as any)._src = pk.test ? 'paid_pack' : pk.source === 'store' ? 'paid_pack' : 'free_pack'; (pl as any)._ovr0 = pv.ovr;
   if (pk.type === 'youth') pl.potential = Math.max(pl.potential, Math.min(95, pv.ovr + 12));
   pl.contract = { ...pl.contract, seasonsLeft: Math.max(2, pl.contract.seasonsLeft) };
   s.players.push(pl); pk.opened = true; p.inv = p.inv.filter((x) => x.id !== packId);

@@ -2206,5 +2206,6 @@
   "var.none": "No VAR reviews in this match.",
   "menu.loans": "Loan market",
   "menu.packs": "Player packs",
-  "menu.autotd": "Auto technical staff"
+  "menu.autotd": "Auto technical staff",
+  "menu.gmarket": "Global transfer market"
 }

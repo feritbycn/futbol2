@@ -1,0 +1,9 @@
+import { eligibility, refValue, priceBand, type AssetSource, type Eligibility, type Player } from '@fi/shared';
+import type { Save } from './state';
+/** 17: kartta Global Pazara Uygun / Kariyere Bağlı / İncelemede göstergesi. Kaynağı olmayan eski kayıt otomatik uygun SAYILMAZ. */
+export const sourceOf = (p: Player): AssetSource | 'unknown' => ((p as any)._src as AssetSource) || 'unknown';
+export const eligOf = (p: Player): Eligibility => { if ((p as any)._loanId || (p as any)._loanLeft != null) return 'career_bound'; if (((p as any).stars || 0) > 0 && (p as any)._paidDev) return 'career_bound'; return eligibility(sourceOf(p)); };
+export const snapOf = (p: Player) => ({ name: p.name, ovr: p.ovr, age: p.age, potential: p.potential, seasonsLeft: p.contract.seasonsLeft, position: p.position, nationality: p.nationality, gender: p.gender, stars: p.stars });
+export const refOf = (p: Player) => refValue(snapOf(p) as any);
+export const bandOf = (p: Player) => priceBand(refOf(p));
+export const canList = (s: Save, p: Player, inMatch = false): { ok: boolean; err?: 'career_bound' | 'review' | 'in_match' | 'loaned' } => { if ((p as any)._loanId) return { ok: false, err: 'loaned' }; if (inMatch) return { ok: false, err: 'in_match' }; const e = eligOf(p); return e === 'eligible' ? { ok: true } : { ok: false, err: e === 'review' ? 'review' : 'career_bound' }; };

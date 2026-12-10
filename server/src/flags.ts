@@ -4,6 +4,7 @@ export interface FlagDef { key: string; def: boolean; desc: string; prereq?: (en
 export const FLAGS: FlagDef[] = [
   { key: 'npcLoanMarket', def: true, desc: 'NPC kiralama pazarı (kişisel kariyer)' },
   { key: 'userLoanMarket', def: false, desc: 'Kullanıcılar arası anonim kiralama (USER_LOAN_MARKET_ENABLED)', prereq: (e) => (e.USER_LOAN_RISK_VERIFIED === '1' ? null : 'risk_checks_not_verified') },
+  { key: 'globalMarket', def: false, desc: 'Anonim global transfer pazarı (aşamalı yayın; düşük likiditede kapalı başlar)' },
   { key: 'varEnabled', def: true, desc: 'VAR incelemesi (yeni maçlar; geçmiş maçlar değişmez)' },
   { key: 'liveScore', def: false, desc: 'Gerçek canlı skor altyapısı', prereq: (e) => (e.LIVE_SCORE_API_KEY ? null : 'api_key_missing') },
   { key: 'playBilling', def: false, desc: 'Google Play ödemeleri', prereq: (e) => (e.PLAY_BILLING_VERIFIED === '1' ? null : 'billing_not_verified') },
