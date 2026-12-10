@@ -2,6 +2,7 @@ import * as S from '@fi/shared';
 import type { Save } from './state';
 import { MY_ID, leagueOf, standings, world } from './state';
 import * as C from './club';
+import * as Bank from './bank';
 
 /**
  * 50/64 Yönetim kurulu ve sezon hedefleri.
@@ -38,7 +39,7 @@ export function makeGoals(s: Save, pressure: 0 | 1 | 2): Goal[] {
   const lg = leagueOf(s.leagueId), e = ensure(s), exp = expectedRank(s), safe = lg.teams - lg.downSpots;
   const target = exp > safe ? Math.max(1, safe) : S.clamp(exp - 1, 1, Math.max(1, safe));
   const base = Math.max(500, Math.round(lg.prizeFirst * 0.012 / 100) * 100);
-  const budget = Math.max(10_000, Math.round(Math.max(0, s.money) * 0.3 / 1000) * 1000) * (pressure ? 0.8 : 1);
+  const budget = Math.max(10_000, Math.round(Math.max(0, Bank.netMoney(s)) * 0.3 / 1000) * 1000) * (pressure ? 0.8 : 1);
   const fans0 = e.seasonStart?.fans ?? e.fans;
   return [
     { id: 'league', target, reward: base * 2 },

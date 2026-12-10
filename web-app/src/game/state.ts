@@ -14,6 +14,7 @@ import * as Board from './board';
 import * as Career from './careerHist';
 import * as Awards from './awards';
 import * as Legends from './legends';
+import * as Bank from './bank';
 import * as Cups from './cups';
 import * as WN from './worldNews';
 import * as Press from './press';
@@ -365,6 +366,7 @@ export function buy(s: Save, id: string): { ok: boolean; err?: string } {
   const p = s.market.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
   const price = buyPrice(p);
   if (s.money < price) return { ok: false, err: 'transfer.noMoney' };
+  { const g = Bank.transferGate(s, price); if (!g.ok) return g; } // 55/64: aşırı borçta transfer kısıtı
   if (s.players.length >= 40) return { ok: false, err: 'transfer.squadFull' };
   { const own = (p as any)._seller !== undefined ? (p as any)._seller : WM.ownerOf(s, id); const cl = WM.claim(s, id, own === undefined ? null : own, MY_ID, { fee: price, kind: 'buy' }); if (!cl.ok) { s.market = s.market.filter((x) => x.id !== id); return { ok: false, err: cl.err === 'player_moved' ? 'transfer.moved' : 'transfer.unknown' }; } } // CAS: tek kazanan
   s.money -= price; s.market = s.market.filter((x) => x.id !== id);

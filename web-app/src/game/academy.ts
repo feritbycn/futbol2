@@ -9,6 +9,7 @@ import * as C from './club';
 import * as WM from './worldmkt';
 import * as K from './contracts';
 import * as Board from './board';
+import * as Bank from './bank';
 
 export const MIN_PRO_AGE = 18, SIGN_AGE_MAX = 17, MAX_SQUAD = 40, BOOST_COST = 2000;
 export type Trait = 'sprint' | 'vision' | 'wall' | 'sniper' | 'engine' | 'lateBloom';
@@ -77,5 +78,6 @@ export function openReport(s: Save, id: string) { const r = aOf(s).reports.find(
 /** Adayı akademiye al (bedel = yeni adayın değeri); kapasite + tek sefer. */
 export function signProspect(s: Save, id: string): { ok: boolean; err?: string } {
   const a = aOf(s), r = a.reports.find((x) => x.id === id); if (!r) return { ok: false, err: 'not_found' }; if (r.signed) return { ok: false, err: 'signed' }; if (!r.opened) return { ok: false, err: 'not_opened' }; if (r.age > SIGN_AGE_MAX) return { ok: false, err: 'too_old' }; if (a.youth.length >= capacity(s)) return { ok: false, err: 'academy_full' }; if (s.money < r.price) return { ok: false, err: 'common.insufficient' };
+  { const g = Bank.transferGate(s, r.price); if (!g.ok) return g; }
   C.book(s, { cat: 'transfers', amt: -r.price, key: `acadsign:${r.id}`, note: r.name }); r.signed = true; const y = { ...(r.p as Youth), joined: s.season, boosted: -1 }; a.youth.push(y); log(s, 'acad.signed', r.name, r.price); return { ok: true };
 }

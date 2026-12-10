@@ -2117,5 +2117,11 @@
   "news.award.manager": "You won Manager of the Year",
   "menu.legends": "Hall of Fame",
   "news.legend": "{name} has been named a club legend.",
-  "news.testimonial": "A testimonial was held for {name}; income {income}."
+  "news.testimonial": "A testimonial was held for {name}; income {income}.",
+  "menu.bank": "Bank",
+  "news.bank.loan": "Took a {amount} bank loan ({term} installments).",
+  "news.bank.watch": "Debt-to-wage-budget ratio rose: watch level.",
+  "news.bank.excess": "Excessive debt: new credit is frozen and paid transfers are restricted.",
+  "news.bank.normal": "Debt ratio is back to normal; restrictions lifted.",
+  "bank.transferBlocked": "Paid transfers are blocked due to excessive debt; reduce your debt first."
 }

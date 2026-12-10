@@ -2117,5 +2117,11 @@
   "news.award.manager": "Yılın Menajeri ödülünü kazandınız",
   "menu.legends": "Şeref Salonu",
   "news.legend": "{name} kulübün efsanesi ilan edildi.",
-  "news.testimonial": "{name} için jübile yapıldı; gelir {income}."
+  "news.testimonial": "{name} için jübile yapıldı; gelir {income}.",
+  "menu.bank": "Banka",
+  "news.bank.loan": "Bankadan {amount} kredi alındı ({term} taksit).",
+  "news.bank.watch": "Borç / maaş bütçesi oranı yükseldi: dikkat seviyesi.",
+  "news.bank.excess": "Aşırı borç: yeni kredi donduruldu, transfer harcaması kısıtlandı.",
+  "news.bank.normal": "Borç oranı normale döndü; kısıtlar kalktı.",
+  "bank.transferBlocked": "Aşırı borç nedeniyle ücretli transfer yapılamaz; borcu azaltın."
 }

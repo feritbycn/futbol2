@@ -5,6 +5,7 @@ import type { Player } from '@fi/shared';
 import type { Save } from './state';
 import { MY_ID, world, leagueOf } from './state';
 import * as C from './club';
+import * as Bank from './bank';
 import * as WM from './worldmkt';
 import { calRead } from './calendar';
 
@@ -37,7 +38,7 @@ export function preCandidates(s: Save, limit = 30): { p: Player; club: string | 
 }
 export function signPre(s: Save, id: string, o: { salary: number; seasons: number }): { ok: boolean; err?: string } {
   const c = preCandidates(s, 800).find((x) => x.p.id === id); if (!c) return { ok: false, err: 'transfer.unknown' }; if (cOf(s).pre.some((x) => x.id === id)) return { ok: false, err: 'transfer.already' }; if (o.salary < c.demand * 0.97) return { ok: false, err: 'contract.low' };
-  const bonus = o.salary * PRE_BONUS_WEEKS; if (s.money < bonus) return { ok: false, err: 'transfer.noMoney' }; C.book(s, { cat: 'transfers', amt: -bonus, key: `pre:${id}:${s.season}`, note: 'precontract' });
+  const bonus = o.salary * PRE_BONUS_WEEKS; if (s.money < bonus) return { ok: false, err: 'transfer.noMoney' }; { const g = Bank.transferGate(s, bonus); if (!g.ok) return g; } C.book(s, { cat: 'transfers', amt: -bonus, key: `pre:${id}:${s.season}`, note: 'precontract' });
   cOf(s).pre.push({ id, season: s.season + 1, salary: Math.round(o.salary), seasons: Math.min(MAX_YEARS, Math.max(1, o.seasons)), bonus, from: c.club }); cOf(s).log.unshift({ id, name: c.p.name, season: s.season, round: s.round, kind: 'pre', salary: Math.round(o.salary), seasons: o.seasons, club: c.club || undefined }); return { ok: true };
 }
 const news = (s: Save, key: string, tone: 'pos' | 'neg' | 'neu', p: Record<string, string | number>, ev: string) => S.pushNews(C.ensureEco(s), { key, tone, icon: 'handshake', cat: 'club', go: 'contracts', p, ev }, s.season, s.round, true);

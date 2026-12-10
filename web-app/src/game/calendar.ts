@@ -17,6 +17,7 @@ function migrateCal(s: Save): Cal { const last = Math.max(0, ...s.fixtures.filte
 export const myFixtures = (s: Save) => s.fixtures.filter((f) => isMine(f)).sort((a, b) => a.round - b.round);
 export const roundsOf = (s: Save) => Math.max(0, ...myFixtures(s).map((f) => f.round));
 export const nextMatch = (s: Save) => myFixtures(s).find((f) => !f.played);
+const nextFixId = (s: Save) => nextMatch(s)?.id;
 
 export type EvKind = 'press' | 'match' | 'income' | 'job' | 'contract' | 'window' | 'suspension' | 'rest' | 'season';
 export interface CalEvent { kind: EvKind; day: number; title: string; detail?: string; go?: string; ref?: string; played?: boolean; source: 'record' | 'rule' }
@@ -32,6 +33,7 @@ export function eventsOn(s: Save, day: number, name: (id: string) => string, lan
       const home = f.home === MY; const opp = home ? f.away : f.home; out.push({ kind: 'match', day, title: `${L(lang, 'Lig maçı', 'League match')} • ${name(opp)}`, detail: f.played ? `${f.hg}–${f.ag}` : L(lang, home ? 'Ev sahibi' : 'Deplasman', home ? 'Home' : 'Away'), played: f.played, go: f.played ? 'matches' : 'prematch', ref: f.id, source: 'record' });
       const h = s.history.find((x) => x.season === s.season && x.round === f.round); if (f.played && h) out.push({ kind: 'income', day, title: L(lang, 'Maç geliri (bilet/sponsor/gider)', 'Match income (gate/sponsor/costs)'), detail: `${h.money >= 0 ? '+' : ''}${h.money.toLocaleString()}`, go: 'finance', source: 'record' });
       else if (!f.played) out.push({ kind: 'income', day, title: L(lang, 'Maç günü geliri işlenecek', 'Match-day income will be booked'), detail: L(lang, 'bilet, sponsor, maaş', 'gate, sponsor, wages'), go: 'finance', source: 'rule' });
+      if (!f.played && f.id === nextFixId(s)) { const due = (((s as any).bank?.loans || []) as { closed?: string; paid: number; term: number; per: number; last: number }[]).filter((l) => !l.closed).reduce((t, l) => t + (l.paid + 1 >= l.term ? l.last : l.per), 0); if (due > 0) out.push({ kind: 'income', day, title: L(lang, 'Kredi taksiti (otomatik, tek düşüm)', 'Loan installment (automatic, single debit)'), detail: `-${due}`, go: 'bank', ref: 'bank:due', source: 'rule' }); }
       const ups = myFixtures(s).filter((x) => !x.played); for (const p of s.players.filter((q) => q.suspension > 0)) { const fin = ups[p.suspension - 1]; if (fin && fin.id === f.id) out.push({ kind: 'suspension', day, title: `${p.name}: ${L(lang, 'cezası bu maçla biter', 'suspension ends with this match')}`, go: 'discipline', source: 'record' }); }
     }
     if (f.played && md + 1 === day) out.push({ kind: 'rest', day, title: L(lang, 'Dinlenme ve kondisyon', 'Rest and recovery'), detail: L(lang, 'Maç sonrası toparlanma', 'Post-match recovery'), source: 'rule' });

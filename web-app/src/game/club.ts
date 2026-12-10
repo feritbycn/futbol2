@@ -10,6 +10,7 @@ import { PRED_TYPES, validPick, judge, summarize, skxLevel, MatchSummary } from 
 import type { Save } from './state';
 import * as S from './state';
 import * as SH from '@fi/shared';
+import * as Bank from './bank';
 
 export const ecoOf = (s: Save): Eco => ensureEco(s);
 
@@ -258,6 +259,7 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
   book(s, { cat: 'wages', amt: -wages, key: `wages:${s.season}:${R}` }); if (staff) book(s, { cat: 'staff', amt: -staff, key: `staff:${s.season}:${R}` });
   const run = stadiumRunCosts(e, s.stadiumStage, lg.tier, myHome); book(s, { cat: 'maint', amt: -run.total, key: `run:${s.season}:${R}` });
   if (e.debt) { const pay = Math.min(e.debt.per, e.debt.left); book(s, { cat: 'loans', amt: -pay, key: `debt:${s.season}:${R}` }); e.debt.left -= pay; if (e.debt.left <= 0) e.debt = null; }
+  Bank.collect(s); // 55/64: banka taksitleri (anahtarlı tek düşüm)
   if (e.optimized > 0) e.optimized--;
   // 3) işler (inşaat/bakım/etkinlik) tamamlanır
   for (const j of jobsDone(e, R + 1)) {
@@ -291,7 +293,7 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
   // 5) itibar
   const rank = S.myRank(s), lgTeams = lg.teams, ratio = 1 - (rank - 1) / Math.max(1, lgTeams - 1);
   const young = s.players.filter((p) => p.age <= 22 && p.ovr >= 55).length, reds = s.players.reduce((a, p) => a + p.stats.red, 0), apps = Math.max(1, s.stats.played);
-  repUpdate(e, { success: ratio * 100 * (0.7 + 0.1 * (4 - lg.tier) / 3) + s.titles * 3, finance: Math.max(0, Math.min(100, 50 + (s.money - e.seasonStart.money) / 2000)), stadium: Math.min(8, s.stadiumStage) * 10 + e.maint * 0.3 + Object.keys(e.biz).length * 3,
+  repUpdate(e, { success: ratio * 100 * (0.7 + 0.1 * (4 - lg.tier) / 3) + s.titles * 3, finance: Math.max(0, Math.min(100, 50 + (Bank.netMoney(s) - ((e.seasonStart as any).net ?? e.seasonStart.money)) / 2000)), stadium: Math.min(8, s.stadiumStage) * 10 + e.maint * 0.3 + Object.keys(e.biz).length * 3,
     staff: Object.values(s.staff).reduce((a, b) => a + b, 0) * 7, intl: Math.min(100, e.intl / Math.max(1, e.fans) * 300 + e.rep * 0.4), transfer: e.trust.transfer, dev: 30 + young * 8, discipline: Math.max(0, 100 - (reds / apps) * 120) }, lg.tier, cfg);
   // 6) haberler ve kriz
   const prevCrisis = (e.crisis || 0), cs = crisisStage({ money: s.money, weeklyCost: roundCost(s), sat: e.sat, debt: !!e.debt }); e.crisis = cs;
@@ -332,7 +334,7 @@ export function onSeasonEnd(s: Save, o: { rank: number; champion: boolean; promo
 }
 export function onSeasonStart(s: Save) {
   const e = ensureEco(s), prev = e.combine.sold; e.combine = { season: s.season, sold: 0, price: combineRefPrice(S.leagueOf(s.leagueId).tier), prevSold: prev, booked: false, renewalUsed: false };
-  e.seasonStart = { money: s.money, fans: e.fans, rep: e.rep }; e.tickets = {}; refreshOffers(s, false); e.maint = Math.max(e.maint, 50);
+  e.seasonStart = { money: s.money, fans: e.fans, rep: e.rep, net: Bank.netMoney(s) } as typeof e.seasonStart; e.tickets = {}; refreshOffers(s, false); e.maint = Math.max(e.maint, 50);
   pushNews(e, { tone: 'neu', icon: 'ticket', key: 'news.combineOpen' }, s.season, 1);
   ensureSales(s);
 }
