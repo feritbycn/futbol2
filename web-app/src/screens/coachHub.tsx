@@ -7,7 +7,9 @@ import { useStore } from '../game/store';
 import { playAd } from '../game/ads';
 import { Page } from './main';
 import { Modal } from '../ui/common';
-import { CoachCard, StarRow, specText, rarityText } from '../ui/CoachCard';
+import { CoachCard, CoachListCard, StarRow, SpIcons, specText, rarityText } from '../ui/CoachCard';
+import { FitName } from '../ui/card';
+import { asset, Flag } from '../ui/common';
 import { FlipBox } from '../ui/FlipBox';
 import { TD_CHARS } from '../game/coachCatalog';
 
@@ -21,9 +23,9 @@ const PACK_NAME: Record<string, [string, string]> = { bronze: ['Bronz Teknik Dir
 const bar = (v: number) => <span className="bar"><i style={{ width: `${Math.max(3, Math.min(100, v))}%` }} /></span>;
 /** TD kartı arka yüzü: uzmanlıklar, taktik yetenekleri, analiz, motivasyon ve gelişim etkileri (gerçek TD verisi). */
 function CoachBack({ c }: { c: K.Coach }) {
-  const need = c.level * 40, ab: [string, number][] = [[L('Hücum', 'Attack'), c.attrs.attack], [L('Savunma', 'Defense'), c.attrs.defense], [L('Taktik', 'Tactics'), c.attrs.tactic], [L('Kondisyon', 'Fitness'), c.attrs.fitness], [L('Rakip analizi', 'Analysis'), c.attrs.analysis], [L('Motivasyon', 'Motivation'), c.attrs.people], [L('Genç gelişim', 'Youth'), c.attrs.youth], [L('Kriz yönetimi', 'Crisis'), c.attrs.crisis]];
+  const need = c.level * 40, ab: [string, number][] = [[L('Hücum', 'Attack'), c.attrs.attack], [L('Savunma', 'Defense'), c.attrs.defense], [L('Taktik', 'Tactics'), c.attrs.tactic], [L('Liderlik', 'Leadership'), c.attrs.people], [L('Kondisyon yönetimi', 'Fitness management'), c.attrs.fitness], [L('Genç futbolcu geliştirme', 'Youth development'), c.attrs.youth], [L('Rakip analizi', 'Opponent analysis'), c.attrs.analysis], [L('Kriz yönetimi', 'Crisis management'), c.attrs.crisis]];
   return <div className="tdb"><div className="row" style={{ justifyContent: 'space-between' }}><b style={{ fontSize: 15 }}>{c.name}</b><span>GEN <b className="gold">{c.gen}</b> · {L('Sv', 'Lv')} {c.level}</span></div>
-    <h4>{L('Uzmanlıklar', 'Specialties')}</h4><div className="tdc-sp">{(c.sp12 || []).map((x) => <em key={x}>{specText(x)}</em>)}</div>
+    <h4>{L('Özel uzmanlıklar', 'Special specialties')}</h4><div className="tdc-sp">{(c.sp12 || []).map((x) => <em key={x}>{specText(x)}</em>)}</div>
     <h4>{L('Taktik yetenekleri', 'Tactical abilities')}</h4>{ab.map(([l, v]) => <div className="r" key={l}><span>{l}</span>{bar(v)}<b>{v}</b></div>)}
     <h4>{L('Gelişim', 'Development')}</h4><div className="r"><span>XP</span>{bar(Math.round((c.xp / need) * 100))}<b>{c.xp}</b></div><div className="r"><span>{L('Potansiyel', 'Potential')}</span>{bar(c.potential)}<b>{c.potential}</b></div>
     <div className="sm mut">{K.stageTxt(c.stars)} · {rarityText(c.stars)} · {L('Yıldız karar kalitesine sınırlı katkı verir; galibiyet garantisi yoktur.', 'Stars add limited decision quality; no win guarantee.')}</div></div>;
@@ -41,48 +43,94 @@ function Reveal({ c, gender, onClose }: { c: K.Coach; gender: 'M' | 'F'; onClose
     {gold && <div className="stc-t" style={{ textAlign: 'center', marginBottom: 6 }}>{L('5 YILDIZLI EFSANE!', '5-STAR LEGEND!')}</div>}<CoachCard c={c} gender={gender} />
     <button className="btn full" style={{ minHeight: 46, marginTop: 8 }}>{L('Devam', 'Continue')}</button></div></div>;
 }
-function PackBuy({ type, gender, onBuy, onClose }: { type: K.CoachPackType; gender: 'M' | 'F'; onBuy: () => void; onClose: () => void }) {
+function PackBuy({ type, gender, onBuy, onClose, oddsOnly }: { type: K.CoachPackType; gender: 'M' | 'F'; onBuy: () => void; onClose: () => void; oddsOnly?: boolean }) {
   const i = K.packInfo(type), odds = K.oddsFor(type, gender);
   return <Modal onClose={onClose}><h3 style={{ marginTop: 0 }}>{L(...PACK_NAME[type])}</h3>
     <table className="sm" style={{ width: '100%' }}><tbody>{odds.map((o) => <tr key={o.stars}><td><StarRow n={o.stars} /></td><td>{rarityText(o.stars)}</td><td style={{ textAlign: 'right' }}><b>%{o.pct}</b></td></tr>)}<tr><td colSpan={2}><b>{L('Toplam', 'Total')}</b></td><td style={{ textAlign: 'right' }}><b>%{Math.round(odds.reduce((a, x) => a + x.pct, 0) * 10) / 10}</b></td></tr></tbody></table>
     <p className="sm mut">{type === 'premium' ? L('Premium takım elbiseli 5★ erkek karakterler yalnız bu pakette çıkar.', 'Premium suited 5★ male characters only drop here.') : L('Premium erkek 5★ karakterler bu paketten çıkmaz.', 'Premium male 5★ characters do not drop here.')} {L('Oranlar paket açılmadan önce gösterilir; kazanma garantisi yoktur.', 'Odds are shown before opening; no win guarantee.')}</p>
-    <button className="btn full" style={{ minHeight: 46 }} onClick={onBuy}>{L('Satın al', 'Buy')} · {i.cost} {L('altın', 'gold')}</button><button className="btn sec full" style={{ minHeight: 44, marginTop: 6 }} onClick={onClose}>{L('Vazgeç', 'Cancel')}</button></Modal>;
+    {!oddsOnly && <button className="btn full" style={{ minHeight: 46 }} onClick={onBuy}>{L('Satın al ve aç', 'Buy and open')} · {i.cost} {L('altın', 'gold')}</button>}<button className="btn sec full" style={{ minHeight: 44, marginTop: 6 }} onClick={onClose}>{L('Vazgeç', 'Cancel')}</button></Modal>;
 }
 /** Koleksiyon + pazar (arama): filtreler yıldız/uzmanlık/sahiplik/GEN/seviye/nadirlik. */
+type Row = K.Coach & { fee?: number; have?: boolean };
+const SORTS: [string, string, string][] = [['gen', 'GEN (yüksek)', 'GEN (high)'], ['lvl', 'Seviye', 'Level'], ['stars', 'Yıldız', 'Stars'], ['fee', 'İşe alma maliyeti (düşük)', 'Hire cost (low)'], ['name', 'İsim', 'Name']];
+/** Filtre + sıralama çubuğu (ortak): yıldız oval kapsülleri, uzmanlık, ülke, GEN/seviye alt sınırı, sıralama. */
+function useCoachFilter(rows0: Row[]) {
+  const [q, setQ] = useState(''), [star, setStar] = useState(0), [sp, setSp] = useState(''), [cc, setCc] = useState(''), [minGen, setMinGen] = useState(0), [minLv, setMinLv] = useState(0), [sort, setSort] = useState('gen');
+  const countries = Array.from(new Set(rows0.map((c) => c.cc || '').filter(Boolean))).sort();
+  const rows = rows0.filter((c) => (!q || c.name.toLowerCase().includes(q.toLowerCase())) && (!star || c.stars === star) && (!sp || (c.sp12 || []).includes(sp)) && (!cc || c.cc === cc) && c.gen >= minGen && c.level >= minLv).sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'stars' ? b.stars - a.stars || b.gen - a.gen : sort === 'lvl' ? b.level - a.level : sort === 'fee' ? (a.fee ?? K.hireFee(a)) - (b.fee ?? K.hireFee(b)) : b.gen - a.gen);
+  const bar = <div className="tdf">
+    <input className="inp" style={{ width: '100%', minHeight: 42 }} placeholder={L('Teknik direktör ara…', 'Search coaches…')} value={q} onChange={(e) => setQ(e.target.value)} />
+    <div className="tdf-pills">{[0, 1, 2, 3, 4, 5].map((n) => <button key={n} className={`tdf-pill${star === n ? ' on' : ''}`} onClick={() => setStar(n)}>{n ? `${n}★` : L('Tümü', 'All')}</button>)}</div>
+    <div className="tdf-sel"><select value={sp} onChange={(e) => setSp(e.target.value)}><option value="">{L('Uzmanlık', 'Specialty')}</option>{K.SP12.map((x) => <option key={x} value={x}>{specText(x)}</option>)}</select>
+      <select value={cc} onChange={(e) => setCc(e.target.value)}><option value="">{L('Ülke', 'Country')}</option>{countries.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+      <select value={minGen} onChange={(e) => setMinGen(Number(e.target.value))}>{[0, 55, 65, 75, 85].map((v) => <option key={v} value={v}>{v ? `GEN ≥ ${v}` : 'GEN'}</option>)}</select>
+      <select value={minLv} onChange={(e) => setMinLv(Number(e.target.value))}>{[0, 2, 3, 4].map((v) => <option key={v} value={v}>{v ? `${L('Sv', 'Lv')} ≥ ${v}` : L('Seviye', 'Level')}</option>)}</select>
+      <select value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([k, tr, en]) => <option key={k} value={k}>{L(tr, en)}</option>)}</select></div></div>;
+  return { rows, bar };
+}
+/** Koleksiyon / arama: iki sütunlu eşit kartlar. */
 export function CoachBrowse({ mode }: { mode: 'collection' | 'market' }) {
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const g = s.club.gender; const st = K.coachSt(s);
-  const [q, setQ] = useState(''), [star, setStar] = useState(0), [sp, setSp] = useState(''), [own, setOwn] = useState<'' | 'yes' | 'no'>(''), [sort, setSort] = useState<'gen' | 'stars' | 'lvl' | 'name'>('gen'), [sel, setSel] = useState<K.Coach | null>(null);
-  const mine = [st.cur, ...st.owned].filter(Boolean) as K.Coach[]; const mineIds = new Set(mine.map((c) => c.cid).filter(Boolean));
-  const base: (K.Coach & { fee?: number; have?: boolean })[] = mode === 'market' ? K.market(s) : K.poolOf(g).map((ch) => { const m = mine.find((c) => c.cid === ch.id); return m ? { ...m, have: true } : { ...K.makeCatalogCoach(`mkt:${ch.id}`, ch, 'preview'), have: false }; });
-  const rows = base.filter((c) => (!q || c.name.toLowerCase().includes(q.toLowerCase())) && (!star || c.stars === star) && (!sp || (c.sp12 || []).includes(sp)) && (mode === 'market' || !own || (own === 'yes') === !!c.have)).sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'stars' ? b.stars - a.stars || b.gen - a.gen : sort === 'lvl' ? b.level - a.level : b.gen - a.gen);
-  void mineIds;
+  const mine = [st.cur, ...st.owned].filter(Boolean) as K.Coach[]; const [own, setOwn] = useState<'' | 'yes' | 'no'>(''), [sel, setSel] = useState<Row | null>(null);
+  const base: Row[] = mode === 'market' ? K.market(s) : K.poolOf(g).map((ch) => { const m = mine.find((c) => c.cid === ch.id); return m ? { ...m, have: true } : { ...K.makeCatalogCoach(`mkt:${ch.id}`, ch, 'preview'), have: false }; });
+  const f = useCoachFilter(base.filter((c) => mode === 'market' || !own || (own === 'yes') === !!c.have));
   const hire = (c: K.Coach) => { const r = mut((x: G.Save) => K.hireCandidate(x, c.id)) as { ok: boolean; err?: string }; notify(r.ok ? L('İşe alındı', 'Hired') : er(r.err)); if (r.ok) setSel(null); };
   return <>
-    <input className="inp" style={{ width: '100%', minHeight: 44 }} placeholder={L('Teknik direktör ara…', 'Search coaches…')} value={q} onChange={(e) => setQ(e.target.value)} />
-    <div className="pp-chips">{[0, 1, 2, 3, 4, 5].map((n) => <button key={n} className={`pp-chip${star === n ? ' on' : ''}`} onClick={() => setStar(n)}>{n ? `${n}★` : L('Tüm yıldız', 'All stars')}</button>)}</div>
-    <div className="row2" style={{ gap: 6 }}><select value={sp} onChange={(e) => setSp(e.target.value)} style={{ flex: 1, minHeight: 40 }}><option value="">{L('Tüm uzmanlıklar', 'All specialties')}</option>{K.SP12.map((x) => <option key={x} value={x}>{specText(x)}</option>)}</select>
-      <select value={sort} onChange={(e) => setSort(e.target.value as any)} style={{ minHeight: 40 }}><option value="gen">GEN</option><option value="stars">★</option><option value="lvl">{L('Seviye', 'Level')}</option><option value="name">{L('İsim', 'Name')}</option></select>
-      {mode === 'collection' && <select value={own} onChange={(e) => setOwn(e.target.value as any)} style={{ minHeight: 40 }}><option value="">{L('Hepsi', 'All')}</option><option value="yes">{L('Sahip olduklarım', 'Owned')}</option><option value="no">{L('Sahip olmadıklarım', 'Not owned')}</option></select>}</div>
-    {rows.length === 0 && <div className="card sm mut" style={{ marginTop: 8 }}>{L('Sonuç yok', 'No results')}</div>}
-    <div className="tdc-grid" style={{ marginTop: 8 }}>{rows.map((c) => <CoachCard key={c.cid || c.id} c={c} gender={g} dim={mode === 'collection' && !c.have} onClick={() => setSel(c)} />)}</div>
-    {sel && <Detail c={sel} gender={g} onClose={() => setSel(null)}>{mode === 'market' ? <button className="btn full" style={{ minHeight: 46 }} disabled={s.money < K.hireFee(sel)} onClick={() => hire(sel)}>{L('İşe al', 'Hire')} · {K.hireFee(sel).toLocaleString()} TL</button> : (sel as any).have ? <div className="sm gold">{L('Koleksiyonunda', 'In your collection')}</div> : <div className="sm mut">{L(sel.stars >= 5 ? 'Paket veya sportif başarı ile edinilir.' : 'Pazardan işe alınabilir, paketten veya şampiyonluk ödülüyle çıkar.', sel.stars >= 5 ? 'Obtained via packs or achievements.' : 'Hire from market, packs or title rewards.')}</div>}</Detail>}
+    {f.bar}{mode === 'collection' && <div className="tdf-pills" style={{ marginTop: 4 }}>{([['', L('Hepsi', 'All')], ['yes', L('Sahip olduklarım', 'Owned')], ['no', L('Sahip olmadıklarım', 'Not owned')]] as const).map(([k, l]) => <button key={k} className={`tdf-pill${own === k ? ' on' : ''}`} onClick={() => setOwn(k)}>{l}</button>)}</div>}
+    {f.rows.length === 0 && <div className="card sm mut" style={{ marginTop: 8 }}>{L('Sonuç yok', 'No results')}</div>}
+    <div className="tdc-grid" style={{ marginTop: 8 }}>{f.rows.map((c) => <CoachListCard key={c.cid || c.id} c={c} gender={g} dim={mode === 'collection' && !c.have} onOpen={() => setSel(c)} extra={mode === 'market' ? <span className="tdc-fee">{K.hireFee(c).toLocaleString()} TL</span> : undefined} />)}</div>
+    {sel && <Detail c={sel} gender={g} onClose={() => setSel(null)}>{mode === 'market' ? <HireInfo c={sel} onHire={() => hire(sel)} /> : sel.have ? <div className="sm gold">{L('Koleksiyonunda', 'In your collection')}</div> : <div className="sm mut">{L(sel.stars >= 5 ? 'Paket veya sportif başarı ile edinilir.' : 'Pazardan işe alınabilir, paketten veya şampiyonluk ödülüyle çıkar.', sel.stars >= 5 ? 'Obtained via packs or achievements.' : 'Hire from market, packs or title rewards.')}</div>}</Detail>}
   </>;
+}
+/** İşe alma bilgisi: sözleşme süresi, işe alma maliyeti ve maç başı ücret; onay öncesi görünür. */
+function HireInfo({ c, onHire }: { c: K.Coach; onHire: () => void }) {
+  const s = useStore((x) => x.save as G.Save); const fee = K.hireFee(c);
+  return <div className="card" style={{ margin: '6px 0' }}><div className="grid3 sm center"><span>{L('Sözleşme', 'Contract')}<br /><b>{Math.max(1, c.seasonsLeft)} {L('sezon', 'seasons')}</b></span><span>{L('İşe alma', 'Hire cost')}<br /><b className="gold">{fee.toLocaleString()} TL</b></span><span>{L('Maç başı ücret', 'Wage / match')}<br /><b>{c.salary.toLocaleString()} TL</b></span></div>
+    <button className="btn full" style={{ minHeight: 46, marginTop: 8 }} disabled={s.money < fee} onClick={onHire}>{L('İşe Al', 'Hire')} · {fee.toLocaleString()} TL</button></div>;
+}
+/** Yatay işe alma/aday kartı. */
+function HCard({ c, gender, onView, children, cost }: { c: Row; gender: 'M' | 'F'; onView: () => void; children?: any; cost?: React.ReactNode }) {
+  const ch = K.portraitChar(c, gender); const sp = c.sp12 && c.sp12.length ? c.sp12 : ch.sp;
+  return <div className={`tdc tdh r${c.stars}`}><div className="tdh-top"><div className="tdh-img"><img src={asset(`td/${ch.img}`)} alt={c.name} loading="lazy" decoding="async" /><span className="tdc-td">TD</span></div>
+    <div className="tdh-info"><div className="tdh-name"><Flag cc={c.cc || ch.cc} /><FitName text={c.name} className="tdh-nm" basePx={16} /></div><div className="tdh-pills"><StarRow n={c.stars} size={13} /><span className="tdc-rar" style={{ marginLeft: 'auto' }}>{rarityText(c.stars)}</span></div>
+      <div className="tdh-pills"><span className="p">GEN <b>{c.gen}</b></span><span className="p">{L('Sv', 'Lv')} <b>{c.level}</b></span></div><SpIcons ids={sp.slice(0, 3)} /><div className="sm mut" style={{ fontSize: 11 }}>{sp.slice(0, 2).map(specText).join(' · ')}</div></div></div>
+    <div className="tdh-bot">{cost}<button className="inc" onClick={onView}>{L('İncele', 'View')}</button>{children}</div></div>;
+}
+const PACK_STAR_RANGE = (t: K.CoachPackType, g: 'M' | 'F') => { const o = K.oddsFor(t, g).map((x) => x.stars); return o.length ? `${Math.min(...o)}★–${Math.max(...o)}★` : ''; };
+function PackTile({ type, gender, onOdds, onOpen }: { type: K.CoachPackType; gender: 'M' | 'F'; onOdds: () => void; onOpen: () => void }) {
+  const i = K.packInfo(type);
+  return <div className={`tdk ${type}`}><div className="tdk-art" aria-hidden="true"><i /><i /><i>★</i></div><div className="tdk-name">{L(...PACK_NAME[type])}</div>
+    <div className="tdk-meta"><span>{PACK_STAR_RANGE(type, gender)}</span><span className="tdk-price">{i.cost} {L('altın', 'gold')}</span></div>
+    <div className="tdk-btns"><button className="o" onClick={onOdds}>{L('Oranları gör', 'See odds')}</button><button className="b" onClick={onOpen}>{L('Paketi Aç', 'Open pack')}</button></div></div>;
+}
+/** İşe Al sekmesi: filtre/sıralama + yatay kartlar + işe alma öncesi sözleşme/maliyet/ücret bilgisi. */
+function HireList() {
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const g = s.club.gender; const [sel, setSel] = useState<Row | null>(null), [conf, setConf] = useState<Row | null>(null);
+  const f = useCoachFilter(K.market(s));
+  const hire = (c: K.Coach) => { const r = mut((x: G.Save) => K.hireCandidate(x, c.id)) as { ok: boolean; err?: string }; notify(r.ok ? L('İşe alındı', 'Hired') : er(r.err)); if (r.ok) { setSel(null); setConf(null); } };
+  return <div style={{ marginTop: 8 }}>{f.bar}{f.rows.length === 0 && <div className="card sm mut">{L('Sonuç yok', 'No results')}</div>}
+    <div style={{ marginTop: 8 }}>{f.rows.map((c) => <HCard key={c.id} c={c} gender={g} onView={() => setSel(c)} cost={<span className="fee">{K.hireFee(c).toLocaleString()} TL</span>}><button className="hire" disabled={s.money < K.hireFee(c)} onClick={() => setConf(c)}>{L('İşe Al', 'Hire')}</button></HCard>)}</div>
+    {sel && <Detail c={sel} gender={g} onClose={() => setSel(null)}><HireInfo c={sel} onHire={() => hire(sel)} /></Detail>}
+    {conf && <Modal onClose={() => setConf(null)}><h3 style={{ marginTop: 0 }}>{conf.name}</h3><HireInfo c={conf} onHire={() => hire(conf)} /><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => setConf(null)}>{L('Vazgeç', 'Cancel')}</button></Modal>}</div>;
 }
 function Card({ c, children, onOpen }: { c: K.Coach; children?: any; onOpen?: () => void }) { const g = useStore((x) => (x.save as G.Save).club.gender); return <div className="card" style={{ padding: 8 }}><CoachCard c={c} gender={g} compact onClick={onOpen} /><div className="sm mut" style={{ margin: '4px 0' }}>{(c.sp12 || []).map(specText).join(' · ') || L(...SPEC[c.spec])} · {c.rec.m} {L('maç', 'm')} {c.rec.w}G {c.rec.d}B {c.rec.l}M · {c.rec.cups} {L('kupa', 'cups')}</div>{children}</div>; }
 export function CoachHubScreen() {
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'coach' | 'coll' | 'market' | 'slump' | 'prime'>('coach'); const [buy, setBuy] = useState<K.CoachPackType | null>(null), [rev, setRev] = useState<K.Coach | null>(null), [det, setDet] = useState<K.Coach | null>(null); const st = K.coachSt(s); const f = G.myFixture(s);
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'coach' | 'coll' | 'slump' | 'prime'>('coach'); const [sub, setSub] = useState<'packs' | 'mine' | 'hire'>('packs'); const [oddsOnly, setOddsOnly] = useState<K.CoachPackType | null>(null); const [buy, setBuy] = useState<K.CoachPackType | null>(null), [rev, setRev] = useState<K.Coach | null>(null), [det, setDet] = useState<K.Coach | null>(null); const st = K.coachSt(s); const f = G.myFixture(s);
   const run = <T extends { ok: boolean; err?: string }>(fn: (x: G.Save) => T, okMsg: string) => { const r = mut((x: G.Save) => fn(x)) as T; notify(r.ok ? okMsg : er(r.err)); };
   const sl = Pr.slumpActive(s); const used = Pr.tempOf(s)?.used || [];
   return <Page title={L('Teknik Direktör', 'Head Coach')} back>
-    <div className="seg">{(['coach', 'coll', 'market', 'slump', 'prime'] as const).map((k) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{k === 'coach' ? L('Kadro', 'Coach') : k === 'coll' ? L('Koleksiyon', 'Collection') : k === 'market' ? L('Pazar', 'Market') : k === 'slump' ? L('Analiz', 'Analysis') : L('Prim', 'Bonus')}</button>)}
-    {tab === 'coll' && <CoachBrowse mode="collection" />}{tab === 'market' && <CoachBrowse mode="market" />}
-    {rev && <Reveal c={rev} gender={s.club.gender} onClose={() => setRev(null)} />}{buy && <PackBuy type={buy} gender={s.club.gender} onClose={() => setBuy(null)} onBuy={() => { const i = K.packInfo(buy); const r = mut((x: G.Save) => K.buyPack(x, buy, i.cost)) as any; if (r.ok) notify(L('Paket alındı', 'Pack bought')); else notify(er(r.err)); setBuy(null); }} />}{det && <Detail c={det} gender={s.club.gender} onClose={() => setDet(null)} />}</div>
+    <div className="seg">{(['coach', 'coll', 'slump', 'prime'] as const).map((k) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{k === 'coach' ? L('Kadro', 'Coach') : k === 'coll' ? L('Koleksiyon', 'Collection') : k === 'slump' ? L('Analiz', 'Analysis') : L('Prim', 'Bonus')}</button>)}
+    {tab === 'coll' && <CoachBrowse mode="collection" />}
+    {rev && <Reveal c={rev} gender={s.club.gender} onClose={() => setRev(null)} />}{buy && <PackBuy type={buy} gender={s.club.gender} onClose={() => setBuy(null)} onBuy={() => { const i = K.packInfo(buy); const r = mut((x: G.Save) => { const b = K.buyPack(x, buy, i.cost); if (!b.ok) return b as any; return { ...K.openPack(x, b.pack!.id), bought: true } as any; }) as any; if (r.ok) setRev(r.coach); else notify(er(r.err)); setBuy(null); }} />}{oddsOnly && <PackBuy type={oddsOnly} gender={s.club.gender} oddsOnly onBuy={() => undefined} onClose={() => setOddsOnly(null)} />}{det && <Detail c={det} gender={s.club.gender} onClose={() => setDet(null)} />}</div>
     {tab === 'coach' && <>
       {st.cur ? <Card c={st.cur} onOpen={() => setDet(st.cur)}><button className="btn sec sm" onClick={() => run((x) => K.dismiss(x), L('Görevden alındı', 'Dismissed'))}>{L('Görevden al', 'Dismiss')} ({K.severance(st.cur).toLocaleString()} TL)</button></Card> : <div className="card muted">{L('Teknik direktör yok.', 'No head coach.')}</div>}
-      <h3>{L('Paketler (altın)', 'Packs (gold)')}</h3>{(Object.keys(K.COACH_PACKS) as K.CoachPackType[]).map((t) => { const i = K.packInfo(t); return <button key={t} className="btn sec full" style={{ marginTop: 6 }} onClick={() => setBuy(t)}>{L(...PACK_NAME[t])} · {i.cost} {L('altın', 'gold')} · {L('Oranları gör', 'See odds')}</button>; })}
-      {st.inv.filter((p) => !p.opened).map((p) => <button key={p.id} className="btn full" style={{ marginTop: 6 }} onClick={() => { const r = mut((x: G.Save) => K.openPack(x, p.id)) as any; if (r.ok) setRev(r.coach); else notify(er(r.err)); }}>{L('Aç', 'Open')}: {L(...PACK_NAME[p.type])}</button>)}
-      <h3>{L('Elindeki adaylar', 'Your coaches')}</h3>{st.owned.map((c) => <Card key={c.id} c={c} onOpen={() => setDet(c)}><button className="btn sm" onClick={() => run((x) => K.assign(x, c.id), L('Atandı: sonraki maçtan geçerli', 'Assigned: from next match'))}>{L('Ata', 'Assign')}{st.cur ? ` (${K.severance(st.cur).toLocaleString()} TL ${L('tazminat', 'severance')})` : ''}</button></Card>)}
-      <h3>{L('Doğrudan işe alma', 'Direct hire')}</h3>{K.candidates(s).map((c) => <Card key={c.id} c={c}><button className="btn sm" onClick={() => run((x) => K.hireCandidate(x, c.id), L('İşe alındı', 'Hired'))}>{L('İşe al', 'Hire')} · {c.fee.toLocaleString()} TL</button></Card>)}
+      <div className="seg" style={{ marginTop: 8 }}>{(['packs', 'mine', 'hire'] as const).map((k) => <button key={k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{k === 'packs' ? L('Paketler', 'Packs') : k === 'mine' ? L('Adaylarım', 'My candidates') : L('İşe Al', 'Hire')}</button>)}</div>
+      {sub === 'packs' && <>
+        <div className="tdk-grid" style={{ marginTop: 8 }}>{(Object.keys(K.COACH_PACKS) as K.CoachPackType[]).map((t) => <PackTile key={t} type={t} gender={s.club.gender} onOdds={() => setOddsOnly(t)} onOpen={() => setBuy(t)} />)}</div>
+        {st.inv.filter((p) => !p.opened).map((p) => <button key={p.id} className="btn full" style={{ marginTop: 6 }} onClick={() => { const r = mut((x: G.Save) => K.openPack(x, p.id)) as any; if (r.ok) setRev(r.coach); else notify(er(r.err)); }}>{L('Aç', 'Open')}: {L(...PACK_NAME[p.type])}</button>)}
+      </>}
+      {sub === 'mine' && <div style={{ marginTop: 8 }}>{st.owned.length === 0 && <div className="card sm mut">{L('Henüz adayın yok. Paket aç veya işe al.', 'No candidates yet. Open a pack or hire.')}</div>}{st.owned.map((c) => <HCard key={c.id} c={c} gender={s.club.gender} onView={() => setDet(c)} cost={<span className="fee">{L('Ücret', 'Wage')} {c.salary.toLocaleString()} TL/{L('maç', 'm')}</span>}><button className="hire" onClick={() => run((x) => K.assign(x, c.id), L('Atandı: sonraki maçtan geçerli', 'Assigned: from next match'))}>{L('Ata', 'Assign')}</button></HCard>)}</div>}
+      {sub === 'hire' && <HireList />}
       {K.retiredCandidates(s).length > 0 && <><h3>{L('Emekli futbolcu adayları', 'Retiring players')}</h3>{K.retiredCandidates(s).map((p) => <button key={p.id} className="btn sec full" style={{ marginTop: 6 }} onClick={() => run((x) => K.fromPlayer(x, p.id), L('Antrenör adayı oldu', 'Became coach candidate'))}>{p.name} · {p.age} · {p.position}</button>)}</>}
       {(() => { const o = K.offerFor(s); return o ? <div className="card"><b>{L('Başka kulüpten teklif', 'Offer from another club')}</b>: {o.club} · {o.fee.toLocaleString()} TL <button className="btn sm" onClick={() => run((x) => K.acceptOffer(x, o.id), L('Teklif kabul edildi', 'Accepted'))}>{L('Kabul', 'Accept')}</button></div> : null; })()}
       {st.awards.length > 0 && <div className="card">{L('Ayın teknik direktörü ödülü', 'Coach of the month')}: {st.awards.length}</div>}

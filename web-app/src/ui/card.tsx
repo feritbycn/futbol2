@@ -78,10 +78,10 @@ export function StatusIcons({ p, warnPos }: { p: Player; warnPos?: boolean }) {
 }
 
 /** Otomatik sığan isim: önce tek satırda küçül, olmazsa 2 satıra düş, son çare ölçekle (alt sınır var); taşma/kesilme olmaz. */
-export function FitName({ text, basePct = 10.5, className = 'pc-name', style }: { text: string; basePct?: number; className?: string; style?: React.CSSProperties }) {
+export function FitName({ text, basePct = 10.5, className = 'pc-name', style, basePx }: { text: string; basePct?: number; className?: string; style?: React.CSSProperties; basePx?: number }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const fit = React.useCallback(() => {
-    const el = ref.current; if (!el) return; const card = el.closest('.pc') as HTMLElement | null; const cw = card?.clientWidth || 220; const base = (cw * basePct) / 100; const avail = el.clientWidth;
+    const el = ref.current; if (!el) return; const card = el.closest('.pc') as HTMLElement | null; const cw = card?.clientWidth || 220; const base = basePx ?? (cw * basePct) / 100; const avail = el.clientWidth;
     el.style.whiteSpace = 'nowrap'; el.style.lineHeight = '1.1'; el.style.overflow = 'visible';
     for (const k of [1, 0.92, 0.85, 0.78]) { el.style.fontSize = `${base * k}px`; if (el.scrollWidth <= avail + 0.5) return; }
     el.style.whiteSpace = 'normal'; el.style.lineHeight = '1.05'; el.style.wordBreak = 'break-word';
