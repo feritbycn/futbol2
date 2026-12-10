@@ -2133,5 +2133,6 @@
   "transfer.windowClosed": "Transfer dönemi kapalı. Serbest oyuncu ve ön sözleşme açıktır.",
   "transfer.offerExpired": "Teklifin süresi doldu.",
   "news.tw.deadline": "Transfer son günü: {n} rakip transferi daha tamamlandı.",
-  "news.tw.closed": "Transfer dönemi kapandı: {offers} gelen teklif ve {counters} karşı teklif sona erdi."
+  "news.tw.closed": "Transfer dönemi kapandı: {offers} gelen teklif ve {counters} karşı teklif sona erdi.",
+  "menu.guide": "Menajer eğitimi"
 }

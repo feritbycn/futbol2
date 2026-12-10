@@ -4,6 +4,7 @@ import { useStore } from '../game/store';
 import { Page } from './main';
 import { Avatar, Bar } from '../ui/common';
 import { countryName, xpForNextLevel } from '@fi/shared';
+import { GuideCard } from './guide';
 import { managerTitle, badgesOf, teamCount } from '../game/manager';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -16,6 +17,7 @@ export function ManagerHome() {
     <div className="card"><b>{L('Takımlarım', 'My teams')} <span className="gold">{teamCount(s)}</span></b><div className="sm mut">{L('Henüz takımın yok.', 'You have no team yet.')}</div>
       <div className="sm" style={{ marginTop: 6 }}><b>{L('Kendi imparatorluğunu kur', 'Build your own empire')}</b><br />{L('Takımını istediğin zaman oluştur; o zamana kadar haber, klan ve sıralamayı keşfedebilirsin.', 'Create your team any time; until then explore news, clans and rankings.')}</div>
       <button className="btn full" style={{ marginTop: 8, minHeight: 48 }} onClick={() => go('team')}>{L('Takımını oluştur', 'Create your team')}</button></div>
+    <GuideCard />
     <div className="card"><b>{L('Keşfet', 'Explore')}</b><div className="grid2" style={{ marginTop: 6 }}>{tiles.map(([k, n]) => <button key={k} className="btn sec" style={{ minHeight: 48 }} onClick={() => go(k)}>{n}</button>)}</div></div>
     <div className="card"><b>{L('Rozetler', 'Badges')} ({bs.length})</b><div className="sm mut">{bs.length ? bs.join(', ') : L('Henüz rozet yok; başarımlar takım kurup oynadıkça açılır.', 'No badges yet; achievements unlock as you play with a team.')}</div></div>
   </Page>;

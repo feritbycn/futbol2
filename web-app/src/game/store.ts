@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { Save, load, persist, wipe, notifications } from './state';
 import { setLang, getLang } from '../i18n';
+import * as Guide from './guide';
 
 export type Screen = string;
 export interface Fx { kind: string; title: string; sub?: string; player?: any; }
@@ -21,7 +22,7 @@ export const useStore = create<Store>((set, get) => ({
       if (s.managerLevel > cur.managerLevel) set({ fx: { kind: 'levelUp', title: 'fx.levelUp', sub: String(s.managerLevel) } });
       return r;
   },
-  go: (screen, params) => set((st) => ({ stack: [...st.stack, st.screen], screen, params })),
+  go: (screen, params) => set((st) => { if (st.save) try { Guide.visit(st.save, screen as string); } catch { /* */ } return { stack: [...st.stack, st.screen], screen, params }; }),
   back: () => set((st) => { const p = st.stack[st.stack.length - 1]; return p ? { screen: p, stack: st.stack.slice(0, -1), params: null } : st; }),
   root: (screen) => set({ screen, stack: [], params: null }),
   notify: (m) => { set({ toast: m }); setTimeout(() => { if (get().toast === m) set({ toast: null }); }, 2600); },

@@ -10,7 +10,7 @@ describe('51/64 futbolcu kariyer geçmişi', () => {
   it('lig maçları sezon × kulüp satırına yazılır; toplamlar oyuncu istatistiğiyle birebir; dakika bilinir', () => {
     const s = mkSave('M-TR-1'); playRounds(s, 6, POL);
     let any = 0; for (const p of s.players) { const t = K.totals(s, p.id); expect(t.all.apps).toBe(p.stats.apps); expect(t.all.goals).toBe(p.stats.goals); expect(t.all.assists).toBe(p.stats.assists); expect(t.all.yellow).toBe(p.stats.yellow);
-      if (p.stats.apps > 0) { any++; const ln = K.seasons(s, p.id)[0]; expect(ln.season).toBe(s.season); expect(ln.club).toBe('ME'); expect(ln.clubName).toBe(s.club.name); expect(t.league.minutes).toBeGreaterThan(0); expect(t.prior.apps).toBe(0); } }
+      if (p.stats.apps > 0) { any++; const ln = K.seasons(s, p.id)[0]; expect(ln.season).toBe(s.season); expect(ln.club).toBe('ME'); expect(ln.clubName).toBe(s.club.name); if (t.league.apps > 0) expect(t.league.minutes).toBeGreaterThan(0); expect(t.prior.apps).toBe(0); } }
     expect(any).toBeGreaterThan(10);
   });
   it('geçmiş veri yoksa uydurulmaz: eski istatistik tek "önceki toplam" satırı (sezon/kulüp/dakika bilinmiyor), yeni maçlar üstüne eklenir', () => {

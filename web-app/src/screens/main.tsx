@@ -10,6 +10,8 @@ import * as C from '../game/club';
 import { SAT_COLORS, satLevel, clubCfg, repClass } from '@fi/shared';
 import { NewsList } from './club';
 import { liveMatchId } from '../game/live';
+import * as Guide from '../game/guide';
+import { GuideCard } from './guide';
 
 export const Page = ({ title, back, children, nav = false, right, sub, banner }: { title: string; back?: boolean; children: React.ReactNode; nav?: boolean; right?: React.ReactNode; sub?: string; banner?: string }) => (
   <><TopBar title={title} back={back} right={right} sub={sub} banner={banner} /><div className="content">{children}</div>{nav && <Nav />}</>
@@ -30,6 +32,7 @@ export function Home() {
   return (
     <Page title={s.club.name} nav right={<span className="badge-demo">{t('home.demoBadge')}</span>}>
       {liveMatchId() && <div className="card" style={{ borderColor: 'var(--green)' }}><b>{t('match.resumeTitle')}</b><button className="btn full" style={{ marginTop: 6 }} onClick={() => go('live', { fixtureId: liveMatchId() })}>{t('match.resume')} ›</button></div>}
+      <GuideCard />
       {s.pendingClub && <div className="card" style={{ borderColor: 'var(--gold)' }}><b>{t('club.pendingTitle')}</b><p className="sm mut">{t('club.pendingBody')}</p><button className="btn full" onClick={() => go('team')}>{t('club.pendingBtn')}</button></div>}
       <div className="hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.05) 0%,rgba(5,11,34,.7) 40%,#050b22 75%),url(${asset('stadium-assets/stadium_8_90000.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center top' }}>
         <div className="hero-top"><Emblem club={s.club} size={48} /><div className="sp"><b><UserName name={s.username} crest={s.clan?.crest} size={26} /></b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>
@@ -166,6 +169,7 @@ export function Team() {
     if (sel === id) { setDetail(byId.get(id) as Player); return setSel(null); }
     { const inL = (i: string) => s.lineupIds.includes(i); const enter = inL(sel) && !inL(id) ? byId.get(id) : !inL(sel) && inL(id) ? byId.get(sel) : undefined; if (enter && enter.suspension > 0) { setBlock(enter); return setSel(null); } }
     mut((x: G.Save) => {
+      Guide.mark(x, 'lineup');
       const li = x.lineupIds.indexOf(sel), lj = x.lineupIds.indexOf(id), bi = x.benchIds.indexOf(sel), bj = x.benchIds.indexOf(id);
       if (li >= 0 && lj >= 0) [x.lineupIds[li], x.lineupIds[lj]] = [x.lineupIds[lj], x.lineupIds[li]];
       else if (li >= 0) { x.lineupIds[li] = id; if (bj >= 0) x.benchIds[bj] = sel; else x.benchIds.unshift(sel); }
@@ -260,7 +264,7 @@ export function Tactics_() {
   const xi = s.lineupIds.map((id) => s.players.find((p) => p.id === id)).filter(Boolean) as Player[];
   return (
     <Page title={t('tactic.title')} back>
-      <div className="card"><TacticsPanel tactics={s.tactics} onChange={(patch) => mut((x: G.Save) => { x.tactics = { ...x.tactics, ...patch }; })} /><p className="sm mut">{t('tactic.fx.hint')}</p></div>
+      <div className="card"><TacticsPanel tactics={s.tactics} onChange={(patch) => mut((x: G.Save) => { x.tactics = { ...x.tactics, ...patch }; Guide.mark(x, 'tactics'); })} /><p className="sm mut">{t('tactic.fx.hint')}</p></div>
       <div className="card"><h3>{t('tactic.roles')}</h3>{xi.map((p) => <div className="row" key={p.id} style={{ marginBottom: 6 }}><span className="sm sp">{p.name} ({t(`pos.${p.position}`)})</span>
         <select style={{ width: 150 }} value={s.roles[p.id] || 'none'} onChange={(e) => mut((x: G.Save) => { x.roles[p.id] = e.target.value as any; })}>{ROLES.map((r) => <option key={r.id} value={r.id}>{t(`role.${r.id}`)}</option>)}</select></div>)}</div>
     </Page>
