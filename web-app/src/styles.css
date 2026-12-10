@@ -587,3 +587,7 @@ body.reduce .rotg-ph{animation:none}
 .nrow,.trw{content-visibility:auto;contain-intrinsic-size:auto 56px}
 body.q-low .nrow,body.q-low .trw{transition:none}
 body.q-low .fcard,body.q-low .trc,body.q-low .ntab{transition:none}
+
+/* 5/5: taktik sütunundaki uzun etiketli düğmeler sütundan taşmasın */
+.tcol .btn,.tright .btn,.tleft .btn{max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.tcol,.tright,.tleft{overflow-x:hidden}
