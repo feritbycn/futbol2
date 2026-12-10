@@ -2213,5 +2213,7 @@
   "news.fdk.decided": "{no}: Board decision published ({n} match(es)). Appeal window open.",
   "news.fdk.appeal": "{no}: Appeal concluded ({out}). A new decision version was published.",
   "news.fdk.final": "{no}: Decision is final and executed ({n} match(es)).",
-  "menu.stock": "Card storage (400)"
+  "menu.stock": "Card storage (400)",
+  "menu.celebrate": "Celebration & Derby",
+  "news.celebration": "Celebration held: {name}"
 }

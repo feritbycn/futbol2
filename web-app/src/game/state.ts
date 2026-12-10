@@ -23,6 +23,7 @@ import * as Loans from './loans';
 import * as TD from './autoTd';
 import * as IC from './injuryCase';
 import * as FDK from './fdk';
+import * as Cel from './celebrate';
 import * as Packs from './packs';
 import * as National from './national';
 import * as Cups from './cups';
@@ -290,7 +291,7 @@ export function endSeason(s: Save): SeasonSummary {
   const promoted = lg.tier > 1 && rank <= lg.upSpots;
   const relegated = lg.downSpots > 0 && rank > lg.teams - lg.downSpots;
   const prize = Math.round(lg.prizeFirst * Math.max(0.05, 1 - (rank - 1) / lg.teams));
-  C.book(s, { cat: 'prizes', amt: prize, key: `prize:${s.season}` }); if (champion) { s.titles++; s.trophies++; addXp(s, 120); Packs.grantPack(s, 'gold', `title:${s.season}`); } addXp(s, 40);
+  C.book(s, { cat: 'prizes', amt: prize, key: `prize:${s.season}` }); if (champion) { s.titles++; s.trophies++; addXp(s, 120); Cel.noteLeagueTitle(s); Packs.grantPack(s, 'gold', `title:${s.season}`); } addXp(s, 40);
   let newLeagueId = s.leagueId;
   if (promoted) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier - 1}`;
   else if (relegated) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier + 1}`;

@@ -2213,5 +2213,7 @@
   "news.fdk.decided": "{no}: Disiplin Kurulu kararı açıklandı ({n} maç). İtiraz süresi başladı.",
   "news.fdk.appeal": "{no}: İtiraz sonuçlandı ({out}). Yeni karar sürümü yayınlandı.",
   "news.fdk.final": "{no}: Karar kesinleşti ve uygulandı ({n} maç).",
-  "menu.stock": "Kart deposu (400)"
+  "menu.stock": "Kart deposu (400)",
+  "menu.celebrate": "Kutlama ve Derbi",
+  "news.celebration": "Kutlama yapıldı: {name}"
 }
