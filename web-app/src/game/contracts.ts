@@ -21,7 +21,9 @@ export type CStatus = 'ok' | 'warn' | 'urgent' | 'expired';
 export const statusOf = (s: Save, p: { contract: { seasonsLeft: number } }): CStatus => { if (p.contract.seasonsLeft <= 0) return 'expired'; const d = daysLeft(s, p); return d <= URGENT_DAYS ? 'urgent' : d <= WARN_DAYS ? 'warn' : 'ok'; };
 const mood = (p: Player) => (p.morale >= 70 ? 0.98 : p.morale >= 45 ? 1.04 : 1.14);
 /** Maaş talebi: piyasa değerine göre haftalık maaş × moral çarpanı × (oyuncu iyi performans gösterdiyse) form çarpanı; asla mevcut maaşın %90'ının altında olmaz. */
-export function demand(s: Save, p: Player, seasons = 2) { const base = S.weeklySalary(p.marketValue) * mood(p) * (p.form >= 70 ? 1.06 : 1) * (seasons >= 3 ? 1.03 : 1); return Math.max(Math.round(base / 10) * 10, Math.round(p.contract.salary * 0.9)); }
+/** Performans çarpanı (0.88–1.30): 5+ maçta sezon ortalama puanı ve gol+asist katkısı; az oynadıysa form. İyi oynayan pahalılaşır, kötü oynayan ucuzlar. */
+export function perfFactor(p: Player) { const st = p.stats; if (st && st.apps >= 5) { const avg = st.ratingSum / st.apps; const inv = (st.goals + st.assists) / st.apps; return Math.max(0.88, Math.min(1.3, Math.round((1 + (avg - 6.5) * 0.12 + (inv >= 0.5 ? 0.05 : 0)) * 100) / 100)); } return p.form >= 70 ? 1.06 : p.form < 40 ? 0.95 : 1; }
+export function demand(s: Save, p: Player, seasons = 2) { const base = S.weeklySalary(p.marketValue) * mood(p) * perfFactor(p) * (seasons >= 3 ? 1.03 : 1); return Math.max(Math.round(base / 10) * 10, Math.round(p.contract.salary * 0.9)); }
 export function offer(s: Save, id: string, o: { salary: number; seasons: number }): { status: 'accepted' | 'counter' | 'refused'; salary?: number; err?: string } {
   const p = s.players.find((x) => x.id === id); if (!p || (p as any)._loanLeft != null) return { status: 'refused', err: 'common.error' }; const seasons = Math.min(MAX_YEARS, Math.max(1, Math.round(o.seasons))); if (p.contract.seasonsLeft + seasons > 5) return { status: 'refused', err: 'detail.contractMax' };
   const need = demand(s, p, seasons); if (o.salary < need * 0.97) return { status: 'counter', salary: need };
@@ -63,3 +65,7 @@ export function rollover(s: Save, expiredBefore: Player[]) {
 export const expiring = (s: Save) => s.players.filter((p) => (p as any)._loanLeft == null && statusOf(s, p) !== 'ok').sort((a, b) => daysLeft(s, a) - daysLeft(s, b));
 export const squadRule = (s: Save) => { const leaving = s.players.filter((p) => (p as any)._loanLeft == null && p.contract.seasonsLeft <= 1).length; return { leaving, after: s.players.length - leaving, min: MIN_SQUAD, autoFill: s.players.length - leaving < MIN_SQUAD }; };
 void world;
+
+/** Sezon sonunda bitecek sözleşmeler: kullanıcıya uzatma sorulur (süre ve fiyat önceden görünür), uzatılmayan ayrılır. */
+export const renewalList = (s: Save) => s.players.filter((p) => (p as any)._loanLeft == null && p.contract.seasonsLeft <= 1).map((p) => ({ p, salary: demand(s, p, 2), perf: perfFactor(p) })).sort((a, b) => b.p.ovr - a.p.ovr);
+export function renewAtEnd(s: Save, id: string): { ok: boolean; err?: string; salary?: number } { const p = s.players.find((x) => x.id === id); if (!p) return { ok: false, err: 'unknown' }; const r = offer(s, id, { salary: demand(s, p, 2), seasons: 2 }); return r.status === 'accepted' ? { ok: true, salary: r.salary } : { ok: false, err: r.err || r.status }; }

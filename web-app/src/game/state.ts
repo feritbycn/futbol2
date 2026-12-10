@@ -276,7 +276,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   { const reds = res.players.filter((x) => x.side === mySide && x.red > 0).map((x) => ({ id: x.id, name: x.name })); FDK.afterOfficialMatch(s); if (!(f as any).friendly) FDK.onMatchDone(s, { matchId: f.id, round: f.round, home: myHome, gf, ga, reds, allReds: res.players.filter((x) => x.red > 0).length, tension: 0.3 + (gf < ga ? 0.15 : 0) + (reds.length ? 0.2 : 0) }); } // 25: FDK sevki (nadir, deterministik)
   Prep.afterMatch(s, f, gf > ga); Coach.afterMatch(s, f, gf, ga);
   TD.after(s, f, f.round >= totalRounds(s)); // 03: otomatik teknik ekip sayacı/kapsam sonu
-  if (TD.fastMode(s)) s.nextMatchAt = Date.now(); // 'kontrolü geri alana kadar'/'sezon sonuna kadar' otomatik: sonraki maç 3 saat beklemeden gelir
+  if (TD.fastMode(s)) s.nextMatchAt = Date.now() + TD.intervalMs(s); // otomatik mod: uygulama açıkken 5/10 dk, kapalıyken 3 saatte bir
   // loans tick
   for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null && !(p as any)._loanId) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) { WM.claim(s, p.id, MY_ID, (p as any)._loanFrom ?? null, { kind: 'loan' }); s.players = s.players.filter((x) => x.id !== p.id); } } }
   if (s.round % 4 === 0) { WM.botTransfers(s, s.marketSeed + 1); s.market = genMarket(s, ++s.marketSeed); genOffers(s); } Watch.sync(s); // 59/64: gerçek değer değişimi (opt-in haber)
@@ -367,12 +367,12 @@ export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
   if (s.seasonStarted === false || seasonOver(s)) return 0;
   if (LIVE.id) return 0; // canlı maç sürerken otomatik ikinci maç oynanmaz
   if (!s.nextMatchAt) { s.nextMatchAt = now + MATCH_INTERVAL_MS; return 0; }
-  let n = 0; if (TD.fastMode(s)) max = Math.max(max, 60);
-  while (n < max && (now >= (s.nextMatchAt as number) || TD.fastMode(s)) && !seasonOver(s)) {
+  let n = 0; if (TD.fastMode(s) && TD.isVisible()) max = 1; // açıkken tek maç, sonra 5/10 dk bekler
+  while (n < max && now >= (s.nextMatchAt as number) && !seasonOver(s)) {
     const f = myFixture(s); if (!f) break;
-    const due: number = s.nextMatchAt!; C.ensureSales(s, due); C.tickCombine(s, due); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); TD.prepare(s, f); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = TD.fastMode(s) ? now : due + MATCH_INTERVAL_MS; n++;
+    const due: number = s.nextMatchAt!; C.ensureSales(s, due); C.tickCombine(s, due); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); TD.prepare(s, f); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); s.nextMatchAt = TD.fastMode(s) ? (TD.isVisible() ? now + TD.intervalMs(s) : due + MATCH_INTERVAL_MS) : due + MATCH_INTERVAL_MS; n++;
   }
-  if (n === max && now >= (s.nextMatchAt as number) && !TD.fastMode(s)) s.nextMatchAt = now + MATCH_INTERVAL_MS;
+  if (n === max && now >= (s.nextMatchAt as number)) s.nextMatchAt = now + MATCH_INTERVAL_MS;
   return n;
 }
 /** Yıldız yükseltme GERÇEKTEN maç gücünü artırır: her yıldız tüm özelliklere +2 (en çok 99). */
@@ -514,7 +514,8 @@ export function notifications(s: Save): Notif[] {
   const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });
   const f = myFixture(s); if (f) { const oid = f.home === MY_ID ? f.away : f.home; out.push({ icon: 'ball', key: 'notif.match', p: { opp: clubDef(s, oid)?.name || oid, round: f.round, ha: f.home === MY_ID ? 'İç saha' : 'Deplasman' }, go: 'matches', sig: `match:${f.id}` }); }
   if (seasonOver(s)) out.push({ icon: 'trophy', key: 'notif.seasonEnd', go: 'seasonEnd' });
-  if (Contracts.expiring(s).length) out.push({ icon: 'handshake', key: 'notif.contractWarn', go: 'contracts' });
+  { const ex = Contracts.expiring(s); if (ex.length) out.push({ icon: 'handshake', key: 'notif.contractWarn', p: { n: ex.length, names: ex.slice(0, 3).map((p) => p.name).join(', ') }, go: 'contracts' }); }
+  { const T = TD.tdRead(s); if (TD.fastMode(s)) { const nf = myFixture(s); if (nf) out.push({ icon: 'clock', key: 'notif.autoNext', p: { opp: clubDef(s, nf.home === MY_ID ? nf.away : nf.home)?.name || '', min: Math.max(0, Math.ceil((((s.nextMatchAt as number) || Date.now()) - Date.now()) / 60000)), round: nf.round }, go: 'autotd', sig: `autoNext:${nf.id}` }); if (T.last) out.push({ icon: 'ball', key: 'notif.autoLast', p: { opp: T.last.opp, sc: T.last.home ? `${T.last.hg}-${T.last.ag}` : `${T.last.ag}-${T.last.hg}` }, go: 'matches', sig: `autoLast:${T.played}` }); } }
   if (Away.unreadCount(s) > 0) out.push({ icon: 'clock', key: 'notif.away', go: 'away' });
   if (Press.openQuestion(s)) out.push({ icon: 'press', key: 'notif.pressOpen', go: 'press' });
   if (Cups.dueCupFixtures(s).length) out.push({ icon: 'trophy', key: 'notif.cupDue', go: 'cups' });

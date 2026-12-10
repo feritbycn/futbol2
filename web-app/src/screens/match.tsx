@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { MatchEngine, MatchConfig, MatchEvent, MatchResult, Side, Frame, HEAT_COLS, HEAT_ROWS } from '@fi/match-engine';
 import { Tactics, getFormation } from '@fi/shared';
 import { t, tv, tCount, getLang } from '../i18n';
+import * as Contracts from '../game/contracts';
 import { useStore } from '../game/store';
 import * as TD from '../game/autoTd';
 import { LineupFix, problemsOf } from './lineupFix';
@@ -188,6 +189,7 @@ export function Report() {
   );
 }
 
+const L2 = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 export function SeasonEnd() {
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), root = useStore((x) => x.root);
   const sum = useMemo(() => G.endSeason(structuredClone(s)), []);
@@ -196,6 +198,8 @@ export function SeasonEnd() {
     <Page title={t('league.seasonEnd')}>
       <div className="card center"><div className="big gold">{sum.rank}.</div>{sum.champion && <h2><Icon name="trophy" size={22} /> {t('league.champion')}</h2>}{sum.promoted && <h3 style={{ color: 'var(--green)' }}>{t('league.promoted')}</h3>}{sum.relegated && <h3 style={{ color: 'var(--red)' }}>{t('league.relegated')}</h3>}
         <p>{t('transfer.price')}: <Icon name="coin" size={14} /> {sum.prize.toLocaleString()}</p></div>
+      {Contracts.renewalList(s).length > 0 && <div className="card"><b>{L2('Sözleşmesi biten oyuncular', 'Expiring contracts')}</b><div className="sm mut">{L2('Uzatmazsan sezon başında takımdan ayrılırlar. Ücret performansa göre.', 'Players leave if not renewed. Wage depends on performance.')}</div>
+        {Contracts.renewalList(s).slice(0, 12).map((r) => <button key={r.p.id} className="btn sec full" style={{ marginTop: 6 }} onClick={() => { const x = mut((y: G.Save) => Contracts.renewAtEnd(y, r.p.id)) as any; useStore.getState().notify(x.ok ? L2('Uzatıldı', 'Renewed') : String(x.err)); }}>{r.p.name} · {r.p.ovr} · {r.salary.toLocaleString()} TL/{L2('hf', 'wk')} · ×{r.perf} · 2 {L2('sezon', 'seasons')}</button>)}</div>}
       {sum.awards && <Ceremony set={sum.awards} />}
       <button className="btn full" onClick={go}>{t('league.newSeason')}</button>
     </Page>

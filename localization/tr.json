@@ -1448,7 +1448,7 @@
   "menu.friends": "Arkadaşlar ve mesajlar",
   "menu.clanContrib": "Katkı sıralaması",
   "menu.globalRank": "Global sıralamalar",
-  "notif.contractWarn": "Sözleşmesi bitmek üzere olan oyuncular var.",
+  "notif.contractWarn": "Sözleşmesi bitiyor ({n}): {names}",
   "menu.contracts": "Sözleşme merkezi",
   "contract.low": "Teklif oyuncunun talebinin altında.",
   "news.staffLeft": "{name} ({role}) sözleşmesi bitti ve ayrıldı.",
@@ -2216,5 +2216,7 @@
   "menu.stock": "Kart deposu (400)",
   "menu.celebrate": "Kutlama ve Derbi",
   "news.celebration": "Kutlama yapıldı: {name}",
-  "menu.coachHub": "Teknik Direktör ve Prim"
+  "menu.coachHub": "Teknik Direktör ve Prim",
+  "notif.autoNext": "Otomatik: sıradaki maç {opp} ({round}. hafta) ~{min} dk sonra",
+  "notif.autoLast": "Otomatik maç bitti: {opp} {sc}"
 }

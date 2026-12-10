@@ -8,7 +8,7 @@ export type PermKey = (typeof PERM_KEYS)[number];
 /** Varsayılan: sportif yetkiler açık; bütün harcama yetkileri kapalı ve değiştirilemez. */
 export const DEFAULT_PERMS: Record<PermKey, boolean> = { lineup: true, tactics: true, subs: true, fitness: true, rotation: true, training: true, captain: true, penalty: true, youth: false, cupRotation: true, opponent: true };
 export interface TdLog { at: number; day: number; round: number; kind: string; text: string; critical?: boolean }
-export interface TdState { mode: TdMode; season: number; since: number; fixtureId?: string; perms: Record<PermKey, boolean>; played: number; w: number; d: number; l: number; last?: { hg: number; ag: number; opp: string; home: boolean }; primeCap?: number; log: TdLog[]; awaitingNewSeason?: boolean; ended?: string; applied: string[] }
+export interface TdState { mode: TdMode; season: number; since: number; fixtureId?: string; perms: Record<PermKey, boolean>; played: number; w: number; d: number; l: number; last?: { hg: number; ag: number; opp: string; home: boolean }; primeCap?: number; openMin?: 5 | 10; log: TdLog[]; awaitingNewSeason?: boolean; ended?: string; applied: string[] }
 export const FORBIDDEN = ['buy', 'sell', 'loan', 'pack', 'gold', 'diamond', 'realMoney', 'bigInvestment', 'clanTreasury', 'ad', 'bonus'] as const;
 export const hooks: { autoPick: (s: Save) => void; repair: (s: Save) => void; rank: (s: Save) => number; opp: (s: Save, id: string) => string; coach: (s: Save) => void; prime: (s: Save, cap: number) => void } = { autoPick: () => {}, repair: () => {}, rank: () => 0, opp: (_s, id) => id, coach: () => {}, prime: () => {} };
 export const tdOf = (s: Save): TdState => { const a = s as any; if (!a.autoTd) a.autoTd = { mode: 'off', season: s.season, since: 0, perms: { ...DEFAULT_PERMS }, played: 0, w: 0, d: 0, l: 0, log: [], applied: [] } as TdState; return a.autoTd as TdState; };
@@ -28,7 +28,7 @@ export function start(s: Save, mode: Exclude<TdMode, 'off'>, fixtureId?: string,
   const t = tdOf(s); if (s.round > (s as any).fixtures.filter((f: any) => f.home === 'ME' || f.away === 'ME').length) return { ok: false, err: 'season_over' };
   if (t.mode === mode && t.season === s.season) return { ok: false, err: 'already' };
   t.mode = mode; t.season = s.season; t.since = now; t.fixtureId = mode === 'match' ? fixtureId : undefined; t.awaitingNewSeason = false; t.ended = undefined;
-  t.played = 0; t.w = 0; t.d = 0; t.l = 0; t.applied = []; if (mode === 'until_back' || mode === 'season') (s as any).nextMatchAt = now;
+  t.played = 0; t.w = 0; t.d = 0; t.l = 0; t.applied = []; if (mode === 'until_back' || mode === 'season') (s as any).nextMatchAt = now + intervalMs(s);
   log(s, 'start', mode, false, now); return { ok: true };
 }
 export function stop(s: Save, why = 'user', now = Date.now()) { const t = tdOf(s); if (t.mode === 'off') return false; t.ended = why; log(s, 'stop', why, false, now); t.mode = 'off'; t.fixtureId = undefined; return true; }
@@ -58,5 +58,11 @@ export function after(s: Save, f: { id: string; home: string; away: string; hg?:
   else if (seasonOver) { T.mode = 'off'; T.ended = 'season_end'; T.awaitingNewSeason = true; log(s, 'season_end', 'awaiting_new_season', true); }
 }
 /** Aktif ve süreli (maç başına bekleme istemeyen) mod: kontrolü geri alana / sezon sonuna kadar. */
+/** Uygulama açıkken maç aralığı (5 ya da 10 dk, kullanıcı seçer); kapalı/arka planda 3 saat. Arka planda hızlandırma yok. */
+export const isVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+export const intervalMs = (s: Save) => (isVisible() ? (tdRead(s).openMin === 10 ? 10 : 5) * 60_000 : 3 * 3600_000);
+export function setOpenMin(s: Save, m: 5 | 10) { tdOf(s).openMin = m === 10 ? 10 : 5; }
+/** Uygulama tekrar görünür olunca bekleme 5/10 dk'ya indirilir (3 saatlik bekleme açık uygulamada sürmez). */
+export function clampVisible(s: Save, now = Date.now()) { if (fastMode(s) && isVisible() && s.nextMatchAt && s.nextMatchAt - now > intervalMs(s)) { s.nextMatchAt = now + intervalMs(s); return true; } return false; }
 export const fastMode = (s: Save) => { const m = tdRead(s).mode; return m === 'until_back' || m === 'season'; };
 export const rankOf = (s: Save) => hooks.rank(s);

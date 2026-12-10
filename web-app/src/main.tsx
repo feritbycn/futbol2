@@ -16,7 +16,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // Otomatik maç ilerlemesi: açıkken 30 sn'de bir, arka plandan dönünce hemen kontrol edilir.
-const tickAuto = () => { const st = useStore.getState(); if (!st.save) return; if ((st.save as G.Save).seasonStarted === true) st.mutate((x: G.Save) => { C.ensureSales(x); C.tickCombine(x); }); const due = (st.save as G.Save).nextMatchAt; if (due && Date.now() >= due) st.mutate((x: G.Save) => { const n = G.autoPlayDue(x); if (n) setTimeout(() => useStore.getState().notify?.(`⚽ ${n}`), 0); }); };
+import * as TD from './game/autoTd';
+const tickAuto = () => { const st = useStore.getState(); if (!st.save) return; if ((st.save as G.Save).seasonStarted === true) st.mutate((x: G.Save) => { C.ensureSales(x); C.tickCombine(x); TD.clampVisible(x); }); const due = (st.save as G.Save).nextMatchAt; if (due && Date.now() >= due) { const f0 = G.myFixture(st.save as G.Save); const opp = f0 ? G.clubDef(st.save as G.Save, f0.home === G.MY_ID ? f0.away : f0.home)?.name : ''; const auto = TD.fastMode(st.save as G.Save); if (auto && opp) st.notify?.(`⚽ Maç başladı: ${opp}`); st.mutate((x: G.Save) => { const n = G.autoPlayDue(x); if (n) setTimeout(() => { const t = TD.tdRead(useStore.getState().save as G.Save).last; useStore.getState().notify?.(auto && t ? `⚽ Maç bitti: ${opp} ${t.home ? `${t.hg}-${t.ag}` : `${t.ag}-${t.hg}`}` : `⚽ ${n}`); }, auto ? 1500 : 0); }); } };
 setInterval(tickAuto, 10_000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tickAuto(); });
 setTimeout(tickAuto, 1500);

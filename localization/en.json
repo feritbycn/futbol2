@@ -1448,7 +1448,7 @@
   "menu.friends": "Friends & messages",
   "menu.clanContrib": "Contribution ranking",
   "menu.globalRank": "Global rankings",
-  "notif.contractWarn": "Some players' contracts are about to expire.",
+  "notif.contractWarn": "Contracts expiring ({n}): {names}",
   "menu.contracts": "Contract center",
   "contract.low": "Offer is below the player's demand.",
   "news.staffLeft": "{name} ({role}) contract ended and left.",
@@ -2216,5 +2216,7 @@
   "menu.stock": "Card storage (400)",
   "menu.celebrate": "Celebration & Derby",
   "news.celebration": "Celebration held: {name}",
-  "menu.coachHub": "Head Coach & Bonus"
+  "menu.coachHub": "Head Coach & Bonus",
+  "notif.autoNext": "Auto: next match {opp} (round {round}) in ~{min} min",
+  "notif.autoLast": "Auto match finished: {opp} {sc}"
 }
