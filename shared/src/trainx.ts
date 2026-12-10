@@ -23,6 +23,7 @@ export interface TrainCfg {
   matchRecovery: number; // oynamayan oyuncunun maç başı yorgunluk düşüşü
   inj: [number, number][]; // [yorgunluk, tam maç sakatlık ihtimali]
   autoMaxPerDay: number; coachStar: number; facility: number; staff: number;
+  capBase: number; capPerLevel: number; // eşzamanlı antrenman kapasitesi = capBase + capPerLevel × tesis seviyesi (capBase 0 ise sınırsız)
 }
 export const TC_DEFAULT: TrainCfg = {
   mins: { light: 5, normal: 10, intense: 20 }, restMin: 30, matchPauseMin: 5,
@@ -30,7 +31,7 @@ export const TC_DEFAULT: TrainCfg = {
   ageK: [[19, 1.0], [23, 0.85], [27, 0.6], [31, 0.35], [35, 0.2], [99, 0.12]],
   ovrHard: 1.0, restFit: 32, restFatigue: 28, matchRecovery: 12,
   inj: [[0, 0.005], [10, 0.0075], [30, 0.02], [50, 0.05], [70, 0.11], [90, 0.2], [100, 0.25]],
-  autoMaxPerDay: 6, coachStar: 0.03, facility: 0.03, staff: 0.02,
+  autoMaxPerDay: 6, coachStar: 0.03, facility: 0.03, staff: 0.02, capBase: 0, capPerLevel: 2,
 };
 export function mergeTrainCfg(o: any): TrainCfg {
   const d = TC_DEFAULT; if (!o || typeof o !== 'object') return structuredClone(d);
@@ -39,7 +40,7 @@ export function mergeTrainCfg(o: any): TrainCfg {
   const pairs = (src: any, def: [number, number][], lo: number, hi: number) => (Array.isArray(src) && src.length >= 2 && src.every((x: any) => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1])) ? src.map((x: any) => [x[0], clamp(x[1], lo, hi)] as [number, number]).sort((a, b) => a[0] - b[0]) : def);
   return { mins: rec(o.mins, d.mins, 1, 600), restMin: n(o.restMin, 1, 1440, d.restMin), matchPauseMin: n(o.matchPauseMin, 0, 120, d.matchPauseMin), gain: rec(o.gain, d.gain, 0.05, 5), fitLoss: rec(o.fitLoss, d.fitLoss, 0, 60), fatigueUp: rec(o.fatigueUp, d.fatigueUp, 0, 80),
     ageK: pairs(o.ageK, d.ageK, 0.01, 3), ovrHard: n(o.ovrHard, 0, 3, d.ovrHard), restFit: n(o.restFit, 0, 100, d.restFit), restFatigue: n(o.restFatigue, 0, 100, d.restFatigue), matchRecovery: n(o.matchRecovery, 0, 60, d.matchRecovery),
-    inj: pairs(o.inj, d.inj, 0, 0.9), autoMaxPerDay: n(o.autoMaxPerDay, 0, 50, d.autoMaxPerDay), coachStar: n(o.coachStar, 0, 0.2, d.coachStar), facility: n(o.facility, 0, 0.2, d.facility), staff: n(o.staff, 0, 0.2, d.staff) };
+    inj: pairs(o.inj, d.inj, 0, 0.9), autoMaxPerDay: n(o.autoMaxPerDay, 0, 50, d.autoMaxPerDay), coachStar: n(o.coachStar, 0, 0.2, d.coachStar), facility: n(o.facility, 0, 0.2, d.facility), staff: n(o.staff, 0, 0.2, d.staff), capBase: Math.round(n(o.capBase, 0, 200, d.capBase)), capPerLevel: Math.round(n(o.capPerLevel, 0, 50, d.capPerLevel)) };
 }
 export const TC = { cfg: structuredClone(TC_DEFAULT) as TrainCfg };
 

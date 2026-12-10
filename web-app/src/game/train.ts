@@ -20,7 +20,10 @@ export function statusOf(s: Save, p: Player, now = Date.now()): PStatus {
   const lt = (p as any).lastTrain; if (lt && now - lt.at < 3_600_000 && !lt.seen) return { kind: 'completed' };
   return effFatigue(p) >= 60 ? { kind: 'restAdvised' } : { kind: 'idle' };
 }
-export type StartErr = 'notfound' | 'injured' | 'busy' | 'suspended' | 'badArea';
+export type StartErr = 'notfound' | 'injured' | 'busy' | 'suspended' | 'badArea' | 'full';
+/** Eşzamanlı antrenman kapasitesi (0 = sınırsız; yönetim panelinden açılır). */
+export const capacity = (s: Save) => (TC.cfg.capBase > 0 ? TC.cfg.capBase + TC.cfg.capPerLevel * (s.facilities.training || 0) : Infinity);
+const trainingCount = (s: Save) => jobs(s).filter((j) => j.kind === 'train').length;
 export interface StartRes { started: string[]; rejected: { pid: string; err: StartErr }[]; risky: string[] }
 let seq = 0;
 const nid = (s: Save, now: number) => `T${now.toString(36)}${(seq++).toString(36)}${Math.floor(((s as any).tSeq = ((s as any).tSeq || 0) + 1))}`;
@@ -30,6 +33,7 @@ export function start(s: Save, pids: string[], area: TArea, attr: AttrKey | unde
     const p = s.players.find((x) => x.id === pid); if (!p) { res.rejected.push({ pid, err: 'notfound' }); continue; }
     if (p.injury) { res.rejected.push({ pid, err: 'injured' }); continue; } if (jobOf(s, pid)) { res.rejected.push({ pid, err: 'busy' }); continue; }
     if ((area === 'keeper') !== (p.position === 'GK')) { res.rejected.push({ pid, err: 'badArea' }); continue; }
+    if (trainingCount(s) >= capacity(s)) { res.rejected.push({ pid, err: 'full' }); continue; }
     const a = attr && AREA_ATTRS[area].includes(attr) ? attr : AREA_ATTRS[area][0]; if (fatLevel(effFatigue(p)) === 'exhausted') res.risky.push(pid);
     jobs(s).push({ id: nid(s, at), pid, kind: 'train', area, attr: a, intensity, startAt: at, endAt: at + TC.cfg.mins[intensity] * 60_000, ...(auto ? { auto: 1 as const } : {}) }); res.started.push(pid);
   }

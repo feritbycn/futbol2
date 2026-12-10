@@ -5,7 +5,8 @@ import * as KC from '../game/coach';
 import { varLine } from '../game/varView';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MatchEngine, MatchConfig, MatchEvent, MatchResult, Side, Frame, HEAT_COLS, HEAT_ROWS } from '@fi/match-engine';
-import { Tactics, getFormation } from '@fi/shared';
+import { Tactics, getFormation, FORMATIONS } from '@fi/shared';
+import { FormationMini } from '../ui/FormationMini';
 import { t, tv, tCount, getLang } from '../i18n';
 import * as Contracts from '../game/contracts';
 import { useStore } from '../game/store';
@@ -108,7 +109,7 @@ function LiveView({ sv }: { sv: MS.Svc }) {
   const engine = sv.engine, cfg = sv.cfg, mySide: Side = sv.side, tr = getLang() === 'tr';
   const att = useMemo(() => C.attendanceInfo(save, fx), []);
   const cv = useRef<HTMLCanvasElement>(null); const wrap = useRef<HTMLDivElement>(null);
-  const [panel, setPanel] = useState<string>(''), [exitOpen, setExitOpen] = useState(false);
+  const [panel, setPanel] = useState<string>(''), [exitOpen, setExitOpen] = useState(false); const [liveF, setLiveF] = useState<string>(s.formationId);
   const home = cfg.home, away = cfg.away;
   const snap = engine.snapshot(); const events = sv.events.filter((x) => commentary(x, home.name, away.name)).slice(0, 60); const paused = sv.paused, speedMul = sv.speed;
   useEffect(() => { MS.setPanel(!!panel || exitOpen); }, [panel, exitOpen]);
@@ -168,6 +169,7 @@ function LiveView({ sv }: { sv: MS.Svc }) {
         <div className="card"><h3>{t('match.timeline')}</h3><div className="tl tlscroll">{events.map((e, i) => <div className={`tl-i ${['goal', 'penaltyScored'].includes(e.type) ? 'goal' : ['red', 'yellow', 'secondYellow'].includes(e.type) ? 'card' : ''}`} key={i}><span className="tl-m">{e.minute}{e.extra ? `+${e.extra}` : ''}'</span><span className="tl-t">{<EvIcon t={e.type} />}{commentary(e, home.name, away.name)}</span></div>)}</div></div>
       </div>
       {panel === 'tactics' && <Modal onClose={() => setPanel('')}><h3 className="gold">{t('match.intervene')}</h3><p className="sm mut">{t('tactic.warnDisruption')}</p>
+        <div className="trlab">{tr ? 'Diziliş' : 'Formation'}</div><div className="fgrid fgrid-sm">{FORMATIONS.filter((f) => f.unlockLevel <= s.managerLevel).map((f) => <button key={f.id} className={`fcard${liveF === f.id ? ' act sel' : ''}`} onClick={() => { if (f.id !== liveF) { const r = engine.command(mySide, { type: 'formation', id: f.id }); useStore.getState().notify(r.ok ? t('match.cmd.ok') : r.error === 'cooldown' ? t('match.cmd.cooldown') : r.error || t('common.error')); if (r.ok) { setLiveF(f.id); MS.extendHalftime(10000); } MS.touch(); } }}><FormationMini id={f.id} w={40} active={liveF === f.id} /><b>{f.id}</b></button>)}</div>
         <TacticsPanel tactics={snap.tactics[mySide] as Tactics} onChange={(patch) => cmd({ type: 'tactics', patch })} />
         <div className="grid2" style={{ marginTop: 10 }}><button className="btn sec" onClick={() => cmd({ type: 'calm' })}>{t('match.calm')}</button><button className="btn sec" onClick={() => cmd({ type: 'encourage' })}>{t('match.encourage')}</button></div>
         <button className="btn full" style={{ marginTop: 10 }} onClick={() => setPanel('')}>{t('common.close')}</button></Modal>}

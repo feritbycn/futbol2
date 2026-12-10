@@ -100,3 +100,17 @@ describe('süreli antrenman', () => {
     } finally { server.close(); }
   });
 });
+
+describe('3/5: tesis kapasitesi ve canlı diziliş', () => {
+  it('kapasite varsayılan sınırsız; admin açınca eşzamanlı antrenman kapasitesi uygulanır (taban + seviye × katsayı); dinlenme sayılmaz', () => {
+    const s = mkSave(30); const ids = s.players.filter((p) => p.position !== 'GK').slice(0, 10).map((p) => p.id); expect(TR.capacity(s)).toBe(Infinity);
+    TC.cfg = mergeTrainCfg({ capBase: 3, capPerLevel: 2 }); s.facilities.training = 1; expect(TR.capacity(s)).toBe(5);
+    const r = TR.start(s, ids, 'pass', undefined, 'light', T0); expect(r.started.length).toBe(5); expect(r.rejected.filter((x) => x.err === 'full').length).toBe(5);
+    expect(TR.startRest(s, [ids[7]], T0).started.length).toBe(1); TR.tick(s, T0 + 6 * MIN); expect(TR.start(s, [ids[8]], 'pass', undefined, 'light', T0 + 6 * MIN).started.length).toBe(1);
+  });
+  it('maç içi diziliş değişimi motorda gerçek yuvalara uygulanır (ilk 11 korunur)', async () => {
+    const { MatchEngine } = await import('@fi/match-engine'); const h = team(70, 'h'), a = team(70, 'a'); const e = new MatchEngine({ id: 'f1', seed: 'f1', home: h, away: a } as any);
+    for (let i = 0; i < 120; i++) e.step(); const before = e.snapshot().lineups.filter((l: any) => l.side === 'home' && l.active).map((l: any) => l.playerId ?? l.id).sort(); let ok = false; for (let i = 0; i < 400 && !ok; i++) { const r = e.command('home', { type: 'formation', id: '3-5-2' }); ok = r.ok; if (!ok) e.step(); }
+    expect(ok).toBe(true); const after = e.snapshot().lineups.filter((l: any) => l.side === 'home' && l.active).map((l: any) => l.playerId ?? l.id).sort(); expect(after).toEqual(before);
+  });
+});
