@@ -1,3 +1,6 @@
+import { useWide } from '../ui/useWide';
+import * as TX from '../game/tactics';
+import { FormationMini } from '../ui/FormationMini';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlipBox } from '../ui/FlipBox';
 import { CardBack } from '../ui/card';
@@ -142,7 +145,7 @@ export function PitchLineup({ s, selected, onTap }: { s: G.Save; selected: strin
     <div className="pitch" ref={ref} style={{ height: L.H }}>
       <PitchBg />
       {L.cells.map((c) => { const p = byId.get(s.lineupIds[c.i]); if (!p) return null; const sl = f.slots[c.i];
-        return <div key={c.i} className="pslot" style={{ left: c.x, top: c.y }}><PlayerCard p={p} variant="mini" width={L.cw} pos={sl.pos} warnPos={wrongPos(p, sl.pos)} bad={!isAvailable(p)} selected={selected === p.id} onClick={() => onTap(p.id)} /></div>; })}
+        return <div key={p.id} className="pslot" style={{ left: c.x, top: c.y }}><PlayerCard p={p} variant="mini" width={L.cw} pos={sl.pos} warnPos={wrongPos(p, sl.pos)} bad={!isAvailable(p)} selected={selected === p.id} onClick={() => onTap(p.id)} /></div>; })}
     </div>
   );
 }
@@ -186,7 +189,7 @@ export function Team() {
     setSel(null);
   };
   const forms = G.unlockedFormations(s), fi = forms.findIndex((f) => f.id === s.formationId);
-  const step = (d: number) => mut((x: G.Save) => { const l = G.unlockedFormations(x); const n = l[(l.findIndex((f) => f.id === x.formationId) + d + l.length) % l.length]; x.formationId = n.id; G.autoPick(x); });
+  const step = (d: number) => mut((x: G.Save) => { const l = G.unlockedFormations(x); const n = l[(l.findIndex((f) => f.id === x.formationId) + d + l.length) % l.length]; TX.applyFormation(x, n.id); });
   const my = G.mySetup(s), sp = my.setPieces, nm = (id: string) => (byId.get(id)?.name || '-').split(' ').slice(-1)[0];
   const ready = s.players.filter((p) => !p.injury && p.fitness >= 50).length, dev = s.players.filter((p) => canStarUp(p).ok || p.devPoints > 0).length;
   const skillsN = s.players.reduce((a, p) => a + p.skills.length, 0);
@@ -267,13 +270,35 @@ export function TacticsPanel({ tactics, onChange }: { tactics: Tactics; onChange
   </>;
 }
 export function Tactics_() {
-  const s = useSave(), mut = useStore((x) => x.mutate), [pl, setPl] = useState<string>('');
-  const xi = s.lineupIds.map((id) => s.players.find((p) => p.id === id)).filter(Boolean) as Player[];
+  const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const tr = getLang() !== 'en'; const L = (a: string, b: string) => (tr ? a : b);
+  const [pv, setPv] = useState<string>(s.formationId); const [tab, setTab] = useState<'form' | 'pitch' | 'tact'>('form'); const { ref: wref, wide } = useWide(720);
+  useEffect(() => { setPv(s.formationId); }, [s.formationId]);
+  const dirty = pv !== s.formationId;
+  const preview = useMemo(() => ({ ...s, formationId: pv, lineupIds: TX.slotOrder(s, pv) }) as G.Save, [s, pv]);
+  const sug = useMemo(() => TX.suggestFormation(s), [s.lineupIds.join(), s.formationId, s.managerLevel, s.round]);
+  const xi = preview.lineupIds.map((id) => s.players.find((p) => p.id === id)).filter(Boolean) as Player[];
+  const reasons: Record<string, [string, string]> = { wings: ['Kanat oyuncularımızın gücünü daha iyi kullanabiliriz.', 'We can make better use of our wide players.'], mid: ['Orta sahadaki kalabalık topa sahip olmamızı sağlar.', 'A crowded midfield gives us more possession.'], twoST: ['İki forvet kadromuzdaki golcü gücünü daha iyi kullanır.', 'Two strikers make better use of our scorers.'], defense: ['Üç stoperli yapı savunma derinliğimizi değerlendirir.', 'A back three suits our defensive depth.'], balanced: ['Bu diziliş kadromuzun dengesine en uygun olanı.', 'This shape best fits the balance of our squad.'] };
+  const apply = () => { const r = mut((x: G.Save) => TX.applyFormation(x, pv)); notify(r.ok ? L(`Diziliş uygulandı: ${pv}`, `Formation applied: ${pv}`) : L('Bu diziliş henüz açık değil.', 'This formation is locked.')); };
+  const F = <div className="fgrid">{FORMATIONS.map((f) => { const lock = !TX.isUnlocked(s, f.id), act = f.id === s.formationId; return (
+    <button key={f.id} className={`fcard${pv === f.id ? ' sel' : ''}${act ? ' act' : ''}${lock ? ' lock' : ''}`} disabled={lock} onClick={() => setPv(f.id)}>
+      <FormationMini id={f.id} w={50} active={act} /><b>{f.id}</b>{act ? <span className="fact"><Icon name="check" size={11} /> {L('Aktif', 'Active')}</span> : lock ? <span className="flk"><Icon name="lock" size={11} /> {L('Sv', 'Lv')} {f.unlockLevel}</span> : <span className="fsp" />}
+    </button>); })}</div>;
+  const Pitch = <div className="tpit"><div className="row2" style={{ marginBottom: 6 }}><b className="sp">{preview.formationId}{dirty ? <small className="mut"> · {L('önizleme', 'preview')}</small> : ''}</b><span className="sm mut">{L('Önizleme: oyuncular yeni yerlerine geçer', 'Players move to their new spots')}</span></div>
+    <PitchLineup s={preview} selected={null} onTap={() => undefined} />
+    <div className="sm mut" style={{ marginTop: 6 }}>{xi.some((p, i) => wrongPos(p, getFormation(pv).slots[i].pos)) ? L('Kırmızı çerçeveli oyuncular kendi mevkisi dışında oynar (mevki uyumsuzluğu cezası uygulanır).', 'Highlighted players are out of position (mismatch penalty applies).') : L('Tüm oyuncular uygun mevkide.', 'All players are in position.')}</div></div>;
+  const Right = <div className="tright">
+    {sug && <div className="card tsug"><div className="kick"><Icon name="profile" size={13} /> {L('TEKNİK DİREKTÖR ÖNERİSİ', 'COACH SUGGESTION')}</div><div className="row" style={{ gap: 10, alignItems: 'center' }}><FormationMini id={sug.id} w={34} /><div className="sp"><b>{L('ÖNERİLEN DİZİLİŞ', 'SUGGESTED')}: {sug.id}</b><div className="sm mut">{L(...reasons[sug.reason])}</div></div></div>
+      <button className="btn sm sec" disabled={pv === sug.id} onClick={() => setPv(sug.id)}>{L('Önizle', 'Preview')}</button></div>}
+    <div className="card"><TacticsPanel tactics={s.tactics} onChange={(patch) => mut((x: G.Save) => { x.tactics = { ...x.tactics, ...patch }; Guide.mark(x, 'tactics'); })} /><p className="sm mut">{t('tactic.fx.hint')}</p></div>
+    <div className="card"><h3>{t('tactic.roles')}</h3>{xi.map((p) => <div className="row" key={p.id} style={{ marginBottom: 6 }}><span className="sm sp">{p.name} ({t(`pos.${p.position}`)})</span>
+      <select style={{ width: 150 }} value={s.roles[p.id] || 'none'} onChange={(e) => mut((x: G.Save) => { x.roles[p.id] = e.target.value as any; })}>{ROLES.map((r) => <option key={r.id} value={r.id}>{t(`role.${r.id}`)}</option>)}</select></div>)}</div></div>;
+  const Bar2 = <div className="tapply"><button className="btn sec sm" disabled={!dirty} onClick={() => setPv(s.formationId)}>{L('İptal', 'Cancel')}</button><button className="btn sm" disabled={!dirty} onClick={apply}><Icon name="check" size={14} /> {L('Dizilişi Uygula', 'Apply Formation')}</button></div>;
   return (
     <Page title={t('tactic.title')} back>
-      <div className="card"><TacticsPanel tactics={s.tactics} onChange={(patch) => mut((x: G.Save) => { x.tactics = { ...x.tactics, ...patch }; Guide.mark(x, 'tactics'); })} /><p className="sm mut">{t('tactic.fx.hint')}</p></div>
-      <div className="card"><h3>{t('tactic.roles')}</h3>{xi.map((p) => <div className="row" key={p.id} style={{ marginBottom: 6 }}><span className="sm sp">{p.name} ({t(`pos.${p.position}`)})</span>
-        <select style={{ width: 150 }} value={s.roles[p.id] || 'none'} onChange={(e) => mut((x: G.Save) => { x.roles[p.id] = e.target.value as any; })}>{ROLES.map((r) => <option key={r.id} value={r.id}>{t(`role.${r.id}`)}</option>)}</select></div>)}</div>
+      <div ref={wref} className="span2">{wide ? <div className="tgrid"><div className="tleft"><div className="kick2">{L('Diziliş', 'Formation')}</div>{F}</div><div className="tmid">{Pitch}</div><div className="tcol">{Right}</div></div>
+        : <><div className="seg" style={{ marginBottom: 8 }}>{(['form', 'pitch', 'tact'] as const).map((k) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{k === 'form' ? L('Dizilişler', 'Formations') : k === 'pitch' ? L('Saha', 'Pitch') : L('Taktik', 'Tactics')}</button>)}</div>
+          {tab === 'form' && F}{tab === 'pitch' && Pitch}{tab === 'tact' && Right}</>}</div>
+      <div className="tdock span2">{Bar2}</div>
     </Page>
   );
 }
@@ -429,5 +454,5 @@ function TodayList() {
 /** Takım ekranında aktif teknik direktör: küçük kart, yıldız/GEN/seviye, dokununca Teknik Direktör merkezi. */
 function TeamCoachStrip() {
   const s = useSave(), go = useStore((x) => x.go); const cur = KC.coachSt(s).cur;
-  return cur ? <CoachPanel c={cur} gender={s.club.gender} onOpen={() => go('coachHub')} /> : <button className="btn sec full" style={{ minHeight: 44, marginBottom: 8 }} onClick={() => go('coachHub')}>{getLang() === 'tr' ? 'Teknik direktör ata / ara' : 'Assign / find a head coach'}</button>;
+  return cur ? <CoachPanel c={cur} gender={s.club.gender} onOpen={() => go('coachHub')} formation={s.formationId} onFormation={() => go('tactics')} /> : <button className="btn sec full" style={{ minHeight: 44, marginBottom: 8 }} onClick={() => go('coachHub')}>{getLang() === 'tr' ? 'Teknik direktör ata / ara' : 'Assign / find a head coach'}</button>;
 }

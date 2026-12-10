@@ -6,6 +6,7 @@ import * as NL from '../game/notifLog';
 import * as P from '../game/push';
 import { Icon, Modal } from '../ui/common';
 import { Page } from './main';
+import { useWide } from '../ui/useWide';
 
 const useSave = () => useStore((s) => s.save as G.Save);
 const PAGE = 30;
@@ -31,7 +32,7 @@ export function Notifications() {
   const [tab, setTab] = useState<'all' | NL.NCat>('all'); const [unreadOnly, setUnreadOnly] = useState(false); const [shown, setShown] = useState(PAGE);
   const [fresh, setFresh] = useState<Set<string>>(new Set()); const [sel, setSel] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<Awaited<ReturnType<typeof P.loadPrefs>>>(null); const [st, setSt] = useState<Awaited<ReturnType<typeof P.pushStatus>>>(null); const [open, setOpen] = useState(false); const [menu, setMenu] = useState(false);
-  const wide = typeof window !== 'undefined' && window.innerWidth >= 720;
+  const { ref: wref, wide } = useWide(640);
   // sunucu gelen kutusu → günlük (kimlikle tekilleştirilir; sahte kayıt yok); okunma sunucuyla eşitlenir
   useEffect(() => { void P.pushStatus().then(setSt); void P.loadPrefs().then(setPrefs); void P.loadInbox().then((inb) => {
     const add = inb.filter((n: any) => !NL.visible(s).concat([]).some((x) => x.id === `srv:${n.id}`) && !((s as any).nlog || []).some((x: NL.NEntry) => x.id === `srv:${n.id}`));
@@ -63,7 +64,7 @@ export function Notifications() {
       {!e.pend && <button className="nx" aria-label="archive" onClick={(ev) => { ev.stopPropagation(); mut((x: G.Save) => NL.archive(x, e.id)); }}><Icon name="close" size={12} /></button>}
     </div>); };
   return <Page title={T('Bildirimler', 'Notifications')} back>
-    <div className="ntabs"><div className="nscroll">{TABS.map((c) => <button key={c} className={`ntab${tab === c ? ' on' : ''}`} onClick={() => setTab(c)}>{TT[c]}{counts[c] > 0 && <em>{cnt(counts[c])}</em>}</button>)}</div>
+    <div className="ntabs span2"><div className="nscroll">{TABS.map((c) => <button key={c} className={`ntab${tab === c ? ' on' : ''}`} onClick={() => setTab(c)}>{TT[c]}{counts[c] > 0 && <em>{cnt(counts[c])}</em>}</button>)}</div>
       <div className="ntools"><button className={`nt${unreadOnly ? ' on' : ''}`} title={T('Sadece okunmamışlar', 'Unread only')} onClick={() => setUnreadOnly(!unreadOnly)}><Icon name="filter" size={15} /></button>
         <button className="nt" title={T('Tümünü okundu yap', 'Mark all read')} onClick={() => { const ids = ((s as any).nlog || []).filter((x: NL.NEntry) => !x.read && x.id.startsWith('srv:')).map((x: NL.NEntry) => x.id.slice(4)); mut((x: G.Save) => NL.markAll(x)); if (ids.length) void P.markRead('all'); }}><Icon name="check" size={15} /></button>
         <button className="nt" title={T('Daha fazla', 'More')} onClick={() => setMenu(!menu)}><Icon name="more" size={15} /></button>
@@ -71,8 +72,8 @@ export function Notifications() {
           {tab !== 'all' && <button onClick={() => mut((x: G.Save) => NL.markAll(x, tab as NL.NCat))}>{T('Seçili kategoriyi okundu yap', 'Mark category read')}</button>}
           <button onClick={() => { const n = ((s as any).nlog || []).filter((x: NL.NEntry) => x.read && !x.pend && !x.arch).length; mut((x: G.Save) => NL.clearRead(x)); notify(T(`${n} okunmuş bildirim temizlendi (bekleyen işlemler korunur).`, `${n} read notifications cleared (pending actions kept).`)); }}>{T('Okunmuşları temizle', 'Clear read')}</button>
           <button onClick={() => setOpen(true)}>{T('Bildirim tercihleri', 'Preferences')}</button></div>}</div></div>
-    {pend.length > 0 && tab === 'all' && !unreadOnly && <div className="npendbar"><Icon name="warn" size={13} /> {T(`${pend.length} işlem bekliyor`, `${pend.length} actions pending`)}</div>}
-    <div className={wide ? 'nsplit' : ''}>
+    {pend.length > 0 && tab === 'all' && !unreadOnly && <div className="npendbar span2"><Icon name="warn" size={13} /> {T(`${pend.length} işlem bekliyor`, `${pend.length} actions pending`)}</div>}
+    <div ref={wref} className={`span2${wide ? ' nsplit' : ''}`}>
       <div className="nlist">
         {page.length === 0 && <div className="mut center" style={{ padding: 24 }}>{T('Bildirim yok.', 'No notifications.')}</div>}
         {groups.map(([g, es]) => es.length > 0 && <div key={g}><div className="nday">{GL[g]}</div>{es.map((e) => <Row key={e.id} e={e} />)}</div>)}

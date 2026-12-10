@@ -32,6 +32,7 @@ export const FORMATIONS: Formation[] = [
   make('4-3-2-1', 18, [[0.22, ['LB', 'CB', 'CB', 'RB']], [0.44, ['CM', 'CDM', 'CM']], [0.68, ['CAM', 'CAM']], [0.86, ['ST']]]),
   make('4-2-2-2', 20, [[0.22, ['LB', 'CB', 'CB', 'RB']], [0.4, ['CDM', 'CDM']], [0.64, ['CAM', 'CAM']], [0.84, ['ST', 'ST']]]),
   make('3-4-2-1', 25, [[0.2, ['CB', 'CB', 'CB']], [0.44, ['LWB', 'CM', 'CM', 'RWB']], [0.68, ['CAM', 'CAM']], [0.86, ['ST']]]),
+  make('5-4-1', 22, [[0.22, ['LWB', 'CB', 'CB', 'CB', 'RWB']], [0.52, ['LM', 'CM', 'CM', 'RM']], [0.82, ['ST']]]),
   make('4-6-0', 30, [[0.22, ['LB', 'CB', 'CB', 'RB']], [0.5, ['LM', 'CM', 'CM', 'RM']], [0.76, ['CAM', 'CAM']]]),
 ];
 export const CUSTOM_FORMATION_LEVEL = 35;
