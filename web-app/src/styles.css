@@ -415,3 +415,24 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 .tdn-chips{display:flex;gap:5px;flex-wrap:nowrap;overflow:hidden}.tdn-chip{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;padding:3px 8px;border-radius:999px;background:#1a2a5acc;border:1px solid #ffffff38;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .tdn-btn{flex:none;align-self:center;padding:7px 12px;border-radius:999px;border:1.5px solid var(--c1);color:var(--c1);font-weight:800;font-size:13px;background:#0008}
 @media(max-width:380px){.tdn-btn{padding:6px 8px;font-size:12px}.tdn-name{font-size:17px}.tdn-img{width:58px}}
+
+/* kart çevirme */
+.flip-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.flip{position:relative;perspective:1000px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;max-width:100%}
+.flip-in{display:grid;transform-style:preserve-3d;transition:transform .56s cubic-bezier(.45,.05,.2,1);will-change:transform}
+.flip-in.on{transform:rotateY(180deg)}
+.flip-face{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;justify-content:center;align-items:flex-start}.flip-face.back{transform:rotateY(180deg)}
+.flip-btn{position:absolute;right:-6px;top:-6px;width:36px;height:36px;border-radius:50%;border:1.5px solid #f6d36a;background:#0b1530e8;color:#f6d36a;display:grid;place-items:center;z-index:5}
+.flip-hint{font-size:11.5px;opacity:.75;display:flex;align-items:center;gap:5px}
+@media(prefers-reduced-motion:reduce){.flip-in{transition-duration:.01s}}
+.pc-rar{left:0;right:0;bottom:10.5cqw;text-align:center;font-size:5.6cqw;font-weight:900;letter-spacing:.14em;text-transform:uppercase;text-shadow:0 1px 3px #000}
+.pc.large .pc-name-fit{left:11cqw;right:11cqw;bottom:30cqw;display:flex;align-items:flex-end;justify-content:center;text-align:center}
+.pc.large .pc-stars{bottom:21cqw}
+.pc.back>.pcb{position:absolute;left:15cqw;right:15cqw;top:13cqw;bottom:14cqw;display:flex;flex-direction:column;gap:2.2cqw}
+.pcb-head{display:flex;flex-direction:column;align-items:center;gap:1cqw}.pcb-gen{font-size:15cqw;font-weight:900;line-height:1;text-shadow:0 2px 4px #000c}
+.pcb-name{width:100%;min-width:0;text-align:center;font-weight:800;font-size:8.6cqw;text-shadow:0 1px 3px #000}
+.pcb-stats{display:flex;flex-direction:column;gap:1.5cqw}.pcb-row{display:grid;grid-template-columns:12cqw 1fr 7cqw;align-items:center;gap:2.5cqw;font-size:6cqw}
+.pcb-l{font-weight:800;opacity:.9}.pcb-row b{text-align:right;font-weight:900}.pcb-bar{height:2.6cqw;border-radius:2cqw;background:#ffffff1c;overflow:hidden;display:block}.pcb-bar i{display:block;height:100%;border-radius:2cqw}
+.pcb-sk{display:flex;gap:2.5cqw;justify-content:center;flex-wrap:nowrap;margin-top:1cqw}.pcb-rar{text-align:center;font-size:5.6cqw;font-weight:900;letter-spacing:.14em;text-transform:uppercase;margin-top:auto}
+.tdb{width:100%;max-width:340px;border-radius:16px;border:1px solid #f6d36a88;background:linear-gradient(180deg,#0f1c46,#060b1f);padding:12px;display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:#fff}
+.tdb h4{margin:0;font-size:13px;color:#f6d36a;letter-spacing:.05em;text-transform:uppercase}.tdb .r{display:grid;grid-template-columns:96px 1fr 28px;gap:8px;align-items:center}.tdb .bar{height:6px;border-radius:4px;background:#ffffff1c;overflow:hidden}.tdb .bar i{display:block;height:100%;background:linear-gradient(90deg,#d4af37,#ffe27a)}

@@ -8,6 +8,7 @@ import { playAd } from '../game/ads';
 import { Page } from './main';
 import { Modal } from '../ui/common';
 import { CoachCard, StarRow, specText, rarityText } from '../ui/CoachCard';
+import { FlipBox } from '../ui/FlipBox';
 import { TD_CHARS } from '../game/coachCatalog';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -17,8 +18,18 @@ const SPEC: Record<string, [string, string]> = { attack: ['Hücum', 'Attack'], d
 const CAUSE: Record<string, [string, string]> = { fitness: ['Düşük kondisyon', 'Low fitness'], morale: ['Düşük moral', 'Low morale'], defense: ['Savunma hatası', 'Defensive errors'], chemistry: ['Diziliş uyumu', 'Chemistry'], injury: ['Sakatlıklar', 'Injuries'], attack: ['Hücum verimsizliği', 'Attack inefficiency'], opponent: ['Rakip farkı', 'Opponent gap'] };
 
 const PACK_NAME: Record<string, [string, string]> = { bronze: ['Bronz Teknik Direktör Paketi', 'Bronze Coach Pack'], silver: ['Gümüş Teknik Direktör Paketi', 'Silver Coach Pack'], gold: ['Altın Teknik Direktör Paketi', 'Gold Coach Pack'], premium: ['Premium Teknik Direktör Paketi', 'Premium Coach Pack'] };
+const bar = (v: number) => <span className="bar"><i style={{ width: `${Math.max(3, Math.min(100, v))}%` }} /></span>;
+/** TD kartı arka yüzü: uzmanlıklar, taktik yetenekleri, analiz, motivasyon ve gelişim etkileri (gerçek TD verisi). */
+function CoachBack({ c }: { c: K.Coach }) {
+  const need = c.level * 40, ab: [string, number][] = [[L('Hücum', 'Attack'), c.attrs.attack], [L('Savunma', 'Defense'), c.attrs.defense], [L('Taktik', 'Tactics'), c.attrs.tactic], [L('Kondisyon', 'Fitness'), c.attrs.fitness], [L('Rakip analizi', 'Analysis'), c.attrs.analysis], [L('Motivasyon', 'Motivation'), c.attrs.people], [L('Genç gelişim', 'Youth'), c.attrs.youth], [L('Kriz yönetimi', 'Crisis'), c.attrs.crisis]];
+  return <div className="tdb"><div className="row" style={{ justifyContent: 'space-between' }}><b style={{ fontSize: 15 }}>{c.name}</b><span>GEN <b className="gold">{c.gen}</b> · {L('Sv', 'Lv')} {c.level}</span></div>
+    <h4>{L('Uzmanlıklar', 'Specialties')}</h4><div className="tdc-sp">{(c.sp12 || []).map((x) => <em key={x}>{specText(x)}</em>)}</div>
+    <h4>{L('Taktik yetenekleri', 'Tactical abilities')}</h4>{ab.map(([l, v]) => <div className="r" key={l}><span>{l}</span>{bar(v)}<b>{v}</b></div>)}
+    <h4>{L('Gelişim', 'Development')}</h4><div className="r"><span>XP</span>{bar(Math.round((c.xp / need) * 100))}<b>{c.xp}</b></div><div className="r"><span>{L('Potansiyel', 'Potential')}</span>{bar(c.potential)}<b>{c.potential}</b></div>
+    <div className="sm mut">{K.stageTxt(c.stars)} · {rarityText(c.stars)} · {L('Yıldız karar kalitesine sınırlı katkı verir; galibiyet garantisi yoktur.', 'Stars add limited decision quality; no win guarantee.')}</div></div>;
+}
 function Detail({ c, gender, onClose, children }: { c: K.Coach; gender: 'M' | 'F'; onClose: () => void; children?: any }) {
-  return <Modal onClose={onClose}><div style={{ maxWidth: 360, margin: '0 auto' }}><CoachCard c={c} gender={gender} />
+  return <Modal onClose={onClose}><div style={{ maxWidth: 360, margin: '0 auto' }}><FlipBox front={<div style={{ width: '100%', maxWidth: 340 }}><CoachCard c={c} gender={gender} /></div>} back={<CoachBack c={c} />} />
     <div className="sm" style={{ margin: '8px 0' }}><b>{L('Uzmanlık', 'Specialty')}</b>: {(c.sp12 || []).map(specText).join(' · ') || L(...SPEC[c.spec])}<br /><b>{L('Nadirlik', 'Rarity')}</b>: {rarityText(c.stars)} · <b>{L('Ücret', 'Wage')}</b> {c.salary.toLocaleString()} TL/{L('maç', 'match')} · {L('Sözleşme', 'Contract')} {c.seasonsLeft} {L('sezon', 'seasons')}<br />
       <b>{L('Kariyer', 'Career')}</b>: {c.rec.m} {L('maç', 'm')} · {c.rec.w}G {c.rec.d}B {c.rec.l}M · %{K.winPct(c.rec)} · {c.rec.cups} {L('kupa', 'cups')}<br />{c.clubs.length > 0 && <>{c.clubs.map((x, i) => <span key={i}>{x.club} S{x.season}: {x.rec.m}m {x.rec.w}G · </span>)}<br /></>}
       <span className="mut">{K.ATTRS.map((a) => `${a} ${c.attrs[a]}`).join(' · ')}</span>{c.dev.length > 0 && <><br /><span className="mut">{c.dev.slice(0, 3).map((d) => `S${d.season}/${d.round}: ${d.text}`).join(' · ')}</span></>}</div>

@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FlipBox } from '../ui/FlipBox';
+import { CardBack } from '../ui/card';
 import { CoachPanel } from '../ui/CoachPanel';
 import * as KC from '../game/coach';
 import { PlayerPicker } from '../ui/PlayerPicker';
@@ -228,11 +230,9 @@ export function PlayerDetail({ p, onClose, ctx = 'squad', extra }: { p: Player; 
     [t('player.value'), money(p.marketValue)], [t('player.salary'), money(p.contract.salary)], [t('player.contract'), `${p.contract.seasonsLeft} ${t('player.seasons')}`], [t('player.fitness'), `${Math.round(p.fitness)}%`], [t('player.morale'), String(Math.round(p.morale))], [t('player.form'), String(Math.round(p.form))]];
   return (
     <Modal onClose={onClose}>
-      <LargeCard p={p} />
+      <FlipBox front={<PlayerCard p={p} variant="large" />} back={<CardBack p={p} />} />
       <div className="row" style={{ justifyContent: 'center', margin: '8px 0' }}><span className="chip" style={{ borderColor: cls.accent, color: cls.accent }}>{t(cls.nameKey)}</span><span className="chip">{t('player.foot')}: {p.foot === 'L' ? t('player.left') : t('player.right')}</span><span className="chip">{p.heightCm} cm</span></div>
       <div className="card" style={{ marginTop: 8 }}><div className="grid3">{info.map(([k, v]) => <div key={k}><div className="sm mut">{k}</div><b>{v}</b></div>)}</div></div>
-      <div className="card"><h3>{t('detail.abilities')}</h3>{fs.map((f) => <div key={f.key} style={{ marginBottom: 6 }}><div className="row sm"><span>{t(`card.${f.key}`)}</span><span className="sp" /><b>{f.v}</b></div><Bar v={f.v} kind={f.v >= 80 ? 'g' : f.v >= 60 ? '' : f.v >= 45 ? 'y' : 'r'} /></div>)}</div>
-      <div className="card"><h3>{t('player.skills')}</h3><div className="skrow">{p.skills.length ? p.skills.map((k) => <span key={k.id} className="row" style={{ gap: 5, background: '#0a1a42', border: '1px solid #234a9f', borderRadius: 999, padding: '3px 9px 3px 3px' }}><SkillBadge id={k.id} tier={k.tier} size={24} /><span className="sm">{t(`skill.${k.id}`)}</span></span>) : <span className="mut sm">-</span>}</div></div>
       <div className="card"><h3>{t('player.stats')}</h3><div className="grid3 sm center"><span>{t('player.apps')}<br /><b>{p.stats.apps}</b></span><span>{t('player.goals')}<br /><b>{p.stats.goals}</b></span><span>{t('player.assists')}<br /><b>{p.stats.assists}</b></span><span>{t('player.avgRating')}<br /><b>{avg}</b></span><span>{t('player.yellow')}<br /><b>{p.stats.yellow}</b></span><span>{t('player.red')}<br /><b>{p.stats.red}</b></span></div></div>
       {extra}
       <div className="grid2" style={{ marginTop: 8 }}>

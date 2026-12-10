@@ -77,6 +77,22 @@ export function StatusIcons({ p, warnPos }: { p: Player; warnPos?: boolean }) {
   );
 }
 
+/** Otomatik sığan isim: önce tek satırda küçül, olmazsa 2 satıra düş, son çare ölçekle (alt sınır var); taşma/kesilme olmaz. */
+export function FitName({ text, basePct = 10.5, className = 'pc-name', style }: { text: string; basePct?: number; className?: string; style?: React.CSSProperties }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const fit = React.useCallback(() => {
+    const el = ref.current; if (!el) return; const card = el.closest('.pc') as HTMLElement | null; const cw = card?.clientWidth || 220; const base = (cw * basePct) / 100; const avail = el.clientWidth;
+    el.style.whiteSpace = 'nowrap'; el.style.lineHeight = '1.1'; el.style.overflow = 'visible';
+    for (const k of [1, 0.92, 0.85, 0.78]) { el.style.fontSize = `${base * k}px`; if (el.scrollWidth <= avail + 0.5) return; }
+    el.style.whiteSpace = 'normal'; el.style.lineHeight = '1.05'; el.style.wordBreak = 'break-word';
+    for (const k of [0.88, 0.8, 0.74, 0.68]) { el.style.fontSize = `${base * k}px`; if (el.scrollHeight <= base * k * 1.05 * 2 + 1 && el.scrollWidth <= avail + 0.5) return; }
+    for (let k = 0.62; k >= 0.42; k -= 0.04) { el.style.fontSize = `${base * k}px`; if (el.scrollHeight <= base * k * 1.05 * 2 + 1 && el.scrollWidth <= avail + 0.5) return; }
+    el.style.fontSize = `${base * 0.42}px`; el.style.overflow = 'hidden';
+  }, [basePct]);
+  React.useLayoutEffect(() => { fit(); const el = ref.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => fit()); ro.observe(el); return () => ro.disconnect(); }, [fit, text]);
+  return <div ref={ref} className={className} style={style}>{text}</div>;
+}
+
 export const PlayerCard = React.memo(function PlayerCard({ p, variant, small, selected, bad, pos, warnPos, boost, onClick, upgrade, width, hideStatus }: CardProps) {
   const v = variant || (small ? 'mini' : 'medium');
   const g = p.gender, cls = cardClass(p.ovr, g), w = width || SZ[v];
@@ -100,7 +116,8 @@ export const PlayerCard = React.memo(function PlayerCard({ p, variant, small, se
       <div className="pc-pos">{t(`pos.${pos || p.position}`)}</div>
       {v !== 'mini' && <div className="pc-flag"><Flag cc={p.nationality} /></div>}
       {!hideStatus && <StatusIcons p={p} warnPos={warnPos} />}
-      <div className="pc-name">{v === 'large' ? p.name : last}</div>
+      {v === 'large' ? <FitName text={p.name} className="pc-name pc-name-fit" /> : <div className="pc-name">{last}</div>}
+      {v === 'large' && <div className="pc-rar" style={{ color: cls.accent }}>{t(cls.nameKey)}</div>}
       <div className="pc-stars" style={{ ['--n' as any]: Math.max(1, v === 'mini' ? p.stars : 7) }}><Stars n={p.stars} max={v === 'mini' ? p.stars : 7} small /></div>
       {v === 'large' && <div className="pc-lv">Lv {p.level}</div>}
     </div>
@@ -108,6 +125,22 @@ export const PlayerCard = React.memo(function PlayerCard({ p, variant, small, se
   return card;
 });
 
+/** Kartın arka yüzü: aynı kalkan formu/çerçeve/nadirlik teması; GEN, ad, 6 özellik çubuğu, yetenek ikonları, nadirlik. */
+export function CardBack({ p }: { p: Player }) {
+  const g = p.gender, cls = cardClass(p.ovr, g), fs = faceStats(p);
+  return <div className={`pc large back t-${cls.id}`} style={{ width: SZ.large, ['--glow' as any]: cls.glow, ['--acc' as any]: cls.accent, ['--ptxt' as any]: cls.text }}>
+    <svg className="pc-art" viewBox="0 0 200 260" preserveAspectRatio="xMidYMid meet">
+      <path d={OUTER} fill={`url(#fr-${g}-${cls.id})`} /><path d={OUTER} fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="1.2" /><Pattern cls={cls} g={g} />
+      <path d={INNER} fill="#050b1fe6" /><path d={INNER} fill={`url(#fr-${g}-${cls.id})`} fillOpacity=".12" /><path d={INNER} fill="none" stroke={cls.frame[0]} strokeOpacity=".9" strokeWidth="1.5" />
+      <path d={OUTER} fill="none" stroke={cls.frame[2]} strokeOpacity=".7" strokeWidth="1" transform="translate(0 1)" />
+    </svg>
+    <div className="pcb">
+      <div className="pcb-head"><span className="pcb-gen" style={{ color: cls.text }}>{p.ovr}</span><FitName text={p.name} basePct={8.8} className="pcb-name" /></div>
+      <div className="pcb-stats">{fs.map((f) => <div key={f.key} className="pcb-row"><span className="pcb-l">{t(`card.${f.key}`)}</span><span className="pcb-bar"><i style={{ width: `${Math.max(4, Math.min(100, f.v))}%`, background: f.v >= 80 ? 'linear-gradient(90deg,#1fb96a,#7dffb0)' : f.v >= 60 ? 'linear-gradient(90deg,#d4af37,#ffe27a)' : 'linear-gradient(90deg,#d6593b,#ff9b6b)' }} /></span><b>{f.v}</b></div>)}</div>
+      <div className="pcb-sk">{p.skills.length ? p.skills.slice(0, 5).map((k) => <SkillBadge key={k.id} id={k.id} tier={k.tier} size={20} />) : <small>—</small>}</div>
+      <div className="pcb-rar" style={{ color: cls.accent }}>{t(cls.nameKey)}</div>
+    </div></div>;
+}
 export function LargeCard({ p, boost, upgrade }: { p: Player; boost?: number; upgrade?: boolean }) {
   const cls = cardClass(p.ovr, p.gender), fs = faceStats(p);
   return (
