@@ -28,3 +28,4 @@ export * from './v2/discipline';
 export * from './v2/jobs';
 export * from './v2/savesum';
 export * from './v2/careerCal';
+export * from './loanMarket';

@@ -2203,5 +2203,6 @@
   "var.offsideNo": "OFSAYT DEĞİL",
   "var.referee": "Hakem",
   "var.rule": "Kural sürümü",
-  "var.none": "Bu maçta VAR incelemesi olmadı."
+  "var.none": "Bu maçta VAR incelemesi olmadı.",
+  "menu.loans": "Kiralama pazarı"
 }

@@ -346,7 +346,7 @@ export function Transfer() {
   const tabs: [TTab, string, number?][] = [['market', 'transfer.market'], ['mine', 'transfer.mySquad'], ['watch', 'transfer.watchlist', watch.length], ['offers', 'transfer.offers', s.offers?.length], ['loans', 'transfer.loans']];
   return (
     <Page title={t('transfer.title')} sub={t('transfer.subtitle')} banner="stadium" nav>
-      <div className="seg scroll" style={{ marginBottom: 10 }}>{tabs.map(([id, k, n]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setLimit(30); }}>{t(k)}{n ? ` (${n})` : ''}</button>)}</div>
+      <div className="seg scroll" style={{ marginBottom: 10 }}>{tabs.map(([id, k, n]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setLimit(30); }}>{t(k)}{n ? ` (${n})` : ''}</button>)}<button onClick={() => useStore.getState().go('loans')}>{t('menu.loans')}</button></div>
       {tab !== 'offers' && <>
         <div className="row" style={{ marginBottom: 8 }}><div className="seg scroll sp">{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <button key={g} className={pos === g ? 'on' : ''} onClick={() => setPos(g)}>{g === 'ALL' ? t('team.all') : t(`grp.${g}`)}</button>)}</div>
           <button className="rbtn" onClick={() => setShowF(true)} aria-label="filter"><Icon name="filter" size={18} /></button></div>

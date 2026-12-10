@@ -32,7 +32,7 @@ function usage(s: Save, p: Player) { const c = cardsOf(s), d = dayKey(s), wk = M
 export interface Preview { ok: boolean; err?: string; attr?: AttrKey; before?: number; after?: number; gain: number; xp?: number }
 /** Kullanım öncesi beklenen fark (tüketmez). */
 export function preview(s: Save, pid: string, t: CardType, q: Quality): Preview {
-  const p = s.players.find((x) => x.id === pid); if (!p) return { ok: false, err: 'no_player', gain: 0 }; if (count(s, t, q) <= 0) return { ok: false, err: 'no_card', gain: 0 };
+  const p = s.players.find((x) => x.id === pid); if (!p) return { ok: false, err: 'no_player', gain: 0 }; if ((p as any)._loanId) return { ok: false, err: 'loaned', gain: 0 }; if (count(s, t, q) <= 0) return { ok: false, err: 'no_card', gain: 0 };
   if (t === 'xp') return { ok: true, gain: 0, xp: XP_POINTS[q] };
   if (t === 'keeper' && p.position !== 'GK') return { ok: false, err: 'gk_only', gain: 0 }; if (t !== 'keeper' && p.position === 'GK') return { ok: false, err: 'not_gk', gain: 0 };
   const attr = CARD_ATTR[t], before = p.attrs[attr]; const test = isTest(s); let pts = POINTS[q];

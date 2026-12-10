@@ -2203,5 +2203,6 @@
   "var.offsideNo": "ONSIDE",
   "var.referee": "Referee",
   "var.rule": "Rule version",
-  "var.none": "No VAR reviews in this match."
+  "var.none": "No VAR reviews in this match.",
+  "menu.loans": "Loan market"
 }

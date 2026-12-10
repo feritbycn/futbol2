@@ -19,6 +19,7 @@ import * as TW from './transferWindow';
 import * as Watch from './watch';
 import * as Tpl from './templates';
 import * as Goals from './goals';
+import * as Loans from './loans';
 import * as National from './national';
 import * as Cups from './cups';
 import * as WN from './worldNews';
@@ -262,8 +263,10 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   }
   WN.afterMatch(s, f, res, wnSnap); Press.onMatch(s, res.players.filter((x) => x.side === mySide && x.started).map((x) => x.id)); if (myHome) Press.afterHomeMatch(s);
   s.round++; s.nextMatchAt = Date.now() + MATCH_INTERVAL_MS; WN.nextOpponentNews(s, (() => { const nf = myFixture(s); return nf ? (nf.home === MY_ID ? nf.away : nf.home) : undefined; })());
+  // 56/70: NPC kiralama hakları (yalnız resmî maçta fiilen oynayan; fixture başına bir kez) + iade
+  Loans.onMatchFinal(s, f.id, new Set(res.players.filter((x) => x.side === mySide && (x.started || x.minutes > 0)).map((x) => x.id)), !(f as any).friendly);
   // loans tick
-  for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) { WM.claim(s, p.id, MY_ID, (p as any)._loanFrom ?? null, { kind: 'loan' }); s.players = s.players.filter((x) => x.id !== p.id); } } }
+  for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null && !(p as any)._loanId) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) { WM.claim(s, p.id, MY_ID, (p as any)._loanFrom ?? null, { kind: 'loan' }); s.players = s.players.filter((x) => x.id !== p.id); } } }
   if (s.round % 4 === 0) { WM.botTransfers(s, s.marketSeed + 1); s.market = genMarket(s, ++s.marketSeed); genOffers(s); } Watch.sync(s); // 59/64: gerçek değer değişimi (opt-in haber)
   repairLineup(s); Press.tick(s); Press.generate(s);
   return { gf, ga, xp, money, won, drew };
@@ -362,8 +365,9 @@ export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
 }
 /** Yıldız yükseltme GERÇEKTEN maç gücünü artırır: her yıldız tüm özelliklere +2 (en çok 99). */
 export const STAR_ATTR_GAIN = 2;
+Loans.hooks.autoPick = (s) => autoPick(s); Loans.hooks.live = () => !!LIVE.id;
 export function starUp(s: Save, id: string) {
-  const p = s.players.find((x) => x.id === id); if (!p) return false;
+  const p = s.players.find((x) => x.id === id); if (!p || (p as any)._loanId) return false;
   const c = canStarUp(p); if (!c.ok) return false;
   p.stars++; p.devPoints = Math.max(0, p.devPoints - p.stars + 1); for (const k of Object.keys(p.attrs) as (keyof Player['attrs'])[]) (p.attrs as any)[k] = Math.min(99, (p.attrs as any)[k] + STAR_ATTR_GAIN); refreshOvr(p); Goals.bump(s, 'stat'); return true;
 }
