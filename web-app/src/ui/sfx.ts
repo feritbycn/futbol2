@@ -65,7 +65,10 @@ export function playEvent(type: string) {
     case 'penaltySaved': case 'penaltyMissed': crowd(1.8, 0.3, 0.15); blast(0.3, 0.3); break;
     case 'yellow': blast(0, 0.32, 0.55); blast(0.42, 0.18, 0.4); break;           // sarı: faul düdüğü
     case 'secondYellow': case 'red': blast(0, 0.35, 0.6); blast(0.45, 0.8, 0.6, 1.05); crowd(1.8, 0.2); break; // kırmızı: sert + uzun
-    case 'foul': blast(0, 0.28, 0.5); break;
+    case 'foul': case 'handball': blast(0, 0.28, 0.5); break;
+    case 'varReview': blast(0, 0.2, 0.5); crowd(1.2, 0.1); break;
+    case 'goalDisallowed': crowd(1.8, 0.28, 0.1); blast(0, 0.4); break;
+    case 'penaltyCancelled': case 'penaltyRetake': blast(0, 0.3); break;
     case 'offside': blast(0, 0.22, 0.45); blast(0.3, 0.22, 0.45); break;          // ofsayt: çift kısa
     case 'injury': blast(0, 0.25, 0.5); blast(0.35, 0.25, 0.5); blast(0.7, 0.25, 0.5); break; // sakatlık: üç kısa
     case 'post': case 'bigChance': crowd(1.1, 0.18, 0.4); break;

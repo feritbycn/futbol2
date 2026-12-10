@@ -2146,5 +2146,62 @@
   "settings.testMode": "TEST MODU (kart alma, sınırsız)",
   "settings.testModeInfo": "Yalnızca denemek içindir: kapalıyken test kartları kullanılamaz, açıkken klan seviyesi sunucuya bildirilmez.",
   "common.on": "Açık",
-  "common.off": "Kapalı"
+  "common.off": "Kapalı",
+  "comm.varReview": [
+    "VAR incelemesi başladı: hakem ekrana gidiyor.",
+    "VAR devrede, pozisyon inceleniyor."
+  ],
+  "comm.varDecision": [
+    "VAR kararı: {team} lehine pozisyon kontrol edildi.",
+    "VAR incelemesi tamamlandı."
+  ],
+  "comm.goalDisallowed": [
+    "GOL İPTAL! {player} golü sayılmadı.",
+    "Gol iptal edildi, skor {score}."
+  ],
+  "comm.penaltyCancelled": [
+    "VAR: ihlal ceza alanı dışında, penaltı iptal.",
+    "Penaltı kararı geri alındı, serbest vuruş."
+  ],
+  "comm.penaltyRetake": [
+    "Penaltı tekrarlanıyor (kural ihlali).",
+    "Vuruş geçersiz, penaltı yeniden kullanılacak."
+  ],
+  "comm.handball": [
+    "{player} elle oynadı!",
+    "El ile oynama, hakem düdüğü çaldı."
+  ],
+  "comm.advantage": [
+    "Hakem avantajı uyguladı, oyun devam ediyor.",
+    "Avantaj! Hakem oyunu durdurmadı."
+  ],
+  "comm.shootoutKick": [
+    "Seri penaltı: {player} vuruşta."
+  ],
+  "var.title": "Hakem Kararı / VAR",
+  "var.initial": "Saha kararı",
+  "var.final": "Nihai karar",
+  "var.reason": "Neden",
+  "var.replayNote": "Temsili gösterim: gerçek saha kamerası ölçümü değildir.",
+  "var.r.offside": "Ofsayt",
+  "var.r.foul": "Hücumda faul",
+  "var.r.handball": "El ile oynama",
+  "var.r.clean": "Gol geçerli",
+  "var.r.foul_outside_box": "Faul ceza alanı dışında",
+  "var.r.wrong_player": "Yanlış oyuncuya kart",
+  "var.r.not_serious_enough": "Kırmızı kart gerekmiyor (sarı)",
+  "var.goal": "Gol",
+  "var.noGoal": "Gol iptal",
+  "var.penalty": "Penaltı",
+  "var.freeKick": "Serbest vuruş",
+  "var.red": "Kırmızı kart",
+  "var.yellow": "Sarı kart",
+  "var.confirmed": "Karar onaylandı",
+  "var.overturned": "Karar değişti",
+  "var.offsideLine": "Ofsayt çizgisi",
+  "var.offsideYes": "OFSAYT",
+  "var.offsideNo": "OFSAYT DEĞİL",
+  "var.referee": "Hakem",
+  "var.rule": "Kural sürümü",
+  "var.none": "Bu maçta VAR incelemesi olmadı."
 }

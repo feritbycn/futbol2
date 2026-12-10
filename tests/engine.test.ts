@@ -114,12 +114,14 @@ describe('Maç motoru', () => {
     expect(() => new MatchEngine(c)).toThrow();
   });
 
-  it('yüksek pres kondisyonu daha hızlı düşürür', () => {
-    const low = new MatchEngine({ id: 'f1', seed: 'f1', home: team(70, 'a', { tactics: { press: 'low' } }), away: team(70, 'b') });
-    const full = new MatchEngine({ id: 'f2', seed: 'f1', home: team(70, 'a', { tactics: { press: 'full' } }), away: team(70, 'b') });
-    low.runToEnd(); full.runToEnd();
-    const avg = (e: MatchEngine) => e.frame().players.filter((p) => p.side === 'home').reduce((s, p) => s + p.fit, 0);
-    expect(avg(full)).toBeLessThan(avg(low));
+  it('yüksek pres kondisyonu daha hızlı düşürür (6 tohum ortalaması)', () => {
+    let lo = 0, hi = 0; const avg = (e: MatchEngine) => e.frame().players.filter((p) => p.side === 'home').reduce((s, p) => s + p.fit, 0);
+    for (let i = 0; i < 6; i++) {
+      const low = new MatchEngine({ id: `f1${i}`, seed: `f${i}`, home: team(70, 'a', { tactics: { press: 'low' } }), away: team(70, 'b') });
+      const full = new MatchEngine({ id: `f2${i}`, seed: `f${i}`, home: team(70, 'a', { tactics: { press: 'full' } }), away: team(70, 'b') });
+      low.runToEnd(); full.runToEnd(); lo += avg(low); hi += avg(full);
+    }
+    expect(hi).toBeLessThan(lo);
   });
 
   it('canlı kareler maç olaylarına bağlı: top ve oyuncular sahada kalır', () => {

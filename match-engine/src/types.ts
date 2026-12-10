@@ -28,13 +28,15 @@ export interface TeamSetup {
 export interface MatchRules {
   maxSubs: number; extraTime: boolean; penalties: boolean; homeAdvantage: number; halfTicks: number;
   neutral: boolean;
+  /** VAR var mı (organizasyon seçeneği). Varsayılan true. */ var?: boolean; ruleVersion?: string;
 }
 export interface MatchConfig { id: string; seed: number | string; home: TeamSetup; away: TeamSetup; rules?: Partial<MatchRules> }
 
 export type EventType =
   | 'kickoff' | 'goal' | 'shot' | 'save' | 'post' | 'block' | 'miss' | 'bigChance' | 'corner' | 'throwIn' | 'offside' | 'foul'
   | 'freeKick' | 'penaltyAwarded' | 'penaltyScored' | 'penaltyMissed' | 'penaltySaved' | 'yellow' | 'secondYellow' | 'red'
-  | 'injury' | 'sub' | 'tactic' | 'halftime' | 'fulltime' | 'extraTime' | 'shootoutKick' | 'tired' | 'counter' | 'attack';
+  | 'injury' | 'sub' | 'tactic' | 'halftime' | 'fulltime' | 'extraTime' | 'shootoutKick' | 'tired' | 'counter' | 'attack'
+  | 'varReview' | 'varDecision' | 'goalDisallowed' | 'penaltyCancelled' | 'penaltyRetake' | 'handball' | 'advantage';
 
 export interface MatchEvent {
   tick: number; minute: number; extra: number; half: number;
@@ -72,6 +74,7 @@ export interface PlayerMatchStat {
 }
 export interface MatchResult {
   id: string; seed: number | string;
+  referee?: import('./rules').Referee; ruleVersion?: string; incidents?: import('./rules').Incident[]; shootoutKicks?: { kickId: string; attemptNo: number; round: number; side: Side; playerId: string; playerName: string; keeper: string; outcome: 'goal' | 'saved' | 'miss' | 'post'; score: [number, number] }[];
   score: [number, number]; penalties?: [number, number]; winner: Side | 'draw'; extraTime: boolean;
   events: MatchEvent[]; stats: Record<Side, TeamStats>; players: PlayerMatchStat[];
   heat: { ball: Record<Side, number[]>; players: Record<string, number[]> };

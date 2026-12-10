@@ -43,6 +43,15 @@ export function PreMatch() {
 
 import { autoLine } from '../game/assistant';
 import { Ceremony } from './awards';
+/** Kompakt Hakem Kararı/VAR kartı + temsili ofsayt çizgisi: yalnız motor olay verisinden çizilir (ölçüm iddiası yok). */
+export function VarCard({ events }: { events: MatchEvent[] }) {
+  const dec = events.find((e) => e.type === 'varDecision' || e.type === 'goalDisallowed' || e.type === 'penaltyCancelled'); const off = events.find((e) => e.type === 'offside' || (e.type === 'goalDisallowed' && (e.data as any)?.reason === 'offside'));
+  if (!dec && !off) return null; const d: any = dec?.data || {}; const o: any = off?.data || {}; const lbl = (k: string) => t(`var.${k}`);
+  return <div className="card"><h3>{lbl('title')}</h3>
+    {dec && <div className="sm">{d.initial && <div>{lbl('initial')}: <b>{lbl(String(d.initial).replace(/^card:.*/, 'red'))}</b></div>}{d.final && <div>{lbl('final')}: <b>{lbl(String(d.final).replace(/^card:.*/, 'red'))}</b> · {d.status ? lbl(d.status) : ''}</div>}{(d.reason) && <div>{lbl('reason')}: {t(`var.r.${d.reason}`)}</div>}{dec.type === 'goalDisallowed' && <div>{dec.minute}' · {dec.playerName}</div>}</div>}
+    {off && o.line != null && <svg viewBox="0 0 200 54" width="100%" style={{ marginTop: 6, background: '#1a5a2a', borderRadius: 6 }} role="img" aria-label={lbl('offsideLine')}><line x1={o.line * 200} y1="4" x2={o.line * 200} y2="50" stroke="#fff" strokeDasharray="3 2" /><circle cx={Math.min(196, (o.line + (o.margin || 0) * 4) * 200)} cy="27" r="4" fill="#ffd34d" /><circle cx={o.line * 200 - 10} cy="18" r="3" fill="#8ab" /><text x="6" y="12" fontSize="8" fill="#fff">{lbl('offsideLine')}</text><text x="6" y="50" fontSize="8" fill="#fff">{(o.margin || 0) > 0 ? lbl('offsideYes') : lbl('offsideNo')}</text></svg>}
+    <p className="sm mut" style={{ marginTop: 4 }}>{lbl('replayNote')}</p></div>;
+}
 function commentary(ev: MatchEvent, home: string, away: string): string | null {
   { const al = autoLine(ev, getLang(), ev.side === 'home' ? home : away); if (al) return al; }
   const key = ev.type === 'goal' && ev.assistName ? 'comm.goalAssist' : `comm.${ev.type}`;
@@ -50,7 +59,7 @@ function commentary(ev: MatchEvent, home: string, away: string): string | null {
   const team = ev.side === 'home' ? home : away, oth = ev.side === 'home' ? away : home;
   return tv(key, ev.variant, { player: ev.playerName || team, assist: ev.assistName || '', team, other: ev.otherName || oth, score: `${ev.score[0]}-${ev.score[1]}`, lane: '' });
 }
-const BIG = new Set(['goal', 'penaltyScored', 'penaltyMissed', 'penaltySaved', 'red', 'secondYellow', 'yellow', 'injury', 'sub', 'halftime', 'fulltime', 'kickoff', 'save', 'post', 'bigChance', 'penaltyAwarded', 'corner', 'offside', 'miss']);
+const BIG = new Set(['goal', 'penaltyScored', 'penaltyMissed', 'penaltySaved', 'red', 'secondYellow', 'yellow', 'injury', 'sub', 'halftime', 'fulltime', 'kickoff', 'save', 'post', 'bigChance', 'penaltyAwarded', 'corner', 'offside', 'miss', 'goalDisallowed', 'varReview', 'varDecision', 'penaltyCancelled', 'penaltyRetake', 'handball']);
 
 export function Live() {
   const { params, go, root } = useStore() as any;
@@ -121,6 +130,7 @@ function LiveView({ sv }: { sv: MS.Svc }) {
           <div className="stat"><b>{st.home.xg.toFixed(2)}</b><span>{t('match.xg')}<div className="b"><i style={{ width: `${(st.home.xg / Math.max(0.01, st.home.xg + st.away.xg)) * 100}%`, background: home.color }} /><i style={{ width: `${(st.away.xg / Math.max(0.01, st.home.xg + st.away.xg)) * 100}%`, background: away.color }} /></div></span><b>{st.away.xg.toFixed(2)}</b></div>
         </div>
         {att && <div className="card"><div className="row2 sm"><Icon name="crowd" size={16} /><b>{att.att.toLocaleString()}</b><span className="mut">/ {att.cap.toLocaleString()} · %{Math.round(att.fill * 100)}</span><span className="sp" /><Tag c={att.fill >= 0.95 ? 'g' : att.fill < 0.4 ? 'r' : undefined}>{t(att.fill >= 0.95 ? 'atm.full' : att.fill >= 0.7 ? 'atm.good' : att.fill >= 0.4 ? 'atm.half' : 'atm.empty')}</Tag></div></div>}
+        <VarCard events={sv.events} />
         <div className="card"><h3>{t('match.timeline')}</h3><div className="tl tlscroll">{events.map((e, i) => <div className={`tl-i ${['goal', 'penaltyScored'].includes(e.type) ? 'goal' : ['red', 'yellow', 'secondYellow'].includes(e.type) ? 'card' : ''}`} key={i}><span className="tl-m">{e.minute}{e.extra ? `+${e.extra}` : ''}'</span><span className="tl-t">{<EvIcon t={e.type} />}{commentary(e, home.name, away.name)}</span></div>)}</div></div>
       </div>
       {panel === 'tactics' && <Modal onClose={() => setPanel('')}><h3 className="gold">{t('match.intervene')}</h3><p className="sm mut">{t('tactic.warnDisruption')}</p>
@@ -157,6 +167,7 @@ export function Report() {
         <div className="sm mut" style={{ marginTop: 6 }}>{t('match.xpGained')}: +{last?.xp} · {t('match.moneyGained')}: {last && (last.money >= 0 ? '+' : '')}{last?.money.toLocaleString()}</div></div>
       {motm && <div className="card"><h3>{t('match.motm')}</h3><b>{motm.name}</b> · {motm.rating.toFixed(1)} · <Icon name="ball" size={13} /> {motm.goals} · <Icon name="boot" size={13} /> {motm.assists}</div>}
       <div className="card"><h3>{t('match.goals')}</h3>{goals.map((e, i) => <div className="ev" key={i}><b>{e.minute}'</b><span>{e.side === 'home' ? cfg.home.short : cfg.away.short} · {e.playerName}{e.assistName ? ` (${e.assistName})` : ''} · {e.score[0]}-{e.score[1]}</span></div>)}{!goals.length && <span className="mut">-</span>}</div>
+      <div className="card"><h3>{t('var.title')}</h3><div className="sm">{t('var.referee')}: {(r as any).referee?.name || '-'} · {t('var.rule')}: {(r as any).ruleVersion || '-'}</div>{((r as any).incidents || []).length ? ((r as any).incidents as any[]).map((i) => <div className="ev" key={i.incidentId}><b>{i.minute}'</b><span>{t(`var.${i.kind === 'goal' ? 'goal' : i.kind}`, i.kind)}: {t(`var.${i.status}`)} · {t(`var.r.${i.reason}`)}</span></div>) : <div className="sm mut">{t('var.none')}</div>}</div>
       <div className="card"><h3>{t('match.commentary')}</h3><div className="tl tlscroll">{r.events.map((e) => ({ e, c: commentary(e, cfg.home.name, cfg.away.name) })).filter((x) => x.c && BIG.has(x.e.type)).map((x, i) => <div className="tl-i" key={i}><b>{x.e.minute}'</b> {x.c}</div>)}</div></div>
       <div className="card"><h3>{cfg.home.short} – {cfg.away.short}</h3>{rows.map(([k, u, a, b]) => <div className="stat" key={k}><b>{a}{u}</b><span>{t(k)}<div className="b"><i style={{ width: `${(a / Math.max(1, a + b)) * 100}%`, background: cfg.home.color }} /><i style={{ width: `${(b / Math.max(1, a + b)) * 100}%`, background: cfg.away.color }} /></div></span><b>{b}{u}</b></div>)}</div>
       <div className="card"><h3>{t('match.heatmap')}</h3><div className="seg" style={{ marginBottom: 8 }}><button className={heat === 'team' ? 'on' : ''} onClick={() => setHeat('team')}>{t('match.heat.team')}</button>{mine.slice(0, 3).map((p) => <button key={p.id} className={heat === p.id ? 'on' : ''} onClick={() => setHeat(p.id)}>{p.name.split(' ').pop()}</button>)}</div>

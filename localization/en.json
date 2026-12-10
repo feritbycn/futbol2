@@ -2146,5 +2146,62 @@
   "settings.testMode": "TEST MODE (get cards, no caps)",
   "settings.testModeInfo": "For trying only: test cards are unusable when off; while on, level is not reported to the clan server.",
   "common.on": "On",
-  "common.off": "Off"
+  "common.off": "Off",
+  "comm.varReview": [
+    "VAR review started: the referee heads to the screen.",
+    "VAR is checking the incident."
+  ],
+  "comm.varDecision": [
+    "VAR decision reached.",
+    "VAR review completed."
+  ],
+  "comm.goalDisallowed": [
+    "GOAL DISALLOWED! {player}'s goal does not count.",
+    "Goal cancelled, score stays {score}."
+  ],
+  "comm.penaltyCancelled": [
+    "VAR: offence outside the box, penalty cancelled.",
+    "Penalty overturned, free kick instead."
+  ],
+  "comm.penaltyRetake": [
+    "Penalty to be retaken (rule breach).",
+    "Kick void, the penalty will be retaken."
+  ],
+  "comm.handball": [
+    "{player} handled the ball!",
+    "Handball, the whistle goes."
+  ],
+  "comm.advantage": [
+    "Referee plays advantage, play continues.",
+    "Advantage! The referee lets it run."
+  ],
+  "comm.shootoutKick": [
+    "Shootout: {player} steps up."
+  ],
+  "var.title": "Referee decision / VAR",
+  "var.initial": "On-field call",
+  "var.final": "Final decision",
+  "var.reason": "Reason",
+  "var.replayNote": "Illustrative replay: not a real camera measurement.",
+  "var.r.offside": "Offside",
+  "var.r.foul": "Foul in build-up",
+  "var.r.handball": "Handball",
+  "var.r.clean": "Goal stands",
+  "var.r.foul_outside_box": "Foul outside the box",
+  "var.r.wrong_player": "Card to wrong player",
+  "var.r.not_serious_enough": "Red not warranted (yellow)",
+  "var.goal": "Goal",
+  "var.noGoal": "No goal",
+  "var.penalty": "Penalty",
+  "var.freeKick": "Free kick",
+  "var.red": "Red card",
+  "var.yellow": "Yellow card",
+  "var.confirmed": "Decision confirmed",
+  "var.overturned": "Decision overturned",
+  "var.offsideLine": "Offside line",
+  "var.offsideYes": "OFFSIDE",
+  "var.offsideNo": "ONSIDE",
+  "var.referee": "Referee",
+  "var.rule": "Rule version",
+  "var.none": "No VAR reviews in this match."
 }

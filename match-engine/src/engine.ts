@@ -3,6 +3,7 @@ import {
   FORMATIONS, getFormation, DEFAULT_TACTICS, RoleId, posGroup,
 } from '@fi/shared';
 import { TUNING } from './tuning';
+import { REF as RF, RULE_VERSION, makeReferee, Referee, Incident } from './rules';
 import {
   Command, CommandResult, Frame, FramePlayer, HEAT_COLS, HEAT_ROWS, LoggedCommand, MatchConfig, MatchEvent, MatchResult, MatchRules,
   PlayerMatchStat, Side, TeamSetup, TeamStats, EventType, other, AutoRules, DEFAULT_AUTO_RULES,
@@ -55,6 +56,9 @@ export class MatchEngine {
   private injuries: MatchResult['injuries'] = [];
   private suspensions: MatchResult['suspensions'] = [];
   private shootout: [number, number] | null = null;
+  private arng: Rng; private ref: Referee; private ruleVersion: string; private incidents: Incident[] = []; private soKicks: NonNullable<MatchResult['shootoutKicks']> = [];
+  private penCtx: { viol: 'gkOff' | 'attEnc' | 'double' | null; result?: 'retake' | 'indirect' } | null = null; private pkSeq = 0;
+  private get varOn() { return this.rules.var !== false; }
   private wentExtra = false; private counterBoost = 0; private pendingRestart: Side | null = null;
   private halfLen: number; private lastAttackTick = -99; private frameCache: Frame | null = null; private kickoffSide: Side;
 
@@ -64,6 +68,7 @@ export class MatchEngine {
     this.halfLen = this.rules.halfTicks;
     this.rng = createRng(cfg.seed);
     this.vrng = createRng(`v:${cfg.seed}`);
+    this.arng = createRng(`ref:${cfg.seed}`); this.ref = makeReferee(this.arng, `ref:${cfg.id}`); this.ruleVersion = this.rules.ruleVersion || RULE_VERSION;
     const pre: { side: Side; out: Player; inn: Player }[] = [];
     this.sides = { home: this.mkSide('home', this.fixUnavailable('home', cfg.home, pre)), away: this.mkSide('away', this.fixUnavailable('away', cfg.away, pre)) };
     this.preAuto = pre;
@@ -314,7 +319,7 @@ export class MatchEngine {
     if (this.depth >= T.finalThird) {
       const pOff = T.offsideBase * (1 + (tQ.offsideTrap ? 1.6 : 0) + (tQ.defLine === 'high' ? 0.6 : tQ.defLine === 'deep' ? -0.3 : 0)) * ({ short: 0.8, mixed: 1, long: 1.4, direct: 1.7 }[tP.passing]);
       if (this.rng.next() < pOff) {
-        P.stats.offsides++; this.emit('offside', P.side, { ...this.nm(this.pickForward(P)), x: this.ball.x, y: this.ball.y });
+        P.stats.offsides++; this.emit('offside', P.side, { ...this.nm(this.pickForward(P)), x: this.ball.x, y: this.ball.y, data: { line: Math.round(this.vrng.float(0.55, 0.9) * 100) / 100, margin: Math.round(this.vrng.float(0.004, 0.05) * 1000) / 1000, passer: this.carrier?.p.name || '', representational: true, flag: true } });
         this.turnover(Q, 0.05 + this.rng.float(0, 0.05), false); return;
       }
     }
@@ -434,6 +439,12 @@ export class MatchEngine {
     if (assister) { ex.assistId = assister.p.id; ex.assistName = assister.p.name; }
     const logShot = (result: string) => this.shotsLog.push({ side: P.side, x: ex.x as number, y: ex.y as number, xg, result, playerId: shooter.p.id, minute: this.minute });
     const r = this.rng.next();
+    if (r < pGoal && kind === 'pen' && this.penCtx && this.penCtx.viol && this.penCtx.viol !== 'gkOff') {
+      // ihlal nedeniyle vuruş geçersiz: skor/golcü işlenmez (attEnc → tekrar, çift temas → endirekt serbest vuruş)
+      P.stats.onTarget++; shooter.ot++; logShot('annulled'); this.penCtx.result = this.penCtx.viol === 'attEnc' ? 'retake' : 'indirect';
+      this.emit('penaltyMissed', P.side, { ...ex, data: { annulled: this.penCtx.viol } }); this.restart(Q.side); return;
+    }
+    if (r < pGoal && kind !== 'pen' && this.goalReview(P, Q, kind, shooter, ex)) { P.stats.onTarget++; shooter.ot++; logShot('disallowed'); this.restart(Q.side); return; }
     if (r < pGoal) {
       P.score++; shooter.g++; shooter.ot++; P.stats.onTarget++;
       if (assister) assister.a++;
@@ -488,21 +499,34 @@ export class MatchEngine {
     const inBox = this.depth > 0.9;
     this.emit('foul', Q.side, { ...this.nm(fouler), otherId: victim?.p.id, otherName: victim?.p.name, x: this.ball.x, y: this.ball.y });
     // kart
-    const cardMul = (Q.tactics.tackling === 'aggressive' ? 1.25 : 0.9) * (this.tick < Q.calmUntil ? 0.8 : 1) * (Q.tactics.timeWasting ? 1.1 : 1) * (1 - skillBonus(fouler.p, 'calmUnderPressure') * 1.2);
+    const cardMul = this.ref.strictness * (Q.tactics.tackling === 'aggressive' ? 1.25 : 0.9) * (this.tick < Q.calmUntil ? 0.8 : 1) * (Q.tactics.timeWasting ? 1.1 : 1) * (1 - skillBonus(fouler.p, 'calmUnderPressure') * 1.2);
     const rr = this.rng.next();
     // kart gerekçesi (itiraz için kayıt): rastgelelik TÜKETMEZ; eşiğe göre ağırlık, bölge, taktik ve mağdur bilgisi
     const redT = TUNING.redPerFoul * cardMul; this.foulCtx = { reason: inBox ? 'box' : this.depth > 0.7 ? 'attack' : 'midfield', severity: rr < redT * 0.35 ? 3 : rr < redT * 0.7 ? 2 : 1, aggressive: Q.tactics.tackling === 'aggressive', victim: victim?.p.name || '', inBox, dangerous: fouler.dep < 0.5 };
-    if (rr < TUNING.redPerFoul * cardMul) this.redCard(Q, fouler, false);
-    else if (rr < (TUNING.redPerFoul + TUNING.yellowPerFoul * (fouler.yellows ? 0.55 : 1)) * cardMul) this.yellowCard(Q, fouler);
+    const hand = inBox && this.arng.chance(RF.handballShare);
+    if (hand) this.emit('handball', Q.side, { ...this.nm(fouler), x: this.ball.x, y: this.ball.y });
+    if (rr < TUNING.redPerFoul * cardMul && !hand) this.dispenseCard(Q, fouler, 'red');
+    else if (rr < (TUNING.redPerFoul + TUNING.yellowPerFoul * (fouler.yellows ? 0.55 : 1)) * cardMul) this.dispenseCard(Q, fouler, 'yellow');
     // penaltı
     if (inBox && this.rng.chance(TUNING.penaltyShare * 3.2)) {
-      this.emit('penaltyAwarded', P.side, { ...this.nm(victim), x: this.ball.x, y: this.ball.y });
+      const kickId = `${this.cfg.id}:pk${++this.pkSeq}`;
+      this.emit('penaltyAwarded', P.side, { ...this.nm(victim), x: this.ball.x, y: this.ball.y, data: { kickId, handball: hand } });
+      if (this.arng.chance(RF.penOutside)) {
+        // temas aslında ceza alanı dışında: VAR varsa düzeltir (penaltı iptal → serbest vuruş), yoksa hakem kararı geçerli
+        if (this.varOn && this.arng.chance(RF.penFixVar)) {
+          this.reviewIncident('penalty', P.side, 'penalty', 'freeKick', 'foul_outside_box', fouler, false);
+          this.emit('penaltyCancelled', P.side, { ...this.nm(victim), data: { kickId, reason: 'foul_outside_box' } });
+          this.emit('freeKick', P.side, { ...this.nm(this.find(P, P.takers.freeKick) ?? this.pickCarrier(P)), x: this.ball.x, y: this.ball.y, data: { afterVar: true } });
+          this.depth = Math.min(0.88, this.depth); return;
+        }
+      }
       const taker = this.find(P, P.takers.penalty);
       const tk = taker && taker.active ? taker : this.rng.weighted(this.active(P).filter((l) => l.pos !== 'GK'), this.active(P).filter((l) => l.pos !== 'GK').map((l) => l.p.attrs.penalties + 1));
       this.extraTicks += 2;
-      this.penaltyKick(P, Q, tk);
+      this.penaltyKick(P, Q, tk, kickId);
       return;
     }
+    if (this.depth > 0.55 && !inBox && this.arng.chance(RF.advantage * this.ref.flow) && victim) { this.emit('advantage', P.side, { ...this.nm(victim), data: { by: this.ref.id } }); return; }
     if (this.depth > 0.62) {
       const taker = this.find(P, P.takers.freeKick);
       const tk = taker && taker.active ? taker : this.pickCarrier(P);
@@ -512,18 +536,69 @@ export class MatchEngine {
     this.depth = Math.min(0.97, this.depth + 0.02);
   }
 
-  private penaltyKick(P: SideState, Q: SideState, tk: Live) {
-    const before = [P.score, Q.score];
+  private incId() { return `${this.cfg.id}:i${this.incidents.length + 1}`; }
+  /** VAR incelemesi: olaylar (varReview → varDecision) + sürümlü kayıt; oyun duraklaması uzatmaya eklenir. Tek otorite motor; istemci karar vermez. */
+  private reviewIncident(kind: Incident['kind'], side: Side, initial: string, final: string, reason: string, who: Live | null, quick: boolean) {
+    const incidentId = this.incId(), reviewId = `${incidentId}:rv1`; const overturned = initial !== final;
+    this.emit('varReview', side, { ...this.nm(who), data: { incidentId, reviewId, subject: kind, initial, status: 'reviewing', ruleVersion: this.ruleVersion } });
+    this.extraTicks += quick ? RF.quickTicks : RF.reviewTicks;
+    this.emit('varDecision', side, { ...this.nm(who), data: { incidentId, reviewId, subject: kind, initial, final, status: overturned ? 'overturned' : 'confirmed', reason, decisionVersion: 1 } });
+    this.incidents.push({ incidentId, kind, minute: this.minute, extra: this.extra, half: this.half, side, initial, final, status: overturned ? 'overturned' : 'confirmed', reason, reviewId, decisionVersion: 1, ruleVersion: this.ruleVersion, playerId: who?.p.id, playerName: who?.p.name, var: true });
+  }
+  /** Golden önce kontrol: gerçek bir ihlal varsa VAR (yoksa hakem) fark eder; true → gol iptal. */
+  private goalReview(P: SideState, Q: SideState, kind: string, shooter: Live, ex: Partial<MatchEvent>): boolean {
+    const infringe = this.arng.chance(RF.goalInfringe * (kind === 'open' ? 1 : 0.5) * (Q.tactics.offsideTrap ? 1.4 : 1));
+    if (infringe) {
+      const reason = kind === 'open' ? this.arng.weighted(['offside', 'foul', 'handball'], [60, 30, 10]) : this.arng.weighted(['foul', 'handball'], [75, 25]);
+      if (this.arng.chance(this.varOn ? RF.goalSeenVar : RF.goalSeenNoVar)) {
+        if (this.varOn) this.reviewIncident('goal', P.side, 'goal', 'noGoal', reason, shooter, false);
+        else this.incidents.push({ incidentId: this.incId(), kind: 'goal', minute: this.minute, extra: this.extra, half: this.half, side: P.side, initial: 'goal', final: 'noGoal', status: 'overturned', reason, reviewId: '', decisionVersion: 1, ruleVersion: this.ruleVersion, playerId: shooter.p.id, playerName: shooter.p.name, var: false });
+        const snap: Record<string, number | boolean> = reason === 'offside' ? { line: Math.round(this.vrng.float(0.55, 0.9) * 100) / 100, margin: Math.round(this.vrng.float(0.004, 0.04) * 1000) / 1000, representational: true } : {};
+        this.emit('goalDisallowed', P.side, { ...ex, data: { reason, var: this.varOn, ...snap } });
+        if (reason === 'offside') P.stats.offsides++;
+        return true;
+      }
+    } else if (this.varOn && this.arng.chance(RF.goalQuickCheck)) this.reviewIncident('goal', P.side, 'goal', 'goal', 'clean', shooter, true);
+    return false;
+  }
+  /** Kart verme: yanlış oyuncu ve haksız kırmızı olasılığı; VAR varsa düzeltir, yoksa saha kararı geçer. */
+  private dispenseCard(Q: SideState, fouler: Live, card: 'red' | 'yellow') {
+    let target = fouler;
+    if (this.arng.chance(RF.wrongPlayer)) {
+      const others = this.active(Q).filter((l) => l.pos !== 'GK' && l !== fouler);
+      if (others.length) { const wrong = others[this.arng.int(0, others.length - 1)]; if (this.varOn && this.arng.chance(RF.wrongPlayerFixVar)) this.reviewIncident('wrongPlayer', Q.side, `card:${wrong.p.id}`, `card:${fouler.p.id}`, 'wrong_player', fouler, false); else target = wrong; }
+    }
+    if (card === 'red' && this.arng.chance(RF.redWrong) && this.varOn && this.arng.chance(RF.redFixVar)) { this.reviewIncident('red', Q.side, 'red', 'yellow', 'not_serious_enough', target, false); card = 'yellow'; }
+    if (card === 'red') this.redCard(Q, target, false); else this.yellowCard(Q, target);
+  }
+
+  private penaltyKick(P: SideState, Q: SideState, tk: Live, kickId: string) {
     const gk = this.active(Q).find((l) => l.pos === 'GK');
-    void gk; void before;
-    // takeShot 'pen' goal/save/miss event'lerini üretir
-    const ex = this.events.length;
-    this.takeShot(P, Q, 'pen', tk);
-    for (let i = ex; i < this.events.length; i++) {
-      const e = this.events[i];
-      if (e.type === 'goal') { e.type = 'penaltyScored'; }
-      else if (e.type === 'save') e.type = 'penaltySaved';
-      else if (e.type === 'miss' || e.type === 'post') e.type = 'penaltyMissed';
+    for (let attemptNo = 1; attemptNo <= 2; attemptNo++) {
+      const rv = this.arng.next();
+      const viol = attemptNo === 1 ? (rv < RF.penGkOff ? 'gkOff' : rv < RF.penGkOff + RF.penEnc ? 'attEnc' : rv < RF.penGkOff + RF.penEnc + RF.penDouble ? 'double' : null) : null;
+      this.penCtx = { viol };
+      const snapP = { ...P.stats }, snapQ = { ...Q.stats }, snapSh = { sh: tk.sh, ot: tk.ot, xg: tk.xg }, snapGk = gk ? { sv: gk.sv } : null, nShots = this.shotsLog.length, nExtra = this.extraTicks;
+      const ex = this.events.length;
+      this.takeShot(P, Q, 'pen', tk);
+      let last: EventType | '' = '';
+      for (let i = ex; i < this.events.length; i++) {
+        const e = this.events[i];
+        if (e.type === 'goal') { e.type = 'penaltyScored'; }
+        else if (e.type === 'save') e.type = 'penaltySaved';
+        else if (e.type === 'miss' || e.type === 'post') e.type = 'penaltyMissed';
+        if (['penaltyScored', 'penaltySaved', 'penaltyMissed'].includes(e.type)) { e.data = { ...(e.data || {}), kickId, attemptNo, ...(viol ? { violation: viol } : {}) }; last = e.type; }
+      }
+      const res = this.penCtx.result; this.penCtx = null;
+      const retake = res === 'retake' || (viol === 'gkOff' && last !== 'penaltyScored');
+      if (retake && attemptNo === 1) {
+        // önceki vuruşun sportif sonucu kesinleşmez: sayaçlar geri alınır, aynı kickId ile yeni attemptNo
+        for (let i = ex; i < this.events.length; i++) if (this.events[i].data) (this.events[i].data as any).void = true;
+        Object.assign(P.stats, snapP); Object.assign(Q.stats, snapQ); tk.sh = snapSh.sh; tk.ot = snapSh.ot; tk.xg = snapSh.xg; if (gk && snapGk) gk.sv = snapGk.sv; this.shotsLog.length = nShots; this.extraTicks = nExtra + 1;
+        this.emit('penaltyRetake', P.side, { ...this.nm(tk), data: { kickId, attemptNo: 2, reason: viol === 'gkOff' ? 'keeper_off_line' : 'attacker_encroachment' } });
+        continue;
+      }
+      break;
     }
   }
 
@@ -670,17 +745,24 @@ export class MatchEngine {
   private runShootout() {
     const score: [number, number] = [0, 0];
     const order: Record<Side, Live[]> = { home: [], away: [] };
-    for (const sd of ['home', 'away'] as Side[]) order[sd] = this.active(this.sides[sd]).filter((l) => l.pos !== 'GK').sort((a, b) => b.p.attrs.penalties - a.p.attrs.penalties);
+    for (const sd of ['home', 'away'] as Side[]) {
+      const s = this.sides[sd]; const el = this.active(s).filter((l) => l.pos !== 'GK'); const first = this.find(s, s.takers.penalty);
+      order[sd] = el.sort((a, b) => (b === first ? 1e3 : 0) + b.p.attrs.penalties - ((a === first ? 1e3 : 0) + a.p.attrs.penalties));
+      if (!order[sd].length) order[sd] = this.active(s); // son çare: kaleci dahil (sahada başka kimse yoksa)
+    }
     let side: Side = this.rng.chance(0.5) ? 'home' : 'away';
-    const taken = { home: 0, away: 0 };
+    const taken = { home: 0, away: 0 }; const kickId = `${this.cfg.id}:so`;
     const kick = (sd: Side) => {
       const s = this.sides[sd], q = this.sides[other(sd)];
       const list = order[sd]; const tk = list[taken[sd] % Math.max(1, list.length)];
       const gk = this.active(q).find((l) => l.pos === 'GK');
       const p = clamp(0.77 + (tk.p.attrs.penalties - 65) * 0.0038 + skillBonus(tk.p, 'penaltyExpert') * 0.8 - ((gk?.p.attrs.penaltySaving ?? 50) - 55) * 0.0022 - skillBonus(gk?.p ?? { skills: [] }, 'penaltySaver') * 0.7, 0.5, 0.93);
       const ok = this.rng.next() < p;
-      taken[sd]++; if (ok) score[sd === 'home' ? 0 : 1]++;
-      this.emit('shootoutKick', sd, { ...this.nm(tk), data: { scored: ok, h: score[0], a: score[1] } });
+      const outcome: 'goal' | 'saved' | 'miss' | 'post' = ok ? 'goal' : this.arng.weighted(['saved', 'miss', 'post'] as const, [55, 33, 12]);
+      taken[sd]++; if (ok) score[sd === 'home' ? 0 : 1]++; void s;
+      const attemptNo = taken[sd], round = Math.max(taken.home, taken.away);
+      this.soKicks.push({ kickId: `${kickId}:${sd}${attemptNo}`, attemptNo, round, side: sd, playerId: tk.p.id, playerName: tk.p.name, keeper: gk?.p.name || '', outcome, score: [score[0], score[1]] });
+      this.emit('shootoutKick', sd, { ...this.nm(tk), data: { scored: ok, h: score[0], a: score[1], outcome, attemptNo, round, kickId: `${kickId}:${sd}${attemptNo}`, suddenDeath: round > 5 } });
     };
     const decided = () => {
       const th = taken.home, ta = taken.away;
@@ -753,7 +835,7 @@ export class MatchEngine {
     }
     const motm = [...players].sort((a, b) => b.rating - a.rating || b.goals - a.goals)[0]?.id || '';
     return {
-      id: this.cfg.id, seed: this.cfg.seed, score: sc, penalties: pen, winner, extraTime: this.wentExtra, events: this.events,
+      id: this.cfg.id, seed: this.cfg.seed, referee: this.ref, ruleVersion: this.ruleVersion, incidents: this.incidents, shootoutKicks: this.soKicks, score: sc, penalties: pen, winner, extraTime: this.wentExtra, events: this.events,
       stats: { home: this.sides.home.stats, away: this.sides.away.stats }, players,
       heat: { ball: { home: Array.from(this.ballHeat.home), away: Array.from(this.ballHeat.away) }, players: heatPlayers },
       shots: this.shotsLog, passLinks: this.links, motm, ticks: this.tick, injuries: this.injuries, suspensions: this.suspensions,
