@@ -15,6 +15,7 @@ import * as Career from './careerHist';
 import * as Awards from './awards';
 import * as Legends from './legends';
 import * as Bank from './bank';
+import * as TW from './transferWindow';
 import * as National from './national';
 import * as Cups from './cups';
 import * as WN from './worldNews';
@@ -36,7 +37,7 @@ export interface ClubInfo {
 }
 export interface HistEv { m: number; ty: string; side: 'home' | 'away'; n: string; a?: string }
 export interface HistoryItem { ev?: HistEv[]; sc?: [number, number]; st?: { shots: [number, number]; onT: [number, number]; poss: number; corners: [number, number]; fouls: [number, number] }; season: number; round: number; opp: string; home: boolean; gf: number; ga: number; xp: number; money: number; motm: string }
-export interface Offer { id: string; playerId: string; club: string; price: number }
+export interface Offer { id: string; playerId: string; club: string; price: number; expires?: number }
 export interface Kit { c1: string; c2: string; pattern: number }
 export interface Settings {
   crowd?: boolean; sound: boolean; vibration: boolean; reduceMotion: boolean; quality: 'high' | 'medium' | 'low'; colorblind: boolean; serverUrl: string; theme: 'dark' | 'light';
@@ -367,6 +368,7 @@ export function buyPrice(p: Player) { return p.marketValue; }
 export function buy(s: Save, id: string): { ok: boolean; err?: string } {
   const p = s.market.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
   const price = buyPrice(p);
+  { const own0 = (p as any)._seller !== undefined ? (p as any)._seller : WM.ownerOf(s, id); const g = TW.gate(s, own0 === null ? 'free' : 'buy'); if (!g.ok) return g; } // 57/64
   if (s.money < price) return { ok: false, err: 'transfer.noMoney' };
   { const g = Bank.transferGate(s, price); if (!g.ok) return g; } // 55/64: aşırı borçta transfer kısıtı
   if (s.players.length >= 40) return { ok: false, err: 'transfer.squadFull' };
@@ -384,6 +386,7 @@ export function salePrice(s: Save, p: Player): number {
 }
 export function sell(s: Save, id: string): { ok: boolean; err?: string; net?: number } {
   const p = s.players.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
+  { const g = TW.gate(s, 'sell'); if (!g.ok) return g; } // 57/64
   if ((p as any)._loanLeft != null) return { ok: false, err: 'transfer.cantSellLoaned' };
   if (s.players.length <= 16) return { ok: false, err: 'transfer.squadFull' };
   const price = salePrice(s, p), tax = transferTax(price);
@@ -393,6 +396,7 @@ export function sell(s: Save, id: string): { ok: boolean; err?: string; net?: nu
 }
 export function loanIn(s: Save, id: string, term: LoanTerm): { ok: boolean; err?: string } {
   const p = s.market.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
+  { const own0 = (p as any)._seller !== undefined ? (p as any)._seller : WM.ownerOf(s, id); const g = TW.gate(s, own0 === null ? 'free' : 'loan'); if (!g.ok) return g; } // 57/64
   const fee = loanFee(p.marketValue, term); if (s.money < fee) return { ok: false, err: 'transfer.noMoney' };
   const own = (p as any)._seller !== undefined ? (p as any)._seller : (WM.ownerOf(s, id) ?? null); const cl = WM.claim(s, id, own, MY_ID, { fee, kind: 'loan' }); if (!cl.ok) { s.market = s.market.filter((x) => x.id !== id); return { ok: false, err: 'transfer.moved' }; }
   s.money -= fee; C.note(s, { cat: 'loans', amt: -fee }); s.market = s.market.filter((x) => x.id !== id);
@@ -452,11 +456,12 @@ export function genOffers(s: Save) {
     const clubs = world().clubs.filter((c) => c.gender === s.club.gender); const c = rng.pick(clubs);
     out.push({ id: `O${s.round}-${p.id}`, playerId: p.id, club: c.name, price: Math.round(salePrice(s, p) * rng.float(0.85, 1)) }); // satış üst sınırını aşmaz
   }
-  s.offers = out;
+  s.offers = out; TW.stampOffers(s); // 57/64: yalnız açık dönemde, son tarihli
 }
 export function acceptOffer(s: Save, id: string): { ok: boolean; err?: string; net?: number } {
   const o = (s.offers || []).find((x) => x.id === id); if (!o) return { ok: false, err: 'common.error' };
   const p = s.players.find((x) => x.id === o.playerId); if (!p) { s.offers = (s.offers || []).filter((x) => x.id !== id); return { ok: false, err: 'common.error' }; }
+  { const g = TW.gate(s, 'offer'); if (!g.ok) return g; if (TW.expired(s, o)) { s.offers = (s.offers || []).filter((x) => x.id !== id); return { ok: false, err: 'transfer.offerExpired' }; } } // 57/64
   if (s.players.length <= 16) return { ok: false, err: 'transfer.squadFull' };
   WM.sellTo(s, p.id, o.price); const tax = transferTax(o.price); s.money += o.price - tax; C.onSellPlayer(s, p, o.price - tax); s.players = s.players.filter((x) => x.id !== p.id); delete s.purchases[p.id]; s.offers = (s.offers || []).filter((x) => x.playerId !== p.id); repairLineup(s);
   return { ok: true, net: o.price - tax };

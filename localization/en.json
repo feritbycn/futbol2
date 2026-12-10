@@ -2128,5 +2128,10 @@
   "news.nt.accepted": "You accepted the {country} national team job.",
   "news.nt.title": "{country} won the tournament!",
   "news.nt.qualified": "{country} reached the tournament but missed the trophy.",
-  "news.nt.out": "{country} were eliminated in qualifying."
+  "news.nt.out": "{country} were eliminated in qualifying.",
+  "menu.transferWindow": "Transfer deadline",
+  "transfer.windowClosed": "The transfer window is closed. Free agents and pre-contracts stay open.",
+  "transfer.offerExpired": "The offer has expired.",
+  "news.tw.deadline": "Deadline day: {n} more rival transfers completed.",
+  "news.tw.closed": "The window closed: {offers} incoming and {counters} counter offers expired."
 }

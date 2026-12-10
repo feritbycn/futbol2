@@ -5,6 +5,7 @@ import { useStore } from '../game/store';
 import { Page } from './main';
 import * as G from '../game/state';
 import * as WM from '../game/worldmkt';
+import * as TW from '../game/transferWindow';
 import { Modal } from '../ui/common';
 import { PlayerCard } from '../ui/card';
 
@@ -17,7 +18,7 @@ export function WorldMarket() {
   const rows = useMemo(() => WM.search(s, { q, pos: pos || undefined, minOvr: minOvr || undefined, club: tab === 'clubs' ? club || clubs[0]?.id : undefined, free: tab === 'free', limit: 40 }), [s, q, pos, minOvr, tab, club]);
   const p = sel ? WM.playerOf(s, sel) : null; const own = sel ? WM.ownerOf(s, sel) : undefined; const hist = sel ? WM.historyOf(s, sel) : [];
   const value = p ? Math.round(p.marketValue) : 0;
-  const doNeg = () => { const r = WM.negotiate(s, sel!, bid); if (r.status === 'accepted') { const x = mut((z) => WM.signFrom(z as G.Save, sel!, bid, own === null ? 'free' : 'buy')); setMsg(x.ok ? L('Anlaşma sağlandı!', 'Deal done!') : L(`Olmadı: ${x.err}`, `Failed: ${x.err}`)); if (x.ok) setSel(null); } else if (r.status === 'counter') setMsg(L(`Karşı teklif: ${fmt(r.price!)} TL`, `Counter offer: ${fmt(r.price!)}`)); else setMsg(L('Müsait değil', 'Unavailable')); };
+  const doNeg = () => { const r = WM.negotiate(s, sel!, bid); if (r.status === 'accepted') { const x = mut((z) => WM.signFrom(z as G.Save, sel!, bid, own === null ? 'free' : 'buy')); setMsg(x.ok ? L('Anlaşma sağlandı!', 'Deal done!') : L(`Olmadı: ${x.err}`, `Failed: ${x.err}`)); if (x.ok) setSel(null); } else if (r.status === 'counter') { mut((z) => { TW.registerCounter(z as G.Save, sel!, bid, r.price!); }); setMsg(L(`Karşı teklif: ${fmt(r.price!)} TL`, `Counter offer: ${fmt(r.price!)}`)); } else setMsg(L('Müsait değil', 'Unavailable')); };
   const doSwap = () => { const x = mut((z) => WM.swap(z as G.Save, swapWith, sel!, 0)); setMsg(x.ok ? L('Takas tamam', 'Swap done') : L(`Reddedildi: ${x.err}`, `Refused: ${x.err}`)); if (x.ok) setSel(null); };
   return <Page title={L('Futbolcu ara', 'Find players')} back>
     <div className="row2" style={{ gap: 6, flexWrap: 'wrap' }}>{([['search', L('Ara', 'Search')], ['clubs', L('Kulüp kadroları', 'Club squads')], ['free', L('Serbest', 'Free agents')]] as const).map(([k, l]) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} style={{ minHeight: 44 }} onClick={() => setTab(k)}>{l}</button>)}</div>

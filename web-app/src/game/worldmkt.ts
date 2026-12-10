@@ -1,6 +1,7 @@
 // 33/64 kalıcı dünya pazarı: generateWorldPlayers ile 5k erkek + 5k kadın KALICI kimlik (ID/ad/portre/potansiyel tohumdan sabit); kulüp/sözleşme/geçmiş kayıt deltası olarak saklanır.
 // Tek futbolcu tek aktif kulüp; her transfer karşılaştır-ve-ayarla (CAS) ile yapılır → eşzamanlı iki alıcıdan yalnız biri kazanır. Pazar yenilemesi yeniden ÜRETMEZ, aynı kayıtlardan seçer.
 import * as S from '@fi/shared';
+import * as TW from './transferWindow';
 import type { Player, ClubDef } from '@fi/shared';
 import type { Save } from './state';
 import { MY_ID, world, clubDef, leagueOf } from './state';
@@ -71,6 +72,7 @@ export function negotiate(s: Save, id: string, bid: number): { status: 'accepted
 /** Satın alma (teklif/serbest): oyuncu ID'si DEĞİŞMEZ, para düşer, kadroya aynı kimlikle girer, kayıt tek kulüpte. */
 export function signFrom(s: Save, id: string, price: number, kind: 'buy' | 'free'): { ok: boolean; err?: string } {
   const p = playerOf(s, id); const own = ownerOf(s, id); if (!p || own === undefined) return { ok: false, err: 'transfer.unknown' }; if (own === MY_ID) return { ok: false, err: 'transfer.already' }; if (kind === 'free' && own !== null) return { ok: false, err: 'transfer.notFree' };
+  { const g = TW.gate(s, own === null ? 'free' : 'buy'); if (!g.ok) return g; } // 57/64: kulüpten alım dönem ister, serbest oyuncu istisna
   if (s.money < price) return { ok: false, err: 'transfer.noMoney' }; if (s.players.length >= 40) return { ok: false, err: 'transfer.squadFull' };
   const c = claim(s, id, own, MY_ID, { fee: price, kind }); if (!c.ok) return { ok: false, err: c.err === 'player_moved' ? 'transfer.moved' : 'transfer.unknown' }; const ct = contractOf(s, id)!;
   s.money -= price; s.players.push({ ...p, contract: { salary: kind === 'free' ? Math.round(S.weeklySalary(value(s, p)) * 1.1) : ct.salary, seasonsLeft: Math.max(2, ct.seasonsLeft) }, fitness: 100 }); (s.purchases ||= {} as any)[p.id] = { cost: price, value: p.marketValue }; return { ok: true };
@@ -78,6 +80,7 @@ export function signFrom(s: Save, id: string, price: number, kind: 'buy' | 'free
 /** Takas: kendi oyuncu(lar)ım + nakit ↔ hedef oyuncu. Kabul: değerler toplamı ≥ hedef×1.05; iki geçiş de CAS ile (biri başarısızsa hiçbiri uygulanmaz). */
 export function swap(s: Save, myId: string, targetId: string, cash = 0): { ok: boolean; err?: string } {
   const mine = s.players.find((x) => x.id === myId), t = playerOf(s, targetId), own = ownerOf(s, targetId); if (!mine || !t || own === undefined || own === null || own === MY_ID) return { ok: false, err: 'transfer.unknown' }; if (s.money < cash) return { ok: false, err: 'transfer.noMoney' };
+  { const g = TW.gate(s, 'swap'); if (!g.ok) return g; } // 57/64
   if (value(s, mine) + cash < value(s, t) * 1.05) return { ok: false, err: 'transfer.swapRefused' }; if (!reg().players.has(myId) && !(wmOf(s).moves[myId])) { /* başlangıç kadrosu oyuncusu dünya kaydında yok: kayda alınır */ }
   const w = wmOf(s); if (!w.moves[myId] && !reg().players.has(myId)) w.moves[myId] = { club: MY_ID, salary: mine.contract.salary, seasonsLeft: mine.contract.seasonsLeft, v: 0, hist: [] };
   const a = claim(s, targetId, own, MY_ID, { fee: cash, kind: 'swap' }); if (!a.ok) return { ok: false, err: 'transfer.moved' }; const b = claim(s, myId, MY_ID, own, { fee: 0, kind: 'swap' }); if (!b.ok) { const m = w.moves[targetId]; m.club = own; m.hist.pop(); m.v--; return { ok: false, err: 'transfer.moved' }; }

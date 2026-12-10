@@ -2128,5 +2128,10 @@
   "news.nt.accepted": "{country} milli takım görevini kabul ettiniz.",
   "news.nt.title": "{country} turnuvayı kazandı!",
   "news.nt.qualified": "{country} turnuvaya katıldı; kupa gelmedi.",
-  "news.nt.out": "{country} elemelerde elendi."
+  "news.nt.out": "{country} elemelerde elendi.",
+  "menu.transferWindow": "Transfer son günü",
+  "transfer.windowClosed": "Transfer dönemi kapalı. Serbest oyuncu ve ön sözleşme açıktır.",
+  "transfer.offerExpired": "Teklifin süresi doldu.",
+  "news.tw.deadline": "Transfer son günü: {n} rakip transferi daha tamamlandı.",
+  "news.tw.closed": "Transfer dönemi kapandı: {offers} gelen teklif ve {counters} karşı teklif sona erdi."
 }
