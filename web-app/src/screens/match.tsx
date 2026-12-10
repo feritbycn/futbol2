@@ -196,7 +196,7 @@ const L2 = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 export function SeasonEnd() {
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), root = useStore((x) => x.root);
   const sum = useMemo(() => G.endSeason(structuredClone(s)), []);
-  const go = () => { mut((x: G.Save) => { const r = G.endSeason(x); G.startNextSeason(x, r); }); root('home'); };
+  const go = () => { mut((x: G.Save) => { const r = G.endSeason(x); if (r.champion) void import('../game/push').then((m) => m.relayEvent('champion', `s${x.season}`, { name: `${x.club.name} — ${getLang() === 'en' ? `Season ${x.season} champions` : `Sezon ${x.season} şampiyonu`}` })); G.startNextSeason(x, r); }); root('home'); };
   return (
     <Page title={t('league.seasonEnd')}>
       <div className="card center"><div className="big gold">{sum.rank}.</div>{sum.champion && <h2><Icon name="trophy" size={22} /> {t('league.champion')}</h2>}{sum.promoted && <h3 style={{ color: 'var(--green)' }}>{t('league.promoted')}</h3>}{sum.relegated && <h3 style={{ color: 'var(--red)' }}>{t('league.relegated')}</h3>}

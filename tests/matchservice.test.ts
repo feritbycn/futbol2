@@ -30,10 +30,10 @@ describe('4/64 canlı maç arka planda', () => {
     const a2 = useStore.getState().save as G.Save; expect(JSON.stringify([a2.money, a2.fixtures.filter((x) => x.played).length, a2.history?.length])).toBe(snap); expect(LIVE.id).toBeUndefined();
     expect(MS.start(f.id, T0 + 9_100_000)).toMatchObject({ ok: false, error: 'played' }); // oynanmış maç yeniden başlatılamaz
   });
-  it('arka plan toast: ekran live değilken gol/kart/ilk yarı/sonuç bildirimi gelir; live ekranındayken toast yok', () => {
-    const msgs: string[] = []; const un = useStore.subscribe((st) => { if (st.toast) msgs.push(st.toast); }); const f = fxOf(); MS.start(f.id, T0); MS.advance(T0 + 3_600_000); un();
-    expect(msgs.some((m) => m.includes('İlk yarı'))).toBe(true); expect(msgs.some((m) => m.includes('Maç bitti'))).toBe(true);
-    init(); useStore.setState({ screen: 'live' } as any); const m2: string[] = []; const un2 = useStore.subscribe((st) => { if (st.toast) m2.push(st.toast); }); MS.start(fxOf().id, T0); MS.advance(T0 + 3_600_000); un2(); expect(m2.length).toBe(0);
+  it('arka plan maç bildirimi (MT kuyruğu): ekran live değilken gerçek motor olayları gelir; live ekranındayken ve kapalı modda yok', async () => {
+    const MT = await import('../web-app/src/game/matchToasts'); MT.reset(); MT.setHeldProbe(() => true); init(); const f = fxOf(); MS.start(f.id, T0); MS.advance(T0 + 3_600_000); expect(MT.queued()).toBeGreaterThan(0);
+    MT.reset(); init(); useStore.setState({ screen: 'live' } as any); MS.start(fxOf().id, T0); MS.advance(T0 + 3_600_000); expect(MT.queued()).toBe(0);
+    MT.reset(); init(); useStore.setState({ screen: 'home' } as any); (useStore.getState().save as G.Save).settings.matchNotif = 'off'; MS.start(fxOf().id, T0); MS.advance(T0 + 3_600_000); expect(MT.queued()).toBe(0); MT.setHeldProbe(() => false); MT.reset();
   });
   it('duraklatma/panel ilerlemeyi durdurur, arka planda devam yeniden başlatır; hız çarpanı uygulanır', () => {
     const sv = MS.start(fxOf().id, T0).svc!; MS.advance(T0 + 10_000); const t1 = sv.engine.tick; MS.setPaused(true); MS.advance(T0 + 20_000); expect(sv.engine.tick).toBe(t1);

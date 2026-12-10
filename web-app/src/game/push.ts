@@ -37,3 +37,6 @@ export const LOCAL_EVENTS: Record<string, { cat: PushCat; tr: string; en: string
   'news.job.stadiumEarly': { cat: 'develop', tr: 'Stadyum geliştirme — Erken tamamlandı', en: 'Stadium upgrade — Finished early', go: 'stadiumCatalog' },
   'news.job.scout': { cat: 'develop', tr: 'Gözlemci raporu hazır', en: 'Scout report is ready', go: 'jobs' },
 };
+
+/** Oyun olayını (sonuç/sakatlık/ceza/şampiyonluk) sunucuya ilet → FCM. Oturum yoksa sessizce atlanır; anahtar tek-kez garantisi sunucudadır. Uygulama kapalıyken teslim, sunucunun olayı alabilmesine bağlıdır. */
+export async function relayEvent(kind: 'matchResult' | 'injury' | 'suspension' | 'champion', key: string, params: Record<string, string | number>) { try { const { api, getSess } = await on(); if (!getSess()) return; await api('POST', '/api/push/event', { kind, key: key.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 80), params }); } catch { /* çevrimdışı */ } }

@@ -1,5 +1,6 @@
 import type { Save } from './state';
 import { clubDef, MY_ID } from './state';
+import * as MT from './matchToasts';
 
 /** Otomatik (arka plan) maçlar için üst skor şeridi: yeni maç başlayınca 0-0 CANLI, goller sırayla efektle girer, biter, bir süre sonra kaybolur. Eski maçın skoru yeni maç başlarken temizlenir. */
 export interface Banner { id: number; phase: 'live' | 'final'; home: string; away: string; homeId?: string; awayId?: string; sc: [number, number]; pop: number; round: number; min?: number; flash?: 'home' | 'away' }
@@ -23,6 +24,15 @@ export function play(s: Save, opts: { stepMs?: number; holdMs?: number; liveMs?:
   if (opts.liveMs) { /* CANLI akış: gerçek gol dakikalarına göre (dakika/90 × süre); dakika sayacı ilerler, gol efektle girer, sonra BİTTİ */
     const ev = ((h.ev as any[]) || []).filter((e) => e.ty === 'goal' || e.ty === 'penaltyScored' || e.ty === 'ownGoal').sort((a, b) => a.m - b.m); const list = ev.length === steps.length ? ev.map((e) => ({ m: e.m as number, side: e.side as 'home' | 'away' })) : steps.map((side, i) => ({ m: Math.round(((i + 1) * 85) / (steps.length + 1)), side }));
     const per = opts.liveMs / 90; for (let m = 1; m <= 90; m += 1) timers.push(setTimeout(() => { if (cur && cur.id === id && cur.phase === 'live') { cur = { ...cur, min: m }; bump(); } }, m * per));
+    /* Maç bildirimleri: geçmiş kaydındaki GERÇEK motor olayları, dakikalarında (gol dışındakiler dahil) akar; devre arası ve maç sonu eklenir */
+    const mode = (s.settings.matchNotif || 'compact') as MT.MNMode, mySide: 'home' | 'away' = mine ? 'home' : 'away', ctx: MT.Ctx = { mySide, home: nm(hid), away: nm(aid), tr: s.lang !== 'en' }, scAt = (m: number): [number, number] => { let a = 0, b = 0; for (const g of list) if (g.m <= m) (g.side === 'home' ? a++ : b++); return [a, b]; };
+    if (mode !== 'off' && mode !== 'strip') {
+      const all = ((h.ev as any[]) || []).filter((e) => e.ty !== 'goal' && e.ty !== 'penaltyScored' && e.ty !== 'ownGoal'); const goals = ev.length === steps.length ? ev : [];
+      const emit = (raw: MT.RawEv) => timers.push(setTimeout(() => { if (cur && cur.id === id) MT.ingest([raw], ctx, mode); }, Math.max(1, raw.minute) * per + 5));
+      all.forEach((e, i) => emit({ key: `auto${id}:${i}:${e.ty}:${e.n}`, type: e.ty, side: e.side, minute: e.m, playerName: e.n, otherName: e.a }));
+      goals.forEach((e, i) => emit({ key: `auto${id}:g${i}`, type: e.ty === 'ownGoal' ? 'goal' : e.ty, side: e.side, minute: e.m, playerName: e.n, otherName: e.a, score: scAt(e.m) }));
+      emit({ key: `auto${id}:ht`, type: 'halftime', side: 'home', minute: 45, score: scAt(45) }); timers.push(setTimeout(() => { if (cur && cur.id === id) MT.ingest([{ key: `auto${id}:ft`, type: 'fulltime', side: 'home', minute: 90, score: final }], ctx, mode); }, 91 * per + 5));
+    }
     for (const g of list) timers.push(setTimeout(() => { if (!cur || cur.id !== id) return; g.side === 'home' ? sc[0]++ : sc[1]++; cur = { ...cur, sc: [sc[0], sc[1]], pop: cur.pop + 1, flash: g.side }; bump(); timers.push(setTimeout(() => { if (cur && cur.id === id) { cur = { ...cur, flash: undefined }; bump(); } }, 1500)); }, Math.max(1, g.m) * per));
     const end = 91 * per; timers.push(setTimeout(() => { if (!cur || cur.id !== id) return; cur = { ...cur, phase: 'final', sc: final, pop: cur.pop + 1, min: 90, flash: undefined }; bump(); }, end)); timers.push(setTimeout(() => { if (cur && cur.id === id) hide(); }, end + (opts.holdMs ?? HOLD_MS))); return;
   }

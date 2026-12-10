@@ -1,3 +1,4 @@
+import { MatchToast } from './ui/MatchToast';
 import React, { useEffect } from 'react';
 import { useStore } from './game/store';
 import { setLang, detectLanguage, onLangChange } from './i18n';
@@ -84,5 +85,5 @@ export function App() {
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);
   useEffect(() => { { const th = save?.settings.theme || 'dark'; const mq = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-color-scheme: light)') : null; const apply = () => { document.documentElement.dataset.theme = th === 'system' ? (mq?.matches ? 'light' : 'dark') : th; }; apply(); mq?.addEventListener?.('change', apply); document.documentElement.style.setProperty('--ts', String({ small: 0.9, normal: 1, large: 1.15 }[save?.settings.textScale || 'normal'])); } document.body.classList.toggle('reduce', !!save?.settings.reduceMotion); document.body.classList.remove('q-high', 'q-medium', 'q-low'); document.body.classList.add('q-' + (save?.settings.quality || 'high')); }, [save?.settings.theme, save?.settings.textScale, save?.settings.reduceMotion, save?.settings.quality]);
   const C = screen === 'team' && save?.pendingClub ? ClubCreate : needsTeam(save, screen) ? NeedTeam : screen === 'home' && save?.pendingClub ? ManagerHome : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı
-  return <div className="app"><CardDefs /><C /><FxOverlay /><MiniMatch /><AdOverlay />{toast && <div className="toast">{toast}</div>}</div>;
+  return <div className="app"><CardDefs /><C /><FxOverlay /><MiniMatch /><MatchToast /><AdOverlay />{toast && <div className="toast">{toast}</div>}</div>;
 }

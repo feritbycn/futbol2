@@ -5,6 +5,7 @@ import { getLang } from '../i18n';
 import * as Tpl from './templates';
 import { useStore } from './store';
 import * as G from './state';
+import * as MT from './matchToasts';
 import { LIVE } from './live';
 import * as SG from './saveguard';
 
@@ -21,21 +22,6 @@ export const onEvents = (f: (evs: MatchEvent[]) => void) => { evSubs.add(f); ret
 const bump = () => { ver++; subs.forEach((f) => f()); };
 export const touch = () => { persist(true); bump(); }
 const tr = () => getLang() === 'tr';
-const NOTABLE = new Set(['goal', 'penaltyScored', 'red', 'secondYellow', 'injury', 'halftime', 'fulltime']);
-
-function toastFor(s: Svc, e: MatchEvent): string | null {
-  if (!NOTABLE.has(e.type)) return null; const h = s.cfg.home.short || s.cfg.home.name, a = s.cfg.away.short || s.cfg.away.name; const sc = `${h} ${e.score[0]}–${e.score[1]} ${a}`; const who = e.playerName || '';
-  const m = `${e.minute}${e.extra ? '+' + e.extra : ''}'`;
-  switch (e.type) {
-    case 'goal': case 'penaltyScored': return `⚽ ${m} ${who} · ${sc}`;
-    case 'red': return `🟥 ${m} ${who} · ${tr() ? 'kırmızı kart' : 'red card'}`;
-    case 'secondYellow': return `🟥 ${m} ${who} · ${tr() ? 'ikinci sarı' : 'second yellow'}`;
-    case 'injury': return `🩹 ${m} ${who} · ${tr() ? 'sakatlık' : 'injury'}`;
-    case 'halftime': return `⏱ ${tr() ? 'İlk yarı bitti' : 'Half-time'} · ${sc}`;
-    case 'fulltime': return `🏁 ${tr() ? 'Maç bitti' : 'Full-time'} · ${sc}`;
-  }
-  return null;
-}
 
 
 // ---------------- Kalıcılık ve kurtarma ----------------
@@ -101,17 +87,22 @@ export function advance(now = Date.now()) {
   s.acc += Math.min(dt, 3600) * s.tps * s.speed; let n = 0; const evs: MatchEvent[] = [];
   while (s.acc >= 1 && !s.engine.done && n < 4000) { s.acc -= 1; const r = s.engine.step(); s.prev = s.cur; s.cur = r.frame; for (const e of r.events) evs.push(e); n++; }
   if (n) {
-    if (evs.length) { s.events = [...evs.slice().reverse(), ...s.events].slice(0, 300); LIVE.events = s.events; s.lastEventAt = now; evSubs.forEach((f) => f(evs)); notifyBackground(s, evs); }
+    if (evs.length) { s.events = [...evs.slice().reverse(), ...s.events].slice(0, 300); LIVE.events = s.events; s.lastEventAt = now; evSubs.forEach((f) => f(evs)); notifyBackground(s, evs); for (const e of evs) if (e.side === s.side && (e.type === 'injury' || e.type === 'red' || e.type === 'secondYellow')) void import('./push').then((m) => m.relayEvent(e.type === 'injury' ? 'injury' : 'suspension', `${s.id}:${e.tick}:${e.type}`, { name: e.playerName || '' })); }
     LIVE.speed = s.speed; persist(false, now); bump();
   }
   if (s.engine.done) finalize();
 }
-function notifyBackground(s: Svc, evs: MatchEvent[]) { const st = useStore.getState(); if (st.screen === 'live') return; for (const e of evs) { const m = toastFor(s, e); if (m) st.notify(m); } }
+/** Maç bildirimleri: gerçek motor olayları → MT kuyruğu (canlı maç ekranı kendi akışını gösterir; mod 'off'/'strip' ise yok). Maç motoru bildirimden bağımsız çalışır. */
+function notifyBackground(s: Svc, evs: MatchEvent[]) {
+  const st = useStore.getState(); if (st.screen === 'live' || !st.save) return; const mode = ((st.save as G.Save).settings.matchNotif || 'compact') as MT.MNMode; if (mode === 'off' || mode === 'strip') return;
+  const c: MT.Ctx = { mySide: s.side, home: s.cfg.home.short || s.cfg.home.name, away: s.cfg.away.short || s.cfg.away.name, tr: tr() };
+  MT.ingest(evs.map((e) => ({ key: `${s.id}:${e.tick}:${e.type}:${e.playerId || ''}:${e.side}`, type: e.type, side: e.side, minute: e.minute, extra: e.extra, playerName: e.playerName, otherName: e.type === 'goal' || e.type === 'penaltyScored' ? e.assistName : e.otherName, data: e.data as any, score: e.score as [number, number] })), c, mode);
+}
 
 /** Sonucu TEK kez uygular (fikstür 'played' ise bir daha asla). */
 export function finalize() {
   const s = svc; if (!s || s.finished) return; s.finished = true; if (timer) { clearInterval(timer); timer = null; }
-  const res = s.engine.result(); s.result = res; LIVE.id = undefined; LIVE.engine = undefined;
+  const res = s.engine.result(); s.result = res; { const h = s.cfg.home.short || s.cfg.home.name, a = s.cfg.away.short || s.cfg.away.name; void import('./push').then((m) => m.relayEvent('matchResult', `m:${s.fixtureId}`, { kind: getLang() === 'en' ? 'League' : 'Lig', score: `${h} ${res.score[0]}–${res.score[1]} ${a}` })); } LIVE.id = undefined; LIVE.engine = undefined;
   if (!s.applied) { s.applied = true; useStore.getState().mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === s.fixtureId); if (!f || f.played) return; return G.finishMyMatch(x, f, res); }); }
   wipePersist(); // önce kayıt (mutate) yazıldı, sonra canlı kayıt silinir: arada çökme olursa kurtarma 'already_played' görüp tekrar uygulamaz
   bump();

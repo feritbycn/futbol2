@@ -9,6 +9,8 @@ export function registerPush(app: express.Express, svc: PushService, auth: expre
   R.delete('/device', async (q, res) => { const b = z.object({ token: z.string().min(20).max(4096) }).safeParse(q.body); if (!b.success) return bad(res); res.json(await svc.unregister(uid(q), b.data.token)); });
   R.get('/prefs', async (q, res) => res.json(await svc.prefs(uid(q))));
   R.put('/prefs', async (q, res) => { const b = z.object({ enabled: z.boolean().optional(), cats: z.record(z.enum(CATS as [string, ...string[]]), z.boolean()).optional() }).safeParse(q.body); if (!b.success) return bad(res); res.json(await svc.setPrefs(uid(q), b.data as any)); });
+  // Uygulamadan gelen oyun olayı (sonuç/sakatlık/ceza/şampiyonluk) → FCM. Olay anahtarı kullanıcı başına tek kez (çift bildirim yok). Yalnız izinli şablonlar.
+  R.post('/event', async (q, res) => { const b = z.object({ kind: z.enum(['matchResult', 'injury', 'suspension', 'champion']), key: z.string().min(3).max(80).regex(/^[A-Za-z0-9_.:-]+$/), params: z.record(z.string().max(40), z.union([z.string().max(80), z.number()])).optional() }).safeParse(q.body); if (!b.success) return bad(res); const go = { matchResult: 'matches', injury: 'health', suspension: 'discipline', champion: 'league' }[b.data.kind]; const r: any = await svc.notify(uid(q), `ev:${b.data.kind}:${b.data.key}`, { tpl: b.data.kind, go, params: b.data.params }); res.status(r.error ? 400 : 200).json(r); });
   R.get('/inbox', async (q, res) => res.json(await svc.inbox(uid(q))));
   R.post('/inbox/read', async (q, res) => { const b = z.object({ ids: z.union([z.literal('all'), z.array(z.string().max(40)).max(100)]) }).safeParse(q.body); if (!b.success) return bad(res); res.json(await svc.markRead(uid(q), b.data.ids)); });
   app.use('/api/push', R);

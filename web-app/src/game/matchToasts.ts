@@ -1,0 +1,69 @@
+/** Maç bildirimleri (toast): gerçek maç motoru olaylarından türeyen, ekranı/odağı/tıklamayı engellemeyen kompakt kapsül.
+ *  Saf olay→bildirim eşlemesi + tek-seferde-bir-bildirim kuyruğu. Sahte olay üretmez; aynı olay anahtarı iki kez gösterilmez. */
+export type MKind = 'goal' | 'conceded' | 'yellow' | 'red' | 'offside' | 'varReview' | 'varDecision' | 'penalty' | 'injury' | 'sub' | 'halftime' | 'fulltime';
+export type MNMode = 'detailed' | 'compact' | 'important' | 'strip' | 'off';
+export const MN_MODES: MNMode[] = ['detailed', 'compact', 'important', 'strip', 'off'];
+export interface RawEv { key: string; type: string; side: 'home' | 'away'; minute: number; extra?: number; playerName?: string; otherName?: string; data?: Record<string, any>; score?: [number, number] }
+export interface Ctx { mySide: 'home' | 'away'; home: string; away: string; tr: boolean }
+export interface MToast { id: number; key: string; kind: MKind; min: string; who: string; label: string; extra?: string; score?: [number, number]; home: string; away: string; dur: number; big: boolean; at: number; rid?: string }
+
+const IMPORTANT = new Set<MKind>(['goal', 'conceded', 'red', 'penalty', 'varDecision', 'injury', 'fulltime']);
+const COMPACT = new Set<MKind>([...IMPORTANT, 'yellow', 'varReview', 'halftime']);
+export function modeAllows(mode: MNMode, k: MKind): boolean { return mode === 'detailed' ? true : mode === 'compact' ? COMPACT.has(k) : mode === 'important' ? IMPORTANT.has(k) : false; }
+export const durOf = (k: MKind) => (k === 'fulltime' ? 5000 : k === 'yellow' || k === 'offside' || k === 'sub' || k === 'varReview' || k === 'halftime' ? 2000 : 4000);
+
+const SUBJ: Record<string, [string, string]> = { goal: ['Gol kontrolü', 'Goal check'], penalty: ['Penaltı kontrolü', 'Penalty check'], red: ['Kırmızı kart kontrolü', 'Red card check'], wrongPlayer: ['Yanlış oyuncu kontrolü', 'Mistaken identity'] };
+const WHY: Record<string, [string, string]> = { offside: ['ofsayt', 'offside'], foul: ['faul', 'foul'], handball: ['el', 'handball'], clean: ['pozisyon temiz', 'clean'], not_serious_enough: ['kart sertliği yetersiz', 'not serious enough'], wrong_player: ['yanlış oyuncu', 'wrong player'] };
+/** Motor olayı → bildirim (mod izin vermiyorsa veya bildirimlik değilse null). VAR iptalinde skor ASLA gösterilmez. */
+export function toastFromEvent(e: RawEv, c: Ctx, mode: MNMode): Omit<MToast, 'id' | 'at'> | null {
+  if (mode === 'off' || mode === 'strip') return null; const tr = c.tr, T = (a: string, b: string) => (tr ? a : b); const d = e.data || {};
+  const min = e.type === 'halftime' ? `45'` : e.type === 'fulltime' ? `90'` : `${e.minute}${e.extra ? '+' + e.extra : ''}'`; const who = e.playerName || '';
+  let kind: MKind | null = null, label = '', extra: string | undefined, score: [number, number] | undefined, rid: string | undefined;
+  switch (e.type) {
+    case 'goal': case 'penaltyScored': kind = e.side === c.mySide ? 'goal' : 'conceded'; label = kind === 'goal' ? T('GOL', 'GOAL') : T('YENİLEN GOL', 'GOAL CONCEDED'); score = e.score; if (e.otherName || e.data?.assist) extra = T('Asist: ', 'Assist: ') + (e.otherName || ''); break;
+    case 'penaltyAwarded': kind = 'penalty'; label = T('PENALTI', 'PENALTY'); break;
+    case 'penaltyMissed': kind = 'penalty'; label = T('Penaltı kaçtı', 'Penalty missed'); score = e.score; break;
+    case 'penaltySaved': kind = 'penalty'; label = T('Penaltı kurtarıldı', 'Penalty saved'); score = e.score; break;
+    case 'yellow': kind = 'yellow'; label = T('SARI KART', 'YELLOW CARD'); break;
+    case 'secondYellow': kind = 'red'; label = T('İKİNCİ SARI · KIRMIZI', 'SECOND YELLOW · RED'); break;
+    case 'red': kind = 'red'; label = T('KIRMIZI KART', 'RED CARD'); break;
+    case 'offside': kind = 'offside'; label = T('OFSAYT', 'OFFSIDE'); break;
+    case 'varReview': kind = 'varReview'; label = T('VAR İNCELEMESİ', 'VAR REVIEW'); extra = (SUBJ[String(d.subject)] || ['', ''])[tr ? 0 : 1] || undefined; rid = String(d.reviewId || ''); break;
+    case 'varDecision': { kind = 'varDecision'; rid = String(d.reviewId || ''); const over = d.status === 'overturned';
+      label = over ? T('VAR KARARI · DEĞİŞTİ', 'VAR DECISION · OVERTURNED') : T('VAR KARARI · ONAYLANDI', 'VAR DECISION · CONFIRMED');
+      extra = d.subject === 'goal' ? (over ? T('Gol iptal', 'Goal disallowed') : T('Gol geçerli', 'Goal stands')) : d.subject === 'penalty' ? (over ? T('Penaltı iptal', 'Penalty cancelled') : T('Penaltı geçerli', 'Penalty stands')) : d.subject === 'red' ? (over ? T('Kırmızı → sarı', 'Red → yellow') : T('Kırmızı geçerli', 'Red stands')) : undefined; if (mode === 'detailed' && d.reason && WHY[String(d.reason)]) extra = (extra ? extra + ' · ' : '') + WHY[String(d.reason)][tr ? 0 : 1]; break; } // skor yok: iptal edilen golde yanlış skor gösterilmez
+    case 'goalDisallowed': if (d.var) return null; /* VAR varsa karar bildirimi zaten gösterir */ kind = 'offside'; label = T('GOL İPTAL', 'GOAL DISALLOWED'); extra = (WHY[String(d.reason)] || ['', ''])[tr ? 0 : 1] || undefined; break;
+    case 'penaltyCancelled': return null;
+    case 'injury': kind = 'injury'; label = T('SAKATLIK', 'INJURY'); break;
+    case 'sub': kind = 'sub'; label = T('OYUNCU DEĞİŞİKLİĞİ', 'SUBSTITUTION'); extra = e.otherName ? `↔ ${e.otherName}` : undefined; break;
+    case 'halftime': kind = 'halftime'; label = T('DEVRE ARASI', 'HALF-TIME'); score = e.score; break;
+    case 'fulltime': kind = 'fulltime'; label = T('MAÇ SONU', 'FULL-TIME'); score = e.score; break;
+    default: return null;
+  }
+  if (!kind || !modeAllows(mode, kind)) return null; if (mode !== 'detailed') extra = kind === 'varDecision' ? extra : undefined; // kompakt: tek satır; VAR kararının sonucu yine görünür
+  return { key: e.key, kind, min, who, label, extra, score, home: c.home, away: c.away, dur: durOf(kind), big: durOf(kind) >= 4000, rid };
+}
+
+// ---- kuyruk: aynı anda tek bildirim; kritik işlem (modal/onay) sırasında bekler; eski küçük olaylar atılır
+let q: MToast[] = [], cur: MToast | null = null, leaving = false, seq = 0, ver = 0, timers: ReturnType<typeof setTimeout>[] = []; const seen = new Set<string>(), subs = new Set<() => void>();
+const bump = () => { ver++; subs.forEach((f) => f()); };
+export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+export const current = () => cur; export const isLeaving = () => leaving; export const version = () => ver; export const queued = () => q.length;
+export const EXIT_MS = 260, STALE_MS = 12_000, MAX_Q = 6;
+/** Kritik işlem açık mı (satın alma/onay penceresi, .modal veya data-critical). Testte değiştirilebilir. */
+export let isHeld = (): boolean => typeof document !== 'undefined' && !!document.querySelector('.modal,[data-critical="1"]');
+export const setHeldProbe = (f: () => boolean) => { isHeld = f; };
+export function reset() { timers.forEach(clearTimeout); timers = []; q = []; cur = null; leaving = false; seen.clear(); bump(); }
+export function push(t: Omit<MToast, 'id' | 'at'>, now = Date.now()): boolean {
+  if (seen.has(t.key)) return false; seen.add(t.key); if (seen.size > 600) { const it = seen.values().next().value as string; seen.delete(it); }
+  if (q.length >= MAX_Q) { const i = q.findIndex((x) => !x.big); if (i >= 0) q.splice(i, 1); else if (!t.big) return false; else q.shift(); }
+  q.push({ ...t, id: ++seq, at: now }); pump(); return true;
+}
+function pump() {
+  if (cur) return; if (isHeld()) { timers.push(setTimeout(pump, 500)); return; }
+  const now = Date.now(); let n: MToast | undefined; while ((n = q.shift())) { if (!n.big && now - n.at > STALE_MS) continue; break; } if (!n) return;
+  cur = n; leaving = false; bump(); const id = n.id;
+  timers.push(setTimeout(() => { if (cur?.id !== id) return; leaving = true; bump(); timers.push(setTimeout(() => { if (cur?.id !== id) return; cur = null; leaving = false; bump(); pump(); }, EXIT_MS)); }, n.dur));
+}
+/** Motor olay grubunu işler. mode 'off'/'strip' ise hiçbir şey gösterilmez (maç motoru etkilenmez). */
+export function ingest(evs: RawEv[], c: Ctx, mode: MNMode) { for (const e of evs) { const t = toastFromEvent(e, c, mode); if (t) push(t); } }
