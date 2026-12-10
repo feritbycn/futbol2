@@ -23,7 +23,7 @@ const RULES: [RegExp, Record<string, Perm>][] = [
   [/^\/admin\/users$/, { GET: 'users.read' }], [/^\/admin\/user-log\//, { GET: 'users.read' }], [/^\/admin\/ban\//, { '*': 'users.ban' }],
   [/^\/admin\/(shop-skus|shop-refund|wallet\/|skx\/cancel)/, { GET: 'payments.read', '*': 'payments.write' }],
   [/^\/admin\/clan\/[^/]+\/ledger\/verify/, { '*': 'ops.read' }], [/^\/admin\/clan\/[^/]+\/ledger\//, { GET: 'payments.read', '*': 'payments.write' }],
-  [/^\/admin\/(disc-cfg|clan-cfg|club-config|career-cfg|stadium-cfg|config-log)/, { GET: 'config.read', '*': 'config.write' }],
+  [/^\/admin\/(disc-cfg|clan-cfg|club-config|career-cfg|stadium-cfg|var-cfg|config-log)/, { GET: 'config.read', '*': 'config.write' }],
   [/^\/admin\/(disc-stats|disc-suspects|skx\/suspicious|overview|release-status)/, { '*': 'ops.read' }],
   [/^\/admin\/tournaments/, { '*': 'tournaments.write' }], [/^\/admin\/social\//, { '*': 'social.moderate' }], [/^\/admin\/feedback/, { '*': 'social.moderate' }], [/^\/admin\/flags/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/(live-score|real-teams)/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/clock/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/community/, { GET: 'config.read', '*': 'config.write' }],
 ];

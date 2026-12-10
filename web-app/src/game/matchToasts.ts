@@ -5,18 +5,21 @@ export type MNMode = 'detailed' | 'compact' | 'important' | 'strip' | 'off';
 export const MN_MODES: MNMode[] = ['detailed', 'compact', 'important', 'strip', 'off'];
 export interface RawEv { key: string; type: string; side: 'home' | 'away'; minute: number; extra?: number; playerName?: string; otherName?: string; data?: Record<string, any>; score?: [number, number] }
 export interface Ctx { mySide: 'home' | 'away'; home: string; away: string; tr: boolean }
-export interface MToast { id: number; key: string; kind: MKind; min: string; who: string; label: string; extra?: string; score?: [number, number]; home: string; away: string; dur: number; big: boolean; at: number; rid?: string }
+import { varView, type VarView } from './varView';
+import { VC } from './varCfg';
+export interface MToast { vv?: VarView;  id: number; key: string; kind: MKind; min: string; who: string; label: string; extra?: string; score?: [number, number]; home: string; away: string; dur: number; big: boolean; at: number; rid?: string }
 
 const IMPORTANT = new Set<MKind>(['goal', 'conceded', 'red', 'penalty', 'varDecision', 'injury', 'fulltime']);
 const COMPACT = new Set<MKind>([...IMPORTANT, 'yellow', 'varReview', 'halftime']);
 export function modeAllows(mode: MNMode, k: MKind): boolean { return mode === 'detailed' ? true : mode === 'compact' ? COMPACT.has(k) : mode === 'important' ? IMPORTANT.has(k) : false; }
-export const durOf = (k: MKind) => (k === 'fulltime' ? 5000 : k === 'yellow' || k === 'offside' || k === 'sub' || k === 'varReview' || k === 'halftime' ? 2000 : 4000);
+export const durOf = (k: MKind) => (k === 'varReview' ? VC.cfg.reviewMs : k === 'varDecision' ? VC.cfg.decisionMs : k === 'fulltime' ? 5000 : k === 'yellow' || k === 'offside' || k === 'sub' || k === 'halftime' ? 2000 : 4000);
 
 const SUBJ: Record<string, [string, string]> = { goal: ['Gol kontrolü', 'Goal check'], penalty: ['Penaltı kontrolü', 'Penalty check'], red: ['Kırmızı kart kontrolü', 'Red card check'], wrongPlayer: ['Yanlış oyuncu kontrolü', 'Mistaken identity'] };
 const WHY: Record<string, [string, string]> = { offside: ['ofsayt', 'offside'], foul: ['faul', 'foul'], handball: ['el', 'handball'], clean: ['pozisyon temiz', 'clean'], not_serious_enough: ['kart sertliği yetersiz', 'not serious enough'], wrong_player: ['yanlış oyuncu', 'wrong player'] };
 /** Motor olayı → bildirim (mod izin vermiyorsa veya bildirimlik değilse null). VAR iptalinde skor ASLA gösterilmez. */
 export function toastFromEvent(e: RawEv, c: Ctx, mode: MNMode): Omit<MToast, 'id' | 'at'> | null {
   if (mode === 'off' || mode === 'strip') return null; const tr = c.tr, T = (a: string, b: string) => (tr ? a : b); const d = e.data || {};
+  if ((e.type === 'varReview' || e.type === 'varDecision') && (!VC.cfg.enabled || VC.cfg.types[String(d.subject) as 'goal'] === false)) return null;
   const min = e.type === 'halftime' ? `45'` : e.type === 'fulltime' ? `90'` : `${e.minute}${e.extra ? '+' + e.extra : ''}'`; const who = e.playerName || '';
   let kind: MKind | null = null, label = '', extra: string | undefined, score: [number, number] | undefined, rid: string | undefined;
   switch (e.type) {
@@ -40,8 +43,10 @@ export function toastFromEvent(e: RawEv, c: Ctx, mode: MNMode): Omit<MToast, 'id
     case 'fulltime': kind = 'fulltime'; label = T('MAÇ SONU', 'FULL-TIME'); score = e.score; break;
     default: return null;
   }
-  if (!kind || !modeAllows(mode, kind)) return null; if (mode !== 'detailed') extra = kind === 'varDecision' ? extra : undefined; // kompakt: tek satır; VAR kararının sonucu yine görünür
-  return { key: e.key, kind, min, who, label, extra, score, home: c.home, away: c.away, dur: durOf(kind), big: durOf(kind) >= 4000, rid };
+  if (!kind || !modeAllows(mode, kind)) return null; if (mode !== 'detailed') extra = kind === 'varDecision' || kind === 'varReview' ? extra : undefined; // kompakt: tek satır; VAR kararının sonucu yine görünür
+  const vv = (kind === 'varReview' || kind === 'varDecision') ? varView(e as any, tr) || undefined : undefined;
+  if (vv && kind === 'varReview') { label = `VAR · ${min}`; extra = vv.title; } if (vv && kind === 'varDecision') { label = `VAR · ${vv.decision}`; extra = [vv.title, vv.reason].filter(Boolean).join(' · '); }
+  return { vv, key: e.key, kind, min, who, label, extra, score, home: c.home, away: c.away, dur: durOf(kind), big: durOf(kind) >= 4000, rid };
 }
 
 // ---- kuyruk: aynı anda tek bildirim; kritik işlem (modal/onay) sırasında bekler; eski küçük olaylar atılır

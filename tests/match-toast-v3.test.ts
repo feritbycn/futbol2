@@ -22,9 +22,9 @@ describe('maç bildirimleri: olay eşleme', () => {
   });
   it('VAR incelemesi ile kararı aynı reviewId ile bağlı; iptal edilen golde skor gösterilmez; VAR varsa goalDisallowed tekrar bildirim üretmez', () => {
     const r = MT.toastFromEvent(ev('varReview', { data: { reviewId: 'r1', subject: 'goal' } }), C, 'compact')!, d = MT.toastFromEvent(ev('varDecision', { data: { reviewId: 'r1', subject: 'goal', status: 'overturned', reason: 'offside' }, score: [1, 0] }), C, 'detailed')!;
-    expect(r.rid).toBe('r1'); expect(d.rid).toBe('r1'); expect(d.score).toBeUndefined(); expect(d.extra).toContain('Gol iptal'); expect(r.dur).toBe(2000); expect(d.dur).toBe(4000);
+    expect(r.rid).toBe('r1'); expect(d.rid).toBe('r1'); expect(d.score).toBeUndefined(); expect(d.label).toContain('Gol iptal'); expect(r.dur).toBe(3500); expect(d.dur).toBe(4500);
     expect(MT.toastFromEvent(ev('goalDisallowed', { data: { var: true, reason: 'offside' } }), C, 'detailed')).toBeNull(); expect(MT.toastFromEvent(ev('goalDisallowed', { data: { var: false, reason: 'offside' } }), C, 'detailed')).toMatchObject({ label: 'GOL İPTAL' });
-    expect(MT.toastFromEvent(ev('varDecision', { data: { reviewId: 'r2', subject: 'goal', status: 'confirmed' } }), C, 'compact')!.extra).toBe('Gol geçerli');
+    expect(MT.toastFromEvent(ev('varDecision', { data: { reviewId: 'r2', subject: 'goal', status: 'confirmed' } }), C, 'compact')!.label).toContain('Gol geçerli');
   });
   it('ayar modları: ayrıntılı > kompakt > yalnız önemli; yalnız şerit ve kapalı hiç göstermez', () => {
     expect(MT.toastFromEvent(ev('offside'), C, 'compact')).toBeNull(); expect(MT.toastFromEvent(ev('sub'), C, 'compact')).toBeNull(); expect(MT.toastFromEvent(ev('yellow'), C, 'important')).toBeNull(); expect(MT.toastFromEvent(ev('goal'), C, 'important')).not.toBeNull();

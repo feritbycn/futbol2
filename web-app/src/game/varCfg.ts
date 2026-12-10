@@ -1,0 +1,10 @@
+/** VAR ayarları (yönetim paneli: /api/var/config). Çevrimdışıyken varsayılan. Tüm kullanıcılar için aynı kurallar; ücret/reklam/seviye etkisi yok. */
+export interface VarCfg { enabled: boolean; reviewMs: number; decisionMs: number; animations: boolean; sound: boolean; types: { goal: boolean; penalty: boolean; red: boolean; wrongPlayer: boolean }; freq: { penVarGive: number; penCheckClear: number; redCheckClear: number; goalQuickCheck: number } }
+export const VAR_DEFAULT: VarCfg = { enabled: true, reviewMs: 3500, decisionMs: 4500, animations: true, sound: true, types: { goal: true, penalty: true, red: true, wrongPlayer: true }, freq: { penVarGive: 0.025, penCheckClear: 0.03, redCheckClear: 0.12, goalQuickCheck: 0.22 } };
+export const clampMs = (v: number, a: number, b: number) => Math.min(b, Math.max(a, Math.round(Number(v) || a)));
+export function mergeVarCfg(o: any): VarCfg { const d = VAR_DEFAULT, x = o || {}; const p = (v: any) => Math.min(1, Math.max(0, Number(v)));
+  return { enabled: x.enabled !== false, reviewMs: clampMs(x.reviewMs ?? d.reviewMs, 3000, 6000), decisionMs: clampMs(x.decisionMs ?? d.decisionMs, 2500, 8000), animations: x.animations !== false, sound: x.sound !== false,
+    types: { goal: x.types?.goal !== false, penalty: x.types?.penalty !== false, red: x.types?.red !== false, wrongPlayer: x.types?.wrongPlayer !== false },
+    freq: { penVarGive: isNaN(p(x.freq?.penVarGive)) ? d.freq.penVarGive : p(x.freq?.penVarGive), penCheckClear: isNaN(p(x.freq?.penCheckClear)) ? d.freq.penCheckClear : p(x.freq?.penCheckClear), redCheckClear: isNaN(p(x.freq?.redCheckClear)) ? d.freq.redCheckClear : p(x.freq?.redCheckClear), goalQuickCheck: isNaN(p(x.freq?.goalQuickCheck)) ? d.freq.goalQuickCheck : p(x.freq?.goalQuickCheck) } }; }
+export const VC: { cfg: VarCfg } = { cfg: mergeVarCfg(null) };
+export async function syncVarCfg() { try { const { api } = await import('./online'); const r = await api('GET', '/api/var/config'); if (r.ok && r.data?.cfg) VC.cfg = mergeVarCfg(r.data.cfg); } catch { /* çevrimdışı: varsayılan */ } }

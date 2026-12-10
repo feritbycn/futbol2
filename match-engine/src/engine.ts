@@ -58,6 +58,7 @@ export class MatchEngine {
   private shootout: [number, number] | null = null;
   private arng: Rng; private ref: Referee; private ruleVersion: string; private incidents: Incident[] = []; private soKicks: NonNullable<MatchResult['shootoutKicks']> = [];
   private penCtx: { viol: 'gkOff' | 'attEnc' | 'double' | null; result?: 'retake' | 'indirect' } | null = null; private pkSeq = 0;
+  private vf(k: 'penVarGive' | 'penCheckClear' | 'redCheckClear' | 'goalQuickCheck') { return this.rules.varFreq?.[k] ?? RF[k]; }
   private get varOn() { return this.rules.var !== false; }
   private wentExtra = false; private counterBoost = 0; private pendingRestart: Side | null = null;
   private halfLen: number; private lastAttackTick = -99; private frameCache: Frame | null = null; private kickoffSide: Side;
@@ -522,10 +523,14 @@ export class MatchEngine {
     if (rr < TUNING.redPerFoul * cardMul && !hand) this.dispenseCard(Q, fouler, 'red');
     else if (rr < (TUNING.redPerFoul + TUNING.yellowPerFoul * (fouler.yellows ? 0.55 : 1)) * cardMul) this.dispenseCard(Q, fouler, 'yellow');
     // penaltı
-    if (inBox && this.rng.chance(TUNING.penaltyShare * 3.2)) {
+    const penRoll = inBox && this.rng.chance(TUNING.penaltyShare * 3.2);
+    const varPen = !penRoll && inBox && this.varOn && this.arng.chance(this.vf('penVarGive'));
+    if (!penRoll && !varPen && inBox && this.varOn && this.arng.chance(this.vf('penCheckClear'))) this.reviewIncident('penalty', P.side, 'noPenalty', 'noPenalty', 'clean', fouler, true);
+    if (penRoll || varPen) {
+      if (varPen) this.reviewIncident('penalty', P.side, 'noPenalty', 'penalty', 'foul_in_box', fouler, false);
       const kickId = `${this.cfg.id}:pk${++this.pkSeq}`;
       this.emit('penaltyAwarded', P.side, { ...this.nm(victim), x: this.ball.x, y: this.ball.y, data: { kickId, handball: hand } });
-      if (this.arng.chance(RF.penOutside)) {
+      if (!varPen && this.arng.chance(RF.penOutside)) {
         // temas aslında ceza alanı dışında: VAR varsa düzeltir (penaltı iptal → serbest vuruş), yoksa hakem kararı geçerli
         if (this.varOn && this.arng.chance(RF.penFixVar)) {
           this.reviewIncident('penalty', P.side, 'penalty', 'freeKick', 'foul_outside_box', fouler, false);
@@ -572,7 +577,7 @@ export class MatchEngine {
         if (reason === 'offside') P.stats.offsides++;
         return true;
       }
-    } else if (this.varOn && this.arng.chance(RF.goalQuickCheck)) this.reviewIncident('goal', P.side, 'goal', 'goal', 'clean', shooter, true);
+    } else if (this.varOn && this.arng.chance(this.vf('goalQuickCheck'))) this.reviewIncident('goal', P.side, 'goal', 'goal', 'clean', shooter, true);
     return false;
   }
   /** Kart verme: yanlış oyuncu ve haksız kırmızı olasılığı; VAR varsa düzeltir, yoksa saha kararı geçer. */
@@ -583,6 +588,7 @@ export class MatchEngine {
       if (others.length) { const wrong = others[this.arng.int(0, others.length - 1)]; if (this.varOn && this.arng.chance(RF.wrongPlayerFixVar)) this.reviewIncident('wrongPlayer', Q.side, `card:${wrong.p.id}`, `card:${fouler.p.id}`, 'wrong_player', fouler, false); else target = wrong; }
     }
     if (card === 'red' && this.arng.chance(RF.redWrong) && this.varOn && this.arng.chance(RF.redFixVar)) { this.reviewIncident('red', Q.side, 'red', 'yellow', 'not_serious_enough', target, false); card = 'yellow'; }
+    else if (card === 'red' && this.varOn && this.arng.chance(this.vf('redCheckClear'))) this.reviewIncident('red', Q.side, 'red', 'red', 'clean', target, true);
     if (card === 'red') this.redCard(Q, target, false); else this.yellowCard(Q, target);
   }
 

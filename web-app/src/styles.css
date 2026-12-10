@@ -467,3 +467,17 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 .tdf{display:flex;flex-direction:column;gap:6px}.tdf-pills{display:flex;gap:6px;flex-wrap:wrap}.tdf-pill{min-height:30px;padding:0 12px;border-radius:999px;background:#13204a;border:1px solid #2b3d78;color:#cfd8ff;font-size:12.5px;font-weight:700}.tdf-pill.on{background:linear-gradient(180deg,#f6d36a,#c9961f);color:#2a1d00;border-color:#f6d36a}
 .tdf-sel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.tdf-sel select{min-height:38px;font-size:12px;min-width:0}
 .tdh-nm{font-weight:800;line-height:1.1;min-width:0;flex:1}
+/* VAR bildirimi: mavi neon, koyu lacivert; modal/karartma yok */
+.mt-var{--vc:#29d3ff;background:linear-gradient(180deg,#0a1b45,#06112e);border:1.5px solid var(--vc);box-shadow:0 4px 16px #000a,0 0 14px color-mix(in srgb,var(--vc) 55%,transparent);position:relative;overflow:hidden;animation:vtin .28s ease-out both}
+.mt-var .mt-label{color:#dff6ff;letter-spacing:.03em}.mt-var .mt-x{display:inline-flex;align-items:center;gap:4px;color:#9fd8ff}.mt-var .mt-who{color:#cfe3ff}.mt-vic{display:grid;place-items:center;flex:none}
+.vt-st{font-size:11px;color:#7fe3ff}.vt-dots::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:vtdots 1.2s steps(4) infinite}
+.vt-bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:#ffffff14}.vt-bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3fe0ff,#2f7bff);transform-origin:left;animation:vtbar var(--vd,3500ms) linear forwards}
+.vt-good{--vc:#35e07f}.vt-bad{--vc:#ff4d5e}.vt-gold{--vc:#f6d36a}.vt-gray{--vc:#9aa4b8}.vt-red{--vc:#ff3b4a}.vt-yellow{--vc:#ffd24a}.vt-blue{--vc:#4aa3ff}
+.vt-anim .mt-vic{animation:vtpulse 1.4s ease-in-out infinite}
+@keyframes vtin{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}@keyframes vtbar{to{transform:scaleX(0)}}@keyframes vtdots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}@keyframes vtpulse{50%{filter:drop-shadow(0 0 6px #29d3ff)}}
+@media(prefers-reduced-motion:reduce){.vt-anim .mt-vic,.vt-dots::after{animation:none}.mt-var{animation:none}}
+.hl-var{display:inline-grid;place-items:center;margin-left:4px;padding:1px 3px;border-radius:5px;border:1px solid #29d3ff;background:#06112e;animation:vtpulse 1.4s ease-in-out infinite}
+/* Maç Merkezi VAR satırı */
+.vlr{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:#0a1b45;border:1px solid #2b5fb0;margin:4px 0;font-size:13px}.vlr.dec{border-color:var(--vc)}.vlr b{color:#dff6ff}
+.mt-var{height:auto!important;min-height:44px;padding:6px 14px 8px;border-radius:18px;max-width:94vw}.mt-var .mt-body{display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.2}.mt-var .mt-x{white-space:normal;font-size:12px}.mt-var .vt-st{font-size:10.5px}
+.mt.mt-var{max-height:none}

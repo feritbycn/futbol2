@@ -1,3 +1,5 @@
+import { VarIcon } from '../ui/VarIcon';
+import { varLine } from '../game/varView';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MatchEngine, MatchConfig, MatchEvent, MatchResult, Side, Frame, HEAT_COLS, HEAT_ROWS } from '@fi/match-engine';
 import { Tactics, getFormation } from '@fi/shared';
@@ -12,6 +14,7 @@ import * as C from '../game/club';
 import { setCrowdEnabled, playEvent, setSfxEnabled, unlockSfx, setVolumes, playContext } from '../ui/sfx';
 import { Bar, Emblem, HeatMap, Modal, Nav, Tag, TopBar, Icon, FormBadges } from '../ui/common';
 const EvIcon = ({ t }: { t: string }) => {
+  if (t === 'varReview' || t === 'varDecision') return <VarIcon size={13} glow={false} />;
   if (t === 'yellow') return <span className="cardi"><i className="cd y" /></span>;
   if (t === 'red') return <span className="cardi"><i className="cd r" /></span>;
   if (t === 'secondYellow') return <span className="cardi two"><i className="cd y" /><i className="cd r" /></span>;
@@ -62,6 +65,7 @@ export function VarCard({ events }: { events: MatchEvent[] }) {
     <p className="sm mut" style={{ marginTop: 4 }}>{lbl('replayNote')}</p></div>;
 }
 function commentary(ev: MatchEvent, home: string, away: string): string | null {
+  if (ev.type === 'varReview' || ev.type === 'varDecision') { const l = varLine(ev as any, getLang() !== 'en'); return l ? l.replace(/^\d+(\+\d+)?' — /, '') : null; }
   { const al = autoLine(ev, getLang(), ev.side === 'home' ? home : away); if (al) return al; }
   const key = ev.type === 'goal' && ev.assistName ? 'comm.goalAssist' : `comm.${ev.type}`;
   if (!tCount(key)) return null;

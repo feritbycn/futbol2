@@ -28,7 +28,7 @@ export interface TeamSetup {
 export interface MatchRules {
   maxSubs: number; extraTime: boolean; penalties: boolean; homeAdvantage: number; halfTicks: number;
   neutral: boolean;
-  /** VAR var mı (organizasyon seçeneği). Varsayılan true. */ var?: boolean; ruleVersion?: string;
+  /** VAR var mı (organizasyon seçeneği). Varsayılan true. */ var?: boolean; varFreq?: Partial<Record<'penVarGive' | 'penCheckClear' | 'redCheckClear' | 'goalQuickCheck', number>>; ruleVersion?: string;
 }
 export interface MatchConfig { id: string; seed: number | string; home: TeamSetup; away: TeamSetup; rules?: Partial<MatchRules> }
 

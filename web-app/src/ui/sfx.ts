@@ -1,3 +1,4 @@
+import { VC } from '../game/varCfg';
 // Maç ses efektleri: hakem düdüğü ve tribün sesi WebAudio ile sentezlenir (dosya gerekmez).
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -74,7 +75,7 @@ export function playEvent(type: string) {
     case 'yellow': blast(0, 0.32, 0.55); blast(0.42, 0.18, 0.4); break;           // sarı: faul düdüğü
     case 'secondYellow': case 'red': blast(0, 0.35, 0.6); blast(0.45, 0.8, 0.6, 1.05); crowd(1.8, 0.2); break; // kırmızı: sert + uzun
     case 'foul': case 'handball': blast(0, 0.28, 0.5); break;
-    case 'varReview': blast(0, 0.2, 0.5); crowd(1.2, 0.1); break;
+    case 'varReview': if (!VC.cfg.sound) break; blast(0, 0.2, 0.5); crowd(1.2, 0.1); break;
     case 'goalDisallowed': crowd(1.8, 0.28, 0.1); blast(0, 0.4); break;
     case 'penaltyCancelled': case 'penaltyRetake': blast(0, 0.3); break;
     case 'offside': blast(0, 0.22, 0.45); blast(0.3, 0.22, 0.45); break;          // ofsayt: çift kısa

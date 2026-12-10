@@ -1,3 +1,4 @@
+import { VC } from './varCfg';
 // Oyun durumu ve kurallar (saf fonksiyonlar). Arayüz bu dosyayı store üzerinden çağırır.
 import { CT } from './careerTime';
 import {
@@ -194,7 +195,7 @@ export function botSetup(s: Save, id: string): TeamSetup {
 export function matchConfig(s: Save, f: Fixture, my?: Partial<{ mode: Save['mode'] }>): MatchConfig {
   const home = f.home === MY_ID ? mySetup(s, my) : botSetup(s, f.home);
   const away = f.away === MY_ID ? mySetup(s, my) : botSetup(s, f.away);
-  return { id: f.id, seed: `${s.username}:${s.season}:${f.id}`, home, away, rules: C.homeRules(s, f) };
+  return { id: f.id, seed: `${s.username}:${s.season}:${f.id}`, home, away, rules: { ...(C.homeRules(s, f) || {}), var: VC.cfg.enabled, varFreq: VC.cfg.freq } as any };
 }
 export const setupPower = (t: TeamSetup) => {
   const f = getFormation(t.formationId);

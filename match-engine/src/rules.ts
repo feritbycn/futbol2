@@ -21,6 +21,9 @@ export const REF = {
   redFixVar: 0.92,
   wrongPlayer: 0.035,        // kart yanlış oyuncuya
   wrongPlayerFixVar: 0.94,
+  penVarGive: 0.025,         // alan içi faulde hakem penaltı vermedi; VAR verdirir
+  penCheckClear: 0.03,       // alan içi faulde kısa penaltı kontrolü: oyun devam
+  redCheckClear: 0.12,       // kırmızıda kısa kontrol: karar geçerli
   advantage: 0.16,
   penGkOff: 0.045, penEnc: 0.03, penDouble: 0.012,
   reviewTicks: 16,           // gerçek duraklama (1,6 dk) → uzatma süresine eklenir
