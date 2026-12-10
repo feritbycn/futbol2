@@ -2207,5 +2207,10 @@
   "menu.loans": "Kiralama pazarı",
   "menu.packs": "Futbolcu paketleri",
   "menu.autotd": "Otomatik teknik ekip",
-  "menu.gmarket": "Global transfer pazarı"
+  "menu.gmarket": "Global transfer pazarı",
+  "menu.fdk": "Disiplin Kurulu (FDK)",
+  "news.fdk.referred": "{no}: {name} {cls} nedeniyle Disiplin Kurulu'na sevk edildi. Savunma süresi başladı.",
+  "news.fdk.decided": "{no}: Disiplin Kurulu kararı açıklandı ({n} maç). İtiraz süresi başladı.",
+  "news.fdk.appeal": "{no}: İtiraz sonuçlandı ({out}). Yeni karar sürümü yayınlandı.",
+  "news.fdk.final": "{no}: Karar kesinleşti ve uygulandı ({n} maç)."
 }

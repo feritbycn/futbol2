@@ -21,6 +21,8 @@ import * as Tpl from './templates';
 import * as Goals from './goals';
 import * as Loans from './loans';
 import * as TD from './autoTd';
+import * as IC from './injuryCase';
+import * as FDK from './fdk';
 import * as Packs from './packs';
 import * as National from './national';
 import * as Cups from './cups';
@@ -232,7 +234,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   for (const p of s.players) {
     if (!played.has(p.id)) p.fitness = clamp(p.fitness + 45, 0, 100);
     else p.fitness = clamp(p.fitness + 28, 0, 100);
-    if (p.injury && !res.injuries.some((i) => i.playerId === p.id)) { p.injury.matchesLeft--; if (p.injury.matchesLeft <= 0) p.injury = null; }
+    if (p.injury && !res.injuries.some((i) => i.playerId === p.id)) { p.injury.matchesLeft--; if (p.injury.matchesLeft <= 0) { const c0 = { ...(IC.caseOf(s, p) as IC.InjCase), left: 0 }; if (c0.treated > 0 || (p.injury as any)._planned) IC.markEarly(s, p, c0); p.injury = null; } }
     if (p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id) && !played.has(p.id)) p.suspension--;
     else if (p.suspension > 0 && played.has(p.id) === false) p.suspension--;
   }
@@ -267,6 +269,8 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   s.round++; s.nextMatchAt = Date.now() + MATCH_INTERVAL_MS; WN.nextOpponentNews(s, (() => { const nf = myFixture(s); return nf ? (nf.home === MY_ID ? nf.away : nf.home) : undefined; })());
   // 56/70: NPC kiralama hakları (yalnız resmî maçta fiilen oynayan; fixture başına bir kez) + iade
   Loans.onMatchFinal(s, f.id, new Set(res.players.filter((x) => x.side === mySide && (x.started || x.minutes > 0)).map((x) => x.id)), !(f as any).friendly);
+  IC.afterMatch(s, new Set(res.players.filter((x) => x.side === mySide && x.minutes > 0).map((x) => x.id)), `${s.username}:${s.season}:${f.id}`); // 24: erken dönenin nüksü
+  { const reds = res.players.filter((x) => x.side === mySide && x.red > 0).map((x) => ({ id: x.id, name: x.name })); FDK.afterOfficialMatch(s); if (!(f as any).friendly) FDK.onMatchDone(s, { matchId: f.id, round: f.round, home: myHome, gf, ga, reds, allReds: res.players.filter((x) => x.red > 0).length, tension: 0.3 + (gf < ga ? 0.15 : 0) + (reds.length ? 0.2 : 0) }); } // 25: FDK sevki (nadir, deterministik)
   TD.after(s, f, f.round >= totalRounds(s)); // 03: otomatik teknik ekip sayacı/kapsam sonu
   // loans tick
   for (const p of [...s.players]) { const l = (p as any)._loanLeft; if (l != null && !(p as any)._loanId) { (p as any)._loanLeft = l - 1; if (l - 1 <= 0) { WM.claim(s, p.id, MY_ID, (p as any)._loanFrom ?? null, { kind: 'loan' }); s.players = s.players.filter((x) => x.id !== p.id); } } }

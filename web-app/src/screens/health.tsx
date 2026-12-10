@@ -10,6 +10,8 @@ import { ProdIcon, useCfgSync } from './discipline';
 import { useConfirm } from './productPanel';
 import { useAdWatch } from './adFlow';
 import { dateStr } from '../game/calendar';
+import * as IC from '../game/injuryCase';
+import * as A from '../game/ads';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const INJ: Record<string, [string, string]> = { muscle: ['Kas sakatlığı', 'Muscle'], fatigue: ['Yorgunluk', 'Fatigue'], ankle: ['Ayak bileği', 'Ankle'], knee: ['Diz', 'Knee'], contact: ['Darbe', 'Contact'], long: ['Uzun süreli', 'Long-term'] };
@@ -30,10 +32,27 @@ export function HealthCenter() {
         <button className="btn sm sec" style={{ marginTop: 6 }} onClick={() => setBuy(true)}><Icon name="gem" size={14} /> {L('Tedavi paketleri', 'Treatment packs')}</button></div>
       {inj.length === 0 && <div className="card center"><p>{L('Sakat oyuncun yok.', 'No injured players.')}</p></div>}
       {inj.map((p) => <div key={p.id} className="card"><div className="row" style={{ gap: 8 }}><PlayerCard p={p} small width={58} hideStatus /><div className="sp"><b>{p.name}</b><div className="sm mut">{p.position} · OVR {p.ovr} · {L(...(INJ[p.injury!.type] || [p.injury!.type, p.injury!.type]))}</div><div className="sm">{L('Kalan iyileşme', 'Recovery left')}: <b>{p.injury!.matchesLeft} {L('maç', 'match')}</b></div><div className="sm" style={{ color: 'var(--green)' }}>{L('Tahmini dönüş', 'Expected return')}: {(() => { const rd = D.returnDayFrom(days, p.injury!.matchesLeft); return rd === null ? L('Sezon sonrası', 'After season') : dateStr(s, rd, getLang() === 'tr' ? 'tr' : 'en'); })()}</div></div></div>
+        <InjDetail p={p} />
         <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}><button className="btn sm" disabled={used >= cfg.limits.health} onClick={() => watch(p.id)}><Icon name="ads" size={14} /> {L('Reklamla tedavi', 'Treat with ad')}</button>
           {TREAT.filter((k) => (d.inv[k] || 0) > 0).map((k) => <button key={k} className="btn sm sec" onClick={() => ask({ product: k, target: `${p.name} · ${p.injury!.matchesLeft} ${L('maç', 'match')}`, ok: () => { const r = mut((x: G.Save) => D.applyProduct(x, k, p.id)) as D.R; notify(r.ok ? `${r.info.before} → ${r.info.after}` : String(r.err)); } })}>{L(...NAMES[k])} ×{d.inv[k]}</button>)}</div></div>)}
       {cfm}
       {buy && <Modal onClose={() => setBuy(false)}><h3 style={{ marginTop: 0 }}>{L('Tedavi paketleri', 'Treatment packs')}</h3>{TREAT.map((k) => <div key={k} className="plist"><ProdIcon id={k} /><div className="sp"><div className="bold">{L(...NAMES[k])}</div><div className="sm mut">{L('Envanterde', 'Owned')}: {d.inv[k] || 0}</div></div><button className="btn sm" disabled={s.diamonds < cfg.prices[k]} onClick={() => { void D.shopTx('buy', k, (tx) => mut((x: G.Save) => D.buyProduct(x, k, tx)) as D.R, D.cfgOf(s).prices[k]).then((r) => notify(r.ok ? L('Satın alındı', 'Purchased') : String(r.err))); }}><Icon name="gem" size={14} /> {cfg.prices[k]}</button></div>)}</Modal>}
     </Page>
   );
+}
+
+/** 24: sakatlık dosyası + yoğun tedavi planı (iki doğrulanmış sağlık reklamı). */
+function InjDetail({ p }: { p: G.Save['players'][number] }) {
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const c = IC.caseOf(s, p); const [busy, setBusy] = useState(false); if (!c) return null; const cfg = D.cfgOf(s); const lang = getLang() === 'tr' ? 'tr' : 'en';
+  const hist = D.disc(s).hist.filter((h: any) => h.pid === p.id).slice(0, 5); const after = IC.planAfter(c.left, c.type);
+  const plan = async () => { setBusy(true); try { for (let i = 0; i < 2; i++) { const r = await A.playAd({ cat: 'health', pid: p.id }); if (!r.ok) { notify(L('Reklam tamamlanmadı; plan uygulanmadı, hak harcanmadı.', 'Ad not completed; plan not applied, nothing spent.')); return; } } const r = mut((x: G.Save) => IC.intensivePlan(x, p.id, { day: (y) => D.rollDay(y), limitHealth: D.cfgOf(x).limits.health, limitTotal: D.cfgOf(x).totalAdsPerDay })) as any; notify(r.ok ? `${r.before} → ${r.after} ${L('maç', 'match')}` : String(r.err)); } finally { setBusy(false); } };
+  return <div className="sm" style={{ marginTop: 6, borderTop: '1px solid var(--line,#333)', paddingTop: 6 }}>
+    <div>{L('Ağırlık', 'Severity')}: <b>{{ light: L('Hafif', 'Light'), medium: L('Orta', 'Medium'), serious: L('Ağır', 'Serious') }[c.severity]}</b> • {L('Normal iyileşme', 'Normal recovery')}: {c.normalLeft} {L('maç', 'match')} (~{IC.daysFor(c.normalLeft)} {L('gün', 'days')}) • {L('Güncel', 'Current')}: <b>{c.left} {L('maç', 'match')}</b> (~{IC.daysFor(c.left)} {L('gün', 'days')})</div>
+    <div>{L('Başlangıç', 'Started')}: {L('Sezon', 'Season')} {c.startSeason}, {L('hafta', 'week')} {c.startRound} • {L('Minimum güvenli oyun', 'Min safe play')}: {c.minSafe} {L('maç', 'match')} • {L('Sağlık ekibi etkisi', 'Medical staff')}: %{D.staffHealth(s)}</div>
+    <div>{L('Kaçıracağı maçlar', 'Matches missed')}: {c.missed.length ? c.missed.map((m) => `${L('Hafta', 'Wk')} ${m.round}`).join(', ') : '—'} • {L('Dönüş', 'Return')}: {c.returnRound ? `${L('Hafta', 'Wk')} ${c.returnRound} (${dateStr(s, c.returnDay!, lang)})` : L('sezon sonrası', 'after season')}</div>
+    <div>{L('Erken dönüşte nüks riski', 'Relapse risk if back early')}: %{c.relapse} <span className="mut">({L('tahmindir, garanti değil', 'estimate, no guarantee')})</span></div>
+    {hist.length > 0 && <div className="mut">{L('Tedavi geçmişi', 'Treatment history')}: {hist.map((h: any) => `${h.msg || h.ty}`).join(' • ')}</div>}
+    {c.planEligible && <div style={{ marginTop: 6 }}><button className="btn sm" style={{ minHeight: 44 }} disabled={busy || D.todayUse(s) && (D.catUse(s, 'health') + 2 > cfg.limits.health)} onClick={plan}>{L('Yoğun tedavi planı (2 reklam)', 'Intensive plan (2 ads)')}: {c.left} → {after} {L('maç', 'match')}</button><div className="mut">{L('Üst üste birikmez; vaka başına bir kez. Ağır sakatlıkta uygulanmaz. Hesap fikstüre göre, garanti değil.', 'Does not stack; once per case. Not for serious injuries. Calculated from fixtures; not guaranteed.')}</div></div>}
+    {c.planned && <div className="mut">{L('Yoğun tedavi planı uygulandı.', 'Intensive plan applied.')}</div>}
+  </div>;
 }

@@ -7,6 +7,7 @@ import * as Legends from './legends';
 import * as TW from './transferWindow';
 import * as FC from './fanClub';
 import * as Loans from './loans';
+import * as FDK from './fdk';
 
 /** Kariyer takvimi durumu. day: sezon başından beri geçen kurgusal gün; credit: bu tur haftasında işlere zaten işlenmiş saat (çift sayım yok). */
 export interface Cal { season: number; day: number; credit: number }
@@ -67,7 +68,7 @@ export function advanceDay(s: Save): AdvanceResult {
   const nm = nextMatch(s); if (!nm) return { ok: false, reason: 'season_over', from, to: from, days: 0, log: [] };
   if (S.matchDay(nm.round) <= c.day) return { ok: false, reason: 'match_due', from, to: from, days: 0, log: [] };
   c.day++; const h = Math.min(24, Math.max(0, S.HOURS_PER_ROUND - c.credit)); if (h > 0) { advanceJobs(s, h); c.credit += h; } // süreli işler günlük 24 saat ilerler (tur toplamı 168 sabit)
-  Press.tick(s); Legends.settleDue(s); TW.process(s); Loans.process(s); FC.settleDue(s); // 61/64 taraftar etkinliği; 57/64 dönem kapanış/son gün; 31/64: verilen sözün son tarihi geldiyse tek sonuç; 54/64: günü gelen jübile
+  Press.tick(s); Legends.settleDue(s); TW.process(s); Loans.process(s); FC.settleDue(s); FDK.tick(s); // 61/64 taraftar etkinliği; 57/64 dönem kapanış/son gün; 31/64: verilen sözün son tarihi geldiyse tek sonuç; 54/64: günü gelen jübile
   return { ok: true, reason: 'none', from, to: c.day, days: 1, log: [{ day: c.day, events: 0 }] };
 }
 /** Hedef güne ilerle; maç günü/kritik karar/canlı maçta durur. */
@@ -82,6 +83,6 @@ export function goToNextMatch(s: Save): AdvanceResult { const nm = nextMatch(s);
 export function onMatchDone(s: Save, f: { round: number }) {
   const c = calOf(s); const md = S.matchDay(f.round);
   while (c.day < md) { c.day++; const h = Math.min(24, Math.max(0, S.HOURS_PER_ROUND - c.credit)); if (h > 0) { advanceJobs(s, h); c.credit += h; } }
-  const rest = Math.max(0, S.HOURS_PER_ROUND - c.credit); advanceJobs(s, rest); c.credit = 0; Press.tick(s); Legends.settleDue(s); TW.process(s); FC.settleDue(s);
+  const rest = Math.max(0, S.HOURS_PER_ROUND - c.credit); advanceJobs(s, rest); c.credit = 0; Press.tick(s); Legends.settleDue(s); TW.process(s); FC.settleDue(s); FDK.tick(s);
 }
 export const dateStr = (s: Save, day: number, lang: Lang = 'tr') => S.dateOf(s.season, day).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

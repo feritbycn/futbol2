@@ -1,7 +1,7 @@
 // Disiplin Merkezi kuralları (saf fonksiyonlar; istemci ve sunucu aynı kodu kullanır).
 import { hashString } from '../rng';
 
-export type PenaltyKind = 'yellowAcc' | 'secondYellow' | 'redNormal' | 'redSevere' | 'board';
+export type PenaltyKind = 'yellowAcc' | 'secondYellow' | 'redNormal' | 'redSevere' | 'board' | 'fdkLight';
 export type ProductId = 'yellowPardon' | 'redReduce' | 'defenseFile' | 'disciplinePack' | 'treatBasic' | 'treatAdv' | 'treatPro' | 'energySmall' | 'energyMid' | 'energyTeam' | 'moraleIndiv' | 'moraleTeam' | 'moraleMeeting' | 'speed1' | 'speed3' | 'speed6' | 'speed12' | 'speed24' | 'trainFocus' | 'scoutPack';
 export type ProdCat = 'discipline' | 'health' | 'energy' | 'morale' | 'speed' | 'training' | 'scout';
 /** Ürün kataloğu: hedef türü ve kategori. Etki değerleri ve fiyatlar yönetim panelinden değiştirilebilir (DiscCfg). */
@@ -28,7 +28,7 @@ export const DEFAULT_DISC_CFG: DiscCfg = {
   adsEnabled: false, catAdsPerDay: 5, totalAdsPerDay: 10, playersPerDay: 2, perPenaltyPerDay: 1,
   effects: { yellowPardon: 1, redReduce: 1, defenseFile: 6, disciplinePack: 0, treatBasic: 1, treatAdv: 2, treatPro: 3, energySmall: 10, energyMid: 20, energyTeam: 10, moraleIndiv: 10, moraleTeam: 5, moraleMeeting: 8, speed1: 1, speed3: 3, speed6: 6, speed12: 12, speed24: 24, trainFocus: 25, scoutPack: 12 }, moraleProdCap: 85,
   limits: { health: 2, fitness: 3, morale: 2, training: 2, stadium: 2, scout: 2, clan: 1, analysis: 3 }, reward: { healthPct: 20, fitness: 10, morale: 5, speedTraining: 25, speedStadium: 10, speedScout: 25 },
-  adsRequired: { yellowAcc: 1, secondYellow: 2, redNormal: 3, redSevere: 0, board: 0 },
+  adsRequired: { yellowAcc: 1, secondYellow: 2, redNormal: 3, redSevere: 0, board: 0, fdkLight: 2 },
   prices: { yellowPardon: 10, redReduce: 20, defenseFile: 15, disciplinePack: 45, treatBasic: 10, treatAdv: 25, treatPro: 50, energySmall: 5, energyMid: 10, energyTeam: 35, moraleIndiv: 5, moraleTeam: 25, moraleMeeting: 40, speed1: 5, speed3: 12, speed6: 22, speed12: 40, speed24: 70, trainFocus: 12, scoutPack: 15 },
   enabled: { yellowPardon: true, redReduce: true, defenseFile: true, disciplinePack: true, treatBasic: true, treatAdv: true, treatPro: true, energySmall: true, energyMid: true, energyTeam: true, moraleIndiv: true, moraleTeam: true, moraleMeeting: true, speed1: true, speed3: true, speed6: true, speed12: true, speed24: true, trainFocus: true, scoutPack: true },
 };
@@ -42,7 +42,7 @@ export function mergeDiscCfg(o: any): DiscCfg {
   for (const k of Object.keys(c.prices) as ProductId[]) { c.prices[k] = n(o.prices?.[k], c.prices[k]); if (typeof o.enabled?.[k] === 'boolean') c.enabled[k] = o.enabled[k]; }
   return c;
 }
-export const KIND_COLOR: Record<PenaltyKind, 'yellow' | 'red'> = { yellowAcc: 'yellow', secondYellow: 'red', redNormal: 'red', redSevere: 'red', board: 'red' };
+export const KIND_COLOR: Record<PenaltyKind, 'yellow' | 'red'> = { yellowAcc: 'yellow', secondYellow: 'red', redNormal: 'red', redSevere: 'red', board: 'red', fdkLight: 'red' };
 /** Ceza sınıfı: motor sonucu (eşleşmiş oyuncu kartları ve ceza maçı) → tür. */
 export function classify(opts: { secondYellow: boolean; red: boolean; matches: number }): PenaltyKind { return opts.secondYellow ? 'secondYellow' : opts.red ? (opts.matches >= 3 ? 'redSevere' : 'redNormal') : 'yellowAcc'; }
 export const severityOf = (kind: PenaltyKind, total: number): 1 | 2 | 3 => (kind === 'redSevere' || kind === 'board' || total >= 3 ? 3 : kind === 'yellowAcc' ? 1 : 2);
@@ -76,7 +76,7 @@ export function productUse(product: ProductId, p: { kind: PenaltyKind; left: num
 export const PACK_CONTENT: Partial<Record<ProductId, number>> = { yellowPardon: 3, redReduce: 1 };
 
 // ---- ücretsiz disiplin itirazı: deterministik, paraya/şansa bağlı değil (ceza kaydındaki olgulardan)
-const BASE: Record<PenaltyKind, number> = { yellowAcc: 62, secondYellow: 56, redNormal: 54, redSevere: 36, board: 24 };
+const BASE: Record<PenaltyKind, number> = { yellowAcc: 62, secondYellow: 56, redNormal: 54, redSevere: 36, board: 24, fdkLight: 48 };
 export interface Factor { key: 'base' | 'severity' | 'foul' | 'referee' | 'history' | 'timing' | 'evidence' | 'random'; delta: number }
 type AP = Pick<Penalty, 'id' | 'kind' | 'severity' | 'minute' | 'total' | 'defense'> & { ctx?: Penalty['ctx']; matchId?: string };
 /** İtiraz etkenleri: kart türü, olayın ağırlığı, faul bağlamı (maç olay kaydı), hakem eğilimi, disiplin geçmişi, dakika, kanıt. Para/şans satın alınmaz. */

@@ -1,5 +1,6 @@
 // Disiplin Merkezi: ceza kayıtları, reklamla azaltma, mağaza ürünleri, itiraz. Ücretsiz kariyer yerel kayıtta tutulur
 // (sunucu doğrulaması YOK; klan/resmi mod ayrımı için bkz. docs). Reklam akışı SDK bağlanana kadar TEST reklamıdır.
+import * as IC from './injuryCase';
 import * as S from '@fi/shared';
 import type { Save } from './state';
 import { liveMatchId } from './live';
@@ -89,11 +90,11 @@ export function rewardAd(s: Save, cat: RewardCat, playerId: string | null, now =
   const cfg = cfgOf(s), u: any = rollDay(s, now); if (!cfg.adsEnabled) return { ok: false, err: 'ads_disabled' }; if (inMatch || liveMatchId()) return { ok: false, err: 'in_match' }; u.cats ||= {}; u.byPlayer ||= {};
   if (u.total >= cfg.totalAdsPerDay) return { ok: false, err: 'total_limit' }; if ((u.cats[cat] || 0) >= cfg.limits[cat]) return { ok: false, err: 'category_limit' };
   const p = playerId ? s.players.find((x) => x.id === playerId) : undefined; const d = disc(s);
-  if (cat === 'health' && !p?.injury) return { ok: false, err: 'no_injury' }; if (!p) return { ok: false, err: 'no_player' };
+  if (cat === 'health' && !p?.injury) return { ok: false, err: 'no_injury' }; if (!p) return { ok: false, err: 'no_player' }; if (cat === 'health' && (p.injury as any)?._planned) return { ok: false, err: 'plan_used' };
   if (cat === 'fitness' && p.fitness >= 100) return { ok: false, err: 'already_full' }; if (cat === 'morale' && p.morale >= cfg.moraleProdCap) return { ok: false, err: 'already_full' };
   if (cat !== 'health' && (u.byPlayer[`${cat}:${p.id}`] || 0) >= 1) return { ok: false, err: 'player_once' };
   u.total++; u.cats[cat] = (u.cats[cat] || 0) + 1; u.byPlayer[`${cat}:${p.id}`] = 1; let before = 0, after = 0;
-  if (cat === 'health' && p.injury) { before = p.injury.matchesLeft; after = healAfter(before, cfg.reward.healthPct + staffHealth(s), p.injury.type); if (after === before) { u.total--; u.cats[cat]--; u.byPlayer[`${cat}:${p.id}`] = 0; return { ok: false, err: 'min_reached' }; } p.injury.matchesLeft = after; if (after <= 0) { p.injury = null; discNews(s, 'news.disc.healed', { name: p.name }, 'pos'); } }
+  if (cat === 'health' && p.injury) { before = p.injury.matchesLeft; after = healAfter(before, cfg.reward.healthPct + staffHealth(s), p.injury.type); if (after === before) { u.total--; u.cats[cat]--; u.byPlayer[`${cat}:${p.id}`] = 0; return { ok: false, err: 'min_reached' }; } p.injury.matchesLeft = after; if (after <= 0) { const c0 = IC.caseOf(s, p); if (c0) IC.markEarly(s, p, { ...c0, left: 0, treated: Math.max(1, c0.normalLeft) }); p.injury = null; discNews(s, 'news.disc.healed', { name: p.name }, 'pos'); } }
   if (cat === 'fitness') { before = p.fitness; p.fitness = Math.min(100, p.fitness + cfg.reward.fitness); after = p.fitness; }
   if (cat === 'morale') { before = p.morale; const lim = moraleLimit(s, p); p.morale = Math.max(p.morale, Math.min(lim, p.morale + cfg.reward.morale)); after = p.morale; if (after === before) { u.total--; u.cats[cat]--; u.byPlayer[`${cat}:${p.id}`] = 0; return { ok: false, err: lim < cfg.moraleProdCap ? 'core_problem' : 'already_full' }; } }
   log(s, { ty: 'ad', pid: p.id, name: p.name, msg: `reward:${cat}`, p: { before, after } }); return { ok: true, info: { done: true, before, after } };

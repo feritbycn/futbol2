@@ -2207,5 +2207,10 @@
   "menu.loans": "Loan market",
   "menu.packs": "Player packs",
   "menu.autotd": "Auto technical staff",
-  "menu.gmarket": "Global transfer market"
+  "menu.gmarket": "Global transfer market",
+  "menu.fdk": "Disciplinary Board (FDK)",
+  "news.fdk.referred": "{no}: {name} referred to the Disciplinary Board ({cls}). Defense window open.",
+  "news.fdk.decided": "{no}: Board decision published ({n} match(es)). Appeal window open.",
+  "news.fdk.appeal": "{no}: Appeal concluded ({out}). A new decision version was published.",
+  "news.fdk.final": "{no}: Decision is final and executed ({n} match(es))."
 }

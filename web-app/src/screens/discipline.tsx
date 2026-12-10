@@ -12,7 +12,7 @@ import { ProductPanel } from './productPanel';
 
 export const useCfgSync = () => { useEffect(() => { void D.syncCfg(); }, []); };
 export const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
-const KIND_TXT: Record<S.PenaltyKind, [string, string]> = { yellowAcc: ['Sarı kart birikimi', 'Yellow card accumulation'], secondYellow: ['İkinci sarıdan kırmızı', 'Second yellow'], redNormal: ['Doğrudan kırmızı', 'Straight red'], redSevere: ['Ağır kırmızı kart', 'Severe red card'], board: ['Disiplin kurulu cezası', 'Disciplinary board'] };
+const KIND_TXT: Record<S.PenaltyKind, [string, string]> = { yellowAcc: ['Sarı kart birikimi', 'Yellow card accumulation'], secondYellow: ['İkinci sarıdan kırmızı', 'Second yellow'], redNormal: ['Doğrudan kırmızı', 'Straight red'], redSevere: ['Ağır kırmızı kart', 'Severe red card'], board: ['FDK cezası (ağır)', 'FDK sanction (severe)'], fdkLight: ['FDK cezası', 'FDK sanction'] };
 export const PROD: Record<S.ProductId, { tr: string; en: string; dtr: string; den: string; color: string }> = {
   yellowPardon: { tr: 'Sarı Kart Affı', en: 'Yellow Card Pardon', dtr: 'Sarı kart birikiminden gelen 1 maçlık cezayı kaldırır.', den: 'Removes a 1-match ban from accumulated yellows.', color: '#f5c518' },
   redReduce: { tr: 'Kırmızı Kart İndirimi', en: 'Red Card Reduction', dtr: 'Normal kırmızı cezasını 1 maç azaltır. Ağır cezalarda çalışmaz.', den: 'Cuts a normal red-card ban by 1 match. Not for severe bans.', color: '#e11d48' },
