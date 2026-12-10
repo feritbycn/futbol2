@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CoachCard } from '../ui/CoachCard';
+import { CoachPanel } from '../ui/CoachPanel';
 import * as KC from '../game/coach';
 import { PlayerPicker } from '../ui/PlayerPicker';
 import { LineupFix } from './lineupFix';
@@ -429,6 +429,5 @@ function TodayList() {
 /** Takım ekranında aktif teknik direktör: küçük kart, yıldız/GEN/seviye, dokununca Teknik Direktör merkezi. */
 function TeamCoachStrip() {
   const s = useSave(), go = useStore((x) => x.go); const cur = KC.coachSt(s).cur;
-  return <div className="card" style={{ padding: 8, marginBottom: 8 }}><div className="sm mut" style={{ marginBottom: 4 }}>{getLang() === 'tr' ? 'Teknik direktör' : 'Head coach'}</div>
-    {cur ? <CoachCard c={cur} gender={s.club.gender} compact onClick={() => go('coachHub')} /> : <button className="btn sec full" style={{ minHeight: 44 }} onClick={() => go('coachHub')}>{getLang() === 'tr' ? 'Teknik direktör ata / ara' : 'Assign / find a head coach'}</button>}</div>;
+  return cur ? <CoachPanel c={cur} gender={s.club.gender} onOpen={() => go('coachHub')} /> : <button className="btn sec full" style={{ minHeight: 44, marginBottom: 8 }} onClick={() => go('coachHub')}>{getLang() === 'tr' ? 'Teknik direktör ata / ara' : 'Assign / find a head coach'}</button>;
 }

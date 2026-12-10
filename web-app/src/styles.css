@@ -398,3 +398,20 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 
 .wm-list{display:flex;flex-direction:column;gap:10px}.wm-row{display:flex;align-items:center;gap:12px;width:100%;min-height:96px;padding:8px 10px;border-radius:16px;background:linear-gradient(180deg,#132250,#0b1431);border:1px solid #2b3d78;color:#fff;text-align:left}
 .wm-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}.wm-info b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wm-info small{opacity:.8}
+
+/* Takımım teknik direktör paneli */
+.tdn{--c1:#f6d36a;--c2:#b88a16;position:relative;display:flex;align-items:center;gap:10px;min-height:104px;max-height:120px;margin:0 0 10px;padding:8px 10px;border-radius:18px;overflow:hidden;cursor:pointer;color:#fff;font-family:Inter,Manrope,system-ui,sans-serif;background:linear-gradient(135deg,#0a1230 0%,#0b1a45 55%,#05070f 100%);border:1.5px solid var(--c1);box-shadow:0 0 14px color-mix(in srgb,var(--c1) 40%,transparent),inset 0 0 0 1px #ffffff14}
+.tdn.s1{--c1:#cd8a4b;--c2:#7a4a1d}.tdn.s2{--c1:#c9d3df;--c2:#7e8a99}.tdn.s3{--c1:#4aa3ff;--c2:#1f5fb8}.tdn.s4{--c1:#b266ff;--c2:#f6d36a}.tdn.s5{--c1:#f6d36a;--c2:#b88a16}
+.tdn::before{content:'';position:absolute;right:-30px;top:-30px;width:190px;height:120px;background:conic-gradient(from 200deg at 100% 0,transparent 0 55%,color-mix(in srgb,var(--c1) 55%,transparent) 62%,transparent 70%,color-mix(in srgb,var(--c2) 45%,transparent) 78%,transparent 86%);filter:blur(1px);opacity:.75;pointer-events:none}
+.tdn-glow{position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 35%,#ffffff33 50%,transparent 65%);transform:translateX(-120%);opacity:0}
+.tdn.s5 .tdn-glow,.tdn.s4 .tdn-glow{animation:tdnsweep 2.4s ease-out 1 .4s both}@keyframes tdnsweep{0%{opacity:.9;transform:translateX(-120%)}100%{opacity:0;transform:translateX(120%)}}
+.tdn-img{position:relative;flex:none;width:68px;height:88px;display:flex;align-items:center;justify-content:center}.tdn-img img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.tdn-td{position:absolute;left:0;top:0;background:linear-gradient(180deg,#f6d36a,#b88a16);color:#1b1300;font-weight:900;font-size:10px;padding:1px 5px;border-radius:5px}.tdn-flag{position:absolute;right:0;top:0;line-height:1.2;filter:drop-shadow(0 1px 2px #000)}
+.tdn-sep{flex:none;width:1px;align-self:stretch;margin:4px 0;background:linear-gradient(180deg,transparent,#ffffff40,transparent)}
+.tdn-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.tdn-kicker{font-size:10.5px;letter-spacing:.8px;color:var(--c1);font-weight:700;display:flex;align-items:center;gap:4px;text-transform:uppercase}
+.tdn-name{font-size:19px;font-weight:800;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tdn-meta{display:flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap}.tdn-meta b{color:var(--c1);font-size:15px}.tdn-dot{width:3px;height:3px;border-radius:50%;background:#fff8;display:inline-block}
+.tdn-chips{display:flex;gap:5px;flex-wrap:nowrap;overflow:hidden}.tdn-chip{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;padding:3px 8px;border-radius:999px;background:#1a2a5acc;border:1px solid #ffffff38;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tdn-btn{flex:none;align-self:center;padding:7px 12px;border-radius:999px;border:1.5px solid var(--c1);color:var(--c1);font-weight:800;font-size:13px;background:#0008}
+@media(max-width:380px){.tdn-btn{padding:6px 8px;font-size:12px}.tdn-name{font-size:17px}.tdn-img{width:58px}}
