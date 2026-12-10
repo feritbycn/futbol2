@@ -57,6 +57,7 @@ import { StadiumCatalog } from './screens/stadiumCatalog';
 import { StadiumSystems } from './screens/stadiumSystems';
 import { StaffMarket } from './screens/staffMarket';
 import { CupsScreen } from './screens/cups';
+import { RotateGate, armLandscapeLock } from './ui/RotateGate';
 import { PressScreen } from './screens/press';
 import { AwayScreen } from './screens/away';
 import { WorldMarket } from './screens/worldMarket';
@@ -81,6 +82,7 @@ const SCREENS: Record<string, React.ComponentType> = {
   store: Store, career: Career, achievements: Achievements, press: PressScreen, away: AwayScreen, worldMarket: WorldMarket, contracts: ContractCenter, academy: AcademyScreen, locker: LockerRoom, friends: FriendsScreen, clanContrib: ClanContribScreen, globalRank: GlobalRankScreen, profile: Profile, clan: ClanHub, social: Social, ranking: Ranking, online: Online, settings: Settings, roster: Roster, bench: Bench, picker: Picker, kits: Kits, formations: Formations, skills: Skills, development: Development, notifications: Notifications, fans: Fans, tickets: TicketsScreen, bizs: StadiumBiz, shop: ClubShop, sponsors: Sponsors, reputation: Reputation, news: NewsCenter,  skorx: SkorX, clanTasks: ClanTasks, clanLedger: ClanLedger, clanTest: ClanTest,
 };
 export function App() {
+  useEffect(() => { armLandscapeLock(); }, []);
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
   const [, force] = React.useReducer((x) => x + 1, 0);
   useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => m.setupPush(save.lang || 'tr')); }); }, [!!save]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)
@@ -89,5 +91,5 @@ export function App() {
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);
   useEffect(() => { { const th = save?.settings.theme || 'dark'; const mq = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-color-scheme: light)') : null; const apply = () => { document.documentElement.dataset.theme = th === 'system' ? (mq?.matches ? 'light' : 'dark') : th; }; apply(); mq?.addEventListener?.('change', apply); document.documentElement.style.setProperty('--ts', String({ small: 0.9, normal: 1, large: 1.15 }[save?.settings.textScale || 'normal'])); } setSndFlags((save?.settings as any)?.snd); document.body.classList.toggle('reduce', !!save?.settings.reduceMotion); document.body.classList.remove('q-high', 'q-medium', 'q-low'); document.body.classList.add('q-' + (save?.settings.quality || 'high')); }, [save?.settings.theme, save?.settings.textScale, save?.settings.reduceMotion, save?.settings.quality, (save?.settings as any)?.snd]);
   const C = screen === 'team' && save?.pendingClub ? ClubCreate : needsTeam(save, screen) ? NeedTeam : screen === 'home' && save?.pendingClub ? ManagerHome : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı
-  return <div className="app"><CardDefs /><C /><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay />{toast && <div className="toast">{toast}</div>}</div>;
+  return <div className="app"><RotateGate /><CardDefs /><C /><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay />{toast && <div className="toast">{toast}</div>}</div>;
 }

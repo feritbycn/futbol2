@@ -554,3 +554,23 @@ body.reduce .trres,body.q-low .trres{animation:none}
 .trlab{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#7e8db0;margin:10px 0 4px}
 .trchips{display:flex;flex-wrap:wrap;gap:6px}.trc{display:inline-flex;align-items:center;gap:5px;background:#0f1c3f;border:1px solid rgba(255,255,255,.14);color:#dfe6f7;border-radius:999px;padding:6px 11px;font-size:12.5px;min-height:34px}.trc small{opacity:.7}
 .trc.on{border-color:#e6b84a;color:#f3d98b;background:rgba(230,184,74,.12)}.trc:disabled{opacity:.4}
+
+/* ---- yatay kabuk: dönüş ekranı ---- */
+.rotg{position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at 50% 30%,#10265a,#050b1f 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;color:#f5f7ff}
+.rotg h2{margin:0;font-size:22px;color:#f3d98b}.rotg p{margin:0;color:#9eafca;font-size:14px}
+.rotg-ph{width:64px;height:104px;border:3px solid #e6b84a;border-radius:14px;position:relative;animation:rotph 2.2s ease-in-out infinite;box-shadow:0 0 18px #e6b84a55}
+.rotg-ph i{position:absolute;left:50%;top:6px;width:18px;height:3px;border-radius:2px;background:#e6b84a;transform:translateX(-50%)}
+@keyframes rotph{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+body.reduce .rotg-ph{animation:none}
+
+/* ---- yatay dokunmatik telefon: sol ince navigasyon rayı + kompakt üst bilgi ---- */
+@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+  .app:has(>.nav){display:grid;grid-template-columns:calc(env(safe-area-inset-left) + 74px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+  .app:has(>.nav)>*{grid-column:2}
+  .app:has(>.nav)>.nav{grid-column:1;grid-row:1/-1;flex-direction:column;justify-content:center;gap:6px;margin:6px 0 6px calc(env(safe-area-inset-left) + 6px);padding:6px 3px;border-radius:18px}
+  .app:has(>.nav)>.nav button{flex:0 0 auto;padding:8px 0 6px}
+  .app:has(>.nav)>.hdr{grid-row:1}.app:has(>.nav)>.thead{grid-row:2}.app:has(>.nav)>.content{grid-row:3}
+  .hcaps,.hlive{flex:0 1 auto}
+  .app:has(>.nav) .content{padding-left:10px;padding-right:calc(env(safe-area-inset-right) + 12px)}
+  .nav .nl{font-size:9.5px}
+}
