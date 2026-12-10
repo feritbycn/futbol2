@@ -21,6 +21,11 @@ let svc: Svc | null = null; let timer: ReturnType<typeof setInterval> | null = n
 const subs = new Set<() => void>(); const evSubs = new Set<(evs: MatchEvent[]) => void>();
 /** Şu an aktif duraklama (ikon için). */
 export const holdNow = (now = Date.now()): HoldKind | undefined => (svc && svc.holdUntil !== undefined && now < svc.holdUntil ? svc.holdKind : undefined);
+/** Devre arası vb. beklemeyi atla (kişisel maç: 'İkinci Yarıya Başla'). Yalnız devre arası atlanır; olay duraklamaları atlanmaz. */
+export function skipHalftime(now = Date.now()): boolean { if (svc && svc.holdKind === 'ht' && svc.holdUntil !== undefined && now < svc.holdUntil) { svc.holdUntil = now; bump(); return true; } return false; }
+/** Kişisel maçta devre arasında taktik/diziliş/değişiklik yapılırken kontrollü ek süre (toplam en çok 20 sn). */
+export function extendHalftime(ms: number, now = Date.now()): boolean { const x = svc as any; if (!x || x.holdKind !== 'ht' || x.holdUntil === undefined || now >= x.holdUntil) return false; const used = x.htExt || 0, add = Math.min(ms, 20000 - used); if (add <= 0) return false; x.htExt = used + add; x.holdUntil += add; x.htTotal = (x.htTotal || 0) + add; bump(); return true; }
+export const holdLeftMs = (now = Date.now()) => (svc && svc.holdUntil !== undefined ? Math.max(0, svc.holdUntil - now) : 0);
 export const get = () => svc; export const version = () => ver; export const isActive = () => !!svc && !svc.finished;
 export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const onEvents = (f: (evs: MatchEvent[]) => void) => { evSubs.add(f); return () => { evSubs.delete(f); }; };
@@ -97,8 +102,8 @@ export function advance(now = Date.now()) {
   if (s.paused || s.panelPause) return;
   const rate = s.tps * s.speed; s.acc += Math.min(dt, 3600) * rate; let n = 0; const evs: MatchEvent[] = [];
   while (s.acc >= 1 && !s.engine.done && n < 4000) { s.acc -= 1; const r = s.engine.step(); s.prev = s.cur; s.cur = r.frame; for (const e of r.events) evs.push(e); n++;
-    const h = quiet ? null : holdFor(r.events as any);
-    if (h) { const need = (h.ms / 1000) * rate; /* gerçek saniye: geçen duvar süresi duraklamadan düşülür (telafide de aynı) */ if (s.acc >= need) s.acc -= need; else { const left = (need - s.acc) / rate; s.acc = 0; s.holdUntil = now + left * 1000; s.holdKind = h.kind; break; } } }
+    const h = quiet ? null : holdFor(r.events as any, dt > 5);
+    if (h) { const need = (h.ms / 1000) * rate; /* gerçek saniye: geçen duvar süresi duraklamadan düşülür (telafide de aynı) */ if (s.acc >= need) s.acc -= need; else { const left = (need - s.acc) / rate; s.acc = 0; s.holdUntil = now + left * 1000; s.holdKind = h.kind; if (h.kind === 'ht') { (s as any).htStart = now; (s as any).htTotal = h.ms; } break; } } }
   if (n) {
     if (evs.length) { s.events = [...evs.slice().reverse(), ...s.events].slice(0, 300); LIVE.events = s.events; s.lastEventAt = now; evSubs.forEach((f) => f(evs)); notifyBackground(s, evs); for (const e of evs) if (e.side === s.side && (e.type === 'injury' || e.type === 'red' || e.type === 'secondYellow')) void import('./push').then((m) => m.relayEvent(e.type === 'injury' ? 'injury' : 'suspension', `${s.id}:${e.tick}:${e.type}`, { name: e.playerName || '' })); }
     LIVE.speed = s.speed; persist(false, now); bump();
@@ -111,7 +116,7 @@ function notifyBackground(s: Svc, evs: MatchEvent[]) {
   if (quiet) return;
   const st = useStore.getState(); if (st.screen === 'live' || !st.save) return; const mode = ((st.save as G.Save).settings.matchNotif || 'compact') as MT.MNMode; if (mode === 'off' || mode === 'strip') return;
   const c: MT.Ctx = { mySide: s.side, home: s.cfg.home.short || s.cfg.home.name, away: s.cfg.away.short || s.cfg.away.name, tr: tr() };
-  MT.ingest(evs.map((e) => ({ key: `${s.id}:${e.tick}:${e.type}:${e.playerId || ''}:${e.side}`, type: e.type, side: e.side, minute: e.minute, extra: e.extra, playerName: e.playerName, otherName: e.type === 'goal' || e.type === 'penaltyScored' ? e.assistName : e.otherName, data: e.data as any, score: e.score as [number, number] })), c, mode);
+  MT.ingest(evs.map((e) => ({ key: `${s.id}:${e.tick}:${e.type}:${e.playerId || ''}:${e.side}`, type: e.type, side: e.side, minute: e.minute, extra: e.extra, playerName: e.playerName, otherName: e.type === 'goal' || e.type === 'penaltyScored' ? e.assistName : e.otherName, data: e.data as any, score: e.score as [number, number], until: e.type === 'halftime' && s.holdKind === 'ht' ? s.holdUntil : undefined })), c, mode);
 }
 
 /** Sonucu TEK kez uygular (fikstür 'played' ise bir daha asla). */

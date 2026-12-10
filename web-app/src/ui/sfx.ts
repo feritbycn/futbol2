@@ -3,6 +3,11 @@ import { VC } from '../game/varCfg';
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let enabled = true;
+/** Bağımsız ses anahtarları (ayarlar): hakem düdüğü, gol sesleri, tribün, maç bildirim sesleri. */
+export interface SndFlags { whistle: boolean; goal: boolean; crowd: boolean; notif: boolean }
+let flags: SndFlags = { whistle: true, goal: true, crowd: true, notif: true };
+export const setSndFlags = (f?: Partial<SndFlags> | null) => { flags = { whistle: f?.whistle !== false, goal: f?.goal !== false, crowd: f?.crowd !== false, notif: f?.notif !== false }; };
+export const getSndFlags = () => flags;
 export const setSfxEnabled = (v: boolean) => { enabled = v; };
 function ac(): AudioContext | null {
   try {
@@ -16,7 +21,7 @@ export function unlockSfx() { ac(); }
 
 /** Bilyeli hakem düdüğü: ~3 kHz taşıyıcı + hızlı titreşim (trill) + nefes gürültüsü. */
 function blast(at: number, dur: number, vol = 0.5, pitch = 1) {
-  const c = ac(); if (!c || !master) return; vol *= vols.fx;
+  if (!flags.whistle) return; const c = ac(); if (!c || !master) return; vol *= vols.fx;
   const t0 = c.currentTime + at;
   const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
   o.type = 'sine'; o2.type = 'sine';
@@ -53,7 +58,7 @@ let bg = false; if (typeof document !== 'undefined') document.addEventListener('
 const occK = () => 0.5 + 0.8 * occ;
 let crowdOn = true; export const setCrowdEnabled = (v: boolean) => { crowdOn = v; };
 function crowd(dur: number, vol = 0.35, peak = 0.25) {
-  if (!crowdOn) return; vol = vol * vols.crowd * occK();
+  if (!crowdOn || !flags.crowd) return; vol = vol * vols.crowd * occK();
   const c = ac(); if (!c || !master) return; const t0 = c.currentTime;
   const n = noise(c, dur), bp = c.createBiquadFilter(), g = c.createGain();
   bp.type = 'bandpass'; bp.frequency.setValueAtTime(500, t0); bp.frequency.linearRampToValueAtTime(900, t0 + dur * peak); bp.frequency.linearRampToValueAtTime(600, t0 + dur); bp.Q.value = 0.7;
@@ -62,11 +67,13 @@ function crowd(dur: number, vol = 0.35, peak = 0.25) {
 }
 
 /** Maç olayına uygun düdük/ses çalar. */
-export function playEvent(type: string) {
-  if (!enabled) return;
+export function playEvent(type: string, via?: 'notif') {
+  if (!enabled) return; if (typeof document !== 'undefined' && document.hidden) return; /* arka planda düdük/tribün kendiliğinden çalmaz */
+  if (via === 'notif' && !flags.notif) return;
+  if ((type === 'goal' || type === 'penaltyScored') && !flags.goal) return;
   switch (type) {
     case 'kickoff': blast(0, 0.55); break;                                        // başlama düdüğü
-    case 'halftime': blast(0, 0.7); blast(0.95, 0.7); crowd(2.2, 0.12); break;    // devre arası: 2 uzun
+    case 'halftime': blast(0, 0.32); blast(0.5, 0.32); crowd(2.2, 0.12); break;    // devre arası: iki kısa
     case 'fulltime': blast(0, 0.45); blast(0.6, 0.45); blast(1.2, 0.9); crowd(3, 0.3); break; // maç sonu: üçlü
     case 'goal': blast(0.5, 0.5); crowd(3.2, 0.45); break;                        // gol: tribün + santra düdüğü
     case 'penaltyScored': blast(0.5, 0.5); crowd(3.2, 0.45); break;

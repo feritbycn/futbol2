@@ -486,3 +486,8 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 .hl-ic{display:inline-grid;place-items:center;width:22px;height:18px;flex:none}.hl-wave{filter:drop-shadow(0 0 3px #35e07f99);animation:hlglow 2s ease-in-out infinite}.hl-wave .w1{animation:hlw 2s ease-in-out infinite}.hl-wave .w2{animation:hlw 2s ease-in-out .35s infinite}
 @keyframes hlglow{50%{filter:drop-shadow(0 0 6px #35e07fcc)}}@keyframes hlw{0%,100%{opacity:.35}50%{opacity:1}}
 body.q-low .hl-wave,body.q-low .hl-wave *,body.reduce .hl-wave,body.reduce .hl-wave *{animation:none}@media(prefers-reduced-motion:reduce){.hl-wave,.hl-wave .w1,.hl-wave .w2{animation:none}}
+
+/* Düdük ikonlu maç bildirimleri */
+.whs{display:block;filter:drop-shadow(0 1px 3px #0009)}.whs-green{filter:drop-shadow(0 0 5px #35e07f88)}.whs-gold,.whs-metal{filter:drop-shadow(0 0 5px #f6d36a88)}.mt-cd{font-variant-numeric:tabular-nums;color:#ffd24a;margin-left:2px}
+.mt-start,.mt-secondHalf{--c:#35e07f;--bg:#0c2e22}.mt-halftime{--c:#f6d36a;--bg:#33290b}.mt-fulltime{--c:#e9c04e;--bg:#2b2107}.mt-phase{--c:#4aa3ff;--bg:#10305e}
+.mt-start .mt-ic,.mt-secondHalf .mt-ic,.mt-halftime .mt-ic,.mt-fulltime .mt-ic{background:transparent!important;width:34px}

@@ -4,9 +4,9 @@ import express from 'express';
 import * as S from '@fi/shared';
 import type { Store } from './store';
 
-export interface CareerCfg { dayOpenMin: number; dayClosedMin: number; matchOpenMin: number; matchClosedMin: number; freeJumps: number; adReducePct: number }
-export const DEFAULT_CAREER_CFG: CareerCfg = { dayOpenMin: 10, dayClosedMin: 20, matchOpenMin: 5, matchClosedMin: 10, freeJumps: 3, adReducePct: 50 };
-const RANGE: Record<keyof CareerCfg, [number, number]> = { dayOpenMin: [1, 1440], dayClosedMin: [1, 1440], matchOpenMin: [1, 120], matchClosedMin: [1, 240], freeJumps: [0, 50], adReducePct: [0, 90] };
+export interface CareerCfg { waitOpenMin: number; waitClosedMin: number; matchOpenMin: number; matchClosedMin: number; freeJumps: number; adReducePct: number }
+export const DEFAULT_CAREER_CFG: CareerCfg = { waitOpenMin: 15, waitClosedMin: 30, matchOpenMin: 5, matchClosedMin: 10, freeJumps: 3, adReducePct: 50 };
+const RANGE: Record<keyof CareerCfg, [number, number]> = { waitOpenMin: [1, 10080], waitClosedMin: [1, 10080], matchOpenMin: [1, 120], matchClosedMin: [1, 240], freeJumps: [0, 50], adReducePct: [0, 90] };
 export function mergeCareerCfg(o: any): CareerCfg { const c = { ...DEFAULT_CAREER_CFG }; if (!o || typeof o !== 'object') return c; for (const k of Object.keys(c) as (keyof CareerCfg)[]) { const v = Number(o[k]); if (isFinite(v) && o[k] !== null && o[k] !== '' && o[k] !== undefined) { const n = Math.floor(v); if (n >= RANGE[k][0]) c[k] = Math.min(RANGE[k][1], n); } /* alt sınırın altı = geçersiz → yok sayılır */ } return c; }
 interface J { day: number; used: number; keys: string[] }
 type Err = { error: string; resetInMs?: number };

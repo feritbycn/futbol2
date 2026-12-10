@@ -74,3 +74,35 @@ describe('test modu: maç beklemesi yok', () => {
     (s.settings as any).testMode = true; expect(TD.intervalMs(s)).toBe(7000); (s.settings as any).testMode = false; expect(TD.intervalMs(s)).toBeGreaterThan(60_000);
   });
 });
+
+import { halftimeAdvice } from '../web-app/src/game/halftimeAdvice';
+const ST = { possessionTicks: 100, shots: 5, onTarget: 2, xg: 0.6, passes: 100, passesOk: 80, fouls: 5, tackles: 8, dangerous: 4, attacks: 10, yellow: 0, red: 0, offsides: 1 };
+describe('devre arası / düdük / ses', () => {
+  beforeEach(() => { VC.cfg = mergeVarCfg(null); });
+  it('varsayılan süreler: açıkken 15 sn, kapalıyken 5 sn; başlangıç 2 sn; maç sonu 3 sn', () => {
+    expect(holdFor([{ type: 'halftime' }])).toEqual({ ms: 15000, kind: 'ht' }); expect(holdFor([{ type: 'halftime' }], true)).toEqual({ ms: 5000, kind: 'ht' });
+    expect(holdFor([{ type: 'kickoff', minute: 0 }])).toEqual({ ms: 2000, kind: 'start' }); expect(holdFor([{ type: 'kickoff', minute: 45 }])).toBeNull(); expect(MT.durOf('fulltime')).toBe(3000);
+  });
+  it('bildirim metinleri: MAÇ BAŞLADI / DEVRE ARASI / İKİNCİ YARI BAŞLADI / MAÇ SONA ERDİ + skor', () => {
+    const C = { mySide: 'home' as const, home: 'YEN', away: 'EKA', tr: true }; const t = (type: string, minute: number, score?: [number, number]) => MT.toastFromEvent({ key: type + minute, type, side: 'home', minute, score }, C, 'detailed')!;
+    expect(t('kickoff', 0)).toMatchObject({ kind: 'start', label: 'MAÇ BAŞLADI', extra: 'İlk düdük çaldı!', dur: 2000 }); expect(t('kickoff', 45)).toMatchObject({ kind: 'secondHalf', label: 'İKİNCİ YARI BAŞLADI', dur: 2000 });
+    expect(t('halftime', 45, [1, 0])).toMatchObject({ kind: 'halftime', label: 'DEVRE ARASI', dur: 15000 }); expect(t('fulltime', 90, [3, 1])).toMatchObject({ kind: 'fulltime', label: 'MAÇ SONA ERDİ', extra: 'YEN 3 – 1 EKA', dur: 3000 });
+    expect(MT.toastFromEvent({ key: 'x', type: 'extraTime', side: 'home', minute: 90 }, C, 'detailed')).toMatchObject({ label: 'UZATMALAR BAŞLADI' });
+    expect(MT.toastFromEvent({ key: 'm:so1', type: 'shootoutKick', side: 'home', minute: 120, data: { round: 1, attemptNo: 1 } }, C, 'detailed')).toMatchObject({ label: 'PENALTI ATIŞLARI BAŞLADI' }); expect(MT.toastFromEvent({ key: 'm:so2', type: 'shootoutKick', side: 'away', minute: 120, data: { round: 2, attemptNo: 1 } }, C, 'detailed')).toBeNull();
+  });
+  it('devre arası önerisi: istatistiğe ve TD yıldızına göre değişir; maçlar arası çeşitlilik', () => {
+    const base = { mine: ST, opp: { ...ST, dangerous: 9, xg: 1.4, onTarget: 5 }, myGoals: 0, oppGoals: 1, fits: [40, 45, 80, 90], spec: ['defense'], seed: 'a' };
+    const a5 = halftimeAdvice({ ...base, stars: 5 }), a1 = halftimeAdvice({ ...base, stars: 1 }); expect(a5.length).toBeGreaterThan(a1.length); expect(a5.map((x) => x.id)).toEqual(expect.arrayContaining(['wings']));
+    expect(halftimeAdvice({ ...base, opp: ST, myGoals: 1, oppGoals: 1, stars: 5 }).map((x) => x.id)).toContain('fitness');
+    const lead = halftimeAdvice({ ...base, mine: { ...ST, xg: 1.5 }, opp: { ...ST, xg: 0.2, dangerous: 1, onTarget: 0 }, myGoals: 2, oppGoals: 0, fits: [90, 90], stars: 3 }); expect(lead.map((x) => x.id)).toContain('keep');
+    const seeds = new Set(Array.from({ length: 30 }, (_, i) => halftimeAdvice({ ...base, stars: 3, seed: 's' + i }).map((x) => x.id).join())); expect(seeds.size).toBeGreaterThan(1);
+  });
+  it('ses anahtarları bağımsız; arka planda çalmaz', async () => {
+    const sfx = await import('../web-app/src/ui/sfx'); sfx.setSndFlags({ whistle: false, goal: true, crowd: false, notif: true }); expect(sfx.getSndFlags()).toEqual({ whistle: false, goal: true, crowd: false, notif: true }); sfx.setSndFlags(null); expect(sfx.getSndFlags().whistle).toBe(true);
+  });
+  it('devre arası atlama ve kontrollü uzatma', () => {
+    MS.reset(); const s = mk(); s.watch = 'normal'; useStore.setState({ save: s, screen: 'home', stack: [], toast: null } as any); const f = G.myFixture(s)!; const sv = MS.start(f.id, 1_000_000).svc!;
+    sv.holdKind = 'ht'; sv.holdUntil = 1_000_000 + 15000; expect(MS.extendHalftime(10000, 1_000_000)).toBe(true); expect(sv.holdUntil).toBe(1_000_000 + 25000); expect(MS.extendHalftime(30000, 1_000_000)).toBe(true); expect(sv.holdUntil).toBe(1_000_000 + 35000); expect(MS.extendHalftime(10000, 1_000_000)).toBe(false);
+    expect(MS.skipHalftime(1_000_500)).toBe(true); expect(MS.holdNow(1_000_501)).toBeUndefined();
+  });
+});

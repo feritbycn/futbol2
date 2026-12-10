@@ -36,7 +36,7 @@ export function play(s: Save, opts: { stepMs?: number; holdMs?: number; liveMs?:
     const mode = (s.settings.matchNotif || 'compact') as MT.MNMode, mySide: 'home' | 'away' = mine ? 'home' : 'away', ctx: MT.Ctx = { mySide, home: nm(hid), away: nm(aid), tr: s.lang !== 'en' }, scAt = (m: number): [number, number] => { let a = 0, b = 0; for (const g of list) if (g.m <= m) (g.side === 'home' ? a++ : b++); return [a, b]; };
     if (mode !== 'off' && mode !== 'strip') {
       const all = ((h.ev as any[]) || []).filter((e) => e.ty !== 'goal' && e.ty !== 'penaltyScored' && e.ty !== 'ownGoal'); const goals = ev.length === steps.length ? ev : [];
-      const emit = (raw: MT.RawEv) => timers.push(setTimeout(() => { if (cur && cur.id === id) MT.ingest([raw], ctx, mode); }, T(Math.max(1, raw.minute)) + 5));
+      const emit = (raw: MT.RawEv) => timers.push(setTimeout(() => { if (cur && cur.id === id) MT.ingest([raw.type === 'halftime' ? { ...raw, until: Date.now() + msOf('ht') } : raw], ctx, mode); }, T(Math.max(1, raw.minute)) + 5));
       all.forEach((e, i) => emit({ key: `auto${id}:${i}:${e.ty}:${e.n}`, type: e.ty, side: e.side, minute: e.m, playerName: e.n, otherName: e.a }));
       goals.forEach((e, i) => emit({ key: `auto${id}:g${i}`, type: e.ty === 'ownGoal' ? 'goal' : e.ty, side: e.side, minute: e.m, playerName: e.n, otherName: e.a, score: scAt(e.m) }));
       emit({ key: `auto${id}:ht`, type: 'halftime', side: 'home', minute: 45, score: scAt(45) }); timers.push(setTimeout(() => { if (cur && cur.id === id) MT.ingest([{ key: `auto${id}:ft`, type: 'fulltime', side: 'home', minute: 90, score: final }], ctx, mode); }, T(91) + 5));

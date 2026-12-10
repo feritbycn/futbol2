@@ -1,4 +1,7 @@
 import { VarIcon } from '../ui/VarIcon';
+import { Whistle } from '../ui/Whistle';
+import { halftimeAdvice } from '../game/halftimeAdvice';
+import * as KC from '../game/coach';
 import { varLine } from '../game/varView';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MatchEngine, MatchConfig, MatchEvent, MatchResult, Side, Frame, HEAT_COLS, HEAT_ROWS } from '@fi/match-engine';
@@ -74,6 +77,21 @@ function commentary(ev: MatchEvent, home: string, away: string): string | null {
 }
 const BIG = new Set(['goal', 'penaltyScored', 'penaltyMissed', 'penaltySaved', 'red', 'secondYellow', 'yellow', 'injury', 'sub', 'halftime', 'fulltime', 'kickoff', 'save', 'post', 'bigChance', 'penaltyAwarded', 'corner', 'offside', 'miss', 'goalDisallowed', 'varReview', 'varDecision', 'penaltyCancelled', 'penaltyRetake', 'handball']);
 
+
+/** Devre arası paneli: gerçek zamanlayıcıdan geri sayım + ilerleme çubuğu, İkinci Yarıya Başla, TD önerileri (ilk yarı istatistikleri + TD yıldızı/uzmanlığı). Modal/karartma yok. */
+function HalftimePanel({ side, save }: { side: 'home' | 'away'; save: G.Save }) {
+  const [, f] = useState(0); useEffect(() => { const i = setInterval(() => f((n) => n + 1), 250); return () => clearInterval(i); }, []);
+  const sv = MS.get(); if (!sv || sv.holdKind !== 'ht' || sv.holdUntil === undefined) return null; const left = Math.max(0, sv.holdUntil - Date.now()); if (left <= 0) return null;
+  const tr = getLang() !== 'en'; const sec = Math.ceil(left / 1000); const snap = sv.engine.snapshot(); const st = snap.stats; const c = KC.coachSt(save).cur;
+  const mine = (st as any)[side], opp = (st as any)[side === 'home' ? 'away' : 'home']; const fits = snap.lineups.filter((l: any) => l.side === side && l.active && !l.sentOff).map((l: any) => l.fit);
+  const adv = halftimeAdvice({ mine, opp, myGoals: sv.engine.score[side === 'home' ? 0 : 1], oppGoals: sv.engine.score[side === 'home' ? 1 : 0], fits, stars: c?.stars ?? 1, spec: (c as any)?.sp12 || [], seed: sv.id });
+  const pct = Math.min(100, Math.max(0, Math.round((1 - left / Math.max(left, (sv as any).htTotal || 15000)) * 100)));
+  return <div className="card ht-panel" role="status"><div className="row" style={{ gap: 10, alignItems: 'center' }}><Whistle tone="gold" size={30} /><div className="sp"><b>{tr ? 'DEVRE ARASI' : 'HALF-TIME'}</b><div className="sm mut">{tr ? 'İkinci yarıya' : 'Second half in'} <b className="mt-cd">00:{String(sec).padStart(2, '0')}</b></div></div>
+    <button className="btn sm" onClick={() => MS.skipHalftime()}>{tr ? 'İkinci Yarıya Başla' : 'Start Second Half'}</button></div>
+    <div className="mtc-bar" style={{ marginTop: 6 }} role="progressbar" aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div>
+    <div className="sm" style={{ marginTop: 6 }}><b>{tr ? 'Teknik direktör önerisi' : "Coach's advice"}</b>{c ? ` · ${c.name}` : ''}{adv.map((a) => <div key={a.id}>• {tr ? a.tr : a.en}</div>)}{!c && <div className="mut">{tr ? 'Teknik direktör atanmadığı için genel öneri.' : 'No head coach assigned: generic advice.'}</div>}</div></div>;
+}
+
 export function Live() {
   const { params, go, root } = useStore() as any;
   const [st] = useState(() => MS.start(params.fixtureId));
@@ -117,7 +135,7 @@ function LiveView({ sv }: { sv: MS.Svc }) {
     const b = sv.cur.ball, pb = sv.prev.ball; g.beginPath(); g.arc(px(L(pb.x, b.x)), py(L(pb.y, b.y)), 4, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke();
   }
   const st = snap.stats, tot = Math.max(1, st.home.possessionTicks + st.away.possessionTicks), poss = Math.round((st.home.possessionTicks / tot) * 100);
-  const cmd = (c: any) => { const r = engine.command(mySide, c); useStore.getState().notify(r.ok ? t('match.cmd.ok') : r.error === 'cooldown' ? t('match.cmd.cooldown') : r.error || t('common.error')); MS.touch(); };
+  const cmd = (c: any) => { MS.extendHalftime(10000); const r = engine.command(mySide, c); useStore.getState().notify(r.ok ? t('match.cmd.ok') : r.error === 'cooldown' ? t('match.cmd.cooldown') : r.error || t('common.error')); MS.touch(); };
   const myActive = snap.lineups.filter((l) => l.side === mySide && l.active && !l.sentOff); const bench = snap.lineups.filter((l) => l.side === mySide && !l.active && !l.sentOff);
   const byId = new Map([...home.lineup.map((l) => l.player), ...home.bench, ...away.lineup.map((l) => l.player), ...away.bench].map((p) => [p.id, p]));
   const [subOut, setSubOut] = useState('');
@@ -133,6 +151,7 @@ function LiveView({ sv }: { sv: MS.Svc }) {
         <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setExitOpen(false)}>{tr ? 'Maça dön' : 'Back to match'}</button></Modal>}
       <div className="top"><div className="row sp" style={{ justifyContent: 'center', gap: 12 }}><Emblem club={clubOf(fx.home)} size={26} /><b className="sm">{home.short}</b><span className="big" style={{ fontSize: 24 }}>{snap.score[0]} - {snap.score[1]}</span><b className="sm">{away.short}</b><Emblem club={clubOf(fx.away)} size={26} /></div><span className="chip gold">⏱ {engine.displayMinute}'</span><span className="badge-demo">{t('match.live')}</span></div>
       <div className="content">
+        <HalftimePanel side={mySide} save={save} />
         <div ref={wrap} style={{ position: 'relative', width: '100%', aspectRatio: '1 / 0.64', overflow: 'hidden', borderRadius: 12 }}><canvas ref={cv} className="pitch2d" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} /></div>
         <div className="mctl">
           <button className="btn sm sec" onClick={() => setExitOpen(true)}>← {t('match.exit')}</button>

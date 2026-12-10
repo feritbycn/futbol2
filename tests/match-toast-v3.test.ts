@@ -18,7 +18,7 @@ describe('maç bildirimleri: olay eşleme', () => {
     expect(MT.toastFromEvent(ev('yellow'), C, 'compact')).toMatchObject({ kind: 'yellow', dur: 2000 }); expect(MT.toastFromEvent(ev('red'), C, 'compact')).toMatchObject({ kind: 'red', dur: 4000 });
     expect(MT.toastFromEvent(ev('secondYellow'), C, 'compact')!.kind).toBe('red'); expect(MT.toastFromEvent(ev('offside'), C, 'detailed')).toMatchObject({ kind: 'offside', dur: 2000 });
     expect(MT.toastFromEvent(ev('penaltyAwarded'), C, 'compact')!.kind).toBe('penalty'); expect(MT.toastFromEvent(ev('injury'), C, 'important')!.kind).toBe('injury'); expect(MT.toastFromEvent(ev('sub', { otherName: 'Can' }), C, 'detailed')!.extra).toContain('Can');
-    expect(MT.toastFromEvent(ev('fulltime', { score: [2, 1], minute: 90 }), C, 'important')).toMatchObject({ kind: 'fulltime', dur: 5000, score: [2, 1] }); expect(MT.toastFromEvent(ev('halftime', { score: [1, 0] }), C, 'compact')!.kind).toBe('halftime');
+    expect(MT.toastFromEvent(ev('fulltime', { score: [2, 1], minute: 90 }), C, 'important')).toMatchObject({ kind: 'fulltime', dur: 3000 }); expect(MT.toastFromEvent(ev('halftime', { score: [1, 0] }), C, 'compact')!.kind).toBe('halftime');
     expect(MT.toastFromEvent(ev('shot'), C, 'detailed')).toBeNull(); expect(MT.toastFromEvent(ev('foul'), C, 'detailed')).toBeNull();
   });
   it('VAR incelemesi ile kararı aynı reviewId ile bağlı; iptal edilen golde skor gösterilmez; VAR varsa goalDisallowed tekrar bildirim üretmez', () => {

@@ -2,12 +2,13 @@
  *  Takvim gerçek telefon tarihinden bağımsızdır; haklar yalnız sunucu gününe bağlıdır. Sunucu yoksa (yerel demo) cihaz saati + geri alınamaz "en son görülen zaman" kullanılır ve kaynak 'local' olarak işaretlenir. */
 import type { Save } from './state';
 import * as Club from './club';
-export interface CTCfg { dayOpenMin: number; dayClosedMin: number; matchOpenMin: number; matchClosedMin: number; freeJumps: number; adReducePct: number }
-export const CT: CTCfg = { dayOpenMin: 10, dayClosedMin: 20, matchOpenMin: 5, matchClosedMin: 10, freeJumps: 3, adReducePct: 50 };
+/** waitOpenMin/waitClosedMin: İKİ MAÇ ARASI gerçek bekleme (dk, açık/kapalı). Bir maç haftası = 7 oyun günü → gün süresi = bekleme / 7 (takvim ve gerçek süre tek kaynaktan). */
+export interface CTCfg { waitOpenMin: number; waitClosedMin: number; dayOpenMin: number; dayClosedMin: number; matchOpenMin: number; matchClosedMin: number; freeJumps: number; adReducePct: number }
+export const CT: CTCfg = { waitOpenMin: 15, waitClosedMin: 30, dayOpenMin: 15 / 7, dayClosedMin: 30 / 7, matchOpenMin: 5, matchClosedMin: 10, freeJumps: 3, adReducePct: 50 };
 const on = () => import('./online');
 let offset = 0, seen = 0; const IST = 3 * 3600_000, DAY = 86_400_000;
 /** Yönetici ayarı uygula. Geçersiz değerler yok sayılır; kullanıcı ilerlemesi/hakları dokunulmaz. */
-export function applyCfg(o: Partial<CTCfg> | undefined | null) { if (!o) return; for (const k of Object.keys(CT) as (keyof CTCfg)[]) { const v = Number((o as any)[k]); if (isFinite(v) && v > 0 || (k === 'freeJumps' && v === 0)) (CT as any)[k] = Math.floor(v); } Club.setMatchInterval(7 * CT.dayClosedMin * 60_000); }
+export function applyCfg(o: Partial<CTCfg> | undefined | null) { if (!o) return; for (const k of (Object.keys(CT) as (keyof CTCfg)[]).filter((x) => x !== 'dayOpenMin' && x !== 'dayClosedMin')) { const v = Number((o as any)[k]); if (isFinite(v) && v > 0 || (k === 'freeJumps' && v === 0)) (CT as any)[k] = Math.floor(v); } CT.dayOpenMin = CT.waitOpenMin / 7; CT.dayClosedMin = CT.waitClosedMin / 7; Club.setMatchInterval(7 * CT.dayClosedMin * 60_000); }
 /** Güvenilir zaman: sunucu ofseti + cihaz saati geri alınsa bile geriye gitmeyen sayaç. */
 export const trustedNow = () => { const t = Date.now() + offset; if (t > seen) seen = t; return seen; };
 export const istDayKey = (ts: number) => new Date(ts + IST).toISOString().slice(0, 10);

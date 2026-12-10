@@ -24,8 +24,8 @@ describe('kariyer zamanı: sunucu hakları', () => {
   });
   it('yönetici ayarı: sınırlar içinde değişir; geçersiz değer yok sayılır; kullanılmış haklar silinmez', async () => {
     const svc = new CareerService(new MemoryStore(), () => T); await svc.jump(1, 'key-aaa1'); await svc.jump(1, 'key-bbb2');
-    expect(await svc.setCfg({ freeJumps: 5, dayOpenMin: 15, bogus: 9, dayClosedMin: -3, matchOpenMin: 'x' })).toMatchObject({ freeJumps: 5, dayOpenMin: 15, dayClosedMin: 20, matchOpenMin: 5 });
-    expect((await svc.state(1)).jumps).toMatchObject({ used: 2, left: 3, max: 5 }); expect(mergeCareerCfg(null)).toEqual(DEFAULT_CAREER_CFG); expect(DEFAULT_CAREER_CFG).toMatchObject({ dayOpenMin: 10, dayClosedMin: 20, matchOpenMin: 5, matchClosedMin: 10, freeJumps: 3, adReducePct: 50 });
+    expect(await svc.setCfg({ freeJumps: 5, waitOpenMin: 20, bogus: 9, waitClosedMin: -3, matchOpenMin: 'x' })).toMatchObject({ freeJumps: 5, waitOpenMin: 20, waitClosedMin: 30, matchOpenMin: 5 });
+    expect((await svc.state(1)).jumps).toMatchObject({ used: 2, left: 3, max: 5 }); expect(mergeCareerCfg(null)).toEqual(DEFAULT_CAREER_CFG); expect(DEFAULT_CAREER_CFG).toMatchObject({ waitOpenMin: 15, waitClosedMin: 30, matchOpenMin: 5, matchClosedMin: 10, freeJumps: 3, adReducePct: 50 });
   });
   it('zaman hızlandırma reklamı: günlük 2 ile sınırlı, günlük toplam ödüllü reklam limitine dahil; reklam tamamlanmadan (commit) sayılmaz', async () => {
     const store = new MemoryStore(); let now = T; const d = new DiscService(store, () => now); await d.setCfg({ adsEnabled: true });
@@ -47,12 +47,12 @@ describe('kariyer zamanı: sunucu hakları', () => {
 
 describe('kariyer zamanı: istemci', () => {
   it('varsayılan hızlar: açıkken 10 dk = 1 gün, kapalıyken 20 dk = 1 gün (yönetim panelinden değişir); maç haftası = 7 gün', () => {
-    expect(CT.CT).toMatchObject({ dayOpenMin: 10, dayClosedMin: 20, matchOpenMin: 5 }); const s = mkSave('M-TR-4'); expect(G.TD_intervalProbe(s)).toBe(7 * 10 * 60_000);
+    expect(CT.CT).toMatchObject({ waitOpenMin: 15, waitClosedMin: 30, matchOpenMin: 5, matchClosedMin: 10 }); const s = mkSave('M-TR-4'); expect(G.TD_intervalProbe(s)).toBe(15 * 60_000);
   });
-  it('reklamla süre azaltma: 30 dk → 15 dk → 7 dk 30 sn; teknik ekip bunu çağırmaz', () => {
-    const s = mkSave('M-TR-4'); s.seasonStarted = true; const t0 = 1_800_000_000_000; (s as any).calTick = { at: t0 }; const c = Cal.calOf(s); c.day = S.matchDay(1) - 3; s.nextMatchAt = t0 + 3 * 600_000;
-    const e0 = G.nextMatchEta(s, t0)!; expect(e0.realMs).toBeCloseTo(30 * 60_000, -3); const r1 = G.speedUpMatch(s, t0, 50); expect(r1.after).toBeCloseTo(15 * 60_000, -3); expect(G.nextMatchEta(s, t0)!.realMs).toBeCloseTo(15 * 60_000, -3);
-    const r2 = G.speedUpMatch(s, t0, 50); expect(r2.after).toBeCloseTo(7.5 * 60_000, -3); expect(G.nextMatchEta(s, t0)!.realMs).toBeCloseTo(7.5 * 60_000, -3);
+  it('reklamla süre azaltma: 15 dk → 7 dk 30 sn → 3 dk 45 sn; teknik ekip bunu çağırmaz', () => {
+    const s = mkSave('M-TR-4'); s.seasonStarted = true; const t0 = 1_800_000_000_000; (s as any).calTick = { at: t0 }; const c = Cal.calOf(s); c.day = S.matchDay(1) - 7; s.nextMatchAt = t0 + 15 * 60_000;
+    const e0 = G.nextMatchEta(s, t0)!; expect(e0.realMs).toBeCloseTo(15 * 60_000, -3); const r1 = G.speedUpMatch(s, t0, 50); expect(r1.after).toBeCloseTo(7.5 * 60_000, -3); expect(G.nextMatchEta(s, t0)!.realMs).toBeCloseTo(7.5 * 60_000, -3);
+    const r2 = G.speedUpMatch(s, t0, 50); expect(r2.after).toBeCloseTo(3.75 * 60_000, -3); expect(G.nextMatchEta(s, t0)!.realMs).toBeCloseTo(3.75 * 60_000, -3);
   });
   it('yerel yedek: günlük 3 hak; cihaz saati geri alınsa da yenilenmez; oyun içi tarih ilerlese de yenilenmez', async () => {
     vi.useFakeTimers(); vi.setSystemTime(T); const s = mkSave('M-TR-4'); for (let i = 0; i < 3; i++) expect((await CT.claimJump(s)).ok).toBe(true);
