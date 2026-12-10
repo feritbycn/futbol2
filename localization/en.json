@@ -1107,6 +1107,7 @@
   "mg.corners": "Corner takers",
   "notif.title": "Notifications",
   "notif.none": "No notifications.",
+  "notif.matchDone": "FULL TIME",
   "notif.injured": "{n} injured player(s)",
   "notif.suspended": "{n} suspended player(s)",
   "notif.offers": "{n} transfer offer(s)",

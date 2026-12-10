@@ -1107,6 +1107,7 @@
   "mg.corners": "Korner Kullanıcıları",
   "notif.title": "Bildirimler",
   "notif.none": "Bildirim yok.",
+  "notif.matchDone": "MAÇ SONA ERDİ",
   "notif.injured": "{n} sakat oyuncu",
   "notif.suspended": "{n} cezalı oyuncu",
   "notif.offers": "{n} transfer teklifi",
