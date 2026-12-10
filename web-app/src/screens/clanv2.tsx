@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import * as S from '@fi/shared';
-import { t } from '../i18n';
+import { t, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import { api, getSess, login, setSess, money, serverUrl } from '../game/online';
 import { Bar, Crest, CLAN_CRESTS, Icon, Tag } from '../ui/common';
@@ -93,7 +93,7 @@ function NoClan({ wallet, onChange }: { wallet: any; onChange: () => void }) {
       <div className="crestgrid" style={{ marginTop: 8 }}>{CLAN_CRESTS.map(([k]) => <button key={k} className={crest === k ? 'on' : ''} onClick={() => setCrest(k)} style={{ padding: 2 }}><Crest id={k} size={40} /></button>)}</div>
       <button className="btn full" style={{ marginTop: 8 }} disabled={name.trim().length < 3 || tag.length < 2 || !okMoney} onClick={create}>{t('v2.create')} · {C.CLAN.cost.toLocaleString()}</button>{!okMoney && <p className="sm mut">{t('transfer.noMoney')}</p>}</div>}
     <div className="card"><h3>{t('v2.findClan')}</h3><Status loading={list.loading} err={list.err} />{list.d && list.d.length === 0 && <p className="sm mut">{t('v2.noClans')}</p>}
-      {list.d?.map((c) => <div className="plist" key={c.id}><span className="sp"><b>{c.name}</b> [{c.tag}]<br /><small className="mut">{c.memberCount}/{c.cap} · {c.prestigeTier} · {c.fanTitle}</small></span><button className="btn sm" onClick={() => act('/api/clan/join', { clanId: c.id })}>{c.joinMode === 'open' ? t('v2.join') : t('v2.apply')}</button></div>)}</div>
+      {list.d?.map((c) => <div className="plist" key={c.id}><ReportBtn kind="clan" target={c.id} /><span className="sp"><b>{c.name}</b> [{c.tag}]<br /><small className="mut">{c.memberCount}/{c.cap} · {c.prestigeTier} · {c.fanTitle}</small></span><button className="btn sm" onClick={() => act('/api/clan/join', { clanId: c.id })}>{c.joinMode === 'open' ? t('v2.join') : t('v2.apply')}</button></div>)}</div>
     <p className="sm mut">{t('v2.myWallet')}: {money(wallet?.balance || 0)} · 💎 {wallet?.diamonds || 0}</p></>;
 }
 const MEDAL = ['🥇', '🥈', '🥉'];
@@ -134,7 +134,7 @@ function Members({ clan, onChange, effect }: { clan: any; onChange: () => void; 
   return <>{clan.applications.length > 0 && <div className="card"><h3>{t('v2.applications')}</h3>{clan.applications.map((id: number) => <div className="plist" key={id}><span className="sp">#{id}</span><button className="btn sm" onClick={() => act('/api/clan/approve', { userId: id, accept: true })}>{t('v2.accept')}</button><button className="btn sec sm" onClick={() => act('/api/clan/approve', { userId: id, accept: false })}>{t('v2.reject')}</button></div>)}</div>}
     <div className="card"><h3>{t('v2.members')} ({clan.members.length}/{clan.cap})</h3>{[...clan.members].sort((a: any, b: any) => S.ROLE_RANK[b.role as S.Role] - S.ROLE_RANK[a.role as S.Role]).map((m: any) => <div className="plist" key={m.userId}><span className="sp"><PlayerFx kind={fx.kind} animated={fx.animated}><b>{m.name}</b></PlayerFx> <Tag>{t(`v2.role.${m.role}`)}</Tag><br /><small className="mut">{t('v2.lastActive')}: {new Date(m.lastActive).toLocaleString()}</small></span>
       {can('setRoles') && m.userId !== sess?.id && <select value={m.role} onChange={(e) => act('/api/clan/role', { userId: m.userId, role: e.target.value })}>{(['leader', 'deputy', 'officer', 'member'] as S.Role[]).map((r) => <option key={r} value={r}>{t(`v2.role.${r}`)}</option>)}</select>}
-      {can('kick') && m.userId !== sess?.id && S.ROLE_RANK[clan.role as S.Role] > S.ROLE_RANK[m.role as S.Role] && <button className="btn sec sm" onClick={() => act('/api/clan/kick', { userId: m.userId })}>{t('v2.kick')}</button>}</div>)}
+      {m.userId !== sess?.id && <ReportBtn kind="user" target={m.userId} />}{can('kick') && m.userId !== sess?.id && S.ROLE_RANK[clan.role as S.Role] > S.ROLE_RANK[m.role as S.Role] && <button className="btn sec sm" onClick={() => act('/api/clan/kick', { userId: m.userId })}>{t('v2.kick')}</button>}</div>)}
       <button className="btn sec sm full" style={{ marginTop: 8 }} onClick={() => act('/api/clan/leave', {})}>{t('v2.leave')}</button></div></>;
 }
 
@@ -411,4 +411,12 @@ function TagEdit({ cur, pending, done }: { cur: string; pending?: boolean; done:
   const msg: Record<string, string> = { tag_length: 'Etiket 2–5 karakter olmalı', tag_chars: 'Yalnız harf ve rakam', tag_blocked: 'Bu etiket kullanılamaz', tag_reserved: 'Ayrılmış etiket', tag_taken: 'Etiket kullanımda', tag_cooldown: 'Etiket 7 günde bir değişir' };
   const save = async () => { const r = await api<any>('POST', '/api/clan/tag', { tag: v }); notify(r.ok ? 'Etiket güncellendi' : (msg[r.data?.error] || 'Değiştirilemedi')); if (r.ok) done(); };
   return <div className="row sm" style={{ gap: 6 }}><span>Etiket{pending ? ' ⚠ (seçim bekliyor)' : ''}</span><span className="sp" /><input style={{ width: 80, minHeight: 44 }} maxLength={5} value={v} onChange={(e) => setV(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /><button className="btn sm" disabled={v.length < 2 || v === cur && !pending} onClick={save}>Kaydet</button></div>;
+}
+
+/** Oyuncu / klan şikâyeti: sebep seçilir, sunucuya kaydedilir (yönetici inceler; aynı hedefe tekrar şikâyet engellenir). */
+const REASONS: [string, string][] = [['Hakaret / küfür', 'Abuse'], ['Spam / reklam', 'Spam / ads'], ['Dolandırıcılık / gerçek para teklifi', 'Scam / real-money offer'], ['Uygunsuz isim veya etiket', 'Inappropriate name or tag'], ['Hile şüphesi', 'Cheating']];
+function ReportBtn({ kind, target }: { kind: 'user' | 'clan'; target: number }) {
+  const notify = useStore((x) => x.notify); const [open, setOpen] = useState(false); const tr = getLang() === 'tr';
+  const send = async (reason: string) => { setOpen(false); const r = await api<any>('POST', '/api/social/report', { target, kind, reason }); notify(r.ok ? (tr ? 'Şikâyet alındı' : 'Report sent') : r.data?.error === 'duplicate' ? (tr ? 'Bu şikâyeti zaten gönderdin' : 'Already reported') : r.data?.error === 'self' ? (tr ? 'Kendini şikâyet edemezsin' : 'Cannot report yourself') : (tr ? 'Gönderilemedi' : 'Failed')); };
+  return <span style={{ position: 'relative' }}><button className="btn sec sm" aria-label={tr ? 'Şikâyet et' : 'Report'} style={{ minHeight: 44 }} onClick={() => setOpen(!open)}>⚑</button>{open && <div className="card" style={{ position: 'absolute', zIndex: 20, insetInlineStart: 0, top: 46, minWidth: 220 }}>{REASONS.map(([a, b]) => <button key={a} className="btn sec sm full" style={{ minHeight: 44, marginBottom: 4 }} onClick={() => void send(tr ? a : b)}>{tr ? a : b}</button>)}</div>}</span>;
 }

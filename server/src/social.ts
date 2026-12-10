@@ -97,8 +97,8 @@ export class SocialService {
   async inviteFriend(uid: number, friend: number): Promise<{ ok: true } | Err> { const me = await this.soc(uid); if (!me.friends.some((f) => f.id === friend)) return { error: 'not_friends' }; const r = await this.clans.invite(uid, friend); if ('error' in r) return r; this.emit([friend], 'clan:invite', { from: uid }); return { ok: true as const }; }
 
   // ---- Şikayet + moderasyon ----
-  async report(uid: number, p: { target: number; kind: 'user' | 'dm' | 'announce'; reason: string }): Promise<{ ok: true; id: number } | Err> {
-    return this.lock(async () => { if (p.target === uid) return { error: 'self' }; if (!(await this.store.byId(p.target))) return { error: 'not_found' }; const reason = String(p.reason || '').trim().slice(0, 200); if (!reason) return { error: 'empty' };
+  async report(uid: number, p: { target: number; kind: 'user' | 'dm' | 'announce' | 'clan'; reason: string }): Promise<{ ok: true; id: number } | Err> {
+    return this.lock(async () => { if (p.kind === 'clan') { const c = await this.clans.getPublic(p.target); if (!c) return { error: 'not_found' }; if ((c as any).members?.[uid]) return { error: 'self' }; } else { if (p.target === uid) return { error: 'self' }; if (!(await this.store.byId(p.target))) return { error: 'not_found' }; } const reason = String(p.reason || '').trim().slice(0, 200); if (!reason) return { error: 'empty' };
       const evidence = p.kind === 'dm' ? (((await this.store.kvGet(`dm:${pair(uid, p.target)}`)) as { msgs: DmMsg[] } | undefined)?.msgs || []).filter((m) => m.from === p.target).slice(-5) : undefined; // yalnız raporlayanın kendi konuşmasından
       let id = 0; await this.store.kvUpdate('soc:reports', (cur: any[] | undefined) => { const l = cur || []; if (l.some((r) => r.by === uid && r.target === p.target && r.status === 'open' && r.kind === p.kind)) { id = -1; return l; } id = (l[l.length - 1]?.id || 0) + 1; l.push({ id, by: uid, target: p.target, kind: p.kind, reason, evidence, at: this.now(), status: 'open' }); return l.slice(-500); });
       return id < 0 ? { error: 'duplicate' } : { ok: true as const, id }; });
@@ -107,6 +107,7 @@ export class SocialService {
   /** Moderatör kararı: dismiss | warn | mute (24 sa DM/sohbet) | ban. Rapor tek kez sonuçlanır. */
   async resolve(id: number, action: 'dismiss' | 'warn' | 'mute' | 'ban', actor: string): Promise<{ ok: true } | Err> {
     return this.lock(async () => { const l = (((await this.store.kvGet('soc:reports')) as any[]) || []); const r = l.find((x) => x.id === id); if (!r) return { error: 'not_found' }; if (r.status !== 'open') return { error: 'already_resolved' };
+      if (r.kind === 'clan') { if (action === 'mute' || action === 'ban') return { error: 'invalid_action_for_clan' }; if (action === 'warn') await this.store.kvUpdate(`soc:warn:clan:${r.target}`, (c: number | undefined) => (c || 0) + 1); } else
       if (action === 'mute') await this.store.kvPut(`soc:mute:${r.target}`, this.now() + MUTE_MS); else if (action === 'ban') await this.store.ban(r.target, true); else if (action === 'warn') await this.store.kvUpdate(`soc:warn:${r.target}`, (c: number | undefined) => (c || 0) + 1);
       r.status = 'resolved'; r.action = action; r.by_admin = actor; r.resolvedAt = this.now(); await this.store.kvPut('soc:reports', l); await this.clans.audit(actor, 'social.report', { id, action, target: r.target }); return { ok: true as const }; });
   }

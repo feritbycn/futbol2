@@ -20,7 +20,7 @@ const RULES: [RegExp, Record<string, Perm>][] = [
   [/^\/admin\/me$/, { GET: 'users.read' }], // me: herhangi bir oturum yeter (aşağıda özel işlenir)
   [/^\/admin\/accounts/, { '*': 'admins.manage' }],
   [/^\/admin\/(admin-audit|audit)/, { '*': 'audit.read' }],
-  [/^\/admin\/users$/, { GET: 'users.read' }], [/^\/admin\/ban\//, { '*': 'users.ban' }],
+  [/^\/admin\/users$/, { GET: 'users.read' }], [/^\/admin\/user-log\//, { GET: 'users.read' }], [/^\/admin\/ban\//, { '*': 'users.ban' }],
   [/^\/admin\/(shop-skus|shop-refund|wallet\/|skx\/cancel)/, { GET: 'payments.read', '*': 'payments.write' }],
   [/^\/admin\/clan\/[^/]+\/ledger\/verify/, { '*': 'ops.read' }], [/^\/admin\/clan\/[^/]+\/ledger\//, { GET: 'payments.read', '*': 'payments.write' }],
   [/^\/admin\/(disc-cfg|clan-cfg|club-config|config-log)/, { GET: 'config.read', '*': 'config.write' }],

@@ -377,6 +377,13 @@ export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play
   }
   return n;
 }
+/** Sonraki maça kalan OYUN süresi (gün/saat) ve tahmini gerçek süre. Tarih gerçek zamanla aktığı için gün içi kesir calTick'ten hesaplanır. */
+export function etaTxt(s: Save, now = Date.now()): string { const e = nextMatchEta(s, now); const tr = s.lang !== 'en'; if (!e) return '—'; if (e.days === 0 && e.hours === 0 && e.md <= e.today) return tr ? 'bugün maç günü' : 'match day'; return tr ? `${e.days} gün ${e.hours} sa` : `${e.days}d ${e.hours}h`; }
+export function nextMatchEta(s: Save, now = Date.now()): { days: number; hours: number; realMs: number; day: number; md: number; today: number; frac: number } | null {
+  const f = myFixture(s); if (!f || seasonOver(s)) return null; const c = Cal.calRead(s); const md = S_matchDay(f.round); const left0 = md - c.day; if (left0 <= 0) return { days: 0, hours: 0, realMs: 0, day: c.day, md, today: c.day, frac: 1 };
+  const dayMs = TD.intervalMs(s) / 7; const st = (s as any).calTick; const flowing = s.seasonStarted !== false && (TD.fastMode(s) || TD.isVisible()); const frac = flowing && st ? Math.max(0, Math.min(0.999, (now - st.at) / dayMs)) : 0; const exact = Math.max(0, left0 - frac);
+  return { days: Math.floor(exact), hours: Math.floor((exact - Math.floor(exact)) * 24), realMs: exact * dayMs, day: c.day, md, today: c.day, frac };
+}
 export function autoPlayDue(s: Save, now = Date.now(), max = 8): number {
   if (TD.fastMode(s)) return autoCalendarTick(s, now, max);
   if (s.seasonStarted === false || seasonOver(s)) return 0;
@@ -527,12 +534,12 @@ export function notifications(s: Save): Notif[] {
   const ret = s.players.filter((p) => p.suspension === 1).length; if (ret) out.push({ icon: 'redcard', key: 'notif.discReturn', p: { n: ret }, go: 'discipline' });
   if (s.offers?.length) out.push({ icon: 'swap', key: 'notif.offers', p: { n: s.offers.length }, go: 'transfer' });
   const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });
-  const f = myFixture(s); if (f) { const oid = f.home === MY_ID ? f.away : f.home; out.push({ icon: 'ball', key: 'notif.match', p: { opp: clubDef(s, oid)?.name || oid, round: f.round, ha: f.home === MY_ID ? 'İç saha' : 'Deplasman' }, go: 'matches', sig: `match:${f.id}` }); }
+  const f = myFixture(s); if (f) { const oid = f.home === MY_ID ? f.away : f.home; out.push({ icon: 'ball', key: 'notif.match', p: { opp: clubDef(s, oid)?.name || oid, round: f.round, ha: f.home === MY_ID ? 'İç saha' : 'Deplasman', left: etaTxt(s) }, go: 'matches', sig: `match:${f.id}` }); }
   if (seasonOver(s)) out.push({ icon: 'trophy', key: 'notif.seasonEnd', go: 'seasonEnd' });
   { const un = C.ensureEco(s).news.filter((n) => !n.read).length; if (un) out.push({ icon: 'bell', key: 'notif.newsUnread', p: { n: un }, go: 'news', sig: `news:${un}` }); }
   { const nw = WR.wOf(s).reqs.filter((r) => r.status === 'open'); if (nw.length) out.push({ icon: 'handshake', key: 'notif.wageReq', p: { n: nw.length, name: s.players.find((x) => x.id === nw[0].pid)?.name || '' }, go: 'wageReq', sig: `wr:${nw.map((r) => r.id).join()}` }); }
   { const ex = Contracts.expiring(s); if (ex.length) out.push({ icon: 'handshake', key: 'notif.contractWarn', p: { n: ex.length, names: ex.slice(0, 3).map((p) => p.name).join(', ') }, go: 'contracts' }); }
-  { const T = TD.tdRead(s); if (TD.fastMode(s)) { const nf = myFixture(s); if (nf) out.push({ icon: 'clock', key: 'notif.autoNext', p: { opp: clubDef(s, nf.home === MY_ID ? nf.away : nf.home)?.name || '', date: Cal.dateStr(s, S_matchDay(nf.round), s.lang === 'en' ? 'en' : 'tr'), round: nf.round }, go: 'autotd', sig: `autoNext:${nf.id}` }); if (T.last) out.push({ icon: 'ball', key: 'notif.autoLast', p: { opp: T.last.opp, sc: T.last.home ? `${T.last.hg}-${T.last.ag}` : `${T.last.ag}-${T.last.hg}` }, go: 'matches', sig: `autoLast:${T.played}` }); } }
+  { const T = TD.tdRead(s); if (TD.fastMode(s)) { const nf = myFixture(s); if (nf) out.push({ icon: 'clock', key: 'notif.autoNext', p: { opp: clubDef(s, nf.home === MY_ID ? nf.away : nf.home)?.name || '', date: Cal.dateStr(s, S_matchDay(nf.round), s.lang === 'en' ? 'en' : 'tr'), round: nf.round, left: etaTxt(s) }, go: 'autotd', sig: `autoNext:${nf.id}` }); if (T.last) out.push({ icon: 'ball', key: 'notif.autoLast', p: { opp: T.last.opp, sc: T.last.home ? `${T.last.hg}-${T.last.ag}` : `${T.last.ag}-${T.last.hg}` }, go: 'matches', sig: `autoLast:${T.played}` }); } }
   if (Away.unreadCount(s) > 0) out.push({ icon: 'clock', key: 'notif.away', go: 'away' });
   if (Press.openQuestion(s)) out.push({ icon: 'press', key: 'notif.pressOpen', go: 'press' });
   if (Cups.dueCupFixtures(s).length) out.push({ icon: 'trophy', key: 'notif.cupDue', go: 'cups' });

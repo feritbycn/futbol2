@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { LiveScore } from './liveScore';
 import { GlobalChat } from './chatSafety';
+import { UserLog } from './userLog';
 import { Community } from './community';
 import rateLimit from 'express-rate-limit';
 import { WarService } from './war';
@@ -84,8 +85,9 @@ export function createApp(store: Store, cfg: Cfg) {
   const newRecovery = async (id: number) => { const code = randomBytes(10).toString('hex').toUpperCase().match(/.{5}/g)!.join('-'); await store.kvPut(`rec:${id}`, sha(code)); return code; };
   const authLimit = rateLimit({ windowMs: 15 * 60_000, limit: 100, standardHeaders: true, legacyHeaders: false }); const recLimit = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false });
   let socialSvc: SocialService | undefined; let pushRef: PushService | undefined;
+  const ulog = new UserLog(store, cfg.now || Date.now);
   const auth: express.RequestHandler = async (req, res, next) => {
-    try { const tk = (req.headers.authorization || '').replace('Bearer ', ''); const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || u.banned || (p.tv ?? 0) !== (await tvOf(p.id))) return res.status(401).json({ error: 'unauthorized' }); (req as any).user = u; socialSvc?.touch(u.id).catch(() => undefined); next(); }
+    try { const tk = (req.headers.authorization || '').replace('Bearer ', ''); const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || u.banned || (p.tv ?? 0) !== (await tvOf(p.id))) return res.status(401).json({ error: 'unauthorized' }); (req as any).user = u; if (req.method !== 'GET') res.on('finish', () => { void ulog.add(u.id, { ev: 'api', m: req.method, path: req.originalUrl, status: res.statusCode, ip: req.ip }); }); socialSvc?.touch(u.id).catch(() => undefined); next(); }
     catch { res.status(401).json({ error: 'unauthorized' }); }
   };
   app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0' }));
@@ -96,10 +98,12 @@ export function createApp(store: Store, cfg: Cfg) {
     const p = Reg.safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' });
     const r = await store.createUser({ username: p.data.username, email: p.data.email || undefined, passHash: await bcrypt.hash(p.data.password, 10), country: p.data.country, guest: !!p.data.guest });
     if (r === 'taken') return res.status(409).json({ error: 'username_taken' });
+    void ulog.add(r.id, { ev: 'register', ip: req.ip });
     res.json({ token: await sign(r.id), user: { id: r.id, username: r.username }, recoveryCode: await newRecovery(r.id) }); // kurtarma kodu yalnız burada bir kez gösterilir; sunucuda yalnız özeti saklanır
   });
   app.post('/api/login', authLimit, async (req, res) => {
-    const u = await store.byName(String(req.body?.username || '')); if (!u || u.banned || !(await bcrypt.compare(String(req.body?.password || ''), u.passHash))) return res.status(401).json({ error: 'bad_credentials' });
+    const u = await store.byName(String(req.body?.username || '')); if (!u || u.banned || !(await bcrypt.compare(String(req.body?.password || ''), u.passHash))) { if (u) void ulog.add(u.id, { ev: 'login_failed', ip: req.ip }); return res.status(401).json({ error: 'bad_credentials' }); }
+    void ulog.add(u.id, { ev: 'login', ip: req.ip });
     clans.checkin(u.id).catch(() => undefined); // gerçek çevrimiçi giriş: klan günlük ortak giriş görevi
     res.json({ token: await sign(u.id), user: { id: u.id, username: u.username } });
   });
@@ -199,6 +203,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const gchat = new GlobalChat(store, cfg.now || Date.now);
   app.get('/api/chat/global', auth, async (q, r) => r.json({ msgs: await gchat.list((q as any).user.id, Math.max(0, Number(q.query.after) || 0)) }));
   app.post('/api/chat/global', auth, async (q, r) => { const u = (q as any).user; const o: any = await gchat.post(u.id, u.name || u.username || `#${u.id}`, q.body?.body, (m) => { try { (io as any).emit?.('gchat', m); } catch { /* bağlı değil */ } }); r.status(o.error ? 400 : 200).json(o); });
+  app.get('/admin/user-log/:uid', admin, async (q, r) => r.json({ uid: Number(q.params.uid), log: await ulog.list(Number(q.params.uid), Number(q.query.limit) || 100) }));
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });
