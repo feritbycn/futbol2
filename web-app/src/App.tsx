@@ -90,6 +90,11 @@ export function App() {
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
   const [, force] = React.useReducer((x) => x + 1, 0);
   useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => m.setupPush(save.lang || 'tr')); }); }, [!!save]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)
+  // V3/15: gerçek kupa şampiyonluğunda tek sefer kupa kutlaması (eski kayıtlar sessizce "görüldü" sayılır; başkasının profili kutlama açmaz).
+  const arcN = save ? ((save as any).cups?.archive?.length ?? 0) : 0;
+  useEffect(() => { const st = useStore.getState(); const sv = st.save as any; if (!sv) return; const arc: any[] = sv.cups?.archive || []; const first = !sv.seenTrophies; const seen: Record<string, 1> = sv.seenTrophies || {}; const fresh = arc.filter((a) => a.place === 'champion' && a.cup !== 'league' && !seen[a.id]);
+    if (first) { st.mutate((x: any) => { x.seenTrophies = Object.fromEntries(arc.map((a) => [a.id, 1])); }); return; }
+    if (!fresh.length) return; const a = fresh[0]; st.mutate((x: any) => { (x.seenTrophies ||= {})[a.id] = 1; }); import('./game/cups').then((C) => st.celebrate({ kind: 'trophy', title: sv.lang !== 'en' ? 'ŞAMPİYON!' : 'CHAMPIONS!', sub: C.CUP_NAME_TR[a.cup as keyof typeof C.CUP_NAME_TR], trophy: a.cup })); }, [arcN]);
   useEffect(() => { void import('./game/devGate').then((m) => m.setDemoActive(m.isDemo(save))); }, [save && (save as any).demo]);
   useEffect(() => { if (save) void import('./game/seasonCfg').then((m) => m.syncSeasonCfg()); if (save) void import('./game/train').then((m) => m.syncTrainCfg()); if (save) void import('./game/notifLog').then((m) => m.syncNotifCfg()); if (save) void import('./game/careerTime').then((m) => m.syncConfig()); if (save) void import('./game/stadiumTiers').then((m) => m.syncTierCfg()); if (save) void import('./game/varCfg').then((m) => m.syncVarCfg()); }, [!!save]); // yönetim paneli zaman ayarları + sunucu saati ofseti
   useEffect(() => { if (save) MS.recover(); }, [!!save]); // kapanan uygulamada yarım kalan maç: geçen süre deterministik telafi edilir

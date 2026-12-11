@@ -1,0 +1,62 @@
+{
+  "league": {
+    "title_tr": "Lig şampiyonluğu",
+    "file": "gorseller/kupalar/01_lig_sampiyonlugu.png",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "sha256": "9b343a7b59341b3042442f07eba2e4dda44604436c7bc2e87218992985d09c5e"
+  },
+  "national": {
+    "title_tr": "Ulusal Kupa",
+    "file": "gorseller/kupalar/02_ulusal_kupa.png",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "sha256": "a875f5678ea890d6e46625481c009847fdee27991d9e9467603822e84c7eb179"
+  },
+  "continents": {
+    "title_tr": "Kıtalar Kupası",
+    "file": "gorseller/kupalar/03_kitalar_kupasi.png",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "sha256": "dfdf810a98b0cbfc9e9867d6ebd09d634bed92fb9662ab4d19ae397b48590df1"
+  },
+  "europe": {
+    "title_tr": "Avrupa Elit",
+    "file": "gorseller/kupalar/04_avrupa_elit.png",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "sha256": "ca5be852909832d8dbd304dff0027165281930a8684036d823a2b03991d348b9"
+  },
+  "champions": {
+    "title_tr": "Şampiyonlar Arenası",
+    "file": "gorseller/kupalar/05_sampiyonlar_arenasi.png",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "sha256": "cffafc2c16581318166908eb56b5620199a6c36197fcf7533cb29cad5889aae7"
+  },
+  "world": {
+    "title_tr": "Dünya Kulüpler Kupası",
+    "file": "gorseller/kupalar/06_dunya_kulupler_kupasi.png",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "sha256": "73f7209140f293ec661e04a5bbd512dd4570ced604864425b2a9899bb04382b9"
+  }
+}

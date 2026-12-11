@@ -833,3 +833,16 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 .sectabs .chip{flex:none;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #2a56b8;background:#0b1a44;color:#dbe8ff;cursor:pointer;font-size:12.5px;font-weight:700;white-space:nowrap}
 .sectabs .chip.on{background:linear-gradient(180deg,#ffe38a,#d9a526);color:#2a1a00;border-color:#fff2b0}
 .content>.sectabs{grid-column:1/-1}
+
+/* V3/15: şeffaf kupa görselleri ve efektleri */
+.tro{position:relative;display:inline-block;flex:none}.tro img{position:relative;width:100%;height:100%;object-fit:contain;display:block;animation:troIn .25s ease-out both;filter:drop-shadow(0 4px 10px #0009)}
+.tro-glow{position:absolute;inset:-12%;border-radius:50%;background:radial-gradient(circle,#ffd24a55 0%,#ffd24a00 62%);pointer-events:none}.tro.silver .tro-glow{background:radial-gradient(circle,#cfd8e655,#cfd8e600 62%)}.tro.bronze .tro-glow{background:radial-gradient(circle,#e0a07055,#e0a07000 62%)}
+.tro-shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,#ffffffaa 50%,transparent 65%);background-size:250% 100%;mix-blend-mode:overlay;animation:troShine 2.6s ease-in-out .3s 1 both;opacity:.0}
+.tro-sp{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff6c8;box-shadow:0 0 8px 2px #ffd24acc;opacity:0;animation:troSp 2.2s ease-in-out infinite;pointer-events:none}
+.tro.paused *{animation-play-state:paused!important}.tro.still .tro-glow{opacity:.5}.tro.still img{animation:none}
+.tro.dim img{filter:brightness(0) opacity(.28);animation:none}.tro.dim .tro-glow{display:none}
+@keyframes troIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@keyframes troShine{0%{background-position:150% 0;opacity:.9}100%{background-position:-50% 0;opacity:0}}
+@keyframes troSp{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1.1)}}
+.fx .tro-big{filter:none}
+.tcab{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:6px}.tcab-i{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:14px;border:1px solid #23499c;background:#0b1740;color:inherit;cursor:pointer;min-height:44px;text-align:center}.tcab-i.won{border-color:#d9a526;background:linear-gradient(180deg,#14265e,#0b1740)}.tcab-i b{font-size:12px}

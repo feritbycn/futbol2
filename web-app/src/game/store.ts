@@ -6,7 +6,7 @@ import { setLang, getLang } from '../i18n';
 import * as Guide from './guide';
 
 export type Screen = string;
-export interface Fx { kind: string; title: string; sub?: string; player?: any; }
+export interface Fx { kind: string; title: string; sub?: string; player?: any; trophy?: string; }
 interface Store {
   save: Save | null; notifCount: number; fx: Fx | null; celebrate: (f: Fx) => void; clearFx: () => void; screen: Screen; stack: Screen[]; params: any; toast: string | null;
   setSave: (s: Save | null) => void;
