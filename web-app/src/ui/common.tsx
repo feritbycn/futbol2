@@ -25,7 +25,8 @@ export function Bar({ v, max = 100, kind = '' }: { v: number; max?: number; kind
 }
 export const Tag = ({ c, children }: { c?: 'r' | 'g' | 'y'; children: React.ReactNode }) => <span className={`tag ${c || ''}`}>{children}</span>;
 export function Modal({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
-  return <div className="modal" onClick={onClose}><div className="sheet" onClick={(e) => e.stopPropagation()}>{children}</div></div>;
+  React.useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
+  return <div className="modal" role="dialog" aria-modal="true" onClick={onClose}><div className="sheet" onClick={(e) => e.stopPropagation()}>{children}</div></div>;
 }
 export const money = (n: number) => (Math.abs(n) >= 10_000_000 ? fmt(n) : Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : undefined));
 

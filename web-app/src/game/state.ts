@@ -40,6 +40,7 @@ import * as Press from './press';
 import * as Away from './away';
 import * as WM from './worldmkt';
 import * as Contracts from './contracts';
+import * as CF from './contractFlow';
 import * as Academy from './academy';
 import * as Locker from './locker';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
@@ -569,7 +570,7 @@ export function notifications(s: Save): Notif[] {
   if (seasonOver(s)) out.push({ icon: 'trophy', key: 'notif.seasonEnd', go: 'seasonEnd' });
   { const un = C.ensureEco(s).news.filter((n) => !n.read).length; if (un) out.push({ icon: 'bell', key: 'notif.newsUnread', p: { n: un }, go: 'news', sig: `news:${un}` }); }
   { const nw = WR.wOf(s).reqs.filter((r) => r.status === 'open'); if (nw.length) out.push({ icon: 'handshake', key: 'notif.wageReq', p: { n: nw.length, name: s.players.find((x) => x.id === nw[0].pid)?.name || '' }, go: 'wageReq', sig: `wr:${nw.map((r) => r.id).join()}` }); }
-  { const ex = Contracts.expiring(s); if (ex.length) out.push({ icon: 'handshake', key: 'notif.contractWarn', p: { n: ex.length, names: ex.slice(0, 3).map((p) => p.name).join(', ') }, go: 'contracts' }); }
+  { const w = CF.warnInfo(s); if (w) out.push({ icon: 'handshake', key: 'notif.contractWarn', p: { n: w.list.length, names: w.list.slice(0, 3).map((p) => p.name).join(', '), days: w.m }, go: 'contracts', params: w.list.length === 1 ? { pid: w.list[0].id } : undefined, sig: `cw:${s.season}:${w.m}` }); }
   { const T = TD.tdRead(s); if (TD.fastMode(s)) { const nf = myFixture(s); if (nf) out.push({ icon: 'clock', key: 'notif.autoNext', p: { opp: clubDef(s, nf.home === MY_ID ? nf.away : nf.home)?.name || '', date: Cal.dateStr(s, S_matchDay(nf.round), s.lang === 'en' ? 'en' : 'tr'), round: nf.round, left: etaTxt(s) }, go: 'autotd', sig: `autoNext:${nf.id}` }); if (T.last) out.push({ icon: 'ball', key: 'notif.autoLast', p: { opp: T.last.opp, sc: T.last.home ? `${T.last.hg}-${T.last.ag}` : `${T.last.ag}-${T.last.hg}` }, go: 'matches', sig: `autoLast:${T.played}` }); } }
   if (Away.unreadCount(s) > 0) out.push({ icon: 'clock', key: 'notif.away', go: 'away' });
   if (Press.openQuestion(s)) out.push({ icon: 'press', key: 'notif.pressOpen', go: 'press' });

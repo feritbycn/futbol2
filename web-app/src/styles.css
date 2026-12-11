@@ -799,3 +799,5 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 .ctbl-go{width:36px;height:44px;border:0;background:none;color:#f6c647;font-size:22px;cursor:pointer}
 .ctbl-sum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0}
 @media (max-width:720px) and (orientation:portrait){.ctbl-row{grid-template-columns:44px 34px 1fr auto 36px}.ctbl-row .ctbl-w,.ctbl-row .ctbl-st{display:none}.ctbl-row .ctbl-n{grid-column:3}}
+.ctbl-flt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.ctbl-flt .chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #2a56b8;background:#0b1a44;color:#dbe8ff;cursor:pointer}.ctbl-flt .chip.on{background:#f6c647;color:#2a1a00;border-color:#fff2b0}
+.sef-full{grid-column:1/-1}
