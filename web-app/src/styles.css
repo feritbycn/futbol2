@@ -729,3 +729,33 @@ html{height:100dvh}body,#root{height:100dvh}
 @media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
   .content>div:not([class]),.content>.row2:not(.card){grid-column:1/-1}
 }
+
+/* 14/20: Transfer Pazarı seçim penceresi */
+.mkp-bg{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(2,6,18,0);backdrop-filter:blur(0);transition:background .22s ease,backdrop-filter .22s ease;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+.mkp-bg.in{background:rgba(2,6,18,.62);backdrop-filter:blur(2px)}
+.mkp{position:relative;width:min(760px,100%);max-height:100%;overflow:auto;border-radius:22px;padding:12px 16px 14px;background:radial-gradient(120% 90% at 50% 0%,#14307a 0%,#0a1840 45%,#050d26 100%);border:1px solid #2a56b8;box-shadow:0 18px 60px #000c,inset 0 1px 0 #ffffff22;outline:none;opacity:0;transform:translateY(10px) scale(.97);transition:opacity .22s ease,transform .22s ease}
+.mkp-bg.in .mkp{opacity:1;transform:none}
+body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(prefers-reduced-motion:reduce){.mkp-bg,.mkp{transition:none}}
+.mkp-x{position:absolute;right:10px;top:10px;width:32px;height:32px;border-radius:9px;border:1.5px solid #5b8be0;background:#0b1a44;color:#dbe8ff;display:grid;place-items:center;cursor:pointer;z-index:2}
+.mkp-head{text-align:center;padding:0 40px}.mkp-ic{display:inline-grid;place-items:center;color:#f6c647;margin-bottom:0}
+.mkp-head h2{margin:0;font-size:22px;line-height:1.15;color:#fff;display:flex;align-items:center;justify-content:center;gap:10px}
+.mkp-head h2::before,.mkp-head h2::after{content:'';height:1.5px;width:clamp(16px,6vw,60px);background:linear-gradient(90deg,transparent,#c7942a)}.mkp-head h2::after{transform:scaleX(-1)}
+.mkp-head p{margin:2px 0 8px;color:#a9bde8;font-size:13px}
+.mkp-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mkp-card{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;cursor:pointer;background:linear-gradient(180deg,#0b1a44,#071030);min-width:0;transition:transform .15s ease}
+.mkp-card:active{transform:scale(.985)}.mkp-card:focus-visible{outline:2px solid #ffe38a;outline-offset:2px}
+.mkp-card.blue{border:1.5px solid #29a8ff;box-shadow:0 0 14px #1f8fff66,inset 0 0 18px #1f8fff22}
+.mkp-card.gold{border:1.5px solid #d6a63a;box-shadow:0 0 12px #d6a63a44,inset 0 0 16px #d6a63a18}
+.mkp-img{position:relative;aspect-ratio:485/278;background-size:cover;background-position:center;background-color:#08122e}
+.mkp-img::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,10,28,.05) 40%,rgba(7,14,40,.92) 100%)}
+.mkp-chip{position:absolute;left:8px;top:8px;z-index:1;display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:#06142bdd;border:1px solid #fff3}
+.mkp-chip i{width:8px;height:8px;border-radius:50%;background:#7a8aa8}.mkp-chip.on{color:#6cf0a0;border-color:#34d27a}.mkp-chip.on i{background:#34d27a;box-shadow:0 0 6px #34d27a}
+.mkp-chip.off{color:#ffb4a8;border-color:#e8645a}.mkp-chip.off i{background:#e8645a}.mkp-chip.chk{color:#cbd8f5}.mkp-chip.solo{color:#9fe0ff;border-color:#4aa3ff}
+.mkp-body{display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 10px 10px;margin-top:-26px;position:relative;z-index:1;text-align:center}
+.mkp-body b{font-size:16px;display:flex;align-items:center;gap:6px;color:#fff}.mkp-body small{font-size:11.5px;color:#c4d3f2;line-height:1.25}
+.mkp-go{margin-top:6px;width:min(100%,220px);min-height:36px;border-radius:10px;border:1px solid #fff2b0;background:linear-gradient(180deg,#ffe38a,#e0a82a 55%,#b9821a);color:#2a1a00;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 2px 0 #7a5410}
+@media (orientation:landscape) and (max-height:620px){
+  .mkp{padding:8px 12px 10px}.mkp-head h2{font-size:18px}.mkp-head p{font-size:11.5px;margin-bottom:5px}.mkp-ic svg{width:20px;height:20px}
+  .mkp-grid{gap:8px}.mkp-img{aspect-ratio:485/200}.mkp-body{margin-top:-20px;padding-bottom:7px}.mkp-body b{font-size:14px}.mkp-body small{font-size:10.5px}.mkp-go{min-height:30px;font-size:12.5px;margin-top:3px}
+}
+@media (max-width:520px) and (orientation:portrait){.mkp-grid{grid-template-columns:1fr}}

@@ -59,6 +59,7 @@ import { StaffMarket } from './screens/staffMarket';
 import { CupsScreen } from './screens/cups';
 import { AwayDigest } from './ui/AwayDigest';
 import { RotateGate, armLandscapeLock } from './ui/RotateGate';
+import { MarketPicker } from './ui/MarketPicker';
 import { PressScreen } from './screens/press';
 import { AwayScreen } from './screens/away';
 import { WorldMarket } from './screens/worldMarket';
@@ -92,5 +93,5 @@ export function App() {
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);
   useEffect(() => { { const th = save?.settings.theme || 'dark'; const mq = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-color-scheme: light)') : null; const apply = () => { document.documentElement.dataset.theme = th === 'system' ? (mq?.matches ? 'light' : 'dark') : th; }; apply(); mq?.addEventListener?.('change', apply); document.documentElement.style.setProperty('--ts', String({ small: 0.9, normal: 1, large: 1.15 }[save?.settings.textScale || 'normal'])); } setSndFlags((save?.settings as any)?.snd); document.body.classList.toggle('reduce', !!save?.settings.reduceMotion); document.body.classList.remove('q-high', 'q-medium', 'q-low'); document.body.classList.add('q-' + (save?.settings.quality || 'high')); }, [save?.settings.theme, save?.settings.textScale, save?.settings.reduceMotion, save?.settings.quality, (save?.settings as any)?.snd]);
   const C = screen === 'team' && save?.pendingClub ? ClubCreate : needsTeam(save, screen) ? NeedTeam : screen === 'home' && save?.pendingClub ? ManagerHome : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı
-  return <div className="app"><RotateGate /><AwayDigest /><CardDefs /><C /><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay />{toast && <div className="toast">{toast}</div>}</div>;
+  return <div className="app"><RotateGate /><AwayDigest /><MarketPicker /><CardDefs /><C /><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay />{toast && <div className="toast">{toast}</div>}</div>;
 }
