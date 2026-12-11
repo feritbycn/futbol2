@@ -1,5 +1,39 @@
 package com.futbolimparatorlugu.app;
 
+import android.os.Bundle;
+import android.view.View;
+import android.view.Window;
+import android.graphics.Color;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
-public class MainActivity extends BridgeActivity {}
+/** Tam ekran yatay: edge-to-edge + kalıcı "immersive sticky" (sistem çubukları gizli; kenardan kaydırınca geçici görünür, kendiliğinden saklanır).
+ *  Odak/resume/klavye/yön değişimlerinde yeniden uygulanır. Sistem geri hareketi ve erişilebilirlik bozulmaz. */
+public class MainActivity extends BridgeActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Window w = getWindow();
+        w.setBackgroundDrawableResource(R.color.gameNavy);
+        WindowCompat.setDecorFitsSystemWindows(w, false);
+        w.setStatusBarColor(Color.parseColor("#081326"));
+        w.setNavigationBarColor(Color.parseColor("#081326"));
+        try { getBridge().getWebView().setBackgroundColor(Color.parseColor("#081326")); } catch (Exception ignored) { }
+        applyImmersive();
+        // Çubuklar geçici görününce (kenar kaydırma) bir süre sonra yeniden gizle
+        w.getDecorView().setOnSystemUiVisibilityChangeListener(v -> w.getDecorView().postDelayed(this::applyImmersive, 2500));
+    }
+
+    private void applyImmersive() {
+        Window w = getWindow();
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+        if (c == null) return;
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        c.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    @Override public void onResume() { super.onResume(); applyImmersive(); }
+    @Override public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus); if (hasFocus) applyImmersive(); }
+}
