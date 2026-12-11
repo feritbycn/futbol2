@@ -15,6 +15,7 @@ import { LineupFix, problemsOf } from './lineupFix';
 import { MatchTimeCard, jumpToMatch, fmtMs } from './matchTimeCard';
 import * as G from '../game/state';
 import * as SF from '../game/seasonFlow';
+import { ContractTable } from '../ui/ContractTable';
 import { SeasonStatsPanel } from './seasonStats';
 import { SeasonCelebration } from '../ui/SeasonCelebration';
 import * as C from '../game/club';
@@ -238,8 +239,7 @@ export function SeasonEnd() {
       {res && <div className="sef-tabs">{(['sum', 'stats', 'stars', 'con'] as const).map((k) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} onClick={() => setTab(k)}>{L2(({ sum: 'Özet', stats: 'İstatistikler', stars: 'Sezonun Yıldızları', con: 'Sözleşmeler' } as any)[k], ({ sum: 'Summary', stats: 'Statistics', stars: 'Stars of the Season', con: 'Contracts' } as any)[k])}</button>)}</div>}
       {res && tab === 'stats' && <SeasonStatsPanel s={s} />}
       {res && tab === 'sum' && <div className="card sm">{res.ach.map((a) => <div key={a.id} className="row2" style={{ margin: '3px 0' }}><span>{L2(({ champion: 'Şampiyonluk', second: 'İkincilik', third: 'Üçüncülük', promoted: 'Yükselme', mid: 'Sezon tamamlandı', relegated: 'Düşme' } as any)[a.kind], ({ champion: 'Champions', second: 'Runners-up', third: 'Third place', promoted: 'Promoted', mid: 'Season complete', relegated: 'Relegated' } as any)[a.kind])}{a.prize > 0 ? ` · ${L2(a.prizeType === 'championPrize' ? 'Şampiyonluk Ödülü' : 'Lig Ödülü', a.prizeType === 'championPrize' ? 'Championship Prize' : 'League Prize')} ${a.prize.toLocaleString('tr-TR')} TL` : ''}</span><button className="btn sec sm" onClick={() => setReplay(a)}>{L2('Tekrar izle', 'Replay')}</button></div>)}<div className="mut">{L2('Ödül hesaba aktarıldı.', 'Prize credited.')}</div></div>}
-      {res && tab === 'con' && Contracts.renewalList(s).length > 0 && <div className="card"><b>{L2('Sözleşmesi biten oyuncular', 'Expiring contracts')}</b><div className="sm mut">{L2('Uzatmazsan sezon başında takımdan ayrılırlar. Ücret performansa göre.', 'Players leave if not renewed. Fee depends on performance.')}</div>
-        {Contracts.renewalList(s).slice(0, 12).map((r) => <button key={r.p.id} className="btn sec full" style={{ marginTop: 6 }} onClick={() => { const x = mut((y: G.Save) => Contracts.renewAtEnd(y, r.p.id)) as any; useStore.getState().notify(x.ok ? L2('Uzatıldı', 'Renewed') : String(x.err)); }}>{r.p.name} · {r.p.ovr} · {r.salary.toLocaleString()} TL/{L2('hf', 'wk')} · ×{r.perf} · 2 {L2('sezon', 'seasons')}</button>)}</div>}
+      {res && tab === 'con' && <ContractTable />}
       {res?.awards && tab === 'stars' && <Ceremony set={res.awards} instant />}
       {res && tab === 'con' && Contracts.renewalList(s).length === 0 && <div className="card sm mut">{L2('Yenilenmesi gereken sözleşme yok.', 'No contracts need renewal.')}</div>}
       {!res ? <button className="btn full" onClick={close}>{L2('Sezonu Tamamla ve Ödülleri Al', 'Finish season & collect rewards')}</button> : <button className="btn full" onClick={begin}>{t('league.newSeason')}</button>}
