@@ -4,6 +4,7 @@ import { once } from './state';
 import * as K from './contracts';
 import * as C from './club';
 import * as Coach from './coach';
+import { SC } from './seasonCfg';
 
 export type CSt = 'pending' | 'sent' | 'counter' | 'accepted' | 'refused' | 'leaving' | 'renewed';
 export interface CRec { st: CSt; season: number; salary?: number; seasons?: number }
@@ -43,7 +44,7 @@ export function gate(s: Save): Gate {
   return { block, leavers: lv, xi: im.xiLeaving.length, after: rest.length, powerBefore: im.before, powerAfter: im.after };
 }
 /** Bitişe kalan gün → bildirim aşaması (10/5/1/0). Aşama değişince imza değişir → tekilleştirilmiş; atlanan aşamalar tek bildirime iner. */
-export const milestone = (d: number): 10 | 5 | 1 | 0 | null => (d <= 0 ? 0 : d <= 1 ? 1 : d <= 5 ? 5 : d <= 10 ? 10 : null);
+export const milestone = (d: number): 10 | 5 | 1 | 0 | null => (d <= 0 ? 0 : d <= SC.warnDays[2] ? 1 : d <= SC.warnDays[1] ? 5 : d <= SC.warnDays[0] ? 10 : null);
 export function warnInfo(s: Save): { m: 10 | 5 | 1 | 0; list: ReturnType<typeof leavers> } | null {
   const list = s.players.filter((p) => (p as any)._loanLeft == null && p.contract.seasonsLeft >= 1 && milestone(K.daysLeft(s, p)) != null && p.contract.seasonsLeft <= 1);
   if (!list.length) return null; const m = Math.min(...list.map((p) => milestone(K.daysLeft(s, p)) as number)) as 10 | 5 | 1 | 0; return { m, list: list.sort((a, b) => K.daysLeft(s, a) - K.daysLeft(s, b)) };

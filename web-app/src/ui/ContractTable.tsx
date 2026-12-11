@@ -4,6 +4,7 @@ import { useStore } from '../game/store';
 import * as G from '../game/state';
 import * as K from '../game/contracts';
 import * as B from '../game/bulkRenew';
+import { SC } from '../game/seasonCfg';
 import * as F from '../game/contractFlow';
 import { PlayerCard } from './card';
 import { Modal } from './common';
@@ -44,11 +45,11 @@ export function ContractTable() {
         <span className="ctbl-st" style={{ borderColor: STC[st], color: STC[st] }}>{L(F.STATE_TXT[st][0], F.STATE_TXT[st][1])}</span>
         <button className="ctbl-go" aria-label={L('Detay', 'Details')} onClick={() => setDet(p.id)}>›</button>
       </div>; })}</div>
-    <div className="ctbl-sum card sm"><span>{L('Mevcut toplam', 'Current total')}: <b>{nf(pv.curTotal)}</b></span><span>{L('Yeni toplam', 'New total')}: <b>{nf(pv.newTotal)}</b> TL/{L('hf.', 'wk')}</span><span>{L('Fark', 'Diff')}: <b style={{ color: pv.diff > 0 ? 'var(--red)' : 'var(--green)' }}>{pv.diff > 0 ? '+' : ''}{nf(pv.diff)}</b></span><span>{L('İmza parası', 'Signing fee')}: <b>{nf(pv.signTotal)} TL</b></span><span>{L('Süre', 'Term')}: <b>{B.BULK_SEASONS} {L('sezon', 'seasons')}</b></span><span>{L('Tahmini yıllık yük farkı', 'Est. yearly cost change')}: <b>{nf(pv.yearly)} TL</b></span></div>
+    <div className="ctbl-sum card sm"><span>{L('Mevcut toplam', 'Current total')}: <b>{nf(pv.curTotal)}</b></span><span>{L('Yeni toplam', 'New total')}: <b>{nf(pv.newTotal)}</b> TL/{L('hf.', 'wk')}</span><span>{L('Fark', 'Diff')}: <b style={{ color: pv.diff > 0 ? 'var(--red)' : 'var(--green)' }}>{pv.diff > 0 ? '+' : ''}{nf(pv.diff)}</b></span><span>{L('İmza parası', 'Signing fee')}: <b>{nf(pv.signTotal)} TL</b></span><span>{L('Süre', 'Term')}: <b>{SC.bulkSeasons} {L('sezon', 'seasons')}</b></span><span>{L('Tahmini yıllık yük farkı', 'Est. yearly cost change')}: <b>{nf(pv.yearly)} TL</b></span></div>
     <button className="btn full" disabled={!chosen.length} onClick={() => setConf(true)}>{L('Seçilen Sözleşmeleri Yenile', 'Renew selected contracts')}</button>
     {det && <ContractDetail id={det} onClose={() => setDet(null)} />}
     {conf && <Modal onClose={() => setConf(false)}><b>{L('Toplu yenileme onayı', 'Confirm bulk renewal')}</b>
-      <div className="sm" style={{ margin: '6px 0' }}>{L(`${pv.n} oyuncu, ${B.BULK_SEASONS} sezon. Haftalık toplam ${nf(pv.curTotal)} → ${nf(pv.newTotal)} TL (${pv.diff > 0 ? '+' : ''}${nf(pv.diff)}). Şimdi tahsil edilecek imza parası: ${nf(pv.signTotal)} TL. Gelecek haftaların maaşı peşin alınmaz.`, `${pv.n} players, ${B.BULK_SEASONS} seasons. Weekly total ${nf(pv.curTotal)} → ${nf(pv.newTotal)} (${pv.diff > 0 ? '+' : ''}${nf(pv.diff)}). Signing fee charged now: ${nf(pv.signTotal)}. Future wages are not prepaid.`)}</div>
+      <div className="sm" style={{ margin: '6px 0' }}>{L(`${pv.n} oyuncu, ${SC.bulkSeasons} sezon. Haftalık toplam ${nf(pv.curTotal)} → ${nf(pv.newTotal)} TL (${pv.diff > 0 ? '+' : ''}${nf(pv.diff)}). Şimdi tahsil edilecek imza parası: ${nf(pv.signTotal)} TL. Gelecek haftaların maaşı peşin alınmaz.`, `${pv.n} players, ${SC.bulkSeasons} seasons. Weekly total ${nf(pv.curTotal)} → ${nf(pv.newTotal)} (${pv.diff > 0 ? '+' : ''}${nf(pv.diff)}). Signing fee charged now: ${nf(pv.signTotal)}. Future wages are not prepaid.`)}</div>
       {!pv.afford && <div className="sm" style={{ color: 'var(--red)' }}>{L('Bakiye tümüne yetmiyor: yetmeyen oyuncular yenilenmez, tek tek sonuç gösterilir.', 'Balance does not cover all: players that do not fit are skipped; results shown per player.')}</div>}
       <div className="row2" style={{ gap: 6, marginTop: 8 }}><button className="btn sec" style={{ minHeight: 44 }} onClick={() => setConf(false)}>{L('Vazgeç', 'Cancel')}</button><button className="btn" style={{ minHeight: 44 }} onClick={run}>{L('Onayla ve Yenile', 'Confirm & renew')}</button></div></Modal>}
     {res && <Modal onClose={() => setRes(null)}><b>{L('Yenileme sonucu', 'Renewal result')}</b>

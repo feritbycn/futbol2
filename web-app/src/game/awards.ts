@@ -4,6 +4,7 @@ import { MY_ID, leagueOf, totalRounds } from './state';
 import * as C from './club';
 import * as K from './careerHist';
 import * as Board from './board';
+import { SC } from './seasonCfg';
 
 /**
  * 53/64 Sezon sonu ödül töreni (kulüp ödülleri: kendi kadronuzdaki oyuncular + menajer).
@@ -70,8 +71,8 @@ export function pick(id: Exclude<AwardId, 'manager' | 'improved'>, cands: Cand[]
   return { winner: W(best, best.score, [`Performans puanı ${String(best.score).replace('.', ',')}`, `Performance score ${best.score}`], [`ort. reyting ${best.rating} • ${best.goals} gol • ${best.assists} asist • ${best.apps} maç`, `avg rating ${best.rating} • ${best.goals} goals • ${best.assists} assists • ${best.apps} apps`]) };
 }
 function pickExtra(id: 'assist' | 'steady' | 'defender' | 'midfielder' | 'attacker', cands: Cand[], rounds: number): { winner: Winner | null; reason?: Award['reason'] } {
-  if (!cands.length) return { winner: null, reason: 'noCandidates' }; const need = Math.ceil(rounds * MIN_SHARE_EXTRA); let pool: Cand[] = [];
-  if (id === 'assist') pool = cands.filter((c) => c.assists > 0); else if (id === 'steady') pool = cands.filter((c) => c.apps >= need && c.rating >= STEADY_MIN_RATING); else pool = cands.filter((c) => POS_GROUP[id].includes(c.pos) && c.apps >= need);
+  if (!cands.length) return { winner: null, reason: 'noCandidates' }; const need = Math.ceil(rounds * SC.extraMinShare); let pool: Cand[] = [];
+  if (id === 'assist') pool = cands.filter((c) => c.assists > 0); else if (id === 'steady') pool = cands.filter((c) => c.apps >= need && c.rating >= SC.steadyMinRating); else pool = cands.filter((c) => POS_GROUP[id].includes(c.pos) && c.apps >= need);
   if (!pool.length) return { winner: null, reason: 'belowThreshold' };
   const ord = id === 'assist' ? cmp((a, b) => b.assists - a.assists, (a, b) => b.goals - a.goals, (a, b) => a.minutes - b.minutes, (a, b) => b.apps - a.apps) : id === 'steady' ? cmp((a, b) => b.minutes - a.minutes, (a, b) => b.score - a.score) : ORDER.player;
   const best = pool.slice().sort(ord)[0];
@@ -83,7 +84,7 @@ function pickExtra(id: 'assist' | 'steady' | 'defender' | 'midfielder' | 'attack
 export function pickImproved(s: Save, cands: Cand[], rounds: number): { winner: Winner | null; reason?: Award['reason'] } {
   const start = (s as any).ovrStart as { season: number; v: Record<string, number> } | undefined; if (!cands.length) return { winner: null, reason: 'noCandidates' };
   if (!start || start.season !== s.season) return { winner: null, reason: 'belowThreshold' }; const need = Math.ceil(rounds * MIN_SHARE.young);
-  const rows = cands.filter((c) => c.apps >= need).map((c) => { const p = s.players.find((x) => x.id === c.id); return { c, d: p && start.v[c.id] != null ? p.ovr - start.v[c.id] : -99 }; }).filter((x) => x.d >= IMPROVED_MIN);
+  const rows = cands.filter((c) => c.apps >= need).map((c) => { const p = s.players.find((x) => x.id === c.id); return { c, d: p && start.v[c.id] != null ? p.ovr - start.v[c.id] : -99 }; }).filter((x) => x.d >= SC.improvedMin);
   if (!rows.length) return { winner: null, reason: 'belowThreshold' }; rows.sort((a, b) => b.d - a.d || b.c.score - a.c.score || (a.c.id < b.c.id ? -1 : 1)); const b = rows[0];
   return { winner: W(b.c, b.d, [`GEN +${b.d}`, `OVR +${b.d}`], [`${b.c.apps} maç • reyting ${b.c.rating}`, `${b.c.apps} apps • rating ${b.c.rating}`]) };
 }
@@ -98,7 +99,7 @@ export function managerScore(s: Save, rank: number): NonNullable<AwardSet['manag
 export function compute(s: Save, rank: number): AwardSet {
   const rounds = totalRounds(s), lgC = candidates(s, 'league'), allC = candidates(s, 'all'); const lg = leagueOf(s.leagueId); const base = Math.max(500, Math.round(lg.prizeFirst * 0.01 / 100) * 100);
   const mk = (id: Exclude<AwardId, 'manager' | 'improved'>, scope: Scope): Award => ({ id, scope, ...pick(id, scope === 'league' ? lgC : allC, rounds), reward: HONOR_ONLY.includes(id) ? 0 : base, criteria: CRITERIA[id] });
-  const imp: Award = { id: 'improved', scope: 'all', ...pickImproved(s, allC, rounds), reward: 0, criteria: CRITERIA.improved };
+  const imp: Award = { id: 'improved', scope: 'all', ...pickImproved(s, allC, rounds), reward: 0, criteria: { tr: CRITERIA.improved.tr.replace(`+${IMPROVED_MIN}`, `+${SC.improvedMin}`), en: CRITERIA.improved.en.replace(`${IMPROVED_MIN}`, `${SC.improvedMin}`) } };
   const ms = managerScore(s, rank); const mgr: Award = { id: 'manager', scope: 'league', winner: ms.total >= ms.need ? { id: MY_ID, name: s.username, pos: '', value: ms.total, label: { tr: `Kriter puanı ${String(ms.total).replace('.', ',')}`, en: `Criteria score ${ms.total}` }, detail: { tr: `Sıra ${rank}/${ms.teams} • kurul hedefleri %${Math.round(ms.goalsScore * 100)} • maç başı puan %${Math.round(ms.ppmScore * 100)}`, en: `Rank ${rank}/${ms.teams} • board goals ${Math.round(ms.goalsScore * 100)}% • points/match ${Math.round(ms.ppmScore * 100)}%` } } : null, reason: ms.total >= ms.need ? undefined : 'belowThreshold', reward: base * 2, criteria: CRITERIA.manager };
   return { season: s.season, awards: [mk('boot', 'league'), mk('glove', 'league'), mk('player', 'all'), mk('young', 'all'), mgr, mk('assist', 'league'), mk('defender', 'all'), mk('midfielder', 'all'), mk('attacker', 'all'), imp, mk('steady', 'all')], manager: ms };
 }

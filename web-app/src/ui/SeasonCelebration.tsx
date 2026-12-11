@@ -3,13 +3,14 @@ import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import { Emblem, money } from './common';
 import { TrophyArt } from '../screens/cupMuseum';
+import { SC } from '../game/seasonCfg';
 import type { Achievement, CelebKind } from '../game/seasonFlow';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const TXT: Record<CelebKind, [string, string]> = { champion: ['ŞAMPİYON!', 'CHAMPIONS!'], second: ['İKİNCİ', 'RUNNERS-UP'], third: ['ÜÇÜNCÜ', 'THIRD PLACE'], promoted: ['YÜKSELDİN', 'PROMOTED'], mid: ['SEZON TAMAMLANDI', 'SEASON COMPLETE'], relegated: ['SEZON TAMAMLANDI', 'SEASON COMPLETE'] };
 const TIER: Record<CelebKind, string> = { champion: 'gold', second: 'silver', third: 'bronze', promoted: 'gold', mid: 'bronze', relegated: 'bronze' };
 /** Sezon finali kutlaması: yalnız GERÇEK başarı türü için; 4–6 sn, atlanabilir. Tutar/“Hesaba aktarıldı” yalnız `credited` true iken (işlem kesinleşmiş). */
 export function SeasonCelebration({ ach, credited, onDone, replay }: { ach: Achievement; credited: boolean; onDone: () => void; replay?: boolean }) {
-  const s = useStore((x) => x.save)!; const dur = Math.min(6000, Math.max(4000, ((s.settings as any)?.celebMs as number) || 5000));
+  const s = useStore((x) => x.save)!; const dur = Math.min(6000, Math.max(4000, SC.celebMs));
   const club = s.club; const reduce = !!s.settings.reduceMotion || s.settings.quality === 'low';
   const [out, setOut] = React.useState(false); const done = React.useRef(false);
   const end = React.useCallback(() => { if (done.current) return; done.current = true; setOut(true); setTimeout(onDone, reduce ? 0 : 220); }, [onDone, reduce]);
