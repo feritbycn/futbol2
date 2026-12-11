@@ -21,11 +21,11 @@ describe('53/64 sezon sonu ödül töreni', () => {
     expect(A.pick('player', [old, few], 22).winner!.id).toBe('o'); expect(A.pick('young', [yg, yg2, yg3, old], 22).winner!.id).toBe('y'); expect(A.pick('player', [few], 22).reason).toBe('belowThreshold');
   });
   it('ZORUNLU: sezon bittiğinde gerçek istatistiklerden her ödül tek kez; kazananlar kariyer satırlarıyla birebir', () => {
-    const s = mkSave('M-TR-1'); playRounds(s, G.totalRounds(s), POL); expect(G.seasonOver(s)).toBe(true); const m0 = s.money; const sum = G.endSeason(s); const set = sum.awards!; expect(set.season).toBe(1); expect(set.awards.map((x) => x.id)).toEqual(['boot', 'glove', 'player', 'young', 'manager']);
+    const s = mkSave('M-TR-1'); playRounds(s, G.totalRounds(s), POL); expect(G.seasonOver(s)).toBe(true); const m0 = s.money; const sum = G.endSeason(s); const set = sum.awards!; expect(set.season).toBe(1); expect(set.awards.map((x) => x.id)).toEqual(['boot', 'glove', 'player', 'young', 'manager', 'assist', 'defender', 'midfielder', 'attacker', 'improved', 'steady']);
     const boot = set.awards[0]; const lg = s.players.map((p) => ({ id: p.id, g: K.careerOf(s, p.id)?.rows.filter((r) => r.season === 1 && r.comp === 'league').reduce((t, r) => t + r.goals, 0) || 0 })); const top = Math.max(...lg.map((x) => x.g));
     if (top > 0) { expect(boot.winner!.value).toBe(top); expect(lg.find((x) => x.id === boot.winner!.id)!.g).toBe(top); } else expect(boot.winner).toBeNull();
     const glove = set.awards[1]; if (glove.winner) expect(s.players.find((p) => p.id === glove.winner!.id)!.position).toBe('GK');
-    const paid = set.awards.filter((x) => x.paid); expect(paid.length).toBe(set.awards.filter((x) => x.winner).length); expect(s.money - m0).toBeGreaterThanOrEqual(paid.reduce((t, x) => t + x.reward, 0));
+    const paid = set.awards.filter((x) => x.paid); expect(paid.length).toBe(set.awards.filter((x) => x.winner && !A.HONOR_ONLY.includes(x.id)).length); expect(s.money - m0).toBeGreaterThanOrEqual(paid.reduce((t, x) => t + x.reward, 0));
     const again = G.endSeason(s); expect(again.awards).toBe(set); expect(Object.keys(A.store(s)).length).toBe(1); const led = (s.eco as any).ledger.filter((x: any) => String(x.note).startsWith('award:')); expect(led.length).toBe(paid.length); const m1 = s.money; A.settle(s, sum.rank); expect(s.money).toBe(m1);
     for (const x of set.awards.filter((a) => a.winner && a.id !== 'manager')) expect(K.honours(s, x.winner!.id).some((h) => h.kind === 'award' && h.cup === x.id && h.season === 1)).toBe(true); for (const x of set.awards.filter((a) => a.winner && a.id !== 'manager')) expect(A.badgesOf(s, x.winner!.id).some((b) => b.award === x.id)).toBe(true);
   });

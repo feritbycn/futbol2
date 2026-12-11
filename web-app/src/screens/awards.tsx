@@ -7,8 +7,8 @@ import { Icon } from '../ui/common';
 import { Page } from './main';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
-export const AWARD_NAME: Record<A.AwardId, [string, string]> = { boot: ['Altın Ayakkabı', 'Golden Boot'], glove: ['Altın Eldiven', 'Golden Glove'], player: ['Yılın Futbolcusu', 'Player of the Year'], young: ['Yılın Genç Yeteneği', 'Young Talent of the Year'], manager: ['Yılın Menajeri', 'Manager of the Year'] };
-const ICON: Record<A.AwardId, string> = { boot: 'ball', glove: 'glove', player: 'star', young: 'trend', manager: 'clipboard' };
+export const AWARD_NAME: Record<A.AwardId, [string, string]> = { assist: ['Asist Kralı', 'Assist King'], defender: ['Sezonun Savunmacısı', 'Defender of the Season'], midfielder: ['Sezonun Orta Sahası', 'Midfielder of the Season'], attacker: ['Sezonun Hücumcusu', 'Attacker of the Season'], improved: ['En Çok Gelişen', 'Most Improved'], steady: ['İstikrarlı Oyuncu', 'Consistent Player'], boot: ['Altın Ayakkabı', 'Golden Boot'], glove: ['Altın Eldiven', 'Golden Glove'], player: ['Yılın Futbolcusu', 'Player of the Year'], young: ['Yılın Genç Yeteneği', 'Young Talent of the Year'], manager: ['Yılın Menajeri', 'Manager of the Year'] };
+const ICON: Record<A.AwardId, string> = { boot: 'ball', glove: 'glove', player: 'star', young: 'trend', manager: 'clipboard', assist: 'ball', defender: 'shield', midfielder: 'star', attacker: 'ball', improved: 'trend', steady: 'star' };
 const SCOPE: Record<A.Scope, [string, string]> = { league: ['Lig', 'League'], all: ['Tüm yarışmalar', 'All competitions'] };
 const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} ₺`;
 const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -22,7 +22,7 @@ export function Ceremony({ set, instant }: { set: A.AwardSet; instant?: boolean 
     {set.awards.map((a, i) => i >= shown ? <div key={a.id} className="card sm mut" aria-hidden="true">{L(...AWARD_NAME[a.id])} • ?</div> : <div key={a.id} className="card" style={{ borderColor: a.winner ? 'var(--gold, #e8b923)' : undefined }}>
       <div className="row" style={{ gap: 8 }}><Icon name={ICON[a.id]} size={20} /><b>{L(...AWARD_NAME[a.id])}</b><span className="sp" /><span className="chip">{L(...SCOPE[a.scope])}</span></div>
       {a.winner ? <><div style={{ marginTop: 6 }}><b className="gold">{a.id === 'manager' ? L('Siz', 'You') : a.winner.name}</b> {a.winner.pos && <span className="sm mut">({a.winner.pos})</span>} — {L(a.winner.label.tr, a.winner.label.en)} <span className="chip">{L('Kazandı', 'Won')}</span></div><div className="sm mut">{L(a.winner.detail.tr, a.winner.detail.en)}</div>
-        <div className="sm">{L('Ödül', 'Prize')}: {money(a.reward)} {a.paid ? '✓' : ''}</div></>
+        {a.reward > 0 && <div className="sm">{L('Ödül', 'Prize')}: {money(a.reward)} {a.paid ? '✓' : ''}</div>}</>
         : <div className="sm" style={{ marginTop: 6 }}>{a.reason === 'noCandidates' ? L('Bu sezon için kayıtlı oyuncu istatistiği yok.', 'No recorded player statistics for this season.') : L('Koşulları sağlayan kimse yok; ödül verilmedi.', 'Nobody met the conditions; not awarded.')}</div>}
       <button className="btn sec sm" style={{ marginTop: 6 }} onClick={() => setOpen(open === a.id ? null : a.id)} aria-expanded={open === a.id}>{L('Kriterler', 'Criteria')}</button>
       {open === a.id && <div className="sm" style={{ marginTop: 4 }}>{L(a.criteria.tr, a.criteria.en)}{a.id === 'manager' && set.manager && <div>{L('Sıra', 'Rank')}: {set.manager.rankScore} • {L('kurul', 'board')}: {set.manager.goalsScore} • {L('puan', 'points')}: {set.manager.ppmScore} • {L('toplam', 'total')} {set.manager.total} / {set.manager.need}</div>}</div>}
@@ -39,6 +39,7 @@ export function AwardsScreen() {
     {sets.length === 0 ? <div className="card"><b>{L('Henüz ödül yok', 'No awards yet')}</b><div className="sm">{L('Ödüller sezon bittiğinde gerçek istatistiklerden verilir.', 'Awards are given at season end from real statistics.')}</div></div> : <>
       <div className="card"><div className="seg">{sets.map((x) => <button key={x.season} className={sel === x.season ? 'on' : ''} onClick={() => setSel(x.season)}>{L('Sezon', 'S')} {x.season}</button>)}</div></div>
       {cur && <Ceremony key={cur.season} set={cur} instant />}
+      {(((s as any).achv || []) as any[]).length > 0 && <div className="card"><b>{L('Takım başarıları (kalıcı kayıt)', 'Team achievements (permanent record)')}</b>{[...((s as any).achv as any[])].sort((a, b) => b.season - a.season).map((a) => <div key={a.id} className="row sm" style={{ marginTop: 3 }}><span>{L('Sezon', 'Season')} {a.season} • {L(({ champion: 'Şampiyonluk', second: 'İkincilik', third: 'Üçüncülük', promoted: 'Yükselme', mid: 'Sezon tamamlandı', relegated: 'Düşme' } as any)[a.kind], a.kind)}</span><span className="sp" /><b>{a.rank}.</b></div>)}</div>}
       <div className="card"><b>{L('Müze: rozetler', 'Museum: badges')}</b>
         {[...tally.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).map((t) => <div key={t.name} className="row sm" style={{ marginTop: 3 }}><span>{t.name}</span><span className="sp" /><b>{t.n} {L('ödül', 'awards')}</b></div>)}
         <div className="row sm" style={{ marginTop: 6 }}><span>{L('Yılın Menajeri', 'Manager of the Year')}</span><span className="sp" /><b>{mgr.length ? mgr.join(', ') : '—'}</b></div></div></>}

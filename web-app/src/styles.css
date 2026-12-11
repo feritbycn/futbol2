@@ -779,3 +779,11 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 @keyframes scelFall{to{transform:translateY(110vh) rotate(540deg)}}@keyframes scelSweep{from{transform:translateX(-3%)}to{transform:translateX(3%)}}
 .reduce .scel *,.q-low .scel *{animation:none!important}
 @media (orientation:landscape) and (max-height:620px){.scel-in{gap:3px}.scel-trophy svg{width:72px!important;height:auto}.scel h1{font-size:24px}.scel-club{font-size:13px}.scel-up{width:60px;height:60px;font-size:32px}}
+
+/* 16/20: sezon istatistikleri */
+.sst-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.sst-t{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border-radius:10px;background:#0b1a44aa;border:1px solid #2a56b855}
+.sst-t small{font-size:10.5px;color:#a9bde8;line-height:1.2}.sst-t b{font-size:16px}.sdlt{font-size:11px;font-weight:700}
+.sef-tabs{display:flex;gap:6px;margin:8px 0;overflow-x:auto}.sef-tabs button{white-space:nowrap}
+.sef-tabs{grid-column:1/-1;align-items:center;flex-wrap:wrap}.sef-tabs button{height:36px;min-height:36px;flex:0 0 auto;padding:0 14px}
+.sef-tabs{min-height:40px;height:auto;align-self:start;overflow:visible}.sef-tabs button{height:38px;min-height:38px;line-height:1}

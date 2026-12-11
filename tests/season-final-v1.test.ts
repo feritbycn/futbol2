@@ -27,3 +27,28 @@ describe('15/20 sezon finali', () => {
     const m = readFileSync(new URL('../web-app/src/screens/match.tsx', import.meta.url), 'utf8'); expect(m).toContain('SF.closeSeason'); expect(m).toContain('SF.beginNextSeason');
   });
 });
+import * as A from '../web-app/src/game/awards';
+describe('16/20 ek ödüller ve istatistik', () => {
+  const c = (id: string, pos: string, o: Partial<A.Cand> = {}): A.Cand => ({ id, name: id, pos, age: 25, apps: 30, minutes: 2500, goals: 0, assists: 0, cleanSheets: 0, rating: 7, score: 7, ...o });
+  it('asist kralı: en çok asist; asist yoksa verilmez', () => {
+    expect(A.pick('assist', [c('a', 'CM', { assists: 5 }), c('b', 'ST', { assists: 9 })], 38).winner?.id).toBe('b');
+    expect(A.pick('assist', [c('a', 'CM')], 38).winner).toBeNull();
+  });
+  it('mevki ödülleri yalnız kendi mevkisinden ve eşik üstünden', () => {
+    const xs = [c('d1', 'CB', { score: 7.4 }), c('m1', 'CM', { score: 8.5 }), c('d2', 'LB', { score: 7.9, apps: 5 })];
+    expect(A.pick('defender', xs, 38).winner?.id).toBe('d1'); expect(A.pick('midfielder', xs, 38).winner?.id).toBe('m1'); expect(A.pick('attacker', xs, 38).winner).toBeNull();
+  });
+  it('istikrarlı: en çok dakika, reyting eşiği; ek ödüller para vermez', () => {
+    expect(A.pick('steady', [c('x', 'CM', { minutes: 3000, rating: 6.4 }), c('y', 'CB', { minutes: 2700 })], 38).winner?.id).toBe('y');
+    expect(A.HONOR_ONLY).toContain('improved');
+  });
+  it('en çok gelişen: sezon başı kaydı yoksa verilmez; kayıt varsa gerçek GEN farkı', () => {
+    const s = mk(); const p = s.players[0]; const cand = c(p.id, p.position);
+    delete (s as any).ovrStart; expect(A.pickImproved(s, [cand], 10).winner).toBeNull();
+    (s as any).ovrStart = { season: s.season, v: { [p.id]: p.ovr - 3 } }; expect(A.pickImproved(s, [cand], 10).winner?.value).toBe(3);
+  });
+  it('sezon istatistiği kapanışta bir kez yazılır, ilk sezonda karşılaştırma yok', () => {
+    const s = mk(); SF.closeSeason(s); const st = SF.statsStore(s)[s.season]; expect(st).toBeTruthy(); expect(SF.statsStore(s)[s.season - 1]).toBeUndefined(); expect(st.dLvl).toBe(0);
+    const before = JSON.stringify(st); SF.closeSeason(s); expect(JSON.stringify(SF.statsStore(s)[s.season])).toBe(before);
+  });
+});

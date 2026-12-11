@@ -148,6 +148,8 @@ export function newSave(o: NewGameOpts): Save {
 }
 
 /** Ligdeki kulüpler: bot kulüplerden biri çıkarılır, yerine oyuncunun kulübü girer. */
+/** İlk 11 ortalama GEN (takım gücü göstergesi; yalnız istatistik için). */
+export function lineupPower(s: Save): number { const xi = s.players.filter((p) => s.lineupIds.includes(p.id)); return xi.length ? Math.round((xi.reduce((a, p) => a + p.ovr, 0) / xi.length) * 10) / 10 : 0; }
 export function startSeason(s: Save) {
   const lg = leagueOf(s.leagueId);
   let ids = world().clubs.filter((c) => c.leagueId === lg.id).map((c) => c.id);
@@ -157,6 +159,8 @@ export function startSeason(s: Save) {
   const rng = createRng(`fx:${s.season}:${lg.id}:${s.username}`);
   s.fixtures = roundRobin(ids, rng);
   s.table = Object.fromEntries(ids.map((id) => [id, emptyRow(id)]));
+  (s as any).seasonStart = { season: s.season, lvl: s.managerLevel, fans: s.fans, power: lineupPower(s) };
+  (s as any).ovrStart = { season: s.season, v: Object.fromEntries(s.players.map((p) => [p.id, p.ovr])) };
   s.round = 1; s.seasonStarted = true; Cups.onSeasonStart(s); s.nextMatchAt = Date.now() + 4 * C.MATCH_INTERVAL_MS; // ilk maç 12 saat sonra: bilet satışı o süreye yayılır
 }
 
