@@ -34,3 +34,7 @@ Yapılmadı: motor henüz tüm ödül/ödeme yollarına zorunlu kapı olarak ba�
 ## 21/22 — Raporlama (KISMEN)
 Yapıldı: rapor kategorileri (hile, şüpheli para, transfer, hakaret, uygunsuz ad/görsel, diğer), maç/işlem/klan bağlamı, ekran görüntüsü doğrulaması (tür/boyut/sihirli bayt, yalnız yönetici ucundan, no-store), günlük hız sınırı (10), duplicate engeli, gerekçeli karar (not zorunlu), raporlayanın kendi rapor durumu (hedef göremez), hile/para/transfer raporları risk vakası anahtarına bağlı, admin panelde gerekçe istemi, istemcide ⚑ menüsüne kategori + yeni sebep.
 Yapılmadı: istemcide ekran görüntüsü yükleme, riskCase'in gerçek vakaya otomatik açılması, kullanıcı/klan yönetim raporları (günlük/haftalık/aylık, PDF), klan lideri kendi mali kayıt görünümü, yönetim ayarları sürüm ekranları, diğer merkez menülerinin yeniden düzeni (çoğu 7/8/10 aşamalarında yapıldı), bildirim merkezi 99+/kategori sayaçları denetimi, gerçek FCM testi.
+
+## 22/22 — Regresyon ve teslim
+Yerel: `npm run typecheck` temiz, `npm test` 981/981 (0 başarısız paket), `build:web` ve `build:pages` başarılı. Ekran/taşma denetimi: 18 ekran × 3 yatay boyut, 0 işaret.
+Test EDİLMEDİ (dış ortam): gerçek Android cihaz/APK, FCM, AdMob SSV, Play Billing, gerçek PG/çok cihaz/eşzamanlılık, GitHub Pages (repo ayarı).
