@@ -7,6 +7,7 @@ import { Bar, Crest, CLAN_CRESTS, Icon, Tag } from '../ui/common';
 import * as C from '../game/club';
 import { Page } from './main';
 import { StadiumArt } from './stadiumCatalog';
+import { Select } from '../ui/Select';
 
 /** Şampiyonluk efekt çerçevesi. kind 'none' ise çerçevesiz çizer. */
 export function EffectFrame({ kind, animated = true, children }: { kind: S.EffectKind; animated?: boolean; children: React.ReactNode }) {
@@ -133,7 +134,7 @@ function Members({ clan, onChange, effect }: { clan: any; onChange: () => void; 
   const sess = getSess();
   return <>{clan.applications.length > 0 && <div className="card"><h3>{t('v2.applications')}</h3>{clan.applications.map((id: number) => <div className="plist" key={id}><span className="sp">#{id}</span><button className="btn sm" onClick={() => act('/api/clan/approve', { userId: id, accept: true })}>{t('v2.accept')}</button><button className="btn sec sm" onClick={() => act('/api/clan/approve', { userId: id, accept: false })}>{t('v2.reject')}</button></div>)}</div>}
     <div className="card"><h3>{t('v2.members')} ({clan.members.length}/{clan.cap})</h3>{[...clan.members].sort((a: any, b: any) => S.ROLE_RANK[b.role as S.Role] - S.ROLE_RANK[a.role as S.Role]).map((m: any) => <div className="plist" key={m.userId}><span className="sp"><PlayerFx kind={fx.kind} animated={fx.animated}><b>{m.name}</b></PlayerFx> <Tag>{t(`v2.role.${m.role}`)}</Tag><br /><small className="mut">{t('v2.lastActive')}: {new Date(m.lastActive).toLocaleString()}</small></span>
-      {can('setRoles') && m.userId !== sess?.id && <select value={m.role} onChange={(e) => act('/api/clan/role', { userId: m.userId, role: e.target.value })}>{(['leader', 'deputy', 'officer', 'member'] as S.Role[]).map((r) => <option key={r} value={r}>{t(`v2.role.${r}`)}</option>)}</select>}
+      {can('setRoles') && m.userId !== sess?.id && <Select value={m.role} onChange={(e) => act('/api/clan/role', { userId: m.userId, role: e.target.value })}>{(['leader', 'deputy', 'officer', 'member'] as S.Role[]).map((r) => <option key={r} value={r}>{t(`v2.role.${r}`)}</option>)}</Select>}
       {m.userId !== sess?.id && <ReportBtn kind="user" target={m.userId} />}{can('kick') && m.userId !== sess?.id && S.ROLE_RANK[clan.role as S.Role] > S.ROLE_RANK[m.role as S.Role] && <button className="btn sec sm" onClick={() => act('/api/clan/kick', { userId: m.userId })}>{t('v2.kick')}</button>}</div>)}
       <button className="btn sec sm full" style={{ marginTop: 8 }} onClick={() => act('/api/clan/leave', {})}>{t('v2.leave')}</button></div></>;
 }
@@ -234,7 +235,7 @@ function Manage({ clan, onChange, go, notify }: { clan: any; onChange: () => voi
   const save = async () => { const r = await api('POST', '/api/clan/settings', { desc, joinMode: mode }); notify(r.ok ? t('common.success') : errText(r.data?.error)); if (r.ok) onChange(); };
   return <>
     <div className="card"><h3>{t('v2.tasksFinance')}</h3><button className="trow2" onClick={() => go('clanTasks')}><Icon name="check" size={20} /><div className="sp"><b>{t('v2.tasks')}</b><small>{t('v2.dailySupport')}</small></div><i>›</i></button><button className="trow2" onClick={() => go('clanLedger')}><Icon name="chart" size={20} /><div className="sp"><b>{t('v2.ledger')}</b><small>{t('v2.ledgerSub')}</small></div><i>›</i></button></div>
-    {can('settings') && <div className="card"><h3>{t('v2.settings')}</h3><textarea value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} /><select value={mode} onChange={(e) => setMode(e.target.value)}>{['open', 'approval', 'invite'].map((m) => <option key={m} value={m}>{t(`v2.join.${m}`)}</option>)}</select><button className="btn full" style={{ marginTop: 6 }} onClick={save}>{t('v2.save')}</button></div>}
+    {can('settings') && <div className="card"><h3>{t('v2.settings')}</h3><textarea value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} /><Select value={mode} onChange={(e) => setMode(e.target.value)}>{['open', 'approval', 'invite'].map((m) => <option key={m} value={m}>{t(`v2.join.${m}`)}</option>)}</Select><button className="btn full" style={{ marginTop: 6 }} onClick={save}>{t('v2.save')}</button></div>}
     {clan.proposals.length > 0 && <div className="card"><h3>{t('v2.votes')}</h3>{clan.proposals.map((p: any) => <div className="plist" key={p.id}><span className="sp">{p.note} · {money(p.amount)}<br /><small className="mut">{t(`v2.prop.${p.status}`)} · ✔ {p.yes.length} ✖ {p.no.length}</small></span>{p.status === 'open' && <><button className="btn sm" onClick={async () => { const r = await api('POST', '/api/clan/vote', { id: p.id, yes: true }); notify(r.ok ? t('common.success') : errText(r.data?.error)); onChange(); }}>✔</button><button className="btn sec sm" onClick={async () => { const r = await api('POST', '/api/clan/vote', { id: p.id, yes: false }); notify(r.ok ? t('common.success') : errText(r.data?.error)); onChange(); }}>✖</button></>}</div>)}</div>}</>;
 }
 

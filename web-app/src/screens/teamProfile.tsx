@@ -7,6 +7,7 @@ import { Emblem } from '../ui/common';
 import { TrophyImg } from '../ui/TrophyImg';
 import { teamProfile, compRate, pctText, COMP_KEYS, type CompKey } from '../game/achProfile';
 import { CUP_NAME_TR } from '../game/cups';
+import { Select } from '../ui/Select';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const nameOf = (k: CompKey) => (k === 'league' ? L('Lig şampiyonluğu', 'League title') : CUP_NAME_TR[k]);
 /** Takım başarı profili (salt okunur). Oranlar gerçek arşivden; payda 0 → "Henüz yok"; eksik veri → "kayıt eksik". Gizli bilgi yok. */
@@ -23,8 +24,8 @@ export function TeamProfileScreen() {
       <div>{L('En uzun üst üste lig şampiyonluğu', 'Longest title streak')}: {p.records.longestTitleStreak || L('Henüz yok', 'None yet')}</div><div>{L('En yüksek sezon puanı', 'Best season points')}: {p.records.bestSeasonPoints ?? L('Henüz yok', 'None yet')} · {L('en çok gol', 'most goals')}: {p.records.bestSeasonGoals ?? L('Henüz yok', 'None yet')}</div>
       <div className="mut">{L('Yenilmezlik serisi: kayıt eksik. ', 'Unbeaten run: record missing. ')}{p.records.tourLegsNote}</div></div>
     <div className="card"><b>{L('Katılım geçmişi', 'History')}</b>
-      <div className="row2" style={{ gap: 6, flexWrap: 'wrap', margin: '6px 0' }}><select value={fComp} onChange={(e) => setFComp(e.target.value as any)} style={{ minHeight: 44 }}><option value="all">{L('Tüm organizasyonlar', 'All competitions')}</option>{COMP_KEYS.map((k) => <option key={k} value={k}>{nameOf(k)}</option>)}</select>
-        <select value={String(fSeason)} onChange={(e) => setFSeason(e.target.value === 'all' ? 'all' : Number(e.target.value))} style={{ minHeight: 44 }}><option value="all">{L('Tüm sezonlar', 'All seasons')}</option>{seasons.map((x) => <option key={x} value={x}>{L('Sezon', 'Season')} {x}</option>)}</select></div>
+      <div className="row2" style={{ gap: 6, flexWrap: 'wrap', margin: '6px 0' }}><Select value={fComp} onChange={(e) => setFComp(e.target.value as any)} style={{ minHeight: 44 }}><option value="all">{L('Tüm organizasyonlar', 'All competitions')}</option>{COMP_KEYS.map((k) => <option key={k} value={k}>{nameOf(k)}</option>)}</Select>
+        <Select value={String(fSeason)} onChange={(e) => setFSeason(e.target.value === 'all' ? 'all' : Number(e.target.value))} style={{ minHeight: 44 }}><option value="all">{L('Tüm sezonlar', 'All seasons')}</option>{seasons.map((x) => <option key={x} value={x}>{L('Sezon', 'Season')} {x}</option>)}</Select></div>
       {rows.length === 0 && <div className="sm mut">{L('Henüz tamamlanmış katılım yok.', 'No completed entries yet.')}</div>}
       {rows.map((h, i) => <div key={i} className="row2 sm" style={{ margin: '3px 0' }}><span>{L('Sezon', 'Season')} {h.season} · {nameOf(h.comp)}</span><span className="sp" /><b>{h.place}</b>{h.opp ? <span className="mut"> · {G.clubDef(s, h.opp).short} {h.score || ''}</span> : null}</div>)}</div>
   </Page>;

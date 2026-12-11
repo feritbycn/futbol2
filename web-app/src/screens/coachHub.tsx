@@ -12,6 +12,7 @@ import { FitName } from '../ui/card';
 import { asset, Flag } from '../ui/common';
 import { FlipBox } from '../ui/FlipBox';
 import { TD_CHARS } from '../game/coachCatalog';
+import { Select } from '../ui/Select';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const ERR: Record<string, [string, string]> = { in_match: ['Aktif maçta değişiklik yapılamaz.', 'No changes during a match.'], no_money: ['Yetersiz bakiye.', 'Not enough money.'], no_gold: ['Yetersiz altın.', 'Not enough gold.'], price_changed: ['Fiyat değişti.', 'Price changed.'], already_set: ['Bu maç için prim zaten belirlendi.', 'Prime already set.'], already_used: ['Bu destek bu maç için kullanıldı.', 'Support already used.'], no_slump: ['Kötü seri yok.', 'No losing streak.'], not_eligible: ['Uygun değil.', 'Not eligible.'], min_squad: ['Kadro en az 18 oyuncu olmalı.', 'Squad needs 18+.'] };
@@ -61,11 +62,11 @@ function useCoachFilter(rows0: Row[]) {
   const bar = <div className="tdf">
     <input className="inp" style={{ width: '100%', minHeight: 42 }} placeholder={L('Teknik direktör ara…', 'Search coaches…')} value={q} onChange={(e) => setQ(e.target.value)} />
     <div className="tdf-pills">{[0, 1, 2, 3, 4, 5].map((n) => <button key={n} className={`tdf-pill${star === n ? ' on' : ''}`} onClick={() => setStar(n)}>{n ? `${n}★` : L('Tümü', 'All')}</button>)}</div>
-    <div className="tdf-sel"><select value={sp} onChange={(e) => setSp(e.target.value)}><option value="">{L('Uzmanlık', 'Specialty')}</option>{K.SP12.map((x) => <option key={x} value={x}>{specText(x)}</option>)}</select>
-      <select value={cc} onChange={(e) => setCc(e.target.value)}><option value="">{L('Ülke', 'Country')}</option>{countries.map((x) => <option key={x} value={x}>{x}</option>)}</select>
-      <select value={minGen} onChange={(e) => setMinGen(Number(e.target.value))}>{[0, 55, 65, 75, 85].map((v) => <option key={v} value={v}>{v ? `GEN ≥ ${v}` : 'GEN'}</option>)}</select>
-      <select value={minLv} onChange={(e) => setMinLv(Number(e.target.value))}>{[0, 2, 3, 4].map((v) => <option key={v} value={v}>{v ? `${L('Sv', 'Lv')} ≥ ${v}` : L('Seviye', 'Level')}</option>)}</select>
-      <select value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([k, tr, en]) => <option key={k} value={k}>{L(tr, en)}</option>)}</select></div></div>;
+    <div className="tdf-sel"><Select value={sp} onChange={(e) => setSp(e.target.value)}><option value="">{L('Uzmanlık', 'Specialty')}</option>{K.SP12.map((x) => <option key={x} value={x}>{specText(x)}</option>)}</Select>
+      <Select value={cc} onChange={(e) => setCc(e.target.value)}><option value="">{L('Ülke', 'Country')}</option>{countries.map((x) => <option key={x} value={x}>{x}</option>)}</Select>
+      <Select value={minGen} onChange={(e) => setMinGen(Number(e.target.value))}>{[0, 55, 65, 75, 85].map((v) => <option key={v} value={v}>{v ? `GEN ≥ ${v}` : 'GEN'}</option>)}</Select>
+      <Select value={minLv} onChange={(e) => setMinLv(Number(e.target.value))}>{[0, 2, 3, 4].map((v) => <option key={v} value={v}>{v ? `${L('Sv', 'Lv')} ≥ ${v}` : L('Seviye', 'Level')}</option>)}</Select>
+      <Select value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([k, tr, en]) => <option key={k} value={k}>{L(tr, en)}</option>)}</Select></div></div>;
   return { rows, bar };
 }
 /** Koleksiyon / arama: iki sütunlu eşit kartlar. */

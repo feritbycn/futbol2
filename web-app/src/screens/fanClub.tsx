@@ -6,6 +6,7 @@ import * as F from '../game/fanClub';
 import * as S from '@fi/shared';
 import { calRead, dateStr } from '../game/calendar';
 import { Page } from './main';
+import { Select } from '../ui/Select';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} ₺`;
@@ -25,7 +26,7 @@ export function FanClubScreen() {
     {(Object.keys(F.DEFS) as F.EvKindF[]).map((k) => { const n = NAME[k]; const cd = F.cooldownLeft(s, k); const c = cands(k); const sel = pick[k] ?? c[0];
       return <div key={k} className="card"><div className="row" style={{ gap: 8 }}><b>{L(n[0], n[2])}</b><span className="sp" /><span className="chip">{money(F.costOf(s, k))}</span></div><div className="sm mut">{L(n[1], n[3])} • {F.DEFS[k].days} {L('gün', 'd')} • {L('bekleme', 'cooldown')} {F.DEFS[k].cooldown}{L('g', 'd')}</div>
         {cd > 0 && <div className="sm">{L(`Bekleme: ${cd} gün`, `Cooldown: ${cd} days`)}</div>}
-        {c.length === 0 ? <div className="sm mut">{L('Uygun gün yok', 'No suitable day')}</div> : <div className="row2" style={{ gap: 6, marginTop: 6 }}><select value={sel} onChange={(e) => setPick({ ...pick, [k]: Number(e.target.value) })} style={{ flex: 1, minHeight: 44 }} aria-label={L('Gün', 'Day')}>{c.map((d) => <option key={d} value={d}>{dl(d)}</option>)}</select>
+        {c.length === 0 ? <div className="sm mut">{L('Uygun gün yok', 'No suitable day')}</div> : <div className="row2" style={{ gap: 6, marginTop: 6 }}><Select value={sel} onChange={(e) => setPick({ ...pick, [k]: Number(e.target.value) })} style={{ flex: 1, minHeight: 44 }} aria-label={L('Gün', 'Day')}>{c.map((d) => <option key={d} value={d}>{dl(d)}</option>)}</Select>
           <button className="btn sm" disabled={cd > 0} onClick={() => { const r = mut((x: G.Save) => F.plan(x, k, sel)); notify(r.ok ? L('Etkinlik planlandı', 'Event planned') : err(r.err)); }}>{L('Planla', 'Plan')}</button></div>}</div>; })}
     <div className="card"><b>{L('Planlananlar', 'Planned')}</b>{planned.length === 0 && <div className="sm mut">{L('Yok', 'None')}</div>}{planned.map((p) => <div key={p.id} className="row sm" style={{ marginTop: 4 }}><span>{L(NAME[p.kind][0], NAME[p.kind][2])} • {dl(p.day)}</span><span className="sp" /><button className="btn sec sm" onClick={() => mut((x: G.Save) => F.cancel(x, p.id))}>{L('İptal', 'Cancel')}</button></div>)}</div>
     <div className="card"><b>{L('Sonuç raporu', 'Result report')}</b>{reps.length === 0 && <div className="sm mut">{L('Henüz sonuç yok', 'No results yet')}</div>}{reps.map((p) => <div key={p.id} className="sm" style={{ marginTop: 4 }}>{L(NAME[p.kind][0], NAME[p.kind][2])} • {dl(p.day)}: {p.state === 'failed' ? L('yapılamadı (bakiye yetersiz)', 'failed (no money)') : L(`gider ${money(p.result!.paid)} • memnuniyet +${p.result!.sat}${p.result!.fitness ? ` • kondisyon +${p.result!.fitness}` : ''}${p.result!.chem ? ` • kimya +${p.result!.chem}` : ''}`, `cost ${money(p.result!.paid)} • satisfaction +${p.result!.sat}${p.result!.fitness ? ` • fitness +${p.result!.fitness}` : ''}${p.result!.chem ? ` • chemistry +${p.result!.chem}` : ''}`)}</div>)}</div>

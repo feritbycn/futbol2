@@ -41,16 +41,19 @@ export function Splash() {
 }
 
 export function LangSelect() {
-  const go = useStore((s) => s.go), [sel, setSel] = useState(detectLanguage()); const [open, setOpen] = useState(false);
-  useEffect(() => { setLang(sel); }, [sel]); const cur = LANGS.find((l) => l.code === sel);
+  const go = useStore((s) => s.go), [sel, setSel] = useState(detectLanguage());
+  useEffect(() => { setLang(sel); }, [sel]); const det = LANGS.find((l) => l.code === detectLanguage());
   return (
-    <div className="content onb-c">
-      <img className="logo" src={asset('branding/logo-512.webp')} alt="" />
-      <h2 className="center gold">{t('lang.choose')}</h2>
-      <p className="center mut sm">{t('lang.auto')}: {LANGS.find((l) => l.code === detectLanguage())?.name}</p>
-      <div className="dd"><button className="dd-b" onClick={() => setOpen(!open)} aria-expanded={open}><span>{cur?.name}</span><i>{open ? '▴' : '▾'}</i></button>
-        {open && <div className="dd-l">{LANGS.map((l) => <button key={l.code} className={sel === l.code ? 'on' : ''} onClick={() => { setSel(l.code); setOpen(false); }}>{l.name}{sel === l.code && ' ✓'}</button>)}</div>}</div>
-      <button className="btn full" style={{ marginTop: 16 }} onClick={() => go('auth')}>{t('lang.continue')}</button>
+    <div className="lg-wrap" style={{ ['--lgbg' as any]: `url(${abs(asset('branding/splash-land.webp'))})` }}>
+      <div className="lg-hero">
+        <img className="lg-logo" src={asset('branding/logo-512.webp')} alt="" />
+        <h1>{t('lang.choose')}</h1>
+        <p>{t('lang.auto')}: <b>{det?.name}</b></p>
+      </div>
+      <div className="lg-card" role="radiogroup" aria-label={t('lang.choose')}>
+        <div className="lg-grid">{LANGS.map((l) => <button key={l.code} role="radio" aria-checked={sel === l.code} className={`lg-t${sel === l.code ? ' on' : ''}`} onClick={() => setSel(l.code)}><span>{l.name}</span>{sel === l.code && <b aria-hidden>✓</b>}</button>)}</div>
+        <button className="btn full lg-go" onClick={() => go('auth')}>{t('lang.continue')} ›</button>
+      </div>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useStore } from '../game/store';
 import * as G from '../game/state';
 import * as T from '../game/templates';
 import { Page } from './main';
+import { Select } from '../ui/Select';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const WARN: Record<string, [string, string]> = { missing: ['kadroda yok (satıldı/silindi)', 'not in squad (sold/removed)'], injured: ['sakat', 'injured'], suspended: ['cezalı', 'suspended'], tired: ['yorgun', 'tired'], loaned: ['kiralık verildi', 'loaned out'], formation_locked: ['diziliş kilitli', 'formation locked'] };
@@ -17,7 +18,7 @@ export function TemplatesScreen() {
   const missing = Object.keys(nums).length < s.players.length; useEffect(() => { if (missing) mut((x: G.Save) => { T.ensureNumbers(x); }); }, [missing]);
   return <Page title={L('Şablonlar', 'Templates')} back>
     <div className="card"><b>{L('Şablon kaydet', 'Save template')}</b><div className="sm mut">{L('Mevcut diziliş, taktik, roller ve ilk 11 kaydedilir. Aktif canlı maç değişmez; değişiklik sonraki maça geçer.', 'Saves your formation, tactics, roles and XI. A live match is not changed; changes apply to the next match.')}</div>
-      <div className="row2" style={{ gap: 6, marginTop: 6 }}><input className="inp" style={{ flex: 1, minHeight: 44 }} maxLength={24} placeholder={L('Ad (ör. Ana 11)', 'Name (e.g. Main XI)')} value={name} onChange={(e) => setName(e.target.value)} aria-label={L('Şablon adı', 'Template name')} /><select value={venue} onChange={(e) => setVenue(e.target.value as T.Venue)} style={{ minHeight: 44 }}>{(['any', 'home', 'away'] as const).map((v) => <option key={v} value={v}>{L(...VEN[v])}</option>)}</select>
+      <div className="row2" style={{ gap: 6, marginTop: 6 }}><input className="inp" style={{ flex: 1, minHeight: 44 }} maxLength={24} placeholder={L('Ad (ör. Ana 11)', 'Name (e.g. Main XI)')} value={name} onChange={(e) => setName(e.target.value)} aria-label={L('Şablon adı', 'Template name')} /><Select value={venue} onChange={(e) => setVenue(e.target.value as T.Venue)} style={{ minHeight: 44 }}>{(['any', 'home', 'away'] as const).map((v) => <option key={v} value={v}>{L(...VEN[v])}</option>)}</Select>
         <button className="btn sm" onClick={() => { const r = mut((x: G.Save) => T.save(x, name, venue)); if (r.ok) { setName(''); notify(L('Şablon kaydedildi', 'Template saved')); } else notify(err(r.err)); }}>{L('Şablon kaydet', 'Save template')}</button></div></div>
     {ts.list.length === 0 && <div className="card sm mut">{L('Henüz şablon yok.', 'No templates yet.')}</div>}
     {ts.list.map((t) => { const w = T.check(s, t); return <div key={t.id} className="card" style={{ borderColor: ts.active === t.id ? 'var(--gold,#e8b923)' : undefined }}>

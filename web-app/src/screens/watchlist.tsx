@@ -4,6 +4,7 @@ import { useStore } from '../game/store';
 import * as G from '../game/state';
 import * as W from '../game/watch';
 import { Page } from './main';
+import { Select } from '../ui/Select';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} ₺`;
@@ -16,7 +17,7 @@ export function WatchScreen() {
   const [q, setQ] = useState(''), [pos, setPos] = useState('ALL'), [pick, setPick] = useState<string[]>([]); const rows = W.rows(s, { q, pos }); const cmp = pick.length === 2 ? W.compare(s, pick[0], pick[1]) : null; const on = W.wOf(s).notify;
   const toggle = (id: string) => setPick((p) => p.includes(id) ? p.filter((x) => x !== id) : p.length >= 2 ? [p[1], id] : [...p, id]);
   return <Page title={L('Takip ve karşılaştırma', 'Watchlist and compare')} back>
-    <div className="row2" style={{ gap: 6 }}><input className="inp" style={{ flex: 1, minHeight: 44 }} placeholder={L('Takipte ara', 'Search watchlist')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={L('Ara', 'Search')} /><select value={pos} onChange={(e) => setPos(e.target.value)} style={{ minHeight: 44 }}>{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <option key={g} value={g}>{g === 'ALL' ? L('Hepsi', 'All') : g}</option>)}</select></div>
+    <div className="row2" style={{ gap: 6 }}><input className="inp" style={{ flex: 1, minHeight: 44 }} placeholder={L('Takipte ara', 'Search watchlist')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={L('Ara', 'Search')} /><Select value={pos} onChange={(e) => setPos(e.target.value)} style={{ minHeight: 44 }}>{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <option key={g} value={g}>{g === 'ALL' ? L('Hepsi', 'All') : g}</option>)}</Select></div>
     <label className="card row sm" style={{ gap: 8, marginTop: 6 }}><input type="checkbox" checked={on} onChange={(e) => mut((x: G.Save) => W.setNotify(x, e.target.checked))} /><span>{L(`Fiyat değişimi bildirimi (gerçek piyasa değeri ±%${W.THRESHOLD * 100} ve üzeri)`, `Price-change alerts (real market value ±${W.THRESHOLD * 100}% or more)`)}</span></label>
     {rows.length === 0 && <div className="card sm mut">{L('Takip listesi boş. Transfer ekranında kalp simgesiyle oyuncu ekleyin.', 'Empty. Add players with the heart on the Transfer screen.')} <button className="btn sm" onClick={() => go('transfer')}>{L('Transfer', 'Transfer')}</button></div>}
     {rows.map((r) => <div key={r.id} className="card row" style={{ gap: 8, borderColor: pick.includes(r.id) ? 'var(--gold,#e8b923)' : undefined }}>

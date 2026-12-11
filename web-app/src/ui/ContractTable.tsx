@@ -8,6 +8,7 @@ import { SC } from '../game/seasonCfg';
 import * as F from '../game/contractFlow';
 import { PlayerCard } from './card';
 import { Modal } from './common';
+import { Select } from './Select';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const nf = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB');
 const STC: Record<F.CSt, string> = { pending: '#f59e0b', sent: '#38bdf8', counter: '#f59e0b', accepted: '#22c55e', refused: '#ef4444', leaving: '#9ca3af', renewed: '#22c55e' };
@@ -31,7 +32,7 @@ export function ContractTable() {
   if (!all.length && !res) return <div className="card sm mut">{L('Yenilenmesi gereken sözleşme yok.', 'No contracts need renewal.')}</div>;
   return <div className="ctbl">
     <div className="ctbl-bar"><button className="btn sec sm" onClick={() => setSel(chosen.length === ids.length ? new Set() : new Set(ids))}>{chosen.length === ids.length && ids.length ? L('Seçimi kaldır', 'Clear selection') : L('Tümünü seç', 'Select all')}</button><span className="sm">{L(`${chosen.length}/${ids.length} seçili`, `${chosen.length}/${ids.length} selected`)}</span></div>
-    <div className="ctbl-flt">{(['all', 'ending', 'renewed', 'pending', 'refused', 'leaving'] as const).map((k) => <button key={k} className={`chip${flt === k ? ' on' : ''}`} onClick={() => setFlt(k)}>{L(({ all: 'Tümü', ending: 'Bitenler', renewed: 'Yenilenen', pending: 'Bekleyen', refused: 'Ret', leaving: 'Ayrılacak' } as any)[k], ({ all: 'All', ending: 'Ending', renewed: 'Renewed', pending: 'Pending', refused: 'Refused', leaving: 'Leaving' } as any)[k])}</button>)}<select value={sort} onChange={(e) => setSort(e.target.value as any)} aria-label={L('Sırala', 'Sort')} style={{ minHeight: 36 }}>{(['ovr', 'wage', 'pct', 'age', 'pos'] as const).map((k) => <option key={k} value={k}>{L(({ ovr: 'GEN', wage: 'Maaş', pct: 'Zam', age: 'Yaş', pos: 'Mevki' } as any)[k], ({ ovr: 'OVR', wage: 'Wage', pct: 'Raise', age: 'Age', pos: 'Position' } as any)[k])}</option>)}</select></div>
+    <div className="ctbl-flt">{(['all', 'ending', 'renewed', 'pending', 'refused', 'leaving'] as const).map((k) => <button key={k} className={`chip${flt === k ? ' on' : ''}`} onClick={() => setFlt(k)}>{L(({ all: 'Tümü', ending: 'Bitenler', renewed: 'Yenilenen', pending: 'Bekleyen', refused: 'Ret', leaving: 'Ayrılacak' } as any)[k], ({ all: 'All', ending: 'Ending', renewed: 'Renewed', pending: 'Pending', refused: 'Refused', leaving: 'Leaving' } as any)[k])}</button>)}<Select value={sort} onChange={(e) => setSort(e.target.value as any)} aria-label={L('Sırala', 'Sort')} style={{ minHeight: 36 }}>{(['ovr', 'wage', 'pct', 'age', 'pos'] as const).map((k) => <option key={k} value={k}>{L(({ ovr: 'GEN', wage: 'Maaş', pct: 'Zam', age: 'Yaş', pos: 'Mevki' } as any)[k], ({ ovr: 'OVR', wage: 'Wage', pct: 'Raise', age: 'Age', pos: 'Position' } as any)[k])}</option>)}</Select></div>
     {list.length === 0 && <div className="card sm mut">{L('Bu filtrede oyuncu yok.', 'No players in this filter.')}</div>}
     <div className="ctbl-list">{list.map((p) => { const q = B.quote(s, p.id)!; const st = F.stateOf(s, p.id); const on = sel.has(p.id); const dis = !canSel(p.id);
       return <div key={p.id} className={`ctbl-row${on ? ' on' : ''}`}>

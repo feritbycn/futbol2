@@ -995,3 +995,32 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 /* Kaydırmalı sekme/çip şeritleri grid içinde (yatay) daralıp üst üste binmesin */
 .seg.scroll,.content>.seg,.content>.tabs{flex-shrink:0;min-height:48px;align-items:center}
 .seg.scroll>button{min-height:44px}
+/* Modern koyu seçici (yerel beyaz <select> listesinin yerine) */
+.sel-b{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid #2a56b8;background:linear-gradient(180deg,#0a1a42,#071230);color:var(--txt);font:inherit;font-weight:600;text-align:start;box-shadow:inset 0 2px 6px #0008}
+.sel-b>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sel-b>i{font-style:normal;opacity:.7;font-size:12px}
+.sel-b:disabled{opacity:.5}
+.modal:has(.sel-l){align-items:center;padding:12px}
+.modal .sheet:has(>.sel-l){max-width:min(560px,92vw);width:100%;padding:8px;border-radius:18px;background:linear-gradient(180deg,#0f2250,#08173c);border:1px solid #2a56b8;box-shadow:0 18px 50px #000a}
+.sel-l{max-height:min(70vh,520px);overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px;scrollbar-width:thin}
+.sel-l .sel-n{grid-column:1/-1;padding:2px 10px}
+.sel-l>button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 12px;border-radius:10px;border:0;background:transparent;color:var(--txt);font:inherit;font-size:14px;text-align:start}
+.sel-l>button:hover{background:#ffffff10}
+.sel-l>button.on{background:#f3c14b22;color:var(--gold);font-weight:700}
+.sel-l>button:disabled{opacity:.4}
+:root[data-theme=light] .sel-b{background:#fff;color:#0b1430;border-color:#8fb0e6;box-shadow:none}
+:root[data-theme=light] .modal .sheet:has(>.sel-l){background:#fff}
+:root[data-theme=light] .sel-l>button{color:#0b1430}
+.tdf-sel .sel-b{min-height:38px;font-size:12px;min-width:0}
+:root{color-scheme:dark}:root[data-theme=light]{color-scheme:light}
+/* Dil seçimi: stadyum arka planı + cam kart, dil kutucukları */
+.lg-wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center;gap:20px;padding:14px 18px;background:linear-gradient(90deg,#050b1cf2,#050b1cd9),var(--lgbg) center/cover no-repeat;overflow:auto}
+.lg-hero{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.lg-logo{width:min(34vh,150px);height:auto;filter:drop-shadow(0 8px 24px #000a)}
+.lg-hero h1{margin:4px 0 0;font-size:clamp(22px,6vh,32px);color:var(--gold);letter-spacing:.01em}
+.lg-hero p{margin:0;color:#b8c8ee;font-size:13px}.lg-hero p b{color:#fff}
+.lg-card{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:20px;background:#0b1a3fcc;border:1px solid #2a56b8aa;backdrop-filter:blur(8px);box-shadow:0 14px 40px #0009;max-height:100%}
+.lg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;overflow-y:auto;max-height:min(52vh,230px);padding:2px;scrollbar-width:thin}
+.lg-t{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid #234a9f;background:linear-gradient(180deg,#10285e,#08173c);color:#dbe6ff;font:inherit;font-size:14px;font-weight:600}
+.lg-t.on{border-color:#fff3b0;background:linear-gradient(180deg,#ffe27a,#e8a817);color:#2a1a00;box-shadow:0 0 14px #ffcb2f66}
+.lg-go{min-height:48px;font-size:16px}
+@media (orientation:portrait){.lg-wrap{grid-template-columns:1fr;align-content:center}.lg-grid{max-height:34vh}}

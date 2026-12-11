@@ -19,6 +19,7 @@ import * as C from '../game/club';
 import { SkorxLogo } from '../ui/brand';
 import { DevTimePanel } from '../ui/DevTimePanel';
 import { TicketsPanel, BizPanel } from './club';
+import { Select } from '../ui/Select';
 
 const useSave = () => useStore((s) => s.save as G.Save);
 
@@ -161,7 +162,7 @@ export function Settings() {
     <div className="set-pane">
     {tab === 'gen' && <>
       <div className="set-links">{([['notifications', 'Bildirimler', 'Notifications'], ['autotd', 'Teknik ekip', 'Staff'], ['saveSafety', 'Güvenlik / Gizlilik', 'Security / Privacy'], ['community', 'Topluluk', 'Community'], ['support', 'Destek', 'Support']] as const).map(([r, a, b]) => <button key={r} className="set-link" onClick={() => go(r)}>{getLang() === 'tr' ? a : b}</button>)}</div>
-      <div className="card setc">    <label>{t('settings.language')}</label><select value={s.lang} onChange={(e) => { setLang(e.target.value); mut((x: G.Save) => { x.lang = e.target.value; }); }}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select>
+      <div className="card setc">    <label>{t('settings.language')}</label><Select value={s.lang} onChange={(e) => { setLang(e.target.value); mut((x: G.Save) => { x.lang = e.target.value; }); }}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</Select>
       <H>{getLang() === 'tr' ? 'Görünüm' : 'Appearance'}</H><label>{getLang() === 'tr' ? 'Yazı boyutu' : 'Text size'}</label><div className="seg">{(['small', 'normal', 'large'] as const).map((z) => <button key={z} className={(s.settings.textScale || 'normal') === z ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.textScale = z; })}>{getLang() === 'tr' ? { small: 'Küçük', normal: 'Normal', large: 'Büyük' }[z] : { small: 'Small', normal: 'Normal', large: 'Large' }[z]}</button>)}</div>
       <label>{t('settings.theme')}</label><div className="seg"><button className={s.settings.theme === 'system' ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.theme = 'system'; })}>{getLang() === 'tr' ? 'Sistem' : 'System'}</button><button className={s.settings.theme === 'dark' ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.theme = 'dark'; })}>{t('settings.dark')}</button><button className={s.settings.theme === 'light' ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.theme = 'light'; })}>{t('settings.light')}</button></div>
       <label>{t('settings.quality')}</label><div className="seg">{(['high', 'medium', 'low'] as const).map((q) => <button key={q} className={s.settings.quality === q ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.quality = q; })}>{t(`settings.${q}`)}</button>)}</div>

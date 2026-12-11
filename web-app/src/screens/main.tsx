@@ -34,6 +34,7 @@ import { headerVM } from '../game/headerState';
 import * as Guide from '../game/guide';
 import * as Watch from '../game/watch';
 import { GuideCard } from './guide';
+import { Select } from '../ui/Select';
 
 /** V3.1/3: normal alt sayfalar (Taraftarlar, Finans, Stadyum, Antrenman…) ana sayfalarla AYNI navigasyonu kullanır; tam ekran/akış istisnaları NO_NAV. */
 const NO_NAV = new Set(['splash', 'onboarding', 'live', 'report', 'prematch', 'matchsummary', 'seasonEnd', 'login', 'register', 'celebrate']);
@@ -345,7 +346,7 @@ export function Tactics_() {
       <button className="btn sm sec" disabled={pv === sug.id} onClick={() => setPv(sug.id)}>{L('Önizle', 'Preview')}</button></div>}
     <div className="card"><TacticsPanel tactics={s.tactics} onChange={(patch) => mut((x: G.Save) => { x.tactics = { ...x.tactics, ...patch }; Guide.mark(x, 'tactics'); })} /><p className="sm mut">{t('tactic.fx.hint')}</p></div>
     <div className="card"><h3>{t('tactic.roles')}</h3>{xi.map((p) => <div className="row" key={p.id} style={{ marginBottom: 6 }}><span className="sm sp">{p.name} ({t(`pos.${p.position}`)})</span>
-      <select style={{ width: 150 }} value={s.roles[p.id] || 'none'} onChange={(e) => mut((x: G.Save) => { x.roles[p.id] = e.target.value as any; })}>{ROLES.map((r) => <option key={r.id} value={r.id}>{t(`role.${r.id}`)}</option>)}</select></div>)}</div></div>;
+      <Select style={{ width: 150 }} value={s.roles[p.id] || 'none'} onChange={(e) => mut((x: G.Save) => { x.roles[p.id] = e.target.value as any; })}>{ROLES.map((r) => <option key={r.id} value={r.id}>{t(`role.${r.id}`)}</option>)}</Select></div>)}</div></div>;
   const Bar2 = <div className="tapply"><button className="btn sec sm" disabled={!dirty} onClick={() => setPv(s.formationId)}>{L('İptal', 'Cancel')}</button><button className="btn sm" disabled={!dirty} onClick={apply}><Icon name="check" size={14} /> {L('Dizilişi Uygula', 'Apply Formation')}</button></div>;
   return (
     <Page title={t('tactic.title')} back>
@@ -439,7 +440,7 @@ export function Transfer() {
         <div className="row" style={{ marginBottom: 8 }}><div className="seg scroll sp">{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <button key={g} className={pos === g ? 'on' : ''} onClick={() => setPos(g)}>{g === 'ALL' ? t('team.all') : t(`grp.${g}`)}</button>)}</div>
           <button className="rbtn" onClick={() => setShowF(true)} aria-label="filter"><Icon name="filter" size={18} /></button></div>
         <div className="row" style={{ marginBottom: 10 }}>
-          <select value={sort} onChange={(e) => setSort(e.target.value)} style={{ flex: 1 }}>{[['ovr', 'player.ovr'], ['age', 'player.age'], ['pot', 'player.potential'], ['stars', 'filter.stars'], ['price', 'transfer.price']].map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}</select>
+          <Select value={sort} onChange={(e) => setSort(e.target.value)} style={{ flex: 1 }}>{[['ovr', 'player.ovr'], ['age', 'player.age'], ['pot', 'player.potential'], ['stars', 'filter.stars'], ['price', 'transfer.price']].map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}</Select>
           <div style={{ position: 'relative', flex: 1.2 }}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('transfer.searchPlayer')} /></div></div>
         {tab === 'market' && <p className="sm mut" style={{ margin: '0 2px 8px' }}>{t('transfer.category', { cat: t(s.club.gender === 'M' ? 'club.male' : 'club.female') })}</p>}
         {list.length === 0 && <div className="card center mut">{t('transfer.noResults')}</div>}
@@ -452,8 +453,8 @@ export function Transfer() {
           <div className="rt"><button className="btn green sm" onClick={() => { const r = mut((x: G.Save) => G.acceptOffer(x, o.id)); if (r.ok) celebrate({ kind: 'sell', title: 'fx.sell', sub: `+${money(r.net)}` }); else notify(t(r.err || 'common.error')); }}>{t('transfer.accept')}</button><button className="btn sec sm" onClick={() => mut((x: G.Save) => G.declineOffer(x, o.id))}>{t('transfer.decline')}</button></div></div>); }))}
       {showF && <Modal onClose={() => setShowF(false)}><h3 className="gold">{t('transfer.filter')}</h3>
         {([['minOvr', 'player.ovr', 0, 99], ['maxAge', 'player.age', 16, 45], ['minPot', 'player.potential', 0, 99], ['minStars', 'filter.stars', 0, 7]] as const).map(([k, l, lo, hi]) => <div key={k}><label>{t(l)}: {(flt as any)[k] === 99 && k === 'maxAge' ? '—' : (flt as any)[k]}</label><input type="range" min={lo} max={hi} value={(flt as any)[k] > hi ? hi : (flt as any)[k]} onChange={(e) => setFlt({ ...flt, [k]: +e.target.value })} /></div>)}
-        <label>{t('transfer.maxPrice')}: {flt.maxPrice >= 1e12 ? '—' : money(flt.maxPrice)}</label><select value={String(flt.maxPrice)} onChange={(e) => setFlt({ ...flt, maxPrice: +e.target.value })}>{[1e12, 5e6, 1e6, 250000, 50000, 10000].map((v) => <option key={v} value={v}>{v >= 1e12 ? '—' : money(v)}</option>)}</select>
-        <label>{t('filter.country')}</label><select value={flt.country} onChange={(e) => setFlt({ ...flt, country: e.target.value })}><option value="">—</option>{countries.map((c) => <option key={c} value={c}>{flag(c)} {countryName(c, getLang())}</option>)}</select>
+        <label>{t('transfer.maxPrice')}: {flt.maxPrice >= 1e12 ? '—' : money(flt.maxPrice)}</label><Select value={String(flt.maxPrice)} onChange={(e) => setFlt({ ...flt, maxPrice: +e.target.value })}>{[1e12, 5e6, 1e6, 250000, 50000, 10000].map((v) => <option key={v} value={v}>{v >= 1e12 ? '—' : money(v)}</option>)}</Select>
+        <label>{t('filter.country')}</label><Select value={flt.country} onChange={(e) => setFlt({ ...flt, country: e.target.value })}><option value="">—</option>{countries.map((c) => <option key={c} value={c}>{flag(c)} {countryName(c, getLang())}</option>)}</Select>
         <div className="seg" style={{ marginTop: 10 }}>{(['all', 'sale', 'loan'] as const).map((k) => <button key={k} className={flt.type === k ? 'on' : ''} onClick={() => setFlt({ ...flt, type: k })}>{t(k === 'all' ? 'team.all' : k === 'sale' ? 'transfer.forSale' : 'transfer.forLoan')}</button>)}</div>
         <div className="grid2" style={{ marginTop: 12 }}><button className="btn sec" onClick={() => setFlt(FLT0)}>{t('common.reset')}</button><button className="btn" onClick={() => setShowF(false)}>{t('common.ok')}</button></div></Modal>}
       {confirm && <Modal onClose={() => setConfirm(null)}><h3 className="gold center">{t(confirm.kind === 'buy' ? 'transfer.confirmBuy' : confirm.kind === 'loan' ? 'transfer.confirmLoan' : 'transfer.confirmSell')}</h3>

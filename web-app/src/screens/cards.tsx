@@ -4,6 +4,7 @@ import { useStore } from '../game/store';
 import * as G from '../game/state';
 import * as K from '../game/cards';
 import { Page } from './main';
+import { Select } from '../ui/Select';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const TN: Record<K.CardType, [string, string]> = { shot: ['Şut', 'Shot'], pass: ['Pas', 'Pass'], speed: ['Hız', 'Speed'], dribble: ['Top sürme', 'Dribbling'], defense: ['Savunma', 'Defending'], physical: ['Fizik', 'Strength'], stamina: ['Dayanıklılık', 'Stamina'], keeper: ['Kalecilik', 'Goalkeeping'], vision: ['Oyun görüşü', 'Vision'], finishing: ['Bitiricilik', 'Finishing'], freekick: ['Frikik', 'Free kick'], penalty: ['Penaltı', 'Penalty'], xp: ['XP', 'XP'] };
@@ -17,7 +18,7 @@ export function CardsScreen() {
   return <Page title={L('Gelişim kartları', 'Development cards')} back>
     {test && <div className="card sm" style={{ borderColor: '#e0a030' }}><b>TEST MODU</b> — {L('sınırlar kapalı; test kartları yalnız bu modda geçerlidir. Ayarlardan kapatabilirsin.', 'caps are off; test cards only work in this mode. Turn off in Settings.')}</div>}
     <div className="card sm">{L('Kart doğrudan +GEN vermez; özellik puanı verir (bronz +1, gümüş +2, altın +3, premium +5). Yaşa, potansiyele, günlük/haftalık sınıra ve azalan getiriye bağlıdır.', 'Cards give attribute points (+1/+2/+3/+5), not direct OVR; age, potential, daily/weekly caps and diminishing returns apply.')}</div>
-    <div className="card"><label>{L('Futbolcu', 'Player')}</label><select value={p?.id} onChange={(e) => setPid(e.target.value)}>{pl.map((x) => <option key={x.id} value={x.id}>{x.name} • {x.position} • {x.ovr}/{x.potential}</option>)}</select>
+    <div className="card"><label>{L('Futbolcu', 'Player')}</label><Select value={p?.id} onChange={(e) => setPid(e.target.value)}>{pl.map((x) => <option key={x.id} value={x.id}>{x.name} • {x.position} • {x.ovr}/{x.potential}</option>)}</Select>
       <label>{L('Kart', 'Card')}</label><div className="seg" style={{ flexWrap: 'wrap' }}>{K.CARD_TYPES.map((c) => <button key={c} className={t === c ? 'on' : ''} onClick={() => setT(c)}>{L(...TN[c])}</button>)}</div>
       <div className="seg" style={{ marginTop: 6 }}>{K.QUALITIES.map((c) => <button key={c} className={q === c ? 'on' : ''} onClick={() => setQ(c)}>{L(...QN[c])} ×{K.count(s, t, c)}</button>)}</div>
       {pv && <p className="sm" style={{ marginTop: 8 }}>{pv.ok ? (t === 'xp' ? `+${pv.xp} XP` : `${pv.attr}: ${pv.before} → ${pv.after}`) : L(...(ERR[pv.err || ''] || ['Kullanılamaz', 'Unavailable']))}</p>}

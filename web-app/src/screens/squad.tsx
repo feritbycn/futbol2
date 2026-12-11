@@ -7,6 +7,7 @@ import { Bar, Jersey, Icon, PlayerCard, Stars, Flag, money, Tag, Modal } from '.
 import * as P from '../game/push';
 import { SkillBadge } from '../ui/icons';
 import { Page, PlayerDetail } from './main';
+import { Select } from '../ui/Select';
 
 const useSave = () => useStore((s) => s.save as G.Save);
 
@@ -17,7 +18,7 @@ export function Roster() {
     <Page title={t('mg.squad')} sub={`${s.players.length}/${G.SQUAD_CAP}`} back>
       {s.players.some((p) => p.suspension > 0) && <button className="btn sm sec" style={{ marginBottom: 8 }} onClick={() => go('discipline')}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${s.players.filter((p) => p.suspension > 0).length} cezalı)` : `Discipline Center (${s.players.filter((p) => p.suspension > 0).length} suspended)`}</button>}
       <div className="seg scroll" style={{ marginBottom: 8 }}>{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <button key={g} className={f === g ? 'on' : ''} onClick={() => setF(g)}>{g === 'ALL' ? t('team.all') : t(`grp.${g}`)}</button>)}</div>
-      <select value={sort} onChange={(e) => setSort(e.target.value)} style={{ marginBottom: 10 }}>{[['ovr', 'player.ovr'], ['age', 'player.age'], ['pot', 'player.potential']].map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}</select>
+      <Select value={sort} onChange={(e) => setSort(e.target.value)} style={{ marginBottom: 10 }}>{[['ovr', 'player.ovr'], ['age', 'player.age'], ['pot', 'player.potential']].map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}</Select>
       {list.map((p) => <div className="trow" key={p.id} onClick={() => setDet(p)}><PlayerCard p={p} variant="medium" /><div className="mid"><div className="nm"><Flag cc={p.nationality} /><span>{p.name}</span></div><Stars n={p.stars} /><div className="meta">{t('player.age')} {p.age} | {t('player.potential')} {p.potential} | Lv {p.level}</div><div className="skrow">{p.skills.map((k) => <SkillBadge key={k.id} id={k.id} tier={k.tier} size={22} />)}</div></div>
         <div className="rt"><span className="chip">{t(`pos.${p.position}`)}</span><span className="sm mut">{Math.round(p.fitness)}%</span></div></div>)}
       {det && <PlayerDetail p={s.players.find((x) => x.id === det.id) || det} onClose={() => setDet(null)} />}
@@ -84,7 +85,7 @@ export function Skills() {
   const teach = (id: any) => { const r = mut((x: G.Save) => G.teachSkill(x, p.id, id)); if (r.ok) celebrate({ kind: 'skill', title: 'fx.skill', sub: t(`skill.${id}`) }); else notify(t(r.err || 'common.error')); };
   return (
     <Page title={t('mg.skills')} back>
-      <div className="card"><select value={p.id} onChange={(e) => setPid(e.target.value)}>{s.players.map((x) => <option key={x.id} value={x.id}>{x.name} ({t(`pos.${x.position}`)} {x.ovr})</option>)}</select>
+      <div className="card"><Select value={p.id} onChange={(e) => setPid(e.target.value)}>{s.players.map((x) => <option key={x.id} value={x.id}>{x.name} ({t(`pos.${x.position}`)} {x.ovr})</option>)}</Select>
         <div className="row" style={{ marginTop: 10 }}><PlayerCard p={p} variant="medium" /><div className="sp sm"><div className="mut">{t('skills.slots')}: {p.skills.length}/{G.SKILL_MAX}</div><div className="skrow" style={{ marginTop: 6 }}>{p.skills.map((k) => <SkillBadge key={k.id} id={k.id} tier={k.tier} size={30} />)}</div></div></div></div>
       {list.map((id) => { const have = p.skills.find((k) => k.id === id); const tier = (have?.tier || 0) + 1; const cost = G.skillCost(tier); const blocked = (!have && p.skills.length >= G.SKILL_MAX) || (have && have.tier >= 4);
         return <div key={id} className="plist"><SkillBadge id={id} tier={have?.tier || 1} size={34} /><div className="sp"><b className="sm">{t(`skill.${id}`)}</b><div className="sm mut">{have ? t(SKILL_TIER_KEYS[have.tier]) : t('skills.new')}</div></div>
