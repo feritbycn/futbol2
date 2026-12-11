@@ -47,9 +47,9 @@ export function shootout(ed: CupEdition, f: CupFix): { pens: [number, number]; w
   for (let i = 0; i < 5; i++) { if (rng.next() < 0.75 + bias) h++; if (rng.next() < 0.75 - bias) a++; } while (h === a) { if (rng.next() < 0.75 + bias) h++; if (rng.next() < 0.75 - bias) a++; if (h !== a) break; }
   return { pens: [h, a], winner: h > a ? f.home : f.away };
 }
-export function settle(ed: CupEdition, f: CupFix, hg: number, ag: number, auto = false) {
+export function settle(ed: CupEdition, f: CupFix, hg: number, ag: number, auto = false, livePens?: [number, number]) {
   if (f.played) return false; f.played = true; f.hg = hg; f.ag = ag; f.auto = auto;
-  if (!f.stage.startsWith('G')) { if (hg === ag) { const p = shootout(ed, f); f.pens = p.pens; f.winner = p.winner; } else f.winner = hg > ag ? f.home : f.away; }
+  if (!f.stage.startsWith('G')) { if (hg === ag) { if (livePens && livePens[0] !== livePens[1]) { f.pens = livePens; f.winner = livePens[0] > livePens[1] ? f.home : f.away; } else { const p = shootout(ed, f); f.pens = p.pens; f.winner = p.winner; } } else f.winner = hg > ag ? f.home : f.away; }
   advance(ed); return true;
 }
 /** Aşama tamamlandıysa sonrakini kurar; final bittiyse şampiyonu yazar. */

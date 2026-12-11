@@ -12,6 +12,6 @@ export function NextCupBar() {
   if (!nu || nu.comp !== 'cup' || G.seasonOver(s) && false) return null; const due = isDue(s, nu);
   return <div className="card" style={{ borderColor: 'var(--gold)' }} role="status"><div className="row"><Icon name="trophy" size={18} /><b className="sp">{kindName(nu.kind)} · {nu.stage}</b><span className="sm">{Cal.dateStr(s, nu.day, getLang() === 'tr' ? 'tr' : 'en')}</span></div>
     <div className="sm" style={{ margin: '4px 0 8px' }}>{nu.isHome ? s.club.short : oppName(s, nu)} – {nu.isHome ? oppName(s, nu) : s.club.short} · {due ? L('Kupa maçı günü geldi; lig maçından önce oynanır.', 'Cup match day; it is played before the league match.') : L('En yakın maç bu kupa maçı.', 'Your nearest match is this cup match.')}</div>
-    <button className="btn full" onClick={() => go('cups')}>{due ? L('Kupa maçına git', 'Go to cup match') : L('Kupaları aç', 'Open cups')} ›</button></div>;
+    <button className="btn full" onClick={() => due ? go('prematch', { fixtureId: nu.fixtureId }) : go('cups')}>{due ? L('Kupa maçına git', 'Go to cup match') : L('Kupaları aç', 'Open cups')} ›</button></div>;
 }
 export const nextIsCup = (s: G.Save) => nextUserMatch(s)?.comp === 'cup';

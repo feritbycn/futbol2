@@ -4,7 +4,7 @@ import * as S from '@fi/shared';
 import { simulateMatch, summarize } from '@fi/match-engine';
 import type { MatchResult } from '@fi/match-engine';
 import type { Save } from './state';
-import { MY_ID, world, leagueOf, matchConfig, botSetup, clubDef, standings, YELLOW_LIMIT } from './state';
+import { MY_ID, once, world, leagueOf, matchConfig, botSetup, clubDef, standings, YELLOW_LIMIT } from './state';
 import { recordPenalty, onSuspensionsTick } from './discipline';
 import * as C from './club';
 import * as Career from './careerHist';
@@ -65,12 +65,26 @@ function applyMine(s: Save, f: S.CupFix, res: MatchResult, cup: S.CupKind = 'nat
 const PRIZE_K: Record<string, number> = { G: 0.004, R32: 0.006, R16: 0.01, QF: 0.02, SF: 0.04, F: 0.08 };
 function prizeFor(s: Save, ed: S.CupEdition, f: S.CupFix, won: boolean) { const lg = leagueOf(s.leagueId), k = (ed.cup === 'champions' ? 1.4 : ed.cup === 'world' ? 1.2 : ed.cup === 'national' ? 0.7 : 1) * (PRIZE_K[f.stage.startsWith('G') ? 'G' : f.stage] || 0.01); const amt = Math.round(lg.prizeFirst * k * (won ? 1 : 0.35)); if (amt > 0) C.book(s, { cat: 'prizes', amt, key: `cupprize:${f.id}`, note: CUP_NAME_TR[ed.cup] }); return amt; }
 /** Oyuncunun kupa maçı: GERÇEK maç motoru; sonuç kayda ve tabloya yazılır, diğer maçlar oynanır, kupa bittiyse kayıt/haber/taraftar/ödül işlenir. */
+/** V3/12: eleme maçlarında uzatma + seri penaltı kuralları (grup maçında beraberlik geçerli). */
+export const cupRules = (f: S.CupFix) => (f.stage.startsWith('G') ? {} : { extraTime: true, penalties: true });
+export const findFix = (s: Save, id: string): { ed: S.CupEdition; f: S.CupFix } | undefined => { for (const ed of cupsOf(s).eds) { const f = ed.fixtures.find((x) => x.id === id); if (f) return { ed, f }; } return undefined; };
+/** Canlı ve otomatik kupa maçı için ortak yapılandırma (aynı motor, aynı kurallar). */
+export function liveConfig(s: Save, f: S.CupFix, o?: Partial<{ mode: Save['mode'] }>) { const cfg = matchConfig(s, fixLike(f) as any, o); return { ...cfg, rules: { ...(cfg.rules || {}), ...cupRules(f) } } as typeof cfg; }
+/** Ortak sonuç yerleştirme: sonuç, tablo, ödül, haber, diğer maçlar, kupa kapanışı. Canlı ve otomatik yol aynı fonksiyonu kullanır. */
+export function completeMine(s: Save, ed: S.CupEdition, f: S.CupFix, res: MatchResult, auto = false) {
+  const r = applyMine(s, f, res, ed.cup); C.settleCupGate(s, f);
+  S.settle(ed, f, res.score[0], res.score[1], auto, res.penalties as [number, number] | undefined); prizeFor(s, ed, f, r.won);
+  if (auto) S.pushNews(C.ensureEco(s), { tone: r.won ? 'pos' : r.gf === r.ga ? 'neu' : 'neg', icon: 'trophy', key: 'news.cupAuto', cat: 'cups', go: 'cups', p: { cup: CUP_NAME_TR[ed.cup], opp: clubDef(s, f.home === MY_ID ? f.away : f.home).name, score: `${r.gf}–${r.ga}` }, ev: `cupauto:${f.id}` }, s.season, s.round, true);
+  runOthers(s, ed, f.day); finalize(s, ed); return { ok: true as const, ...r, fix: f };
+}
+/** Canlı maç bitince (matchservice.finalize): aynı fixtureId ikinci kez uygulanmaz. */
+export function finishLive(s: Save, fixtureId: string, res: MatchResult) { const x = findFix(s, fixtureId); if (!x || x.f.played) return; if (!once(s, fixtureId, 'cupfinish')) return; completeMine(s, x.ed, x.f, res, false); }
+/** Oyuncunun kupa maçı: GERÇEK maç motoru; sonuç kayda ve tabloya yazılır. (Otomatik yol; elle oynanan maç canlı akıştan gelir.) */
 export function playMine(s: Save, edId: string, o: { auto?: boolean; force?: boolean } = {}): { ok: boolean; reason?: string; gf?: number; ga?: number; won?: boolean; fix?: S.CupFix } {
   const cs = cupsOf(s), ed = cs.eds.find((e) => e.id === edId); if (!ed) return { ok: false, reason: 'no_cup' }; const f = myNext(ed); if (!f) return { ok: false, reason: 'no_fixture' };
   if (!o.force && f.day > calRead(s).day) return { ok: false, reason: 'not_yet' };
-  const res = simulateMatch(matchConfig(s, fixLike(f) as any, o.auto ? { mode: 'auto' } : undefined)); const r = applyMine(s, f, res, ed.cup);
-  S.settle(ed, f, res.score[0], res.score[1], !!o.auto); prizeFor(s, ed, f, r.won);
-  if (o.auto) S.pushNews(C.ensureEco(s), { tone: r.won ? 'pos' : r.gf === r.ga ? 'neu' : 'neg', icon: 'trophy', key: 'news.cupAuto', cat: 'cups', go: 'cups', p: { cup: CUP_NAME_TR[ed.cup], opp: clubDef(s, f.home === MY_ID ? f.away : f.home).name, score: `${r.gf}–${r.ga}` }, ev: `cupauto:${f.id}` }, s.season, s.round, true); runOthers(s, ed, f.day); finalize(s, ed); return { ok: true, ...r, fix: f };
+  if (!once(s, f.id, 'cupfinish')) return { ok: false, reason: 'already' };
+  const res = simulateMatch(liveConfig(s, f, o.auto ? { mode: 'auto' } : undefined)); return completeMine(s, ed, f, res, !!o.auto);
 }
 /** Sezon/maç akışı: tarihi geçen oynanmamış kupa maçları (oyuncununkiler 'auto'), botlar arası maçlar. */
 export function settleOverdue(s: Save, uptoDay: number) {

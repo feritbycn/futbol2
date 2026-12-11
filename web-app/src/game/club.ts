@@ -502,3 +502,9 @@ export function terminateSponsor(s: Save, id: string): { ok: boolean; err?: stri
   const e = ensureEco(s); const a = e.sponsors.active.find((x) => x.id === id && x.seasonsLeft > 0); if (!a) return { ok: false, err: 'common.error' }; const fee = Math.round(a.pay * 8 * Math.min(1, a.seasonsLeft / Math.max(1, a.seasons) + 0.25)); if (s.money < fee) return { ok: false, err: 'transfer.noMoney' };
   if (!book(s, { cat: 'sponsor', amt: -fee, key: `sponsorterm:${a.id}:${s.season}`, note: a.brand })) return { ok: false, err: 'duplicate' }; a.seasonsLeft = 0; e.sponsors.active = e.sponsors.active.filter((x) => x !== a); return { ok: true, paid: fee };
 }
+
+/** V3/12: kupa iç saha maçı bilet geliri (yalnız bilet + hizmet gideri; haftalık lig ekonomisi/maaş çalışmaz). fixtureId başına tek sefer. */
+export function settleCupGate(s: Save, f: { id: string; home: string; away: string }): number {
+  if (f.home !== S.MY_ID) return 0; const e = ensureEco(s); const rec = (e.tickets[f.id] ||= newSale()); if (!rec.closed) closeSales(e, rec, saleCtx(s, f)); if (rec.settled) return 0;
+  rec.settled = true; const rev = Math.round(rec.rev); book(s, { cat: 'tickets', amt: rev, key: `tix:${f.id}`, note: String(rec.att) }); book(s, { cat: 'stadiumStaff', amt: -Math.round(rec.svc), key: `tixsvc:${f.id}` }); return rev;
+}

@@ -5,6 +5,7 @@ import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import { Page } from './main';
 import * as G from '../game/state';
+import { nextUserMatch } from '../game/fixtureHub';
 import * as Cups from '../game/cups';
 import { calRead, dateStr } from '../game/calendar';
 
@@ -16,7 +17,7 @@ export function CupsScreen() {
   useEffect(() => { setReveal(0); if (!ed?.groups.length) return; const t = setInterval(() => setReveal((r) => (r >= ed.groups.length ? r : r + 1)), 260); return () => clearInterval(t); }, [ed?.id]);
   if (!ed) return <Page title={L('Kupalar', 'Cups')} back><div className="card sm mut">{L('Bu sezon kupa yok.', 'No cups this season.')}</div></Page>;
   const next = Cups.myNext(ed); const stageName = (st: string) => (st.startsWith('G') ? L(`Grup ${st.slice(1)}. maç`, `Group matchday ${st.slice(1)}`) : S.stageLabelTr[st] || st);
-  const play = () => mut((x) => { const r = Cups.playMine(x as G.Save, ed.id); notify(r.ok ? `${r.gf}–${r.ga}` : r.reason === 'not_yet' ? L('Kupa günü henüz gelmedi: takvimde ilerleyin.', 'Cup day has not arrived: advance the calendar.') : L('Oynanamadı', 'Cannot play')); });
+  const go = useStore((x) => x.go); const nu = nextUserMatch(s); const play = () => { if (!next) return; if (nu?.fixtureId !== next.id) return notify(L('Önce sıradaki maçı (daha yakın tarihli) oynamalısın.', 'Play the earlier match first.')); go('prematch', { fixtureId: next.id }); };
   const rows = Cups.groupRows(ed); const myG = ed.groups.findIndex((g) => g.includes(G.MY_ID));
   return <Page title={L('Kupalar', 'Cups')} back>
     <div className="row2" style={{ flexWrap: 'wrap', gap: 6, margin: '6px 0' }}>{cs.eds.map((e) => <button key={e.id} className={`btn sm ${e.id === ed.id ? '' : 'sec'}`} style={{ minHeight: 44 }} onClick={() => setSel(e.id)}>{Cups.CUP_NAME_TR[e.cup]}</button>)}</div>

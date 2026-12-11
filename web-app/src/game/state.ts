@@ -398,7 +398,7 @@ export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play
     const r = Cal.advanceDay(s);
     if (r.ok) { days--; continue; }
     if (r.reason !== 'match_due' || !play) break;
-    const nu = nextUserMatch(s); if (nu && nu.comp === 'cup') { /* V3/11: en yakın maç kupa maçı; lig maçı sırayı atlayamaz */ if (days <= 1 && play && LIVE_HOOK.enabled) break; if (Cups.playMine(s, nu.editionId!, { auto: true, force: true }).ok) { n++; days--; if (!TD.fastMode(s) || n >= maxMatches) break; continue; } break; }
+    const nu = nextUserMatch(s); if (nu && nu.comp === 'cup') { /* V3/11: en yakın maç kupa maçı; lig maçı sırayı atlayamaz */ const cf = Cups.findFix(s, nu.fixtureId)!.f; C.ensureSales(s, now); C.tickCombine(s, now); C.beginMatch(s, cf); Tpl.beforeMatch(s, cf.home === MY_ID ? 'home' : 'away'); repairLineup(s); TD.prepare(s, cf as any); if (days <= 1 && play && LIVE_HOOK.enabled) { (s as any).liveReq = cf.id; break; } /* V3/12: uygulama açıkken kupa maçı da canlı akışta */ if (Cups.playMine(s, nu.editionId!, { auto: true, force: true }).ok) { n++; days--; if (!TD.fastMode(s) || n >= maxMatches) break; continue; } break; }
     const f = myFixture(s); if (!f) break; C.ensureSales(s, now); C.tickCombine(s, now); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); TD.prepare(s, f);
     /* Uygulama açıkken/yeni gelen maç GERÇEK akışta (5/10 dk) oynanır; yalnız zamanı çoktan geçmiş (çevrimdışı telafi) maçlar anında hesaplanır. Her turda en çok bir canlı maç; birden fazla gün birikmişse önceki maçlar kronolojik telafi edilir. */
     if (days <= 1 && play && LIVE_HOOK.enabled) { (s as any).liveReq = f.id; break; }

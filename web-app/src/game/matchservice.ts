@@ -1,3 +1,4 @@
+import * as Cups from './cups';
 import { VC } from './varCfg';
 import { holdFor, type HoldKind } from './matchHold';
 /** Merkezi canlı maç servisi: simülasyon tick'i EKRANDAN bağımsızdır. Live ekranı yalnız çizim/komut arayüzüdür; ekran kapansa da
@@ -61,11 +62,18 @@ export function rebuild(cfg: MatchConfig, cmds: Persist['cmds'], tick: number, s
 }
 export type RecoverResult = { ok: boolean; reason?: 'none' | 'corrupt' | 'no_save' | 'fixture_missing' | 'already_played' | 'already_running'; anomaly?: Svc['anomaly']; caughtUp?: number; finished?: boolean };
 /** Açılışta çağrılır: yarım kalan maç varsa kurar, geçen süreyi telafi eder (üst sınırlı), saat anomalisini görünür kılar. */
+/** V3/12: lig ya da kupa fikstürü (aynı canlı motor). Kupa için ortak yapılandırma Cups.liveConfig. */
+type AnyFx = { id: string; home: string; away: string; played: boolean; round: number };
+function fxOf(save: G.Save, id: string): { fx: AnyFx; cup: boolean } | undefined {
+  const lf = save.fixtures.find((f) => f.id === id); if (lf) return { fx: lf as AnyFx, cup: false };
+  const c = Cups.findFix(save, id); return c ? { fx: { id: c.f.id, home: c.f.home, away: c.f.away, played: c.f.played, round: c.f.round }, cup: true } : undefined;
+}
+export const fixtureOf = fxOf;
 export function recover(now = Date.now()): RecoverResult {
   if (svc) return { ok: false, reason: 'already_running' }; const ls = store(); const raw = ls?.getItem(LIVE_KEY); if (!raw) return { ok: false, reason: 'none' };
   const o = SG.open(raw); if (!o.ok) { wipePersist(); return { ok: false, reason: 'corrupt' }; } let p: Persist; try { p = JSON.parse(o.json); } catch { wipePersist(); return { ok: false, reason: 'corrupt' }; }
   const save = useStore.getState().save as G.Save | null; if (!save) return { ok: false, reason: 'no_save' };
-  const fx = save.fixtures.find((f) => f.id === p.fixtureId); if (!fx) { wipePersist(); return { ok: false, reason: 'fixture_missing' }; } if (fx.played) { wipePersist(); return { ok: false, reason: 'already_played' }; } // sonuç zaten uygulanmış (çökme finalize sonrası)
+  const fxr = fxOf(save, p.fixtureId); const fx = fxr?.fx; if (!fx) { wipePersist(); return { ok: false, reason: 'fixture_missing' }; } if (fx.played) { wipePersist(); return { ok: false, reason: 'already_played' }; } // sonuç zaten uygulanmış (çökme finalize sonrası)
   const engine = rebuild(p.cfg, p.cmds, p.tick, p.side, p.handoffAt); const frame = engine.frame(); const delta = now - p.wallAt; let anomaly: Svc['anomaly'];
   let lastWall = p.wallAt;
   if (delta < 0) { anomaly = { kind: 'clock_back', deltaMs: delta }; lastWall = now; }
@@ -86,9 +94,9 @@ export function recover(now = Date.now()): RecoverResult {
 export function start(fixtureId: string, now = Date.now()): { ok: boolean; error?: 'other_active' | 'no_fixture' | 'no_save' | 'played'; svc?: Svc } {
   const save = useStore.getState().save as G.Save | null; if (!save) return { ok: false, error: 'no_save' };
   if (svc && !svc.finished) return svc.fixtureId === fixtureId ? { ok: true, svc } : { ok: false, error: 'other_active' };
-  const fx = save.fixtures.find((f) => f.id === fixtureId); if (!fx) return { ok: false, error: 'no_fixture' }; if (fx.played) return { ok: false, error: 'played' };
+  const fxr = fxOf(save, fixtureId); const fx = fxr?.fx; if (!fx) return { ok: false, error: 'no_fixture' }; if (fx.played) return { ok: false, error: 'played' };
   Tpl.beforeMatch(save, fx.home === G.MY_ID ? 'home' : 'away'); // 60/64: sonraki maç için şablon/rotasyon, canlı snapshot'a dokunmaz
-  const cfg = G.matchConfig(save, fx); const engine = new MatchEngine(cfg); const frame = engine.frame();
+  const cfg = fxr!.cup ? Cups.liveConfig(save, Cups.findFix(save, fixtureId)!.f) : G.matchConfig(save, fx as any); const engine = new MatchEngine(cfg); const frame = engine.frame();
   svc = { id: fx.id, fixtureId: fx.id, cfg, engine, side: fx.home === G.MY_ID ? 'home' : 'away', events: [], speed: 1, paused: false, panelPause: false, tps: (save.watch === 'normal' ? 900 / (CT.matchOpenMin * 60) : SPEED[save.watch]) || 4, acc: 0, lastWall: now, startedAt: now, prev: frame, cur: frame, finished: false, applied: false, handedOff: false, lastEventAt: now };
   LIVE.id = fx.id; LIVE.engine = engine; LIVE.cfg = cfg; LIVE.events = svc.events; LIVE.speed = 1;
   if (save.watch === 'fast') { quick(now); return { ok: true, svc: svc! }; }
@@ -136,8 +144,8 @@ function notifyBackground(s: Svc, evs: MatchEvent[]) {
 /** Sonucu TEK kez uygular (fikstür 'played' ise bir daha asla). */
 export function finalize() {
   const s = svc; if (!s || s.finished) return; s.finished = true; if (timer) { clearInterval(timer); timer = null; }
-  const res = s.engine.result(); s.result = res; { const h = s.cfg.home.short || s.cfg.home.name, a = s.cfg.away.short || s.cfg.away.name; void import('./push').then((m) => m.relayEvent('matchResult', `m:${s.fixtureId}`, { kind: getLang() === 'en' ? 'League' : 'Lig', score: `${h} ${res.score[0]}–${res.score[1]} ${a}` })); } LIVE.id = undefined; LIVE.engine = undefined;
-  if (!s.applied) { s.applied = true; useStore.getState().mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === s.fixtureId); if (!f || f.played) return; return G.finishMyMatch(x, f, res); }); }
+  const res = s.engine.result(); s.result = res; { const h = s.cfg.home.short || s.cfg.home.name, a = s.cfg.away.short || s.cfg.away.name; void import('./push').then((m) => m.relayEvent('matchResult', `m:${s.fixtureId}`, { kind: Cups.findFix(useStore.getState().save as G.Save, s.fixtureId) ? (getLang() === 'en' ? 'Cup' : 'Kupa') : getLang() === 'en' ? 'League' : 'Lig', score: `${h} ${res.score[0]}–${res.score[1]} ${a}` })); } LIVE.id = undefined; LIVE.engine = undefined;
+  if (!s.applied) { s.applied = true; useStore.getState().mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === s.fixtureId); if (!f) { Cups.finishLive(x, s.fixtureId, res); return; } if (f.played) return; return G.finishMyMatch(x, f, res); }); }
   wipePersist(); // önce kayıt (mutate) yazıldı, sonra canlı kayıt silinir: arada çökme olursa kurtarma 'already_played' görüp tekrar uygulamaz
   bump();
 }
