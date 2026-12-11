@@ -3,7 +3,7 @@ import * as TX from '../game/tactics';
 import * as TR from '../game/train';
 import { fatLevel, effFatigue, FAT_COLOR } from '@fi/shared';
 import { FormationMini } from '../ui/FormationMini';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { FlipBox } from '../ui/FlipBox';
 import { CardBack } from '../ui/card';
 import { CoachPanel } from '../ui/CoachPanel';
@@ -21,6 +21,8 @@ import * as C from '../game/club';
 import { SAT_COLORS, satLevel, clubCfg, repClass } from '@fi/shared';
 import { NewsList } from './club';
 import { liveMatchId } from '../game/live';
+import * as MS from '../game/matchservice';
+import { headerVM } from '../game/headerState';
 import * as Guide from '../game/guide';
 import * as Watch from '../game/watch';
 import { GuideCard } from './guide';
@@ -32,6 +34,7 @@ const useSave = () => useStore((s) => s.save as G.Save);
 function usePulse(v: number) { const prev = useRef(v); const [k, setK] = useState(0); useEffect(() => { if (v > prev.current) setK((x) => x + 1); prev.current = v; }, [v]); return k; }
 
 
+const HEmb = ({ id }: { id: string }) => { const s = useSave(); const club = id === G.MY_ID ? s.club : G.clubDef(s, id); return <Emblem club={club as any} size={46} />; };
 export function Home() {
   const s = useSave(), go = useStore((x) => x.go), root = useStore((x) => x.root), mut = useStore((x) => x.mutate);
   const f = G.myFixture(s), over = G.seasonOver(s);
@@ -41,16 +44,28 @@ export function Home() {
   const need = xpForNextLevel(s.managerLevel);
   const hurt = s.players.filter((p) => p.injury || p.suspension > 0);
   const last = s.history[0];
+  useSyncExternalStore(MS.subscribe, MS.version);
+  const vmh = headerVM(s); const lvm = vmh.mode === 'live' ? vmh.live : undefined;
   return (
     <Page title={s.club.name} nav right={<span className="badge-demo">{t('home.demoBadge')}</span>}>
-      {liveMatchId() && <div className="card" style={{ borderColor: 'var(--green)' }}><b>{t('match.resumeTitle')}</b><button className="btn full" style={{ marginTop: 6 }} onClick={() => go('live', { fixtureId: liveMatchId() })}>{t('match.resume')} ›</button></div>}
+      <div className="home2">
+        <div className="hcol hcol-l">
       <GuideCard />
       {s.pendingClub && <div className="card" style={{ borderColor: 'var(--gold)' }}><b>{t('club.pendingTitle')}</b><p className="sm mut">{t('club.pendingBody')}</p><button className="btn full" onClick={() => go('team')}>{t('club.pendingBtn')}</button></div>}
-      <div className="hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.05) 0%,rgba(5,11,34,.7) 40%,#050b22 75%),url(${asset('stadium-assets/stadium_8_90000.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center top' }}>
-        <div className="hero-top"><Emblem club={s.club} size={48} /><div className="sp"><b><UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={26} /></b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>
+      <div className="card mgr"><Emblem club={s.club} size={44} /><div className="sp"><b><UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={24} /></b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>
+      {lvm ? <div className="hero hero-live" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.15) 0%,rgba(5,11,34,.82) 55%,#050b22 100%),url(${asset('stadium-assets/stadium_8_90000.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center top' }}>
+        <div className="hero-body"><small className="green">● {t('home.liveMatch').toUpperCase()}</small><small className="mut" style={{ float: 'right' }}>{lvm.clock}</small>
+          <div className="row" style={{ justifyContent: 'space-around', margin: '10px 0 4px' }}>
+            <div className="center"><HEmb id={lvm.home.id} /><div className="sm bold">{lvm.home.short}</div></div>
+            <div className="center"><b className="big hl-score">{lvm.score[0]} – {lvm.score[1]}</b></div>
+            <div className="center"><HEmb id={lvm.away.id} /><div className="sm bold">{lvm.away.short}</div></div>
+          </div>
+          <button className="btn full" onClick={() => { const sv = MS.get(); if (lvm.source === 'manual' && sv) go('live', { fixtureId: sv.fixtureId }); else go('matchsummary', { i: 0 }); }}>{t('match.resume')} ›</button></div></div>
+      : (
+      <div className="hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.6) 0%,rgba(5,11,34,.82) 45%,#050b22 85%),url(${asset('stadium-assets/stadium_8_90000.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center top' }}>
         <div className="hero-body">
           <small className="gold">{t('home.nextMatch').toUpperCase()}</small><small className="mut" style={{ float: 'right' }}>{t('home.season')} {s.season} · {t('home.week')} {Math.min(s.round, G.totalRounds(s))}</small>
-          {over ? <div style={{ marginTop: 10 }}><p>{t('league.seasonEnd')}</p><button className="btn full" onClick={() => go('seasonEnd')}>{t('league.newSeason')}</button></div> : opp && f && (<>
+          {over ? <div style={{ marginTop: 10 }}><p>{t('league.seasonEnd')}</p><button className="btn full" onClick={() => go('seasonEnd')}>{t('league.prepNew')} ›</button></div> : opp && f && (<>
             <div className="row" style={{ justifyContent: 'space-around', margin: '12px 0 4px' }}>
               <div className="center"><Emblem club={f.home === G.MY_ID ? s.club : opp} size={54} /><div className="sm bold">{f.home === G.MY_ID ? s.club.short : opp.short}</div><small className="mut">{t('home.power')} {f.home === G.MY_ID ? pw.effective : oppPw?.effective}</small></div>
               <div className="center"><b className="big">VS</b><div><Tag>{f.home === G.MY_ID ? t('match.home') : t('match.away')}</Tag></div></div>
@@ -62,14 +77,19 @@ export function Home() {
               : <button className="btn full" onClick={() => go('prematch')}>{t('home.prepare')} ›</button>}</>)}
         </div>
       </div>
+      )}
+        </div>
+        <div className="hcol hcol-r">
       <div className="grid3 hstats"><div className="kpi"><b className="gold">{pw.effective}</b><small>{t('home.power')}</small></div><div className="kpi"><b>{G.myRank(s)}.</b><small>{t('home.rank')}</small></div><div className="kpi"><b>%{Math.round(s.morale)}</b><small>{t('home.morale')}</small></div></div>
       <h4 className="sec">{t('home.quick')}</h4>
-      <div className="quick">{([['team', 'team', 'nav.team'], ['training', 'dumbbell', 'more.training'], ['transfer', 'swap', 'nav.transfer'], ['tickets', 'ticket', 'menu.tickets']] as const).map(([id, ic, k]) => <button key={id} onClick={() => go(id)}><Icon name={ic} size={22} /><span>{t(k)}</span></button>)}</div>
+      <div className="quick">{([['team', 'team', 'nav.team'], ['training', 'dumbbell', 'more.training'], ['stadium', 'stadium', 'more.stadium'], ['tickets', 'ticket', 'menu.tickets']] as const).map(([id, ic, k]) => <button key={id} onClick={() => go(id)}><Icon name={ic} size={22} /><span>{t(k)}</span></button>)}</div>
       <h4 className="sec">{t('home.today')}</h4>
       <TodayList />
       {last && <div className="card"><h3>{t('home.lastResult')}</h3><div className="row"><b>{G.clubDef(s, last.opp).short}</b><span className="sp" /><span className="big">{last.gf} - {last.ga}</span><span className="sp" /><Tag c={last.gf > last.ga ? 'g' : last.gf < last.ga ? 'r' : 'y'}>{t(last.gf > last.ga ? 'result.win' : last.gf < last.ga ? 'result.loss' : 'result.draw')}</Tag></div></div>}
       <Assistant />
       <div className="card"><h3>{t('home.tasks')}</h3><Missions /></div>
+        </div>
+      </div>
     </Page>
   );
 }
