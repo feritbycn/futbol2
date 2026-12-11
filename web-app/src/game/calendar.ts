@@ -60,9 +60,9 @@ export function eventsOn(s: Save, day: number, name: (id: string) => string, lan
 }
 
 /** V3/11: aktif kupalardaki kullanıcının en yakın oynanmamış maç günü (kupa modülüne bağımlılık olmadan; döngüsel import yok). */
-export const nextCupDay = (s: Save): number | undefined => { const eds: any[] = (s as any).cups?.eds || []; let best: number | undefined; for (const ed of eds) { if (ed.done) continue; for (const f of ed.fixtures) if (!f.played && isMine(f)) if (best === undefined || f.day < best) best = f.day; } return best; };
+export const nextCupDay = (s: Save, notBefore = -1e9): number | undefined => { const eds: any[] = (s as any).cups?.eds || []; let best: number | undefined; for (const ed of eds) { if (ed.done) continue; for (const f of ed.fixtures) if (!f.played && isMine(f) && f.day >= notBefore) if (best === undefined || f.day < best) best = f.day; } return best; };
 /** Lig ve kupa birlikte: kullanıcının en yakın maç günü. */
-export const nextUserDay = (s: Save): number | undefined => { const nm = nextMatch(s); if (!nm) return undefined; /* lig bitti: kalan kupa maçları sezon sonunda tamamlanır (completeAll) */ const a = S.matchDay(nm.round); const b = nextCupDay(s); return a === undefined ? b : b === undefined ? a : Math.min(a, b); };
+export const nextUserDay = (s: Save): number | undefined => { const nm = nextMatch(s); if (!nm) return nextCupDay(s, calOf(s).day); /* lig bitti ama kullanıcının kupa maçı sürüyor: oynanır; geçmişte kalmış (bayat) kayıtlar sezon sonunda completeAll ile kapanır */ const a = S.matchDay(nm.round); const b = nextCupDay(s); return a === undefined ? b : b === undefined ? a : Math.min(a, b); };
 export type StopReason = 'live_match' | 'match_due' | 'season_over' | 'critical' | 'target_reached' | 'none';
 export interface AdvanceResult { ok: boolean; reason: StopReason; from: number; to: number; days: number; log: { day: number; events: number }[] }
 const block = (s: Save): StopReason | null => { if (LIVE.id) return 'live_match'; if ((s as any).pendingClub) return 'critical'; return null; };

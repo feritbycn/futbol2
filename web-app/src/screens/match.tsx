@@ -269,7 +269,7 @@ export function SeasonEnd() {
     <Page title={t('league.seasonEnd')}>
       {first && <SeasonCelebration ach={first} credited onDone={() => { setAuto(false); mut((x: G.Save) => { SF.markCelebSeen(x); }); }} />}
       {replay && <SeasonCelebration ach={replay} credited replay onDone={() => setReplay(null)} />}
-      {!res ? <>{card}<button className="btn full" onClick={close}>{L2('Sezonu Tamamla ve Ödülleri Al', 'Finish season & collect rewards')}</button></> :
+      {!res ? <>{card}{G.pendingUserDay(s) !== undefined && <><div className="card sm" style={{ borderColor: 'var(--gold)' }}>{L2('Lig bitti ama kupa maçların sürüyor: yeni sezona geçmeden önce kalan kupa maçlarını oyna.', 'The league is over but your cup run continues: play your remaining cup matches first.')}</div><NextCupBar /></>}<button className="btn full" disabled={G.pendingUserDay(s) !== undefined} onClick={close}>{L2('Sezonu Tamamla ve Ödülleri Al', 'Finish season & collect rewards')}</button></> :
       <div className="pp3">
         <div className="pp-l">{card}
           <div className="sef-tabs">{(['sum', 'stats', 'stars'] as const).map((k) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} onClick={() => setTab(k)}>{L2(({ sum: 'Özet', stats: 'İstatistik', stars: 'Yıldızlar' } as any)[k], ({ sum: 'Summary', stats: 'Statistics', stars: 'Stars' } as any)[k])}</button>)}</div>

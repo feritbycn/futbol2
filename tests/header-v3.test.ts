@@ -20,7 +20,7 @@ describe('üst bilgi paneli: merkezi durum', () => {
     vi.useFakeTimers(); const s = mkSave('M-TR-4'); s.seasonStarted = true; s.history.unshift({ season: 1, round: 1, opp: s.clubsInLeague.find((i) => i !== 'ME')!, home: true, gf: 2, ga: 1, xp: 0, money: 0, motm: '', sc: [2, 1], ev: [{ m: 10, ty: 'goal', side: 'home', n: 'x' }, { m: 50, ty: 'goal', side: 'away', n: 'y' }, { m: 80, ty: 'goal', side: 'home', n: 'z' }] } as any);
     AB.play(s, { liveMs: 9000, holdMs: 1000 }); let vm = headerVM(s); expect(vm.mode).toBe('live'); expect(vm.live!.score).toEqual([0, 0]); expect(vm.live!.home.short.length).toBeLessThanOrEqual(3); vi.advanceTimersByTime(1500); expect(headerVM(s).live!.score).toEqual([1, 0]);
     vi.advanceTimersByTime(8000); vm = headerVM(s); expect(vm.mode).toBe('ended'); expect(vm.ended!.score).toEqual([2, 1]); vi.advanceTimersByTime(2000); expect(headerVM(s).mode).toBe('normal'); vi.useRealTimers();
-    const so = mkSave('M-TR-4'); so.round = 999; expect(headerVM(so).mode).toBe('seasonOver');
+    const so = mkSave('M-TR-4'); (so as any).cups = { rights: [], eds: [], archive: [] }; so.round = 999; expect(headerVM(so).mode).toBe('seasonOver');
   });
   it('maç dakikası motor tick’inden: 56:24, 90+3\', Uzatma, VAR bekleyen inceleme', () => {
     expect(clockText({ half: 2, minute: 56, extra: 0, tickInHalf: 114, done: false })).toBe('56:24'); expect(clockText({ half: 2, minute: 90, extra: 3, tickInHalf: 0, done: false })).toBe("90+3'"); expect(clockText({ half: 3, minute: 95, extra: 0, tickInHalf: 50, done: false })).toBe('Uzatma');

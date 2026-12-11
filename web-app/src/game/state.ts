@@ -386,8 +386,10 @@ export { MATCH_INTERVAL_MS } from './club';
 /** Oyun içi TARİH oyundayken gerçek zamanla ilerler (5/10 dk ≈ bir maç haftası; kapalıyken 3 saat ≈ bir hafta). Elle oynayanda maç gününde durur, maçı kullanıcı oynar. Otomatik modda ilerler (gerçek zamanla: maç aralığı/7 = bir oyun günü); maç günü gelince lig maçı oynanır, aradaki günler takvim kurallarıyla (iş, basın, transfer dönemi, sözleşme) işlenir. */
 /** Uygulama kabuğu canlı maç servisini bağladığında true olur (testlerde/Node'da kapalı: anlık hesap). */
 export const LIVE_HOOK = { enabled: false };
+/** V3/17: kullanıcının bekleyen en yakın maç günü. Lig bittiyse yalnız ileri tarihli (bayat olmayan) kupa maçları sayılır. */
+export const pendingUserDay = (s: Save): number | undefined => (seasonOver(s) ? Cal.nextCupDay(s, Cal.calRead(s).day) : Cal.nextUserDay(s));
 export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play = true): number {
-  if ((play && !TD.fastMode(s)) || s.seasonStarted === false || seasonOver(s)) return 0;
+  if ((play && !TD.fastMode(s)) || s.seasonStarted === false || pendingUserDay(s) === undefined) return 0;
   const a = s as any; const st = (a.calTick ||= { at: now }); const last: number = st.seen ?? st.at; const prevProg: number = st.prog ?? 0;
   if (now < last) { st.seen = now; return 0; } /* geriye alınmış saat: kredi yok, ileri alınırsa yalnız yeni süre sayılır */
   st.seen = now; if (LIVE.id) return 0; /* canlı maç sürerken tarih beklemez; o süre kredilenmez */
@@ -395,7 +397,7 @@ export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play
   const fg = CK.fgCredit(last, now, f, CK.takeCold()); CK.dev({ at: now, src: 'cal', realMs: now - last, fgMs: fg, note: `vis=${TD.isVisible()}` });
   st.prog = prevProg + fg; let days = Math.floor(st.prog / dayFg); if (days > 0) st.prog -= days * dayFg; st.at = now - st.prog; /* kalan süre kaybolmaz */
   if (days > 7 * maxMatches + 7) { st.prog += (days - (7 * maxMatches + 7)) * dayFg; days = 7 * maxMatches + 7; } /* işlem paketi sınırlı; fazlası sonraki turda */ if (days <= 0) { /* maç gününe gelinmişse (gün uzunluğu artık dakikalar) maç bir sonraki gün sınırını beklemeden oynanır */ if (!play) return 0; const nf = myFixture(s); if (!nf || S_matchDay(nf.round) > Cal.calRead(s).day) return 0; days = 1; } let n = 0;
-  while (days > 0 && !seasonOver(s) && !LIVE.id) {
+  while (days > 0 && pendingUserDay(s) !== undefined && !LIVE.id) {
     const r = Cal.advanceDay(s);
     if (r.ok) { days--; continue; }
     if (r.reason !== 'match_due' || !play) break;
@@ -410,7 +412,7 @@ export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play
 /** Sonraki maça kalan OYUN süresi (gün/saat) ve tahmini gerçek süre. Tarih gerçek zamanla aktığı için gün içi kesir calTick'ten hesaplanır. */
 export function etaTxt(s: Save, now = Date.now()): string { const e = nextMatchEta(s, now); const tr = s.lang !== 'en'; if (!e) return '—'; if (e.days === 0 && e.hours === 0 && e.md <= e.today) return tr ? 'bugün maç günü' : 'match day'; return tr ? `${e.days} gün ${e.hours} sa` : `${e.days}d ${e.hours}h`; }
 export function nextMatchEta(s: Save, now = Date.now()): { days: number; hours: number; realMs: number; day: number; md: number; today: number; frac: number } | null {
-  const nd = Cal.nextUserDay(s); if (nd === undefined || seasonOver(s)) return null; const c = Cal.calRead(s); const md = nd; const left0 = md - c.day; if (left0 <= 0) return { days: 0, hours: 0, realMs: 0, day: c.day, md, today: c.day, frac: 1 };
+  const nd = pendingUserDay(s); if (nd === undefined) return null; const c = Cal.calRead(s); const md = nd; const left0 = md - c.day; if (left0 <= 0) return { days: 0, hours: 0, realMs: 0, day: c.day, md, today: c.day, frac: 1 };
   const dayMs = TD.fgDayMs(s); const st = (s as any).calTick; const flowing = s.seasonStarted !== false && (TD.fastMode(s) || TD.isVisible()); const base = st ? (st.prog ?? 0) + (now - (st.seen ?? st.at)) * (st.prog === undefined && st.seen === undefined ? 1 : 1) : 0; const frac = flowing && st ? Math.max(0, Math.min(0.999, base / dayMs)) : 0; const exact = Math.max(0, left0 - frac);
   return { days: Math.floor(exact), hours: Math.floor((exact - Math.floor(exact)) * 24), realMs: exact * TD.intervalMs(s) / 7, day: c.day, md, today: c.day, frac };
 }
