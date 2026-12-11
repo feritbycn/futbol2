@@ -112,7 +112,7 @@ const PEN_RESULT = new Set(['penaltyScored', 'penaltySaved', 'penaltyMissed']);
 /** Penaltı: motor kararı+vuruşu aynı adımda hesaplar; sonuç olayları (gol/kurtarış/kaçan) ve skor, "karar → hazırlık → vuruş" süresi dolana kadar gösterilmez. Sonuç motorda yalnız BİR kez hesaplanır; bu yalnızca gösterim gecikmesidir. */
 export const penLagMs = () => Math.max(0, VC.cfg.pause.penalty - 2000);
 /** Ekranda görünen skor: bekleyen penaltı golü henüz açıklanmadıysa düşülür. */
-export function visibleScore(s: Svc = svc as Svc): [number, number] { const sc = s.engine.score as [number, number]; const late = (s as any).late as { evs: MatchEvent[] } | undefined; if (!late) return [sc[0], sc[1]]; const d: [number, number] = [0, 0]; for (const e of late.evs) if (e.type === 'penaltyScored') d[e.side === 'home' ? 0 : 1]++; return [sc[0] - d[0], sc[1] - d[1]]; }
+export function visibleScore(s: Svc = svc as Svc): [number, number] { const sc = s.engine.score as [number, number]; const late = (s as any).late as { evs: MatchEvent[] } | undefined; if (!late) return [sc[0], sc[1]]; const d: [number, number] = [0, 0]; for (const e of late.evs) if (e.type === 'penaltyScored' || e.type === 'goal') d[e.side === 'home' ? 0 : 1]++; return [sc[0] - d[0], sc[1] - d[1]]; }
 function deliver(s: Svc, evs: MatchEvent[], now: number) {
   if (!evs.length) return; s.events = [...evs.slice().reverse(), ...s.events].slice(0, 300); LIVE.events = s.events; s.lastEventAt = now; evSubs.forEach((f) => f(evs)); notifyBackground(s, evs);
   for (const e of evs) if (e.side === s.side && (e.type === 'injury' || e.type === 'red' || e.type === 'secondYellow')) void import('./push').then((m) => m.relayEvent(e.type === 'injury' ? 'injury' : 'suspension', `${s.id}:${e.tick}:${e.type}`, { name: e.playerName || '' }));
@@ -127,7 +127,10 @@ export function advance(now = Date.now()) {
   const rate = s.tps * s.speed; s.acc += Math.min(dt, 3600) * rate; let n = 0; const evs: MatchEvent[] = [];
   while (s.acc >= 1 && !s.engine.done && n < 4000) { s.acc -= 1; const r = s.engine.step(); s.prev = s.cur; s.cur = r.frame; n++;
     const live = !quiet && dt <= 5 && penLagMs() > 0 && r.events.some((e) => e.type === 'penaltyAwarded') && r.events.some((e) => PEN_RESULT.has(e.type));
-    if (live) { const late = r.events.filter((e) => PEN_RESULT.has(e.type)); for (const e of r.events) if (!PEN_RESULT.has(e.type)) evs.push(e); const cur = (s as any).late; (s as any).late = { at: now + penLagMs(), evs: [...(cur?.evs || []), ...late] }; } else for (const e of r.events) evs.push(e);
+    const vi = !quiet && dt <= 5 && VC.cfg.enabled ? r.events.findIndex((e) => e.type === 'varReview') : -1;
+    if (vi >= 0) { /* V3.5: VAR sonucu kararı açıklanana kadar gizlenir: inceleme olayına kadarkiler hemen, karar + sonuç olayları (gol/iptal/penaltı/kart) inceleme süresi bitince tek paket */
+      for (const e of r.events.slice(0, vi + 1)) evs.push(e); const cur = (s as any).late; const hold = r.events.slice(vi + 1); (s as any).late = { at: Math.max(cur?.at || 0, now + VC.cfg.reviewMs), evs: [...(cur?.evs || []), ...hold] }; }
+    else if (live) { const late = r.events.filter((e) => PEN_RESULT.has(e.type)); for (const e of r.events) if (!PEN_RESULT.has(e.type)) evs.push(e); const cur = (s as any).late; (s as any).late = { at: now + penLagMs(), evs: [...(cur?.evs || []), ...late] }; } else for (const e of r.events) evs.push(e);
     const h = quiet ? null : holdFor(r.events as any, dt > 5);
     if (h) { const need = (h.ms / 1000) * rate; /* gerçek saniye: geçen duvar süresi duraklamadan düşülür (telafide de aynı) */ if (s.acc >= need) s.acc -= need; else { const left = (need - s.acc) / rate; s.acc = 0; s.holdUntil = now + left * 1000; s.holdKind = h.kind; if (h.kind === 'ht') { (s as any).htStart = now; (s as any).htTotal = h.ms; } break; } } }
   if (n) { deliver(s, evs, now); LIVE.speed = s.speed; persist(false, now); bump(); }

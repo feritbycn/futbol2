@@ -26,7 +26,7 @@ export type RoleId =
   | 'anchor' | 'attackingFB' | 'defensiveFB' | 'ballPlayingCB' | 'stopperCB' | 'sweeperKeeper';
 
 export type InjuryType = 'muscle' | 'fatigue' | 'ankle' | 'knee' | 'contact' | 'long';
-export interface Injury { type: InjuryType; matchesLeft: number }
+export interface Injury { type: InjuryType; matchesLeft: number; /** V3.5 gerçek zamanlı tedavi: bitiş (ms), toplam dakika, tür adı */ endAt?: number; startAt?: number; minutes?: number; kind?: string }
 
 export interface Contract { salary: number; seasonsLeft: number; releaseClause?: number | null }
 

@@ -1,3 +1,4 @@
+import * as IRT from '../game/injuryRt';
 import React, { useEffect, useState } from 'react';
 import * as S from '@fi/shared';
 import { getLang } from '../i18n';
@@ -31,7 +32,7 @@ export function HealthCenter() {
         <div className="sm mut">{L(`Reklam başına kalan sürenin yaklaşık %${pct}'i azalır (en az 1 maç). Doktor ${s.staff.doctor || 0}, fizyoterapist ${s.staff.physio || 0}. Reklamsız da iyileşirsin.`, `Each ad cuts about ${pct}% of the remaining time (min 1 match). Doctor ${s.staff.doctor || 0}, physio ${s.staff.physio || 0}. Ads are optional.`)}</div>
         <button className="btn sm sec" style={{ marginTop: 6 }} onClick={() => setBuy(true)}><Icon name="gem" size={14} /> {L('Tedavi paketleri', 'Treatment packs')}</button></div>
       {inj.length === 0 && <div className="card center"><p>{L('Sakat oyuncun yok.', 'No injured players.')}</p></div>}
-      {inj.map((p) => <div key={p.id} className="card"><div className="row" style={{ gap: 8 }}><PlayerCard p={p} small width={58} hideStatus /><div className="sp"><b>{p.name}</b><div className="sm mut">{p.position} · OVR {p.ovr} · {L(...(INJ[p.injury!.type] || [p.injury!.type, p.injury!.type]))}</div><div className="sm">{L('Kalan iyileşme', 'Recovery left')}: <b>{p.injury!.matchesLeft} {L('maç', 'match')}</b></div><div className="sm" style={{ color: 'var(--green)' }}>{L('Tahmini dönüş', 'Expected return')}: {(() => { const rd = D.returnDayFrom(days, p.injury!.matchesLeft); return rd === null ? L('Sezon sonrası', 'After season') : dateStr(s, rd, getLang() === 'tr' ? 'tr' : 'en'); })()}</div></div></div>
+      {inj.map((p) => <div key={p.id} className="card"><div className="row" style={{ gap: 8 }}><PlayerCard p={p} small width={58} hideStatus /><div className="sp"><b>{p.name}</b><div className="sm mut">{p.position} · OVR {p.ovr} · {L(...(INJ[p.injury!.type] || [p.injury!.type, p.injury!.type]))}</div><div className="sm">{L('Tür', 'Type')}: <b>{IRT.kindName(p, getLang() !== 'en') || L(...(INJ[p.injury!.type] || [p.injury!.type, p.injury!.type]))}</b>{p.injury!.minutes ? <> · {L('Şiddet', 'Severity')}: <b>{({ light: L('Hafif', 'Light'), medium: L('Orta', 'Medium'), serious: L('Ciddi', 'Serious'), veryserious: L('Çok ciddi', 'Very serious') })[IRT.sevOf(p.injury!.minutes)]}</b></> : null}</div><div className="sm">{L('Kalan iyileşme', 'Recovery left')}: <b><InjCount end={p.injury!.endAt} fallback={`${p.injury!.matchesLeft} ${L('maç', 'match')}`} /></b></div></div></div>
         <InjDetail p={p} />
         <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}><button className="btn sm" disabled={used >= cfg.limits.health} onClick={() => watch(p.id)}><Icon name="ads" size={14} /> {L('Reklamla tedavi', 'Treat with ad')}</button>
           {TREAT.filter((k) => (d.inv[k] || 0) > 0).map((k) => <button key={k} className="btn sm sec" onClick={() => ask({ product: k, target: `${p.name} · ${p.injury!.matchesLeft} ${L('maç', 'match')}`, ok: () => { const r = mut((x: G.Save) => D.applyProduct(x, k, p.id)) as D.R; notify(r.ok ? `${r.info.before} → ${r.info.after}` : String(r.err)); } })}>{L(...NAMES[k])} ×{d.inv[k]}</button>)}</div></div>)}
@@ -56,3 +57,5 @@ function InjDetail({ p }: { p: G.Save['players'][number] }) {
     {c.planned && <div className="mut">{L('Yoğun tedavi planı uygulandı.', 'Intensive plan applied.')}</div>}
   </div>;
 }
+
+function InjCount({ end, fallback }: { end?: number; fallback: string }) { const [n, setN] = React.useState(Date.now()); React.useEffect(() => { const id = setInterval(() => setN(Date.now()), 1000); return () => clearInterval(id); }, []); return <>{end ? IRT.fmtLeft(end - n) : fallback}</>; }

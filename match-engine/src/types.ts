@@ -81,8 +81,8 @@ export interface MatchResult {
   shots: { side: Side; x: number; y: number; xg: number; result: string; playerId: string; minute: number }[];
   passLinks: Record<Side, Record<string, number>>;
   motm: string; ticks: number;
-  injuries: { playerId: string; side: Side; type: string; matches: number }[];
-  suspensions: { playerId: string; side: Side; matches: number }[];
+  injuries: { playerId: string; side: Side; type: string; matches: number; minutes?: number; kind?: string; sev?: string }[];
+  suspensions: { playerId: string; side: Side; matches: number; reason?: string }[];
   commands: LoggedCommand[];
   subsUsed: Record<Side, number>; tacticChanges: Record<Side, number>;
 }

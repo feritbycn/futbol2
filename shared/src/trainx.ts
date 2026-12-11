@@ -26,11 +26,11 @@ export interface TrainCfg {
   capBase: number; capPerLevel: number; // eşzamanlı antrenman kapasitesi = capBase + capPerLevel × tesis seviyesi (capBase 0 ise sınırsız)
 }
 export const TC_DEFAULT: TrainCfg = {
-  mins: { light: 5, normal: 10, intense: 20 }, restMin: 30, matchPauseMin: 5,
-  gain: { light: 0.6, normal: 1, intense: 1.55 }, fitLoss: { light: 3, normal: 6, intense: 12 }, fatigueUp: { light: 4, normal: 9, intense: 18 },
+  mins: { light: 60, normal: 120, intense: 240 }, restMin: 30, matchPauseMin: 5,
+  gain: { light: 0.6, normal: 1, intense: 1.55 }, fitLoss: { light: 3, normal: 6, intense: 12 }, fatigueUp: { light: 3, normal: 6, intense: 12 },
   ageK: [[19, 1.0], [23, 0.85], [27, 0.6], [31, 0.35], [35, 0.2], [99, 0.12]],
   ovrHard: 1.0, restFit: 32, restFatigue: 28, matchRecovery: 12,
-  inj: [[0, 0.005], [10, 0.0075], [30, 0.02], [50, 0.05], [70, 0.11], [90, 0.2], [100, 0.25]],
+  inj: [[0, 0.0025], [10, 0.0035], [30, 0.007], [50, 0.015], [70, 0.03], [90, 0.06], [100, 0.1]],
   autoMaxPerDay: 6, coachStar: 0.03, facility: 0.03, staff: 0.02, capBase: 0, capPerLevel: 2,
 };
 export function mergeTrainCfg(o: any): TrainCfg {
@@ -38,9 +38,9 @@ export function mergeTrainCfg(o: any): TrainCfg {
   const n = (v: any, lo: number, hi: number, def: number) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : def);
   const rec = (src: any, def: Record<Intensity, number>, lo: number, hi: number) => Object.fromEntries(INTENSITIES.map((k) => [k, n(src?.[k], lo, hi, def[k])])) as Record<Intensity, number>;
   const pairs = (src: any, def: [number, number][], lo: number, hi: number) => (Array.isArray(src) && src.length >= 2 && src.every((x: any) => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1])) ? src.map((x: any) => [x[0], clamp(x[1], lo, hi)] as [number, number]).sort((a, b) => a[0] - b[0]) : def);
-  return { mins: rec(o.mins, d.mins, 1, 600), restMin: n(o.restMin, 1, 1440, d.restMin), matchPauseMin: n(o.matchPauseMin, 0, 120, d.matchPauseMin), gain: rec(o.gain, d.gain, 0.05, 5), fitLoss: rec(o.fitLoss, d.fitLoss, 0, 60), fatigueUp: rec(o.fatigueUp, d.fatigueUp, 0, 80),
+  return { mins: rec(o.mins, d.mins, 1, 1440), restMin: n(o.restMin, 1, 1440, d.restMin), matchPauseMin: n(o.matchPauseMin, 0, 120, d.matchPauseMin), gain: rec(o.gain, d.gain, 0.05, 5), fitLoss: rec(o.fitLoss, d.fitLoss, 0, 60), fatigueUp: rec(o.fatigueUp, d.fatigueUp, 0, 80),
     ageK: pairs(o.ageK, d.ageK, 0.01, 3), ovrHard: n(o.ovrHard, 0, 3, d.ovrHard), restFit: n(o.restFit, 0, 100, d.restFit), restFatigue: n(o.restFatigue, 0, 100, d.restFatigue), matchRecovery: n(o.matchRecovery, 0, 60, d.matchRecovery),
-    inj: pairs(o.inj, d.inj, 0, 0.9), autoMaxPerDay: n(o.autoMaxPerDay, 0, 50, d.autoMaxPerDay), coachStar: n(o.coachStar, 0, 0.2, d.coachStar), facility: n(o.facility, 0, 0.2, d.facility), staff: n(o.staff, 0, 0.2, d.staff), capBase: Math.round(n(o.capBase, 0, 200, d.capBase)), capPerLevel: Math.round(n(o.capPerLevel, 0, 50, d.capPerLevel)) };
+    inj: pairs(o.inj, d.inj, 0, 0.5), autoMaxPerDay: n(o.autoMaxPerDay, 0, 50, d.autoMaxPerDay), coachStar: n(o.coachStar, 0, 0.2, d.coachStar), facility: n(o.facility, 0, 0.2, d.facility), staff: n(o.staff, 0, 0.2, d.staff), capBase: Math.round(n(o.capBase, 0, 200, d.capBase)), capPerLevel: Math.round(n(o.capPerLevel, 0, 50, d.capPerLevel)) };
 }
 export const TC = { cfg: structuredClone(TC_DEFAULT) as TrainCfg };
 
@@ -111,3 +111,20 @@ export function applyRest(p: Player, x: TrainCtx = {}): { fitGain: number; fatGa
   return { fitGain: Math.round(p.fitness - f0), fatGain: Math.round(t0 - effFatigue(p)) };
 }
 export const restEtaMin = (p: Pick<Player, 'fitness'> & { fatigue?: number }, cfg: TrainCfg = TC.cfg) => { const need = Math.max((100 - p.fitness) / cfg.restFit, (p.fatigue ?? 0) / cfg.restFatigue); return Math.ceil(need) * cfg.restMin; };
+
+// ---- V3.5: gerçek zamanlı sakatlık türleri ----
+export type InjSeverity = 'light' | 'medium' | 'serious' | 'veryserious';
+export interface InjKind { id: string; sev: InjSeverity; min: number; max: number; legacy: 'muscle' | 'fatigue' | 'ankle' | 'knee' | 'contact' | 'long'; w: number }
+export const INJ_KINDS: InjKind[] = [
+  { id: 'precaution', sev: 'light', min: 15, max: 30, legacy: 'fatigue', w: 20 }, { id: 'knock', sev: 'light', min: 30, max: 30, legacy: 'contact', w: 25 }, { id: 'cramp', sev: 'light', min: 15, max: 30, legacy: 'fatigue', w: 15 }, { id: 'spasm', sev: 'light', min: 60, max: 120, legacy: 'muscle', w: 15 },
+  { id: 'strain', sev: 'medium', min: 120, max: 240, legacy: 'muscle', w: 8 }, { id: 'ankle', sev: 'medium', min: 180, max: 360, legacy: 'ankle', w: 7 }, { id: 'shoulder', sev: 'medium', min: 240, max: 480, legacy: 'contact', w: 5 },
+  { id: 'tear', sev: 'serious', min: 360, max: 720, legacy: 'muscle', w: 2.4 }, { id: 'meniscus', sev: 'serious', min: 720, max: 1440, legacy: 'knee', w: 1.6 },
+  { id: 'ligament', sev: 'veryserious', min: 1440, max: 2160, legacy: 'knee', w: 0.4 }, { id: 'fracture', sev: 'veryserious', min: 1440, max: 2880, legacy: 'long', w: 0.4 }, { id: 'acl', sev: 'veryserious', min: 2880, max: 4320, legacy: 'long', w: 0.2 },
+];
+/** Dağılım: hafif %75, orta %20, ciddi %4, çok ciddi %1 (ağırlıklar toplamı 100). r1: tür seçimi, r2: süre içinde konum (0–1). */
+export function pickInjury(r1: number, r2: number): { kind: string; sev: InjSeverity; minutes: number; legacy: InjKind['legacy'] } {
+  let x = r1 * INJ_KINDS.reduce((a, k) => a + k.w, 0); let k = INJ_KINDS[INJ_KINDS.length - 1]; for (const c of INJ_KINDS) { if (x < c.w) { k = c; break; } x -= c.w; }
+  return { kind: k.id, sev: k.sev, minutes: Math.round(k.min + (k.max - k.min) * r2), legacy: k.legacy };
+}
+/** Maç dakikalarına dağıtılan sakatlık olasılığı: 90 dk'lık risk P için d dakikalık parça 1-(1-P)^(d/90) (tik sayısından bağımsız). */
+export const hazardFor = (P: number, minutes: number) => 1 - Math.pow(1 - Math.min(0.99, Math.max(0, P)), minutes / 90);

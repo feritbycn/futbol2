@@ -1,6 +1,6 @@
 import {
   AttrKey, Position, Tactics, Player, createRng, Rng, clamp, positionFit, getRole, roleEffect, skillBonus,
-  FORMATIONS, getFormation, fullMatchInjury, DEFAULT_TACTICS, RoleId, posGroup,
+  FORMATIONS, getFormation, fullMatchInjury, hazardFor, pickInjury, DEFAULT_TACTICS, RoleId, posGroup,
 } from '@fi/shared';
 import { TUNING } from './tuning';
 import { REF as RF, RULE_VERSION, makeReferee, Referee, Incident } from './rules';
@@ -274,18 +274,17 @@ export class MatchEngine {
         const st = l.p.attrs.stamina, endu = 1 - skillBonus(l.p, 'enduranceMaster') * 2;
         l.fit = Math.max(0, l.fit - f * act * (1.35 - st / 100) * endu);
         l.heat[0] += 0; // no-op
-        const pInj = (fullMatchInjury(l.p) / TUNING.injuryTicks) * (1 + Math.max(0, l.p.fitness - l.fit) / 200) * (t.tackling === 'aggressive' ? 1.0 : 1) * (this.sides[other(sd)].tactics.tackling === 'aggressive' ? 1.15 : 1) * (l.pos === 'GK' ? 0.4 : 1);
+        const total = Math.max(1, this.halfLen * 2); const P0 = fullMatchInjury(l.p); // V3.5: tablo (90 dk) → tik başına tehlike, tik sayısından bağımsız
+        const pInj = hazardFor(P0, 90 / total) * (1 + Math.max(0, l.p.fitness - l.fit) / 400) * (this.sides[other(sd)].tactics.tackling === 'aggressive' ? 1.1 : 1) * (l.pos === 'GK' ? 0.4 : 1) * (l.injured ? 0 : 1);
         if (this.rng.next() < pInj) this.injure(s, l);
       }
     }
   }
   private injure(s: SideState, l: Live) {
-    const r = this.rng.next();
-    const type = r < 0.35 ? 'muscle' : r < 0.5 ? 'fatigue' : r < 0.68 ? 'ankle' : r < 0.78 ? 'knee' : r < 0.97 ? 'contact' : 'long';
-    const matches = { muscle: this.rng.int(1, 3), fatigue: 1, ankle: this.rng.int(2, 5), knee: this.rng.int(4, 10), contact: this.rng.int(1, 4), long: this.rng.int(8, 20) }[type];
+    const pk = pickInjury(this.rng.next(), this.rng.next()); const type = pk.legacy; const matches = Math.max(1, Math.min(36, Math.round(pk.minutes / 120)));
     l.injured = true;
-    this.injuries.push({ playerId: l.p.id, side: s.side, type, matches });
-    this.emit('injury', s.side, { ...this.nm(l), data: { type, matches } });
+    this.injuries.push({ playerId: l.p.id, side: s.side, type, matches, minutes: pk.minutes, kind: pk.kind, sev: pk.sev });
+    this.emit('injury', s.side, { ...this.nm(l), data: { type, matches, minutes: pk.minutes, kind: pk.kind, sev: pk.sev } });
     this.extraTicks += 3;
     // oyuncu çıkması gerekir: otomatik asistan yoksa 10 kişi devam eder (oyuncu hâlâ sahada ama %60 etkin)
     l.fit = Math.min(l.fit, 35);
@@ -628,17 +627,20 @@ export class MatchEngine {
 
   private yellowCard(s: SideState, l: Live) {
     l.yellows++; l.yc++; s.stats.yellow++; this.extraTicks += 1;
-    if (l.yellows >= 2) { this.emit('secondYellow', s.side, { ...this.nm(l), data: { ...(this.foulCtx || {}) } }); this.sendOff(s, l, 1); }
+    if (l.yellows >= 2) { this.emit('secondYellow', s.side, { ...this.nm(l), data: { ...(this.foulCtx || {}) } }); this.sendOff(s, l, 1, 'secondYellow'); }
     else this.emit('yellow', s.side, { ...this.nm(l), data: { ...(this.foulCtx || {}) } });
   }
   private redCard(s: SideState, l: Live, second: boolean) {
-    this.emit('red', s.side, { ...this.nm(l), data: { ...(this.foulCtx || {}) } });
-    const m = this.rng.weighted([1, 2, 3], [70, 25, 5]);
-    this.sendOff(s, l, m);
+    // V3.5: gerçek kırmızı kart gerekçesi + gerekçeye bağlı ceza aralığı (ayrı rastgelelik akışı: maç gidişatını değiştirmez)
+    const c: any = this.foulCtx || {}; const R = this.arng; const rg = (a: number, b: number) => R.int(a, b);
+    const rs = c.dangerous && !c.inBox ? { r: 'dangerous', m: rg(1, 2) } : c.inBox || c.reason === 'attack' ? (R.chance(0.65) ? { r: 'dogso', m: 1 } : { r: 'serious', m: rg(2, 3) })
+      : c.severity === 3 ? (() => { const x = R.next(); return x < 0.5 ? { r: 'serious', m: rg(2, 3) } : x < 0.7 ? { r: 'violent', m: rg(3, 5) } : x < 0.82 ? { r: 'unsporting', m: rg(2, 4) } : x < 0.92 ? { r: 'abuse', m: rg(2, 4) } : { r: 'fight', m: rg(3, 5) }; })() : { r: 'serious', m: rg(2, 3) };
+    this.emit('red', s.side, { ...this.nm(l), data: { ...(this.foulCtx || {}), redReason: rs.r, matches: rs.m } });
+    this.sendOff(s, l, rs.m, rs.r);
   }
-  private sendOff(s: SideState, l: Live, matches: number) {
+  private sendOff(s: SideState, l: Live, matches: number, reason = 'secondYellow') {
     l.sentOff = true; l.active = false; l.rc++; l.offTick = this.tick; s.stats.red++; this.extraTicks += 1;
-    this.suspensions.push({ playerId: l.p.id, side: s.side, matches });
+    this.suspensions.push({ playerId: l.p.id, side: s.side, matches, reason });
     if (s.auto && l.pos === 'GK' && s.subsUsed < this.rules.maxSubs) {
       // kaleci kırmızı: yedek kaleci gir, bir saha oyuncusu çık
       const gk = s.live.find((x) => !x.active && !x.sentOff && x.p.position === 'GK');

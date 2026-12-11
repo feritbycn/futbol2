@@ -1,3 +1,4 @@
+import * as IR from './injuryRt';
 import * as S from '@fi/shared';
 import type { Save } from './state';
 import type { Player } from '@fi/shared';
@@ -24,7 +25,7 @@ export function intensivePlan(s: Save, pid: string, rd: { day: (s: Save) => any;
   if (liveMatchId()) return { ok: false, err: 'in_match' }; const p = s.players.find((x) => x.id === pid); if (!p?.injury) return { ok: false, err: 'no_injury' }; const c = caseOf(s, p)!; if (!c.planEligible) return { ok: false, err: c.planned ? 'plan_used' : 'not_eligible' };
   const u = rd.day(s); u.cats ||= {}; if ((u.cats.health || 0) + 2 > rd.limitHealth) return { ok: false, err: 'category_limit' }; if (u.total + 2 > rd.limitTotal) return { ok: false, err: 'total_limit' };
   const before = p.injury.matchesLeft; const after = planAfter(before, p.injury.type); if (after >= before) return { ok: false, err: 'min_reached' };
-  u.total += 2; u.cats.health = (u.cats.health || 0) + 2; p.injury.matchesLeft = after; (p.injury as any)._planned = true; if (after <= 0) { markEarly(s, p, c); p.injury = null; } return { ok: true, before, after };
+  u.total += 2; u.cats.health = (u.cats.health || 0) + 2; IR.rescale(p, before, after, Date.now()); p.injury.matchesLeft = after; (p.injury as any)._planned = true; if (after <= 0) { markEarly(s, p, c); p.injury = null; } return { ok: true, before, after };
 }
 /** Erken dönen oyuncuya nüks riski işareti. */
 export function markEarly(s: Save, p: Player, c: InjCase) { if (c.treated > 0 || c.left < c.normalLeft) (p as any)._early = { risk: Math.min(35, 5 + 5 * Math.max(1, c.treated)), type: c.type, matches: Math.max(1, Math.ceil(c.origin / 2)), season: s.season }; }

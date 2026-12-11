@@ -4,6 +4,8 @@ export type MKind = 'goal' | 'conceded' | 'yellow' | 'red' | 'offside' | 'varRev
 export type MNMode = 'detailed' | 'compact' | 'important' | 'strip' | 'off';
 export const MN_MODES: MNMode[] = ['detailed', 'compact', 'important', 'strip', 'off'];
 export interface SubInfo { side: 'home' | 'away'; outName: string; inName: string; outPid: string; inPid: string; reasonKey: string; injuryType?: string; subNo?: number; max?: number }
+const RR: Record<string, [string, string]> = { secondYellow: ['İkinci sarı kart', 'Second yellow card'], dogso: ['Net gol şansını faulle engelleme', 'Denying a clear goal-scoring chance'], handgoal: ['Eliyle gole engel olma', 'Handball denying a goal'], dangerous: ['Tehlikeli müdahale', 'Dangerous tackle'], serious: ['Ağır faul', 'Serious foul play'], violent: ['Şiddet içeren hareket', 'Violent conduct'], unsporting: ['Sportmenlik dışı davranış', 'Unsporting behaviour'], abuse: ['Hakeme itiraz / hakaret', 'Abusive language to the referee'], fight: ['Kavga / tartışma', 'Fighting'] };
+export const redText = (r: string, m: number, tr: boolean) => { const x = RR[r]; if (!x) return undefined; return `${x[tr ? 0 : 1]}${m > 0 ? (tr ? ` · ${m} maç ceza` : ` · ${m}-match ban`) : ''}`; };
 export interface RawEv { sub?: SubInfo; oid?: string; pid?: string; until?: number; key: string; type: string; side: 'home' | 'away'; minute: number; extra?: number; playerName?: string; otherName?: string; data?: Record<string, any>; score?: [number, number] }
 export interface Ctx { mySide: 'home' | 'away'; home: string; away: string; tr: boolean }
 import { varView, type VarView } from './varView';
@@ -29,8 +31,8 @@ export function toastFromEvent(e: RawEv, c: Ctx, mode: MNMode): Omit<MToast, 'id
     case 'penaltyMissed': kind = 'penalty'; if (d.annulled) return null; label = d.outcome === 'post' ? T('PENALTI DİREKTEN DÖNDÜ!', 'PENALTY HIT THE POST!') : T('PENALTI KAÇTI!', 'PENALTY MISSED!'); extra = d.outcome === 'post' ? undefined : T('Top auta gitti.', 'The ball went wide.'); break;
     case 'penaltySaved': kind = 'penalty'; label = T('PENALTI KURTARILDI!', 'PENALTY SAVED!'); extra = T('Kaleci harika bir kurtarış yaptı.', 'What a save by the keeper.'); break;
     case 'yellow': kind = 'yellow'; label = T('SARI KART', 'YELLOW CARD'); break;
-    case 'secondYellow': kind = 'red'; label = T('İKİNCİ SARI · KIRMIZI', 'SECOND YELLOW · RED'); break;
-    case 'red': kind = 'red'; label = T('KIRMIZI KART', 'RED CARD'); break;
+    case 'secondYellow': kind = 'red'; label = T('İKİNCİ SARI · KIRMIZI', 'SECOND YELLOW · RED'); extra = redText('secondYellow', 1, tr); break;
+    case 'red': kind = 'red'; label = T('KIRMIZI KART', 'RED CARD'); extra = redText(String(d.redReason || ''), Number(d.matches) || 0, tr); break;
     case 'offside': kind = 'offside'; label = T('OFSAYT', 'OFFSIDE'); break;
     case 'varReview': kind = 'varReview'; label = T('VAR İNCELEMESİ', 'VAR REVIEW'); extra = (SUBJ[String(d.subject)] || ['', ''])[tr ? 0 : 1] || undefined; rid = String(d.reviewId || ''); break;
     case 'varDecision': { kind = 'varDecision'; rid = String(d.reviewId || ''); const over = d.status === 'overturned';

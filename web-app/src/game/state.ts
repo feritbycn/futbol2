@@ -5,7 +5,7 @@ import {
   Player, Tactics, DEFAULT_TACTICS, RoleId, Gender, buildWorld, ClubDef, LeagueDef, World, generateBotSquad, generatePlayer, createRng, hashString,
   roundRobin, Fixture, Row, applyResult, sortTable, emptyRow, DEFAULT_ECONOMY, applyXp, marketValue, weeklySalary, maxSalePrice, transferTax, loanFee,
   LoanTerm, LOAN_MATCHES, STADIUM_STAGES, stadiumUpgradeCost, attendance, getFormation, autoLineup, autoBench, teamStrength, TRAININGS, TrainingId, TC,
-  getTraining, applyTraining, canStarUp, ovrAt, isAvailable, FORMATIONS, clamp, refreshOvr, emptyStats, COUNTRIES, SkillId, SKILL_FOR_GK, SKILL_FOR_FIELD,
+  getTraining, applyTraining, canStarUp, ovrAt, isAvailable, posGroup, FORMATIONS, clamp, refreshOvr, emptyStats, COUNTRIES, SkillId, SKILL_FOR_GK, SKILL_FOR_FIELD,
 } from '@fi/shared';
 import type { Eco } from '@fi/shared';
 import { classify, CARD_STORE_MAX } from '@fi/shared';
@@ -26,6 +26,7 @@ import * as TD from './autoTd';
 import * as CK from './clockAcct';
 import * as IC from './injuryCase';
 import * as TrainJobs from './train';
+import * as IR from './injuryRt';
 import * as FDK from './fdk';
 import * as Cel from './celebrate';
 import * as SP from './seasonPass';
@@ -179,12 +180,23 @@ export function staffBonus(s: Save) { return clamp(Object.values(s.staff).reduce
 export function mySetup(s: Save, over: Partial<{ mode: Save['mode']; tactics: Tactics }> = {}): TeamSetup {
   const st = mySetupBase(s, over); if (s.autoRules) st.autoRules = s.autoRules as any; return st;
 }
+/** V3.5: antrenmandaki oyuncular kadroya giremez — motor kurulumunda da (yalnız arayüzde değil) zorlanır; kayıt değişmez, maça özel kadro üretilir. */
+export function squadGuard(s: Save): { lineupIds: string[]; benchIds: string[]; swaps: { out: string; in: string }[]; blocked: boolean } {
+  const busy = new Set(s.players.filter((p) => (p as any).trainBusy).map((p) => p.id)); const swaps: { out: string; in: string }[] = [];
+  if (!busy.size) return { lineupIds: s.lineupIds, benchIds: s.benchIds, swaps, blocked: false };
+  const ok = (p: Player) => isAvailable(p) && !(p as any)._loanedOut; const xi = [...s.lineupIds]; let bench = s.benchIds.filter((id) => !busy.has(id)); const used = new Set(xi);
+  const byId = new Map(s.players.map((p) => [p.id, p])); let blocked = false;
+  for (let i = 0; i < xi.length; i++) { if (!busy.has(xi[i])) continue; const old = byId.get(xi[i])!; const g = posGroup(old.position);
+    const cand = [...bench.map((id) => byId.get(id)!), ...s.players.filter((p) => !used.has(p.id) && !bench.includes(p.id))].filter((p) => p && ok(p) && !used.has(p.id)).sort((a, b) => (posGroup(b.position) === g ? 1000 : 0) + b.ovr - ((posGroup(a.position) === g ? 1000 : 0) + a.ovr))[0];
+    if (!cand) { blocked = true; continue; } swaps.push({ out: xi[i], in: cand.id }); used.delete(xi[i]); xi[i] = cand.id; used.add(cand.id); bench = bench.filter((id) => id !== cand.id); }
+  return { lineupIds: xi, benchIds: bench, swaps, blocked };
+}
 function mySetupBase(s: Save, over: Partial<{ mode: Save['mode']; tactics: Tactics }> = {}): TeamSetup {
-  const players = s.players.filter((p) => !(p as any)._loanedOut);
+  const players = s.players.filter((p) => !(p as any)._loanedOut && !(p as any).trainBusy); const sg = squadGuard(s);
   const b = s.boosts;
   return buildSetup({
     clubId: MY_ID, name: s.club.name, short: s.club.short, color: s.kits?.home.c1 || s.club.colors[0], gender: s.club.gender, players, formationId: s.formationId,
-    tactics: over.tactics || s.tactics, lineupIds: s.lineupIds.length === 11 ? s.lineupIds : undefined, benchIds: s.benchIds, roles: s.roles,
+    tactics: over.tactics || s.tactics, lineupIds: sg.lineupIds.length === 11 ? sg.lineupIds : undefined, benchIds: sg.benchIds, roles: s.roles,
     chemistry: clamp(s.chemistry + (b.chemistry > 0 ? 4 : 0), 0, 100), morale: clamp(s.morale + (b.morale > 0 ? 5 : 0), 0, 100), tactical: s.tactical, staffBonus: staffBonus(s), mode: over.mode || s.mode, setPieces: validSetPieces(s),
   });
 }
@@ -250,14 +262,14 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     p.morale = clamp(p.morale + (won ? 4 : drew ? 0 : -4), 10, 100);
     while (p.xp >= 60 + p.level * 14 && p.level < 100) { p.xp -= 60 + p.level * 14; p.level++; p.devPoints++; }
   }
-  for (const inj of res.injuries.filter((x) => x.side === mySide)) { const p = byId.get(inj.playerId); if (p) { Career.recordInjury(s, p, String(inj.type), inj.matches); p.injury = { type: inj.type as any, matchesLeft: inj.matches }; } }
+  for (const inj of res.injuries.filter((x) => x.side === mySide)) { const p = byId.get(inj.playerId); if (p) { Career.recordInjury(s, p, String(inj.type), inj.matches); IR.apply(s, p, inj as any, TrainJobs.clock(s)); } }
   for (const sp of res.suspensions.filter((x) => x.side === mySide)) { const p = byId.get(sp.playerId); if (p) { p.suspension = Math.max(p.suspension, sp.matches); const sec = res.events.some((e) => e.type === 'secondYellow' && e.playerId === sp.playerId); const ev = res.events.filter((e) => (e.type === 'red' || e.type === 'secondYellow') && e.playerId === sp.playerId)[0]; recordPenalty(s, p.id, { kind: classify({ secondYellow: sec, red: true, matches: sp.matches }), total: sp.matches, matchId: `${s.season}-${f.round ?? s.round}-${f.id ?? ''}`, opponent: f.home === MY_ID ? f.away : f.home, comp: 'league', round: s.round, minute: ev?.minute ?? 0, reason: sec ? 'second_yellow' : 'red', ctx: ev?.data }); } }
   // Dinlenen oyuncular toparlanır; sakat/cezalı sayaçları düşer
   const played = new Set(res.players.filter((x) => x.side === mySide).map((x) => x.id)); const susBefore = s.players.filter((p) => p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id)).map((p) => p.id);
   for (const p of s.players) {
     if (!played.has(p.id)) { p.fitness = clamp(p.fitness + 45, 0, 100); p.fatigue = clamp((p.fatigue || 0) - TC.cfg.matchRecovery, 0, 100); }
     else { p.fitness = clamp(p.fitness + 28, 0, 100); p.fatigue = clamp((p.fatigue || 0) - 4, 0, 100); }
-    if (p.injury && !res.injuries.some((i) => i.playerId === p.id)) { p.injury.matchesLeft--; if (p.injury.matchesLeft <= 0) { const c0 = { ...(IC.caseOf(s, p) as IC.InjCase), left: 0 }; if (c0.treated > 0 || (p.injury as any)._planned) IC.markEarly(s, p, c0); p.injury = null; } }
+    if (p.injury && !p.injury.endAt && !res.injuries.some((i) => i.playerId === p.id)) { p.injury.matchesLeft--; if (p.injury.matchesLeft <= 0) { const c0 = { ...(IC.caseOf(s, p) as IC.InjCase), left: 0 }; if (c0.treated > 0 || (p.injury as any)._planned) IC.markEarly(s, p, c0); p.injury = null; } }
     if (p.suspension > 0 && !res.suspensions.some((x) => x.playerId === p.id) && !played.has(p.id)) p.suspension--;
     else if (p.suspension > 0 && played.has(p.id) === false) p.suspension--;
   }

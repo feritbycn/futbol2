@@ -1228,3 +1228,4 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .sb.rm,.sb.rm *{animation-name:sbFade!important}.sb.rm .sb-p.out{animation-name:sbOutRm!important}.sb.rm .sb-p.in{animation-name:sbInRm!important}.sb.rm .sb-ar{animation:none!important}
 @keyframes sbFade{0%{opacity:0}6.25%{opacity:1}93.75%{opacity:1}100%{opacity:0}}
 @keyframes sbOutRm{0%{opacity:0}6.25%{opacity:1}43.75%{opacity:1}44%{opacity:0}100%{opacity:0}}@keyframes sbInRm{0%,44%{opacity:0}44.5%{opacity:1}100%{opacity:1}}
+.st.trn{display:inline-flex;align-items:center;gap:2px;font-size:9px}.trtick{font-variant-numeric:tabular-nums;font-size:9px}

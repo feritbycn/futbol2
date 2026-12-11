@@ -67,9 +67,11 @@ export function Stars({ n, max = 7, small }: { n: number; max?: number; small?: 
   return <span className={`stars ${small ? 's' : ''}`}>{Array.from({ length: max }, (_, i) => <i key={i} className={i < n ? 'on' : ''}>★</i>)}</span>;
 }
 export const Flag = ({ cc }: { cc: string }) => <span className="flag" title={cc}>{flag(cc)}</span>;
+function TrainTick({ end }: { end: number }) { const [n, setN] = React.useState(Date.now()); React.useEffect(() => { const id = setInterval(() => setN(Date.now()), 1000); return () => clearInterval(id); }, []); const q = Math.max(0, Math.ceil((end - n) / 1000)); const f = (x: number) => String(x).padStart(2, '0'); return <b className="trtick">{f(Math.floor(q / 3600))}:{f(Math.floor((q % 3600) / 60))}:{f(q % 60)}</b>; }
 export function StatusIcons({ p, warnPos }: { p: Player; warnPos?: boolean }) {
   return (
     <span className="sti">
+      {(p as any).trainBusy > 1 && <span className="st trn" style={{ color: '#f59e0b' }}><Icon name="dumbbell" size={12} /><TrainTick end={(p as any).trainBusy} /></span>}
       {p.injury && <span className="st inj"><Icon name="injury" size={12} /></span>}
       {p.suspension > 0 && <span className="st red"><Icon name="redcard" size={12} /></span>}
       {p.fitness < 60 && !p.injury && <span className="st fit"><Icon name="battery" size={12} /></span>}

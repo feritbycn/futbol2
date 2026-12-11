@@ -11,7 +11,8 @@ import { createApp } from '../server/src/app';
 import { MemoryStore } from '../server/src/store';
 
 const T0 = 1_800_000_000_000; const MIN = 60_000;
-beforeEach(() => { TC.cfg = mergeTrainCfg(null); });
+// V3.5: varsayılan süreler 1/2/4 saat (tests/v35-stages.test.ts); bu eski dosya, yönetim panelinden ayarlanabilir kısa süreli yapılandırmayla çalışır.
+beforeEach(() => { TC.cfg = mergeTrainCfg({ mins: { light: 5, normal: 10, intense: 20 } }); });
 const field = (s: G.Save) => s.players.find((p) => p.position !== 'GK' && !p.injury)!;
 describe('süreli antrenman', () => {
   it('yoğunluğa göre süre (5/10/20 dk); aynı oyuncuya ikinci iş, sakata ve uygun olmayan alana iş verilemez', () => {
@@ -65,7 +66,7 @@ describe('süreli antrenman', () => {
   });
   it('yorgunluk durumları ve tam maç sakatlık ihtimali spec bantlarında', () => {
     const P = (fat: number, fit = 100) => ({ fitness: fit, fatigue: fat, age: 26, attrs: { stamina: 60 } } as any);
-    const bands: [number, number, number][] = [[5, 0.005, 0.01], [30, 0.01, 0.03], [50, 0.03, 0.07], [70, 0.07, 0.15], [90, 0.15, 0.25]]; for (const [fat, lo, hi] of bands) { const v = fullMatchInjury(P(fat)); expect(v).toBeGreaterThanOrEqual(lo * 0.9); expect(v).toBeLessThanOrEqual(hi * 1.1); }
+    const bands: [number, number, number][] = [[5, 0.0025, 0.0035], [30, 0.007, 0.007], [50, 0.015, 0.015], [70, 0.03, 0.03], [90, 0.06, 0.06]]; for (const [fat, lo, hi] of bands) { const v = fullMatchInjury(P(fat)); expect(v).toBeGreaterThanOrEqual(lo * 0.9); expect(v).toBeLessThanOrEqual(hi * 1.05); }
     expect(fatLevel(10)).toBe('rested'); expect(fatLevel(30)).toBe('slight'); expect(fatLevel(50)).toBe('tired'); expect(fatLevel(70)).toBe('very'); expect(fatLevel(95)).toBe('exhausted');
     expect(fullMatchInjury({ ...P(30), age: 35 })).toBeGreaterThan(fullMatchInjury(P(30))); expect(effFatigue({ fitness: 40 } as any)).toBeGreaterThan(0);
   });
@@ -89,13 +90,13 @@ describe('süreli antrenman', () => {
   });
   it('yönetim ayarı: süreler değişir (yeni işlere), devam eden iş etkilenmez; uç değerler sınırlanır', () => {
     const s = mkSave(8); const [a, b] = s.players.filter((p) => p.position !== 'GK'); TR.start(s, [a.id], 'pass', undefined, 'normal', T0); TC.cfg = mergeTrainCfg({ ...TC_DEFAULT, mins: { light: 2, normal: 3, intense: 7 } }); TR.start(s, [b.id], 'pass', undefined, 'normal', T0);
-    const J = TR.jobs(s); expect(J[0].endAt - J[0].startAt).toBe(10 * MIN); expect(J[1].endAt - J[1].startAt).toBe(3 * MIN); expect(mergeTrainCfg({ mins: { light: -5, normal: 99999, intense: 'x' } }).mins).toEqual({ light: 1, normal: 600, intense: 20 });
+    const J = TR.jobs(s); expect(J[0].endAt - J[0].startAt).toBe(10 * MIN); expect(J[1].endAt - J[1].startAt).toBe(3 * MIN); expect(mergeTrainCfg({ mins: { light: -5, normal: 99999, intense: 'x' } }).mins).toEqual({ light: 1, normal: 1440, intense: 240 });
   });
   it('sunucu: /api/train/config varsayılanı verir; yönetici güncelleyince herkese yansır', async () => {
     const { server } = createApp(new MemoryStore(), { jwtSecret: 't', adminToken: 'adm' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    try { const d = await (await fetch(`${base}/api/train/config`)).json(); expect(d.cfg.mins.normal).toBe(10);
+    try { const d = await (await fetch(`${base}/api/train/config`)).json(); expect(d.cfg.mins.normal).toBe(TC_DEFAULT.mins.normal);
       const put = await fetch(`${base}/admin/train-cfg`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-admin-token': 'adm' }, body: JSON.stringify({ mins: { light: 4 }, restMin: 45 }) }); expect(put.status).toBe(200);
-      const d2 = await (await fetch(`${base}/api/train/config`)).json(); expect(d2.cfg.mins.light).toBe(4); expect(d2.cfg.mins.normal).toBe(10); expect(d2.cfg.restMin).toBe(45);
+      const d2 = await (await fetch(`${base}/api/train/config`)).json(); expect(d2.cfg.mins.light).toBe(4); expect(d2.cfg.mins.normal).toBe(TC_DEFAULT.mins.normal); expect(d2.cfg.restMin).toBe(45);
       expect((await fetch(`${base}/admin/train-cfg`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBeGreaterThanOrEqual(401);
     } finally { server.close(); }
   });
@@ -104,7 +105,7 @@ describe('süreli antrenman', () => {
 describe('3/5: tesis kapasitesi ve canlı diziliş', () => {
   it('kapasite varsayılan sınırsız; admin açınca eşzamanlı antrenman kapasitesi uygulanır (taban + seviye × katsayı); dinlenme sayılmaz', () => {
     const s = mkSave(30); const ids = s.players.filter((p) => p.position !== 'GK').slice(0, 10).map((p) => p.id); expect(TR.capacity(s)).toBe(Infinity);
-    TC.cfg = mergeTrainCfg({ capBase: 3, capPerLevel: 2 }); s.facilities.training = 1; expect(TR.capacity(s)).toBe(5);
+    TC.cfg = mergeTrainCfg({ capBase: 3, capPerLevel: 2, mins: { light: 5, normal: 10, intense: 20 } }); s.facilities.training = 1; expect(TR.capacity(s)).toBe(5);
     const r = TR.start(s, ids, 'pass', undefined, 'light', T0); expect(r.started.length).toBe(5); expect(r.rejected.filter((x) => x.err === 'full').length).toBe(5);
     expect(TR.startRest(s, [ids[7]], T0).started.length).toBe(1); TR.tick(s, T0 + 6 * MIN); expect(TR.start(s, [ids[8]], 'pass', undefined, 'light', T0 + 6 * MIN).started.length).toBe(1);
   });

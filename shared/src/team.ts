@@ -5,7 +5,8 @@ import { clamp } from './rng';
 
 export interface Assigned { player: Player; slot: FormationSlot; slotIndex: number }
 
-export const isAvailable = (p: Player) => !p.injury && p.suspension <= 0;
+/** Tek uygunluk kuralı: sakat, cezalı veya (V3.5) devam eden antrenmandaki oyuncu maça çıkamaz. */
+export const isAvailable = (p: Player) => !p.injury && p.suspension <= 0 && !(p as any).trainBusy;
 
 export function slotScore(p: Player, slotPos: Position): number {
   return ovrAt(p, slotPos) * (0.9 + 0.1 * (p.fitness / 100)) * (isAvailable(p) ? 1 : 0.4);
