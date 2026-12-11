@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { inflateSync } from 'node:zlib';
+/** Saf Node PNG alfa okuyucu (RGBA 8-bit, tüm filtreler; Python/PIL gerektirmez) */
+function alphaOf(path: string) {
+  const b = readFileSync(path); let o = 8, w = 0, h = 0, ct = 0; const ch: Buffer[] = [];
+  while (o < b.length) { const n = b.readUInt32BE(o), t = b.toString('latin1', o + 4, o + 8); if (t === 'IHDR') { w = b.readUInt32BE(o + 8); h = b.readUInt32BE(o + 12); ct = b[o + 17]; } if (t === 'IDAT') ch.push(b.subarray(o + 8, o + 8 + n)); o += 12 + n; }
+  if (ct !== 6) throw new Error('RGBA PNG bekleniyor'); const raw = inflateSync(Buffer.concat(ch)); const bpp = 4, st = w * bpp; const px = Buffer.alloc(h * st);
+  for (let y = 0; y < h; y++) { const f = raw[y * (st + 1)]; for (let i = 0; i < st; i++) { const v = raw[y * (st + 1) + 1 + i]; const a = i >= bpp ? px[y * st + i - bpp] : 0, u = y ? px[(y - 1) * st + i] : 0, c = y && i >= bpp ? px[(y - 1) * st + i - bpp] : 0; let r = v; if (f === 1) r = v + a; else if (f === 2) r = v + u; else if (f === 3) r = v + ((a + u) >> 1); else if (f === 4) { const p = a + u - c, pa = Math.abs(p - a), pb = Math.abs(p - u), pc = Math.abs(p - c); r = v + (pa <= pb && pa <= pc ? a : pb <= pc ? u : c); } px[y * st + i] = r & 255; } }
+  const al = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) al[i] = px[i * 4 + 3]; return { w, h, al };
+}
 const R = 'web-app/android/app/src/main/res';
 describe('V3.1/17 yatay açılış görseli', () => {
   it('web ve native yatay splash varlıkları 2.4:1 yeni görselle değişti; kaynakta kullanılıyor', () => {
@@ -22,7 +30,10 @@ describe('V3.1/18 launcher ikonu', () => {
     for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) expect(existsSync(`${R}/mipmap-${d}/ic_launcher_monochrome.png`)).toBe(true);
   });
   it('foreground gerçekten alfa içerir ve güvenli merkez alanında (≥%66 içinde ≈%62) kalır', () => {
-    const py = `from PIL import Image;import numpy as np;a=np.asarray(Image.open('${R}/mipmap-xxxhdpi/ic_launcher_foreground.png'));al=a[...,3];ys,xs=np.where(al>8);print(al.min(),al.max(),xs.min()/432,xs.max()/432,ys.min()/432,ys.max()/432,((al>8)&(al<250)).sum())`;
-    const [mn, mx, x0, x1, y0, y1, soft] = execSync(`python3 -c "${py}"`).toString().trim().split(' ').map(Number); expect(mn).toBe(0); expect(mx).toBe(255); expect(x0).toBeGreaterThan(0.17); expect(x1).toBeLessThan(0.83); expect(y0).toBeGreaterThan(0.17); expect(y1).toBeLessThan(0.83); expect(soft).toBeGreaterThan(100); // yumuşak (antialias) kenar
+    const { w, h, al } = alphaOf(`${R}/mipmap-xxxhdpi/ic_launcher_foreground.png`);
+    let mn = 255, mx = 0, soft = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = al[y * w + x]; if (v < mn) mn = v; if (v > mx) mx = v; if (v > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (v < 250) soft++; } }
+    x0 /= 432; x1 /= 432; y0 /= 432; y1 /= 432;
+    expect(mn).toBe(0); expect(mx).toBe(255); expect(x0).toBeGreaterThan(0.17); expect(x1).toBeLessThan(0.83); expect(y0).toBeGreaterThan(0.17); expect(y1).toBeLessThan(0.83); expect(soft).toBeGreaterThan(100); // yumuşak (antialias) kenar
   });
 });
