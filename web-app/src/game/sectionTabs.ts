@@ -4,6 +4,7 @@ export const SECTION_GROUPS: Record<string, string[]> = {
   'Teknik Direktör Merkezi': ['coachHub', 'autotd', 'assistant', 'packs'],
   'Sağlık ve Disiplin': ['health', 'discipline', 'fdk', 'emergency'],
   'Taktikler': ['tactics', 'formations', 'templates'],
+  'Kariyer Pazarı': ['worldMarket', 'transfer', 'loans', 'watchlist'],
   'Kadro ve görevler': ['locker', 'cards', 'officialSquad'],
 };
 export function sectionOf(route: string): { name: string; routes: string[] } | null {
