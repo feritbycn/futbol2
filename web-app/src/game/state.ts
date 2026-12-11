@@ -27,6 +27,7 @@ import * as CK from './clockAcct';
 import * as IC from './injuryCase';
 import * as TrainJobs from './train';
 import * as IR from './injuryRt';
+import * as Rp from './replay';
 import * as V36B from './v36';
 import * as FDK from './fdk';
 import * as Cel from './celebrate';
@@ -59,7 +60,7 @@ export interface ClubInfo {
   emblem: { shape: number; icon: number; pattern: number }; logo?: string; stadiumName: string; slogan: string; awayColors: [string, string];
 }
 export interface HistEv { m: number; ty: string; side: 'home' | 'away'; n: string; a?: string }
-export interface HistoryItem { ev?: HistEv[]; sc?: [number, number]; st?: { shots: [number, number]; onT: [number, number]; poss: number; corners: [number, number]; fouls: [number, number] }; season: number; round: number; opp: string; home: boolean; gf: number; ga: number; xp: number; money: number; motm: string }
+export interface HistoryItem { rk?: string; ev?: HistEv[]; sc?: [number, number]; st?: { shots: [number, number]; onT: [number, number]; poss: number; corners: [number, number]; fouls: [number, number] }; season: number; round: number; opp: string; home: boolean; gf: number; ga: number; xp: number; money: number; motm: string }
 export interface Offer { id: string; playerId: string; club: string; price: number; expires?: number }
 export interface Kit { c1: string; c2: string; pattern: number }
 export interface Settings {
@@ -295,6 +296,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   const H = res.stats.home, A = res.stats.away; const pt = Math.max(1, H.possessionTicks + A.possessionTicks);
   s.history.unshift({ season: s.season, round: f.round, opp: oppId, home: myHome, gf, ga, xp, money, motm: res.motm, ev, sc: [res.score[0], res.score[1]],
     st: { shots: [H.shots, A.shots], onT: [H.onTarget, A.onTarget], poss: Math.round((H.possessionTicks / pt) * 100), corners: [H.corners, A.corners], fouls: [H.fouls, A.fouls] } });
+  try { s.history[0].rk = Rp.record(s, f, res, { kind: 'league', name: leagueOf(s.leagueId).names.tr || s.leagueId }); } catch { /* kayıt hatası maçı engellemez */ }
   s.history = s.history.slice(0, 60); Board.onRound(s); // 50/64: ara değerlendirme / toparlanma (maç kaydı yazıldıktan sonra)
   // Diğer maçlar
   for (const o of s.fixtures.filter((x) => x.round === f.round && !x.played)) {

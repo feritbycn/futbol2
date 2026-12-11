@@ -1,4 +1,5 @@
 import * as V36A from '../game/v36';
+import * as RP from '../game/replay';
 import { VarIcon } from '../ui/VarIcon';
 import { Whistle } from '../ui/Whistle';
 import { halftimeAdvice } from '../game/halftimeAdvice';
@@ -329,13 +330,14 @@ export function SeasonEnd() {
 
 const evBall = (ty: string) => ty === 'goal' || ty === 'penaltyScored';
 export function MatchSummary() {
-  const { params, save, back } = useStore() as any; const s = save as G.Save; const h = s.history[params?.i ?? 0] as G.HistoryItem | undefined;
+  const { params, save, back, go } = useStore() as any; const s = save as G.Save; const h = s.history[params?.i ?? 0] as G.HistoryItem | undefined;
   if (!h) return <Page title={t('match.summary')} back><div className="card center mut">-</div></Page>;
   const opp = G.clubDef(s, h.opp), hd = h.home ? s.club : opp, ad = h.home ? opp : s.club, sc = h.sc || (h.home ? [h.gf, h.ga] : [h.ga, h.gf]); const res = h.gf > h.ga ? 'W' : h.gf === h.ga ? 'D' : 'L';
   const evs = (h.ev || []).filter((e) => e.ty !== 'sub' && e.ty !== 'injury' || true);
   const nm = (side: 'home' | 'away') => (side === 'home' ? hd : ad).short;
   return (
     <Page title={t('match.summary')} back>
+      {h.rk && RP.recOf(s, h.rk) ? <button className="btn span2" onClick={() => go('replay', { key: h.rk })}>▶ {getLang() === 'tr' ? 'Tekrar İzle' : 'Watch replay'}</button> : <div className="card center sm mut">{getLang() === 'tr' ? 'Tekrar kaydı yok' : 'No replay record'}</div>}
       <div className="card center"><div className="row" style={{ justifyContent: 'space-around' }}><div><Emblem club={hd} size={54} /><div className="sm bold">{hd.short}</div></div><b className="big">{sc[0]} - {sc[1]}</b><div><Emblem club={ad} size={54} /><div className="sm bold">{ad.short}</div></div></div>
         <div className="sm mut" style={{ marginTop: 6 }}>{t('home.season')} {h.season} · {t('league.round')} {h.round}</div><div style={{ marginTop: 6 }}><FormBadges res={[res]} n={1} /></div></div>
       <div className="card"><h3>{t('match.timeline')}</h3>{evs.length === 0 && <span className="mut sm">{t('match.noEvents')}</span>}
@@ -358,7 +360,7 @@ export function Matches() {
       <div className="row" style={{ gap: 8, margin: '6px 0' }}><button className="btn sec sm sp" onClick={() => go('prematch')}>{getLang() === 'tr' ? 'Maç hazırlığı' : 'Match prep'} ›</button><button className="btn sec sm sp" onClick={() => go('friendly')}>{getLang() === 'tr' ? 'Dostluk maçı' : 'Friendly'} ›</button></div>
       <button className="btn full" disabled={G.seasonOver(s) || s.seasonStarted === false || nextIsCup(s)} onClick={() => go('prematch')}>{<Icon name="ball" size={18} />} {t('home.playMatch')}</button>
       {(() => { const up = s.fixtures.filter((f) => !f.played && f.round >= s.round && (f.home === G.MY_ID || f.away === G.MY_ID)).sort((a, b) => a.round - b.round).slice(0, 5); const tr = getLang() === 'tr'; if (!up.length) return null; return <div className="card" style={{ marginTop: 12 }}><h3>{tr ? 'Yaklaşan maçlar' : 'Upcoming matches'}</h3>{up.map((f, i) => { const out = s.players.filter((p) => p.suspension > i); const ret = i > 0 ? s.players.filter((p) => p.suspension === i) : []; return <div key={f.id} className="sm" style={{ padding: '4px 0', borderBottom: '1px solid #ffffff14' }}><b>{tr ? 'Hf' : 'Wk'} {f.round}</b> · {G.clubDef(s, f.home === G.MY_ID ? f.away : f.home).name}{out.length > 0 && <div style={{ color: 'var(--red)' }}>{tr ? 'Cezalı (oynayamaz)' : 'Suspended'}: {out.map((p) => p.name).join(', ')}</div>}{ret.length > 0 && <div style={{ color: 'var(--green)' }}>{tr ? 'Dönüş' : 'Returns'}: {ret.map((p) => p.name).join(', ')}</div>}</div>; })}</div>; })()}
-      <div className="card" style={{ marginTop: 12 }}><h3>{t('league.results')}</h3>{s.history.length === 0 && <span className="mut">-</span>}
+      <div className="card" style={{ marginTop: 12 }}><div className="row"><h3 className="sp">{t('league.results')}</h3><button className="btn sm" onClick={() => go('replays')}>▶ {getLang() === 'tr' ? 'Tekrar Arşivi' : 'Replay archive'}</button></div>{s.history.length === 0 && <span className="mut">-</span>}
         {s.history.length > 0 && <div style={{ display: 'flex', gap: 4, margin: '4px 0 8px', flexWrap: 'wrap' }}>{s.history.slice(0, 10).map((h, i) => <Tag key={i} c={h.gf > h.ga ? 'g' : h.gf < h.ga ? 'r' : 'y'}>{h.gf > h.ga ? 'G' : h.gf < h.ga ? 'M' : 'B'}</Tag>)}</div>}
         <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6, scrollSnapType: 'x proximity', WebkitOverflowScrolling: 'touch' }}>{s.history.map((h, i) => <button key={i} className="card sm" style={{ flex: '0 0 auto', minWidth: 132, scrollSnapAlign: 'start', textAlign: 'center', margin: 0, padding: 8 }} onClick={() => go('matchsummary', { i })}>
           <div className="mut">{t('league.round')} {h.round}</div><div>{h.home ? s.club.short : G.clubDef(s, h.opp).short}</div><b style={{ fontSize: 18 }}>{h.home ? `${h.gf}-${h.ga}` : `${h.ga}-${h.gf}`}</b><div>{h.home ? G.clubDef(s, h.opp).short : s.club.short}</div><Tag c={h.gf > h.ga ? 'g' : h.gf < h.ga ? 'r' : 'y'}>{t(h.gf > h.ga ? 'result.W' : h.gf < h.ga ? 'result.L' : 'result.D')}</Tag></button>)}</div></div>
