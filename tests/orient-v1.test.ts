@@ -13,7 +13,7 @@ describe('yatay ekran kabuğu', () => {
     const x = readFileSync('web-app/android/app/src/main/AndroidManifest.xml', 'utf8'); expect(x.match(/android:screenOrientation="sensorLandscape"/g)?.length).toBe(1); expect(x).not.toMatch(/fullUser|portrait/);
   });
   it('yatay navigasyon rayı ve kompakt üst bilgi yalnız dokunmatik yatay telefonda tanımlı', () => {
-    const c = readFileSync('web-app/src/styles.css', 'utf8'); expect(c).toMatch(/orientation:landscape\) and \(max-height:620px\) and \(pointer:coarse\)\{\s*\n\s*\.app:has\(>\.nav\)\{display:grid/);
+    const c = readFileSync('web-app/src/styles.css', 'utf8'); expect(c).toMatch(/orientation:landscape\) and \(max-height:620px\)\{\s*\n\s*\.app:has\(>\.nav\)\{display:grid/);
     expect(c).toMatch(/\.rotg\{position:fixed/);
   });
 });

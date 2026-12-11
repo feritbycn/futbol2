@@ -173,7 +173,7 @@ function PitchBg() {
 }
 export function PitchLineup({ s, selected, onTap }: { s: G.Save; selected: string | null; onTap: (id: string) => void }) {
   const ref = useRef<HTMLDivElement>(null); const [W, setW] = useState(340); const [maxH, setMaxH] = useState(0);
-  useEffect(() => { const el = ref.current; if (!el) return; const par = el.parentElement as HTMLElement; const land = () => typeof matchMedia !== 'undefined' && matchMedia('(orientation:landscape) and (max-height:620px) and (pointer:coarse)').matches;
+  useEffect(() => { const el = ref.current; if (!el) return; const par = el.parentElement as HTMLElement; const land = () => typeof matchMedia !== 'undefined' && matchMedia('(orientation:landscape) and (max-height:620px)').matches;
     const m = () => { setW(el.clientWidth || 340); setMaxH(land() && par ? Math.max(0, par.clientHeight - 4) : 0); };
     const ro = new ResizeObserver(m); ro.observe(el); if (par) ro.observe(par); m(); return () => ro.disconnect(); }, []);
   const f = getFormation(s.formationId), byId = new Map(s.players.map((p) => [p.id, p]));

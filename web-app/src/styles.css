@@ -266,7 +266,7 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 .ctag{color:var(--gold);font-weight:700}
 
 /* Yatay (landscape) telefon: tam genişlik, geniş üst menü, içerik iki sütun; dikeyde değişiklik yok */
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .app{max-width:none;width:100%}
   .hdr{padding:calc(env(safe-area-inset-top) + 4px) 14px 4px 14px;gap:4px 12px}
   .hcaps,.hlive{order:2;flex:0 1 auto}.hdr-bal{order:3}.hdr-club{flex:0 1 auto}
@@ -564,7 +564,7 @@ body.reduce .trres,body.q-low .trres{animation:none}
 body.reduce .rotg-ph{animation:none}
 
 /* ---- yatay dokunmatik telefon: sol ince navigasyon rayı + kompakt üst bilgi ---- */
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .app:has(>.nav){display:grid;grid-template-columns:var(--navw,76px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
   .app:has(>.nav)>*{grid-column:2}
   .app:has(>.nav)>.nav{grid-column:1;grid-row:1/-1;flex-direction:column;justify-content:center;gap:6px;margin:6px 0 6px 6px;padding:6px 3px;border-radius:18px}
@@ -599,7 +599,7 @@ html{height:100dvh}body,#root{height:100dvh}
 @supports not (height:100dvh){html,body,#root{height:100%}}
 @media (orientation:landscape){.splash{background-image:var(--spl)}}
 .splash .pb{bottom:calc(env(safe-area-inset-bottom) + 14px);left:max(12%,calc(env(safe-area-inset-left) + 12px));right:max(12%,calc(env(safe-area-inset-right) + 12px))}
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .app{height:100dvh;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);box-sizing:border-box;background:var(--navy)}
   .modal,.sheet{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
 }
@@ -610,7 +610,7 @@ html{height:100dvh}body,#root{height:100dvh}
 .hdr-bell{position:relative;flex:none;margin-left:2px}
 .hdr-club{min-width:0}.pb-id{min-width:0}.pb-id b,.pb-id small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .hdr-bal{flex:none;display:flex;gap:6px;align-items:center}
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .hdr{flex-wrap:nowrap;gap:8px}
   .hdr-club{order:1;flex:0 1 25%;max-width:25%}
   .hcaps,.hlive{order:2;flex:1 1 0;min-width:0;justify-content:center;overflow:hidden}
@@ -618,22 +618,22 @@ html{height:100dvh}body,#root{height:100dvh}
   .thead .rbtn.set{display:none}
 }
 @media (max-width:420px) and (orientation:portrait){.hdr-bell{order:3}}
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .hcaps,.hlive{justify-content:safe center;flex-wrap:nowrap;gap:4px}
   .hc{flex:0 1 auto;min-width:0;padding-left:7px;padding-right:7px}.hc b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-@media (orientation:landscape) and (max-width:700px) and (pointer:coarse){.hc-gold{display:none}.pb-id small{display:none}}
-@media (orientation:landscape) and (max-width:700px) and (pointer:coarse){.hc-match{display:none}}
+@media (orientation:landscape) and (max-width:700px){.hc-gold{display:none}.pb-id small{display:none}}
+@media (orientation:landscape) and (max-width:700px){.hc-match{display:none}}
 .cap,.cap .capv{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .cap.gem .capv,.cap.gold .capv{background:none;border-radius:0;width:auto;height:auto}
-@media (orientation:landscape) and (max-width:960px) and (pointer:coarse){.hc{font-size:11px;padding-left:6px;padding-right:6px;gap:3px}.hc-match svg,.hc-gold svg{display:none}.hdr-club{max-width:22%;flex-basis:22%}}
+@media (orientation:landscape) and (max-width:960px){.hc{font-size:11px;padding-left:6px;padding-right:6px;gap:3px}.hc-match svg,.hc-gold svg{display:none}.hdr-club{max-width:22%;flex-basis:22%}}
 
 /* 8/20: sol menü — sıra: Ana Sayfa, Takımım, Maçlar, Klan, Kulüp Merkezi, Transfer Pazarı; Ayarlar en altta ince ayırıcıyla sabit */
 .nav-main{display:flex;gap:2px;flex:1 1 auto;min-width:0;min-height:0}
 .nav-sep,.nav-set{display:none}
 .nav .ni{position:relative}
 .nbadge{position:absolute;top:-5px;right:-9px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:#e8453c;color:#fff;font:700 9px/14px var(--ui);font-style:normal;text-align:center;box-shadow:0 0 0 1.5px #0b1838}
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .app:has(>.nav)>.nav{justify-content:flex-start;gap:0;overflow:hidden}
   .app:has(>.nav)>.nav .nav-main{flex-direction:column;overflow-y:auto;overscroll-behavior:contain;gap:3px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .app:has(>.nav)>.nav .nav-main::-webkit-scrollbar{display:none}
@@ -641,7 +641,7 @@ html{height:100dvh}body,#root{height:100dvh}
   .app:has(>.nav)>.nav .nav-sep{display:block;flex:none;height:1px;margin:4px 8px;background:linear-gradient(90deg,transparent,rgba(120,170,240,.55),transparent)}
   .app:has(>.nav)>.nav .nav-set{display:flex;flex:none}
 }
-@media (orientation:landscape) and (max-height:420px) and (pointer:coarse){.app:has(>.nav)>.nav button{padding:4px 0 3px}.nav .nl{font-size:9px}}
+@media (orientation:landscape) and (max-height:420px){.app:has(>.nav)>.nav button{padding:4px 0 3px}.nav .nl{font-size:9px}}
 
 /* 9/20: ana sayfa — SOL: menajer kartı + büyük dinamik maç kartı; SAĞ: güç/sıra/moral, Hızlı İşlemler, Kulübünde Bugün (başlıklar kendi içeriğinin üstünde) */
 .home2{display:flex;flex-direction:column;gap:0;min-width:0}
@@ -649,7 +649,7 @@ html{height:100dvh}body,#root{height:100dvh}
 .mgr{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:8px}.mgr .sp{min-width:0;flex:1}
 .hero-live .hl-score{font-size:26px;letter-spacing:1px}.hero .green{color:#43e08a;font-weight:800}
 .hero-live .hero-body,.hero .hero-body{padding-top:14px}
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .content>.home2{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:10px;align-items:start}
   .hcol-l .hero{margin-bottom:0}.hcol-r .sec:first-child{margin-top:0}
   .hcol-r .hstats{margin-top:0}
@@ -673,7 +673,7 @@ html{height:100dvh}body,#root{height:100dvh}
 .tc-l,.tc-m,.tc-r{display:contents}
 .o-last5{order:0}.o-ctrl{order:1}.o-warn{order:2}.o-coach{order:3}.o-pitch{order:4}.o-power{order:5}.o-mgr{order:6}
 .tc-h{display:none}
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .content:has(>.team3){grid-template-rows:minmax(0,1fr);overflow:hidden;padding-top:4px;padding-bottom:6px}
   .content>.team3{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,29fr) minmax(0,51fr) minmax(0,20fr);gap:8px;height:100%;min-height:0}
   .tc-l,.tc-m,.tc-r{display:flex;flex-direction:column;min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
@@ -692,7 +692,7 @@ html{height:100dvh}body,#root{height:100dvh}
   .o-mgr .mbox::after{content:'›';opacity:.7}
 }
 .thead-l5{display:none}
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .thead-l5{display:inline-flex}.o-last5{display:none}
   .thead{padding-top:2px;padding-bottom:2px;min-height:0}.thead .tt h1{font-size:19px;line-height:1.15}.thead .tt p{display:none}.thead .btn.sm{min-height:30px;padding:0 10px}
   .o-power .card{padding:8px}
@@ -703,9 +703,9 @@ html{height:100dvh}body,#root{height:100dvh}
   .o-mgr .mbox svg{grid-row:1/3}.o-mgr .mbox b{grid-column:2}.o-mgr .mbox small{grid-column:2;grid-row:2;font-size:10.5px}.o-mgr .mbox::after{grid-column:3;grid-row:1/3}
 }
 .pw-sum{display:none}
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){.pw-sum{display:flex;align-items:center;gap:8px;margin-bottom:6px}.pw-sum small{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}.pw-sum b{font-size:22px;color:var(--gold);line-height:1}.pw-sum .stars{margin-left:auto}}
+@media (orientation:landscape) and (max-height:620px){.pw-sum{display:flex;align-items:center;gap:8px;margin-bottom:6px}.pw-sum small{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}.pw-sum b{font-size:22px;color:var(--gold);line-height:1}.pw-sum .stars{margin-left:auto}}
 .tdn-actions .fbadge b{white-space:nowrap}
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .tdn-actions .fbadge svg:first-child,.tdn-actions .fbadge .fmini{width:22px!important;height:auto!important}
   .tdn-actions .fbadge{padding:3px 6px;gap:4px}.tdn-actions .tdn-btn{font-size:12px;line-height:1.1;text-align:center}
   .o-ctrl .tc-ctrl>.row.sp{flex:0 0 auto;padding:2px 4px!important}.o-ctrl .tc-ctrl .rbtn{width:26px!important;height:26px!important}.o-ctrl .tc-ctrl>.row.sp b{font-size:14px!important;min-width:44px}
@@ -713,7 +713,7 @@ html{height:100dvh}body,#root{height:100dvh}
   .o-ctrl{flex-wrap:nowrap;min-width:0}.o-ctrl .tc-h{flex:none}
 }
 .tc-mgrbtn{display:none}
-@media (orientation:landscape) and (max-width:720px) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-width:720px) and (max-height:620px){
   .content>.team3{grid-template-columns:minmax(0,32fr) minmax(0,68fr);position:relative}
   .tc-h{display:none}.o-ctrl .tc-ctrl .btn{padding:0 6px;font-size:10px}.tc-mgrbtn{display:inline-flex}
   .tc-r.o-mgr{display:none;position:absolute;right:0;top:0;bottom:0;width:min(230px,62%);z-index:6;padding:8px;border-radius:14px;background:linear-gradient(180deg,#0e2150,#050d26);border:1px solid #2a56b8;box-shadow:-8px 0 24px #000a}
@@ -722,11 +722,11 @@ html{height:100dvh}body,#root{height:100dvh}
 }
 
 /* 13/20: genel yatay denetim — başlıklar/ara metinler iki sütunlu ızgarada her zaman tam satır; başlık kendi içeriğinin üstünde kalır */
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .content>.set-h,.content>.sec,.content>h4,.content>h3,.content>.sm.mut,.content>p,.content>.tabs,.content>.seg,.content>.row.sp:not(.card){grid-column:1/-1}
   .content>.card.span2,.content>.skx-hero{grid-column:1/-1}
 }
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .content>div:not([class]),.content>.row2:not(.card){grid-column:1/-1}
 }
 
@@ -811,11 +811,11 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 .pp-it b{flex:1;font-size:13px}.pp-it small{display:block;font-weight:400;color:#a9bde8;font-size:10.5px}.pp-st{font-size:10.5px;border:1px solid;border-radius:999px;padding:2px 8px;white-space:nowrap}
 .pp-st.done{color:#22c55e}.pp-st.review{color:#38bdf8}.pp-st.pending{color:#f59e0b}.pp-st.mandatory{color:#ef4444;font-weight:800}
 .pp-box{padding:8px 10px}.pp-box h4{margin:0 0 4px}
-@media (orientation:landscape) and (pointer:coarse) and (min-width:560px){
+@media (orientation:landscape) and (min-width:560px){
   .pp3{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.5fr) minmax(0,1fr);gap:10px;align-items:start}
   .pp3>.pp-l,.pp3>.pp-m,.pp3>.pp-r{min-width:0;max-height:calc(100dvh - 120px);overflow:auto;display:flex;flex-direction:column;gap:6px}
 }
-@media not all and (orientation:landscape) and (pointer:coarse) and (min-width:560px){.pp3{display:flex;flex-direction:column;gap:8px}}
+@media not all and (orientation:landscape) and (min-width:560px){.pp3{display:flex;flex-direction:column;gap:8px}}
 .pp3{grid-column:1/-1}
 .pp-l .sef-tabs{flex-wrap:nowrap;grid-column:auto}.pp-l .sef-tabs button{padding:0 8px;font-size:12px;flex:1 1 0;min-width:0}.pp-l>.card{flex:0 0 auto}
 
@@ -850,7 +850,7 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 /* V3.1/1-3: güvenli alan (çentik/jest) YALNIZCA .app kökünde BİR kez uygulanır; alt bileşenler (hdr/thead/content/nav) ayrıca eklemez.
    Önceki hata: aynı inset .app padding + grid sütunu + nav margin ile üç kez uygulanıyordu (sol boşluk ≈ 3×inset). */
 :root{--navw:clamp(66px,9.2vw,86px)}
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .app:has(>.nav)>.nav .nl{white-space:normal;line-height:1.05;text-align:center;overflow-wrap:anywhere;hyphens:auto}
   .app:has(>.nav)>.nav button{min-width:0;padding-left:1px;padding-right:1px}
   .app>*{min-width:0}
@@ -915,13 +915,13 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 
 /* V3.1/14: Disiplin Merkezi büyük buton değil, kompakt uyarı/bağlantı (saha yüksekliğini tüketmez) */
 .o-disc{display:inline-flex;align-items:center;gap:5px;width:max-content;max-width:100%;margin:0 0 6px;border-color:#e5484d88!important;color:#ffc2c2}
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .tc-m .btn.o-disc{min-height:24px;padding:1px 10px;font-size:11px;margin:0;line-height:1.2;flex:none;align-self:flex-start}
   .o-pitch{flex:1 1 0;min-height:0}
 }
 
 /* V3.1/15: Taraftarlar — kartlar içeriğe göre yükseklik (grid stretch yok); üstte unvan + KPI tek satır, altta nabız | gelişim grafiği */
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){.content{align-items:start}}
+@media (orientation:landscape) and (max-height:620px){.content{align-items:start}}
 .fans-top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr);gap:8px;align-items:stretch;grid-column:1/-1}
 .fans-top>.card{margin:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
 .fans-top .fans-kpi{margin:0!important;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-content:start}
@@ -940,16 +940,16 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 @media (orientation:portrait){.splash{background-size:auto 100%}}
 
 /* V3.1/4: yatay telefonda üst çubuk önceliği — skor şeridi ve zil asla gizlenmez/kırpılmaz; önce takım adı, sonra tarih kısalır */
-@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+@media (orientation:landscape) and (max-height:620px){
   .hdr{flex-wrap:nowrap}
   .hdr .hlive,.hdr .hcaps{flex:1 1 auto;min-width:max-content;overflow:visible;justify-content:center}
   .hdr-club{flex:0 1 auto;max-width:none;min-width:36px}
   .hdr-bal{flex:0 0 auto;gap:4px}.hdr-bal .cap{padding:2px 4px 2px 7px;font-size:12px}
   .hdr-bell{flex:none}
 }
-@media (orientation:landscape) and (max-width:780px) and (pointer:coarse){.hdr-club .pb-id{display:none}}
-@media (orientation:landscape) and (max-width:700px) and (pointer:coarse){.hdr-bal .cap>button:not(.capv){width:20px;height:20px;min-height:0;padding:0}.hdr-bal .cap svg{width:15px;height:15px}}
-@media (orientation:landscape) and (max-width:740px) and (pointer:coarse){
+@media (orientation:landscape) and (max-width:780px){.hdr-club .pb-id{display:none}}
+@media (orientation:landscape) and (max-width:700px){.hdr-bal .cap>button:not(.capv){width:20px;height:20px;min-height:0;padding:0}.hdr-bal .cap svg{width:15px;height:15px}}
+@media (orientation:landscape) and (max-width:740px){
   .hdr{gap:5px;padding-left:8px;padding-right:8px}
   .hdr-bal .cap>svg:first-child,.hdr-bal .cap>.ico:first-child{display:none}
   .hdr-bal .cap{padding-left:6px}
