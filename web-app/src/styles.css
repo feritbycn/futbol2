@@ -720,3 +720,12 @@ html{height:100dvh}body,#root{height:100dvh}
   .tc-r.o-mgr.open{display:flex}
   .tdn-img{width:50px;height:66px}.tdn-name{font-size:15px}.tdn-top{gap:6px}.tdn-sep{display:none}.tdn-chip{font-size:10px;padding:2px 6px}
 }
+
+/* 13/20: genel yatay denetim — başlıklar/ara metinler iki sütunlu ızgarada her zaman tam satır; başlık kendi içeriğinin üstünde kalır */
+@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+  .content>.set-h,.content>.sec,.content>h4,.content>h3,.content>.sm.mut,.content>p,.content>.tabs,.content>.seg,.content>.row.sp:not(.card){grid-column:1/-1}
+  .content>.card.span2,.content>.skx-hero{grid-column:1/-1}
+}
+@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+  .content>div:not([class]),.content>.row2:not(.card){grid-column:1/-1}
+}

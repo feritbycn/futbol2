@@ -41,3 +41,6 @@ describe('9/20: ana sayfa (statik)', () => {
     expect(h.indexOf("go('matchsummary'")).toBeGreaterThan(0); expect(h).toContain("go('seasonEnd')");
   });
 });
+describe('13/20: genel yatay denetim kuralları (statik)', () => {
+  it('başlıklar tam satır, sarmalayıcı div tam genişlik', () => { const s = rd('web-app/src/styles.css'); expect(s).toContain('.content>.set-h,.content>.sec'); expect(s).toContain('.content>div:not([class])'); });
+});
