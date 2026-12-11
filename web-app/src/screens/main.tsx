@@ -372,11 +372,11 @@ export function League() {
         {when(fr) && !fxs.every((x) => x.played) && <p className="sm mut center">{when(fr)}</p>}
         {fxs.map((x) => { const h = G.clubDef(s, x.home), a = G.clubDef(s, x.away), mine = x.home === G.MY_ID || x.away === G.MY_ID; return <div key={x.id} className="row" style={{ padding: '8px 4px', gap: 8, background: mine ? '#f3c14b18' : undefined, borderRadius: 10 }}><span className="sp" style={{ textAlign: 'end' }}>{h.short}</span><Emblem club={h} size={22} /><b style={{ minWidth: 54, textAlign: 'center' }}>{x.played ? `${x.hg} - ${x.ag}` : 'vs'}</b><Emblem club={a} size={22} /><span className="sp">{a.short}</span></div>; })}</div>}
       {tab === 'table' && <>
-      <div className="card"><h3>{t('league.title')} · {t('league.season')} {s.season}</h3>
-        <table className="lt"><thead><tr><th>#</th><th style={{ textAlign: 'start' }}>{t('league.club')}</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AG</th><th>YG</th><th>AV</th><th>P</th><th>{t('league.form')}</th></tr></thead>
+      <div className="card lt-card"><h3>{t('league.title')} · {t('league.season')} {s.season}</h3>
+        <div className="lt-scroll"><table className="lt"><thead><tr><th>#</th><th style={{ textAlign: 'start' }}>{t('league.club')}</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AG</th><th>YG</th><th>AV</th><th>P</th><th>{t('league.form')}</th></tr></thead>
           <tbody>{rows.map((r, i) => { const c = G.clubDef(s, r.id); const up = lg.upSpots && i < lg.upSpots, dn = lg.downSpots && i >= rows.length - lg.downSpots; const pw = r.id === G.MY_ID ? G.setupPower(G.mySetup(s)).effective : Math.round(c.baseOvr);
             return <tr key={r.id} className={`${r.id === G.MY_ID ? 'me' : ''} ${up ? 'up' : ''} ${dn ? 'dn' : ''}`}><td>{i + 1}</td><td className="l"><div className="row"><Emblem club={c} size={22} /><span className="sm">{c.short}</span></div></td><td>{r.played}</td><td>{r.won}</td><td>{r.drawn}</td><td>{r.lost}</td><td>{r.gf}</td><td>{r.ga}</td><td>{r.gd}</td><td><b>{r.points}</b></td>
-              <td><FormBadges res={r.form as any} /></td></tr>; })}</tbody></table>
+              <td><FormBadges res={r.form as any} /></td></tr>; })}</tbody></table></div>
         <p className="sm mut">{t('league.promotionNote', { n: lg.upSpots, m: lg.downSpots })}</p></div>
       {top && <div className="card"><h3>{t('league.topScorer')} ({t('league.myClub')})</h3><div className="row"><PlayerCard p={top} variant="mini" /><b>{top.name}</b><span className="sp" /><span className="big gold">{top.stats.goals}</span></div></div>}
       <div className="card"><h3>{t('league.fixtures')}</h3>{s.fixtures.filter((f) => f.round >= s.round && f.round < s.round + 2 && (f.home === G.MY_ID || f.away === G.MY_ID)).map((f) => <div key={f.id} className="row sm"><span>{t('league.round')} {f.round}</span><span className="sp" /><span>{G.clubDef(s, f.home).short} - {G.clubDef(s, f.away).short}</span></div>)}</div>
