@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { t, getLang } from '../i18n';
 import { useStore } from '../game/store';
-import { Icon } from '../ui/common';
+import { Icon, asset } from '../ui/common';
 import { SkorxLogo } from '../ui/brand';
 import { Page } from './main';
 import { CENTER_CATS, ROUTE_LABEL, centerLoc, searchRoutes } from '../game/centerMap';
@@ -17,10 +17,9 @@ export function Center() {
   const hits = searchRoutes(q, lab);
   return (
     <Page title={t('center.title')} nav>
-      <p className="sm mut" style={{ margin: '0 0 8px' }}>{t('center.sub')}</p>
-      <div className="csearch"><Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('center.search')} /></div>
+      <div className="csrow"><div className="csearch"><Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('center.search')} aria-label={t('center.search')} /></div>
+        <button className="skx-btn" onClick={() => go('skorx')} aria-label="SkorX – Maç tahminleri" title="SkorX – Maç tahminleri"><img src={asset('branding/skorx-buton-192.webp')} srcSet={`${asset('branding/skorx-buton-192.webp')} 1x`} alt="" width={56} height={56} decoding="async" draggable={false} /></button></div>
       {q.trim() ? <div className="card">{hits.length === 0 && <p className="sm mut">{t('center.none')}</p>}{hits.map((h) => <button key={h.route} className="trow2" onClick={() => openRoute(go, root, h.route)}><Icon name={ROUTE_LABEL[h.route][0]} size={20} /><div className="sp"><b>{h.text}</b><small className="mut"> {(() => { const c = centerLoc(h.route); return c ? `${getLang() === 'tr' ? c.cat.tr : c.cat.en} › ${getLang() === 'tr' ? c.tab.tr : c.tab.en}` : `${ROUTE_MAP[h.route]?.main} › ${ROUTE_MAP[h.route]?.tab}`; })()}</small></div><i>›</i></button>)}</div> : <>
-        <button className="skx-hero" style={{ width: '100%', marginBottom: 10, cursor: 'pointer', textAlign: 'start' }} onClick={() => go('skorx')}><div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}><SkorxLogo height={26} /><small>{L('Maç tahminleri ve SX', 'Match predictions & SX')}</small></div></button>
         <div className="ccats">{CENTER_CATS.map((c) => <button key={c.id} className="ccat" onClick={() => go('centerHub', { cat: c.id })}>
           <div className="cart" style={c.art === 'stadium' ? { backgroundImage: 'linear-gradient(180deg,transparent 40%,#050b22cc),url(./assets/stadium-assets/stadium_6_50000.webp)' } : { background: c.art }}><Icon name={c.icon} size={34} /></div>
           <div className="cmeta"><b><Icon name={c.icon} size={14} /> {L(c.tr, c.en)}</b><small>{L(c.subTr, c.subEn)}</small></div></button>)}</div></>}

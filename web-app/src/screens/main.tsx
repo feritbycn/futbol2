@@ -43,7 +43,7 @@ export const Page = ({ title, back, children, nav, right, sub, banner }: { title
   return <><TopBar title={title} back={back} right={right} sub={sub} banner={banner} /><div className="content"><SectionTabs />{children}</div>{showNav && <Nav />}</>;
 };
 function SectionTabs() {
-  const sc = useStore((x) => x.screen), go = useStore((x) => x.go); const sec = sectionOf(sc); if (!sec) return null;
+  const sc = useStore((x) => x.screen), go = useStore((x) => x.go); const sec = sectionOf(sc); if (!sec || sc === 'transfer') return null; /* V3.2/4: Transfer'in kendi tek sekme satırı var */
   return <div className="sectabs" role="tablist" aria-label={sec.name}>{sec.routes.map((r) => <button key={r} role="tab" aria-selected={r === sc} className={`chip${r === sc ? ' on' : ''}`} onClick={() => r !== sc && (r === 'oppAnalysis' ? go(r, { opp: nextUserMatch(useStore.getState().save as G.Save)?.opp }) : go(r))}>{TAB_LABEL[r] ? TAB_LABEL[r][getLang() === 'tr' ? 0 : 1] : t(ROUTE_LABEL[r][1])}</button>)}</div>;
 }
 const useSave = () => useStore((s) => s.save as G.Save);
@@ -432,21 +432,29 @@ export function Transfer() {
   const doBuy = (p: Player) => { const r = mut((x: G.Save) => G.buy(x, p.id)); setConfirm(null); setDet(null); if (r.ok) celebrate({ kind: p.ovr >= 90 ? 'legend' : 'buy', title: p.ovr >= 90 ? 'fx.legend' : 'fx.buy', player: p }); else notify(t(r.err || 'common.error')); };
   const doLoan = (p: Player, term: LoanTerm) => { const r = mut((x: G.Save) => G.loanIn(x, p.id, term)); setConfirm(null); setDet(null); if (r.ok) celebrate({ kind: 'transfer', title: 'fx.transfer', player: p }); else notify(t(r.err || 'common.error')); };
   const doSell = (p: Player) => { const r = mut((x: G.Save) => G.sell(x, p.id)); setConfirm(null); setDet(null); if (r.ok) celebrate({ kind: 'sell', title: 'fx.sell', sub: `+${money(r.net)}` }); else notify(t(r.err || 'common.error')); };
-  const tabs: [TTab, string, number?][] = [['market', 'transfer.market'], ['mine', 'transfer.mySquad'], ['watch', 'transfer.watchlist', watch.length], ['offers', 'transfer.offers', s.offers?.length], ['loans', 'transfer.loans']];
+  const tabs: [TTab, string, number?][] = [['market', 'transfer.market'], ['mine', 'transfer.mySquad'], ['offers', 'transfer.offers', s.offers?.length], ['watch', 'transfer.watchlist', watch.length]];
+  const nFlt = (['minOvr', 'maxAge', 'minPot', 'minStars', 'maxPrice', 'country', 'type'] as const).filter((k) => (flt as any)[k] !== (FLT0 as any)[k]).length;
+  const go = useStore((x) => x.go); const trL = getLang() === 'tr';
+  const POSL: Record<string, [string, string]> = { ALL: ['Tümü', 'All'], GK: ['KL', 'Kaleci'], DEF: ['DEF', 'Defans'], MID: ['OS', 'Orta saha'], ATT: ['FV', 'Forvet'] };
+  const inList = tab === 'market' || tab === 'mine' || tab === 'loans' || tab === 'watch';
   return (
-    <Page title={t('transfer.title')} sub={t('transfer.subtitle')} banner="stadium" nav>
-      <div className="seg scroll" style={{ marginBottom: 10 }}>{tabs.map(([id, k, n]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); setLimit(30); }}>{t(k)}{n ? ` (${n})` : ''}</button>)}<button onClick={() => useStore.getState().go('loans')}>{t('menu.loans')}</button></div>
+    <Page title={t('transfer.title')} sub={t('transfer.subtitle')} nav>
+      <div className="tp-tabs" role="tablist">{tabs.map(([id, k, n]) => <button key={id} role="tab" aria-selected={tab === id || (id === 'mine' && tab === 'loans')} className={tab === id || (id === 'mine' && tab === 'loans') ? 'on' : ''} onClick={() => { setTab(id); setLimit(30); }}>{t(k)}{n ? <i className="tp-n">{n > 99 ? '99+' : n}</i> : null}</button>)}</div>
+      {tab === 'market' && <div className="tp-sub"><button className={flt.type === 'all' ? 'on' : ''} onClick={() => setFlt({ ...flt, type: 'all' })}>{t('team.all')}</button><button className={flt.type === 'sale' ? 'on' : ''} onClick={() => setFlt({ ...flt, type: 'sale' })}>{t('transfer.forSale')}</button><button className={flt.type === 'loan' ? 'on' : ''} onClick={() => setFlt({ ...flt, type: 'loan' })}>{t('transfer.forLoan')}</button><span className="tp-sp" /><button onClick={() => go('worldMarket')}>{trL ? 'Kulüp kadroları' : 'Club squads'} ›</button><button onClick={() => go('loans')}>{trL ? 'Kiralama pazarı' : 'Loan market'} ›</button></div>}
+      {(tab === 'mine' || tab === 'loans') && <div className="tp-sub"><button className={tab === 'mine' ? 'on' : ''} onClick={() => { setTab('mine'); setLimit(30); }}>{trL ? 'Tüm kadro' : 'Whole squad'}</button><button className={tab === 'loans' ? 'on' : ''} onClick={() => { setTab('loans'); setLimit(30); }}>{trL ? 'Kiralık oyuncular' : 'Loaned players'}</button></div>}
+      {tab === 'watch' && <div className="tp-sub"><span className="mut sm">{trL ? 'Karşılaştırma takip listesinden açılır.' : 'Compare opens from the watchlist.'}</span><span className="tp-sp" /><button onClick={() => go('watchlist')}>{trL ? 'Takip ve karşılaştırma' : 'Watch & compare'} ›</button></div>}
+      {inList && <div className="tp-ctl">
+        <div className="tp-pos" role="group" aria-label={trL ? 'Mevki' : 'Position'}>{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <button key={g} className={pos === g ? 'on' : ''} onClick={() => setPos(g)}><span className="lbl-s">{POSL[g][0]}</span><span className="lbl-l">{g === 'ALL' ? POSL[g][0] : POSL[g][1]}</span></button>)}</div>
+        <button className={`tp-fb${nFlt ? ' act' : ''}`} onClick={() => setShowF(true)} aria-label={trL ? 'Filtre' : 'Filter'}><Icon name="filter" size={18} />{nFlt > 0 && <i>{nFlt}</i>}</button>
+        <Select value={sort} onChange={(e) => setSort(e.target.value)} className="tp-sort" aria-label={trL ? 'Sırala' : 'Sort'}>{[['ovr', 'player.ovr'], ['age', 'player.age'], ['pot', 'player.potential'], ['stars', 'filter.stars'], ['price', 'transfer.price']].map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}</Select>
+        <label className="tp-search"><Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('transfer.searchPlayer')} aria-label={t('transfer.searchPlayer')} /></label>
+      </div>}
       {tab !== 'offers' && <>
-        <div className="row" style={{ marginBottom: 8 }}><div className="seg scroll sp">{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <button key={g} className={pos === g ? 'on' : ''} onClick={() => setPos(g)}>{g === 'ALL' ? t('team.all') : t(`grp.${g}`)}</button>)}</div>
-          <button className="rbtn" onClick={() => setShowF(true)} aria-label="filter"><Icon name="filter" size={18} /></button></div>
-        <div className="row" style={{ marginBottom: 10 }}>
-          <Select value={sort} onChange={(e) => setSort(e.target.value)} style={{ flex: 1 }}>{[['ovr', 'player.ovr'], ['age', 'player.age'], ['pot', 'player.potential'], ['stars', 'filter.stars'], ['price', 'transfer.price']].map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}</Select>
-          <div style={{ position: 'relative', flex: 1.2 }}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('transfer.searchPlayer')} /></div></div>
-        {tab === 'market' && <p className="sm mut" style={{ margin: '0 2px 8px' }}>{t('transfer.category', { cat: t(s.club.gender === 'M' ? 'club.male' : 'club.female') })}</p>}
-        {list.length === 0 && <div className="card center mut">{t('transfer.noResults')}</div>}
-        {list.slice(0, limit).map((p) => <TransferRow key={p.id} p={p} s={s} mode={tab} onOpen={() => setDet({ p, ctx: tab === 'mine' || tab === 'loans' || s.players.some((x) => x.id === p.id) ? 'squad' : 'market' })}
-          onBuy={() => setConfirm({ p, kind: 'buy' })} onLoan={() => setConfirm({ p, kind: 'loan', term: 5 })} onSell={() => setConfirm({ p, kind: 'sell' })} />)}
-        {list.length > limit && <button className="btn sec full" onClick={() => setLimit(limit + 30)}>{t('common.more')}</button>}
+        {tab === 'market' && <p className="sm mut tp-note">{t('transfer.category', { cat: t(s.club.gender === 'M' ? 'club.male' : 'club.female') })}</p>}
+        {list.length === 0 && <div className="card center mut tp-empty">{nFlt || q || pos !== 'ALL' ? <>{t('transfer.noResults')}<br /><button className="btn sec sm" style={{ marginTop: 8 }} onClick={() => { setFlt(FLT0); setQ(''); setPos('ALL'); }}>{trL ? 'Filtreleri temizle' : 'Clear filters'}</button></> : (tab === 'watch' ? (trL ? 'Takip listen boş. Kalp simgesiyle oyuncu ekle.' : 'Your watchlist is empty. Tap the heart to add players.') : tab === 'loans' ? (trL ? 'Kiralık oyuncun yok.' : 'No loaned players.') : t('transfer.noResults'))}</div>}
+        <div className="tgrid">{list.slice(0, limit).map((p) => <TransferRow key={p.id} p={p} s={s} mode={tab} onOpen={() => setDet({ p, ctx: tab === 'mine' || tab === 'loans' || s.players.some((x) => x.id === p.id) ? 'squad' : 'market' })}
+          onBuy={() => setConfirm({ p, kind: 'buy' })} onLoan={() => setConfirm({ p, kind: 'loan', term: 5 })} onSell={() => setConfirm({ p, kind: 'sell' })} />)}</div>
+        {list.length > 0 && <div className="tp-foot"><span className="mut sm">{trL ? 'Toplam' : 'Total'} <b>{list.length}</b> {trL ? 'oyuncu' : 'players'}</span>{list.length > limit && <button className="btn sec sm" onClick={() => setLimit(limit + 30)}>{t('common.more')}</button>}</div>}
       </>}
       {tab === 'offers' && ((s.offers || []).length === 0 ? <div className="card center mut">{t('transfer.noOffers')}</div> : (s.offers || []).map((o) => { const p = s.players.find((x) => x.id === o.playerId); if (!p) return null; return (
         <div className="trow" key={o.id}><PlayerCard p={p} variant="medium" /><div className="mid"><div className="nm"><span>{p.name}</span></div><div className="meta">{o.club}</div><div className="price"><Icon name="coin" size={16} />{money(o.price)}</div><div className="sm mut">{t('transfer.tax')}: {money(transferTax(o.price))}</div></div>

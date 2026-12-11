@@ -47,7 +47,7 @@ describe('V3.1 ek: hata kartı, dil/kayıt ortalama, sekmeli ayarlar', () => {
   const rd = (p: string) => readFileSync(p, 'utf8');
   it('ekran hatası uygulamayı boşaltmaz (ScreenBoundary), ayarlar sekmeli ve test modu bölümü her derlemede görünür', () => {
     const app = rd('web-app/src/App.tsx'); expect(app).toContain('class ScreenBoundary'); expect(app).toContain('<ScreenBoundary screenKey={screen}>');
-    const m = rd('web-app/src/screens/more.tsx'); expect(m).toContain('set-tabs'); expect(m).toContain("tab === 'game'"); expect(m).toContain('!DEV_BUILD'); expect(m).toContain('Cards.setTestMode');
+    const m = rd('web-app/src/screens/more.tsx'); expect(m).toContain('set2-l'); expect(m).toContain("tab === 'game'"); expect(m).toContain('DEV_BUILD ? [['); expect(m).toContain('Cards.setTestMode');
     const o = rd('web-app/src/screens/onboarding.tsx'); expect(o).toContain('lg-wrap'); expect(o).toContain('onb-auth');
   });
 });
