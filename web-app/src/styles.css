@@ -627,3 +627,18 @@ html{height:100dvh}body,#root{height:100dvh}
 .cap,.cap .capv{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .cap.gem .capv,.cap.gold .capv{background:none;border-radius:0;width:auto;height:auto}
 @media (orientation:landscape) and (max-width:960px) and (pointer:coarse){.hc{font-size:11px;padding-left:6px;padding-right:6px;gap:3px}.hc-match svg,.hc-gold svg{display:none}.hdr-club{max-width:22%;flex-basis:22%}}
+
+/* 8/20: sol menü — sıra: Ana Sayfa, Takımım, Maçlar, Klan, Kulüp Merkezi, Transfer Pazarı; Ayarlar en altta ince ayırıcıyla sabit */
+.nav-main{display:flex;gap:2px;flex:1 1 auto;min-width:0;min-height:0}
+.nav-sep,.nav-set{display:none}
+.nav .ni{position:relative}
+.nbadge{position:absolute;top:-5px;right:-9px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:#e8453c;color:#fff;font:700 9px/14px var(--ui);font-style:normal;text-align:center;box-shadow:0 0 0 1.5px #0b1838}
+@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+  .app:has(>.nav)>.nav{justify-content:flex-start;gap:0;overflow:hidden}
+  .app:has(>.nav)>.nav .nav-main{flex-direction:column;overflow-y:auto;overscroll-behavior:contain;gap:3px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .app:has(>.nav)>.nav .nav-main::-webkit-scrollbar{display:none}
+  .app:has(>.nav)>.nav .nav-main button{flex:0 0 auto}
+  .app:has(>.nav)>.nav .nav-sep{display:block;flex:none;height:1px;margin:4px 8px;background:linear-gradient(90deg,transparent,rgba(120,170,240,.55),transparent)}
+  .app:has(>.nav)>.nav .nav-set{display:flex;flex:none}
+}
+@media (orientation:landscape) and (max-height:420px) and (pointer:coarse){.app:has(>.nav)>.nav button{padding:4px 0 3px}.nav .nl{font-size:9px}}

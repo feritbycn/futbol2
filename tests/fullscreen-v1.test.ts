@@ -26,3 +26,11 @@ describe('7/20: üst header yapısı (statik)', () => {
   });
   it('yatay dokunmatik: tek satır, sol/orta/sağ sırası, Ayarlar üstten kalkar', () => { const s = rd('web-app/src/styles.css'); expect(s).toContain('.thead .rbtn.set{display:none}'); expect(s).toContain('.hdr-club{order:1'); expect(s).toContain('.hdr-bell{order:4}'); });
 });
+describe('8/20: sol menü (statik)', () => {
+  it('menü sırası kesin; Ayarlar ayrı ve altta; rozet gerçek kayıttan', () => {
+    const c = rd('web-app/src/ui/common.tsx'); const m = c.match(/export const NAV_ITEMS[^\n]*\n/)![0]; const ids = [...m.matchAll(/'([a-z]+)', '[a-z]+', 'nav\.[a-zA-Z]+'/g)].map((x) => x[1]).concat(m.includes("['center'") ? [] : []);
+    expect(m).toMatch(/TABS, \['center', 'grid', 'nav\.center'\], \['transfer', 'swap', 'nav\.market'\]/); void ids;
+    expect(rd('web-app/src/ui/common.tsx')).toMatch(/TABS[^\n]*\['home'[^\n]*\['team'[^\n]*\['matches'[^\n]*\['clan'/); expect(c).toContain('nav-set'); expect(c).toContain("NL.pending(s).filter((x) => x.cat === 'transfer')");
+    expect(rd('web-app/src/styles.css')).toContain('.nav-main{flex-direction:column;overflow-y:auto');
+  });
+});

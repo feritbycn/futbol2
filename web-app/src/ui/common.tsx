@@ -46,6 +46,7 @@ const ICO = {
 const Reds = ({ n }: { n: number }) => (n > 0 ? <span className="hl-red" role="img" aria-label={`${n} red`}><i />{<b>{Math.min(n, 9)}</b>}</span> : null);
 const Crest18 = ({ id }: { id: string }) => { const s = useStore((x) => x.save)!; const club = id === MY_ID ? s.club : id ? clubDef(s, id) : undefined; return <span className="hl-crest" style={{ display: 'inline-flex' }}>{club ? <Emblem club={club as any} size={18} /> : <span style={{ width: 20, display: 'inline-block' }} />}</span>; };
 import { VarIcon, LiveIcon } from './VarIcon';
+import * as NL from '../game/notifLog';
 function HeaderCaps() {
   const s = useStore((x) => x.save)!, go = useStore((x) => x.go); useSyncExternalStore(MS.subscribe, MS.version); useSyncExternalStore(AB.subscribe, AB.version);
   const [, force] = React.useReducer((x: number) => x + 1, 0); React.useEffect(() => { const i = setInterval(force, 1000); return () => clearInterval(i); }, []);
@@ -97,11 +98,17 @@ export function TopBar({ title, back, right, sub, banner }: { title: string; bac
   );
 }
 export const TABS: [string, string, string][] = [['home', 'home', 'nav.home'], ['team', 'team', 'nav.team'], ['matches', 'ball', 'nav.matches'], ['clan', 'shield', 'nav.clan']];
+/** Sol menü sırası (kesin): Ana Sayfa, Takımım, Maçlar, Klan, Kulüp Merkezi, Transfer Pazarı; Ayarlar ayrı, en altta. */
+export const NAV_ITEMS: [string, string, string][] = [...TABS, ['center', 'grid', 'nav.center'], ['transfer', 'swap', 'nav.market']];
+/** Transfer Pazarı rozeti: kayıttaki bekleyen (işlem bekleyen) transfer bildirimleri. */
+export const transferBadge = (s: any): number => (s ? NL.pending(s).filter((x) => x.cat === 'transfer').length : 0);
 export function Nav() {
-  const sc = useStore((s) => s.screen), root = useStore((s) => s.root);
-  const items = [...TABS, ['center', 'grid', 'nav.center'] as [string, string, string]];
+  const sc = useStore((s) => s.screen), root = useStore((s) => s.root), go = useStore((s) => s.go), save = useStore((s) => s.save);
+  const nb = transferBadge(save);
   return (
-    <nav className="nav">{items.map(([id, ic, k]) => <button key={id} className={sc === id || (id === 'center' && sc === 'more') ? 'on' : ''} onClick={() => root(id)}><span className="ni"><Icon name={ic} size={22} /></span><span className="nl">{t(k)}</span></button>)}</nav>
+    <nav className="nav" aria-label="main"><div className="nav-main">{NAV_ITEMS.map(([id, ic, k]) => <button key={id} className={sc === id || (id === 'center' && sc === 'more') ? 'on' : ''} onClick={() => root(id)} aria-label={t(k)}><span className="ni"><Icon name={ic} size={22} />{id === 'transfer' && nb > 0 && <i className="nbadge">{nb > 9 ? '9+' : nb}</i>}</span><span className="nl">{id === 'transfer' ? t('nav.marketShort') : t(k)}</span></button>)}</div>
+      <i className="nav-sep" aria-hidden /><button className={`nav-set${sc === 'settings' ? ' on' : ''}`} onClick={() => go('settings')} aria-label={t('nav.settings')}><span className="ni"><Icon name="gear" size={20} /></span><span className="nl">{t('nav.settings')}</span></button>
+    </nav>
   );
 }
 export const posColor = (g: string) => ({ GK: '#e0a62d', DEF: '#3b82f6', MID: '#2ecc71', ATT: '#e74c3c' }[g] || '#999');
