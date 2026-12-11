@@ -27,7 +27,7 @@ describe('V3/19 merkezi defter', () => {
     expect((await L.transfer({ opId: 't2', from: 'u:1', to: 'u:2', currency: 'TL', amount: 999, category: 'sale', sourceType: 'l', sourceId: 'x' })).err).toBe('insufficient'); expect(await L.balance('u:2', 'TL')).toBe(60);
     expect((await L.transfer({ opId: 't3', from: 'u:2', to: 'esc:L9', currency: 'ESCROW' as any, amount: 10, category: 'escrow', sourceType: 'l', sourceId: 'x' })).ok).toBe(false); // TL bakiyesiyle ESCROW hesabı: farklı para birimi hesabı yok
   });
-  it('transfer: alıcı opId'si önceden doluysa çökmez, kayıt çiftlenmez', async () => {
+  it('transfer: alıcı opId önceden doluysa çökmez, kayıt çiftlenmez', async () => {
     const { L } = mk(); await L.post({ opId: 'o', accountId: 'u:1', currency: 'TL', amount: 100, category: 'earn', sourceType: 't', sourceId: 'o' });
     await L.post({ opId: 't9:in', accountId: 'u:2', currency: 'TL', amount: 1, category: 'x', sourceType: 'x', sourceId: 'x' }); // alıcı opId'si önceden dolu → 'in' dup olur
     const r = await L.transfer({ opId: 't9', from: 'u:1', to: 'u:2', currency: 'TL', amount: 30, category: 'sale', sourceType: 's', sourceId: 's' }); expect(r.ok).toBe(true);
