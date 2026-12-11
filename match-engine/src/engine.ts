@@ -48,7 +48,7 @@ export class MatchEngine {
   sides: Record<Side, SideState>;
   tick = 0; half = 1; tickInHalf = 0; extraTicks = 0; phase: 'play' | 'ended' = 'play';
   poss: Side; depth = 0.5; lane = 1; carrier: Live | null = null; prevCarrier: Live | null = null;
-  ball = { x: 0.5, y: 0.5 }; events: MatchEvent[] = []; tickEvents: MatchEvent[] = [];
+  ball = { x: 0.5, y: 0.5 }; events: MatchEvent[] = []; tickEvents: MatchEvent[] = []; private cmdEv: MatchEvent[] = []; private inStep = false; private inCmd = false;
   commandLog: LoggedCommand[] = [];
   private shotsLog: MatchResult['shots'] = [];
   private ballHeat: Record<Side, Uint16Array> = { home: new Uint16Array(HEAT_COLS * HEAT_ROWS), away: new Uint16Array(HEAT_COLS * HEAT_ROWS) };
@@ -127,7 +127,7 @@ export class MatchEngine {
   private foulCtx: Record<string, number | string | boolean> | null = null;
   private emit(type: EventType, side: Side, extra: Partial<MatchEvent> = {}) {
     const ev: MatchEvent = { tick: this.tick, minute: this.minute, extra: this.extra, half: this.half, type, side, variant: this.vrng.int(0, 9999), score: this.score, ...extra };
-    this.events.push(ev); this.tickEvents.push(ev); return ev;
+    this.events.push(ev); this.tickEvents.push(ev); if (this.inCmd && !this.inStep) this.cmdEv.push(ev); return ev;
   }
   private nm(l?: Live | null) { return l ? { playerId: l.p.id, playerName: l.p.name } : {}; }
 
@@ -222,8 +222,12 @@ export class MatchEngine {
   }
 
   // ---------- ana adım ----------
+  /** Komutla (oyuncu değişikliği vb.) adımlar arasında üretilen olaylar bir sonraki adımın çıktısına taşınır; böylece canlı akış/bildirim eksiksiz olur. */
   step(): { events: MatchEvent[]; frame: Frame } {
-    this.tickEvents = [];
+    this.tickEvents = this.cmdEv; this.cmdEv = []; this.inStep = true;
+    try { return this.stepInner(); } finally { this.inStep = false; }
+  }
+  private stepInner(): { events: MatchEvent[]; frame: Frame } {
     if (this.phase === 'ended') return { events: [], frame: this.frame() };
     const len = this.half <= 2 ? this.halfLen : 150;
     if (this.tickInHalf >= len + this.extraTicks) { this.endHalf(); return { events: this.tickEvents, frame: this.frame() }; }
@@ -647,13 +651,13 @@ export class MatchEngine {
   }
 
   // ---------- oyuncu değişikliği / komutlar ----------
-  private doSub(s: SideState, out: Live, inn: Live, silent = false, rule?: string) {
+  private doSub(s: SideState, out: Live, inn: Live, silent = false, rule?: string, reason?: string) {
     out.active = false; out.offTick = this.tick; inn.active = true; inn.onTick = this.tick; inn.slot = out.slot; inn.pos = out.pos; inn.lat = out.lat; inn.dep = out.dep; inn.role = out.role;
     inn.cx = out.cx; inn.cy = out.cy; inn.fit = Math.max(inn.fit, inn.p.fitness);
     s.subsUsed++; this.extraTicks += 1;
     for (const k of ['captain', 'penalty', 'freeKick', 'cornerLeft', 'cornerRight'] as const) if (s.takers[k] === out.p.id) s.takers[k] = this.bestTaker(s, k);
     if (this.carrier === out) this.carrier = null;
-    this.emit('sub', s.side, { ...this.nm(inn), otherId: out.p.id, otherName: out.p.name, data: rule ? { silent, auto: true, rule } : { silent } });
+    this.emit('sub', s.side, { ...this.nm(inn), otherId: out.p.id, otherName: out.p.name, data: { silent, subNo: s.subsUsed, max: this.rules.maxSubs, ...(rule ? { auto: true, rule } : {}), ...(reason ? { reason } : {}) } });
   }
   private bestTaker(s: SideState, k: keyof TeamSetup['setPieces']): string {
     const act = this.active(s).filter((l) => l.pos !== 'GK');
@@ -671,7 +675,8 @@ export class MatchEngine {
   }
   private doSubOk(s: SideState, out: Live, inn: Live, rule?: string) { this.doSub(s, out, inn, false, rule); return true; }
 
-  command(side: Side, cmd: Command): CommandResult {
+  command(side: Side, cmd: Command): CommandResult { this.inCmd = true; try { return this.commandInner(side, cmd); } finally { this.inCmd = false; } }
+  private commandInner(side: Side, cmd: Command): CommandResult {
     const s = this.sides[side];
     if (this.phase === 'ended') return { ok: false, error: 'ended' };
     const log = () => { this.commandLog.push({ tick: this.tick, side, cmd }); };
@@ -696,7 +701,7 @@ export class MatchEngine {
         if (inn.active || inn.sentOff || inn.offTick >= 0 || inn.started) return { ok: false, error: 'unavailable' };
         if (inn.injured || inn.p.injury) return { ok: false, error: 'injured' };
         if (s.subsUsed >= this.rules.maxSubs) return { ok: false, error: 'noSubsLeft' };
-        this.doSub(s, out, inn); s.lastManual = this.tick; log(); return { ok: true };
+        this.doSub(s, out, inn, false, undefined, typeof cmd.reason === 'string' ? cmd.reason.slice(0, 24) : undefined); s.lastManual = this.tick; log(); return { ok: true };
       }
       case 'swap': {
         const a = this.find(s, cmd.aId), b = this.find(s, cmd.bId);

@@ -4,6 +4,7 @@ import * as V34 from '../web-app/src/game/v34';
 import * as LN from '../web-app/src/game/localNotif';
 import * as Gl from '../web-app/src/game/goals';
 import * as CF from '../web-app/src/game/contractFlow';
+import * as SF from '../web-app/src/game/subFeed';
 import * as MS from '../web-app/src/game/matchservice';
 import { mkSave } from './simlib';
 
@@ -82,5 +83,25 @@ describe('V3.4 toplu sözleşme yenileme', () => {
   it('bakiye yetmezse en yüksek GEN önce yenilenir, kalanlar ayrılacak listesinde kalır', () => {
     const s = mk(); G.autoPick(s); s.players.slice(0, 4).forEach((p) => { p.contract = { ...p.contract, seasonsLeft: 1 }; }); const rows = CF.renewAllPlan(s).rows; s.money = rows[0].fee + 1;
     const r = CF.renewAll(s); expect(r.done).toBe(1); expect(r.failed).toBe(rows.length - 1); expect(s.money).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('V3.4 oyuncu değişikliği bildirimi', () => {
+  const ev = (o: any) => ({ tick: 100, minute: 55, extra: 0, half: 2, type: 'sub', side: 'home', playerId: 'in1', playerName: 'Ayse Yilmaz', otherId: 'out1', otherName: 'Zeynep Kaya Demir', variant: 0, score: [0, 0], data: {}, ...o });
+  it('neden motor verisinden gelir: kural, sakatlık olayı, komut nedeni, bilinmiyorsa kullanıcı tercihi', () => {
+    expect(SF.reasonOf(ev({ data: { rule: 'lowFitnessSub', auto: true } }) as any, [], true).key).toBe('fatigue');
+    const inj = { ...ev({ type: 'injury', playerId: 'out1', tick: 90 }), data: { type: 'knee', matches: 6 } };
+    expect(SF.reasonOf(ev({ data: { rule: 'injurySub', auto: true } }) as any, [inj as any], true)).toEqual({ key: 'injury', injuryType: 'knee' });
+    expect(SF.reasonOf(ev({ data: {} }) as any, [inj as any], true).key).toBe('injury');
+    expect(SF.reasonOf(ev({ data: { reason: 'protect' } }) as any, [], true).key).toBe('protect');
+    expect(SF.reasonOf(ev({ data: { reason: 'uydurma' } }) as any, [], true).key).toBe('user');
+    expect(SF.reasonText('injury', true, 'knee')).toBe('Diz sakatlığı'); expect(SF.reasonText('user', true)).toBe('Kullanıcı tercihi');
+  });
+  it('soyadı ve ortak bildirim kuyruğu: gerçek sub olayı 4 sn bildirim üretir, aynı olay bir kez, sub olmayan/eksik veri üretmez', async () => {
+    expect(SF.surname('Zeynep Kaya Demir')).toBe('Kaya Demir'); const MT = await import('../web-app/src/game/matchToasts'); MT.reset();
+    const raw = { key: 'm1:100:sub:in1:out1:home', type: 'sub', side: 'home', minute: 55, playerName: 'Ayse Yilmaz', otherName: 'Zeynep Kaya', sub: { side: 'home', outName: 'Zeynep Kaya', inName: 'Ayse Yilmaz', outPid: 'out1', inPid: 'in1', reasonKey: 'user', subNo: 2, max: 5 } } as any;
+    const ctx = { mySide: 'home', home: 'YEN', away: 'CRO', tr: true } as any; const t = MT.toastFromEvent(raw, ctx, 'compact')!; expect(t.kind).toBe('sub'); expect(t.dur).toBe(4000); expect(t.sub!.reasonKey).toBe('user');
+    expect(MT.toastFromEvent({ ...raw, sub: undefined }, ctx, 'compact')).toBeNull(); expect(MT.toastFromEvent(raw, ctx, 'off')).toBeNull();
+    MT.ingest([raw, raw], ctx, 'compact'); expect(MT.current()?.kind).toBe('sub'); expect(MT.queued()).toBe(0); MT.reset();
   });
 });

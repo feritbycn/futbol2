@@ -1,4 +1,5 @@
 import * as V34 from './v34';
+import * as SFd from './subFeed';
 import * as Cups from './cups';
 import { VC } from './varCfg';
 import { holdFor, type HoldKind } from './matchHold';
@@ -140,7 +141,7 @@ function notifyBackground(s: Svc, evs: MatchEvent[]) {
   if (quiet) return;
   const st = useStore.getState(); if (st.screen === 'live' || !st.save) return; const mode = ((st.save as G.Save).settings.matchNotif || 'compact') as MT.MNMode; if (mode === 'off' || mode === 'strip') return;
   const c: MT.Ctx = { mySide: s.side, home: s.cfg.home.short || s.cfg.home.name, away: s.cfg.away.short || s.cfg.away.name, tr: tr() };
-  MT.ingest(evs.map((e) => ({ key: `${s.id}:${e.tick}:${e.type}:${e.playerId || ''}:${e.side}`, type: e.type, side: e.side, minute: e.minute, extra: e.extra, pid: e.playerId, playerName: e.playerName, otherName: e.type === 'goal' || e.type === 'penaltyScored' ? e.assistName : e.type === 'penaltyAwarded' ? taker : e.otherName, data: e.data as any, score: e.score as [number, number], until: e.type === 'halftime' && s.holdKind === 'ht' ? s.holdUntil : undefined })), c, mode);
+  MT.ingest(evs.map((e) => ({ sub: e.type === 'sub' && e.playerId && e.otherId ? (() => { const r = SFd.reasonOf(e, s.events, e.side === s.side); return { side: e.side, outName: e.otherName || '', inName: e.playerName || '', outPid: e.otherId!, inPid: e.playerId!, reasonKey: r.key, injuryType: r.injuryType, subNo: Number((e.data as any)?.subNo) || undefined, max: Number((e.data as any)?.max) || undefined }; })() : undefined, key: `${s.id}:${e.tick}:${e.type}:${e.playerId || ''}:${e.otherId || ''}:${e.side}`, type: e.type, side: e.side, minute: e.minute, extra: e.extra, pid: e.playerId, playerName: e.playerName, otherName: e.type === 'goal' || e.type === 'penaltyScored' ? e.assistName : e.type === 'penaltyAwarded' ? taker : e.otherName, data: e.data as any, score: e.score as [number, number], until: e.type === 'halftime' && s.holdKind === 'ht' ? s.holdUntil : undefined })), c, mode);
 }
 
 /** Sonucu TEK kez uygular (fikstür 'played' ise bir daha asla). */

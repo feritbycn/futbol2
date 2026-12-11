@@ -5,6 +5,7 @@ import { VarIcon, VarReasonIcon } from './VarIcon';
 import { Whistle, type WhistleTone } from './Whistle';
 import { playEvent } from './sfx';
 import { VC } from '../game/varCfg';
+import { SubCard } from './SubBanner';
 
 const TONE: Partial<Record<MT.MKind, WhistleTone>> = { start: 'green', secondHalf: 'green', halftime: 'gold', fulltime: 'metal' };
 const SND: Partial<Record<MT.MKind, string>> = { start: 'kickoff', secondHalf: 'kickoff', halftime: 'halftime', fulltime: 'fulltime' };
@@ -13,11 +14,12 @@ const GLYPH: Record<MT.MKind, string> = { goal: '⚽', conceded: '⚽', yellow: 
 /** Maç bildirim kapsülü: sabit konumlu, pointer-events:none, odak almaz, modal/karartma yok. Skor şeridinin hemen altında 36–44 px yüksekliğinde tek kapsül. */
 export function MatchToast() {
   useSyncExternalStore(MT.subscribe, MT.version); const t = MT.current(), out = MT.isLeaving(); const [top, setTop] = useState(8); const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (!t) return; const h = document.querySelector('.hdr') as HTMLElement | null; if (h) setTop(Math.round(h.getBoundingClientRect().bottom) + 4); }, [t?.id]);
+  useEffect(() => { if (!t) return; const h = document.querySelector('.hdr, .lv-top') as HTMLElement | null; if (h) setTop(Math.round(h.getBoundingClientRect().bottom) + 4); }, [t?.id]);
   useEffect(() => { if (t && SND[t.kind] && !document.hidden) playEvent(SND[t.kind]!, 'notif'); }, [t?.id]);
   const sv = useStore((x) => x.save); const mineP = t?.pid && sv ? (sv as any).players?.some((q: any) => q.id === t.pid) : false; const canOpen = !!mineP; const go = useStore((x) => x.go);
   const openP = () => { if (t?.pid) { MT.dismissCurrent(); go('roster', { pid: t.pid }); } };
   if (!t) return null;
+  if (t.sub) return <div className="mt-layer" style={{ top }} aria-live="polite" role="status"><SubCard key={t.id} t={t} out={out} /></div>;
   if (t.vv) { const v = t.vv; return <div className="mt-layer" style={{ top }} aria-live="polite" role="status"><div key={t.id} className={`mt mt-var vt-${v.tone}${out ? ' mt-out' : ''}${VC.cfg.animations ? ' vt-anim' : ''}`} data-kind={t.kind} style={{ ['--vd' as any]: `${t.dur}ms` }}>
     <span className="mt-vic"><VarIcon size={20} /></span>
     <span className="mt-body"><b className="mt-label">{t.label}</b><span className="mt-x"><VarReasonIcon k={v.reasonIcon} size={13} /> {t.extra}{t.who ? ` · ${t.who}` : ''}</span>{v.phase === 'review' && <span className="vt-st">{v.decision}<i className="vt-dots" /></span>}</span>

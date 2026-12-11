@@ -25,7 +25,7 @@ describe('duraklatma kuralları (saf)', () => {
 });
 describe('bildirim senkronu', () => {
   const C = { mySide: 'home' as const, home: 'A', away: 'B', tr: true }; let now = 52;
-  const ev = (key: string, type: string, minute: number) => ({ key, type, side: 'home' as const, minute, playerName: 'X', score: [1, 0] as [number, number] });
+  const ev = (key: string, type: string, minute: number) => ({ key, type, side: 'home' as const, minute, playerName: 'X', score: [1, 0] as [number, number], ...(type === 'sub' ? { sub: { side: 'home' as const, outName: 'A', inName: 'X', outPid: 'o', inPid: 'i', reasonKey: 'user' } } : {}) });
   beforeEach(() => { MT.reset(); MT.addClock(() => now); });
   it('52. dakikada 33/44. dakika olayı canlı bildirim olmaz; 51. dakika olur; aynı olay tekrar gelmez', () => {
     now = 52; expect(MT.push(MT.toastFromEvent(ev('a', 'goal', 33), C, 'detailed')! as any)).toBe(false); expect(MT.push(MT.toastFromEvent(ev('b', 'red', 44), C, 'detailed')! as any)).toBe(false);
@@ -132,7 +132,7 @@ describe('penaltı: skor sonuç açıklanana kadar değişmez; bildirimler ve t�
     const C = { mySide: 'home' as const, home: 'YEN', away: 'EKA', tr: true }; const t = (type: string, extra: any = {}) => MT.toastFromEvent({ key: type + JSON.stringify(extra), type, side: 'home', minute: 63, playerName: 'Diana Vasco', pid: 'p1', ...extra }, C, 'detailed')!;
     expect(t('penaltyAwarded', { otherName: 'Diana Vasco' })).toMatchObject({ label: 'PENALTI!', extra: 'Penaltıyı kullanacak oyuncu: Diana Vasco', score: undefined }); expect(t('penaltyScored', { score: [3, 1] })).toMatchObject({ label: 'PENALTIDAN GOL!', score: [3, 1] });
     expect(t('penaltySaved')).toMatchObject({ label: 'PENALTI KURTARILDI!', extra: 'Kaleci harika bir kurtarış yaptı.' }); expect(t('penaltyMissed', { data: { outcome: 'miss' } })).toMatchObject({ label: 'PENALTI KAÇTI!', extra: 'Top auta gitti.' }); expect(t('penaltyMissed', { data: { outcome: 'post' } }).label).toBe('PENALTI DİREKTEN DÖNDÜ!');
-    expect(t('yellow').pid).toBe('p1'); expect(t('injury').pid).toBe('p1'); expect(t('sub').pid).toBeUndefined();
+    expect(t('yellow').pid).toBe('p1'); expect(t('injury').pid).toBe('p1'); expect(t('sub', { sub: { side: 'home', outName: 'A', inName: 'X', outPid: 'o', inPid: 'i', reasonKey: 'user' } }).pid).toBeUndefined();
   });
   it('bildirim listesi: tek sakat/cezalı oyuncu doğrudan o oyuncuya; birden fazlaysa takım ekranı', () => {
     const s = mkU('nt'); s.players[0].injury = { matches: 2 } as any; let n = G.notifications(s).find((x) => x.key === 'notif.injured')!; expect(n).toMatchObject({ go: 'roster', params: { pid: s.players[0].id } });

@@ -75,6 +75,7 @@ export function PreMatch() {
 import { autoLine } from '../game/assistant';
 import { SubView } from '../ui/SubView';
 import * as V34 from '../game/v34';
+import * as SFd from '../game/subFeed';
 import { Ceremony } from './awards';
 /** Kompakt Hakem Kararı/VAR kartı + temsili ofsayt çizgisi: yalnız motor olay verisinden çizilir (ölçüm iddiası yok). */
 export function VarCard({ events }: { events: MatchEvent[] }) {
@@ -85,7 +86,12 @@ export function VarCard({ events }: { events: MatchEvent[] }) {
     {off && o.line != null && <svg viewBox="0 0 200 54" width="100%" style={{ marginTop: 6, background: '#1a5a2a', borderRadius: 6 }} role="img" aria-label={lbl('offsideLine')}><line x1={o.line * 200} y1="4" x2={o.line * 200} y2="50" stroke="#fff" strokeDasharray="3 2" /><circle cx={Math.min(196, (o.line + (o.margin || 0) * 4) * 200)} cy="27" r="4" fill="#ffd34d" /><circle cx={o.line * 200 - 10} cy="18" r="3" fill="#8ab" /><text x="6" y="12" fontSize="8" fill="#fff">{lbl('offsideLine')}</text><text x="6" y="50" fontSize="8" fill="#fff">{(o.margin || 0) > 0 ? lbl('offsideYes') : lbl('offsideNo')}</text></svg>}
     <p className="sm mut" style={{ marginTop: 4 }}>{lbl('replayNote')}</p></div>;
 }
+/** Oyuncu değişikliği satırına neden ve kullanılan hak kalıcı olarak eklenir (olay geçmişi). */
 function commentary(ev: MatchEvent, home: string, away: string): string | null {
+  const base = commentary0(ev, home, away); if (!base || ev.type !== 'sub') return base; const d: any = ev.data || {}; const tr = getLang() !== 'en'; const r = SFd.reasonOf(ev, [], ev.data?.auto === undefined ? true : false);
+  return `${base} · ${SFd.reasonText(r.key, tr, r.injuryType)}`+`${''}${d.subNo ? ` · ${tr ? 'Değişiklik hakkı' : 'Sub'} ${d.subNo}/${d.max || ''}` : ''}`;
+}
+function commentary0(ev: MatchEvent, home: string, away: string): string | null {
   if (ev.type === 'varReview' || ev.type === 'varDecision') { const l = varLine(ev as any, getLang() !== 'en'); return l ? l.replace(/^\d+(\+\d+)?' — /, '') : null; }
   { const al = autoLine(ev, getLang(), ev.side === 'home' ? home : away); if (al) return al; }
   const key = ev.type === 'goal' && ev.assistName ? 'comm.goalAssist' : `comm.${ev.type}`;

@@ -17,7 +17,7 @@ describe('maç bildirimleri: olay eşleme', () => {
     expect(MT.toastFromEvent(ev('goal', { side: 'away', score: [1, 1] }), C, 'compact')).toMatchObject({ kind: 'conceded', label: 'YENİLEN GOL' });
     expect(MT.toastFromEvent(ev('yellow'), C, 'compact')).toMatchObject({ kind: 'yellow', dur: 2000 }); expect(MT.toastFromEvent(ev('red'), C, 'compact')).toMatchObject({ kind: 'red', dur: 4000 });
     expect(MT.toastFromEvent(ev('secondYellow'), C, 'compact')!.kind).toBe('red'); expect(MT.toastFromEvent(ev('offside'), C, 'detailed')).toMatchObject({ kind: 'offside', dur: 2000 });
-    expect(MT.toastFromEvent(ev('penaltyAwarded'), C, 'compact')!.kind).toBe('penalty'); expect(MT.toastFromEvent(ev('injury'), C, 'important')!.kind).toBe('injury'); expect(MT.toastFromEvent(ev('sub', { otherName: 'Can' }), C, 'detailed')!.extra).toContain('Can');
+    expect(MT.toastFromEvent(ev('penaltyAwarded'), C, 'compact')!.kind).toBe('penalty'); expect(MT.toastFromEvent(ev('injury'), C, 'important')!.kind).toBe('injury'); expect(MT.toastFromEvent(ev('sub', { otherName: 'Can', sub: { side: 'home', outName: 'Can', inName: 'Ali', outPid: 'o', inPid: 'i', reasonKey: 'user' } }), C, 'detailed')!.extra).toContain('Can');
     expect(MT.toastFromEvent(ev('fulltime', { score: [2, 1], minute: 90 }), C, 'important')).toMatchObject({ kind: 'fulltime', dur: 3000 }); expect(MT.toastFromEvent(ev('halftime', { score: [1, 0] }), C, 'compact')!.kind).toBe('halftime');
     expect(MT.toastFromEvent(ev('shot'), C, 'detailed')).toBeNull(); expect(MT.toastFromEvent(ev('foul'), C, 'detailed')).toBeNull();
   });
@@ -28,7 +28,7 @@ describe('maç bildirimleri: olay eşleme', () => {
     expect(MT.toastFromEvent(ev('varDecision', { data: { reviewId: 'r2', subject: 'goal', status: 'confirmed' } }), C, 'compact')!.label).toContain('Gol geçerli');
   });
   it('ayar modları: ayrıntılı > kompakt > yalnız önemli; yalnız şerit ve kapalı hiç göstermez', () => {
-    expect(MT.toastFromEvent(ev('offside'), C, 'compact')).toBeNull(); expect(MT.toastFromEvent(ev('sub'), C, 'compact')).toBeNull(); expect(MT.toastFromEvent(ev('yellow'), C, 'important')).toBeNull(); expect(MT.toastFromEvent(ev('goal'), C, 'important')).not.toBeNull();
+    expect(MT.toastFromEvent(ev('offside'), C, 'compact')).toBeNull(); expect(MT.toastFromEvent(ev('sub'), C, 'compact')).toBeNull(); /* gerçek sub verisi olmadan bildirim yok */ expect(MT.toastFromEvent(ev('yellow'), C, 'important')).toBeNull(); expect(MT.toastFromEvent(ev('goal'), C, 'important')).not.toBeNull();
     for (const m of ['strip', 'off'] as const) expect(MT.toastFromEvent(ev('goal'), C, m)).toBeNull(); expect(MT.toastFromEvent(ev('goal', { otherName: 'Veli' }), C, 'compact')!.extra).toBeUndefined();
   });
 });
