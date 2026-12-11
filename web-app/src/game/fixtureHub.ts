@@ -22,7 +22,7 @@ export function userMatches(s: Save): UMatch[] {
 /** En yakın oynanmamış kullanıcı maçı. Tarih sıralı: 12 lig, 15 Şampiyonlar, 19 lig, 22 ulusal → 15. */
 export const nextUserMatch = (s: Save): UMatch | undefined => userMatches(s).find((m) => !m.played);
 export const isDue = (s: Save, m: UMatch | undefined) => !!m && m.day <= calRead(s).day;
-export type FixFilter = 'all' | 'league' | 'cups';
-export const filterMatches = (list: UMatch[], f: FixFilter) => list.filter((m) => f === 'all' || (f === 'league' ? m.comp === 'league' : m.comp === 'cup'));
+export type FixFilter = 'all' | 'league' | 'cups' | 'played';
+export const filterMatches = (list: UMatch[], f: FixFilter) => list.filter((m) => f === 'all' || (f === 'played' ? m.played : f === 'league' ? m.comp === 'league' : m.comp === 'cup'));
 export const kindName = (k: MatchKind) => (k === 'league' ? 'Lig' : CUP_NAME_TR[k]);
 export const oppName = (s: Save, m: UMatch) => clubDef(s, m.opp).name;

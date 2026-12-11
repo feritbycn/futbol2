@@ -13,7 +13,7 @@ export function FixtureList() {
   const rows = filterMatches(userMatches(s), f).filter((m) => !from || Cal.dateStr(s, m.day, lg) >= from || true);
   const status = (m: ReturnType<typeof userMatches>[number]) => m.played ? L('Oynandı', 'Played') : m.key === nu?.key ? (m.day <= today ? L('Sırada · maç günü', 'Next · match day') : L('Sırada', 'Next')) : L('Bekliyor', 'Scheduled');
   return <Page title={L('Fikstür', 'Fixtures')} nav>
-    <div className="seg">{([['all', L('Tümü', 'All')], ['league', L('Lig', 'League')], ['cups', L('Kupalar', 'Cups')]] as const).map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l}</button>)}</div>
+    <div className="seg">{([['all', L('Tümü', 'All')], ['league', L('Lig', 'League')], ['cups', L('Kupalar', 'Cups')], ['played', L('Oynanan', 'Played')]] as const).map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l}</button>)}</div>
     {rows.length === 0 && <div className="card sm mut">{L('Maç yok.', 'No matches.')}</div>}
     {rows.map((m) => <button key={m.key} className="trow2" style={{ borderColor: m.key === nu?.key ? 'var(--gold)' : undefined }} onClick={() => go(m.comp === 'cup' ? 'cups' : m.played ? 'matches' : 'prematch')}>
       <div className="sp"><b>{m.isHome ? s.club.short : oppName(s, m)} {m.played ? `${m.hg ?? 0}–${m.ag ?? 0}${m.pens ? ` (${m.pens[0]}–${m.pens[1]})` : ''}` : '–'} {m.isHome ? oppName(s, m) : s.club.short}</b>

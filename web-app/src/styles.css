@@ -832,3 +832,4 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 .sectabs{flex:none;min-height:40px;align-items:center;display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px;scrollbar-width:none}.sectabs::-webkit-scrollbar{display:none}
 .sectabs .chip{flex:none;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #2a56b8;background:#0b1a44;color:#dbe8ff;cursor:pointer;font-size:12.5px;font-weight:700;white-space:nowrap}
 .sectabs .chip.on{background:linear-gradient(180deg,#ffe38a,#d9a526);color:#2a1a00;border-color:#fff2b0}
+.content>.sectabs{grid-column:1/-1}

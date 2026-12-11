@@ -4,6 +4,8 @@ import * as TR from '../game/train';
 import { fatLevel, effFatigue, FAT_COLOR } from '@fi/shared';
 import { FormationMini } from '../ui/FormationMini';
 import { nextUserMatch } from '../game/fixtureHub';
+import type { CupKind } from '@fi/shared';
+import { CompPicker, CupStandings } from './compStandings';
 import { NextCupBar, nextIsCup } from '../ui/NextCupBar';
 import { sectionOf, TAB_LABEL } from '../game/sectionTabs';
 import { ROUTE_LABEL } from '../game/centerMap';
@@ -359,25 +361,28 @@ export function Tactics_() {
 export function League() {
   const s = useSave(); const rows = G.standings(s); const lg = G.leagueOf(s.leagueId);
   const top = [...s.players].sort((a, b) => b.stats.goals - a.stats.goals)[0];
-  const [tab, setTab] = useState<'table' | 'fx'>('table'); const [fr, setFr] = useState(Math.min(s.round, G.totalRounds(s)));
+  const [comp, setComp] = useState<'league' | CupKind>('league'); const [tab, setTab] = useState<'table' | 'fx'>('table'); const [fr, setFr] = useState(Math.min(s.round, G.totalRounds(s)));
   const when = (r: number) => s.seasonStarted === true && s.nextMatchAt ? new Date(s.nextMatchAt + (r - s.round) * G.MATCH_INTERVAL_MS).toLocaleString(getLang(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const fxs = s.fixtures.filter((x) => x.round === fr);
   return (
     <Page title={leagueName(lg, getLang())} nav>
+      <CompPicker comp={comp} setComp={setComp} />
+      {comp !== 'league' ? <CupStandings kind={comp} /> : <>
       <div className="seg" style={{ marginBottom: 8 }}><button className={tab === 'table' ? 'on' : ''} onClick={() => setTab('table')}>{t('league.tabTable')}</button><button className={tab === 'fx' ? 'on' : ''} onClick={() => setTab('fx')}>{t('league.tabFixtures')}</button></div>
       {tab === 'fx' && <div className="card"><div className="row2"><button className="btn sec sm" disabled={fr <= 1} onClick={() => setFr(fr - 1)}>‹</button><b className="sp center">{t('season.day', { n: fr })}{fr === s.round ? ' · ' + t('league.current') : ''}</b><button className="btn sec sm" disabled={fr >= G.totalRounds(s)} onClick={() => setFr(fr + 1)}>›</button></div>
         {when(fr) && !fxs.every((x) => x.played) && <p className="sm mut center">{when(fr)}</p>}
         {fxs.map((x) => { const h = G.clubDef(s, x.home), a = G.clubDef(s, x.away), mine = x.home === G.MY_ID || x.away === G.MY_ID; return <div key={x.id} className="row" style={{ padding: '8px 4px', gap: 8, background: mine ? '#f3c14b18' : undefined, borderRadius: 10 }}><span className="sp" style={{ textAlign: 'end' }}>{h.short}</span><Emblem club={h} size={22} /><b style={{ minWidth: 54, textAlign: 'center' }}>{x.played ? `${x.hg} - ${x.ag}` : 'vs'}</b><Emblem club={a} size={22} /><span className="sp">{a.short}</span></div>; })}</div>}
       {tab === 'table' && <>
       <div className="card"><h3>{t('league.title')} · {t('league.season')} {s.season}</h3>
-        <table className="lt"><thead><tr><th>#</th><th style={{ textAlign: 'start' }}>{t('league.club')}</th><th>{t('league.pow')}</th><th>{t('league.p')}</th><th>{t('league.gd')}</th><th>{t('league.pts')}</th><th>{t('league.form')}</th></tr></thead>
+        <table className="lt"><thead><tr><th>#</th><th style={{ textAlign: 'start' }}>{t('league.club')}</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AG</th><th>YG</th><th>AV</th><th>P</th><th>{t('league.form')}</th></tr></thead>
           <tbody>{rows.map((r, i) => { const c = G.clubDef(s, r.id); const up = lg.upSpots && i < lg.upSpots, dn = lg.downSpots && i >= rows.length - lg.downSpots; const pw = r.id === G.MY_ID ? G.setupPower(G.mySetup(s)).effective : Math.round(c.baseOvr);
-            return <tr key={r.id} className={`${r.id === G.MY_ID ? 'me' : ''} ${up ? 'up' : ''} ${dn ? 'dn' : ''}`}><td>{i + 1}</td><td className="l"><div className="row"><Emblem club={c} size={22} /><span className="sm">{c.short}</span></div></td><td>{pw}</td><td>{r.played}</td><td>{r.gd}</td><td><b>{r.points}</b></td>
+            return <tr key={r.id} className={`${r.id === G.MY_ID ? 'me' : ''} ${up ? 'up' : ''} ${dn ? 'dn' : ''}`}><td>{i + 1}</td><td className="l"><div className="row"><Emblem club={c} size={22} /><span className="sm">{c.short}</span></div></td><td>{r.played}</td><td>{r.won}</td><td>{r.drawn}</td><td>{r.lost}</td><td>{r.gf}</td><td>{r.ga}</td><td>{r.gd}</td><td><b>{r.points}</b></td>
               <td><FormBadges res={r.form as any} /></td></tr>; })}</tbody></table>
         <p className="sm mut">{t('league.promotionNote', { n: lg.upSpots, m: lg.downSpots })}</p></div>
       {top && <div className="card"><h3>{t('league.topScorer')} ({t('league.myClub')})</h3><div className="row"><PlayerCard p={top} variant="mini" /><b>{top.name}</b><span className="sp" /><span className="big gold">{top.stats.goals}</span></div></div>}
       <div className="card"><h3>{t('league.fixtures')}</h3>{s.fixtures.filter((f) => f.round >= s.round && f.round < s.round + 2 && (f.home === G.MY_ID || f.away === G.MY_ID)).map((f) => <div key={f.id} className="row sm"><span>{t('league.round')} {f.round}</span><span className="sp" /><span>{G.clubDef(s, f.home).short} - {G.clubDef(s, f.away).short}</span></div>)}</div>
       </>}
+    </>}
     </Page>
   );
 }
