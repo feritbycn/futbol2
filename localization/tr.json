@@ -2240,5 +2240,7 @@
   "menu.favTeam": "Tuttuğum Takım",
   "stadtier.news": "{name} açıldı! Kapasite {from} → {to}. {react}",
   "stadtier.title": "Stadyum Geliştirme",
-  "stadtier.go": "STADYUMU GELİŞTİR"
+  "stadtier.go": "STADYUMU GELİŞTİR",
+  "app.loadFail": "Açılış dosyaları yüklenemedi. Bağlantını kontrol edip tekrar dene.",
+  "app.retry": "Tekrar dene"
 }

@@ -268,13 +268,13 @@ html[dir=rtl] .row,html[dir=rtl] .row2{flex-direction:row-reverse}
 /* Yatay (landscape) telefon: tam genişlik, geniş üst menü, içerik iki sütun; dikeyde değişiklik yok */
 @media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
   .app{max-width:none;width:100%}
-  .hdr{padding:calc(env(safe-area-inset-top) + 4px) calc(env(safe-area-inset-right) + 14px) 4px calc(env(safe-area-inset-left) + 14px);gap:4px 12px}
+  .hdr{padding:calc(env(safe-area-inset-top) + 4px) 14px 4px 14px;gap:4px 12px}
   .hcaps,.hlive{order:2;flex:0 1 auto}.hdr-bal{order:3}.hdr-club{flex:0 1 auto}
-  .thead{padding:4px calc(env(safe-area-inset-right) + 14px) 6px calc(env(safe-area-inset-left) + 14px)}
-  .content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start;padding:8px calc(env(safe-area-inset-right) + 16px) 10px calc(env(safe-area-inset-left) + 16px)}
+  .thead{padding:4px 14px 6px 14px}
+  .content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start;padding:8px 16px 10px 16px}
   .content>*{margin-top:0!important;margin-bottom:0!important}
   .content>.full,.content>table,.content>.seg,.content>input,.content>select{grid-column:1/-1}
-  .nav{margin:0 calc(env(safe-area-inset-right) + 24px) 4px calc(env(safe-area-inset-left) + 24px)}
+  .nav{margin:0 24px 4px 24px}
   .nav button{padding:3px 0}
 }
 @keyframes mmblink{50%{opacity:.25}}
@@ -565,13 +565,13 @@ body.reduce .rotg-ph{animation:none}
 
 /* ---- yatay dokunmatik telefon: sol ince navigasyon rayı + kompakt üst bilgi ---- */
 @media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
-  .app:has(>.nav){display:grid;grid-template-columns:calc(env(safe-area-inset-left) + 74px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+  .app:has(>.nav){display:grid;grid-template-columns:var(--navw,76px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
   .app:has(>.nav)>*{grid-column:2}
-  .app:has(>.nav)>.nav{grid-column:1;grid-row:1/-1;flex-direction:column;justify-content:center;gap:6px;margin:6px 0 6px calc(env(safe-area-inset-left) + 6px);padding:6px 3px;border-radius:18px}
+  .app:has(>.nav)>.nav{grid-column:1;grid-row:1/-1;flex-direction:column;justify-content:center;gap:6px;margin:6px 0 6px 6px;padding:6px 3px;border-radius:18px}
   .app:has(>.nav)>.nav button{flex:0 0 auto;padding:8px 0 6px}
   .app:has(>.nav)>.hdr{grid-row:1}.app:has(>.nav)>.thead{grid-row:2}.app:has(>.nav)>.content{grid-row:3}
   .hcaps,.hlive{flex:0 1 auto}
-  .app:has(>.nav) .content{padding-left:10px;padding-right:calc(env(safe-area-inset-right) + 12px)}
+  .app:has(>.nav) .content{padding-left:10px;padding-right:12px}
   .nav .nl{font-size:9.5px}
 }
 
@@ -846,3 +846,114 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 @keyframes troSp{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1.1)}}
 .fx .tro-big{filter:none}
 .tcab{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:6px}.tcab-i{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:14px;border:1px solid #23499c;background:#0b1740;color:inherit;cursor:pointer;min-height:44px;text-align:center}.tcab-i.won{border-color:#d9a526;background:linear-gradient(180deg,#14265e,#0b1740)}.tcab-i b{font-size:12px}
+
+/* V3.1/1-3: güvenli alan (çentik/jest) YALNIZCA .app kökünde BİR kez uygulanır; alt bileşenler (hdr/thead/content/nav) ayrıca eklemez.
+   Önceki hata: aynı inset .app padding + grid sütunu + nav margin ile üç kez uygulanıyordu (sol boşluk ≈ 3×inset). */
+:root{--navw:clamp(66px,9.2vw,86px)}
+@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+  .app:has(>.nav)>.nav .nl{white-space:normal;line-height:1.05;text-align:center;overflow-wrap:anywhere;hyphens:auto}
+  .app:has(>.nav)>.nav button{min-width:0;padding-left:1px;padding-right:1px}
+  .app>*{min-width:0}
+}
+.app:not(:has(>.nav)){grid-template-columns:minmax(0,1fr)}
+
+/* V3.1/4-7: üst skor şeridi — her alt bileşen kendi genişliğine sahip (üst üste binmez); "Maç Merkezi" yazısı yok, yalnız küçük ok; şeridin tamamı tıklanır */
+.hlive{flex-wrap:nowrap;gap:6px}
+.hlive>*{flex:none}
+.hlive .hl-date{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.hlive .hl-main{display:inline-flex;align-items:center;gap:5px;flex:none;min-width:max-content;justify-content:center;cursor:pointer}
+.hlive .hl-short{flex:none;white-space:nowrap}
+.hlive .hl-clock{flex:none;min-width:5.2ch;text-align:center;font-variant-numeric:tabular-nums}
+.hlive .hl-score{flex:none;min-width:max-content;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:0}
+.hlive .hl-ic,.hlive .hl-var{flex:none;contain:layout size}
+.hlive-go{cursor:pointer}
+.hl-arrow{flex:none;margin-inline-start:2px;color:var(--h-gold);font-size:18px;font-weight:800;line-height:1;padding:0 2px}
+/* dar ekranda önce ikincil bilgi (tarih) kısalır; skor/dakika/zil asla gizlenmez (container query intrinsic genişliği bozduğu için viewport sorgusu) */
+@media (max-width:940px){.hlive .hl-date,.hlive .hl-date+.vsep{display:none}}
+@media (max-width:660px){.hlive .hl-short{font-size:11px}}
+/* zil sayacı: negatif konum yok; zilin içinde sabit alan, 99+ okunur */
+.rbtn .dot{top:1px;right:1px;min-width:16px;height:16px;padding:0 3px;line-height:16px;font-size:10px;box-shadow:0 0 0 1.5px #071334;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rbtn .dot2{min-width:18px}.rbtn .dot3{min-width:24px;font-size:9px;padding:0 2px;right:0}
+.rbtn.hdr-bell{overflow:visible}.hdr-bell{min-width:40px}
+.nbadge{top:-3px;right:-6px;min-width:15px;font-variant-numeric:tabular-nums}
+
+/* V3.1/8-9: organizasyon bazlı yaklaşan maç kartı */
+.hm{--hm:#2f7bff;border:1px solid color-mix(in srgb,var(--hm) 60%,#0000);box-shadow:0 0 0 1px #0006,inset 0 0 22px color-mix(in srgb,var(--hm) 18%,#0000)}
+.hm-league{--hm:#2f7bff}.hm-champions{--hm:#8a6bff}.hm-europe{--hm:#ff9a2e}.hm-national{--hm:#e5484d}.hm-continents{--hm:#2fbf71}.hm-world{--hm:#e8c15a}
+.hm-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.hm-org{display:inline-flex;align-items:center;gap:6px;color:var(--hm);filter:brightness(1.35);font-size:13px;letter-spacing:.3px;text-transform:uppercase;min-width:0}.hm-org b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-sub{white-space:nowrap}.hm-date{margin:4px 0 2px;font-size:12px;color:var(--mut);display:flex;align-items:center;gap:5px}
+.hm-vs{margin:6px 0 4px;align-items:flex-start}.hm-side{min-width:0;flex:1 1 0}.hm-side .sm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.hm-wait{text-align:center;font-variant-numeric:tabular-nums;font-weight:700;font-size:13px;margin:4px 0;color:var(--gold2)}.hm-wait.rdy{color:#43e08a}
+.hm-pen{display:flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:100%;margin:2px auto 4px;padding:3px 10px;border-radius:999px;border:1px solid #e5484d88;background:#2a0d12;color:#ffb3b3;font-size:12px;font-weight:700}
+.hm-redcard{display:inline-block;width:8px;height:12px;border-radius:2px;background:linear-gradient(180deg,#ff4d4d,#c81414);transform:rotate(10deg)}
+.hm-penlist{display:grid;gap:8px;max-height:52vh;overflow-y:auto;margin:8px 0}.hm-penrow{display:flex;gap:10px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:12px}
+.hm-livorg{color:var(--hm);filter:brightness(1.35);font-weight:700}
+
+/* V3.1/10-12: canlı maç — saha bağımsız panel, sağda sekmeli istatistik/olay akışı, altta tek satır kompakt kontrol çubuğu */
+.app.lv{display:flex;flex-direction:column;height:100dvh;min-height:0}
+.lv-top{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top)*0 + 4px) 10px 2px}
+.lv-exit{min-height:34px;padding:4px 10px;font-size:12px}
+.lv-mid{display:flex;flex-direction:column;align-items:center;min-width:0}.lv-org{color:var(--mut);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.lv-score{display:flex;align-items:center;justify-content:center;gap:8px}.lv-sc{font-size:22px!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lv-st{display:flex;align-items:center;gap:6px}.lv-min{font-variant-numeric:tabular-nums;min-width:4.6ch;text-align:center}
+.lv-main{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:8px;padding:4px 10px}
+.lv-pitch{min-width:0;min-height:0;display:flex}.lv-pitchbox{flex:1 1 0;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#0a3a1d;overflow:hidden}
+.lv-pitchbox .pitch2d{width:auto;max-width:100%;max-height:100%;display:block;border-radius:0}
+.lv-side{min-width:0;min-height:0;display:flex;flex-direction:column;gap:6px}
+.lv-tabs{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:4px}.lv-tabs button{min-height:34px;font-size:12px;padding:4px 6px}
+.lv-pane{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;padding:8px;background:linear-gradient(165deg,rgba(18,40,92,.7),rgba(8,20,52,.8))}
+.lv-sh{display:flex;justify-content:space-between;font-size:12px;color:var(--gold2);margin-bottom:4px}
+.lv-sr{display:grid;grid-template-columns:3.2ch 1fr 3.2ch;gap:6px;align-items:center;font-size:11.5px;margin:4px 0;text-align:center}.lv-sr b{font-variant-numeric:tabular-nums}.lv-sr span{display:block;min-width:0}
+.lv-sr .b{display:flex;height:5px;border-radius:3px;overflow:hidden;margin-top:2px;background:#ffffff14}.lv-sr .b i{display:block;height:100%}
+.lv-ev .tl-i{display:grid;grid-template-columns:auto auto 1fr;gap:6px;align-items:start;font-size:12px;padding:3px 0}.tl-ic{width:1.4em;text-align:center}
+.lv-bar{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 10px calc(env(safe-area-inset-bottom)*0 + 6px);min-height:44px;overflow:hidden}
+.lv-bar .btn{flex:0 1 auto;min-height:36px;min-width:36px;padding:4px 10px;font-size:12px;white-space:nowrap}
+.lv-more{display:none}
+@media (max-width:760px){.lv-opt{display:none}.lv-more{display:inline-flex}}
+@media (orientation:portrait){.lv-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.1fr) minmax(0,1fr)}}
+.lv-top .lv-exit.btn{min-height:34px;padding:4px 10px}
+
+/* V3.1/14: Disiplin Merkezi büyük buton değil, kompakt uyarı/bağlantı (saha yüksekliğini tüketmez) */
+.o-disc{display:inline-flex;align-items:center;gap:5px;width:max-content;max-width:100%;margin:0 0 6px;border-color:#e5484d88!important;color:#ffc2c2}
+@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+  .tc-m .btn.o-disc{min-height:24px;padding:1px 10px;font-size:11px;margin:0;line-height:1.2;flex:none;align-self:flex-start}
+  .o-pitch{flex:1 1 0;min-height:0}
+}
+
+/* V3.1/15: Taraftarlar — kartlar içeriğe göre yükseklik (grid stretch yok); üstte unvan + KPI tek satır, altta nabız | gelişim grafiği */
+@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){.content{align-items:start}}
+.fans-top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr);gap:8px;align-items:stretch;grid-column:1/-1}
+.fans-top>.card{margin:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.fans-top .fans-kpi{margin:0!important;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-content:start}
+.fans-top .fans-kpi .kpi{padding:6px 4px;min-height:0;align-self:start}
+@media (orientation:portrait){.fans-top{grid-template-columns:minmax(0,1fr)}}
+.fg-chart{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:84px auto;gap:2px 6px}
+.fg-y{display:flex;flex-direction:column;justify-content:space-between;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums;font-size:10px}
+.fg-bars{display:flex;align-items:flex-end;gap:3px;border-left:1px solid var(--line);border-bottom:1px solid var(--line);padding-left:2px}
+.fg-x{grid-column:2;display:flex;justify-content:space-between;color:var(--mut);font-size:10px}
+
+/* V3.1/17: yatay açılış — görsel tam kaplar (esnetme yok); yükleme UI'ı görselden bağımsız alt katman */
+.splash{background:#050b1c var(--spl) center/cover no-repeat}
+.splash::after{content:'';position:absolute;inset:auto 0 0 0;height:34%;background:linear-gradient(180deg,transparent,#050b1ccc);pointer-events:none}
+.splash .pb.splash-ui{z-index:2;left:max(18%,calc(env(safe-area-inset-left) + 16px));right:max(18%,calc(env(safe-area-inset-right) + 16px));bottom:calc(env(safe-area-inset-bottom) + 12px)}
+.splash .pb .bar{height:8px}
+@media (orientation:portrait){.splash{background-size:auto 100%}}
+
+/* V3.1/4: yatay telefonda üst çubuk önceliği — skor şeridi ve zil asla gizlenmez/kırpılmaz; önce takım adı, sonra tarih kısalır */
+@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+  .hdr{flex-wrap:nowrap}
+  .hdr .hlive,.hdr .hcaps{flex:1 1 auto;min-width:max-content;overflow:visible;justify-content:center}
+  .hdr-club{flex:0 1 auto;max-width:none;min-width:36px}
+  .hdr-bal{flex:0 0 auto;gap:4px}.hdr-bal .cap{padding:2px 4px 2px 7px;font-size:12px}
+  .hdr-bell{flex:none}
+}
+@media (orientation:landscape) and (max-width:780px) and (pointer:coarse){.hdr-club .pb-id{display:none}}
+@media (orientation:landscape) and (max-width:700px) and (pointer:coarse){.hdr-bal .cap>button:not(.capv){width:20px;height:20px;min-height:0;padding:0}.hdr-bal .cap svg{width:15px;height:15px}}
+@media (orientation:landscape) and (max-width:740px) and (pointer:coarse){
+  .hdr{gap:5px;padding-left:8px;padding-right:8px}
+  .hdr-bal .cap>svg:first-child,.hdr-bal .cap>.ico:first-child{display:none}
+  .hdr-bal .cap{padding-left:6px}
+  .hlive{gap:4px;padding:2px 5px}.hlive .hl-crest svg,.hlive .hl-crest img{width:14px!important;height:14px!important}
+  .hlive .hl-score{padding:1px 6px;font-size:15px}.hlive .hl-short{font-size:10.5px}.hl-arrow{display:none}
+  .hdr-club .emb,.hdr-club svg{max-width:30px;max-height:30px}
+}

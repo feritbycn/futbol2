@@ -2240,5 +2240,7 @@
   "menu.favTeam": "My Team",
   "stadtier.news": "{name} opened! Capacity {from} → {to}. {react}",
   "stadtier.title": "Stadium Development",
-  "stadtier.go": "UPGRADE STADIUM"
+  "stadtier.go": "UPGRADE STADIUM",
+  "app.loadFail": "Could not load startup files. Check your connection and retry.",
+  "app.retry": "Retry"
 }

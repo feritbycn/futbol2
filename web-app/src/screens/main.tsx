@@ -6,6 +6,8 @@ import { FormationMini } from '../ui/FormationMini';
 import { nextUserMatch } from '../game/fixtureHub';
 import type { CupKind } from '@fi/shared';
 import { CompPicker, CupStandings } from './compStandings';
+import { HomeMatchCard } from '../ui/HomeMatchCard';
+import { nextCardVM } from '../game/nextMatchCard';
 import { NextCupBar, nextIsCup } from '../ui/NextCupBar';
 import { sectionOf, TAB_LABEL } from '../game/sectionTabs';
 import { ROUTE_LABEL } from '../game/centerMap';
@@ -33,9 +35,12 @@ import * as Guide from '../game/guide';
 import * as Watch from '../game/watch';
 import { GuideCard } from './guide';
 
-export const Page = ({ title, back, children, nav = false, right, sub, banner }: { title: string; back?: boolean; children: React.ReactNode; nav?: boolean; right?: React.ReactNode; sub?: string; banner?: string }) => (
-  <><TopBar title={title} back={back} right={right} sub={sub} banner={banner} /><div className="content"><SectionTabs />{children}</div>{nav && <Nav />}</>
-);
+/** V3.1/3: normal alt sayfalar (Taraftarlar, Finans, Stadyum, Antrenman…) ana sayfalarla AYNI navigasyonu kullanır; tam ekran/akış istisnaları NO_NAV. */
+const NO_NAV = new Set(['splash', 'onboarding', 'live', 'report', 'prematch', 'matchsummary', 'seasonEnd', 'login', 'register', 'celebrate']);
+export const Page = ({ title, back, children, nav, right, sub, banner }: { title: string; back?: boolean; children: React.ReactNode; nav?: boolean; right?: React.ReactNode; sub?: string; banner?: string }) => {
+  const sc = useStore((x) => x.screen); const showNav = nav ?? !NO_NAV.has(sc);
+  return <><TopBar title={title} back={back} right={right} sub={sub} banner={banner} /><div className="content"><SectionTabs />{children}</div>{showNav && <Nav />}</>;
+};
 function SectionTabs() {
   const sc = useStore((x) => x.screen), go = useStore((x) => x.go); const sec = sectionOf(sc); if (!sec) return null;
   return <div className="sectabs" role="tablist" aria-label={sec.name}>{sec.routes.map((r) => <button key={r} role="tab" aria-selected={r === sc} className={`chip${r === sc ? ' on' : ''}`} onClick={() => r !== sc && (r === 'oppAnalysis' ? go(r, { opp: nextUserMatch(useStore.getState().save as G.Save)?.opp }) : go(r))}>{TAB_LABEL[r] ? TAB_LABEL[r][getLang() === 'tr' ? 0 : 1] : t(ROUTE_LABEL[r][1])}</button>)}</div>;
@@ -63,32 +68,15 @@ export function Home() {
       <GuideCard />
       {s.pendingClub && <div className="card" style={{ borderColor: 'var(--gold)' }}><b>{t('club.pendingTitle')}</b><p className="sm mut">{t('club.pendingBody')}</p><button className="btn full" onClick={() => go('team')}>{t('club.pendingBtn')}</button></div>}
       <div className="card mgr"><Emblem club={s.club} size={44} /><div className="sp"><b><UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={24} /></b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>
-      {!lvm && <NextCupBar />}
       {lvm ? <div className="hero hero-live" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.15) 0%,rgba(5,11,34,.82) 55%,#050b22 100%),url(${asset('stadium-assets/stadium_8_90000.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center top' }}>
-        <div className="hero-body"><small className="green">● {t('home.liveMatch').toUpperCase()}</small><small className="mut" style={{ float: 'right' }}>{lvm.clock}</small>
+        <div className="hero-body"><small className="green">● {t('home.liveMatch').toUpperCase()}</small>{(() => { const c = nextCardVM(s, getLang() === 'tr'); return c ? <small className={`hm-livorg hm-${c.theme}`}> · {c.org} · {c.sub}</small> : null; })()}<small className="mut" style={{ float: 'right' }}>{lvm.clock}</small>
           <div className="row" style={{ justifyContent: 'space-around', margin: '10px 0 4px' }}>
             <div className="center"><HEmb id={lvm.home.id} /><div className="sm bold">{lvm.home.short}</div></div>
             <div className="center"><b className="big hl-score">{lvm.score[0]} – {lvm.score[1]}</b></div>
             <div className="center"><HEmb id={lvm.away.id} /><div className="sm bold">{lvm.away.short}</div></div>
           </div>
           <button className="btn full" onClick={() => { const sv = MS.get(); if (lvm.source === 'manual' && sv) go('live', { fixtureId: sv.fixtureId }); else go('matchsummary', { i: 0 }); }}>{t('match.resume')} ›</button></div></div>
-      : (
-      <div className="hero" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.6) 0%,rgba(5,11,34,.82) 45%,#050b22 85%),url(${asset('stadium-assets/stadium_8_90000.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center top' }}>
-        <div className="hero-body">
-          <small className="gold">{t('home.nextMatch').toUpperCase()}</small><small className="mut" style={{ float: 'right' }}>{t('home.season')} {s.season} · {t('home.week')} {Math.min(s.round, G.totalRounds(s))}</small>
-          {over ? <div style={{ marginTop: 10 }}><p>{t('league.seasonEnd')}</p><button className="btn full" onClick={() => go('seasonEnd')}>{t('league.prepNew')} ›</button></div> : opp && f && (<>
-            <div className="row" style={{ justifyContent: 'space-around', margin: '12px 0 4px' }}>
-              <div className="center"><Emblem club={f.home === G.MY_ID ? s.club : opp} size={54} /><div className="sm bold">{f.home === G.MY_ID ? s.club.short : opp.short}</div><small className="mut">{t('home.power')} {f.home === G.MY_ID ? pw.effective : oppPw?.effective}</small></div>
-              <div className="center"><b className="big">VS</b><div><Tag>{f.home === G.MY_ID ? t('match.home') : t('match.away')}</Tag></div></div>
-              <div className="center"><Emblem club={f.home === G.MY_ID ? opp : s.club} size={54} /><div className="sm bold">{f.home === G.MY_ID ? opp.short : s.club.short}</div><small className="mut">{t('home.power')} {f.home === G.MY_ID ? oppPw?.effective : pw.effective}</small></div>
-            </div>
-            {s.seasonStarted === false ? <><p className="sm mut center">{t('season.notStarted')}</p>
-              <div className="fxl">{s.fixtures.filter((x) => x.home === G.MY_ID || x.away === G.MY_ID).sort((a, b) => a.round - b.round).map((x) => { const o = G.clubDef(s, x.home === G.MY_ID ? x.away : x.home); return <div key={x.round} className="row sm"><b className="gold" style={{ width: 74 }}>{t('season.day', { n: x.round })}</b><Emblem club={o} size={20} /><span className="sp">{o.short}</span><Tag>{x.home === G.MY_ID ? t('match.home') : t('match.away')}</Tag></div>; })}</div>
-              <button className="btn full" style={{ marginTop: 8 }} onClick={() => s.pendingClub ? go('team') : mut((x: G.Save) => { x.seasonStarted = true; x.nextMatchAt = Date.now() + 4 * G.MATCH_INTERVAL_MS; })}>{t('season.start')} ›</button></>
-              : <button className="btn full" disabled={nextIsCup(s)} onClick={() => go('prematch')}>{t('home.prepare')} ›</button>}</>)}
-        </div>
-      </div>
-      )}
+      : <HomeMatchCard />}
         </div>
         <div className="hcol hcol-r">
       <div className="grid3 hstats"><div className="kpi"><b className="gold">{pw.effective}</b><small>{t('home.power')}</small></div><div className="kpi"><b>{G.myRank(s)}.</b><small>{t('home.rank')}</small></div><div className="kpi"><b>%{Math.round(s.morale)}</b><small>{t('home.morale')}</small></div></div>
@@ -131,28 +119,40 @@ function Missions() {
 
 
 // ---- Takım ----
-/** Formasyon yuvalarını satırlara ayırır ve kartları çakışmadan yerleştirir (px cinsinden). */
-export function layoutLineup(slots: { pos: string; x: number; y: number }[], W: number, maxH?: number) {
+/** Formasyon yuvalarını satırlara ayırır: satır grupları + ortak kart genişliği (px). */
+function rowsOf(slots: { pos: string; x: number; y: number }[]) {
   const idx = slots.map((s, i) => ({ ...s, i })).sort((a, b) => b.y - a.y);
   const rows: typeof idx[] = []; let avg = 0;
   for (const s of idx) { const last = rows[rows.length - 1]; if (last && Math.abs(avg - s.y) < 0.09) { last.push(s); avg = last.reduce((a, b) => a + b.y, 0) / last.length; } else { rows.push([s]); avg = s.y; } }
-  const R = rows.length, gap = 4;
-  const spanOf = (r: number) => W * (0.84 + 0.16 * (R > 1 ? r / (R - 1) : 1)) - 8; // üst satır perspektif nedeniyle biraz dar
-  let cw = W * 0.25;
-  rows.forEach((row, r) => { cw = Math.min(cw, (spanOf(r) - gap * (row.length - 1)) / row.length); });
+  return rows;
+}
+const GAP = 4, PAD_T = 8, PAD_B = 6, MIN_V = 3;
+const spanAt = (W: number, R: number, r: number) => W * (0.84 + 0.16 * (R > 1 ? r / (R - 1) : 1)) - 8; // üst satır perspektif nedeniyle biraz dar
+const dimsOf = (w: number, R: number) => { const ch = w * 1.3; return { ch, H: Math.round(PAD_T + R * ch + (R - 1) * MIN_V + PAD_B) }; };
+/** Tek formasyon için genişlik/yükseklik sınırlı en büyük kart genişliği. */
+function cwFor(slots: { pos: string; x: number; y: number }[], W: number, maxH?: number) {
+  const rows = rowsOf(slots), R = rows.length; let cw = W * 0.25;
+  rows.forEach((row, r) => { cw = Math.min(cw, (spanAt(W, R, r) - GAP * (row.length - 1)) / row.length); });
   cw = Math.max(40, Math.floor(cw));
-  const dims = (w: number) => { const ch = w * 1.3, vgap = Math.max(6, ch * 0.07), padT = 14, padB = 12; return { ch, vgap, padT, padB, H: Math.round(padT + R * ch + (R - 1) * vgap + padB) }; };
-  /* yükseklik sınırı (yatay ekran): kart genişliği, tüm sıralar sahaya sığana dek küçülür (en-boy oranı korunur) */
-  if (maxH && maxH > 0) while (cw > 22 && dims(cw).H > maxH) cw -= 1;
-  const { ch, vgap, padT, H } = dims(cw);
+  if (maxH && maxH > 0) while (cw > 22 && dimsOf(cw, R).H > maxH) cw -= 1;
+  return cw;
+}
+/** V3.1/13: kart ölçüsü FORMASYONDAN BAĞIMSIZ (yükseklik sınırlı yatay ekranda): desteklenen tüm dizilişlerin en kısıtlısına göre tek ölçü.
+ *  Önceki hata: 5 satırlı 4-2-3-1 seçilince cw yalnız o dizilişin yüksekliğine göre küçülüyordu (≈%23), diğerlerinde büyük kalıyordu. */
+export function layoutLineup(slots: { pos: string; x: number; y: number }[], W: number, maxH?: number) {
+  const rows = rowsOf(slots), R = rows.length;
+  let cw = cwFor(slots, W, maxH);
+  if (maxH && maxH > 0) for (const f of FORMATIONS) cw = Math.min(cw, cwFor(f.slots as any, W, maxH));
+  const ch = cw * 1.3; const baseH = dimsOf(cw, R).H; const H = maxH && maxH > 0 ? Math.max(baseH, Math.min(maxH, Math.round(PAD_T + R * ch + (R - 1) * Math.max(MIN_V, ch * 0.18) + PAD_B))) : Math.round(PAD_T + R * ch + (R - 1) * Math.max(6, ch * 0.07) + 12);
+  const vgap = R > 1 ? Math.max(MIN_V, (H - PAD_T - PAD_B - R * ch) / (R - 1)) : 0;
   const out: { i: number; x: number; y: number }[] = [];
   rows.forEach((row, r) => {
-    const span = spanOf(r), left = (W - span) / 2, sorted = [...row].sort((a, b) => a.x - b.x);
+    const span = spanAt(W, R, r), left = (W - span) / 2, sorted = [...row].sort((a, b) => a.x - b.x);
     const pos = sorted.map((s) => left + cw / 2 + s.x * (span - cw));
-    for (let k = 1; k < pos.length; k++) pos[k] = Math.max(pos[k], pos[k - 1] + cw + gap);
+    for (let k = 1; k < pos.length; k++) pos[k] = Math.max(pos[k], pos[k - 1] + cw + GAP);
     const over = pos.length ? pos[pos.length - 1] + cw / 2 - (W - 4) : 0; if (over > 0) for (let k = 0; k < pos.length; k++) pos[k] -= over;
     const under = pos.length ? 4 - (pos[0] - cw / 2) : 0; if (under > 0) for (let k = 0; k < pos.length; k++) pos[k] += under;
-    const cy = padT + r * (ch + vgap) + ch / 2;
+    const cy = PAD_T + r * (ch + vgap) + ch / 2;
     sorted.forEach((s, k) => out.push({ i: s.i, x: pos[k], y: cy }));
   });
   return { cw, ch, H, cells: out };
@@ -258,7 +258,7 @@ export function Team() {
       </div>
           </div>
       <div className="o-warn">{warn && <p className="sm" style={{ color: 'var(--red)', margin: '0 0 8px' }}><Icon name="warn" size={14} /> {warn} <button className="btn sm" style={{ minHeight: 44, marginLeft: 6 }} onClick={() => setFixOpen(true)}>{getLang() === 'tr' ? 'Çöz: reklam/tedavi/otomatik' : 'Fix: ad / treatment / auto'}</button></p>}{fixOpen && <LineupFix onClose={() => setFixOpen(false)} />}
-      {s.players.some((p) => p.suspension > 0) && <button className="btn sm sec" style={{ marginBottom: 8 }} onClick={() => go('discipline')}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${s.players.filter((p) => p.suspension > 0).length} cezalı)` : `Discipline Center (${s.players.filter((p) => p.suspension > 0).length} suspended)`}</button>}
+      {s.players.some((p) => p.suspension > 0) && <button className="btn sm sec o-disc" onClick={() => go('discipline')}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${s.players.filter((p) => p.suspension > 0).length} cezalı)` : `Discipline Center (${s.players.filter((p) => p.suspension > 0).length} suspended)`}</button>}
       {riskP && <Modal onClose={() => setRiskP(null)}><h3 style={{ marginTop: 0, color: '#ef4444' }}><Icon name="warn" size={18} /> {getLang() === 'tr' ? 'YÜKSEK SAKATLIK RİSKİ' : 'HIGH INJURY RISK'}</h3><p className="sm"><b>{riskP.p.name}</b> · {getLang() === 'tr' ? 'Kondisyon' : 'Fitness'} %{Math.round(riskP.p.fitness)}</p><p className="sm mut">{getLang() === 'tr' ? 'Bu futbolcu son dönemde çok yoruldu; yorgun şekilde oynarsa sakatlanma ihtimali belirgin artar. Dinlendirilmesi öneriliyor.' : 'This player is exhausted; playing tired raises injury risk sharply. Rest is recommended.'}</p><div className="row" style={{ gap: 8 }}><button className="btn" onClick={() => { const id = riskP.p.id; mut((x: G.Save) => TR.startRest(x, [id])); setRiskP(null); }}>{getLang() === 'tr' ? 'Dinlendir' : 'Rest'}</button><button className="btn sec" onClick={() => { const r = riskP; setRiskOk((o) => new Set(o).add(r.p.id)); setRiskP(null); swap(r.a, r.b); }}>{getLang() === 'tr' ? 'Yine de devam et' : 'Continue anyway'}</button></div></Modal>}
       {block && <Modal onClose={() => setBlock(null)}><h3 style={{ marginTop: 0 }}>{getLang() === 'tr' ? 'Cezalı futbolcu' : 'Suspended player'}</h3><p className="sm">{block.name}: {getLang() === 'tr' ? 'Bu futbolcu kart cezası nedeniyle karşılaşmada forma giyemez.' : 'This player cannot play because of a card suspension.'}</p><button className="btn full" onClick={() => { setBlock(null); go('discipline', { focus: block.id }); }}>{getLang() === 'tr' ? 'Disiplin Merkezine Git' : 'Go to Discipline Center'}</button><button className="btn full" style={{ marginTop: 6 }} onClick={() => { mut((x: G.Save) => G.autoPick(x)); setBlock(null); }}>{getLang() === 'tr' ? 'Uygun Yedek Oyuncu Seç' : 'Pick eligible replacement'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setBlock(null)}>{getLang() === 'tr' ? 'İptal' : 'Cancel'}</button></Modal>}
       </div>

@@ -7,17 +7,35 @@ import { Emblem, Jersey, Modal, asset, AVATARS, TEAM_LOGOS } from '../ui/common'
 
 /** var(--x) içindeki url() stil dosyasına göre çözülür; mutlak adres ver. */
 const abs = (u: string) => { try { return new URL(u, document.baseURI).href; } catch { return u; } };
+/** V3.1/17: Açılış ekranı — görsel sabit; "Yükleniyor" + ilerleme çubuğu AYRI katman ve GERÇEK yükleme adımlarına bağlı (sahte sayaç yok).
+ *  Adımlar: yazı tipleri, açılış görseli, logo, ana arka plan. Kritik adım (görsel/logo) 8 sn içinde bitmezse hata + "Tekrar dene". */
+export const SPLASH_STEPS = ['fonts', 'splash', 'logo', 'stadium'] as const;
+const loadImg = (u: string) => new Promise<void>((res, rej) => { const i = new Image(); i.onload = () => res(); i.onerror = () => rej(new Error(u)); i.src = u; });
+export function runSplashSteps(onStep: (id: string, ok: boolean) => void, urls: Record<string, string>, timeoutMs = 8000): Promise<{ ok: boolean; failed: string[] }> {
+  const withTimeout = <T,>(p: Promise<T>) => Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), timeoutMs))]);
+  const fonts = typeof document !== 'undefined' && (document as any).fonts?.ready ? (document as any).fonts.ready : Promise.resolve();
+  const jobs: [string, Promise<unknown>, boolean][] = [['fonts', fonts, false], ['splash', loadImg(urls.splash), true], ['logo', loadImg(urls.logo), true], ['stadium', loadImg(urls.stadium), false]];
+  const failed: string[] = [];
+  return Promise.all(jobs.map(async ([id, p, critical]) => { try { await withTimeout(p); onStep(id, true); } catch { onStep(id, false); if (critical) failed.push(id); } })).then(() => ({ ok: failed.length === 0, failed }));
+}
 export function Splash() {
   const root = useStore((s) => s.root), save = useStore((s) => s.save);
-  const [p, setP] = useState(0);
+  const [done, setDone] = useState(0); const [err, setErr] = useState<string[] | null>(null); const [run, setRun] = useState(0); const total = SPLASH_STEPS.length;
   useEffect(() => {
-    const i = setInterval(() => setP((x) => Math.min(100, x + 5)), 90);
-    const d = setTimeout(() => { if (save) { setLang(save.lang); root('home'); } else root('lang'); }, 2100);
-    return () => { clearInterval(i); clearTimeout(d); };
-  }, []);
+    let dead = false; setDone(0); setErr(null); const t0 = Date.now();
+    void runSplashSteps(() => { if (!dead) setDone((d) => d + 1); }, { splash: abs(asset('branding/splash-land.webp')), logo: abs(asset('branding/logo-512.webp')), stadium: abs(asset('stadium-assets/stadium_8_90000.webp')) }).then((r) => {
+      if (dead) return; if (!r.ok) { setErr(r.failed); return; }
+      const wait = Math.max(0, 700 - (Date.now() - t0)); setTimeout(() => { if (dead) return; if (save) { setLang(save.lang); root('home'); } else root('lang'); }, wait);
+    });
+    return () => { dead = true; };
+  }, [run]);
+  const pct = Math.round((done / total) * 100);
   return (
-    <div className="splash" style={{ ['--sp' as any]: `url(${abs(asset('branding/splash.webp'))})`, ['--spl' as any]: `url(${abs(asset('branding/splash-land.webp'))})` }}>
-      <div className="pb"><div className="bar y"><i style={{ width: `${p}%` }} /></div><div className="center sm mut" style={{ marginTop: 6 }}>{t('app.loading')}</div></div>
+    <div className="splash" style={{ ['--sp' as any]: `url(${abs(asset('branding/splash-land.webp'))})`, ['--spl' as any]: `url(${abs(asset('branding/splash-land.webp'))})` }}>
+      <div className="pb splash-ui" role="status" aria-live="polite">
+        {err ? <><div className="center sm" style={{ color: '#ffb3b3' }}>{t('app.loadFail')}</div><button className="btn sm full" style={{ marginTop: 6 }} onClick={() => setRun((x) => x + 1)}>{t('app.retry')}</button></>
+          : <><div className="bar y" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div><div className="center sm mut" style={{ marginTop: 6 }}>{t('app.loading')} {pct}%</div></>}
+      </div>
     </div>
   );
 }

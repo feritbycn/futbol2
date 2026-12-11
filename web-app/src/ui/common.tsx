@@ -57,11 +57,11 @@ function HeaderCaps() {
   const openLive = () => { const sv = MS.get(); if (vm.live?.source === 'manual' && sv) go('live', { fixtureId: sv.fixtureId }); else go('matchsummary', { i: 0 }); };
   const openEnd = () => { const sv = MS.get(); if (vm.ended?.source === 'manual' && sv?.result) { const r = { result: sv.result, cfg: sv.cfg, mySide: sv.side }; MS.dismiss(); go('report', r); } else go('matchsummary', { i: 0 }); };
   const dateCap = <button className="hc hc-date" onClick={() => go('calendar')} aria-label={tr ? 'Kariyer takvimi' : 'Career calendar'}><Ic d={ICO.cal} /><b>{vm.date}</b></button>;
-  if (vm.mode === 'live' && vm.live) { const L = vm.live; return <div className="hlive" role="group" aria-label={tr ? 'Canlı maç' : 'Live match'}>
+  if (vm.mode === 'live' && vm.live) { const L = vm.live; return <div className="hlive hlive-go" role="button" tabIndex={0} onClick={openLive} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') openLive(); }} aria-label={tr ? 'Canlı maç: Maç Merkezi' : 'Live match: Match Center'}>
     <span className="hl-date">{vm.date}</span><i className="vsep hl-date" />
     <LiveIcon st={L.st} tr={tr} /><b className="hl-clock">{L.clock}</b><i className="vsep" />
-    <button className="hl-main" onClick={openLive} aria-label={tr ? 'Maç Merkezi' : 'Match Center'}><Crest18 id={L.home.id} /><span className="hl-short">{L.home.short}</span><Reds n={L.reds[0]} /><span key={L.score[0] + '-' + L.score[1]} className="hl-score">{L.score[0]} – {L.score[1]}</span><span className="hl-short">{L.away.short}</span><Reds n={L.reds[1]} /><Crest18 id={L.away.id} /></button>
-    <i className="vsep" /><button className="hl-center" onClick={openLive}><span className="hl-ctxt">{tr ? 'Maç Merkezi' : 'Match Center'}</span> ›</button></div>; }
+    <span className="hl-main"><Crest18 id={L.home.id} /><span className="hl-short">{L.home.short}</span><Reds n={L.reds[0]} /><span key={L.score[0] + '-' + L.score[1]} className="hl-score">{L.score[0]} – {L.score[1]}</span><span className="hl-short">{L.away.short}</span><Reds n={L.reds[1]} /><Crest18 id={L.away.id} /></span>
+    <span className="hl-arrow" aria-hidden>›</span></div>; }
   if (vm.mode === 'ended' && vm.ended) { const E = vm.ended; return <div className="hlive" role="group" aria-label={tr ? 'Maç sonu' : 'Full time'}>
     <LiveIcon st="done" tr={tr} /><i className="vsep" />
     <button className="hl-main" onClick={openEnd}><Crest18 id={E.home.id} /><span className="hl-short">{E.home.short}</span><span className="hl-score">{E.score[0]} – {E.score[1]}</span><span className="hl-short">{E.away.short}</span><Crest18 id={E.away.id} /></button>
@@ -82,7 +82,7 @@ export function ProfileBar() {
         <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={12} />} <UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={12} /> · Lv. {s.managerLevel}</small></span></button>
       <HeaderCaps />
       <div className="hdr-bal"><Capsule kind="gold" icon="coin" value={money(s.money)} full={fullNum(s.money)} onPlus={() => go('store')} /><Capsule kind="gem" icon="gem" value={compactGem(s.diamonds)} full={fullNum(s.diamonds)} onPlus={() => go('store')} /></div>
-      <button className="rbtn hdr-bell" onClick={() => go('notifications')} aria-label={tr0(s) ? 'Bildirimler' : 'Notifications'}><Icon name="bell" size={18} />{n > 0 && <i className="dot">{n > 99 ? '99+' : n > 9 ? '9+' : n}</i>}</button>
+      <button className="rbtn hdr-bell" onClick={() => go('notifications')} aria-label={tr0(s) ? 'Bildirimler' : 'Notifications'}><Icon name="bell" size={18} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`} aria-label={`${n}`}>{n > 99 ? '99+' : n}</i>}</button>
     </div>
   );
 }
@@ -109,7 +109,7 @@ export function Nav() {
   const sc = useStore((s) => s.screen), root = useStore((s) => s.root), go = useStore((s) => s.go), save = useStore((s) => s.save), openMarket = useStore((s) => s.openMarket);
   const nb = transferBadge(save);
   return (
-    <nav className="nav" aria-label="main"><div className="nav-main">{NAV_ITEMS.map(([id, ic, k]) => <button key={id} className={sc === id || (id === 'center' && sc === 'more') || ROUTE_MAP[sc]?.main === id ? 'on' : ''} onClick={() => (id === 'transfer' ? openMarket() : root(id))} aria-haspopup={id === 'transfer' ? 'dialog' : undefined} aria-label={t(k)}><span className="ni"><Icon name={ic} size={22} />{id === 'transfer' && nb > 0 && <i className="nbadge">{nb > 9 ? '9+' : nb}</i>}</span><span className="nl">{id === 'transfer' ? t('nav.marketShort') : t(k)}</span></button>)}</div>
+    <nav className="nav" aria-label="main"><div className="nav-main">{NAV_ITEMS.map(([id, ic, k]) => <button key={id} className={sc === id || (id === 'center' && sc === 'more') || ROUTE_MAP[sc]?.main === id ? 'on' : ''} onClick={() => (id === 'transfer' ? openMarket() : root(id))} aria-haspopup={id === 'transfer' ? 'dialog' : undefined} aria-label={t(k)}><span className="ni"><Icon name={ic} size={22} />{id === 'transfer' && nb > 0 && <i className="nbadge">{nb > 99 ? '99+' : nb}</i>}</span><span className="nl">{id === 'transfer' ? t('nav.marketShort') : t(k)}</span></button>)}</div>
       <i className="nav-sep" aria-hidden /><button className={`nav-set${sc === 'settings' || ROUTE_MAP[sc]?.main === 'settings' ? ' on' : ''}`} onClick={() => go('settings')} aria-label={t('nav.settings')}><span className="ni"><Icon name="gear" size={20} /></span><span className="nl">{t('nav.settings')}</span></button>
     </nav>
   );

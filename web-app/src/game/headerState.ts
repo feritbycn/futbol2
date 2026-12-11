@@ -25,12 +25,14 @@ export function clockText(engine: any, events: any[] = [], tr = true): string {
 }
 /** Sahadan ihraç edilen (kırmızı + ikinci sarı) oyuncu sayısı: gerçek motor durumundan; VAR ile iptal edilen kart sendOff'a hiç ulaşmaz. Yedek/teknik ekip kartları dahil değil. */
 export const redsOf = (engine: any): [number, number] => ['home', 'away'].map((sd) => ((engine?.sides?.[sd]?.live || []) as any[]).filter((l) => l.sentOff).length) as [number, number];
+/** V3.1/6: GERÇEK kalan süre (oyun içi takvim farkı "3g 12sa" gösterilmez). <1 sa → mm:ss, ≥1 sa → s:dd:ss; 0 → "Maç hazır". */
+export const realLeftText = (ms: number): string => { const sec = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60; const p2 = (n: number) => String(n).padStart(2, '0'); return h > 0 ? `${h}:${p2(m)}:${p2(x)}` : `${p2(m)}:${p2(x)}`; };
 export function etaOf(s: Save, now: number, tr: boolean): HeaderVM['eta'] {
   const e = nextMatchEta(s, now); if (!e) return { text: '', kind: 'none' };
-  if (e.days === 0 && e.hours === 0 && e.md <= e.today) return { text: tr ? 'Maç günü' : 'Match day', kind: 'matchday' }; // takvim maç gününde duraklar: sahte geri sayım yok
-  if (e.days === 0 && e.hours === 0) { if (s.seasonStarted === false) return { text: '—', kind: 'none' }; /* sezon başlamadıysa canlı sayaç yok */
-    const sec = Math.max(0, Math.floor(e.realMs / 1000)); const mm = Math.floor(sec / 60), ss = sec % 60; return { text: `${mm}:${String(ss).padStart(2, '0')}`, kind: 'secs' }; } // 1 saatten az (oyun saati): dakika+saniye
-  return { text: tr ? `${e.days}g ${e.hours}sa` : `${e.days}d ${e.hours}h`, kind: 'days' };
+  if (s.seasonStarted === false) return { text: '—', kind: 'none' }; /* sezon başlamadıysa canlı sayaç yok */
+  if (e.days === 0 && e.hours === 0 && e.md <= e.today) return { text: tr ? 'Maç hazır' : 'Match ready', kind: 'matchday' }; // takvim maç gününde duraklar: sahte geri sayım yok
+  if (e.realMs <= 0) return { text: tr ? 'Maç hazır' : 'Match ready', kind: 'matchday' };
+  return { text: realLeftText(e.realMs), kind: 'secs' };
 }
 export function headerVM(s: Save, now = Date.now()): HeaderVM {
   const tr = s.lang !== 'en'; const lg = tr ? 'tr' : 'en'; const date = Cal.dateShort(s, Cal.calRead(s).day, lg);

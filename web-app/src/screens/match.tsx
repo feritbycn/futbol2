@@ -36,6 +36,8 @@ const EvIcon = ({ t }: { t: string }) => {
 import { Page, TacticsPanel } from './main';
 import { LIVE } from '../game/live';
 import * as MS from '../game/matchservice';
+import { userMatches, kindName } from '../game/fixtureHub';
+const evIcon = (ty: string) => ({ goal: '⚽', penaltyScored: '⚽', yellow: '🟨', secondYellow: '🟨', red: '🟥', injury: '🩹', sub: '🔄', substitution: '🔄', varReview: '📺', varDecision: '📺', goalDisallowed: '📺', offside: '🚩' } as Record<string, string>)[ty] || '•';
 import * as D from '../game/discipline';
 import * as S from '@fi/shared';
 import * as Cal from '../game/calendar';
@@ -118,7 +120,7 @@ function LiveView({ sv }: { sv: MS.Svc }) {
   const engine = sv.engine, cfg = sv.cfg, mySide: Side = sv.side, tr = getLang() === 'tr';
   const att = useMemo(() => C.attendanceInfo(save, fx), []);
   const cv = useRef<HTMLCanvasElement>(null); const wrap = useRef<HTMLDivElement>(null);
-  const [panel, setPanel] = useState<string>(''), [exitOpen, setExitOpen] = useState(false); const [liveF, setLiveF] = useState<string>(s.formationId);
+  const [panel, setPanel] = useState<string>(''), [exitOpen, setExitOpen] = useState(false), [rtab, setRtab] = useState<'stats' | 'ev'>('stats'), [confirmSkip, setConfirmSkip] = useState(false); const [liveF, setLiveF] = useState<string>(s.formationId);
   const home = cfg.home, away = cfg.away;
   const snap = engine.snapshot(); const events = sv.events.filter((x) => commentary(x, home.name, away.name)).slice(0, 60); const paused = sv.paused, speedMul = sv.speed;
   useEffect(() => { MS.setPanel(!!panel || exitOpen); }, [panel, exitOpen]);
@@ -127,7 +129,7 @@ function LiveView({ sv }: { sv: MS.Svc }) {
   useEffect(() => { let raf = 0; const loop = () => { draw(Math.min(1, sv.acc)); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf); }, []);
 
   function draw(a: number) {
-    const c = cv.current, w = wrap.current; if (!c || !w) return; const W = Math.min(w.clientWidth, 560), H = Math.round(W * 0.64); if (W < 50) return; if (c.width !== W * 2) { c.width = W * 2; c.height = H * 2; }
+    const c = cv.current, w = wrap.current; if (!c || !w) return; const W = Math.floor(Math.min(w.clientWidth, w.clientHeight / 0.64)), H = Math.round(W * 0.64); if (W < 50 || H < 30) return; if (c.width !== W * 2 || c.height !== H * 2) { c.width = W * 2; c.height = H * 2; c.style.width = W + 'px'; c.style.height = H + 'px'; }
     const g = c.getContext('2d')!; g.setTransform(2, 0, 0, 2, 0, 0);
     g.fillStyle = '#0d4d26'; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#0f5a2c' : '#0d4d26'; g.fillRect((i * W) / 10, 0, W / 10, H); }
@@ -150,8 +152,12 @@ function LiveView({ sv }: { sv: MS.Svc }) {
   const byId = new Map([...home.lineup.map((l) => l.player), ...home.bench, ...away.lineup.map((l) => l.player), ...away.bench].map((p) => [p.id, p]));
   const [subOut, setSubOut] = useState('');
   const clubOf = (id: string) => (id === G.MY_ID ? save.club : G.clubDef(save, id));
+  const um = userMatches(save).find((m) => m.fixtureId === sv.fixtureId); const org = um ? (um.comp === 'league' ? `${tr ? 'Lig' : 'League'} · ${tr ? 'Hafta' : 'Week'} ${um.round}` : `${kindName(um.kind)} · ${um.stage}`) : (tr ? 'Maç' : 'Match');
+  const shareOf = (h: number, a2: number) => (h + a2 > 0 ? Math.round((h / (h + a2)) * 100) : 50); // sıfır toplamda NaN yok
+  const N = (v: any) => (Number.isFinite(+v) ? +v : 0); const hs: any = st.home, as2: any = st.away;
+  const statRows: [string, string, string | number, string | number, string][] = [['poss', tr ? 'Topa sahip olma' : 'Possession', poss, 100 - poss, '%'], ['sh', tr ? 'Toplam şut' : 'Shots', N(hs.shots), N(as2.shots), ''], ['on', tr ? 'İsabetli şut' : 'On target', N(hs.onTarget), N(as2.onTarget), ''], ['co', tr ? 'Korner' : 'Corners', N(hs.corners), N(as2.corners), ''], ['fo', tr ? 'Faul' : 'Fouls', N(hs.fouls), N(as2.fouls), ''], ['of', tr ? 'Ofsayt' : 'Offsides', N(hs.offsides), N(as2.offsides), ''], ['xg', tr ? 'Beklenen gol (xG)' : 'xG', N(hs.xg).toFixed(2), N(as2.xg).toFixed(2), ''], ['pa', tr ? 'Pas' : 'Passes', N(hs.passes), N(as2.passes), ''], ['ye', tr ? 'Sarı kart' : 'Yellow', N(hs.yellow), N(as2.yellow), ''], ['re', tr ? 'Kırmızı kart' : 'Red', N(hs.red), N(as2.red), '']];
   return (
-    <div className="app" style={{ height: '100%' }}>
+    <div className="app lv" style={{ height: '100%' }}>
       {exitOpen && <Modal onClose={() => setExitOpen(false)}><h3 style={{ marginTop: 0 }}>{tr ? 'Maçtan çık' : 'Leave match'}</h3><p className="sm mut">{tr ? 'Maç tek kimlikle sürer; çıkınca kaybolmaz. Aktif kadro maç başında sabitlendi, transferler sonraki maça etki eder.' : 'The match keeps its single identity; leaving does not lose it. The active squad is fixed at kickoff; transfers apply to the next match.'}</p>
         <button className="btn full" onClick={() => { setExitOpen(false); MS.background(); root('home'); }}>{tr ? 'Arka planda devam et' : 'Continue in background'}</button>
         <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => { setExitOpen(false); MS.handoff(); root('home'); }}>{tr ? 'Teknik ekibe devret' : 'Hand over to staff'}</button>
@@ -159,24 +165,32 @@ function LiveView({ sv }: { sv: MS.Svc }) {
         <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => { setExitOpen(false); MS.handoff(); useStore.getState().mutate((x: G.Save) => { TD.start(x, 'season'); }); root('home'); }}>{tr ? 'Sezon sonuna kadar otomatik' : 'Auto until season end'}</button>
         <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => { setExitOpen(false); MS.quick(); }}>{tr ? 'Mevcut durumdan hızlı sonuç' : 'Quick result from current state'}</button>
         <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setExitOpen(false)}>{tr ? 'Maça dön' : 'Back to match'}</button></Modal>}
-      <div className="top"><div className="row sp" style={{ justifyContent: 'center', gap: 12 }}><Emblem club={clubOf(fx.home)} size={26} /><b className="sm">{home.short}</b><span className="big" style={{ fontSize: 24 }}>{MS.visibleScore(sv)[0]} - {MS.visibleScore(sv)[1]}</span><b className="sm">{away.short}</b><Emblem club={clubOf(fx.away)} size={26} /></div><span className="chip gold">⏱ {engine.displayMinute}'</span><span className="badge-demo">{t('match.live')}</span></div>
-      <div className="content">
-        <HalftimePanel side={mySide} save={save} />
-        <div ref={wrap} style={{ position: 'relative', width: '100%', aspectRatio: '1 / 0.64', overflow: 'hidden', borderRadius: 12 }}><canvas ref={cv} className="pitch2d" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} /></div>
-        <div className="mctl">
-          <button className="btn sm sec" onClick={() => setExitOpen(true)}>← {t('match.exit')}</button>
-          <button className="btn sm sec" onClick={() => MS.setPaused(!paused)}>{paused ? '▶' : '⏸'}</button>
-          <button className="btn sm sec" onClick={() => MS.setSpeed(speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1)}>x{speedMul}</button>
-          <button className="btn sm" onClick={() => setPanel('tactics')}>{t('match.intervene')}</button><button className="btn sm sec" onClick={() => setPanel('subs')}>{t('match.subs')} ({snap.subsLeft[mySide]})</button>
-          <button className="btn sm sec" onClick={() => { MS.quick(); }}>⏭ {t('match.skip')}</button></div>
-        <div className="card"><h3>{home.short} – {away.short}</h3>
-          {([['poss', poss, 100 - poss, '%', 'match.possession'], ['sh', st.home.shots, st.away.shots, '', 'match.shots'], ['on', st.home.onTarget, st.away.onTarget, '', 'match.shotsOn'], ['co', st.home.corners, st.away.corners, '', 'match.corners'], ['fo', st.home.fouls, st.away.fouls, '', 'match.fouls'], ['of', st.home.offsides, st.away.offsides, '', 'match.offsides']] as [string, number, number, string, string][]).map(([k, a, b2, u, l]) => <div className="stat" key={k}><b>{a}{u}</b><span>{t(l)}<div className="b"><i style={{ width: `${(a / Math.max(1, a + b2)) * 100}%`, background: home.color }} /><i style={{ width: `${(b2 / Math.max(1, a + b2)) * 100}%`, background: away.color }} /></div></span><b>{b2}{u}</b></div>)}
-          <div className="stat"><b>{st.home.xg.toFixed(2)}</b><span>{t('match.xg')}<div className="b"><i style={{ width: `${(st.home.xg / Math.max(0.01, st.home.xg + st.away.xg)) * 100}%`, background: home.color }} /><i style={{ width: `${(st.away.xg / Math.max(0.01, st.home.xg + st.away.xg)) * 100}%`, background: away.color }} /></div></span><b>{st.away.xg.toFixed(2)}</b></div>
+      <div className="lv-top"><button className="btn sm sec lv-exit" onClick={() => setExitOpen(true)} aria-label={t('match.exit')}>← {t('match.exit')}</button>
+        <div className="lv-mid"><small className="lv-org">{org}</small><div className="lv-score"><Emblem club={clubOf(fx.home)} size={24} /><b className="sm">{home.short}</b><span className="big lv-sc">{MS.visibleScore(sv)[0]} - {MS.visibleScore(sv)[1]}</span><b className="sm">{away.short}</b><Emblem club={clubOf(fx.away)} size={24} /></div></div>
+        <div className="lv-st"><span className="chip gold lv-min">⏱ {engine.displayMinute}'</span><span className="badge-demo">{paused ? 'II' : t('match.live')}</span></div></div>
+      <div className="lv-main">
+        <div className="lv-pitch"><div ref={wrap} className="lv-pitchbox"><canvas ref={cv} className="pitch2d" /></div></div>
+        <div className="lv-side">
+          <HalftimePanel side={mySide} save={save} />
+          <div className="seg lv-tabs" role="tablist"><button role="tab" aria-selected={rtab === 'stats'} className={rtab === 'stats' ? 'on' : ''} onClick={() => setRtab('stats')}>{tr ? 'İstatistikler' : 'Stats'}</button><button role="tab" aria-selected={rtab === 'ev'} className={rtab === 'ev' ? 'on' : ''} onClick={() => setRtab('ev')}>{tr ? 'Olay Akışı' : 'Events'}</button></div>
+          <div className="lv-pane">{rtab === 'stats' ? <div className="lv-stats"><div className="lv-sh"><b>{home.short}</b><b>{away.short}</b></div>{statRows.map(([k, label, h, a2, unit]) => <div className="lv-sr" key={k}><b>{h}{unit}</b><span>{label}<div className="b"><i style={{ width: `${shareOf(+h, +a2)}%`, background: home.color }} /><i style={{ width: `${100 - shareOf(+h, +a2)}%`, background: away.color }} /></div></span><b>{a2}{unit}</b></div>)}</div>
+            : <div className="lv-ev">{events.length === 0 && <p className="sm mut">{tr ? 'Henüz olay yok.' : 'No events yet.'}</p>}{events.map((e, i) => <div className={`tl-i ${['goal', 'penaltyScored'].includes(e.type) ? 'goal' : ['red', 'yellow', 'secondYellow'].includes(e.type) ? 'card' : ''}`} key={i}><span className="tl-m">{e.minute}{e.extra ? `+${e.extra}` : ''}'</span><span className="tl-ic">{evIcon(e.type)}</span><span>{commentary(e, home.name, away.name)}</span></div>)}</div>}</div>
         </div>
-        {att && <div className="card"><div className="row2 sm"><Icon name="crowd" size={16} /><b>{att.att.toLocaleString()}</b><span className="mut">/ {att.cap.toLocaleString()} · %{Math.round(att.fill * 100)}</span><span className="sp" /><Tag c={att.fill >= 0.95 ? 'g' : att.fill < 0.4 ? 'r' : undefined}>{t(att.fill >= 0.95 ? 'atm.full' : att.fill >= 0.7 ? 'atm.good' : att.fill >= 0.4 ? 'atm.half' : 'atm.empty')}</Tag></div></div>}
-        <VarCard events={sv.events} />
-        <div className="card"><h3>{t('match.timeline')}</h3><div className="tl tlscroll">{events.map((e, i) => <div className={`tl-i ${['goal', 'penaltyScored'].includes(e.type) ? 'goal' : ['red', 'yellow', 'secondYellow'].includes(e.type) ? 'card' : ''}`} key={i}><span className="tl-m">{e.minute}{e.extra ? `+${e.extra}` : ''}'</span><span className="tl-t">{<EvIcon t={e.type} />}{commentary(e, home.name, away.name)}</span></div>)}</div></div>
       </div>
+      <div className="lv-bar" role="toolbar" aria-label={tr ? 'Maç kontrolleri' : 'Match controls'}>
+        <button className="btn sm sec" onClick={() => MS.setPaused(!paused)} aria-label={paused ? 'Devam' : 'Duraklat'}>{paused ? '▶' : '⏸'}</button>
+        <button className="btn sm sec" onClick={() => MS.setSpeed(speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1)} aria-label="Hız">x{speedMul}</button>
+        <button className="btn sm" onClick={() => setPanel('tactics')}>{tr ? 'Taktikler' : 'Tactics'}</button>
+        <button className="btn sm sec" onClick={() => setPanel('subs')}>{tr ? 'Oyuncu Değiştir' : 'Subs'} ({snap.subsLeft[mySide]})</button>
+        <button className="btn sm sec lv-opt" onClick={() => setPanel('var')}>{tr ? 'Hakem/VAR' : 'Referee/VAR'}</button>
+        <button className="btn sm sec lv-opt" onClick={() => setPanel('report')}>{tr ? 'Maç Raporu' : 'Report'}</button>
+        <button className="btn sm sec lv-opt lv-skip" onClick={() => setConfirmSkip(true)}>⏭ {t('match.skip')}</button>
+        <button className="btn sm sec lv-more" onClick={() => setPanel('more')} aria-label="⋯">⋯</button>
+      </div>
+      {confirmSkip && <Modal onClose={() => setConfirmSkip(false)}><h3 style={{ marginTop: 0 }}>{tr ? 'Sona atla' : 'Skip to end'}</h3><p className="sm mut">{tr ? 'Maç mevcut durumdan hızlı sonuçlandırılır. Emin misin?' : 'The match is simulated to the end from now. Sure?'}</p><button className="btn full" onClick={() => { setConfirmSkip(false); MS.quick(); }}>{tr ? 'Evet, sona atla' : 'Yes, skip'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setConfirmSkip(false)}>{t('common.close')}</button></Modal>}
+      {panel === 'more' && <Modal onClose={() => setPanel('')}><button className="btn full sec" onClick={() => setPanel('var')}>{tr ? 'Hakem/VAR' : 'Referee/VAR'}</button><button className="btn full sec" style={{ marginTop: 6 }} onClick={() => setPanel('report')}>{tr ? 'Maç Raporu' : 'Report'}</button><button className="btn full sec" style={{ marginTop: 6 }} onClick={() => { setPanel(''); setConfirmSkip(true); }}>⏭ {t('match.skip')}</button></Modal>}
+      {panel === 'var' && <Modal onClose={() => setPanel('')}><VarCard events={sv.events} />{!sv.events.some((e) => ['varDecision', 'goalDisallowed', 'penaltyCancelled', 'offside'].includes(e.type)) && <p className="sm mut">{tr ? 'Henüz hakem/VAR kararı yok.' : 'No referee/VAR decision yet.'}</p>}<button className="btn full" onClick={() => setPanel('')}>{t('common.close')}</button></Modal>}
+      {panel === 'report' && <Modal onClose={() => setPanel('')}><h3 className="gold" style={{ marginTop: 0 }}>{home.short} – {away.short} · {engine.displayMinute}'</h3>{att && <div className="sm mut">{att.att.toLocaleString()} / {att.cap.toLocaleString()}</div>}<div className="lv-stats">{statRows.map(([k, label, h, a2, unit]) => <div className="lv-sr" key={k}><b>{h}{unit}</b><span>{label}</span><b>{a2}{unit}</b></div>)}</div><button className="btn full" onClick={() => setPanel('')}>{t('common.close')}</button></Modal>}
       {panel === 'tactics' && <Modal onClose={() => setPanel('')}><h3 className="gold">{t('match.intervene')}</h3><p className="sm mut">{t('tactic.warnDisruption')}</p>
         <div className="trlab">{tr ? 'Diziliş' : 'Formation'}</div><div className="fgrid fgrid-sm">{FORMATIONS.filter((f) => f.unlockLevel <= s.managerLevel).map((f) => <button key={f.id} className={`fcard${liveF === f.id ? ' act sel' : ''}`} onClick={() => { if (f.id !== liveF) { const r = engine.command(mySide, { type: 'formation', id: f.id }); useStore.getState().notify(r.ok ? t('match.cmd.ok') : r.error === 'cooldown' ? t('match.cmd.cooldown') : r.error || t('common.error')); if (r.ok) { setLiveF(f.id); MS.extendHalftime(10000); } MS.touch(); } }}><FormationMini id={f.id} w={40} active={liveF === f.id} /><b>{f.id}</b></button>)}</div>
         <TacticsPanel tactics={snap.tactics[mySide] as Tactics} onChange={(patch) => cmd({ type: 'tactics', patch })} />

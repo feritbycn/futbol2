@@ -44,8 +44,8 @@ function FanGrowth({ e }: { e: any }) {
   const lo = Math.min(...series.map((x) => x.v), Infinity), hi = Math.max(...series.map((x) => x.v), -Infinity); const net = log.reduce((a, x) => a + x.d, 0), rep = fanReport(net);
   return <div className="card"><h3>Taraftar gelişimi</h3>
     <div className="sm row2"><span>Prestij</span><span className="sp" /><b>{Math.round(e.rep)} • {pt.name}</b></div>
-    <div className="row2" style={{ gap: 6, margin: '6px 0' }}>{(['match', 'month', 'season'] as const).map((k) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} style={{ minHeight: 44 }} onClick={() => setTab(k)}>{k === 'match' ? 'Hafta (maç)' : k === 'month' ? 'Ay (4 hafta)' : 'Sezon'}</button>)}</div>
-    {series.length < 2 ? <div className="sm mut">Grafik için en az iki gerçek maç/olay gerekir.</div> : <div role="img" aria-label="Taraftar grafiği" style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 80 }}>{series.map((x) => <div key={x.k} title={`${x.k}: ${Math.round(x.v).toLocaleString('tr-TR')}`} style={{ flex: 1, minWidth: 4, height: `${hi === lo ? 50 : 15 + ((x.v - lo) / (hi - lo)) * 85}%`, background: 'var(--gold)', borderRadius: 2 }} />)}</div>}
+    <div className="row2" style={{ gap: 6, margin: '6px 0' }}>{(['match', 'month', 'season'] as const).map((k) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} style={{ minHeight: 30, padding: '2px 10px', fontSize: 12 }} onClick={() => setTab(k)}>{k === 'match' ? 'Hafta (maç)' : k === 'month' ? 'Ay (4 hafta)' : 'Sezon'}</button>)}</div>
+    {series.length < 2 ? <div className="sm mut">Grafik için en az iki gerçek maç/olay gerekir.</div> : <div className="fg-chart" role="img" aria-label="Taraftar grafiği"><div className="fg-y"><small>{Math.round(hi).toLocaleString('tr-TR')}</small><small>{Math.round(lo).toLocaleString('tr-TR')}</small></div><div className="fg-bars">{series.map((x) => <div key={x.k} title={`${x.k}: ${Math.round(x.v).toLocaleString('tr-TR')}`} style={{ flex: 1, minWidth: 4, height: `${hi === lo ? 50 : 8 + ((x.v - lo) / (hi - lo)) * 92}%`, background: 'var(--gold)', borderRadius: 2 }} />)}</div><div className="fg-x"><small>{series[0].k}</small><small>{series[series.length - 1].k}</small></div></div>}
     <div className="sm mut" style={{ marginTop: 6 }}>Toplam net: {net >= 0 ? '+' : ''}{net.toLocaleString('tr-TR')} • kaynak (rapor): sportif başarı {rep.sporting.toLocaleString('tr-TR')}, prestij {rep.prestige.toLocaleString('tr-TR')}, memnuniyet {rep.satisfaction.toLocaleString('tr-TR')}, bağlı {rep.affiliated.toLocaleString('tr-TR')}, stadyum {rep.stadium.toLocaleString('tr-TR')}, terfi {rep.promotion.toLocaleString('tr-TR')}</div>
     {log.slice(-6).reverse().map((x, i) => <div key={i} className="sm row2"><span>S{x.season} H{x.round} • {x.ev.map((v) => EV_TR[v] || v).join(' + ')}</span><span className="sp" /><b style={{ color: x.d >= 0 ? '#34d27a' : '#e5484d' }}>{x.d >= 0 ? '+' : ''}{x.d.toLocaleString('tr-TR')}</b></div>)}
     {log.length === 0 && <div className="sm mut">Henüz taraftar olayı yok; ilk maçtan sonra burada görünür.</div>}
@@ -57,16 +57,18 @@ export function Fans() {
   const start = (id: string, ad: boolean) => { if (ad && !C.claimAd(s, 'eventHelp').ok) return notify(t('store.adLimit')); const r = mut((x: G.Save) => C.startFanEvent(x, id, ad)); notify(r.ok ? t('common.success') : errMsg(r.err)); };
   return (
     <Page title={t('fans.title')} back>
-      <div className="card"><div className="row sm"><span>{t('v2.fanTitleLabel')}</span><span className="sp" /><b className="gold">{t(`v2.ft.${fanTitle(e.fans).id}`)}</b><small className="mut">&nbsp;· {Math.round(e.fans).toLocaleString('tr-TR')}</small></div></div>
+      <div className="fans-top full">
+      <div className="card fans-title"><div className="row sm"><span>{t('v2.fanTitleLabel')}</span><span className="sp" /><b className="gold">{t(`v2.ft.${fanTitle(e.fans).id}`)}</b><small className="mut">&nbsp;· {Math.round(e.fans).toLocaleString('tr-TR')}</small></div></div>
+      <div className="kgrid fans-kpi">
+        <Kpi l={t('fans.power')} v={money(e.fans)} /><Kpi l={t('fans.active')} v={money(activeFans(e))} /><Kpi l={t('fans.loyal')} v={money(loyalFans(e))} />
+        <Kpi l={t('fans.season')} v={money(e.combine.sold)} /><Kpi l={t('fans.intl')} v={money(e.intl)} /><Kpi l={t('fans.delta30')} v={sgn(d30)} c={d30 >= 0 ? 'up' : 'dn'} />
+      </div>
+      </div>
       <div className="card"><div className="gauge"><SatGauge v={e.sat} />
         <div className="sp"><div className="row2"><Icon name={SAT_ICONS[lv]} size={22} style={{ color: SAT_COLORS[lv] }} /><b style={{ color: SAT_COLORS[lv], fontSize: 17 }}>{t(`sat.${lv}`)}</b></div>
           <small className="mut">{t('fans.pulse')}</small><Crowd level={lv} /><div className="sm" style={{ marginTop: 4 }}><Tag c="y">{t(`camia.${camiaTitle(e.fans)}`)}</Tag></div></div></div>
         {e.sat < clubCfg().boycottBelow && <div className="warnbox" style={{ marginTop: 8 }}><Icon name="megaphone" size={14} /> {t('fans.boycott')}</div>}
         {e.sat < 40 && e.sat >= clubCfg().boycottBelow && <div className="warnbox" style={{ marginTop: 8 }}><Icon name="warn" size={14} /> {t('fans.upsetEffects')}</div>}</div>
-      <div className="kgrid" style={{ marginBottom: 10 }}>
-        <Kpi l={t('fans.power')} v={money(e.fans)} /><Kpi l={t('fans.active')} v={money(activeFans(e))} /><Kpi l={t('fans.loyal')} v={money(loyalFans(e))} />
-        <Kpi l={t('fans.season')} v={money(e.combine.sold)} /><Kpi l={t('fans.intl')} v={money(e.intl)} /><Kpi l={t('fans.delta30')} v={sgn(d30)} c={d30 >= 0 ? 'up' : 'dn'} />
-      </div>
       <FanGrowth e={e} />
       <div className="card"><h3>{t('fans.trust')}</h3>
         {([['coach', 'fans.coachTrust'], ['board', 'fans.boardTrust'], ['transfer', 'fans.transferSat'], ['ticket', 'fans.ticketSat'], ['service', 'fans.serviceSat'], ['loyalty', 'fans.loyalty']] as const).map(([k, l]) => <div key={k} style={{ marginBottom: 6 }}><div className="row sm"><span>{t(l)}</span><span className="sp" /><b>{Math.round(e.trust[k])}</b></div><Bar v={e.trust[k]} kind={e.trust[k] >= 60 ? 'g' : e.trust[k] >= 40 ? 'y' : 'r'} /></div>)}</div>

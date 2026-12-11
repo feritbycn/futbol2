@@ -38,7 +38,7 @@ describe('9/20: ana sayfa (statik)', () => {
   it('iki gerçek sütun, Transfer kısayolu yerine Stadyum, devam eden maç kartı aynı kartta, ayrı resume kutusu yok', () => {
     const m = rd('web-app/src/screens/main.tsx'); const h = m.slice(m.indexOf('export function Home()'), m.indexOf('function Assistant()'));
     expect(h).toContain('home2'); expect(h).toContain('hcol-l'); expect(h).toContain('hcol-r'); expect(h).toContain("['stadium', 'stadium', 'more.stadium']"); expect(h).not.toContain("['transfer', 'swap', 'nav.transfer']"); expect(h).toContain('hero-live'); expect(h).not.toMatch(/liveMatchId\(\) && <div className="card"/);
-    expect(h.indexOf("go('matchsummary'")).toBeGreaterThan(0); expect(h).toContain("go('seasonEnd')");
+    expect(h.indexOf("go('matchsummary'")).toBeGreaterThan(0); expect(h).toContain('<HomeMatchCard />'); expect(rd('web-app/src/ui/HomeMatchCard.tsx')).toContain("go('seasonEnd')");
   });
 });
 describe('13/20: genel yatay denetim kuralları (statik)', () => {

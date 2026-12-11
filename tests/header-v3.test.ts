@@ -9,11 +9,11 @@ import { mkSave } from './simlib';
 
 describe('üst bilgi paneli: merkezi durum', () => {
   it('normal mod: kısa tarih, sonraki maç günü/ayı ve geri sayım gerçek kariyer verisinden; maç gününde sahte geri sayım yok', () => {
-    const s = mkSave('M-TR-4'); s.seasonStarted = true; const vm = headerVM(s, Date.now()); expect(vm.mode).toBe('normal'); expect(vm.date).toMatch(/\d+ \p{L}+ \d{4}/u); expect(vm.nextMatch).toMatch(/^\d+ \p{L}+$/u); expect(vm.eta!.kind).toBe('days'); expect(vm.eta!.text).toMatch(/^\d+g \d+sa$/);
-    calOf(s).day = S.matchDay(1); const md = headerVM(s); expect(md.eta).toEqual({ text: 'Maç günü', kind: 'matchday' });
+    const s = mkSave('M-TR-4'); s.seasonStarted = true; const vm = headerVM(s, Date.now()); expect(vm.mode).toBe('normal'); expect(vm.date).toMatch(/\d+ \p{L}+ \d{4}/u); expect(vm.nextMatch).toMatch(/^\d+ \p{L}+$/u); expect(vm.eta!.kind).toBe('secs'); expect(vm.eta!.text).toMatch(/^(\d+:)?\d\d:\d\d$/); expect(vm.eta!.text).not.toMatch(/g|sa/);
+    calOf(s).day = S.matchDay(1); const md = headerVM(s); expect(md.eta).toEqual({ text: 'Maç hazır', kind: 'matchday' });
   });
   it('1 saatten az kalınca dakika:saniye gösterilir; sezon başlamadıysa geri sayım yok', () => {
-    const s = mkSave('M-TR-4'); s.seasonStarted = true; calOf(s).day = S.matchDay(1) - 1; (s as any).calTick = { at: Date.now() - 20_000 }; const e = etaOf(s, Date.now(), true)!; expect(['days', 'secs']).toContain(e.kind); if (e.kind === 'secs') expect(e.text).toMatch(/^\d+:\d\d$/);
+    const s = mkSave('M-TR-4'); s.seasonStarted = true; calOf(s).day = S.matchDay(1) - 1; (s as any).calTick = { at: Date.now() - 20_000 }; const e = etaOf(s, Date.now(), true)!; expect(['matchday', 'secs']).toContain(e.kind); if (e.kind === 'secs') expect(e.text).toMatch(/^\d+:\d\d$/);
     s.seasonStarted = false; calOf(s).day = S.matchDay(1) - 1; expect(etaOf(s, Date.now(), true)!.kind).not.toBe('secs');
   });
   it('otomatik canlı şerit → canlı panel (3 harfli kısaltma, skor), bitince MAÇ SONU, sonra normale döner; sezon bitince Sezon Tamamlandı', () => {
