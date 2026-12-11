@@ -401,6 +401,7 @@ export function winProbs(hp: number, ap: number): Record<'1' | 'X' | '2', number
 }
 export const difficulty = (pct: number): 'easy' | 'mid' | 'hard' => (pct >= 50 ? 'easy' : pct >= 30 ? 'mid' : 'hard');
 /** 22: ücretsiz tahmin bütçesi (satın alınamaz/aktarılamaz/para değildir) ve zorluk katsayısı. Başarı skoru = bütçe × katsayı; yalnız rozet/istatistik. */
+export const SKX_SCORE_CAP = 100_000_000; /* ücretsiz sanal puan tavanı; gerçek ekonomiye bağlı değil */
 export const SKX_BUDGET_DAILY = 1000, SKX_BUDGET_QUICK = [50, 100, 250, 500], SKX_BUDGET_MIN = 10, SKX_BUDGET_MAX = 500;
 export function skxBudgetLeft(s: Save, serverNow?: number): number { const k = ensureEco(s).skx as any; const d = skxDay(s, serverNow); return k.bday === d ? Math.max(0, SKX_BUDGET_DAILY - (k.bused || 0)) : SKX_BUDGET_DAILY; }
 export const legCoef = (prob: number) => Math.round((100 / Math.max(1, prob)) * 100) / 100;
@@ -414,11 +415,11 @@ export function placeCoupon(s: Save, picks: { match: string; pick: '1' | 'X' | '
   for (const p of picks) {
     const m = ms.find((x) => x.id === p.match); if (!m || !['1', 'X', '2'].includes(p.pick)) return { ok: false, err: 'skx.closed' };
     if (k.preds.some((q) => q.match === m.id && q.type === 'result' && q.status === 'pending')) return { ok: false, err: 'skx.dup' };
-    legs.push({ match: m.id, home: m.hn, away: m.an, pick: p.pick, status: 'pending' }); probs.push(winProbs(m.hp, m.ap)[p.pick]);
+    { const pr = winProbs(m.hp, m.ap)[p.pick]; legs.push({ match: m.id, home: m.hn, away: m.an, pick: p.pick, status: 'pending', coef: legCoef(pr) } as any); probs.push(pr); }
   }
   for (const l of legs) { const r = skxPredict(s, l.match, 'result', l.pick, l.pick); if (!r.ok) return r; } // hakları tüketir, motor doğrulaması aynı
   { const d = skxDay(s), kk = k as any; if (kk.bday !== d) { kk.bday = d; kk.bused = 0; } kk.bused += budget; }
-  (k.coupons ||= []).unshift({ id: k.nextId++, at: Date.now(), legs, status: 'pending', correct: 0, season: s.season, budget, coef: couponCoef(probs) } as any); if (k.coupons.length > 100) k.coupons.length = 100; return { ok: true };
+  (k.coupons ||= []).unshift({ id: k.nextId++, at: Date.now(), legs, status: 'pending', correct: 0, season: s.season, budget, bday: skxDay(s), coef: couponCoef(probs) } as any); if (k.coupons.length > 100) k.coupons.length = 100; return { ok: true };
 }
 function settleCoupons(s: Save, matchId: string, sum: MatchSummary | null) {
   const k = ensureEco(s).skx;
@@ -426,7 +427,10 @@ function settleCoupons(s: Save, matchId: string, sum: MatchSummary | null) {
     if (c.status !== 'pending') continue;
     for (const l of c.legs) if (l.match === matchId && l.status === 'pending') { l.status = sum ? (judge('result', l.pick, sum).correct ? 'correct' : 'wrong') : 'void'; if (sum) l.score = `${sum.score[0]}-${sum.score[1]}`; }
     c.correct = c.legs.filter((l) => l.status === 'correct').length;
-    if (c.legs.every((l) => l.status !== 'pending')) { c.status = c.legs.every((l) => l.status === 'void') ? 'void' : c.legs.some((l) => l.status === 'wrong') ? 'fail' : 'success'; const cc = c as any; if (c.status === 'success' && cc.budget && !cc.score) { cc.score = Math.round(cc.budget * (cc.coef || 1)); (k as any).score = ((k as any).score || 0) + cc.score; } }
+    if (c.legs.every((l) => l.status !== 'pending')) { c.status = c.legs.every((l) => l.status === 'void') ? 'void' : c.legs.some((l) => l.status === 'wrong') ? 'fail' : 'success'; const cc = c as any;
+      /* V3/18: iptal edilen ayak 1,00 sayılır (katsayıdan çıkar); yalnız geçerli ayakların kilitli katsayıları çarpılır. Tümü iptal → ayrılan miktar bir kez iade. */
+      if (c.status === 'success' && cc.budget && !cc.score) { const lc = c.legs.every((l: any) => typeof l.coef === 'number') ? Math.min(1000, Math.round(c.legs.filter((l) => l.status !== 'void').reduce((t: number, l: any) => t * l.coef, 1) * 100) / 100) : (cc.coef || 1); cc.coef = lc; cc.score = Math.round(cc.budget * lc); (k as any).score = Math.min(SKX_SCORE_CAP, ((k as any).score || 0) + cc.score); }
+      if (c.status === 'void' && cc.budget && !cc.refunded) { cc.refunded = true; const kk = k as any; if (kk.bday === cc.bday) kk.bused = Math.max(0, (kk.bused || 0) - cc.budget); } }
   }
 }
 /** Eski sürümdeki bahis jetonlu kuponları şeffaf biçimde ücretsiz kupona çevirir; jeton bakiyesi kaldırılır. */

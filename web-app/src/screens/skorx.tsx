@@ -42,6 +42,7 @@ export function SkorX() {
   return (
     <Page title="SkorX" back>
       <div className="skx-hero"><div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}><SkorxLogo height={34} /><small className="mut">{t('skx.tagline')}</small></div></div>
+      <div className="sm mut" style={{ margin: '0 0 6px' }}>{L('Sanal tahmin: gerçek para, TL, altın veya elmas kullanılmaz; SX puanları yalnızca SkorX içi ilerlemedir ve hiçbir şeye çevrilemez. İsteğe bağlıdır.', 'Virtual predictions: no real money, TL, gold or gems. SX points are SkorX-only progress and cannot be exchanged. Optional.')}</div>
       <div className="seg" style={{ marginBottom: 8 }}>{TABS.map((x) => <button key={x} className={tab === x ? 'on' : ''} style={{ minHeight: 44 }} onClick={() => setTab(x)}>{x === 'matches' ? L('Maçlar', 'Matches') : x === 'bet' ? L('Kuponlarım', 'My coupons') : L('İstatistiklerim', 'My stats')}</button>)}</div>
       {tab === 'matches' && <>
         <div className="seg" style={{ marginBottom: 8 }}>{(['all', 'M', 'F'] as const).map((g) => <button key={g} className={gen === g ? 'on' : ''} style={{ minHeight: 44 }} onClick={() => setGen(g)}>{t(`skx.g.${g}`)}</button>)}</div>

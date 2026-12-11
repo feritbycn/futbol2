@@ -86,7 +86,7 @@ export interface SkxState {
   coupons?: Coupon[]; migrated?: boolean; fav?: string[];
 }
 /** Ücretsiz tahmin kuponu: bahis tutarı, katsayı veya kazanç yoktur; yalnızca sabit TP ve rozet. */
-export interface CouponLeg { match: string; home: string; away: string; pick: '1' | 'X' | '2'; status: 'pending' | 'correct' | 'wrong' | 'void'; score?: string }
+export interface CouponLeg { match: string; home: string; away: string; pick: '1' | 'X' | '2'; status: 'pending' | 'correct' | 'wrong' | 'void'; score?: string; coef?: number }
 export interface Coupon { id: number; at: number; legs: CouponLeg[]; status: 'pending' | 'success' | 'fail' | 'void'; correct: number; season: number }
 export interface SkxPred { id: number; match: string; type: string; pick: string; label: string; at: number; status: 'pending' | 'correct' | 'wrong' | 'void'; tp: number; actual?: string; home: string; away: string; round: number; season: number; bot: boolean }
 
