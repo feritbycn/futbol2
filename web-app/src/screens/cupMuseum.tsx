@@ -7,6 +7,8 @@ import * as G from '../game/state';
 import * as Cups from '../game/cups';
 import { api } from '../game/online';
 import { Modal } from '../ui/common';
+import { SeasonCelebration } from '../ui/SeasonCelebration';
+import { achievements as SFa } from '../game/seasonFlow';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 export const TIER_COL: Record<string, [string, string]> = { gold: ['#f6d365', '#b8860b'], silver: ['#e5e7eb', '#8b95a5'], bronze: ['#e0a070', '#8a4b1f'] };
@@ -27,7 +29,7 @@ export function TrophyArt({ kind, tier = 'gold', size = 72 }: { kind: string; ti
 }
 export const badgeOf = (golds: number) => (golds >= 10 ? 'Efsane' : golds >= 5 ? 'Altın yıldız' : golds >= 3 ? 'Gümüş yıldız' : golds >= 1 ? 'Bronz yıldız' : '—');
 export function CupMuseum() {
-  const s = useStore((x) => x.save as G.Save); const cs = Cups.cupsOf(s); const [scope, setScope] = useState<'me' | 'clan'>('me'); const [det, setDet] = useState<Cups.CupRecord | null>(null); const [clan, setClan] = useState<any>(null);
+  const s = useStore((x) => x.save as G.Save); const cs = Cups.cupsOf(s); const [scope, setScope] = useState<'me' | 'clan'>('me'); const [det, setDet] = useState<Cups.CupRecord | null>(null); const [rep, setRep] = useState<number | null>(null); const [clan, setClan] = useState<any>(null);
   useEffect(() => { if (scope !== 'clan') return; let ok = true; api<any>('GET', '/api/clan/museum').then((r) => ok && setClan(r.ok ? r.data : { error: (r as any).data?.error || 'offline' })); return () => { ok = false; }; }, [scope]);
   const mine = [...cs.archive].sort((a, b) => b.season - a.season); const golds = mine.filter((a) => a.place === 'champion').length;
   const nm = (id: string) => G.clubDef(s, id).name;
@@ -46,6 +48,8 @@ export function CupMuseum() {
       {det.league && <div className="sm">{L('Lig sırası', 'League rank')}: {det.league.rank} • {det.league.pts} {L('puan', 'pts')}</div>}
       {det.squad && det.squad.length > 0 && <div className="sm" style={{ marginTop: 6 }}><b>{L('Şampiyon kadro / ilk 11', 'Squad / starting XI')}</b><br />{det.squad.map((p) => `${p.name} (${p.pos})`).join(', ')}</div>}
       {det.scorers && det.scorers.length > 0 && <div className="sm" style={{ marginTop: 6 }}><b>{L('Gol / asist', 'Goals / assists')}</b><br />{det.scorers.map((p) => `${p.name} ${p.goals}G ${p.assists}A`).join(' • ')}</div>}
+      {det.cup === 'league' && det.place === 'champion' && <button className="btn sec full" style={{ minHeight: 44, marginTop: 8 }} onClick={() => { setRep(det.season); setDet(null); }}>{L('Kutlamayı tekrar izle', 'Replay celebration')}</button>}
       <button className="btn full" style={{ minHeight: 44, marginTop: 8 }} onClick={() => setDet(null)}>{L('Kapat', 'Close')}</button></Modal>}
+    {rep != null && (() => { const a = SFa(s).find((x) => x.season === rep && x.kind === 'champion') || ({ id: 'r', season: rep, kind: 'champion', rank: 1, clubName: s.club.name, leagueName: G.leagueOf(s.leagueId).names, prize: 0, prizeType: 'championPrize' } as any); return <SeasonCelebration ach={a} credited replay onDone={() => setRep(null)} />; })()}
   </Page>;
 }

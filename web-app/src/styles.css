@@ -759,3 +759,23 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
   .mkp-grid{gap:8px}.mkp-img{aspect-ratio:485/200}.mkp-body{margin-top:-20px;padding-bottom:7px}.mkp-body b{font-size:14px}.mkp-body small{font-size:10.5px}.mkp-go{min-height:30px;font-size:12.5px;margin-top:3px}
 }
 @media (max-width:520px) and (orientation:portrait){.mkp-grid{grid-template-columns:1fr}}
+
+/* 15/20: sezon finali kutlaması */
+.scel{position:fixed;inset:0;z-index:90;display:grid;place-items:center;overflow:hidden;background:radial-gradient(90% 80% at 50% 25%,#2a2410 0%,#0b0e18 70%);animation:scelIn .28s ease both}
+.scel.out{animation:scelOut .22s ease both}
+.scel.k-second{background:radial-gradient(90% 80% at 50% 25%,#2b3038,#0b0e18 70%)}.scel.k-third{background:radial-gradient(90% 80% at 50% 25%,#35210f,#0b0e18 70%)}
+.scel.k-promoted{background:radial-gradient(90% 80% at 50% 25%,#12381f,#0b0e18 70%)}.scel.k-mid{background:radial-gradient(90% 80% at 50% 25%,#16233f,#0a0f1d 70%)}.scel.k-relegated{background:radial-gradient(90% 80% at 50% 25%,#3a1214,#0a0a10 70%)}
+.scel-lights{position:absolute;inset:0;background:conic-gradient(from 200deg at 15% -5%,#ffe9a833 0 8deg,transparent 8deg 360deg),conic-gradient(from 150deg at 85% -5%,#ffe9a833 0 8deg,transparent 8deg 360deg);animation:scelSweep 3.2s ease-in-out infinite alternate}
+.scel-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:12px;max-height:100%;color:#fff}
+.scel-trophy{animation:scelPop .7s cubic-bezier(.2,1.4,.4,1) both;filter:drop-shadow(0 0 18px #f6d36588)}
+.scel-up{display:inline-grid;place-items:center;width:84px;height:84px;border-radius:50%;font-size:46px;color:#2a1a00;background:linear-gradient(180deg,#9df0a8,#34c76b 55%,#e4a52b);box-shadow:0 0 24px #34d27a88}
+.scel-club{display:flex;align-items:center;gap:8px;font-size:15px}
+.scel h1{margin:0;font-size:clamp(22px,5vw,38px);letter-spacing:.06em;background:linear-gradient(180deg,#fff7d1,#e8b730 60%,#9a6c10);-webkit-background-clip:text;background-clip:text;color:transparent;animation:scelPop .6s .15s both}
+.scel.k-second h1{background:linear-gradient(180deg,#fff,#9aa6b8);-webkit-background-clip:text;background-clip:text}.scel.k-relegated h1,.scel.k-mid h1{background:none;color:#e8edf8}.scel.k-relegated h1{color:#ff9d94}
+.scel-sub{font-size:13px;color:#c7d3ee}.scel-prize{margin-top:2px;font-size:14px;padding:5px 14px;border-radius:999px;background:#0008;border:1px solid #f6d36566}.scel-prize em{color:#6cf0a0;font-style:normal;font-weight:700}
+.scel-skip{margin-top:8px;min-height:34px;padding:0 18px;border-radius:999px;border:1px solid #ffffff44;background:#ffffff14;color:#fff;cursor:pointer}
+.scel-cf{position:absolute;top:-12px;width:7px;height:12px;border-radius:2px;opacity:.9;animation:scelFall 3.4s linear infinite}
+@keyframes scelIn{from{opacity:0}to{opacity:1}}@keyframes scelOut{to{opacity:0}}@keyframes scelPop{from{opacity:0;transform:scale(.6) translateY(12px)}to{opacity:1;transform:none}}
+@keyframes scelFall{to{transform:translateY(110vh) rotate(540deg)}}@keyframes scelSweep{from{transform:translateX(-3%)}to{transform:translateX(3%)}}
+.reduce .scel *,.q-low .scel *{animation:none!important}
+@media (orientation:landscape) and (max-height:620px){.scel-in{gap:3px}.scel-trophy svg{width:72px!important;height:auto}.scel h1{font-size:24px}.scel-club{font-size:13px}.scel-up{width:60px;height:60px;font-size:32px}}
