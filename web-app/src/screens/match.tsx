@@ -3,6 +3,7 @@ import { Whistle } from '../ui/Whistle';
 import { halftimeAdvice } from '../game/halftimeAdvice';
 import * as KC from '../game/coach';
 import { varLine } from '../game/varView';
+import { NextCupBar, nextIsCup } from '../ui/NextCupBar';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MatchEngine, MatchConfig, MatchEvent, MatchResult, Side, Frame, HEAT_COLS, HEAT_ROWS } from '@fi/match-engine';
 import { Tactics, getFormation, FORMATIONS } from '@fi/shared';
@@ -313,8 +314,9 @@ export function Matches() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go);
   return (
     <Page title={t('nav.matches')} nav>
+      <NextCupBar />
       <MatchTimeCard />
-      <button className="btn full" disabled={G.seasonOver(s) || s.seasonStarted === false} onClick={() => go('prematch')}>{<Icon name="ball" size={18} />} {t('home.playMatch')}</button>
+      <button className="btn full" disabled={G.seasonOver(s) || s.seasonStarted === false || nextIsCup(s)} onClick={() => go('prematch')}>{<Icon name="ball" size={18} />} {t('home.playMatch')}</button>
       {(() => { const up = s.fixtures.filter((f) => !f.played && f.round >= s.round && (f.home === G.MY_ID || f.away === G.MY_ID)).sort((a, b) => a.round - b.round).slice(0, 5); const tr = getLang() === 'tr'; if (!up.length) return null; return <div className="card" style={{ marginTop: 12 }}><h3>{tr ? 'Yaklaşan maçlar' : 'Upcoming matches'}</h3>{up.map((f, i) => { const out = s.players.filter((p) => p.suspension > i); const ret = i > 0 ? s.players.filter((p) => p.suspension === i) : []; return <div key={f.id} className="sm" style={{ padding: '4px 0', borderBottom: '1px solid #ffffff14' }}><b>{tr ? 'Hf' : 'Wk'} {f.round}</b> · {G.clubDef(s, f.home === G.MY_ID ? f.away : f.home).name}{out.length > 0 && <div style={{ color: 'var(--red)' }}>{tr ? 'Cezalı (oynayamaz)' : 'Suspended'}: {out.map((p) => p.name).join(', ')}</div>}{ret.length > 0 && <div style={{ color: 'var(--green)' }}>{tr ? 'Dönüş' : 'Returns'}: {ret.map((p) => p.name).join(', ')}</div>}</div>; })}</div>; })()}
       <div className="card" style={{ marginTop: 12 }}><h3>{t('league.results')}</h3>{s.history.length === 0 && <span className="mut">-</span>}
         {s.history.length > 0 && <div style={{ display: 'flex', gap: 4, margin: '4px 0 8px', flexWrap: 'wrap' }}>{s.history.slice(0, 10).map((h, i) => <Tag key={i} c={h.gf > h.ga ? 'g' : h.gf < h.ga ? 'r' : 'y'}>{h.gf > h.ga ? 'G' : h.gf < h.ga ? 'M' : 'B'}</Tag>)}</div>}

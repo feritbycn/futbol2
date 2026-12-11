@@ -59,14 +59,18 @@ export function eventsOn(s: Save, day: number, name: (id: string) => string, lan
   return out;
 }
 
+/** V3/11: aktif kupalardaki kullanıcının en yakın oynanmamış maç günü (kupa modülüne bağımlılık olmadan; döngüsel import yok). */
+export const nextCupDay = (s: Save): number | undefined => { const eds: any[] = (s as any).cups?.eds || []; let best: number | undefined; for (const ed of eds) { if (ed.done) continue; for (const f of ed.fixtures) if (!f.played && isMine(f)) if (best === undefined || f.day < best) best = f.day; } return best; };
+/** Lig ve kupa birlikte: kullanıcının en yakın maç günü. */
+export const nextUserDay = (s: Save): number | undefined => { const nm = nextMatch(s); if (!nm) return undefined; /* lig bitti: kalan kupa maçları sezon sonunda tamamlanır (completeAll) */ const a = S.matchDay(nm.round); const b = nextCupDay(s); return a === undefined ? b : b === undefined ? a : Math.min(a, b); };
 export type StopReason = 'live_match' | 'match_due' | 'season_over' | 'critical' | 'target_reached' | 'none';
 export interface AdvanceResult { ok: boolean; reason: StopReason; from: number; to: number; days: number; log: { day: number; events: number }[] }
 const block = (s: Save): StopReason | null => { if (LIVE.id) return 'live_match'; if ((s as any).pendingClub) return 'critical'; return null; };
 /** Bir gün ilerlet. Bugün maç günüyse ve maç oynanmadıysa DURUR. Günlük işlem yalnız ileri yönde ve bir kez uygulanır; ekonomi/ceza/reklam hakkına DOKUNMAZ. */
 export function advanceDay(s: Save): AdvanceResult {
   const c = calOf(s); const from = c.day; const b = block(s); if (b) return { ok: false, reason: b, from, to: from, days: 0, log: [] };
-  const nm = nextMatch(s); if (!nm) return { ok: false, reason: 'season_over', from, to: from, days: 0, log: [] };
-  if (S.matchDay(nm.round) <= c.day) return { ok: false, reason: 'match_due', from, to: from, days: 0, log: [] };
+  const nd = nextUserDay(s); if (nd === undefined) return { ok: false, reason: 'season_over', from, to: from, days: 0, log: [] };
+  if (nd <= c.day) return { ok: false, reason: 'match_due', from, to: from, days: 0, log: [] };
   c.day++; const h = Math.min(24, Math.max(0, S.HOURS_PER_ROUND - c.credit)); if (h > 0) { advanceJobs(s, h); c.credit += h; } // süreli işler günlük 24 saat ilerler (tur toplamı 168 sabit)
   Press.tick(s); Legends.settleDue(s); TW.process(s); Loans.process(s); FC.settleDue(s); FDK.tick(s); // 61/64 taraftar etkinliği; 57/64 dönem kapanış/son gün; 31/64: verilen sözün son tarihi geldiyse tek sonuç; 54/64: günü gelen jübile
   return { ok: true, reason: 'none', from, to: c.day, days: 1, log: [{ day: c.day, events: 0 }] };
@@ -78,7 +82,7 @@ export function goToDay(s: Save, target: number, cap = 400): AdvanceResult {
   while (c.day < target && n < cap) { const r = advanceDay(s); if (!r.ok) return { ok: n > 0, reason: r.reason, from, to: c.day, days: n, log }; log.push(...r.log); n++; }
   return { ok: n > 0, reason: c.day >= target ? 'target_reached' : 'none', from, to: c.day, days: n, log };
 }
-export function goToNextMatch(s: Save): AdvanceResult { const nm = nextMatch(s); if (!nm) return { ok: false, reason: 'season_over', from: calOf(s).day, to: calOf(s).day, days: 0, log: [] }; const r = goToDay(s, S.matchDay(nm.round)); return { ...r, reason: calOf(s).day >= S.matchDay(nm.round) ? 'match_due' : r.reason }; }
+export function goToNextMatch(s: Save): AdvanceResult { const nd = nextUserDay(s); if (nd === undefined) return { ok: false, reason: 'season_over', from: calOf(s).day, to: calOf(s).day, days: 0, log: [] }; const r = goToDay(s, nd); return { ...r, reason: calOf(s).day >= nd ? 'match_due' : r.reason }; }
 /** Maç oynandığında çağrılır: tarih maç gününe taşınır (aradaki günler bir kez işlenir), tur için kalan iş saatleri tamamlanır. */
 export function onMatchDone(s: Save, f: { round: number }) {
   const c = calOf(s); const md = S.matchDay(f.round);

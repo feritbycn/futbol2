@@ -6,7 +6,7 @@ import * as Cal from '../web-app/src/game/calendar';
 import * as S from '@fi/shared';
 import { LIVE } from '../web-app/src/game/live';
 const T0 = 1_900_000_000_000;
-const mk = () => { const s = G.newSave({ lang: 'tr', username: 'al', guest: true, club: { name: 'Test FK', short: 'TFK', country: 'TR', leagueId: 'M-TR-4', gender: 'M', colors: ['#123456', '#ffcc00'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: 'A', slogan: '' } } as any); s.seasonStarted = true; TD.start(s, 'season', undefined, T0); return s; };
+const mk = () => { const s = G.newSave({ lang: 'tr', username: 'al', guest: true, club: { name: 'Test FK', short: 'TFK', country: 'TR', leagueId: 'M-TR-4', gender: 'M', colors: ['#123456', '#ffcc00'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: 'A', slogan: '' } } as any); s.seasonStarted = true; (s as any).cups = { rights: [], eds: [], archive: [] }; TD.start(s, 'season', undefined, T0); return s; };
 beforeEach(() => { CK.resetClock(T0, true); G.LIVE_HOOK.enabled = false; });
 describe('2/20: otomatik kariyerde maç gerçek akışa bağlanır', () => {
   it('kanca açıkken maç günü gelince maç ANINDA hesaplanmaz; liveReq ile canlı başlatma istenir', () => {

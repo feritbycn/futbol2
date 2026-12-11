@@ -3,6 +3,7 @@ import * as TX from '../game/tactics';
 import * as TR from '../game/train';
 import { fatLevel, effFatigue, FAT_COLOR } from '@fi/shared';
 import { FormationMini } from '../ui/FormationMini';
+import { NextCupBar, nextIsCup } from '../ui/NextCupBar';
 import { sectionOf } from '../game/sectionTabs';
 import { ROUTE_LABEL } from '../game/centerMap';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -59,6 +60,7 @@ export function Home() {
       <GuideCard />
       {s.pendingClub && <div className="card" style={{ borderColor: 'var(--gold)' }}><b>{t('club.pendingTitle')}</b><p className="sm mut">{t('club.pendingBody')}</p><button className="btn full" onClick={() => go('team')}>{t('club.pendingBtn')}</button></div>}
       <div className="card mgr"><Emblem club={s.club} size={44} /><div className="sp"><b><UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={24} /></b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>
+      {!lvm && <NextCupBar />}
       {lvm ? <div className="hero hero-live" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.15) 0%,rgba(5,11,34,.82) 55%,#050b22 100%),url(${asset('stadium-assets/stadium_8_90000.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center top' }}>
         <div className="hero-body"><small className="green">● {t('home.liveMatch').toUpperCase()}</small><small className="mut" style={{ float: 'right' }}>{lvm.clock}</small>
           <div className="row" style={{ justifyContent: 'space-around', margin: '10px 0 4px' }}>
@@ -80,7 +82,7 @@ export function Home() {
             {s.seasonStarted === false ? <><p className="sm mut center">{t('season.notStarted')}</p>
               <div className="fxl">{s.fixtures.filter((x) => x.home === G.MY_ID || x.away === G.MY_ID).sort((a, b) => a.round - b.round).map((x) => { const o = G.clubDef(s, x.home === G.MY_ID ? x.away : x.home); return <div key={x.round} className="row sm"><b className="gold" style={{ width: 74 }}>{t('season.day', { n: x.round })}</b><Emblem club={o} size={20} /><span className="sp">{o.short}</span><Tag>{x.home === G.MY_ID ? t('match.home') : t('match.away')}</Tag></div>; })}</div>
               <button className="btn full" style={{ marginTop: 8 }} onClick={() => s.pendingClub ? go('team') : mut((x: G.Save) => { x.seasonStarted = true; x.nextMatchAt = Date.now() + 4 * G.MATCH_INTERVAL_MS; })}>{t('season.start')} ›</button></>
-              : <button className="btn full" onClick={() => go('prematch')}>{t('home.prepare')} ›</button>}</>)}
+              : <button className="btn full" disabled={nextIsCup(s)} onClick={() => go('prematch')}>{t('home.prepare')} ›</button>}</>)}
         </div>
       </div>
       )}

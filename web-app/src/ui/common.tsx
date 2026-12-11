@@ -1,3 +1,4 @@
+import { nextUserMatch } from '../game/fixtureHub';
 import { ROUTE_MAP } from '../game/routeMap';
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
 import * as MS from '../game/matchservice';
@@ -67,7 +68,7 @@ function HeaderCaps() {
     <i className="vsep" /><button className="hl-center" onClick={openEnd}><span className="hl-ctxt">{tr ? 'Sonucu Gör' : 'See result'}</span> ›</button></div>; }
   return <div className="hcaps">{dateCap}
     {vm.mode === 'seasonOver' ? <span className="hc hc-gold"><b>{tr ? 'Sezon Tamamlandı' : 'Season Complete'}</b></span> : <>
-      <button className="hc hc-match" onClick={() => go(fx ? 'prematch' : 'matches')} aria-label={tr ? 'Sonraki maç' : 'Next match'}><Ic d={ICO.ball} /><b>{vm.nextMatch} {tr ? 'Maç' : 'Match'}</b></button>
+      <button className="hc hc-match" onClick={() => go(nextUserMatch(s)?.comp === 'cup' ? 'cups' : fx ? 'prematch' : 'matches')} aria-label={tr ? 'Sonraki maç' : 'Next match'}><Ic d={ICO.ball} /><b>{vm.nextMatch} {tr ? 'Maç' : 'Match'}</b></button>
       {vm.eta && vm.eta.kind !== 'none' && <button className={`hc hc-gold${vm.eta.kind === 'matchday' ? ' md' : ''}`} onClick={() => go('calendar')} aria-label={tr ? 'Maça kalan süre' : 'Time to match'}>{vm.eta.kind !== 'matchday' && <Ic d={ICO.watch} />}<b>{vm.eta.text}</b></button>}</>}</div>;
 }
 const tr0 = (s: { lang?: string }) => s.lang !== 'en';

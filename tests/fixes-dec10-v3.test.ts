@@ -10,7 +10,7 @@ import { mkSave } from './simlib';
 
 describe('düzeltmeler: otomatik mod devamı, bildirim görüldü, tedavi hata kodu', () => {
   it('otomatik mod: oyun içi tarih ilerler, maç tarihi gelince oynanır; maçlar arası 7 gün, sezonu anında bitirmez', () => {
-    const s = mkSave('M-TR-4'); s.seasonStarted = true; const t0 = Date.now(); expect(TD.start(s, 'season').ok).toBe(true); const d0 = calOf(s).day; const md1 = S.matchDay(1);
+    const s = mkSave('M-TR-4'); s.seasonStarted = true; (s as any).cups = { rights: [], eds: [], archive: [] }; const t0 = Date.now(); expect(TD.start(s, 'season').ok).toBe(true); const d0 = calOf(s).day; const md1 = S.matchDay(1);
     const dayMs = CT.dayOpenMin * 60_000; let now = t0; const run = (ms: number) => { let n = 0; const end = now + ms; while (now < end) { now += 30_000; n += G.autoPlayDue(s, now); } return n; };
     expect(run(dayMs * 2)).toBe(0); expect(calOf(s).day).toBeGreaterThanOrEqual(d0 + 1); expect(s.round).toBe(1);
     expect(run(dayMs * (md1 - d0 - 2) + 60_000)).toBe(1); expect(s.round).toBe(2); expect(calOf(s).day).toBe(md1);

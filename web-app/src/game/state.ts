@@ -34,6 +34,7 @@ import * as WR from './wageReq';
 import * as Prep from './prep';
 import * as Packs from './packs';
 import * as National from './national';
+import { nextUserMatch } from './fixtureHub';
 import * as Cups from './cups';
 import * as WN from './worldNews';
 import * as Press from './press';
@@ -397,6 +398,7 @@ export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play
     const r = Cal.advanceDay(s);
     if (r.ok) { days--; continue; }
     if (r.reason !== 'match_due' || !play) break;
+    const nu = nextUserMatch(s); if (nu && nu.comp === 'cup') { /* V3/11: en yakın maç kupa maçı; lig maçı sırayı atlayamaz */ if (days <= 1 && play && LIVE_HOOK.enabled) break; if (Cups.playMine(s, nu.editionId!, { auto: true, force: true }).ok) { n++; days--; if (!TD.fastMode(s) || n >= maxMatches) break; continue; } break; }
     const f = myFixture(s); if (!f) break; C.ensureSales(s, now); C.tickCombine(s, now); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); TD.prepare(s, f);
     /* Uygulama açıkken/yeni gelen maç GERÇEK akışta (5/10 dk) oynanır; yalnız zamanı çoktan geçmiş (çevrimdışı telafi) maçlar anında hesaplanır. Her turda en çok bir canlı maç; birden fazla gün birikmişse önceki maçlar kronolojik telafi edilir. */
     if (days <= 1 && play && LIVE_HOOK.enabled) { (s as any).liveReq = f.id; break; }
@@ -407,7 +409,7 @@ export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play
 /** Sonraki maça kalan OYUN süresi (gün/saat) ve tahmini gerçek süre. Tarih gerçek zamanla aktığı için gün içi kesir calTick'ten hesaplanır. */
 export function etaTxt(s: Save, now = Date.now()): string { const e = nextMatchEta(s, now); const tr = s.lang !== 'en'; if (!e) return '—'; if (e.days === 0 && e.hours === 0 && e.md <= e.today) return tr ? 'bugün maç günü' : 'match day'; return tr ? `${e.days} gün ${e.hours} sa` : `${e.days}d ${e.hours}h`; }
 export function nextMatchEta(s: Save, now = Date.now()): { days: number; hours: number; realMs: number; day: number; md: number; today: number; frac: number } | null {
-  const f = myFixture(s); if (!f || seasonOver(s)) return null; const c = Cal.calRead(s); const md = S_matchDay(f.round); const left0 = md - c.day; if (left0 <= 0) return { days: 0, hours: 0, realMs: 0, day: c.day, md, today: c.day, frac: 1 };
+  const nd = Cal.nextUserDay(s); if (nd === undefined || seasonOver(s)) return null; const c = Cal.calRead(s); const md = nd; const left0 = md - c.day; if (left0 <= 0) return { days: 0, hours: 0, realMs: 0, day: c.day, md, today: c.day, frac: 1 };
   const dayMs = TD.fgDayMs(s); const st = (s as any).calTick; const flowing = s.seasonStarted !== false && (TD.fastMode(s) || TD.isVisible()); const base = st ? (st.prog ?? 0) + (now - (st.seen ?? st.at)) * (st.prog === undefined && st.seen === undefined ? 1 : 1) : 0; const frac = flowing && st ? Math.max(0, Math.min(0.999, base / dayMs)) : 0; const exact = Math.max(0, left0 - frac);
   return { days: Math.floor(exact), hours: Math.floor((exact - Math.floor(exact)) * 24), realMs: exact * TD.intervalMs(s) / 7, day: c.day, md, today: c.day, frac };
 }

@@ -1,3 +1,4 @@
+import { nextIsCup } from '../ui/NextCupBar';
 import { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -12,8 +13,8 @@ const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 export const fmtMs = (ms: number) => { const t = Math.max(0, Math.round(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60; return h ? `${h}${L('sa', 'h')} ${m}${L('dk', 'm')}` : `${m}:${String(sec).padStart(2, '0')}`; };
 /** Maç Tarihine Git: önce doğrula, sunucudan hak al (tek-kez anahtar), sonra takvimi maç gününe ilerlet. Başarısızsa hak iade edilir. Aradaki günler Cal.advanceDay ile TEK TEK işlenir. */
 export async function jumpToMatch(): Promise<{ ok: boolean; err?: string; resetMs?: number; days?: number }> {
-  const st = useStore.getState(); const s = st.save as G.Save; const nm = Cal.nextMatch(s); if (!nm || s.seasonStarted === false) return { ok: false, err: 'none' };
-  const cal = Cal.calRead(s); if (S.matchDay(nm.round) <= cal.day) return { ok: false, err: 'already_today' };
+  const st = useStore.getState(); const s = st.save as G.Save; const nm = Cal.nextMatch(s); const nd = Cal.nextUserDay(s); if (!nm || nd === undefined || s.seasonStarted === false) return { ok: false, err: 'none' };
+  const cal = Cal.calRead(s); if (nd <= cal.day) return { ok: false, err: 'already_today' };
   const c = await CTm.claimJump(s); if (!c.ok) return { ok: false, err: c.err, resetMs: c.resetMs };
   const r = st.mutate((x: G.Save) => { const res = Cal.goToNextMatch(x); if (res.days > 0) (x as any).calTick = { at: Date.now() }; return res; }) as any;
   if (!r || !r.days) { await c.release(); return { ok: false, err: r?.reason || 'blocked' }; }
@@ -32,7 +33,7 @@ export function MatchTimeCard() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [, tick] = useState(0); const [js, setJs] = useState<CTm.JumpState | null>(null), [ad, setAd] = useState<CTm.AdState | null>(null), [busy, setBusy] = useState(false);
   const refresh = () => { void CTm.jumpState(s).then(setJs); void CTm.adState(s).then(setAd); };
   useEffect(() => { refresh(); const id = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(id); }, []);
-  const nm = Cal.nextMatch(s); if (!nm || G.seasonOver(s)) return null; const tr = getLang() === 'tr';
+  if (nextIsCup(s)) return null; const nm = Cal.nextMatch(s); if (!nm || G.seasonOver(s)) return null; const tr = getLang() === 'tr';
   const home = nm.home === G.MY_ID, oppId = home ? nm.away : nm.home, opp = G.clubDef(s, oppId), md = S.matchDay(nm.round), today = Cal.calRead(s).day, left = Math.max(0, md - today); const eta = G.nextMatchEta(s, Date.now());
   const prev = Cal.myFixtures(s).filter((f) => f.played).map((f) => S.matchDay(f.round)).pop() ?? 0; const span = Math.max(1, md - prev), prog = Math.min(1, Math.max(0, (today - prev + (eta ? eta.frac : 0)) / span));
   const matchDay = left === 0, started = s.seasonStarted !== false;
