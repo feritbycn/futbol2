@@ -1150,4 +1150,4 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .sv-c{padding-bottom:10px}.pm-cta{background:linear-gradient(180deg,transparent,#060c1d 35%)}
 
 /* V3.2 canlı maç kartı okunurluk */
-.hl-top{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;text-shadow:0 1px 4px #000}.hl-top .hl-clk{margin-left:auto}.hl-body .hl-score{text-shadow:0 2px 10px #000}
+.hl-top{display:flex;align-items:center;flex-wrap:nowrap;gap:6px;text-shadow:0 1px 4px #000;min-width:0}.hl-top>.green{flex:none;white-space:nowrap}.hl-top .hm-livorg{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hl-top .hl-clk{margin-left:auto;flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}.hl-body .hl-score{text-shadow:0 2px 10px #000}
