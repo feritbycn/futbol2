@@ -1188,3 +1188,11 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .lv-i{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;text-align:center}
 
 .lf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px}.lf-it{display:flex;gap:10px;align-items:flex-start;margin:0!important}.lf-b{min-width:0;flex:1}
+
+/* TD ekranı: tek kolon, düzenli filtre çubuğu */
+.ch-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;align-content:start}.ch-wrap>*{margin:0!important}
+.ch-wrap>.seg{margin:0}
+.ch-wrap .tdf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:6px 10px;align-items:start}
+.ch-wrap .tdf>.inp{grid-column:1;grid-row:1}.ch-wrap .tdf>.tdf-pills{grid-column:2;grid-row:1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.ch-wrap .tdf>.tdf-sel{grid-column:1/-1;grid-template-columns:repeat(5,minmax(0,1fr))}
+.ch-wrap .tdc-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
