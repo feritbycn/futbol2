@@ -12,7 +12,7 @@ function alphaOf(path: string) {
 const R = 'web-app/android/app/src/main/res';
 describe('V3.1/17 yatay açılış görseli', () => {
   it('web ve native yatay splash varlıkları 2.4:1 yeni görselle değişti; kaynakta kullanılıyor', () => {
-    for (const p of [`${R}/drawable-land-xxhdpi/splash.png`, `${R}/drawable-land-mdpi/splash.png`, 'web-app/public/assets/branding/splash-land.webp']) expect(existsSync(p)).toBe(true);
+    for (const p of [`${R}/drawable-port-xxhdpi/splash.png`, `${R}/drawable-land-xxhdpi/splash.png`, `${R}/drawable-land-mdpi/splash.png`, 'web-app/public/assets/branding/splash-land.webp']) expect(existsSync(p)).toBe(true);
     const src = readFileSync('web-app/src/screens/onboarding.tsx', 'utf8'); expect(src).toContain('branding/splash-land.webp'); expect(src).toContain('runSplashSteps'); expect(src).not.toContain('setInterval'); // sahte sayaç yok
     const css = readFileSync('web-app/src/styles.css', 'utf8'); expect(css).toContain('.splash{background:#050b1c var(--spl) center/cover no-repeat}');
   });
@@ -35,5 +35,11 @@ describe('V3.1/18 launcher ikonu', () => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = al[y * w + x]; if (v < mn) mn = v; if (v > mx) mx = v; if (v > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (v < 250) soft++; } }
     x0 /= 432; x1 /= 432; y0 /= 432; y1 /= 432;
     expect(mn).toBe(0); expect(mx).toBe(255); expect(x0).toBeGreaterThan(0.17); expect(x1).toBeLessThan(0.83); expect(y0).toBeGreaterThan(0.17); expect(y1).toBeLessThan(0.83); expect(soft).toBeGreaterThan(100); // yumuşak (antialias) kenar
+  });
+});
+import { createHash } from 'node:crypto';
+describe('V3.1/17 eski açılış görseli kalmadı', () => {
+  it('port ve land splash varlıkları aynı yeni görsel (eski dikey görsel yok)', () => {
+    for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) { const h = (p: string) => createHash('md5').update(readFileSync(p)).digest('hex'); expect(h(`${R}/drawable-port-${d}/splash.png`)).toBe(h(`${R}/drawable-land-${d}/splash.png`)); }
   });
 });
