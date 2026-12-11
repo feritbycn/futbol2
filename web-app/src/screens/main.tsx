@@ -25,6 +25,8 @@ import { useStore } from '../game/store';
 import * as G from '../game/state';
 import { Bar, Emblem, Modal, Tag, TopBar, Nav, Jersey, HeatMap, Icon, PlayerCard, LargeCard, Stars, Flag, money, wrongPos, asset, UserName, Avatar, FormBadges } from '../ui/common';
 import { SkillBadge } from '../ui/icons';
+import * as V34 from '../game/v34';
+import * as Gl from '../game/goals';
 import * as C from '../game/club';
 import { SAT_COLORS, satLevel, clubCfg, repClass } from '@fi/shared';
 import { NewsList } from './club';
@@ -266,7 +268,7 @@ export function Team() {
         {box('kadro', t('mg.squad'), `${s.players.length}/${G.SQUAD_CAP}`, 'roster', 4)}{box('dumbbell', t('more.training'), t('mg.ready', { n: ready }), 'training', 4)}{box('trend', t('mg.dev'), t('mg.devN', { n: dev }), 'development', 4)}
         {box('skill', t('mg.skills'), t('mg.skillsN', { n: skillsN }), 'skills', 3)}{box('shirt', t('mg.kits'), undefined, 'kits', 3)}{box('formation', t('mg.formations'), s.formationId, 'formations', 3)}{box('captain', t('mg.captain'), nm(sp.captain), 'picker', 3, { kind: 'captain' })}
         {box('bench', t('mg.bench'), `${s.benchIds.length}`, 'bench', 3)}{box('ball', t('mg.penalty'), nm(sp.penalty), 'picker', 3, { kind: 'penalty' })}{box('freekick', t('mg.freekick'), nm(sp.freeKick), 'picker', 3, { kind: 'freeKick' })}{box('corner', t('mg.corners'), `${nm(sp.cornerLeft)}/${nm(sp.cornerRight)}`, 'picker', 3, { kind: 'corners' })}
-        {box('handshake', getLang() === 'tr' ? 'Sözleşmeler' : 'Contracts', undefined, 'contracts', 4)}{box('injury', getLang() === 'tr' ? 'Sağlık ve Disiplin' : 'Health & Discipline', hurtN ? `${hurtN}` : undefined, 'health', 4)}{box('staff', getLang() === 'tr' ? 'Teknik Ekip' : 'Staff', undefined, 'autotd', 4)}
+        {box('star', getLang() === 'tr' ? 'Takım Uzmanları' : 'Specialists', undefined, 'specialists', 4)}{box('handshake', getLang() === 'tr' ? 'Sözleşmeler' : 'Contracts', undefined, 'contracts', 4)}{box('injury', getLang() === 'tr' ? 'Sağlık ve Disiplin' : 'Health & Discipline', hurtN ? `${hurtN}` : undefined, 'health', 4)}{box('staff', getLang() === 'tr' ? 'Teknik Ekip' : 'Staff', undefined, 'autotd', 4)}
       </div>
         </div>
       </div>
@@ -436,7 +438,7 @@ export function Transfer() {
   return (
     <Page title={t('transfer.title')} sub={t('transfer.subtitle')} nav>
       <div className="tp-tabs" role="tablist">{tabs.map(([id, k, n]) => <button key={id} role="tab" aria-selected={tab === id || (id === 'mine' && tab === 'loans')} className={tab === id || (id === 'mine' && tab === 'loans') ? 'on' : ''} onClick={() => { setTab(id); setLimit(30); }}>{t(k)}{n ? <i className="tp-n">{n > 99 ? '99+' : n}</i> : null}</button>)}</div>
-      {tab === 'market' && <div className="tp-sub"><button className={flt.type === 'all' ? 'on' : ''} onClick={() => setFlt({ ...flt, type: 'all' })}>{t('team.all')}</button><button className={flt.type === 'sale' ? 'on' : ''} onClick={() => setFlt({ ...flt, type: 'sale' })}>{t('transfer.forSale')}</button><button className={flt.type === 'loan' ? 'on' : ''} onClick={() => setFlt({ ...flt, type: 'loan' })}>{t('transfer.forLoan')}</button><span className="tp-sp" /><button onClick={() => go('worldMarket')}>{trL ? 'Kulüp kadroları' : 'Club squads'} ›</button><button onClick={() => go('loans')}>{trL ? 'Kiralama pazarı' : 'Loan market'} ›</button></div>}
+      {tab === 'market' && <div className="tp-sub"><button className={flt.type === 'all' ? 'on' : ''} onClick={() => setFlt({ ...flt, type: 'all' })}>{t('team.all')}</button><button className={flt.type === 'sale' ? 'on' : ''} onClick={() => setFlt({ ...flt, type: 'sale' })}>{t('transfer.forSale')}</button><button className={flt.type === 'loan' ? 'on' : ''} onClick={() => setFlt({ ...flt, type: 'loan' })}>{t('transfer.forLoan')}</button><span className="tp-sp" /><button onClick={() => go('worldMarket')}>{trL ? 'Kulüp kadroları' : 'Club squads'} ›</button><button onClick={() => go('loans')}>{trL ? 'Kiralama pazarı' : 'Loan market'} ›</button><button onClick={() => go('scout')}>{trL ? 'Gözlemci' : 'Scout'} ›</button></div>}
       {(tab === 'mine' || tab === 'loans') && <div className="tp-sub"><button className={tab === 'mine' ? 'on' : ''} onClick={() => { setTab('mine'); setLimit(30); }}>{trL ? 'Tüm kadro' : 'Whole squad'}</button><button className={tab === 'loans' ? 'on' : ''} onClick={() => { setTab('loans'); setLimit(30); }}>{trL ? 'Kiralık oyuncular' : 'Loaned players'}</button></div>}
       {tab === 'watch' && <div className="tp-sub"><span className="mut sm">{trL ? 'Karşılaştırma takip listesinden açılır.' : 'Compare opens from the watchlist.'}</span><span className="tp-sp" /><button onClick={() => go('watchlist')}>{trL ? 'Takip ve karşılaştırma' : 'Watch & compare'} ›</button></div>}
       {inList && <div className="tp-ctl">
@@ -511,7 +513,12 @@ function TodayList({ all = true }: { all?: boolean }) {
     row('handshake', t('home.sponsors'), t('home.sponsorSub'), e.sponsors.active.filter((a) => a.seasonsLeft > 0).length, 'sponsors'),
     row('skx', 'SkorX', t('home.skxSub'), `${C.skxLeft(s)}/${clubCfg().skorx.daily}`, 'skorx', '#ffcb2f'),
   ];
-  return <div className="tl">{all ? rows : rows.slice(0, 3)}</div>;
+  /* V3.4 A1.6: öncelikli satırlar — kritik durumlar (sakat/cezalı, sözleşme bitişi) önce; hepsi gerçek kayıtlardan */
+  const exp = s.players.filter((p) => (p as any)._loanLeft == null && p.contract.seasonsLeft <= 1).length; const procN = V34.activeCount(s); const sc = V34.v34(s).scout; const gl = Gl.view(s).filter((g) => g.done && !g.claimed).length; const offN = s.offers?.length || 0; const pr = G.myFixture(s) ? V34.prepList(s) : null; const trl = getLang() === 'tr';
+  const crit = [hurt ? row('heartFill', t('home.squadStatus'), t('assistant.injured', { n: hurt }), hurt, 'team', '#ff7a3d') : null, exp ? row('handshake', trl ? 'Sözleşmeler' : 'Contracts', trl ? `${exp} sözleşme bitiyor` : `${exp} expiring`, exp, 'contracts', '#ffb13d') : null];
+  const pri = [pr ? row('ball', trl ? 'Maç hazırlığı' : 'Match prep', `${pr.done}/${pr.applicable}`, `%${pr.pct}`, 'prematch', pr.pct >= 80 ? '#34d27a' : '#ffd166') : null, procN ? row('clock', trl ? 'İşlemler' : 'Processes', trl ? 'süren işlemler' : 'timed jobs', procN, 'processes') : null, offN ? row('swap', trl ? 'Transfer' : 'Transfer', trl ? 'teklif' : 'offers', offN, 'transfer') : null, gl ? row('badge', trl ? 'Görevler' : 'Tasks', trl ? 'ödül hazır' : 'reward ready', gl, 'goals', '#ffcb2f') : null, sc ? row('search', trl ? 'Gözlemci' : 'Scout', sc.state === 'done' ? (trl ? 'rapor hazır' : 'report ready') : (trl ? 'araştırıyor' : 'searching'), sc.state === 'done' ? sc.found.length : '…', 'scout') : null];
+  const merged = [...crit, ...pri, ...rows].filter(Boolean).filter((r: any, i, a) => a.findIndex((q: any) => q.key === r.key) === i) as React.ReactElement[];
+  return <div className="tl">{all ? merged.slice(0, 6) : merged.slice(0, 4)}</div>;
 }
 
 /** V3.2/9: ana sayfa sağ alt paneli — sekmeler: Bugün · Maçlar · Görevler · Haberler · Asistan. Hepsi gerçek veriden; uzun sütun yok. */

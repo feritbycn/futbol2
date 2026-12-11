@@ -23,7 +23,10 @@ const keyOf = (s: Save, p: Period) => { const d = calRead(s).day; return p === '
 const METRICS: Metric[] = ['played', 'won', 'bought', 'trained', 'stat', 'academy', 'sponsor'];
 /** Dönem değiştiyse başlangıç değerlerini yeniden alır (ilerleme sıfırlanır). Her okuma/ödülden önce çağrılır. */
 export function roll(s: Save) {
-  const g = gOf(s); for (const p of ['daily', 'weekly', 'season'] as Period[]) { const k = keyOf(s, p); if (g.keys[p] !== k) { g.keys[p] = k; g.base[p] = Object.fromEntries(METRICS.map((m) => [m, total(s, m)])) as any; } }
+  const g = gOf(s); for (const p of ['daily', 'weekly', 'season'] as Period[]) { const k = keyOf(s, p); if (g.keys[p] !== k) {
+    /* V3.4 politika: dönem biterken alınmamış ama tamamlanmış görev XP'si sessizce kaybolmaz → otomatik tahsil (tek sefer, kayıtlı) */
+    if (g.keys[p]) for (const d of GOALS.filter((x) => x.period === p)) { const prog = total(s, d.metric) - ((g.base[p][d.metric] as number) ?? 0); if (prog >= d.target && g.claimed[d.id] !== g.keys[p]) { g.claimed[d.id] = g.keys[p]; addXp(s, d.xp); const a = s as any; (a.goalsAuto ||= []).unshift({ id: d.id, period: p, key: g.keys[p], xp: d.xp }); a.goalsAuto = a.goalsAuto.slice(0, 20); } }
+    g.keys[p] = k; g.base[p] = Object.fromEntries(METRICS.map((m) => [m, total(s, m)])) as any; } }
 }
 export interface GoalView extends GoalDef { progress: number; done: boolean; claimed: boolean }
 export function view(s: Save): GoalView[] { roll(s); const g = gOf(s); return GOALS.map((d) => { const progress = Math.max(0, total(s, d.metric) - ((g.base[d.period][d.metric] as number) ?? 0)); return { ...d, progress: Math.min(progress, d.target), done: progress >= d.target, claimed: g.claimed[d.id] === g.keys[d.period] }; }); }

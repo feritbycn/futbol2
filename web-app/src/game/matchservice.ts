@@ -1,3 +1,4 @@
+import * as V34 from './v34';
 import * as Cups from './cups';
 import { VC } from './varCfg';
 import { holdFor, type HoldKind } from './matchHold';
@@ -95,6 +96,7 @@ export function start(fixtureId: string, now = Date.now()): { ok: boolean; error
   const save = useStore.getState().save as G.Save | null; if (!save) return { ok: false, error: 'no_save' };
   if (svc && !svc.finished) return svc.fixtureId === fixtureId ? { ok: true, svc } : { ok: false, error: 'other_active' };
   const fxr = fxOf(save, fixtureId); const fx = fxr?.fx; if (!fx) return { ok: false, error: 'no_fixture' }; if (fx.played) return { ok: false, error: 'played' };
+  V34.applyCamp(save, fx.id, now); // V3.4: bitmiş kamp etkisi bir kez
   Tpl.beforeMatch(save, fx.home === G.MY_ID ? 'home' : 'away'); // 60/64: sonraki maç için şablon/rotasyon, canlı snapshot'a dokunmaz
   const cfg = fxr!.cup ? Cups.liveConfig(save, Cups.findFix(save, fixtureId)!.f) : G.matchConfig(save, fx as any); const engine = new MatchEngine(cfg); const frame = engine.frame();
   svc = { id: fx.id, fixtureId: fx.id, cfg, engine, side: fx.home === G.MY_ID ? 'home' : 'away', events: [], speed: 1, paused: false, panelPause: false, tps: (save.watch === 'normal' ? 900 / (CT.matchOpenMin * 60) : SPEED[save.watch]) || 4, acc: 0, lastWall: now, startedAt: now, prev: frame, cur: frame, finished: false, applied: false, handedOff: false, lastEventAt: now };

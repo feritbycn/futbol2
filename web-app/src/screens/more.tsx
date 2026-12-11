@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import * as LNf from '../game/localNotif';
+import React, { useState, useEffect } from 'react';
 import { capacityOfModel, STADIUM_MODELS } from '@fi/shared';
 import { modelOf, qualityOf, capacityOf } from '../game/stadium';
 import { TierPanel } from './stadiumTier';
@@ -177,6 +178,7 @@ export function Settings() {
     {tab === 'ntf' && <div className="card setc">
       <H>{getLang() === 'tr' ? 'Maç bildirimleri' : 'Match notifications'}</H><div className="col" style={{ gap: 6 }}>{(['detailed', 'compact', 'important', 'strip', 'off'] as const).map((m) => <button key={m} className={`btn sm ${(s.settings.matchNotif || 'compact') === m ? '' : 'sec'}`} style={{ textAlign: 'start' }} onClick={() => mut((x: G.Save) => { x.settings.matchNotif = m; })}>{getLang() === 'tr' ? { detailed: 'Ayrıntılı maç bildirimleri', compact: 'Kompakt maç bildirimleri', important: 'Yalnızca önemli olaylar', strip: 'Sadece canlı skor şeridinde göster', off: 'Maç bildirimlerini kapat' }[m] : { detailed: 'Detailed match notifications', compact: 'Compact match notifications', important: 'Important events only', strip: 'Show only in live score strip', off: 'Turn match notifications off' }[m]}</button>)}</div>
       <p className="sm mut">{getLang() === 'tr' ? 'Bildirimler kapalı olsa bile maç ve otomatik sezon çalışmaya devam eder.' : 'The match and auto season keep running even when notifications are off.'}</p>
+<DeviceNotif />
 {C.NOTIF_TYPES.map((n) => <div key={n} className="row plist"><span className="sp sm">{t(`notifT.${n}`)}</span><button className={`btn sm ${C.ensureEco(s).notifOff[n] ? 'sec' : ''}`} onClick={() => mut((x: G.Save) => { const o = C.ensureEco(x).notifOff; o[n] = !o[n]; })}>{C.ensureEco(s).notifOff[n] ? 'OFF' : 'ON'}</button></div>)}<p className="sm mut">{t('settings.fcmNote')}</p>
 </div>}
     {tab === 'game' && <>{DEV_BUILD && <div className="card"><div className="row plist"><span className="sp"><b>{t('settings.testMode')}</b><br /><span className="sm mut">{t('settings.testModeInfo')}</span></span><button className={`btn sm ${(s.settings as any).testMode ? '' : 'sec'}`} onClick={() => mut((x: G.Save) => { Cards.setTestMode(x, !(x.settings as any).testMode); })}>{(s.settings as any).testMode ? t('common.on') : t('common.off')}</button></div>
@@ -192,4 +194,17 @@ export function Settings() {
     <div className="card"><button className="btn sec full" onClick={() => { const b = new Blob([JSON.stringify(s)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'futbol-imparatorlugu-kayit.json'; a.click(); }}>{t('settings.export')}</button>
       <button className="btn danger full" style={{ marginTop: 8 }} onClick={() => { if (confirm(t('settings.resetConfirm'))) reset(); }}>{t('settings.reset')}</button></div></>}
     </div></div></Page>;
+}
+
+/** V3.4/12: cihaz bildirimi tercihleri — kategori aç/kapat, sessiz saatler, izin. Sistem kanal/izin ayarları önceliklidir. */
+function DeviceNotif() {
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const tr = getLang() === 'tr'; const P = LNf.prefsOf(s); const [perm, setPerm] = useState<string>('…');
+  useEffect(() => { void LNf.permission(false).then(setPerm); }, []);
+  const ask = async () => { const r = await LNf.permission(true); setPerm(r); await LNf.ensureChannels(); notify(r === 'granted' ? (tr ? 'Bildirim izni verildi' : 'Permission granted') : r === 'unavailable' ? (tr ? 'Bu cihaz/tarayıcıda cihaz bildirimi yok; oyun içi merkez çalışır' : 'Device notifications unavailable here; in-app center works') : (tr ? 'İzin verilmedi; oyun içi merkez çalışır' : 'Not granted; in-app center still works')); };
+  const set = (f: (n: LNf.NPrefs) => void) => mut((x: G.Save) => { f(LNf.prefsOf(x)); });
+  return <div className="card"><b>{tr ? 'Cihaz bildirimleri' : 'Device notifications'}</b>
+    <div className="row sm" style={{ gap: 8, margin: '6px 0' }}><span className="sp">{tr ? 'İzin' : 'Permission'}: {perm === 'granted' ? (tr ? 'verildi' : 'granted') : perm === 'denied' ? (tr ? 'reddedildi' : 'denied') : perm === 'unavailable' ? (tr ? 'bu ortamda yok' : 'n/a here') : (tr ? 'istenmedi' : 'not asked')}</span><button className="btn sm" onClick={ask}>{tr ? 'İzin iste' : 'Ask permission'}</button></div>
+    {LNf.NCAT_KEYS.map((k) => <div key={k} className="row plist"><span className="sp sm">{LNf.NCAT_TR[k]}</span><button className={`btn sm ${P.cats[k] ? '' : 'sec'}`} aria-pressed={P.cats[k]} onClick={() => set((n) => { n.cats[k] = !n.cats[k]; })}>{P.cats[k] ? (tr ? 'Açık' : 'On') : (tr ? 'Kapalı' : 'Off')}</button></div>)}
+    <div className="row plist"><span className="sp sm">{tr ? 'Sessiz saatler' : 'Quiet hours'} ({String(P.quiet.from).padStart(2, '0')}:00–{String(P.quiet.to).padStart(2, '0')}:00)</span><button className={`btn sm ${P.quiet.on ? '' : 'sec'}`} onClick={() => set((n) => { n.quiet.on = !n.quiet.on; })}>{P.quiet.on ? (tr ? 'Açık' : 'On') : (tr ? 'Kapalı' : 'Off')}</button></div>
+    <p className="sm mut">{tr ? 'Cihazın Rahatsız Etmeyin ayarı ve sistem kanal ayarları önceliklidir. Sessiz saatte kalan hatırlatmalar sonradan tekrar gönderilmez. Bildirime dokunmak yalnızca ilgili ekranı açar.' : 'Device Do Not Disturb and system channel settings take priority. Reminders in quiet hours are not re-sent. Tapping a notification only opens the screen.'}</p></div>;
 }

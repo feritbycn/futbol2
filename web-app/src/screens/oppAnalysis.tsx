@@ -1,3 +1,4 @@
+import * as V34 from '../game/v34';
 import React, { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -24,6 +25,7 @@ const List = ({ title, items, empty }: { title: string; items: O.Insight[]; empt
 /** Maç öncesi rakip analizi (takım: gerçek lig sonuçları + kamuya açık diziliş/güç; klan: gerçek savaş kayıtları). Gizli rakip taktiği gösterilmez. */
 export function OppAnalysis() {
   const s = useStore((x) => x.save as G.Save), params = (useStore((x) => x.params) || {}) as { opp?: string; war?: string; mine?: number }, mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
+  useEffect(() => { const f = (params as any).fid || G.myFixture(s)?.id; if (f && !params.war) mut((x: G.Save) => { V34.markOppSeen(x, f); }); }, []); // V3.4: inceleme ekranı gerçekten açıldı
   const [applied, setApplied] = useState(false); const [clan, setClan] = useState<any>(null); const [err, setErr] = useState('');
   useEffect(() => { if (!params.war) return; void api<any>('GET', `/api/war/${params.war}/analysis`).then((r) => { if (r.ok) setClan(r.data); else setErr(String(r.data?.error || 'error')); }); }, [params.war]);
   const apply = (a: O.Advice) => { mut((x: G.Save) => O.applyAdvice(x, a)); setApplied(true); notify(L('Taktik hazırlandı', 'Tactics prepared')); };

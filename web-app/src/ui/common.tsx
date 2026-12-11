@@ -9,6 +9,7 @@ import { emblemSvg, jerseySvg, xpForNextLevel, effectForRank, ANIMATED } from '@
 import { t, fmt, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import { Icon } from './icons';
+import * as V34 from '../game/v34';
 import { asset, PlayerCard, Stars, Flag, StatusIcons, LargeCard, CardDefs, wrongPos } from './card';
 export { asset, PlayerCard, Stars, Flag, StatusIcons, LargeCard, CardDefs, wrongPos, Icon };
 
@@ -82,6 +83,7 @@ export function ProfileBar() {
         <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={12} />} <UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={12} /> · Lv. {s.managerLevel}</small></span></button>
       <HeaderCaps />
       <div className="hdr-bal"><Capsule kind="gold" icon="coin" value={money(s.money)} full={fullNum(s.money)} onPlus={() => go('store')} /><Capsule kind="gem" icon="gem" value={compactGem(s.diamonds)} full={fullNum(s.diamonds)} onPlus={() => go('store')} /></div>
+      {(() => { const pn = V34.activeCount(s); return <button className="rbtn hdr-proc" onClick={() => go('processes')} aria-label={tr0(s) ? `İşlemler (${pn})` : `Processes (${pn})`}><Icon name="clock" size={18} />{pn > 0 && <i className="dot dot-b">{pn > 99 ? '99+' : pn}</i>}</button>; })()}
       <button className="rbtn hdr-bell" onClick={() => go('notifications')} aria-label={tr0(s) ? 'Bildirimler' : 'Notifications'}><Icon name="bell" size={18} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`} aria-label={`${n}`}>{n > 99 ? '99+' : n}</i>}</button>
     </div>
   );

@@ -71,7 +71,7 @@ export function Training() {
       <button className="trc" onClick={() => doRest(s.players.filter((q) => effFatigue(q) >= 40 && !TR.jobOf(s, q.id)).map((q) => q.id))}>{T('Yorgunları dinlendir', 'Rest tired')}</button></div>
   </div>;
   return <Page title={t('training.title')} back>
-    <div className="seg span2" style={{ marginBottom: 8 }}><button className={tab === 'players' ? 'on' : ''} onClick={() => setTab('players')}>{T('Futbolcu antrenmanı', 'Player training')}</button><button className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')}>{T('Takım', 'Team')}</button></div>
+    <div className="seg span2" style={{ marginBottom: 8 }}><button className={tab === 'players' ? 'on' : ''} onClick={() => setTab('players')}>{T('Futbolcu antrenmanı', 'Player training')}</button><button className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')}>{T('Takım', 'Team')}</button><button onClick={() => useStore.getState().go('camp')}>{T('Kamp', 'Camp')} ›</button></div>
     {tab === 'players' ? <div ref={wref} className={`span2${wide ? ' trsplit' : ''}`}>
       <div className="trl"><div className="trchips" style={{ marginBottom: 6 }}>{(['all', 'xi', 'bench', 'pos'] as const).map((k) => <button key={k} className={`trc${filt === k ? ' on' : ''}`} onClick={() => setFilt(k)}>{k === 'all' ? T('Tümü', 'All') : k === 'xi' ? T('İlk 11', 'XI') : k === 'bench' ? T('Yedek', 'Bench') : T('Mevki', 'Position')}</button>)}
         {filt === 'pos' && (['GK', 'DEF', 'MID', 'ATT'] as const).map((g) => <button key={g} className={`trc${posG === g ? ' on' : ''}`} onClick={() => setPosG(g)}>{g}</button>)}</div>

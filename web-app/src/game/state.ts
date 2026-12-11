@@ -190,7 +190,9 @@ function mySetupBase(s: Save, over: Partial<{ mode: Save['mode']; tactics: Tacti
 }
 function validSetPieces(s: Save): Partial<SetPieceTakers> | undefined {
   const sp = s.setPieces; if (!sp) return undefined; const ids = new Set(s.lineupIds); const out: any = {};
-  for (const k of Object.keys(sp) as (keyof SetPieceTakers)[]) if (sp[k] && ids.has(sp[k] as string)) out[k] = sp[k];
+  const ok = (id?: string) => { if (!id || !ids.has(id)) return false; const p = s.players.find((x) => x.id === id); return !!p && !p.injury && !(p.suspension > 0); };
+  const prio = ((s as any).v34?.spPrio || {}) as Record<string, string[]>; // V3.4: 1–3 öncelik; ilk uygun olan görevi devralır, hiçbiri uygun değilse motor seçer
+  for (const k of Object.keys(sp) as (keyof SetPieceTakers)[]) { const pick = [sp[k] as string, ...(prio[k as string] || [])].find(ok); if (pick) out[k] = pick; }
   return out;
 }
 export function botSetup(s: Save, id: string): TeamSetup {

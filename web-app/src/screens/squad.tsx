@@ -3,6 +3,8 @@ import { Player, FORMATIONS, canStarUp, starUpRequirements, SKILL_FOR_FIELD, SKI
 import { t, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
+import * as V34 from '../game/v34';
+import { CARD_VIEWS, CardInfoChip, type CardView } from '../ui/CardInfo';
 import { Bar, Jersey, Icon, PlayerCard, Stars, Flag, money, Tag, Modal } from '../ui/common';
 import * as P from '../game/push';
 import { SkillBadge } from '../ui/icons';
@@ -13,13 +15,15 @@ const useSave = () => useStore((s) => s.save as G.Save);
 
 export function Roster() {
   const s = useSave(), go = useStore((x) => x.go), rp = useStore((x) => x.params) as any; const [det, setDet] = useState<Player | null>(() => (rp?.pid ? s.players.find((q) => q.id === rp.pid) || null : null)), [f, setF] = useState('ALL'), [sort, setSort] = useState('ovr');
+  const mutate = useStore((x) => x.mutate); const cv = (V34.v34(s).cardView || 'ovr') as CardView;
   const list = s.players.filter((p) => f === 'ALL' || posGroup(p.position) === f).sort((a, b) => (sort === 'ovr' ? b.ovr - a.ovr : sort === 'age' ? a.age - b.age : b.potential - a.potential));
   return (
     <Page title={t('mg.squad')} sub={`${s.players.length}/${G.SQUAD_CAP}`} back>
       {s.players.some((p) => p.suspension > 0) && <button className="btn sm sec" style={{ marginBottom: 8 }} onClick={() => go('discipline')}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${s.players.filter((p) => p.suspension > 0).length} cezalı)` : `Discipline Center (${s.players.filter((p) => p.suspension > 0).length} suspended)`}</button>}
       <div className="seg scroll" style={{ marginBottom: 8 }}>{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <button key={g} className={f === g ? 'on' : ''} onClick={() => setF(g)}>{g === 'ALL' ? t('team.all') : t(`grp.${g}`)}</button>)}</div>
+      <div className="seg scroll" role="group" aria-label={getLang() === 'tr' ? 'Kart bilgisi' : 'Card info'} style={{ marginBottom: 8 }}>{CARD_VIEWS.map(([k, a, b]) => <button key={k} className={cv === k ? 'on' : ''} onClick={() => mutate((x: G.Save) => { V34.v34(x).cardView = k; })}>{getLang() === 'tr' ? a : b}</button>)}</div>
       <Select value={sort} onChange={(e) => setSort(e.target.value)} style={{ marginBottom: 10 }}>{[['ovr', 'player.ovr'], ['age', 'player.age'], ['pot', 'player.potential']].map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}</Select>
-      {list.map((p) => <div className="trow" key={p.id} onClick={() => setDet(p)}><PlayerCard p={p} variant="medium" /><div className="mid"><div className="nm"><Flag cc={p.nationality} /><span>{p.name}</span></div><Stars n={p.stars} /><div className="meta">{t('player.age')} {p.age} | {t('player.potential')} {p.potential} | Lv {p.level}</div><div className="skrow">{p.skills.map((k) => <SkillBadge key={k.id} id={k.id} tier={k.tier} size={22} />)}</div></div>
+      {list.map((p) => <div className="trow" key={p.id} onClick={() => setDet(p)}><PlayerCard p={p} variant="medium" /><div className="mid"><div className="nm"><Flag cc={p.nationality} /><span>{p.name}</span></div><Stars n={p.stars} /><div className="meta">{t('player.age')} {p.age} | {t('player.potential')} {p.potential} | Lv {p.level}</div><CardInfoChip p={p} v={cv} /><div className="skrow">{p.skills.map((k) => <SkillBadge key={k.id} id={k.id} tier={k.tier} size={22} />)}</div></div>
         <div className="rt"><span className="chip">{t(`pos.${p.position}`)}</span><span className="sm mut">{Math.round(p.fitness)}%</span></div></div>)}
       {det && <PlayerDetail p={s.players.find((x) => x.id === det.id) || det} onClose={() => setDet(null)} />}
     </Page>
