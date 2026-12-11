@@ -41,6 +41,7 @@ import * as Away from './away';
 import * as WM from './worldmkt';
 import * as Contracts from './contracts';
 import * as CF from './contractFlow';
+import { isTest } from './devGate';
 import * as Academy from './academy';
 import * as Locker from './locker';
 import { buildSetup, MatchConfig, MatchResult, simulateMatch, TeamSetup, SetPieceTakers, summarize } from '@fi/match-engine';
@@ -388,7 +389,7 @@ export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play
   const a = s as any; const st = (a.calTick ||= { at: now }); const last: number = st.seen ?? st.at; const prevProg: number = st.prog ?? 0;
   if (now < last) { st.seen = now; return 0; } /* geriye alınmış saat: kredi yok, ileri alınırsa yalnız yeni süre sayılır */
   st.seen = now; if (LIVE.id) return 0; /* canlı maç sürerken tarih beklemez; o süre kredilenmez */
-  const f = (s.settings as any)?.testMode ? 1 : CT.dayOpenMin / CT.dayClosedMin; const dayFg = TD.fgDayMs(s);
+  const f = isTest(s) ? 1 : CT.dayOpenMin / CT.dayClosedMin; const dayFg = TD.fgDayMs(s);
   const fg = CK.fgCredit(last, now, f, CK.takeCold()); CK.dev({ at: now, src: 'cal', realMs: now - last, fgMs: fg, note: `vis=${TD.isVisible()}` });
   st.prog = prevProg + fg; let days = Math.floor(st.prog / dayFg); if (days > 0) st.prog -= days * dayFg; st.at = now - st.prog; /* kalan süre kaybolmaz */
   if (days > 7 * maxMatches + 7) { st.prog += (days - (7 * maxMatches + 7)) * dayFg; days = 7 * maxMatches + 7; } /* işlem paketi sınırlı; fazlası sonraki turda */ if (days <= 0) { /* maç gününe gelinmişse (gün uzunluğu artık dakikalar) maç bir sonraki gün sınırını beklemeden oynanır */ if (!play) return 0; const nf = myFixture(s); if (!nf || S_matchDay(nf.round) > Cal.calRead(s).day) return 0; days = 1; } let n = 0;

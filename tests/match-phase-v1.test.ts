@@ -24,6 +24,6 @@ describe('3/20: durum makinesi ve tek seferlik işlem anahtarları', () => {
 describe('4/20: geliştirici zaman günlüğü', () => {
   it('günlük halka tamponu sınırlı ve panel yalnız test modunda bağlı', async () => {
     const CK = await import('../web-app/src/game/clockAcct'); for (let i = 0; i < 100; i++) CK.dev({ at: i, src: 't', realMs: 1, fgMs: 1 }); expect(CK.devLog.length).toBeLessThanOrEqual(60);
-    const fs = await import('node:fs'); const m = fs.readFileSync(new URL('../web-app/src/screens/more.tsx', import.meta.url), 'utf8'); expect(m).toMatch(/testMode && <><DevTimePanel/);
+    const fs = await import('node:fs'); const m = fs.readFileSync(new URL('../web-app/src/screens/more.tsx', import.meta.url), 'utf8'); expect(m).toMatch(/G_isTest\(s\) && <><DevTimePanel/);
   });
 });

@@ -1,5 +1,6 @@
 // Antrenman/gelişim kartları (şartname §14) + TEST MODU. Kart doğrudan +GEN vermez: özellik puanı (+1/+2/+3/+5) verir; yaş, potansiyel, günlük/haftalık sınır ve azalan getiri uygulanır.
 // TEST MODU (ayarlardan aç/kapat): kart alma butonu ve sınırların kaldırılması. Test kartları ayrı havuzdadır, mod kapalıyken görünmez/kullanılamaz; mod açıkken sunucuya seviye bildirimi gönderilmez.
+import { DEV_BUILD, isTest, markDemo } from './devGate';
 import type { Save } from './state';
 import { calRead } from './calendar';
 import { clamp, refreshOvr, type AttrKey, type Player } from '@fi/shared';
@@ -14,8 +15,8 @@ export const CARD_TYPES = Object.keys(CARD_ATTR).concat('xp') as CardType[];
 export const DAILY_CAP = 6, WEEKLY_CAP = 14, TEST_GRANT = 5, MAX_STACK = 999;
 export interface CardRec { real: Record<string, number>; test: Record<string, number>; used: Record<string, { day: number; d: number; w: number; wk: number }>; log: { day: number; pid: string; key: string; gain: number; test?: boolean }[]; testGrants: number }
 export const cardsOf = (s: Save): CardRec => { const a = s as any; return (a.cards ||= { real: {}, test: {}, used: {}, log: [], testGrants: 0 } as CardRec); };
-export const isTest = (s: Save) => !!(s.settings as any).testMode;
-export const setTestMode = (s: Save, on: boolean) => { (s.settings as any).testMode = !!on; };
+export { isTest } from './devGate';
+export const setTestMode = (s: Save, on: boolean) => { if (!DEV_BUILD) return; (s.settings as any).testMode = !!on; if (on) markDemo(s); };
 const key = (t: CardType, q: Quality) => `${t}:${q}`;
 export const count = (s: Save, t: CardType, q: Quality) => { const c = cardsOf(s); return (c.real[key(t, q)] || 0) + (isTest(s) ? (c.test[key(t, q)] || 0) : 0); };
 export const total = (s: Save) => CARD_TYPES.reduce((a, t) => a + QUALITIES.reduce((b, q) => b + count(s, t, q), 0), 0);

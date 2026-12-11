@@ -89,6 +89,7 @@ export function App() {
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
   const [, force] = React.useReducer((x) => x + 1, 0);
   useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => m.setupPush(save.lang || 'tr')); }); }, [!!save]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)
+  useEffect(() => { void import('./game/devGate').then((m) => m.setDemoActive(m.isDemo(save))); }, [save && (save as any).demo]);
   useEffect(() => { if (save) void import('./game/seasonCfg').then((m) => m.syncSeasonCfg()); if (save) void import('./game/train').then((m) => m.syncTrainCfg()); if (save) void import('./game/notifLog').then((m) => m.syncNotifCfg()); if (save) void import('./game/careerTime').then((m) => m.syncConfig()); if (save) void import('./game/stadiumTiers').then((m) => m.syncTierCfg()); if (save) void import('./game/varCfg').then((m) => m.syncVarCfg()); }, [!!save]); // yönetim paneli zaman ayarları + sunucu saati ofseti
   useEffect(() => { if (save) MS.recover(); }, [!!save]); // kapanan uygulamada yarım kalan maç: geçen süre deterministik telafi edilir
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);

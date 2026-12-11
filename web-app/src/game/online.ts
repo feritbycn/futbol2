@@ -1,3 +1,4 @@
+import { demoBlocked } from './devGate';
 // Çevrimiçi hesap oturumu ve sunucu istemcisi. Yerel (çevrimdışı) kayıt ile sunucu kayıtları AYRIDIR; sunucu verisi asla yerel kayda yazılmaz.
 import { useStore } from './store';
 const K = 'fi.online.session';
@@ -8,7 +9,9 @@ export const pushTokenRef: { token?: string } = {};
 export const setSess = (s: Sess | null) => { if (!s && pushTokenRef.token) { const t = pushTokenRef.token; pushTokenRef.token = undefined; void import('./push').then((m) => m.teardownPush(t)); } try { s ? localStorage.setItem(K, JSON.stringify(s)) : localStorage.removeItem(K); } catch { /* depolama kapalı */ } };
 export const serverUrl = () => (useStore.getState().save?.settings.serverUrl || getSess()?.url || '').replace(/\/$/, '');
 export interface ApiRes<T = any> { ok: boolean; status: number; data: T }
+const DEMO_OK = /^\/api\/(auth|login|register|logout|notif|push\/(register|unregister)|flags)/;
 export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: any, urlOverride?: string): Promise<ApiRes<T>> {
+  if (demoBlocked() && method !== 'GET' && !DEMO_OK.test(path)) return { ok: false, status: 403, data: { error: 'demo_blocked' } as any }; // demo/test kaydı resmi sisteme yazamaz
   const base = (urlOverride ?? serverUrl()); if (!base) return { ok: false, status: 0, data: { error: 'no_server' } as any };
   try {
     const sess = getSess(); const r = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...(sess ? { authorization: `Bearer ${sess.token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
