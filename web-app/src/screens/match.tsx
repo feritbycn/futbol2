@@ -24,7 +24,8 @@ import { SeasonStatsPanel } from './seasonStats';
 import { SeasonCelebration } from '../ui/SeasonCelebration';
 import * as C from '../game/club';
 import { setCrowdEnabled, playEvent, setSfxEnabled, unlockSfx, setVolumes, playContext } from '../ui/sfx';
-import { Bar, Emblem, HeatMap, Modal, Nav, Tag, TopBar, Icon, FormBadges } from '../ui/common';
+import { Bar, Emblem, HeatMap, Modal, Nav, Tag, TopBar, Icon, FormBadges, PlayerCard } from '../ui/common';
+import { PlayerDetail } from './main';
 const EvIcon = ({ t }: { t: string }) => {
   if (t === 'varReview' || t === 'varDecision') return <VarIcon size={13} glow={false} />;
   if (t === 'yellow') return <span className="cardi"><i className="cd y" /></span>;
@@ -207,7 +208,13 @@ function LiveView({ sv }: { sv: MS.Svc }) {
 }
 const luminance = (hex: string) => { const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
 
+/** Rapor verisi (params) yoksa (yenileme/geri dönüş/bildirimden açılış) çökmek yerine güvenli ekran gösterir. */
 export function Report() {
+  const params = useStore((x: any) => x.params) as any; const go = useStore((x: any) => x.go);
+  if (!params || !params.result || !params.cfg) return <Page title={t('match.report')} back><div className="card center"><p className="sm">{getLang() === 'tr' ? 'Bu maçın raporu artık açık değil. Maç geçmişinden özetine bakabilirsin.' : 'This report is no longer open. See the match in your history.'}</p><button className="btn" style={{ minHeight: 44 }} onClick={() => go('matches')}>{getLang() === 'tr' ? 'Maçlar' : 'Matches'}</button></div></Page>;
+  return <ReportBody />;
+}
+function ReportBody() {
   const { params, root, save } = useStore() as any; const s = save as G.Save;
   const r: MatchResult = params.result, cfg = params.cfg, my: Side = params.mySide;
   const [heat, setHeat] = useState<string>('team');
@@ -245,14 +252,21 @@ export function Report() {
 
 const L2 = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const nfm = (n: number) => Math.round(n).toLocaleString('tr-TR');
-/** Yenilenmeyecek (ayrılacak) oyuncular: ayrılış zamanı ve tahmini ilk 11 gücü etkisi. */
+/** Yenilenmeyecek (ayrılacak) oyuncular: kartlı görünüm, tek tek veya toplu yenileme; ayrılış etkisi tahmini ilk 11 gücü. */
 function LeaversPanel() {
-  const s = useStore((x) => x.save as G.Save); const lv = CF.leavers(s); const im = CF.impact(s); const td = CF.coachContract(s);
-  return <div className="card sm sef-full"><b>{L2('Yenilenmeyecek / ayrılacak oyuncular', 'Players leaving')}</b>
-    {lv.length === 0 ? <div className="mut">{L2('Ayrılacak oyuncu yok.', 'Nobody is leaving.')}</div> : <><div className="mut">{L2('Yeni sezon başlarken takımdan ayrılırlar (kariyerleri silinmez).', 'They leave when the new season starts (careers are kept).')}</div>
-      {lv.map((p) => <div key={p.id} className="row2" style={{ margin: '2px 0' }}><span>{p.name} • {p.position} • {L2('GEN', 'OVR')} {p.ovr}{s.lineupIds.includes(p.id) ? ` • ${L2('ilk 11', 'XI')}` : ''}</span><b className="mut">{L2(CF.STATE_TXT[CF.stateOf(s, p.id)][0], CF.STATE_TXT[CF.stateOf(s, p.id)][1])}</b></div>)}
+  const s = useStore((x) => x.save as G.Save); const mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const lv = [...CF.leavers(s)].sort((a, b) => b.ovr - a.ovr); const im = CF.impact(s); const td = CF.coachContract(s);
+  const [ask, setAsk] = useState(false); const [det, setDet] = useState<string | null>(null); const plan = CF.renewAllPlan(s); const tr = getLang() === 'tr';
+  const one = (id: string) => { const p = s.players.find((x) => x.id === id)!; const sal = Contracts.demand(s, p, 2); const r = mut((x: G.Save) => CF.offerOne(x, id, sal, 2)) as any; notify(r?.status === 'accepted' ? L2('Sözleşme uzatıldı.', 'Contract extended.') : r?.err === 'transfer.noMoney' ? L2('Yeterli bakiye yok.', 'Not enough money.') : L2('Oyuncu teklifi kabul etmedi.', 'Player refused.')); };
+  const all = () => { setAsk(false); const r = mut((x: G.Save) => CF.renewAll(x)) as any; if (r) notify(tr ? `${r.done} oyuncu yenilendi${r.failed ? `, ${r.failed} oyuncu yenilenemedi (bakiye/ret)` : ''} · ${nfm(r.spent)} TL` : `${r.done} renewed${r.failed ? `, ${r.failed} failed` : ''}`); };
+  return <div className="card sm sef-full lv-panel"><div className="row2"><b>{L2('Yenilenmeyecek / ayrılacak oyuncular', 'Players leaving')} · {lv.length}</b>
+    {plan.rows.length > 0 && <button className="btn sm" style={{ minHeight: 40 }} onClick={() => setAsk(true)}>{L2('Tümünü yenile', 'Renew all')} ({plan.rows.length})</button>}</div>
+    {lv.length === 0 ? <div className="mut">{L2('Ayrılacak oyuncu yok.', 'Nobody is leaving.')}</div> : <><div className="mut">{L2('Yeni sezon başlarken takımdan ayrılırlar (kariyerleri silinmez). Kartlara dokunarak oyuncuyu açabilir, tek tek yenileyebilirsin.', 'They leave when the new season starts (careers are kept).')}</div>
+      <div className="lv-grid">{lv.map((p) => { const st = CF.stateOf(s, p.id); const sal = Contracts.demand(s, p, 2); const can = p.contract.seasonsLeft + 2 <= 5 && st !== 'renewed';
+        return <div key={p.id} className={`lv-it st-${st}`}><PlayerCard p={p} variant="mini" onClick={() => setDet(p.id)} /><div className="lv-i"><b className="mut">{L2(CF.STATE_TXT[st][0], CF.STATE_TXT[st][1])}{s.lineupIds.includes(p.id) ? ` · ${L2('ilk 11', 'XI')}` : ''}</b><span className="mut">{nfm(sal)} TL/{L2('hf', 'wk')}</span>{can && <button className="btn sm" style={{ minHeight: 34 }} onClick={() => one(p.id)}>{L2('Yenile', 'Renew')}</button>}</div></div>; })}</div>
       <div style={{ marginTop: 4 }}>{L2('Tahmini ilk 11 gücü', 'Est. XI power')}: <b>{im.before}</b> → <b style={{ color: im.after < im.before ? 'var(--red)' : undefined }}>{im.after}</b></div></>}
     {td && td.ending && <div style={{ marginTop: 4, color: 'var(--amber, #f59e0b)' }}>{L2('TD sözleşmesi bu sezon bitiyor: ', 'Head coach contract ends: ')}<button className="btn sec sm" style={{ minHeight: 36 }} onClick={() => useStore.getState().go('contracts')}>{L2('TD sözleşmesi', 'Coach contract')} ›</button></div>}
+    {det && s.players.find((x) => x.id === det) && <PlayerDetail p={s.players.find((x) => x.id === det)!} onClose={() => setDet(null)} />}
+    {ask && <Modal onClose={() => setAsk(false)}><b>{L2('Tüm sözleşmeleri yenile', 'Renew all contracts')}</b><p className="sm">{tr ? `${plan.rows.length} oyuncu, her biri 2 sezon, talep ettikleri maaşla yenilenir.` : `${plan.rows.length} players, 2 seasons each.`}</p><p className="sm">{L2('İmza primi toplamı', 'Total signing fees')}: <b>{nfm(plan.total)} TL</b> · {L2('Haftalık maaş yükü', 'Weekly wages')}: <b>{nfm(plan.weekly)} TL</b> · {L2('Bakiye', 'Balance')}: {nfm(s.money)} TL</p>{s.money < plan.total && <p className="sm" style={{ color: 'var(--red)' }}>{L2('Bakiye yetmiyor: en yüksek GEN\'li oyunculardan başlanır, yetmeyenler yenilenmez.', 'Not enough balance: highest OVR first.')}</p>}<div className="row2" style={{ gap: 8 }}><button className="btn" style={{ flex: 1, minHeight: 44 }} onClick={all}>{L2('Onayla ve yenile', 'Confirm')}</button><button className="btn sec" style={{ flex: 1, minHeight: 44 }} onClick={() => setAsk(false)}>{L2('Vazgeç', 'Cancel')}</button></div></Modal>}
   </div>;
 }
 /** Yeni sezon son onayı: engel (kaleci/11 oyuncu) veya ayrılacaklar, yeni lig/fikstür bilgisiyle açık onay. */

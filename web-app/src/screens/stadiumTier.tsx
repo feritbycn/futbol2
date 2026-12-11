@@ -16,11 +16,13 @@ function Celebration({ pending, onClose }: { pending: NonNullable<T.Stt['pending
   return <div className="stc-ov" role="dialog" aria-label={L('Yeni stadyum açıldı', 'New stadium opened')}>
     <div className="stc-box">
       <div className="stc-imgs"><img className={`stc-old${ph >= 1 ? ' out' : ''}`} src={asset(T.tierImg(pending.level - 1))} alt="" /><img className={`stc-new${ph >= 1 ? ' in' : ''}`} src={asset(T.tierImg(pending.level))} alt="" />{!low && ph >= 1 && <div className="stc-glow" />}</div>
+      <div className="stc-side">
       <div className="stc-bar"><Bar v={ph === 0 ? 92 : 100} max={100} /></div>
       {ph >= 2 && <div className="stc-t">{L('YENİ STADYUM AÇILDI!', 'NEW STADIUM OPENED!')}</div>}
       {ph >= 2 && <div className="stc-s"><b>{L('Seviye', 'Level')} {pending.level} — {T.tierName(pending.level)}</b><br />{L('Kapasite', 'Capacity')}: {nf(pending.from)} → <b className="gold">{nf(pending.cap)}</b></div>}
       {ph >= 3 && <ul className="stc-f">{f.slice(0, shown).map((x) => <li key={x}>✓ {x}</li>)}</ul>}
       <div className="row2" style={{ gap: 8, marginTop: 10 }}><button className="btn" style={{ minHeight: 44, flex: 1 }} onClick={onClose}>{L('Stadyumumu İncele', 'View my stadium')}</button><button className="btn sec" style={{ minHeight: 44, flex: 1 }} onClick={onClose}>{ph < 3 ? L('Atla', 'Skip') : L('Devam Et', 'Continue')}</button></div>
+      </div>
     </div></div>;
 }
 const tierFeatsOf = (lvl: number) => T.tierFeats(lvl);

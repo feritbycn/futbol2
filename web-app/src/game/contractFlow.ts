@@ -57,3 +57,16 @@ export function renewCoach(s: Save, seasons: 1 | 2): { ok: boolean; err?: string
   if (s.money < q.fee) { const m = (s as any).ops as Record<string, 1>; delete m[`coach${q.c.id}:${s.season}:renew`]; return { ok: false, err: 'transfer.noMoney' }; }
   C.book(s, { cat: 'staff', amt: -q.fee, key: `coachrenew:${q.c.id}:${s.season}`, note: 'coachRenew' } as any); q.c.salary = q.req; q.c.seasonsLeft = Math.max(1, q.c.seasonsLeft) + seasons; return { ok: true };
 }
+
+/** Toplu yenileme önizlemesi: "yenilemeyeceğim" işaretlenmeyen ayrılacaklar, 2 sezonluk talep + imza primi (maaşın 2 katı). */
+export function renewAllPlan(s: Save) {
+  const list = leavers(s).filter((p) => stateOf(s, p.id) !== 'leaving' && p.contract.seasonsLeft + 2 <= 5).sort((a, b) => b.ovr - a.ovr);
+  const rows = list.map((p) => { const salary = K.demand(s, p, 2); return { p, salary, fee: Math.round(salary * 2) }; });
+  return { rows, total: rows.reduce((a, r) => a + r.fee, 0), weekly: rows.reduce((a, r) => a + r.salary, 0) };
+}
+/** Toplu yenileme: en yüksek GEN'den başlayarak talep edilen maaşla 2 sezon; bakiye yetmeyen oyuncuda durur (kalanlar ayrılacak listesinde kalır). Her oyuncu tek ödeme (anahtarlı). */
+export function renewAll(s: Save): { done: number; failed: number; spent: number } {
+  const m0 = s.money; let done = 0, failed = 0;
+  for (const r of renewAllPlan(s).rows) { if (s.money < r.fee) { failed++; continue; } const res = offerOne(s, r.p.id, r.salary, 2); if (res.status === 'accepted') done++; else failed++; }
+  return { done, failed, spent: Math.max(0, m0 - s.money) };
+}

@@ -3,6 +3,7 @@ import * as G from '../web-app/src/game/state';
 import * as V34 from '../web-app/src/game/v34';
 import * as LN from '../web-app/src/game/localNotif';
 import * as Gl from '../web-app/src/game/goals';
+import * as CF from '../web-app/src/game/contractFlow';
 import * as MS from '../web-app/src/game/matchservice';
 import { mkSave } from './simlib';
 
@@ -68,5 +69,18 @@ describe('V3.4 A7 uzmanlar', () => {
   it('seçilen sakatsa yedek sıradaki uygun oyuncu görevi devralır (motora giden kurulum)', () => {
     const s = mk(); G.autoPick(s); const xi = s.lineupIds; const [a, b] = [xi[1], xi[2]]; s.setPieces = { penalty: a } as any; (V34.v34(s) as any).spPrio = { penalty: [b] }; expect(G.mySetup(s).setPieces.penalty).toBe(a);
     (s.players.find((p) => p.id === a) as any).injury = { matches: 2 }; expect(G.mySetup(s).setPieces.penalty).toBe(b);
+  });
+});
+
+describe('V3.4 toplu sözleşme yenileme', () => {
+  it('ayrılacakların hepsi 2 sezon yenilenir, ücret tek sefer, işaretli olan atlanır', () => {
+    const s = mk(); G.autoPick(s); s.players.slice(0, 4).forEach((p) => { p.contract = { ...p.contract, seasonsLeft: 1 }; });
+    CF.setLeaving(s, s.players[3].id, true); const plan = CF.renewAllPlan(s); expect(plan.rows.length).toBe(3); const m0 = s.money;
+    const r = CF.renewAll(s); expect(r.done).toBe(3); expect(r.failed).toBe(0); expect(m0 - s.money).toBe(plan.total); for (const p of s.players.slice(0, 3)) expect(p.contract.seasonsLeft).toBe(3);
+    expect(s.players[3].contract.seasonsLeft).toBe(1); const r2 = CF.renewAll(s); expect(r2.done).toBe(0); expect(s.money).toBe(m0 - plan.total);
+  });
+  it('bakiye yetmezse en yüksek GEN önce yenilenir, kalanlar ayrılacak listesinde kalır', () => {
+    const s = mk(); G.autoPick(s); s.players.slice(0, 4).forEach((p) => { p.contract = { ...p.contract, seasonsLeft: 1 }; }); const rows = CF.renewAllPlan(s).rows; s.money = rows[0].fee + 1;
+    const r = CF.renewAll(s); expect(r.done).toBe(1); expect(r.failed).toBe(rows.length - 1); expect(s.money).toBeGreaterThanOrEqual(0);
   });
 });

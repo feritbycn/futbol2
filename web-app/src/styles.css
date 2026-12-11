@@ -1171,3 +1171,20 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
   .content>.lt-card{grid-column:1;grid-row:span 3}
   .content>.lt-card~.card{grid-column:2}
 }
+
+/* Stadyum kutlaması: yatayda iki sütun, taşarsa kaydırılır; düğmeler her zaman erişilebilir */
+.stc-ov{overflow-y:auto;-webkit-overflow-scrolling:touch;align-items:safe center}
+.stc-side{min-width:0}
+@media (orientation:landscape) and (max-height:620px){
+  .stc-box{width:min(96vw,900px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:center;text-align:center}
+  .stc-t{font-size:clamp(16px,4.6vh,22px)}.stc-s{font-size:13px;margin:4px 0}
+  .stc-f{margin:4px 0;font-size:12.5px}.stc-f li{margin:1px 0}
+}
+
+/* Sezon sonu ayrılacaklar: kartlı ızgara */
+.lv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0}
+.lv-it{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:12px;background:#0a1632;border:1px solid #243a6e}
+.lv-it.st-renewed,.lv-it.st-accepted{border-color:#2e9e5f}.lv-it.st-leaving{opacity:.75}
+.lv-i{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;text-align:center}
+
+.lf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px}.lf-it{display:flex;gap:10px;align-items:flex-start;margin:0!important}.lf-b{min-width:0;flex:1}
