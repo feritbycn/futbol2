@@ -81,21 +81,16 @@ export function Home() {
         </div>
         <div className="hcol hcol-r">
       <div className="grid3 hstats"><div className="kpi"><b className="gold">{pw.effective}</b><small>{t('home.power')}</small></div><div className="kpi"><b>{G.myRank(s)}.</b><small>{t('home.rank')}</small></div><div className="kpi"><b>%{Math.round(s.morale)}</b><small>{t('home.morale')}</small></div></div>
-      <h4 className="sec">{t('home.quick')}</h4>
-      <div className="quick">{([['team', 'team', 'nav.team'], ['training', 'dumbbell', 'more.training'], ['stadium', 'stadium', 'more.stadium'], ['tickets', 'ticket', 'menu.tickets']] as const).map(([id, ic, k]) => <button key={id} onClick={() => go(id)}><Icon name={ic} size={22} /><span>{t(k)}</span></button>)}</div>
-      <h4 className="sec">{t('home.today')}</h4>
-      <TodayList />
-      {last && <div className="card"><h3>{t('home.lastResult')}</h3><div className="row"><b>{G.clubDef(s, last.opp).short}</b><span className="sp" /><span className="big">{last.gf} - {last.ga}</span><span className="sp" /><Tag c={last.gf > last.ga ? 'g' : last.gf < last.ga ? 'r' : 'y'}>{t(last.gf > last.ga ? 'result.win' : last.gf < last.ga ? 'result.loss' : 'result.draw')}</Tag></div></div>}
-      <Assistant />
-      <div className="card"><h3>{t('home.tasks')}</h3><Missions /></div>
+      <div className="quick quick-c">{([['team', 'team', 'nav.team'], ['training', 'dumbbell', 'more.training'], ['stadium', 'stadium', 'more.stadium'], ['tickets', 'ticket', 'menu.tickets']] as const).map(([id, ic, k]) => <button key={id} onClick={() => go(id)}><Icon name={ic} size={20} /><span>{t(k)}</span></button>)}</div>
+      <HomePanels />
         </div>
       </div>
     </Page>
   );
 }
 
-function Assistant() {
-  const s = useSave(); const msgs: string[] = [];
+function assistantMsgs(s: G.Save): string[] {
+  const msgs: string[] = [];
   const my = G.mySetup(s);
   const tired = my.lineup.filter((l) => l.player.fitness < 70);
   if (tired[0]) msgs.push(t('assistant.lowFitness', { player: tired[0].player.name }));
@@ -106,7 +101,7 @@ function Assistant() {
   const gks = s.players.filter((p) => p.position === 'GK'); if (gks.length && Math.max(...gks.map((g) => g.ovr)) < G.leagueOf(s.leagueId).baseOvr - 6) msgs.push(t('assistant.keeper'));
   const wages = C.wageBill(s); if (wages * 8 > s.money) msgs.push(t('assistant.wage'));
   const bf = s.players.find((p) => !s.lineupIds.includes(p.id) && p.position === 'ST' && p.form > 70); if (bf) msgs.push(t('assistant.benchForm'));
-  return <div className="card"><h3><Icon name="wand" size={14} /> {t('assistant.title')}</h3>{msgs.length ? msgs.slice(0, 4).map((m, i) => <p key={i} className="sm" style={{ margin: '4px 0' }}>• {m}</p>) : <span className="mut sm">{t('assistant.none')}</span>}<p className="mut" style={{ fontSize: 10 }}>{t('assistant.rule')}</p></div>;
+  return msgs;
 }
 
 const MISSIONS = [{ id: 'play3', k: 'mission.play3', f: (s: G.Save) => s.stats.played, goal: 3, xp: 30 }, { id: 'win', k: 'mission.winLeague', f: (s: G.Save) => s.stats.won, goal: 1, xp: 25 },
@@ -234,7 +229,7 @@ export function Team() {
   const step = (d: number) => mut((x: G.Save) => { const l = G.unlockedFormations(x); const n = l[(l.findIndex((f) => f.id === x.formationId) + d + l.length) % l.length]; TX.applyFormation(x, n.id); });
   const my = G.mySetup(s), sp = my.setPieces, nm = (id: string) => (byId.get(id)?.name || '-').split(' ').slice(-1)[0];
   const ready = s.players.filter((p) => !p.injury && p.fitness >= 50).length, dev = s.players.filter((p) => canStarUp(p).ok || p.devPoints > 0).length;
-  const skillsN = s.players.reduce((a, p) => a + p.skills.length, 0);
+  const skillsN = s.players.reduce((a, p) => a + p.skills.length, 0); const hurtN = s.players.filter((p) => p.injury || p.suspension > 0).length;
   const [fixOpen, setFixOpen] = useState(false); const [mgrOpen, setMgrOpen] = useState(false);
   const warn = s.lineupIds.some((id) => byId.get(id)?.injury) ? t('team.warnInjured') : s.lineupIds.some((id) => (byId.get(id)?.suspension || 0) > 0) ? t('team.warnSuspended') : '';
   const box = (ic: string, title: string, info: string | undefined, to: string, span: number, params?: any) => <button key={to + title} className="mbox" style={{ gridColumn: `span ${span}` }} onClick={() => go(to, params)}><Icon name={ic} size={26} /><b>{title}</b>{info && <small>{info}</small>}</button>;
@@ -271,6 +266,7 @@ export function Team() {
         {box('kadro', t('mg.squad'), `${s.players.length}/${G.SQUAD_CAP}`, 'roster', 4)}{box('dumbbell', t('more.training'), t('mg.ready', { n: ready }), 'training', 4)}{box('trend', t('mg.dev'), t('mg.devN', { n: dev }), 'development', 4)}
         {box('skill', t('mg.skills'), t('mg.skillsN', { n: skillsN }), 'skills', 3)}{box('shirt', t('mg.kits'), undefined, 'kits', 3)}{box('formation', t('mg.formations'), s.formationId, 'formations', 3)}{box('captain', t('mg.captain'), nm(sp.captain), 'picker', 3, { kind: 'captain' })}
         {box('bench', t('mg.bench'), `${s.benchIds.length}`, 'bench', 3)}{box('ball', t('mg.penalty'), nm(sp.penalty), 'picker', 3, { kind: 'penalty' })}{box('freekick', t('mg.freekick'), nm(sp.freeKick), 'picker', 3, { kind: 'freeKick' })}{box('corner', t('mg.corners'), `${nm(sp.cornerLeft)}/${nm(sp.cornerRight)}`, 'picker', 3, { kind: 'corners' })}
+        {box('handshake', getLang() === 'tr' ? 'Sözleşmeler' : 'Contracts', undefined, 'contracts', 4)}{box('injury', getLang() === 'tr' ? 'Sağlık ve Disiplin' : 'Health & Discipline', hurtN ? `${hurtN}` : undefined, 'health', 4)}{box('staff', getLang() === 'tr' ? 'Teknik Ekip' : 'Staff', undefined, 'autotd', 4)}
       </div>
         </div>
       </div>
@@ -503,18 +499,41 @@ export function Training() {
   );
 }
 
-function TodayList() {
+function TodayList({ all = true }: { all?: boolean }) {
   const s = useSave(), go = useStore((x) => x.go), e = C.ensureEco(s); C.ensureSales(s);
   const nh = C.nextHome(s), fc = nh ? C.ticketForecast(s, nh) : null, lv = satLevel(e.sat), hurt = s.players.filter((p) => p.injury || p.suspension > 0).length;
-  const row = (icon: string, title: string, sub: string, val: React.ReactNode, to: string, col?: string) => <button className="trow2" onClick={() => go(to)}><Icon name={icon} size={20} style={col ? { color: col } : undefined} /><div className="sp"><b>{title}</b><small>{sub}</small></div><span style={col ? { color: col } : undefined}>{val}</span><i>›</i></button>;
-  return <div className="card tl">
-    {row('crowd', t('fans.title'), `${e.fans.toLocaleString()} ${t('home.fansUnit')}`, `%${Math.round(e.sat)}`, 'fans', SAT_COLORS[lv])}
-    {row('ticket', t('home.tickets'), t('home.occSub'), fc ? `%${Math.round(fc.occ * 100)}` : '-', 'tickets')}
-    {row('badge', t('menu.rep'), t(`rep.${repClass(e.rep)}`), Math.round(e.rep), 'reputation')}
-    {row('handshake', t('home.sponsors'), t('home.sponsorSub'), e.sponsors.active.filter((a) => a.seasonsLeft > 0).length, 'sponsors')}
-    {row('skx', 'SkorX', t('home.skxSub'), `${C.skxLeft(s)}/${clubCfg().skorx.daily}`, 'skorx', '#ffcb2f')}
-    {row('heartFill', t('home.squadStatus'), hurt ? t('assistant.injured', { n: hurt }) : t('home.noInjury'), hurt ? hurt : '✓', 'team', hurt ? '#ff7a3d' : '#34d27a')}
-    {e.news[0] && <div style={{ padding: '4px 0 0' }}><NewsList limit={1} /></div>}</div>;
+  const row = (icon: string, title: string, sub: string, val: React.ReactNode, to: string, col?: string) => <button key={to + title} className="trow2" onClick={() => go(to)}><Icon name={icon} size={20} style={col ? { color: col } : undefined} /><div className="sp"><b>{title}</b><small>{sub}</small></div><span style={col ? { color: col } : undefined}>{val}</span><Icon name="chev" size={16} /></button>;
+  const rows = [
+    row('crowd', t('fans.title'), `${e.fans.toLocaleString()} ${t('home.fansUnit')}`, `%${Math.round(e.sat)}`, 'fans', SAT_COLORS[lv]),
+    row('ticket', t('home.tickets'), t('home.occSub'), fc ? `%${Math.round(fc.occ * 100)}` : '-', 'tickets'),
+    row('heartFill', t('home.squadStatus'), hurt ? t('assistant.injured', { n: hurt }) : t('home.noInjury'), hurt ? hurt : '✓', 'team', hurt ? '#ff7a3d' : '#34d27a'),
+    row('badge', t('menu.rep'), t(`rep.${repClass(e.rep)}`), Math.round(e.rep), 'reputation'),
+    row('handshake', t('home.sponsors'), t('home.sponsorSub'), e.sponsors.active.filter((a) => a.seasonsLeft > 0).length, 'sponsors'),
+    row('skx', 'SkorX', t('home.skxSub'), `${C.skxLeft(s)}/${clubCfg().skorx.daily}`, 'skorx', '#ffcb2f'),
+  ];
+  return <div className="tl">{all ? rows : rows.slice(0, 3)}</div>;
+}
+
+/** V3.2/9: ana sayfa sağ alt paneli — sekmeler: Bugün · Maçlar · Görevler · Haberler · Asistan. Hepsi gerçek veriden; uzun sütun yok. */
+function HomePanels() {
+  const s = useSave(), go = useStore((x) => x.go), mut = useStore((x) => x.mutate); const tr = getLang() === 'tr';
+  const [tab, setTab] = useState<'today' | 'matches' | 'tasks' | 'news' | 'asst'>('today'); const [more, setMore] = useState(false);
+  const e = C.ensureEco(s); const hist = (s.history || []).slice(0, more ? 8 : 3);
+  const done = MISSIONS.filter((m) => m.f(s) >= m.goal), claimable = MISSIONS.filter((m) => m.f(s) >= m.goal && !s.claimed.includes(m.id));
+  const asst = assistantMsgs(s);
+  const ordered = [...MISSIONS].sort((a, b) => (Number(s.claimed.includes(a.id)) - Number(s.claimed.includes(b.id))) || (Number(b.f(s) >= b.goal) - Number(a.f(s) >= a.goal)) || (b.f(s) / b.goal - a.f(s) / a.goal));
+  const tabs: [typeof tab, string, string?][] = [['today', tr ? 'Bugün' : 'Today'], ['matches', tr ? 'Maçlar' : 'Matches'], ['tasks', tr ? 'Görevler' : 'Tasks', `${done.length}/${MISSIONS.length}`], ['news', tr ? 'Haberler' : 'News'], ['asst', tr ? 'Asistan' : 'Assistant', asst.length ? String(asst.length) : undefined]];
+  return <div className="hpan card">
+    <div className="hpan-t" role="tablist">{tabs.map(([k, l, n]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setMore(false); }}>{l}{n ? <i>{n}</i> : null}{k === 'tasks' && claimable.length > 0 ? <b className="hpan-dot" aria-label="claim" /> : null}</button>)}</div>
+    <div className="hpan-b">
+      {tab === 'today' && <><div className="hpan-h"><b>{tr ? 'Kulübünde bugün' : 'Your club today'}</b><button className="lnk" onClick={() => setMore(!more)}>{more ? (tr ? 'Daha az' : 'Less') : (tr ? 'Tümünü gör' : 'See all')} ›</button></div><TodayList all={more} /></>}
+      {tab === 'matches' && <>{hist.length === 0 && <p className="sm mut">{tr ? 'Henüz oynanmış maç yok.' : 'No matches played yet.'}</p>}{hist.map((h, i) => <button key={i} className="trow2" onClick={() => go('matches')}><b className="sp">{G.clubDef(s, h.opp).short}</b><span className="big">{h.gf} - {h.ga}</span><Tag c={h.gf > h.ga ? 'g' : h.gf < h.ga ? 'r' : 'y'}>{t(h.gf > h.ga ? 'result.win' : h.gf < h.ga ? 'result.loss' : 'result.draw')}</Tag></button>)}<div className="hpan-h"><span className="mut sm">{tr ? 'Yaklaşan maç ana kartta.' : 'Next match is on the main card.'}</span><button className="lnk" onClick={() => go('fixtures')}>{tr ? 'Fikstür' : 'Fixtures'} ›</button></div></>}
+      {tab === 'tasks' && <>{(more ? ordered : ordered.slice(0, 3)).map((m) => { const v = Math.min(m.f(s), m.goal), ok = v >= m.goal, got = s.claimed.includes(m.id);
+        return <div key={m.id} className="plist"><div className="sp"><div className="sm">{t(m.k)}</div><Bar v={v} max={m.goal} kind="g" /></div><span className="sm mut">{v}/{m.goal}</span><button className="btn sm" disabled={!ok || got} onClick={() => mut((x: G.Save) => { if (x.claimed.includes(m.id)) return; x.claimed.push(m.id); G.addXp(x, m.xp); x.money += m.xp * 100; })}>{got ? t('mission.claimed') : ok ? `+${m.xp}XP` : `${m.xp}XP`}</button></div>; })}
+        <div className="hpan-h"><span className="mut sm">{done.length}/{MISSIONS.length} {tr ? 'tamamlandı' : 'done'}</span><button className="lnk" onClick={() => setMore(!more)}>{more ? (tr ? 'Daha az' : 'Less') : (tr ? 'Tüm görevler' : 'All tasks')} ›</button></div></>}
+      {tab === 'news' && <>{e.news.length === 0 ? <p className="sm mut">{t('news.none')}</p> : <NewsList limit={more ? 8 : 3} />}<div className="hpan-h"><span /><button className="lnk" onClick={() => (e.news.length > 3 && !more ? setMore(true) : go('news'))}>{e.news.length > 3 && !more ? (tr ? 'Daha fazla' : 'More') : (tr ? 'Haber merkezi' : 'News center')} ›</button></div></>}
+      {tab === 'asst' && (asst.length ? asst.slice(0, 4).map((m, i) => <p key={i} className="sm" style={{ margin: '4px 0' }}>• {m}</p>) : <p className="sm mut">{tr ? 'Şu an öneri yok.' : 'No suggestions right now.'}</p>)}
+    </div></div>;
 }
 
 /** Takım ekranında aktif teknik direktör: küçük kart, yıldız/GEN/seviye, dokununca Teknik Direktör merkezi. */

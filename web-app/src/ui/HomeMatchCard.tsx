@@ -17,7 +17,7 @@ export function HomeMatchCard() {
   const ready = vm.due || eta?.kind === 'matchday'; const notStarted = s.seasonStarted === false;
   const cta = () => (m.comp === 'cup' && !vm.due ? go('cups') : go('prematch', m.comp === 'cup' ? { fixtureId: m.fixtureId } : undefined));
   const side = (id: string) => <div className="center hm-side"><Emblem club={club(id) as any} size={54} /><div className="sm bold">{club(id).short}</div><small className="mut">{L('Takım gücü', 'Power')} {pw(id) ?? '–'}</small></div>;
-  return <div className={`hero hm hm-${vm.theme}`} style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.62) 0%,rgba(5,11,34,.84) 48%,#050b22 88%),url(${asset('stadium-assets/stadium_8_90000.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center top' }}>
+  return <div className={`hero hm hm-${vm.theme}`} style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.72) 0%,rgba(5,11,34,.38) 34%,rgba(5,11,34,.55) 62%,#050b22 100%),url(${asset('branding/stadyum-son-seviye-532.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center 60%' }}>
     <div className="hero-body">
       <div className="hm-top"><span className="hm-org">{vm.trophy ? <TrophyImg kind={vm.trophy} size={30} fx={false} /> : <Icon name="shield" size={18} />}<b>{vm.org}</b></span><small className="mut hm-sub">{vm.sub}</small></div>
       <div className="hm-date"><Icon name="calendar" size={13} /> {vm.dateText} · {m.isHome ? L('İç saha', 'Home') : L('Deplasman', 'Away')}</div>
