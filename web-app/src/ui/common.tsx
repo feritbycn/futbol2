@@ -29,9 +29,12 @@ export function Modal({ onClose, children }: { onClose: () => void; children: Re
 }
 export const money = (n: number) => (Math.abs(n) >= 10_000_000 ? fmt(n) : Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : undefined));
 
-export function Capsule({ icon, value, onPlus, kind }: { icon: string; value: string; onPlus?: () => void; kind: 'gold' | 'gem' }) {
-  return <div className={`cap ${kind}`}><Icon name={icon} size={18} /><b>{value}</b>{onPlus && <button aria-label="+" onClick={onPlus}><Icon name="plus" size={13} /></button>}</div>;
+/** Bakiye kapsülü: uzun değer kompakt gösterilir (örn. 3,00B); değere dokununca TAM tutar açılır/kapanır. Değer kaybı yok. */
+export function Capsule({ icon, value, onPlus, kind, full }: { icon: string; value: string; onPlus?: () => void; kind: 'gold' | 'gem'; full?: string }) {
+  const [open, setOpen] = React.useState(false); const can = !!full && full !== value;
+  return <div className={`cap ${kind}`}><Icon name={icon} size={18} />{can ? <button className="capv" aria-label={full} aria-expanded={open} onClick={() => setOpen((o) => !o)}><b>{open ? full : value}</b></button> : <b>{value}</b>}{onPlus && <button aria-label="+" onClick={onPlus}><Icon name="plus" size={13} /></button>}</div>;
 }
+const fullNum = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : undefined);
 /** Kompakt üst bilgi paneli (ekran referansına göre): normal modda tarih · sonraki maç · geri sayım; canlı maçta tek bir canlı skor şeridine dönüşür. Tek merkezi durum: game/headerState. */
 const Ic = ({ d, size = 14 }: { d: React.ReactNode; size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden style={{ flex: 'none' }} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
 const ICO = {
@@ -64,20 +67,23 @@ function HeaderCaps() {
       <button className="hc hc-match" onClick={() => go(fx ? 'prematch' : 'matches')} aria-label={tr ? 'Sonraki maç' : 'Next match'}><Ic d={ICO.ball} /><b>{vm.nextMatch} {tr ? 'Maç' : 'Match'}</b></button>
       {vm.eta && vm.eta.kind !== 'none' && <button className={`hc hc-gold${vm.eta.kind === 'matchday' ? ' md' : ''}`} onClick={() => go('calendar')} aria-label={tr ? 'Maça kalan süre' : 'Time to match'}>{vm.eta.kind !== 'matchday' && <Ic d={ICO.watch} />}<b>{vm.eta.text}</b></button>}</>}</div>;
 }
+const tr0 = (s: { lang?: string }) => s.lang !== 'en';
+const compactGem = (n: number) => (Math.abs(n) >= 1_000_000 ? fmt(n) : n.toLocaleString(getLang() === 'tr' ? 'tr-TR' : undefined));
 export function ProfileBar() {
-  const s = useStore((x) => x.save), go = useStore((x) => x.go);
+  const s = useStore((x) => x.save), go = useStore((x) => x.go), n = useStore((x) => x.notifCount);
   if (!s) return null;
   return (
     <div className="hdr">
       <button className="hdr-club" onClick={() => go('profile')}><Emblem club={s.club} size={36} />
         <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={12} />} <UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={12} /> · Lv. {s.managerLevel}</small></span></button>
       <HeaderCaps />
-      <div className="hdr-bal"><Capsule kind="gold" icon="coin" value={money(s.money)} onPlus={() => go('store')} /><Capsule kind="gem" icon="gem" value={s.diamonds.toLocaleString()} onPlus={() => go('store')} /></div>
+      <div className="hdr-bal"><Capsule kind="gold" icon="coin" value={money(s.money)} full={fullNum(s.money)} onPlus={() => go('store')} /><Capsule kind="gem" icon="gem" value={compactGem(s.diamonds)} full={fullNum(s.diamonds)} onPlus={() => go('store')} /></div>
+      <button className="rbtn hdr-bell" onClick={() => go('notifications')} aria-label={tr0(s) ? 'Bildirimler' : 'Notifications'}><Icon name="bell" size={18} />{n > 0 && <i className="dot">{n > 99 ? '99+' : n > 9 ? '9+' : n}</i>}</button>
     </div>
   );
 }
 export function TopBar({ title, back, right, sub, banner }: { title: string; back?: boolean; right?: React.ReactNode; sub?: string; banner?: string }) {
-  const goBack = useStore((x) => x.back), go = useStore((x) => x.go), n = useStore((x) => x.notifCount);
+  const goBack = useStore((x) => x.back), go = useStore((x) => x.go);
   return (
     <>
       <ProfileBar />
@@ -85,8 +91,7 @@ export function TopBar({ title, back, right, sub, banner }: { title: string; bac
         {back && <button className="rbtn" onClick={goBack} aria-label="back"><Icon name="back" size={18} /></button>}
         <div className="tt"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
         {right}
-        <button className="rbtn" onClick={() => go('notifications')} aria-label="notifications"><Icon name="bell" size={18} />{n > 0 && <i className="dot">{n > 9 ? '9+' : n}</i>}</button>
-        <button className="rbtn" onClick={() => go('settings')} aria-label="settings"><Icon name="gear" size={18} /></button>
+        <button className="rbtn set" onClick={() => go('settings')} aria-label="settings"><Icon name="gear" size={18} /></button>
       </div>
     </>
   );

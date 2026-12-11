@@ -19,3 +19,10 @@ describe('6/20: web tam ekran / viewport (statik)', () => {
   it('Android splash artık varsayılan beyaz yer tutucu değil (boyut sınırı)', async () => { const fs = await import('node:fs'); const sz = fs.statSync(new URL('../web-app/android/app/src/main/res/drawable-land-xxhdpi/splash.png', import.meta.url)).size; expect(sz).toBeGreaterThan(100_000); });
   it('yeniden boyutlandırma maç/otomatik zamanlayıcıyı tetiklemez (resize dinleyicisi yalnız yerleşim)', () => { const m = rd('web-app/src/game/matchservice.ts'); expect(m).not.toMatch(/addEventListener\('resize'/); });
 });
+describe('7/20: üst header yapısı (statik)', () => {
+  it('zil header sağında (gerçek okunmamış sayı), thead içinde zil yok; bakiyede kompakt + tam tutar', () => {
+    const c = rd('web-app/src/ui/common.tsx'); expect(c).toContain('hdr-bell'); expect(c).toMatch(/notifCount/); expect(c).toContain('full={fullNum(s.money)}'); expect(c).toContain('aria-expanded={open}');
+    const head = c.slice(c.indexOf('export function TopBar')); expect(head).not.toContain("go('notifications')");
+  });
+  it('yatay dokunmatik: tek satır, sol/orta/sağ sırası, Ayarlar üstten kalkar', () => { const s = rd('web-app/src/styles.css'); expect(s).toContain('.thead .rbtn.set{display:none}'); expect(s).toContain('.hdr-club{order:1'); expect(s).toContain('.hdr-bell{order:4}'); });
+});

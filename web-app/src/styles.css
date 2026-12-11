@@ -603,3 +603,27 @@ html{height:100dvh}body,#root{height:100dvh}
   .app{height:100dvh;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);box-sizing:border-box;background:var(--navy)}
   .modal,.sheet{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
 }
+
+/* 7/20: üst header — SOL arma/takım/menajer · ORTA tarih/canlı skor · SAĞ bakiyeler + zil. Öğeler üst üste binmez. */
+.cap .capv{width:auto;height:auto;border-radius:0;background:none;color:inherit;padding:0 2px;font:inherit;cursor:pointer}
+.cap{max-width:100%;min-width:0}.cap b{white-space:nowrap}
+.hdr-bell{position:relative;flex:none;margin-left:2px}
+.hdr-club{min-width:0}.pb-id{min-width:0}.pb-id b,.pb-id small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hdr-bal{flex:none;display:flex;gap:6px;align-items:center}
+@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+  .hdr{flex-wrap:nowrap;gap:8px}
+  .hdr-club{order:1;flex:0 1 25%;max-width:25%}
+  .hcaps,.hlive{order:2;flex:1 1 0;min-width:0;justify-content:center;overflow:hidden}
+  .hdr-bal{order:3}.hdr-bell{order:4}
+  .thead .rbtn.set{display:none}
+}
+@media (max-width:420px) and (orientation:portrait){.hdr-bell{order:3}}
+@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+  .hcaps,.hlive{justify-content:safe center;flex-wrap:nowrap;gap:4px}
+  .hc{flex:0 1 auto;min-width:0;padding-left:7px;padding-right:7px}.hc b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media (orientation:landscape) and (max-width:700px) and (pointer:coarse){.hc-gold{display:none}.pb-id small{display:none}}
+@media (orientation:landscape) and (max-width:700px) and (pointer:coarse){.hc-match{display:none}}
+.cap,.cap .capv{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.cap.gem .capv,.cap.gold .capv{background:none;border-radius:0;width:auto;height:auto}
+@media (orientation:landscape) and (max-width:960px) and (pointer:coarse){.hc{font-size:11px;padding-left:6px;padding-right:6px;gap:3px}.hc-match svg,.hc-gold svg{display:none}.hdr-club{max-width:22%;flex-basis:22%}}
