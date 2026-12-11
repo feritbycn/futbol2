@@ -3,6 +3,8 @@ import * as TX from '../game/tactics';
 import * as TR from '../game/train';
 import { fatLevel, effFatigue, FAT_COLOR } from '@fi/shared';
 import { FormationMini } from '../ui/FormationMini';
+import { sectionOf } from '../game/sectionTabs';
+import { ROUTE_LABEL } from '../game/centerMap';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { FlipBox } from '../ui/FlipBox';
 import { CardBack } from '../ui/card';
@@ -28,8 +30,12 @@ import * as Watch from '../game/watch';
 import { GuideCard } from './guide';
 
 export const Page = ({ title, back, children, nav = false, right, sub, banner }: { title: string; back?: boolean; children: React.ReactNode; nav?: boolean; right?: React.ReactNode; sub?: string; banner?: string }) => (
-  <><TopBar title={title} back={back} right={right} sub={sub} banner={banner} /><div className="content">{children}</div>{nav && <Nav />}</>
+  <><TopBar title={title} back={back} right={right} sub={sub} banner={banner} /><div className="content"><SectionTabs />{children}</div>{nav && <Nav />}</>
 );
+function SectionTabs() {
+  const sc = useStore((x) => x.screen), go = useStore((x) => x.go); const sec = sectionOf(sc); if (!sec) return null;
+  return <div className="sectabs" role="tablist" aria-label={sec.name}>{sec.routes.map((r) => <button key={r} role="tab" aria-selected={r === sc} className={`chip${r === sc ? ' on' : ''}`} onClick={() => r !== sc && go(r)}>{t(ROUTE_LABEL[r][1])}</button>)}</div>;
+}
 const useSave = () => useStore((s) => s.save as G.Save);
 function usePulse(v: number) { const prev = useRef(v); const [k, setK] = useState(0); useEffect(() => { if (v > prev.current) setK((x) => x + 1); prev.current = v; }, [v]); return k; }
 
