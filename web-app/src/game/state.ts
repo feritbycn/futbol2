@@ -372,6 +372,8 @@ export function trainSquad(s: Save, tid: TrainingId): { ok: boolean; err?: strin
  *  Uygulama kapalı/arka plandayken geçen süre, uygulama açılınca (en çok 8 maç) telafi edilir. Gerçek arka plan servisi (FCM/WorkManager) cihaz testi gerektirir. */
 export { MATCH_INTERVAL_MS } from './club';
 /** Oyun içi TARİH oyundayken gerçek zamanla ilerler (5/10 dk ≈ bir maç haftası; kapalıyken 3 saat ≈ bir hafta). Elle oynayanda maç gününde durur, maçı kullanıcı oynar. Otomatik modda ilerler (gerçek zamanla: maç aralığı/7 = bir oyun günü); maç günü gelince lig maçı oynanır, aradaki günler takvim kurallarıyla (iş, basın, transfer dönemi, sözleşme) işlenir. */
+/** Uygulama kabuğu canlı maç servisini bağladığında true olur (testlerde/Node'da kapalı: anlık hesap). */
+export const LIVE_HOOK = { enabled: false };
 export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play = true): number {
   if ((play && !TD.fastMode(s)) || s.seasonStarted === false || seasonOver(s)) return 0;
   const a = s as any; const st = (a.calTick ||= { at: now }); const last: number = st.seen ?? st.at; const prevProg: number = st.prog ?? 0;
@@ -385,7 +387,10 @@ export function autoCalendarTick(s: Save, now = Date.now(), maxMatches = 8, play
     const r = Cal.advanceDay(s);
     if (r.ok) { days--; continue; }
     if (r.reason !== 'match_due' || !play) break;
-    const f = myFixture(s); if (!f) break; C.ensureSales(s, now); C.tickCombine(s, now); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); TD.prepare(s, f); finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); n++; days--; if (!TD.fastMode(s) || n >= maxMatches) break;
+    const f = myFixture(s); if (!f) break; C.ensureSales(s, now); C.tickCombine(s, now); C.beginMatch(s, f); Tpl.beforeMatch(s, f.home === MY_ID ? 'home' : 'away'); repairLineup(s); TD.prepare(s, f);
+    /* Uygulama açıkken/yeni gelen maç GERÇEK akışta (5/10 dk) oynanır; yalnız zamanı çoktan geçmiş (çevrimdışı telafi) maçlar anında hesaplanır. Her turda en çok bir canlı maç; birden fazla gün birikmişse önceki maçlar kronolojik telafi edilir. */
+    if (days <= 1 && play && LIVE_HOOK.enabled) { (s as any).liveReq = f.id; break; }
+    finishMyMatch(s, f, simulateMatch(matchConfig(s, f))); n++; days--; if (!TD.fastMode(s) || n >= maxMatches) break;
   }
   return n;
 }
