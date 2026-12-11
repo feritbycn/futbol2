@@ -5,6 +5,8 @@ import { useStore } from '../game/store';
 import { newSave, world } from '../game/state';
 import { Emblem, Jersey, Modal, asset, AVATARS, TEAM_LOGOS } from '../ui/common';
 
+/** var(--x) içindeki url() stil dosyasına göre çözülür; mutlak adres ver. */
+const abs = (u: string) => { try { return new URL(u, document.baseURI).href; } catch { return u; } };
 export function Splash() {
   const root = useStore((s) => s.root), save = useStore((s) => s.save);
   const [p, setP] = useState(0);
@@ -14,7 +16,7 @@ export function Splash() {
     return () => { clearInterval(i); clearTimeout(d); };
   }, []);
   return (
-    <div className="splash" style={{ backgroundImage: `url(${asset('branding/splash.webp')})` }}>
+    <div className="splash" style={{ ['--sp' as any]: `url(${abs(asset('branding/splash.webp'))})`, ['--spl' as any]: `url(${abs(asset('branding/splash-land.webp'))})` }}>
       <div className="pb"><div className="bar y"><i style={{ width: `${p}%` }} /></div><div className="center sm mut" style={{ marginTop: 6 }}>{t('app.loading')}</div></div>
     </div>
   );

@@ -64,7 +64,7 @@ tr.up td:first-child{box-shadow:inset 3px 0 var(--green)}tr.dn td:first-child{bo
 .sheet{background:linear-gradient(180deg,#0e2150,#050d26);border:1px solid #2a56b8;border-radius:22px 22px 0 0;width:100%;max-width:560px;max-height:92%;overflow:auto;padding:14px 14px calc(env(safe-area-inset-bottom) + 14px)}
 .pitch2d{width:100%;display:block;border-radius:12px;background:#0d4d26}
 .badge-demo{background:#4f3b0a;color:#ffe08a;font-size:10px;padding:3px 8px;border-radius:999px;font-weight:900;border:1px solid #a87a12}
-.splash{position:fixed;inset:0;background:#050b1f center/cover no-repeat;display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.splash{position:fixed;inset:0;background:#081326 var(--sp) center/cover no-repeat;display:flex;align-items:flex-end;justify-content:center;z-index:50}
 .splash .pb{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 28px);left:12%;right:12%}
 .langgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.langgrid button{padding:14px;background:linear-gradient(180deg,#10285e,#08173c);border:1px solid #234a9f;border-radius:14px;font-size:15px;font-weight:700}
 .langgrid button.on{border-color:var(--gold);color:var(--gold);box-shadow:0 0 12px #ffcb2f55}
@@ -591,3 +591,15 @@ body.q-low .fcard,body.q-low .trc,body.q-low .ntab{transition:none}
 /* 5/5: taktik sütunundaki uzun etiketli düğmeler sütundan taşmasın */
 .tcol .btn,.tright .btn,.tleft .btn{max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
 .tcol,.tright,.tleft{overflow-x:hidden}
+
+/* 6/20: gerçek tam ekran — koyu lacivert zemin kenarlara uzanır; yükseklik dinamik viewport; çentik/safe-area; yatay splash tam kaplar (esneme yok) */
+:root{--navy:#081326}
+html,body,#root{background:var(--navy);min-height:100%}
+html{height:100dvh}body,#root{height:100dvh}
+@supports not (height:100dvh){html,body,#root{height:100%}}
+@media (orientation:landscape){.splash{background-image:var(--spl)}}
+.splash .pb{bottom:calc(env(safe-area-inset-bottom) + 14px);left:max(12%,calc(env(safe-area-inset-left) + 12px));right:max(12%,calc(env(safe-area-inset-right) + 12px))}
+@media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
+  .app{height:100dvh;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);box-sizing:border-box;background:var(--navy)}
+  .modal,.sheet{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+}

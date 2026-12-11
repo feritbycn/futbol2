@@ -11,3 +11,11 @@ describe('5/20: Android tam ekran yapılandırması (statik; gerçek cihaz testi
   it('Capacitor: koyu lacivert arka plan, splash CENTER_CROP (esneme yok) ve tam ekran', () => { const c = JSON.parse(rd('web-app/capacitor.config.json')); expect(c.backgroundColor).toBe('#081326'); expect(c.plugins.SplashScreen).toMatchObject({ androidScaleType: 'CENTER_CROP', splashFullScreen: true, splashImmersive: true, backgroundColor: '#081326' }); });
   it('manifest: yatay iki yön (sensorLandscape)', () => { expect(rd('web-app/android/app/src/main/AndroidManifest.xml')).toContain('sensorLandscape'); });
 });
+describe('6/20: web tam ekran / viewport (statik)', () => {
+  it('koyu lacivert zemin, 100dvh, safe-area, yatay splash', () => {
+    const c = rd('web-app/src/styles.css'); expect(c).toContain('--navy:#081326'); expect(c).toContain('100dvh'); expect(c).toMatch(/safe-area-inset-left/); expect(c).toContain('var(--spl)');
+    expect(rd('web-app/index.html')).toContain('viewport-fit=cover'); expect(rd('web-app/src/screens/onboarding.tsx')).toContain('splash-land.webp');
+  });
+  it('Android splash artık varsayılan beyaz yer tutucu değil (boyut sınırı)', async () => { const fs = await import('node:fs'); const sz = fs.statSync(new URL('../web-app/android/app/src/main/res/drawable-land-xxhdpi/splash.png', import.meta.url)).size; expect(sz).toBeGreaterThan(100_000); });
+  it('yeniden boyutlandırma maç/otomatik zamanlayıcıyı tetiklemez (resize dinleyicisi yalnız yerleşim)', () => { const m = rd('web-app/src/game/matchservice.ts'); expect(m).not.toMatch(/addEventListener\('resize'/); });
+});
