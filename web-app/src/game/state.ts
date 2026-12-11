@@ -213,7 +213,11 @@ export function addXp(s: Save, gain: number) {
 
 /** Oynanan maçtan sonra tüm durumu günceller ve ligin diğer maçlarını simüle eder. */
 export const YELLOW_LIMIT = 3;
+/** İşlem anahtarı: matchId + tür için yalnız İLK çağrıda true (kalıcı, kayıtla saklanır; son 600 anahtar). */
+export function once(s: Save, id: string, kind: string): boolean { const m = ((s as any).ops ||= {}) as Record<string, 1>; const k = `${id}:${kind}`; if (m[k]) return false; m[k] = 1; const ks = Object.keys(m); if (ks.length > 600) for (const x of ks.slice(0, ks.length - 600)) delete m[x]; return true; }
 export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
+  /* maç kesinleştirme (puan, ödül, gelir, XP, ceza, sakatlık, istatistik, bildirim) matchId + 'finish' ile yalnız bir kez */
+  if (!once(s, f.id, 'finish')) { CK.dev({ at: Date.now(), src: 'dup-blocked', realMs: 0, fgMs: 0, note: f.id }); return; }
   const wnSnap = WN.snapshot(s);
   const myHome = f.home === MY_ID, mySide = myHome ? 'home' : 'away';
   const gf = res.score[myHome ? 0 : 1], ga = res.score[myHome ? 1 : 0];
