@@ -22,3 +22,7 @@ Durum değerleri: bekliyor / geliştirildi / test edildi / engelli. Test sayıla
 | 11–16 | Maçlar merkezi, kupalar, ödüller, kupa görselleri, profiller | bekliyor |
 | 17 | Sezon finali, sözleşmeler, yeni sezon | V2'de geliştirildi; denetim bekliyor |
 | 18–22 | SkorX, defter, hile tespiti, raporlama, regresyon | bekliyor |
+
+## 19/22 — Merkezi ekonomi defteri (KISMEN)
+Yapıldı: `server/src/ledger.ts` (append-only, opId idempotent, imzalı tutar, önce/sonra, 6 para birimi, çift taraflı transfer + geri alma, ters kayıt, mutabakat+vaka, açılış bakiyesi 'migrated', sayfalı/filtreli sorgu, güvenli CSV), `/admin/ledger*` uçları, global pazar bakiyesi deftere ayna.
+Yapılmadı: diğer sunucu modülleri (klan, kabine/satın alma/ssv, career, ödüller, escrow) henüz deftere bağlı değil; PG'de ayrı tablo/indeks migrasyonu yok (kv tabanlı); admin-panel arayüzü/PDF yok; günlük zamanlanmış mutabakat işi yok; yerel kayıtlar online'a aktarılmaz.

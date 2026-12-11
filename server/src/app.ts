@@ -42,6 +42,7 @@ import { GlobalMarket } from './gmarket';
 import { buildPdf } from './fdkPdf';
 import { EventLedger } from './events';
 import { AdminAuth, ROLES } from './adminAuth';
+import { CentralLedger, CURRENCIES } from './ledger';
 import { CloudSave, registerCloud } from './cloudsave';
 import { Bucket } from './boot';
 import { ClanCalendar, registerClanCal } from './clanCal';
@@ -152,6 +153,11 @@ export function createApp(store: Store, cfg: Cfg) {
   app.put('/admin/accounts/:name', admin, async (q, r) => { const o: any = await adminAuth.update(String(q.params.name), q.body || {}); r.status(admErr(o)).json(o); });
   app.get('/admin/admin-audit', admin, async (q, r) => r.json(await adminAuth.auditList(Number(q.query.before) || undefined, Number(q.query.limit) || 50)));
   app.get('/admin/admin-audit/verify', admin, async (_q, r) => r.json(await adminAuth.verifyAudit()));
+  // V3/19: merkezi defter (yalnız yönetici; filtre + sayfalama + güvenli CSV + ters kayıt + mutabakat)
+  app.get('/admin/ledger', admin, async (q, r) => { const n = (v: any) => (v === undefined || v === '' ? undefined : Number(v)); const cur = String(q.query.currency || ''); r.json(await central.query({ accountId: q.query.account ? String(q.query.account) : undefined, clanId: q.query.clan ? String(q.query.clan) : undefined, teamId: q.query.team ? String(q.query.team) : undefined, from: n(q.query.from), to: n(q.query.to), category: q.query.category ? String(q.query.category) : undefined, currency: (CURRENCIES as string[]).includes(cur) ? (cur as any) : undefined, min: n(q.query.min), max: n(q.query.max), verification: q.query.verification ? (String(q.query.verification) as any) : undefined, related: q.query.related ? String(q.query.related) : undefined, before: q.query.before ? String(q.query.before) : undefined, limit: n(q.query.limit) })); });
+  app.get('/admin/ledger/export.csv', admin, async (q, r) => { const o = await central.query({ accountId: q.query.account ? String(q.query.account) : undefined, category: q.query.category ? String(q.query.category) : undefined, limit: 200 }); r.setHeader('Content-Type', 'text/csv; charset=utf-8'); r.setHeader('Content-Disposition', 'attachment; filename="ledger.csv"'); r.send(CentralLedger.csv(o.items)); });
+  app.post('/admin/ledger/reverse', admin, async (q, r) => { const o = await central.reverse(String(q.body?.ledgerId || ''), (q as any).admin?.name || 'admin', String(q.body?.reason || '')); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/ledger/reconcile', admin, async (q, r) => r.json(await central.reconcile(String(q.query.account || ''))));
   app.get('/admin/overview', admin, async (_q, r) => { const us = await store.listUsers(); r.json({ users: us.length, banned: us.filter((u) => u.banned).length, guests: us.filter((u) => u.guest).length, disc: await disc.stats(), auditEntries: (await adminAuth.auditList(undefined, 1)).total }); });
   app.get('/admin/release-status', admin, async (_q, r) => { const dc = await disc.cfg(); r.json({ fcm: !!cfg.fcmSender, admobUnit: !!(cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID), ssvKeys: true, billing: !!cfg.playVerifier, testAds: !!(cfg.discTest || process.env.DISC_ADS_TEST === '1'), adsEnabled: dc.adsEnabled, legacyAdminToken: cfg.adminLegacy !== false }); });
 
@@ -181,7 +187,8 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/purchases/redeem', auth, async (q, r) => { if (!(await flags.all()).playBilling && process.env.PLAY_TEST_MODE !== '1') return r.status(503).json({ ok: false, err: 'billing_disabled' }); const o = await purchases.redeem((q as any).user.id, String(q.body?.sku || ''), String(q.body?.token || '')); r.status(o.ok ? 200 : o.err === 'not_configured' ? 503 : 400).json(o); });
   app.get('/api/purchases/balance', auth, async (q, r) => r.json(await purchases.balance((q as any).user.id)));
   app.get('/api/purchases/restore', auth, async (q, r) => r.json({ purchases: (await purchases.restore((q as any).user.id)).map((p) => ({ sku: p.sku, state: p.state, test: p.test })) }));
-  const gm = new GlobalMarket(store, cfg.now || Date.now, Math.random, async () => !!(await flags.all()).globalMarket);
+  const central = new CentralLedger(store, cfg.now || Date.now);
+  const gm = new GlobalMarket(store, cfg.now || Date.now, Math.random, async () => !!(await flags.all()).globalMarket, central);
   const gmUser = (q: any) => (q as any).user.id as string;
   app.get('/api/gm/browse', auth, async (q, r) => { if (!(await flags.all()).globalMarket) return r.json({ enabled: false, items: [], total: 0 }); const n = (v: any) => (v === undefined || v === '' ? undefined : Number(v)); const x = q.query as any; r.json({ enabled: true, ...(await gm.browse(gmUser(q), { pos: x.pos, minOvr: n(x.minOvr), maxOvr: n(x.maxOvr), minAge: n(x.minAge), maxAge: n(x.maxAge), country: x.country, gender: x.gender, minPrice: n(x.minPrice), maxPrice: n(x.maxPrice), sort: x.sort, page: n(x.page), size: n(x.size) })) }); });
   app.post('/api/gm/list', auth, async (q, r) => { const o = await gm.list(gmUser(q), { assetId: String(q.body?.assetId || ''), source: q.body?.source, snap: q.body?.snap, price: Number(q.body?.price), inMatch: !!q.body?.inMatch, accountCreatedAt: (q as any).user.createdAt }); r.status(o.ok ? 200 : 400).json(o); });
