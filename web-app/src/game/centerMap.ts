@@ -1,6 +1,9 @@
 // V3/7: Kulüp Merkezi — 6 görsel kategori, her biri sekmeli yönetim merkezi. Eski route'lar aynen çalışır (alt ekranlar korunur).
 import { ROUTE_MAP } from './routeMap';
 export const ROUTE_LABEL: Record<string, [string, string]> = {
+  fixtures: ['table', 'nav.matches'],
+  matches: ['ball', 'nav.matches'],
+  oppAnalysis: ['chart', 'nav.matches'],
   fans: ['crowd', 'menu.fans'],
   reputation: ['badge', 'menu.rep'],
   news: ['news', 'menu.news'],

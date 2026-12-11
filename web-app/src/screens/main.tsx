@@ -3,8 +3,9 @@ import * as TX from '../game/tactics';
 import * as TR from '../game/train';
 import { fatLevel, effFatigue, FAT_COLOR } from '@fi/shared';
 import { FormationMini } from '../ui/FormationMini';
+import { nextUserMatch } from '../game/fixtureHub';
 import { NextCupBar, nextIsCup } from '../ui/NextCupBar';
-import { sectionOf } from '../game/sectionTabs';
+import { sectionOf, TAB_LABEL } from '../game/sectionTabs';
 import { ROUTE_LABEL } from '../game/centerMap';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { FlipBox } from '../ui/FlipBox';
@@ -35,7 +36,7 @@ export const Page = ({ title, back, children, nav = false, right, sub, banner }:
 );
 function SectionTabs() {
   const sc = useStore((x) => x.screen), go = useStore((x) => x.go); const sec = sectionOf(sc); if (!sec) return null;
-  return <div className="sectabs" role="tablist" aria-label={sec.name}>{sec.routes.map((r) => <button key={r} role="tab" aria-selected={r === sc} className={`chip${r === sc ? ' on' : ''}`} onClick={() => r !== sc && go(r)}>{t(ROUTE_LABEL[r][1])}</button>)}</div>;
+  return <div className="sectabs" role="tablist" aria-label={sec.name}>{sec.routes.map((r) => <button key={r} role="tab" aria-selected={r === sc} className={`chip${r === sc ? ' on' : ''}`} onClick={() => r !== sc && (r === 'oppAnalysis' ? go(r, { opp: nextUserMatch(useStore.getState().save as G.Save)?.opp }) : go(r))}>{TAB_LABEL[r] ? TAB_LABEL[r][getLang() === 'tr' ? 0 : 1] : t(ROUTE_LABEL[r][1])}</button>)}</div>;
 }
 const useSave = () => useStore((s) => s.save as G.Save);
 function usePulse(v: number) { const prev = useRef(v); const [k, setK] = useState(0); useEffect(() => { if (v > prev.current) setK((x) => x + 1); prev.current = v; }, [v]); return k; }
