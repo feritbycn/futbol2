@@ -52,3 +52,17 @@ describe('16/20 ek ödüller ve istatistik', () => {
     const before = JSON.stringify(st); SF.closeSeason(s); expect(JSON.stringify(SF.statsStore(s)[s.season])).toBe(before);
   });
 });
+import * as PF from '../web-app/src/game/prepFlow';
+describe('19/20 hazırlık merkezi', () => {
+  it('kontrol listesi: yalnız kadro zorunlu olabilir; kaleci yoksa zorunlu; kapanıştan önce nextInfo yok', () => {
+    const s = mk(); expect(PF.nextInfo(s)).toBeNull(); SF.closeSeason(s);
+    for (const p of s.players) p.contract.seasonsLeft = 3; expect(PF.checklist(s).find((i) => i.id === 'squad')!.status).not.toBe('mandatory');
+    for (const p of s.players.filter((x) => x.position === 'GK')) p.contract.seasonsLeft = 1;
+    const it = PF.checklist(s); expect(it.find((i) => i.id === 'squad')!.status).toBe('mandatory'); expect(it.filter((i) => i.status === 'mandatory').length).toBe(1);
+    expect(PF.nextInfo(s)!.teams).toBeGreaterThan(1);
+  });
+  it('Yeni sezona başla: iki çağrı tek ilerleme; takvim birikimi sıfırlanır', () => {
+    const s = mk(); SF.closeSeason(s); const n = s.season; (s as any).calTick = { at: 1, prog: 99999 };
+    expect(SF.beginNextSeason(s)).toBe(true); expect(SF.beginNextSeason(s)).toBe(false); expect(s.season).toBe(n + 1); expect((s as any).calTick.prog).toBeUndefined();
+  });
+});

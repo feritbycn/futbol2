@@ -29,6 +29,6 @@ describe('18/20 sözleşme akışı', () => {
   });
   it('UI: filtreler, sıralama ve yeni sezon kapısı mevcut', () => {
     const u = readFileSync(new URL('../web-app/src/ui/ContractTable.tsx', import.meta.url), 'utf8'); for (const k of ['Bitenler', 'Yenilenen', 'Bekleyen', 'Ayrılacak', 'Yenilemeyeceğim']) expect(u).toContain(k);
-    const m = readFileSync(new URL('../web-app/src/screens/match.tsx', import.meta.url), 'utf8'); expect(m).toContain('CF.gate(s)'); expect(m).toContain('Yine de Başlat');
+    const m = readFileSync(new URL('../web-app/src/screens/match.tsx', import.meta.url), 'utf8'); expect(m).toContain('CF.gate(s)'); expect(m).toContain('Onayla ve Başlat');
   });
 });

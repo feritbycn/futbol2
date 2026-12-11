@@ -43,7 +43,7 @@ export function closeSeason(s: G.Save): SeasonRes {
 export function beginNextSeason(s: G.Save): boolean {
   const r = seasonRes(s); if (!r) return false;
   if (!G.once(s, `season${s.season}`, 'begin')) return false;
-  G.startNextSeason(s, r as any); (s as any).seasonRes = undefined; return true;
+  G.startNextSeason(s, r as any); (s as any).seasonRes = undefined; (s as any).calTick = { at: Date.now() }; /* yeni sezon: takvim ilerleme birikimi sıfırdan; ilk maç bekleme süresi startSeason'da */ return true;
 }
 export const celebSeen = (s: G.Save) => !!seasonRes(s)?.celebSeen;
 export const markCelebSeen = (s: G.Save) => { const r = seasonRes(s); if (r) r.celebSeen = true; };

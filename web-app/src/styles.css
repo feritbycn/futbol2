@@ -801,3 +801,20 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 @media (max-width:720px) and (orientation:portrait){.ctbl-row{grid-template-columns:44px 34px 1fr auto 36px}.ctbl-row .ctbl-w,.ctbl-row .ctbl-st{display:none}.ctbl-row .ctbl-n{grid-column:3}}
 .ctbl-flt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.ctbl-flt .chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #2a56b8;background:#0b1a44;color:#dbe8ff;cursor:pointer}.ctbl-flt .chip.on{background:#f6c647;color:#2a1a00;border-color:#fff2b0}
 .sef-full{grid-column:1/-1}
+
+/* 19/20: yeni sezon hazırlık merkezi + açılış animasyonu */
+.nss{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:radial-gradient(90% 80% at 50% 30%,#14307a,#050d26 75%);animation:scelIn .25s ease both}
+.nss-in{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:#fff;animation:scelPop .7s cubic-bezier(.2,1.2,.4,1) both}
+.nss-t{font-size:clamp(22px,5vw,36px);font-weight:900;letter-spacing:.08em;background:linear-gradient(180deg,#fff7d1,#e8b730 60%,#9a6c10);-webkit-background-clip:text;background-clip:text;color:transparent}.nss-y{color:#c7d3ee;font-size:14px}
+.reduce .nss *,.q-low .nss *{animation:none!important}
+.pp-chk{display:flex;flex-direction:column;gap:4px}.pp-it{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;border-radius:10px;border:1px solid #2a56b855;background:#0b1a44aa;color:#fff;text-align:left;cursor:pointer;width:100%}
+.pp-it b{flex:1;font-size:13px}.pp-it small{display:block;font-weight:400;color:#a9bde8;font-size:10.5px}.pp-st{font-size:10.5px;border:1px solid;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.pp-st.done{color:#22c55e}.pp-st.review{color:#38bdf8}.pp-st.pending{color:#f59e0b}.pp-st.mandatory{color:#ef4444;font-weight:800}
+.pp-box{padding:8px 10px}.pp-box h4{margin:0 0 4px}
+@media (orientation:landscape) and (pointer:coarse) and (min-width:560px){
+  .pp3{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.5fr) minmax(0,1fr);gap:10px;align-items:start}
+  .pp3>.pp-l,.pp3>.pp-m,.pp3>.pp-r{min-width:0;max-height:calc(100dvh - 120px);overflow:auto;display:flex;flex-direction:column;gap:6px}
+}
+@media not all and (orientation:landscape) and (pointer:coarse) and (min-width:560px){.pp3{display:flex;flex-direction:column;gap:8px}}
+.pp3{grid-column:1/-1}
+.pp-l .sef-tabs{flex-wrap:nowrap;grid-column:auto}.pp-l .sef-tabs button{padding:0 8px;font-size:12px;flex:1 1 0;min-width:0}.pp-l>.card{flex:0 0 auto}

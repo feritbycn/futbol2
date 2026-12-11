@@ -11,12 +11,13 @@ interface Store {
   save: Save | null; notifCount: number; fx: Fx | null; celebrate: (f: Fx) => void; clearFx: () => void; screen: Screen; stack: Screen[]; params: any; toast: string | null;
   setSave: (s: Save | null) => void;
   mutate: (f: (s: Save) => any) => any;
+  seasonFx: { season: number; club: string } | null; setSeasonFx: (v: { season: number; club: string } | null) => void;
   marketOpen: boolean; openMarket: () => void; closeMarket: () => void;
   go: (s: Screen, params?: any) => void; back: () => void; root: (s: Screen) => void; notify: (m: string) => void; reset: () => void;
 }
 let failShown = false;
 export const useStore = create<Store>((set, get) => ({
-  save: load(), notifCount: 0, fx: null, celebrate: (f) => set({ fx: f }), clearFx: () => set({ fx: null }), screen: 'splash', stack: [], params: null, toast: null, marketOpen: false, openMarket: () => set({ marketOpen: true }), closeMarket: () => set({ marketOpen: false }),
+  save: load(), notifCount: 0, fx: null, celebrate: (f) => set({ fx: f }), clearFx: () => set({ fx: null }), screen: 'splash', stack: [], params: null, toast: null, seasonFx: null, setSeasonFx: (v) => set({ seasonFx: v }), marketOpen: false, openMarket: () => set({ marketOpen: true }), closeMarket: () => set({ marketOpen: false }),
   setSave: (s) => { if (s) { try { TR.tick(s); NL.sync(s); } catch { /* */ } persist(s); setLang(s.lang); } set({ save: s, notifCount: s ? NL.unreadTotal(s) : 0 }); },
   mutate: (f) => {
     const cur = get().save; if (!cur) return;
