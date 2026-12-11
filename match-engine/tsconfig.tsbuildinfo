@@ -1,1 +1,1 @@
-{"root":["./src/engine.ts","./src/index.ts","./src/setup.ts","./src/skorx.ts","./src/tuning.ts","./src/types.ts"],"version":"5.9.3"}
+{"root":["./src/engine.ts","./src/index.ts","./src/rules.ts","./src/setup.ts","./src/skorx.ts","./src/tuning.ts","./src/types.ts"],"version":"5.9.3"}
