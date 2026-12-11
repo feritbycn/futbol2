@@ -992,3 +992,6 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 .set-links{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .set-link{min-height:44px;padding:8px 10px;border-radius:14px;border:1px solid #2a56b8;background:linear-gradient(180deg,#14336f,#0a1d47);color:#e6efff;font-weight:700;font-size:13px;text-align:center}
 .set-pane .setc select{min-height:42px;border-radius:12px}
+/* Kaydırmalı sekme/çip şeritleri grid içinde (yatay) daralıp üst üste binmesin */
+.seg.scroll,.content>.seg,.content>.tabs{flex-shrink:0;min-height:48px;align-items:center}
+.seg.scroll>button{min-height:44px}
