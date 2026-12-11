@@ -79,6 +79,7 @@ export const ROUTE_MAP: Record<string, { main: Main; tab: string }> = {
   saveSafety: { main: 'settings', tab: 'Hesap ve destek' },
   fixtures: { main: 'matches', tab: 'Fikstür' },
   oppAnalysis: { main: 'matches', tab: 'Analiz' },
+  teamProfile: { main: 'center', tab: 'Başarılar' },
   centerHub: { main: 'center', tab: 'Merkez' },
   more: { main: 'center', tab: 'Merkez' },
 };
