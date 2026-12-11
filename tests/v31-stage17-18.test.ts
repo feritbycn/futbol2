@@ -12,9 +12,9 @@ function alphaOf(path: string) {
 const R = 'web-app/android/app/src/main/res';
 describe('V3.1/17 yatay açılış görseli', () => {
   it('web ve native yatay splash varlıkları 2.4:1 yeni görselle değişti; kaynakta kullanılıyor', () => {
-    for (const p of [`${R}/drawable-port-xxhdpi/splash.png`, `${R}/drawable-land-xxhdpi/splash.png`, `${R}/drawable-land-mdpi/splash.png`, 'web-app/public/assets/branding/splash-land.webp']) expect(existsSync(p)).toBe(true);
-    const src = readFileSync('web-app/src/screens/onboarding.tsx', 'utf8'); expect(src).toContain('branding/splash-land.webp'); expect(src).toContain('runSplashSteps'); expect(src).not.toContain('setInterval'); // sahte sayaç yok
-    const css = readFileSync('web-app/src/styles.css', 'utf8'); expect(css).toContain('.splash{background:#050b1c var(--spl) center/cover no-repeat}');
+    for (const p of [`${R}/drawable-xxhdpi/splash.webp`, `${R}/drawable-mdpi/splash.webp`, `${R}/drawable/splash_window.xml`, 'web-app/public/assets/branding/launch-16x9.webp']) expect(existsSync(p)).toBe(true);
+    const src = readFileSync('web-app/src/screens/onboarding.tsx', 'utf8'); expect(src).toContain('branding/launch-16x9.webp'); expect(src).toContain('runSplashSteps'); expect(src).not.toContain('setInterval'); // sahte sayaç yok
+    const css = readFileSync('web-app/src/styles.css', 'utf8'); expect(css).toContain('background:#050b1c var(--sp) 50% 6%/cover no-repeat'); expect(css).not.toContain('background-size:auto 100%');
   });
   it('yükleme adımları gerçek: başarı sayar, kritik görsel hata verirse ok=false', async () => {
     const { runSplashSteps } = await import('../web-app/src/screens/onboarding');
@@ -39,8 +39,8 @@ describe('V3.1/18 launcher ikonu', () => {
 });
 import { createHash } from 'node:crypto';
 describe('V3.1/17 eski açılış görseli kalmadı', () => {
-  it('port ve land splash varlıkları aynı yeni görsel (eski dikey görsel yok)', () => {
-    for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) { const h = (p: string) => createHash('md5').update(readFileSync(p)).digest('hex'); expect(h(`${R}/drawable-port-${d}/splash.png`)).toBe(h(`${R}/drawable-land-${d}/splash.png`)); }
+  it('V3.3: native splash tek 16:9 görsel (yoğunluk klasörleri), port/land ayrı eski görsel yok', () => {
+    for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) { expect(existsSync(`${R}/drawable-${d}/splash.webp`)).toBe(true); expect(existsSync(`${R}/drawable-port-${d}`)).toBe(false); expect(existsSync(`${R}/drawable-land-${d}`)).toBe(false); }
   });
 });
 describe('V3.1 ek: hata kartı, dil/kayıt ortalama, sekmeli ayarlar', () => {

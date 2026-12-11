@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Açılış penceresi: görsel ölçeklenmeden ortalanır ve taşan kısım kırpılır (yanlarda şerit/bulanıklık yok; arka plan lacivert) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><color android:color="@color/gameNavy"/></item>
+    <item><bitmap android:src="@drawable/splash" android:gravity="center"/></item>
+</layer-list>

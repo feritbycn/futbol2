@@ -22,7 +22,7 @@
 
     <!-- Açılış: splash görseli + aynı tam ekran/lacivert ayarlar -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <item name="android:background">@drawable/splash_window</item>
         <item name="android:windowBackground">@color/gameNavy</item>
         <item name="android:statusBarColor">@color/gameNavy</item>
         <item name="android:navigationBarColor">@color/gameNavy</item>

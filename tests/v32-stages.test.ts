@@ -27,3 +27,13 @@ describe('V3.2 A13 oyuncu değişikliği', () => {
   it('doğrulamalar: maç aktif/bitti, hak, sakat, cezalı, kaleci, çift istek', () => { for (const k of ['getActiveMatchId', 'P.finished', 'subsLeft <= 0', 'suspension', 'gkOf', 'busy']) expect(sub).toContain(k); });
   it('uygulama motor komutuyla yapılır (ikinci zamanlayıcı yok)', () => { expect(match).toContain("type: 'sub', outId: o, inId: i"); expect(match).not.toMatch(/setInterval\([^)]*sub/); });
 });
+
+describe('V3.3 kaynak düzeltmeleri', () => {
+  it('eski .app max-width:560/margin:0 auto ve global zoom kuralları kalıcı kaldırıldı', () => {
+    expect(css).not.toMatch(/\.app\{[^}]*max-width:560px/); expect(css).not.toMatch(/\.app\{[^}]*margin:0 auto/); expect(css).not.toContain('zoom:var(--ts'); expect(css).not.toMatch(/\.app\{max-width:none/);
+  });
+  it('kök sabit (kayma yok), 100vw kullanılmaz', () => { expect(css).toContain('body{position:fixed;inset:0;width:100%}'); expect(css).not.toContain('max-width:100vw'); });
+  it('temiz açılış görseli, yan şerit yok', () => { expect(existsSync('web-app/public/assets/branding/launch-16x9.webp')).toBe(true); expect(css).not.toContain('background-size:auto 100%'); });
+  it('maç kurtarmada yapay zaman yok', () => { const ms = rd('web-app/src/game/matchservice.ts'); expect(ms).not.toContain('now - 3600_000'); expect(ms).not.toMatch(/for \(let i = 0; i < 12/); });
+  it('Android: dönüşte WebView ofset sıfırlama', () => { expect(rd('web-app/android/app/src/main/java/com/futbolimparatorlugu/app/MainActivity.java')).toContain('wv.scrollTo(0, 0)'); });
+});

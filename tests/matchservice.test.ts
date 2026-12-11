@@ -61,9 +61,11 @@ class FakeLS { m = new Map<string, string>(); get length() { return this.m.size;
 describe('5/64 maç kurtarma ve devam', () => {
   let ls: FakeLS; beforeEach(() => { ls = new FakeLS(); (globalThis as any).localStorage = ls; init(); });
   const crash = () => { /* uygulama kapandı: bellekteki servis gider, kalıcı kayıt kalır */ const raw = ls.getItem(MS.LIVE_KEY); MS.reset(); if (raw) ls.setItem(MS.LIVE_KEY, raw); };
-  it('otomatik yönetimdeki maç: uygulama tamamen kapanıp kısa sürede açılsa da maç SONUÇLANMIŞ gelir; elle yönetilen maç yalnız geçen süre kadar ilerler', () => {
-    const f = fxOf(); const sv = MS.start(f.id, T0).svc!; MS.advance(T0 + 20_000); MS.handoff(); MS.persist(true, T0 + 20_000); const raw = ls.getItem(MS.LIVE_KEY); MS.reset(); ls.setItem(MS.LIVE_KEY, raw!);
-    const r = MS.recover(T0 + 25_000); expect(r.ok).toBe(true); expect(r.finished).toBe(true); expect((useStore.getState().save as G.Save).fixtures.find((x) => x.id === f.id)!.played).toBe(true); void sv;
+  it('V3.3: otomatik yönetimdeki maç kapalıyken YAPAY zaman kazanmaz: kısa sürede açılırsa bitmemiş gelir, yalnız geçen süre kadar ilerler; yeterince uzun süre geçtiyse biter', () => {
+    const f = fxOf(); MS.start(f.id, T0); MS.advance(T0 + 20_000); MS.handoff(); MS.persist(true, T0 + 20_000); const raw = ls.getItem(MS.LIVE_KEY); const t20 = MS.get()!.engine.tick; MS.reset(); ls.setItem(MS.LIVE_KEY, raw!);
+    const r = MS.recover(T0 + 25_000); expect(r.ok).toBe(true); expect(r.finished).toBe(false); expect((useStore.getState().save as G.Save).fixtures.find((x) => x.id === f.id)!.played).toBe(false);
+    const adv = MS.get()!.engine.tick - t20; expect(adv).toBeGreaterThanOrEqual(0); expect(adv).toBeLessThan(40); // 5 sn gerçek süre ≈ en çok ~20 tick
+    MS.reset(); ls.setItem(MS.LIVE_KEY, raw!); const r2 = MS.recover(T0 + 20_000 + 25 * 60_000); expect(r2.finished).toBe(true);
   });
   it('uygulama kapanıp açılınca maç aynı yerden devam eder; geçen süre AYNI simülasyondan telafi edilir (kesintisiz çalışmayla birebir aynı)', () => {
     const f = fxOf(); const sv = MS.start(f.id, T0).svc!; MS.advance(T0 + 40_000); const t40 = sv.engine.tick; MS.persist(true, T0 + 40_000); expect(MS.hasPersisted()).toBe(true);

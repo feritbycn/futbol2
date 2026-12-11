@@ -36,6 +36,10 @@ public class MainActivity extends BridgeActivity {
         c.hide(WindowInsetsCompat.Type.systemBars());
     }
 
-    @Override public void onResume() { super.onResume(); applyImmersive(); }
+    @Override public void onResume() {
+        super.onResume(); applyImmersive();
+        // Arka plandan dönüşte WebView kaydırma/yerleşim ofsetini sıfırla (sağa-sola kayma önlemi)
+        try { final android.webkit.WebView wv = getBridge().getWebView(); wv.post(() -> { wv.scrollTo(0, 0); wv.requestLayout(); }); wv.postDelayed(() -> { wv.scrollTo(0, 0); wv.requestLayout(); }, 700); } catch (Exception ignored) { }
+    }
     @Override public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus); if (hasFocus) applyImmersive(); }
 }

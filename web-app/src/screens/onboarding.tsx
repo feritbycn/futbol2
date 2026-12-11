@@ -23,7 +23,7 @@ export function Splash() {
   const [done, setDone] = useState(0); const [err, setErr] = useState<string[] | null>(null); const [run, setRun] = useState(0); const total = SPLASH_STEPS.length;
   useEffect(() => {
     let dead = false; setDone(0); setErr(null); const t0 = Date.now();
-    void runSplashSteps(() => { if (!dead) setDone((d) => d + 1); }, { splash: abs(asset('branding/splash-land.webp')), logo: abs(asset('branding/logo-512.webp')), stadium: abs(asset('stadium-assets/stadium_8_90000.webp')) }).then((r) => {
+    void runSplashSteps(() => { if (!dead) setDone((d) => d + 1); }, { splash: abs(asset('branding/launch-16x9.webp')), logo: abs(asset('branding/logo-512.webp')), stadium: abs(asset('stadium-assets/stadium_8_90000.webp')) }).then((r) => {
       if (dead) return; if (!r.ok) { setErr(r.failed); return; }
       const wait = Math.max(0, 2600 - (Date.now() - t0)); setTimeout(() => { if (dead) return; if (save) { setLang(save.lang); root('home'); } else root('lang'); }, wait);
     });
@@ -31,7 +31,7 @@ export function Splash() {
   }, [run]);
   const pct = Math.round((done / total) * 100);
   return (
-    <div className="splash" style={{ ['--sp' as any]: `url(${abs(asset('branding/splash-land.webp'))})`, ['--spl' as any]: `url(${abs(asset('branding/splash-land.webp'))})` }}>
+    <div className="splash" style={{ ['--sp' as any]: `url(${abs(asset('branding/launch-16x9.webp'))})`, ['--spl' as any]: `url(${abs(asset('branding/launch-16x9.webp'))})` }}>
       <div className="pb splash-ui" role="status" aria-live="polite">
         {err ? <><div className="center sm" style={{ color: '#ffb3b3' }}>{t('app.loadFail')}</div><button className="btn sm full" style={{ marginTop: 6 }} onClick={() => setRun((x) => x + 1)}>{t('app.retry')}</button></>
           : <><div className="bar y" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div><div className="center sm mut" style={{ marginTop: 6 }}>{t('app.loading')} {pct}%</div></>}
@@ -44,7 +44,7 @@ export function LangSelect() {
   const go = useStore((s) => s.go), [sel, setSel] = useState(detectLanguage());
   useEffect(() => { setLang(sel); }, [sel]); const det = LANGS.find((l) => l.code === detectLanguage());
   return (
-    <div className="lg-wrap" style={{ ['--lgbg' as any]: `url(${abs(asset('branding/splash-land.webp'))})` }}>
+    <div className="lg-wrap" style={{ ['--lgbg' as any]: `url(${abs(asset('branding/launch-16x9.webp'))})` }}>
       <div className="lg-hero">
         <img className="lg-logo" src={asset('branding/logo-512.webp')} alt="" />
         <h1>{t('lang.choose')}</h1>

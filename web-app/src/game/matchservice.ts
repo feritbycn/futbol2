@@ -84,9 +84,9 @@ export function recover(now = Date.now()): RecoverResult {
   LIVE.id = p.fixtureId; LIVE.engine = engine; LIVE.cfg = p.cfg; LIVE.events = svc.events; LIVE.speed = svc.speed; const t0 = engine.tick;
   if (typeof setInterval !== 'undefined' && !timer) timer = setInterval(() => advance(), 250);
   if (anomaly) useStore.getState().notify(tr() ? (anomaly.kind === 'clock_back' ? 'Cihaz saati geri alınmış görünüyor; maç ilerlemesi sınırlandı.' : 'Cihaz saati ileri alınmış görünüyor; maç ilerlemesi sınırlandı.') : (anomaly.kind === 'clock_back' ? 'Device clock moved back; match progress limited.' : 'Device clock jumped forward; match progress limited.'));
-  /* Otomatik yönetimdeki maç (teknik ekibe devredilmiş / tam otomatik / otomatik sezon): uygulama tamamen kapalıyken oynanmış sayılır → açılışta maç SONUÇLANMIŞ gelir (olay yağmuru bildirimi yok). Elle yönetilen maç yalnız geçen süre kadar telafi edilir. */
+  /* Otomatik yönetimdeki maç: yalnız GERÇEKTEN geçen süre (üst sınırlı) kadar ilerler; yapay zaman eklenmez. Telafi sessiz yürür (olay yağmuru bildirimi yok); süre yetmezse maç kaldığı yerden sürer. */
   const autoManaged = !p.paused && (p.handoffAt !== undefined || (engine.sides[p.side].setup as any).mode === 'auto' || fastMode(save));
-  if (autoManaged && delta > 0) { quiet = true; try { for (let i = 0; i < 12 && svc && !svc.engine.done && !svc.finished; i++) { svc.lastWall = now - 3600_000; advance(now); } } finally { quiet = false; } }
+  if (autoManaged && delta > 0) { quiet = true; try { advance(now); } finally { quiet = false; } }
   else advance(now); bump(); return { ok: true, anomaly, caughtUp: (svc?.engine.tick ?? 0) - t0, finished: !!svc?.finished };
 }
 
