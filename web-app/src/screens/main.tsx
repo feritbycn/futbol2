@@ -121,7 +121,7 @@ function Missions() {
 
 // ---- Takım ----
 /** Formasyon yuvalarını satırlara ayırır ve kartları çakışmadan yerleştirir (px cinsinden). */
-export function layoutLineup(slots: { pos: string; x: number; y: number }[], W: number) {
+export function layoutLineup(slots: { pos: string; x: number; y: number }[], W: number, maxH?: number) {
   const idx = slots.map((s, i) => ({ ...s, i })).sort((a, b) => b.y - a.y);
   const rows: typeof idx[] = []; let avg = 0;
   for (const s of idx) { const last = rows[rows.length - 1]; if (last && Math.abs(avg - s.y) < 0.09) { last.push(s); avg = last.reduce((a, b) => a + b.y, 0) / last.length; } else { rows.push([s]); avg = s.y; } }
@@ -130,8 +130,10 @@ export function layoutLineup(slots: { pos: string; x: number; y: number }[], W: 
   let cw = W * 0.25;
   rows.forEach((row, r) => { cw = Math.min(cw, (spanOf(r) - gap * (row.length - 1)) / row.length); });
   cw = Math.max(40, Math.floor(cw));
-  const ch = cw * 1.3, vgap = Math.max(6, ch * 0.07), padT = 14, padB = 12;
-  const H = Math.round(padT + R * ch + (R - 1) * vgap + padB);
+  const dims = (w: number) => { const ch = w * 1.3, vgap = Math.max(6, ch * 0.07), padT = 14, padB = 12; return { ch, vgap, padT, padB, H: Math.round(padT + R * ch + (R - 1) * vgap + padB) }; };
+  /* yükseklik sınırı (yatay ekran): kart genişliği, tüm sıralar sahaya sığana dek küçülür (en-boy oranı korunur) */
+  if (maxH && maxH > 0) while (cw > 22 && dims(cw).H > maxH) cw -= 1;
+  const { ch, vgap, padT, H } = dims(cw);
   const out: { i: number; x: number; y: number }[] = [];
   rows.forEach((row, r) => {
     const span = spanOf(r), left = (W - span) / 2, sorted = [...row].sort((a, b) => a.x - b.x);
@@ -159,10 +161,12 @@ function PitchBg() {
   );
 }
 export function PitchLineup({ s, selected, onTap }: { s: G.Save; selected: string | null; onTap: (id: string) => void }) {
-  const ref = useRef<HTMLDivElement>(null); const [W, setW] = useState(340);
-  useEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(() => setW(el.clientWidth || 340)); ro.observe(el); setW(el.clientWidth || 340); return () => ro.disconnect(); }, []);
+  const ref = useRef<HTMLDivElement>(null); const [W, setW] = useState(340); const [maxH, setMaxH] = useState(0);
+  useEffect(() => { const el = ref.current; if (!el) return; const par = el.parentElement as HTMLElement; const land = () => typeof matchMedia !== 'undefined' && matchMedia('(orientation:landscape) and (max-height:620px) and (pointer:coarse)').matches;
+    const m = () => { setW(el.clientWidth || 340); setMaxH(land() && par ? Math.max(0, par.clientHeight - 4) : 0); };
+    const ro = new ResizeObserver(m); ro.observe(el); if (par) ro.observe(par); m(); return () => ro.disconnect(); }, []);
   const f = getFormation(s.formationId), byId = new Map(s.players.map((p) => [p.id, p]));
-  const L = useMemo(() => layoutLineup(f.slots, W), [f.id, W]);
+  const L = useMemo(() => layoutLineup(f.slots, W, maxH || undefined), [f.id, W, maxH]);
   return (
     <div className="pitch" ref={ref} style={{ height: L.H }}>
       <PitchBg />
@@ -177,6 +181,7 @@ function PowerPanel({ s }: { s: G.Save }) {
   const row = (icon: string, label: string, v: number, kind: string) => <div className="pi"><div className="t"><Icon name={icon} size={14} />{label}</div><b>{v}</b><Bar v={v} max={100} kind={kind} /></div>;
   return (
     <div className="card">
+      <div className="pw-sum"><small>{t('team.power')}</small><b>{pw.effective}</b><span className="stars pstars">{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < Math.round(stars) ? 'on' : ''}>★</i>)}</span></div>
       <div className="power">
         <div className="pshield">
           <svg viewBox="0 0 120 126"><defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3a8" /><stop offset=".5" stopColor="#e8b923" /><stop offset="1" stopColor="#8a5c00" /></linearGradient></defs>
@@ -218,32 +223,44 @@ export function Team() {
   const my = G.mySetup(s), sp = my.setPieces, nm = (id: string) => (byId.get(id)?.name || '-').split(' ').slice(-1)[0];
   const ready = s.players.filter((p) => !p.injury && p.fitness >= 50).length, dev = s.players.filter((p) => canStarUp(p).ok || p.devPoints > 0).length;
   const skillsN = s.players.reduce((a, p) => a + p.skills.length, 0);
-  const [fixOpen, setFixOpen] = useState(false);
+  const [fixOpen, setFixOpen] = useState(false); const [mgrOpen, setMgrOpen] = useState(false);
   const warn = s.lineupIds.some((id) => byId.get(id)?.injury) ? t('team.warnInjured') : s.lineupIds.some((id) => (byId.get(id)?.suspension || 0) > 0) ? t('team.warnSuspended') : '';
   const box = (ic: string, title: string, info: string | undefined, to: string, span: number, params?: any) => <button key={to + title} className="mbox" style={{ gridColumn: `span ${span}` }} onClick={() => go(to, params)}><Icon name={ic} size={26} /><b>{title}</b>{info && <small>{info}</small>}</button>;
   return (
-    <Page title={t('team.title')} nav right={<button className="btn sec sm" onClick={() => go('tactics')}><Icon name="tactics" size={15} /> {t('tactic.title')}</button>}>
-      <div className="card row2"><b className="sp">{t('team.last5')}</b><span className="fbs lg"><FormBadges res={FORM5(s)} /></span></div>
-      <div className="row" style={{ marginBottom: 10 }}>
+    <Page title={t('team.title')} nav right={<><span className="fbs thead-l5" aria-label={t('team.last5')}><FormBadges res={FORM5(s)} /></span><button className="btn sec sm" onClick={() => go('tactics')}><Icon name="tactics" size={15} /> {t('tactic.title')}</button></>}>
+      <div className="team3">
+        <div className="tc-l">
+          <div className="o-coach"><TeamCoachStrip /></div>
+          <div className="o-power"><PowerPanel s={s} /></div>
+        </div>
+        <div className="tc-m">
+          <div className="card row2 o-last5"><b className="sp">{t('team.last5')}</b><span className="fbs lg"><FormBadges res={FORM5(s)} /></span></div>
+          <div className="o-ctrl"><b className="tc-h">{getLang() === 'tr' ? 'İLK 11' : 'STARTING XI'}</b>
+      <div className="row tc-ctrl" style={{ marginBottom: 10 }}>
         <div className="row sp" style={{ background: 'linear-gradient(180deg,#12306e,#0a1a45)', border: '1px solid #2a6bff', borderRadius: 14, padding: '4px 6px' }}>
           <button className="rbtn" style={{ width: 32, height: 32 }} onClick={() => step(-1)}><Icon name="back" size={16} /></button>
           <b className="sp center" style={{ fontSize: 17, whiteSpace: 'nowrap' }}>{s.formationId}</b>
           <button className="rbtn" style={{ width: 32, height: 32 }} onClick={() => step(1)}><Icon name="chev" size={16} /></button></div>
         <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoSetup(x))}><Icon name="wand" size={15} /> {t("team.autoSetup")}</button>
         <button className="btn sec sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}><Icon name="crown" size={15} /> {t('team.best11')}</button>
+        <button className="btn sec sm tc-mgrbtn" aria-expanded={mgrOpen} onClick={() => setMgrOpen((o) => !o)}><Icon name="grid" size={15} /> {getLang() === 'tr' ? 'Yönetim' : 'Manage'}</button>
       </div>
-      {warn && <p className="sm" style={{ color: 'var(--red)', margin: '0 0 8px' }}><Icon name="warn" size={14} /> {warn} <button className="btn sm" style={{ minHeight: 44, marginLeft: 6 }} onClick={() => setFixOpen(true)}>{getLang() === 'tr' ? 'Çöz: reklam/tedavi/otomatik' : 'Fix: ad / treatment / auto'}</button></p>}{fixOpen && <LineupFix onClose={() => setFixOpen(false)} />}
+          </div>
+      <div className="o-warn">{warn && <p className="sm" style={{ color: 'var(--red)', margin: '0 0 8px' }}><Icon name="warn" size={14} /> {warn} <button className="btn sm" style={{ minHeight: 44, marginLeft: 6 }} onClick={() => setFixOpen(true)}>{getLang() === 'tr' ? 'Çöz: reklam/tedavi/otomatik' : 'Fix: ad / treatment / auto'}</button></p>}{fixOpen && <LineupFix onClose={() => setFixOpen(false)} />}
       {s.players.some((p) => p.suspension > 0) && <button className="btn sm sec" style={{ marginBottom: 8 }} onClick={() => go('discipline')}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${s.players.filter((p) => p.suspension > 0).length} cezalı)` : `Discipline Center (${s.players.filter((p) => p.suspension > 0).length} suspended)`}</button>}
       {riskP && <Modal onClose={() => setRiskP(null)}><h3 style={{ marginTop: 0, color: '#ef4444' }}><Icon name="warn" size={18} /> {getLang() === 'tr' ? 'YÜKSEK SAKATLIK RİSKİ' : 'HIGH INJURY RISK'}</h3><p className="sm"><b>{riskP.p.name}</b> · {getLang() === 'tr' ? 'Kondisyon' : 'Fitness'} %{Math.round(riskP.p.fitness)}</p><p className="sm mut">{getLang() === 'tr' ? 'Bu futbolcu son dönemde çok yoruldu; yorgun şekilde oynarsa sakatlanma ihtimali belirgin artar. Dinlendirilmesi öneriliyor.' : 'This player is exhausted; playing tired raises injury risk sharply. Rest is recommended.'}</p><div className="row" style={{ gap: 8 }}><button className="btn" onClick={() => { const id = riskP.p.id; mut((x: G.Save) => TR.startRest(x, [id])); setRiskP(null); }}>{getLang() === 'tr' ? 'Dinlendir' : 'Rest'}</button><button className="btn sec" onClick={() => { const r = riskP; setRiskOk((o) => new Set(o).add(r.p.id)); setRiskP(null); swap(r.a, r.b); }}>{getLang() === 'tr' ? 'Yine de devam et' : 'Continue anyway'}</button></div></Modal>}
       {block && <Modal onClose={() => setBlock(null)}><h3 style={{ marginTop: 0 }}>{getLang() === 'tr' ? 'Cezalı futbolcu' : 'Suspended player'}</h3><p className="sm">{block.name}: {getLang() === 'tr' ? 'Bu futbolcu kart cezası nedeniyle karşılaşmada forma giyemez.' : 'This player cannot play because of a card suspension.'}</p><button className="btn full" onClick={() => { setBlock(null); go('discipline', { focus: block.id }); }}>{getLang() === 'tr' ? 'Disiplin Merkezine Git' : 'Go to Discipline Center'}</button><button className="btn full" style={{ marginTop: 6 }} onClick={() => { mut((x: G.Save) => G.autoPick(x)); setBlock(null); }}>{getLang() === 'tr' ? 'Uygun Yedek Oyuncu Seç' : 'Pick eligible replacement'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setBlock(null)}>{getLang() === 'tr' ? 'İptal' : 'Cancel'}</button></Modal>}
-      <TeamCoachStrip />
-      <PitchLineup s={s} selected={sel} onTap={tap} />
-      <p className="sm mut" style={{ margin: '6px 2px 10px' }}>{t('team.dragHint')}</p>
-      <PowerPanel s={s} />
+      </div>
+          <div className="o-pitch"><PitchLineup s={s} selected={sel} onTap={tap} />
+          <p className="sm mut" style={{ margin: '6px 2px 10px' }}>{t('team.dragHint')}</p></div>
+        </div>
+        <div className={`tc-r o-mgr${mgrOpen ? ' open' : ''}`}>
       <div className="mgrid" style={{ gridTemplateColumns: 'repeat(12,1fr)' }}>
         {box('kadro', t('mg.squad'), `${s.players.length}/${G.SQUAD_CAP}`, 'roster', 4)}{box('dumbbell', t('more.training'), t('mg.ready', { n: ready }), 'training', 4)}{box('trend', t('mg.dev'), t('mg.devN', { n: dev }), 'development', 4)}
         {box('skill', t('mg.skills'), t('mg.skillsN', { n: skillsN }), 'skills', 3)}{box('shirt', t('mg.kits'), undefined, 'kits', 3)}{box('formation', t('mg.formations'), s.formationId, 'formations', 3)}{box('captain', t('mg.captain'), nm(sp.captain), 'picker', 3, { kind: 'captain' })}
         {box('bench', t('mg.bench'), `${s.benchIds.length}`, 'bench', 3)}{box('ball', t('mg.penalty'), nm(sp.penalty), 'picker', 3, { kind: 'penalty' })}{box('freekick', t('mg.freekick'), nm(sp.freeKick), 'picker', 3, { kind: 'freeKick' })}{box('corner', t('mg.corners'), `${nm(sp.cornerLeft)}/${nm(sp.cornerRight)}`, 'picker', 3, { kind: 'corners' })}
+      </div>
+        </div>
       </div>
       {detail && <PlayerDetail p={byId.get(detail.id) || detail} ctx="squad" onClose={() => setDetail(null)} />}
     </Page>
