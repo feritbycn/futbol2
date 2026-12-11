@@ -26,3 +26,7 @@ Durum değerleri: bekliyor / geliştirildi / test edildi / engelli. Test sayıla
 ## 19/22 — Merkezi ekonomi defteri (KISMEN)
 Yapıldı: `server/src/ledger.ts` (append-only, opId idempotent, imzalı tutar, önce/sonra, 6 para birimi, çift taraflı transfer + geri alma, ters kayıt, mutabakat+vaka, açılış bakiyesi 'migrated', sayfalı/filtreli sorgu, güvenli CSV), `/admin/ledger*` uçları, global pazar bakiyesi deftere ayna.
 Yapılmadı: diğer sunucu modülleri (klan, kabine/satın alma/ssv, career, ödüller, escrow) henüz deftere bağlı değil; PG'de ayrı tablo/indeks migrasyonu yok (kv tabanlı); admin-panel arayüzü/PDF yok; günlük zamanlanmış mutabakat işi yok; yerel kayıtlar online'a aktarılmaz.
+
+## 20/22 — Risk/hile motoru (KISMEN)
+Yapıldı: `server/src/risk.ts` kural motoru (kaynak tablosu, 5× kesin red, doğrulanmamış/bilinmeyen kaynak karantina, 100k kritik, tekrar olay anahtarı, burst, küçük işlem toplamı, döngüsel transfer, negatif/taşma, istemci bakiye/test verisi/saat), 0–100 seviye, zamanla azalma, tek vaka birleştirme, vaka durumları, yönetici işlemleri (gerekçe, önce/sonra, ikinci onay, kanıt şartı), pazar kısıtı, transfer zinciri, sürümlü ayar, `/admin/risk/*`.
+Yapılmadı: motor henüz tüm ödül/ödeme yollarına zorunlu kapı olarak bağlı değil; maç/GEN artışı imkânsızlık, multi-account/clan görev anomalisi kuralları, itiraz arayüzü, Hile Denetim Merkezi arayüzü, bildirim/uyarı gönderimi yok.
