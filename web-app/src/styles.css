@@ -818,3 +818,8 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 @media not all and (orientation:landscape) and (pointer:coarse) and (min-width:560px){.pp3{display:flex;flex-direction:column;gap:8px}}
 .pp3{grid-column:1/-1}
 .pp-l .sef-tabs{flex-wrap:nowrap;grid-column:auto}.pp-l .sef-tabs button{padding:0 8px;font-size:12px;flex:1 1 0;min-width:0}.pp-l>.card{flex:0 0 auto}
+
+/* V3/7: Kulüp Merkezi yönetim merkezi */
+.chub{display:grid;grid-template-columns:minmax(150px,.35fr) 1fr;gap:10px;align-items:start}
+.chub-tabs{display:flex;flex-direction:column;gap:6px}.chub-tabs .chip{min-height:44px;text-align:left;padding:0 14px;border-radius:12px;border:1px solid #2a56b8;background:#0b1a44;color:#dbe8ff;cursor:pointer}.chub-tabs .chip.on{background:linear-gradient(180deg,#ffe38a,#d9a526);color:#2a1a00;border-color:#fff2b0;font-weight:700}
+@media (orientation:portrait){.chub{grid-template-columns:1fr}.chub-tabs{flex-direction:row;overflow-x:auto}.chub-tabs .chip{white-space:nowrap}}
