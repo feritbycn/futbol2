@@ -5,9 +5,9 @@ const main = readFileSync('web-app/android/app/src/main/java/com/futbolimparator
 describe('V3.1/1-3 güvenli alan tek sefer', () => {
   it('yatay/dokunmatik yerleşimde sol/sağ inset yalnızca .app köküne verilir; hdr/thead/content/nav/grid sütununa eklenmez', () => {
     const lines = css.split('\n'); const bad: string[] = [];
-    lines.forEach((l, i) => { if (/env\(safe-area-inset-(left|right)\)/.test(l) && !/\.splash|\.modal|\.sheet|max\(8px,env/.test(l) && !/^\s*\.app\{height:100dvh;padding-left:env/.test(l)) bad.push(`${i + 1}: ${l.slice(0, 100)}`); });
+    lines.forEach((l, i) => { if (/env\(safe-area-inset-(left|right)\)/.test(l) && !/\.splash|\.modal|\.sheet|max\(8px,env/.test(l) && !/^\s*\.app\{height:100dvh;padding-left:min\(env/.test(l)) bad.push(`${i + 1}: ${l.slice(0, 100)}`); });
     expect(bad).toEqual([]);
-    expect(css).toMatch(/\.app\{height:100dvh;padding-left:env\(safe-area-inset-left\);padding-right:env\(safe-area-inset-right\)/);
+    expect(css).toMatch(/\.app\{height:100dvh;padding-left:min\(env\(safe-area-inset-left\),36px\);padding-right:min\(env\(safe-area-inset-right\),36px\)/);
   });
   it('nav sütun genişliği değişkenle (inset eklenmeden), Kulüp Merkezi iki satıra kırılabilir', () => {
     expect(css).toContain('grid-template-columns:var(--navw,76px) minmax(0,1fr)'); expect(css).toMatch(/\.nl\{white-space:normal/);

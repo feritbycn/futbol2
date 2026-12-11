@@ -600,7 +600,7 @@ html{height:100dvh}body,#root{height:100dvh}
 @media (orientation:landscape){.splash{background-image:var(--spl)}}
 .splash .pb{bottom:calc(env(safe-area-inset-bottom) + 14px);left:max(12%,calc(env(safe-area-inset-left) + 12px));right:max(12%,calc(env(safe-area-inset-right) + 12px))}
 @media (orientation:landscape) and (max-height:620px){
-  .app{height:100dvh;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);box-sizing:border-box;background:var(--navy)}
+  .app{height:100dvh;padding-left:min(env(safe-area-inset-left),36px);padding-right:min(env(safe-area-inset-right),36px);box-sizing:border-box;background:var(--navy)}
   .modal,.sheet{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
 }
 
@@ -1152,3 +1152,6 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .sv-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#0a1632;border:1px solid #243a6e;border-radius:10px;padding:6px 8px}
 .sv-m{color:#ffd166;font-size:12px}.sv-ghost{position:fixed;transform:translate(-50%,-60%);pointer-events:none;z-index:70}
 .sv-c{padding-bottom:10px}.pm-cta{background:linear-gradient(180deg,transparent,#060c1d 35%)}
+
+/* V3.2 canlı maç kartı okunurluk */
+.hl-top{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;text-shadow:0 1px 4px #000}.hl-top .hl-clk{margin-left:auto}.hl-body .hl-score{text-shadow:0 2px 10px #000}

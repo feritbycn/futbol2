@@ -22,6 +22,8 @@ public class MainActivity extends BridgeActivity {
         w.setNavigationBarColor(Color.parseColor("#081326"));
         try { getBridge().getWebView().setBackgroundColor(Color.parseColor("#081326")); } catch (Exception ignored) { }
         applyImmersive();
+        // Açılışta çubuk/çentik ölçüleri geç oturabilir: gecikmeli yeniden uygula + WebView'i yeniden yerleştir
+        for (int d : new int[]{300, 900, 1800, 3000}) w.getDecorView().postDelayed(() -> { applyImmersive(); try { getBridge().getWebView().requestLayout(); } catch (Exception ignored) { } }, d);
         // Çubuklar geçici görününce (kenar kaydırma) bir süre sonra yeniden gizle
         w.getDecorView().setOnSystemUiVisibilityChangeListener(v -> w.getDecorView().postDelayed(this::applyImmersive, 2500));
     }

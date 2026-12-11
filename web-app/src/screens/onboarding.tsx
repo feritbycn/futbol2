@@ -25,7 +25,7 @@ export function Splash() {
     let dead = false; setDone(0); setErr(null); const t0 = Date.now();
     void runSplashSteps(() => { if (!dead) setDone((d) => d + 1); }, { splash: abs(asset('branding/splash-land.webp')), logo: abs(asset('branding/logo-512.webp')), stadium: abs(asset('stadium-assets/stadium_8_90000.webp')) }).then((r) => {
       if (dead) return; if (!r.ok) { setErr(r.failed); return; }
-      const wait = Math.max(0, 700 - (Date.now() - t0)); setTimeout(() => { if (dead) return; if (save) { setLang(save.lang); root('home'); } else root('lang'); }, wait);
+      const wait = Math.max(0, 2600 - (Date.now() - t0)); setTimeout(() => { if (dead) return; if (save) { setLang(save.lang); root('home'); } else root('lang'); }, wait);
     });
     return () => { dead = true; };
   }, [run]);

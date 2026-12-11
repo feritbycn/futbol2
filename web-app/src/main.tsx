@@ -13,7 +13,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(<App />);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   for (const el of [document.documentElement, document.body]) { el.scrollLeft = 0; el.scrollTop = 0; }
-  setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+  for (const d of [50, 600, 1500, 3000]) setTimeout(() => window.dispatchEvent(new Event('resize')), d);
 });
 
 // Otomatik maç ilerlemesi: açıkken 30 sn'de bir, arka plandan dönünce hemen kontrol edilir.

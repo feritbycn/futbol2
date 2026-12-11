@@ -69,8 +69,8 @@ export function Home() {
       <GuideCard />
       {s.pendingClub && <div className="card" style={{ borderColor: 'var(--gold)' }}><b>{t('club.pendingTitle')}</b><p className="sm mut">{t('club.pendingBody')}</p><button className="btn full" onClick={() => go('team')}>{t('club.pendingBtn')}</button></div>}
       <div className="card mgr"><Emblem club={s.club} size={44} /><div className="sp"><b><UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={24} /></b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>
-      {lvm ? <div className="hero hero-live" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.15) 0%,rgba(5,11,34,.82) 55%,#050b22 100%),url(${asset('stadium-assets/stadium_8_90000.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center top' }}>
-        <div className="hero-body"><small className="green">● {t('home.liveMatch').toUpperCase()}</small>{(() => { const c = nextCardVM(s, getLang() === 'tr'); return c ? <small className={`hm-livorg hm-${c.theme}`}> · {c.org} · {c.sub}</small> : null; })()}<small className="mut" style={{ float: 'right' }}>{lvm.clock}</small>
+      {lvm ? <div className="hero hero-live" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.78) 0%,rgba(5,11,34,.42) 38%,rgba(5,11,34,.6) 64%,#050b22 100%),url(${asset('branding/stadyum-son-seviye-532.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center 60%' }}>
+        <div className="hero-body hl-body"><div className="hl-top"><small className="green">● {t('home.liveMatch').toUpperCase()}</small>{(() => { const c = nextCardVM(s, getLang() === 'tr'); return c ? <small className={`hm-livorg hm-${c.theme}`}> · {c.org} · {c.sub}</small> : null; })()}<small className="mut hl-clk">{lvm.clock}</small></div>
           <div className="row" style={{ justifyContent: 'space-around', margin: '10px 0 4px' }}>
             <div className="center"><HEmb id={lvm.home.id} /><div className="sm bold">{lvm.home.short}</div></div>
             <div className="center"><b className="big hl-score">{lvm.score[0]} – {lvm.score[1]}</b></div>
