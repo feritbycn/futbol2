@@ -2,6 +2,7 @@ import * as V34 from './v34';
 import * as SFd from './subFeed';
 import * as Cups from './cups';
 import { VC } from './varCfg';
+import * as V36 from './v36';
 import { holdFor, type HoldKind } from './matchHold';
 /** Merkezi canlı maç servisi: simülasyon tick'i EKRANDAN bağımsızdır. Live ekranı yalnız çizim/komut arayüzüdür; ekran kapansa da
  *  maç gerçek (duvar) saatine göre ilerler, sonuç tek kez uygulanır. Aynı anda tek maç. */
@@ -99,6 +100,7 @@ export function start(fixtureId: string, now = Date.now()): { ok: boolean; error
   const fxr = fxOf(save, fixtureId); const fx = fxr?.fx; if (!fx) return { ok: false, error: 'no_fixture' }; if (fx.played) return { ok: false, error: 'played' };
   V34.applyCamp(save, fx.id, now); // V3.4: bitmiş kamp etkisi bir kez
   Tpl.beforeMatch(save, fx.home === G.MY_ID ? 'home' : 'away'); // 60/64: sonraki maç için şablon/rotasyon, canlı snapshot'a dokunmaz
+  try { V36.lock(save, fx as any, now); } catch { /* */ }
   const cfg = fxr!.cup ? Cups.liveConfig(save, Cups.findFix(save, fixtureId)!.f) : G.matchConfig(save, fx as any); const engine = new MatchEngine(cfg); const frame = engine.frame();
   svc = { id: fx.id, fixtureId: fx.id, cfg, engine, side: fx.home === G.MY_ID ? 'home' : 'away', events: [], speed: 1, paused: false, panelPause: false, tps: (save.watch === 'normal' ? 900 / (CT.matchOpenMin * 60) : SPEED[save.watch]) || 4, acc: 0, lastWall: now, startedAt: now, prev: frame, cur: frame, finished: false, applied: false, handedOff: false, lastEventAt: now };
   LIVE.id = fx.id; LIVE.engine = engine; LIVE.cfg = cfg; LIVE.events = svc.events; LIVE.speed = 1;

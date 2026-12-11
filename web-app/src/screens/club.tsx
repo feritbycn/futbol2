@@ -1,3 +1,4 @@
+import * as V36 from '../game/v36';
 import { STAD_TIERS, prestigeTier, fanTitle, fanReport, newsCatOf, dateOf, matchDay } from '@fi/shared';
 import { api } from '../game/online';
 import React, { useMemo, useState } from 'react';
@@ -290,6 +291,11 @@ export function FinanceCenter() {
   return (
     <Page title={t('menu.finance')} back>
       <div className="card center"><div className="sm mut">{t('finance.balance')}</div><div className="big gold"><Icon name="coin" size={22} /> {money(s.money)}</div></div>
+      {(() => { const b = V36.summary(s); return <div className="card"><div className="row" style={{ gap: 8 }}><b className="sp"><Icon name="tv" size={15} /> {t('fin.bc.title')}</b><span className="sm mut">{b.deal.broadcaster} · {t('fin.bc.term')}: {b.deal.fromSeason}–{b.deal.toSeason}</span></div>
+        <div className="kgrid" style={{ margin: '6px 0' }}><Kpi l={t('fin.bc.received')} v={money(b.received)} c="up" /><Kpi l={t('fin.bc.expected')} v={money(b.expected)} c="up" /><Kpi l={t('fin.bc.total')} v={money(b.total)} c="up" /></div>
+        <div className="sm mut">{t('fin.bc.pool')}: {money(b.deal.poolPerSeason)} · {t('fin.bc.entry')}: {money(b.entry)} · {t('fin.bc.perf')}: {money(b.expectedPerf)}* · {t('fin.bc.pop')}: {money(b.expectedPop)}*</div>
+        {b.history.length > 0 && <details><summary className="sm">{t('fin.bc.history')}</summary>{b.history.map((r, i) => <div key={i} className="sm row"><span className="sp">{r.season}/{r.round} · {r.note || ''}</span><b className="gold">{money(r.amt)}</b></div>)}</details>}
+        <p className="sm mut" style={{ margin: '4px 0 0' }}>{t('fin.bc.note')}</p></div>; })()}
       {cs > 0 && <div className="warnbox"><b><Icon name="warn" size={14} /> {t(`crisis.${CRISIS_STAGES[cs]}`)}</b><p className="sm" style={{ margin: '4px 0' }}>{t('crisis.info')}</p>
         <div className="grid2"><button className="btn sec sm" onClick={() => { const on = mut((x: G.Save) => C.toggleAusterity(x)); notify(t(on ? 'crisis.austOn' : 'crisis.austOff')); }}>{t('crisis.austerity')}: {e.austerity ? 'ON' : 'OFF'}</button>
           <button className="btn sec sm" disabled={e.optimized > 0} onClick={() => { mut((x: G.Save) => C.optimizeStadium(x)); notify(t('common.success')); }}>{t('crisis.optimize')}</button>

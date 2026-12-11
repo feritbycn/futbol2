@@ -1,3 +1,4 @@
+import * as V36A from '../game/v36';
 import { VarIcon } from '../ui/VarIcon';
 import { Whistle } from '../ui/Whistle';
 import { halftimeAdvice } from '../game/halftimeAdvice';
@@ -46,6 +47,7 @@ import * as Cal from '../game/calendar';
 
 export function PreMatch() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), mut = useStore((x) => x.mutate);
+  React.useEffect(() => { mut((x: G.Save) => V36A.announce(x, Date.now(), true)); }, []);
   const params = (useStore((x) => x.params) || {}) as { fixtureId?: string }; const cupSel = params.fixtureId ? Cups.findFix(s, params.fixtureId) : undefined;
   const f = (cupSel ? { id: cupSel.f.id, home: cupSel.f.home, away: cupSel.f.away, round: cupSel.f.round, played: false } : G.myFixture(s)!) as G.Save['fixtures'][number]; const matchDayOf = cupSel ? cupSel.f.day : S.matchDay(f.round); const opp = G.clubDef(s, f.home === G.MY_ID ? f.away : f.home);
   const warn = s.lineupIds.some((id) => { const p = s.players.find((x) => x.id === id); return p && (p.injury || p.suspension > 0); });

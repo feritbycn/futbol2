@@ -5,6 +5,7 @@ import type { Save } from './state';
 import * as KC from './coach';
 import * as NL from './notifLog';
 import * as IR from './injuryRt';
+import * as V36 from './v36';
 import { t } from '../i18n';
 
 export interface TJob { id: string; pid: string; kind: 'train' | 'rest'; area?: TArea; attr?: AttrKey; intensity?: Intensity; startAt: number; endAt: number; auto?: 1; dur?: number; boost?: { at: number; skipMs: number; rewardId: string } }
@@ -52,7 +53,7 @@ const relay = (k: any, key: string, params: Record<string, string | number>) => 
 const lang = (s: Save) => (s.lang === 'en' ? 'en' : 'tr');
 /** Süresi dolan işleri BİR KEZ uygular (benzersiz iş kimliği); uygulama kapalıyken de bir sonraki açılışta tamamlanır. */
 export function tick(s: Save, now = Date.now()): number {
-  const at = clock(s, now); const L = jobs(s); let n = 0; syncFlags(s); IR.sync(s, at); const D = done(s); const tr = lang(s) === 'tr';
+  const at = clock(s, now); const L = jobs(s); let n = 0; syncFlags(s); IR.sync(s, at); try { V36.sync(s); } catch { /* */ } const D = done(s); const tr = lang(s) === 'tr';
   for (const j of [...L]) {
     if (j.endAt > at) continue; L.splice(L.indexOf(j), 1); if (D[j.id]) continue; D[j.id] = 1; const p = s.players.find((x) => x.id === j.pid); if (!p) continue; n++;
     if (j.kind === 'rest') { const r = applyRest(p, ctxOf(s)); NL.addEntry(s, { id: `tr:${j.id}`, cat: 'training', icon: 'heart', tone: 'pos', title: tr ? 'DİNLENME TAMAMLANDI' : 'REST COMPLETE', body: `${p.name} · ${tr ? 'Kondisyon' : 'Fitness'} +${r.fitGain}`, go: 'training', params: { pid: p.id } }, at); continue; }

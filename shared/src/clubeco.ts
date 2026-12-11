@@ -207,7 +207,7 @@ export function repUpdate(e: Eco, t: Record<string, number>, tier: number, cfg =
 export const repMult = (rep: number) => 0.55 + rep / 100;
 
 // ------------------------------------------------------------------ defter (ledger) ve haber
-export const INCOME_CATS = ['tickets', 'combine', 'jerseys', 'merch', 'food', 'parking', 'vip', 'museum', 'sponsor', 'tv', 'sales', 'loanIn', 'prizes', 'other'] as const;
+export const INCOME_CATS = ['tickets', 'combine', 'jerseys', 'merch', 'food', 'parking', 'vip', 'museum', 'sponsor', 'tv', 'broadcast', 'sales', 'loanIn', 'prizes', 'other'] as const;
 export const EXPENSE_CATS = ['wages', 'staff', 'transfers', 'loans', 'training', 'maint', 'stadiumStaff', 'biz', 'events', 'production', 'upgrades', 'other'] as const;
 export interface Flow { cat: string; amt: number; key?: string; note?: string }
 export function ledgerAdd(e: Eco, f: Flow, season: number, round: number): boolean {

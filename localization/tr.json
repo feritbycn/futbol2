@@ -2242,5 +2242,20 @@
   "stadtier.title": "Stadyum Geliştirme",
   "stadtier.go": "STADYUMU GELİŞTİR",
   "app.loadFail": "Açılış dosyaları yüklenemedi. Bağlantını kontrol edip tekrar dene.",
-  "app.retry": "Tekrar dene"
+  "app.retry": "Tekrar dene",
+  "news.lineups": "İlk 11’ler açıklandı! {home} – {away} karşılaşmasının kadroları belli oldu.",
+  "news.lineupsRev": "Kadro güncellendi: {home} – {away}. Değişiklik: {ins}.",
+  "ledger.broadcast": "Yayın hakları",
+  "fin.bc.title": "Yayın Gelirleri",
+  "fin.bc.deal": "Yayın anlaşması",
+  "fin.bc.received": "Alınan",
+  "fin.bc.expected": "Beklenen (sezon sonu)",
+  "fin.bc.total": "Toplam",
+  "fin.bc.history": "Ödeme geçmişi",
+  "fin.bc.note": "Beklenen tutar kullanılabilir bakiye değildir; sezon sonunda kesinleşir. Popülerlik payı tahmini oyun içi yayın ilgisine dayanır (gerçek izleyici verisi değildir).",
+  "fin.bc.pool": "Lig havuzu",
+  "fin.bc.entry": "Katılım payı",
+  "fin.bc.perf": "Performans payı",
+  "fin.bc.pop": "Popülerlik payı",
+  "fin.bc.term": "Süre"
 }

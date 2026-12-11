@@ -2242,5 +2242,20 @@
   "stadtier.title": "Stadium Development",
   "stadtier.go": "UPGRADE STADIUM",
   "app.loadFail": "Could not load startup files. Check your connection and retry.",
-  "app.retry": "Retry"
+  "app.retry": "Retry",
+  "news.lineups": "Starting XIs announced! Lineups for {home} – {away} are confirmed.",
+  "news.lineupsRev": "Lineup updated: {home} – {away}. Change: {ins}.",
+  "ledger.broadcast": "Broadcast rights",
+  "fin.bc.title": "Broadcast Income",
+  "fin.bc.deal": "Broadcast deal",
+  "fin.bc.received": "Received",
+  "fin.bc.expected": "Expected (season end)",
+  "fin.bc.total": "Total",
+  "fin.bc.history": "Payment history",
+  "fin.bc.note": "The expected amount is not spendable balance; it is finalized at season end. The popularity share is based on estimated in-game broadcast interest (not real viewer data).",
+  "fin.bc.pool": "League pool",
+  "fin.bc.entry": "Participation share",
+  "fin.bc.perf": "Performance share",
+  "fin.bc.pop": "Popularity share",
+  "fin.bc.term": "Term"
 }

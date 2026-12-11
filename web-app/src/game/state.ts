@@ -27,6 +27,7 @@ import * as CK from './clockAcct';
 import * as IC from './injuryCase';
 import * as TrainJobs from './train';
 import * as IR from './injuryRt';
+import * as V36B from './v36';
 import * as FDK from './fdk';
 import * as Cel from './celebrate';
 import * as SP from './seasonPass';
@@ -322,7 +323,7 @@ export function endSeason(s: Save): SeasonSummary {
   Cups.completeAll(s); // 28/64: açık kupalar tamamlanır (şampiyon/kayıt/ödül bir kez)
   National.complete(s); // 56/64: milli takım sezonu (varsa) tamamlanır
   const st = standings(s); const rank = st.findIndex((r) => r.id === MY_ID) + 1;
-  const lg = leagueOf(s.leagueId);
+  const lg = leagueOf(s.leagueId); try { V36B.payFinal(s, st.map((r) => r.id)); } catch { /* */ }
   const champion = rank === 1;
   const promoted = lg.tier > 1 && rank <= lg.upSpots;
   const relegated = lg.downSpots > 0 && rank > lg.teams - lg.downSpots;
