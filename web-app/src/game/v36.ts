@@ -24,6 +24,7 @@ export interface Deal { id: string; leagueId: string; broadcaster: string; fromS
 export interface Ann { fixtureId: string; rev: number; at: number; startAt: number | null; comp: string; round: number; home: Side; away: Side; locked?: boolean; changed?: { rev: number; in: string[]; out: string[] }[] }
 export interface Side { clubId: string; name: string; formation: string; xi: string[]; bench: string[]; captain: string | null; coach: string | null; names: Record<string, string> }
 export interface St { deals: Deal[]; ann: Record<string, Ann> }
+const ak = (s: Save, id: string) => `s${s.season}:${id}`; // fikstür kimliği sezonlar arasında tekrar eder
 export const st = (s: Save): St => { const a = s as any; a.v36 ||= { deals: [], ann: {} }; a.v36.deals ||= []; a.v36.ann ||= {}; return a.v36; };
 
 // ---------- Yayın hakları ----------
@@ -81,22 +82,22 @@ function oppSide(s: Save, id: string): Side { const b = G.botSetup(s, id); const
 const startOf = (s: Save, now: number): number | null => { const e = G.nextMatchEta(s, now); return e && s.seasonStarted !== false && e.realMs > 0 ? now + e.realMs : e && e.realMs <= 0 ? now : null; };
 /** Kadro açıklama: hedef = planlanan başlangıçtan leadMin dk önce; hazırlık ekranı açıksa ya da kalan süre hedeften azsa HEMEN. Kullanıcı kadrosu değişirse revizyon (rakip kadro yeniden üretilmez). */
 export function announce(s: Save, now = Date.now(), prepOpen = false): { done: boolean; rev?: number; fixtureId?: string } {
-  if (!V36.cfg.annOn) return { done: false }; const f = G.myFixture(s); if (!f || f.played) return { done: false }; const A = st(s).ann; const cur = A[f.id]; if (cur?.locked) return { done: false, fixtureId: f.id };
+  if (!V36.cfg.annOn) return { done: false }; const f = G.myFixture(s); if (!f || f.played) return { done: false }; const A = st(s).ann; const cur = A[ak(s, f.id)]; if (cur?.locked) return { done: false, fixtureId: f.id };
   const start = startOf(s, now); const due = prepOpen || (start != null && start - now <= V36.cfg.leadMin * 60_000); if (!cur && !due) return { done: false };
   const me = mySide(s, f); const home = f.home === G.MY_ID; const opp = oppSide(s, home ? f.away : f.home);
-  if (!cur) { const a: Ann = { fixtureId: f.id, rev: 1, at: now, startAt: start, comp: compOf(s, f), round: f.round, home: home ? me : opp, away: home ? opp : me, changed: [] }; A[f.id] = a; news(s, a, 1, [], []); return { done: true, rev: 1, fixtureId: f.id }; }
+  if (!cur) { const a: Ann = { fixtureId: f.id, rev: 1, at: now, startAt: start, comp: compOf(s, f), round: f.round, home: home ? me : opp, away: home ? opp : me, changed: [] }; A[ak(s, f.id)] = a; news(s, a, 1, [], []); return { done: true, rev: 1, fixtureId: f.id }; }
   const old = home ? cur.home : cur.away; const sameXi = old.xi.join() === me.xi.join() && old.bench.join() === me.bench.join() && old.formation === me.formation && old.captain === me.captain;
   if (sameXi) return { done: false, rev: cur.rev, fixtureId: f.id };
   const inn = me.xi.filter((x) => !old.xi.includes(x)), out = old.xi.filter((x) => !me.xi.includes(x)); cur.rev++; cur.at = now; if (home) cur.home = me; else cur.away = me; (cur.changed ||= []).push({ rev: cur.rev, in: inn, out }); news(s, cur, cur.rev, inn.map((x) => me.names[x]), out.map((x) => old.names[x])); return { done: true, rev: cur.rev, fixtureId: f.id };
 }
 function news(s: Save, a: Ann, rev: number, inn: string[], out: string[]) {
   const tr = s.lang !== 'en'; const p = { home: a.home.name, away: a.away.name, comp: a.comp, round: a.round, rev, ins: inn.join(', '), outs: out.join(', ') };
-  S.pushNews(C.ensureEco(s), { key: rev === 1 ? 'news.lineups' : 'news.lineupsRev', tone: 'neu', icon: 'shield', p, cat: 'league', go: 'prematch', ev: `ln:${a.fixtureId}:${rev}` }, s.season, s.round);
-  NL.addEntry(s, { id: `ln:${a.fixtureId}:${rev}`, cat: 'match', icon: 'shield', tone: 'neu', title: rev === 1 ? (tr ? 'İlk 11’ler açıklandı!' : 'Starting XIs announced!') : (tr ? 'Kadro güncellendi' : 'Lineup updated'),
+  S.pushNews(C.ensureEco(s), { key: rev === 1 ? 'news.lineups' : 'news.lineupsRev', tone: 'neu', icon: 'shield', p, cat: 'league', go: 'prematch', ev: `ln:s${s.season}:${a.fixtureId}:${rev}` }, s.season, s.round);
+  NL.addEntry(s, { id: `ln:s${s.season}:${a.fixtureId}:${rev}`, cat: 'match', icon: 'shield', tone: 'neu', title: rev === 1 ? (tr ? 'İlk 11’ler açıklandı!' : 'Starting XIs announced!') : (tr ? 'Kadro güncellendi' : 'Lineup updated'),
     body: rev === 1 ? (tr ? `${a.home.name} – ${a.away.name} karşılaşmasının kadroları belli oldu.` : `Lineups for ${a.home.name} – ${a.away.name} are confirmed.`) : (tr ? `${a.home.name} – ${a.away.name}: ${inn.join(', ')} ilk 11'e girdi.` : `${a.home.name} – ${a.away.name}: ${inn.join(', ')} now start.`), go: 'prematch', params: { fixtureId: a.fixtureId } });
 }
 /** Maç başında kadro kesinleşir (atomik): mevcut açıklama güncellenir ve kilitlenir; kilitten sonra geriye dönük değişmez. */
 export function lock(s: Save, f: S.Fixture, now = Date.now()) {
-  const A = st(s).ann; announce(s, now, true); const a = A[f.id]; if (a && !a.locked) { a.locked = true; a.startAt = now; }
+  const A = st(s).ann; announce(s, now, true); const a = A[ak(s, f.id)]; if (a && !a.locked) { a.locked = true; a.startAt = now; }
 }
-export const annOf = (s: Save, fixtureId: string) => st(s).ann[fixtureId];
+export const annOf = (s: Save, fixtureId: string) => st(s).ann[ak(s, fixtureId)];

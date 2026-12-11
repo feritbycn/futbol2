@@ -240,7 +240,8 @@ export const YELLOW_LIMIT = 3;
 export function once(s: Save, id: string, kind: string): boolean { const m = ((s as any).ops ||= {}) as Record<string, 1>; const k = `${id}:${kind}`; if (m[k]) return false; m[k] = 1; const ks = Object.keys(m); if (ks.length > 600) for (const x of ks.slice(0, ks.length - 600)) delete m[x]; return true; }
 export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   /* maç kesinleştirme (puan, ödül, gelir, XP, ceza, sakatlık, istatistik, bildirim) matchId + 'finish' ile yalnız bir kez */
-  if (!once(s, f.id, 'finish')) { CK.dev({ at: Date.now(), src: 'dup-blocked', realMs: 0, fgMs: 0, note: f.id }); return; }
+  /* fikstür kimliği (r13_A_B) sezonlar arasında tekrar edebilir: anahtar sezonlu olmalı; yoksa eski sezonla çakışan maç hiç uygulanmaz ve canlı maç döngüye girer */
+  if (!once(s, `s${s.season}:${f.id}`, 'finish')) { CK.dev({ at: Date.now(), src: 'dup-blocked', realMs: 0, fgMs: 0, note: f.id }); return; }
   const wnSnap = WN.snapshot(s);
   const myHome = f.home === MY_ID, mySide = myHome ? 'home' : 'away';
   const gf = res.score[myHome ? 0 : 1], ga = res.score[myHome ? 1 : 0];

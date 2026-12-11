@@ -50,14 +50,14 @@ describe('V3.6 A1/A2: kadro açıklama, revizyon, haber/bildirim', () => {
     const r = V.announce(s, 1_800_000_000_000, true); expect(V.annOf(s, f.id)).toBeTruthy(); const a = V.annOf(s, f.id); expect(a.rev).toBe(1); expect(a.home.xi.length).toBe(11); expect(a.away.xi.length).toBe(11); expect(a.home.bench.length).toBeGreaterThan(0); expect(r.fixtureId).toBe(f.id);
     expect(a.home.xi.some((x) => a.away.xi.includes(x))).toBe(false); expect(new Set([...a.home.xi, ...a.home.bench]).size).toBe(a.home.xi.length + a.home.bench.length);
     V.announce(s, 1_800_000_001_000, true); V.announce(s, 1_800_000_002_000, true); const news = ((C.ensureEco(s) as any).news as any[]).filter((n) => n.key === 'news.lineups'); expect(news.length).toBe(1); expect(news[0].p.home).toBe(a.home.name); expect(news[0].go).toBe('prematch');
-    const ents = ((s as any).nlog as any[]).filter((x) => x.id.startsWith(`ln:${f.id}`)); expect(ents.length).toBe(1); expect(ents[0].title).toBe('İlk 11’ler açıklandı!');
+    const ents = ((s as any).nlog as any[]).filter((x) => x.id.startsWith(`ln:s${s.season}:${f.id}`)); expect(ents.length).toBe(1); expect(ents[0].title).toBe('İlk 11’ler açıklandı!');
   });
   it('revizyon: kullanıcı kadrosu değişince rev 2 + değişenler + "Kadro güncellendi" bildirimi; rakip kadro yeniden üretilmez; kilitten sonra değişmez', () => {
     const s = mk('an2'); G.autoPick(s); const f = G.myFixture(s)!; V.announce(s, 1, true); const home = f.home === G.MY_ID; const a0 = JSON.parse(JSON.stringify(V.annOf(s, f.id)));
     const oppKey = home ? 'away' : 'home'; const mine = home ? 'home' : 'away';
     const out = s.lineupIds[5], inn = s.benchIds[0]; s.lineupIds[5] = inn; s.benchIds[0] = out; const r = V.announce(s, 2, false); expect(r.rev).toBe(2); const a1 = V.annOf(s, f.id); expect(a1.changed![0]).toMatchObject({ rev: 2 }); expect(a1.changed![0].in).toContain(inn); expect(a1.changed![0].out).toContain(out);
     expect(a1[oppKey as 'home'].xi).toEqual(a0[oppKey].xi); expect(a1[mine as 'home'].xi).not.toEqual(a0[mine].xi);
-    expect(V.announce(s, 3, false).done).toBe(false); expect(((s as any).nlog as any[]).filter((x) => x.id.startsWith(`ln:${f.id}:`)).map((x) => x.id).sort()).toEqual([`ln:${f.id}:1`, `ln:${f.id}:2`]);
+    expect(V.announce(s, 3, false).done).toBe(false); expect(((s as any).nlog as any[]).filter((x) => x.id.startsWith(`ln:s${s.season}:${f.id}:`)).map((x) => x.id).sort()).toEqual([`ln:s${s.season}:${f.id}:1`, `ln:s${s.season}:${f.id}:2`]);
     V.lock(s, f, 10); const lockedXi = JSON.stringify(V.annOf(s, f.id)[mine as 'home'].xi); expect(V.annOf(s, f.id).locked).toBe(true); s.lineupIds[2] = s.benchIds[1]; V.announce(s, 11, true); expect(JSON.stringify(V.annOf(s, f.id)[mine as 'home'].xi)).toBe(lockedXi);
   });
   it('antrenmandaki oyuncu açıklanan ilk 11’de yer almaz (V3.5 uygunluk)', async () => {
