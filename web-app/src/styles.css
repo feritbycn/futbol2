@@ -957,3 +957,38 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
   .hlive .hl-score{padding:1px 6px;font-size:15px}.hlive .hl-short{font-size:10.5px}.hl-arrow{display:none}
   .hdr-club .emb,.hdr-club svg{max-width:30px;max-height:30px}
 }
+/* Dil seçimi: her yönde ortalı tek sütun, sabit ölçülü logo ve kontroller */
+.content.onb-c{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding-top:12px;padding-bottom:12px;text-align:center}
+.content.onb-c>*{margin-top:0!important;margin-bottom:0!important}
+.content.onb-c .logo{width:min(26vh,150px);height:auto;margin:0}
+.content.onb-c h2{margin:0;font-size:clamp(20px,5.5vh,28px)}
+.content.onb-c .dd,.content.onb-c .btn.full{width:min(420px,88%);align-self:center}
+.content.onb-c .btn.full{margin-top:6px!important}
+.content.onb-c .dd-b{width:100%}
+/* Kayıt/giriş: yatayda logo solda dikey ortalı, form sağda ortalı; dikeyde tek sütun */
+@media (orientation:landscape){
+  .content.onb-auth{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start;justify-items:center;column-gap:24px;align-content:start}
+  .content.onb-auth>.logo{grid-column:1;grid-row:1/span 2;align-self:center;position:sticky;top:20px;width:min(44vh,200px);height:auto;max-height:none;max-width:90%}
+  .content.onb-auth>.card{grid-column:2;grid-row:1;width:100%;margin-top:0!important;align-self:start}
+  .content.onb-auth>.card input{min-height:34px;padding-top:4px;padding-bottom:4px}
+  .content.onb-auth>.card .btn{min-height:36px;font-size:13px}.content.onb-auth>.card label{margin-top:4px}
+  .content.onb-auth>p{grid-column:2;grid-row:2;margin:4px 0 0;text-align:center;align-self:start}
+}
+/* Ayarlar: modern sekmeli yerleşim (kategoriler, gruplanmış kartlar, hap biçimli anahtarlar) */
+.content>.set-tabs,.content>.set-pane{grid-column:1/-1}
+.set-tabs{display:flex;gap:6px;padding:4px;border-radius:16px;background:#0a1a3dcc;border:1px solid #1f3f86;flex-wrap:wrap;min-height:52px;box-sizing:border-box}
+.set-tabs button{flex:1 0 auto;min-height:38px;padding:6px 14px;border-radius:12px;border:0;background:transparent;color:#a9bde6;font-weight:700;font-size:13px;white-space:nowrap}
+.set-tabs button.on{background:linear-gradient(180deg,#ffe27a,#e8a817);color:#2a1a00;box-shadow:0 0 12px #ffcb2f55}
+.set-pane{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px;padding-top:8px;align-items:start}
+.set-pane>.card{margin:0;padding:12px 14px;border-radius:18px}
+.set-pane .set-h{margin:12px 0 6px;font-size:12px;letter-spacing:.08em;color:var(--gold)}
+.set-pane .setc>label{display:block;margin:10px 0 4px;color:#9fb4de;font-size:12px;font-weight:600}
+.set-pane .setc>label:first-child{margin-top:0}
+.set-pane .row.plist{padding:9px 2px;border-bottom:1px solid #ffffff12;align-items:center}
+.set-pane .row.plist:last-of-type{border-bottom:0}
+.set-pane .row.plist>.btn.sm{min-width:62px;min-height:32px;border-radius:999px;font-size:12px}
+.set-pane .row.plist>.btn.sm:not(.sec){background:linear-gradient(180deg,#3ddc84,#1c9c58);color:#052a14;border-color:#8affb7}
+.set-pane .row.plist>input[type=range]{flex:0 1 55%;accent-color:#f3b72a}
+.set-links{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.set-link{min-height:44px;padding:8px 10px;border-radius:14px;border:1px solid #2a56b8;background:linear-gradient(180deg,#14336f,#0a1d47);color:#e6efff;font-weight:700;font-size:13px;text-align:center}
+.set-pane .setc select{min-height:42px;border-radius:12px}

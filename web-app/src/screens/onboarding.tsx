@@ -44,7 +44,7 @@ export function LangSelect() {
   const go = useStore((s) => s.go), [sel, setSel] = useState(detectLanguage()); const [open, setOpen] = useState(false);
   useEffect(() => { setLang(sel); }, [sel]); const cur = LANGS.find((l) => l.code === sel);
   return (
-    <div className="content" style={{ paddingTop: 30 }}>
+    <div className="content onb-c">
       <img className="logo" src={asset('branding/logo-512.webp')} alt="" />
       <h2 className="center gold">{t('lang.choose')}</h2>
       <p className="center mut sm">{t('lang.auto')}: {LANGS.find((l) => l.code === detectLanguage())?.name}</p>
@@ -82,7 +82,7 @@ export function Auth() {
     sv.rt = true; sv.avatar = '01'; sv.avatarChanges = 0; sv.pendingClub = true; taken.push(norm(name)); localStorage.setItem('fi-usernames', JSON.stringify(taken)); setSave(sv); root('home');
   };
   return (
-    <div className="content" style={{ paddingTop: 24 }}>
+    <div className="content onb-auth">
       <img className="logo" src={asset('branding/logo-512.webp')} alt="" />
       <div className="card" style={{ marginTop: 12 }}>
         <label>{t('auth.username')}</label><input value={u} onChange={(e) => { setU(e.target.value); setErr(''); }} maxLength={16} />
