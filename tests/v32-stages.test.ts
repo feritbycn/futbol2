@@ -1,0 +1,29 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync, existsSync } from 'node:fs';
+const rd = (p: string) => readFileSync(p, 'utf8');
+const main = rd('web-app/src/screens/main.tsx'), more = rd('web-app/src/screens/more.tsx'), center = rd('web-app/src/screens/center.tsx'), css = rd('web-app/src/styles.css'), match = rd('web-app/src/screens/match.tsx'), sub = rd('web-app/src/ui/SubView.tsx');
+
+describe('V3.2 A2 kaydırma çubuğu', () => {
+  it('koyu ince kaydırma çubuğu ve modal gövde kaydırması', () => { expect(css).toContain('scrollbar-width:thin'); expect(css).toContain('::-webkit-scrollbar'); expect(css).toContain('.sheet{max-height:92vh'); });
+});
+describe('V3.2 A4 Transfer', () => {
+  it('tek sekme satırı + kompakt kontrol + 2 sütun liste', () => { for (const k of ['tp-tabs', 'tp-ctl', 'tgrid', 'nFlt', 'Filtreleri temizle']) expect(main).toContain(k); expect(css).toContain('.tgrid'); });
+  it('Online/Kariyer pazar seçici korunur', () => { expect(rd('web-app/src/App.tsx')).toContain('MarketPicker'); });
+});
+describe('V3.2 A5 Ayarlar', () => { it('iki panel', () => { expect(more).toContain('set2-l'); expect(css).toContain('.set2-r'); }); });
+describe('V3.2 A6-7 Kulüp Merkezi + SkorX', () => {
+  it('SkorX görsel butonu, erişilebilir ad, büyük banner yok', () => { expect(center).toContain('skx-btn'); expect(center).toContain('SkorX – Maç tahminleri'); expect(center).not.toContain('skx-hero'); });
+  it('varlıklar mevcut', () => { for (const f of ['skorx-buton.png', 'skorx-buton-192.webp', 'stadyum-son-seviye-532.png', 'stadyum-son-seviye-532.webp']) { expect(existsSync('assets/branding/' + f)).toBe(true); expect(existsSync('web-app/public/assets/branding/' + f)).toBe(true); } });
+});
+describe('V3.2 A8-9 Ana Sayfa', () => {
+  it('stadyum arka planı dekoratif', () => { expect(rd('web-app/src/ui/HomeMatchCard.tsx')).toContain('stadyum-son-seviye-532.webp'); });
+  it('Türkçe aşama adları', () => { const c = rd('web-app/src/game/nextMatchCard.ts'); expect(c).toContain('Son 32'); expect(c).toContain('Çeyrek final'); });
+  it('küçük sekmeli panel', () => { expect(main).toContain('HomePanels'); });
+});
+describe('V3.2 A10 Takımım', () => { it('Sözleşmeler/Sağlık/Teknik Ekip', () => { for (const k of ["'contracts'", "'health'", "'autotd'"]) expect(main).toContain(k); }); });
+describe('V3.2 A12 Maçı Başlat', () => { it('tek görünüm: XI önizleme + sabit CTA', () => { expect(match).toContain('pm-xi'); expect(match).toContain('pm-cta'); expect(css).toContain('.pm-cta'); }); });
+describe('V3.2 A13 oyuncu değişikliği', () => {
+  it('gerçek kartlar, pointer sürükle-bırak, eşik, klavye, onay çubuğu', () => { expect(sub).toContain('PlayerCard'); expect(sub).toContain('onPointerDown'); expect(sub).toContain('< 8'); expect(sub).toContain("e.key === 'Enter'"); expect(sub).toContain('Değişikliği Onayla'); });
+  it('doğrulamalar: maç aktif/bitti, hak, sakat, cezalı, kaleci, çift istek', () => { for (const k of ['getActiveMatchId', 'P.finished', 'subsLeft <= 0', 'suspension', 'gkOf', 'busy']) expect(sub).toContain(k); });
+  it('uygulama motor komutuyla yapılır (ikinci zamanlayıcı yok)', () => { expect(match).toContain("type: 'sub', outId: o, inId: i"); expect(match).not.toMatch(/setInterval\([^)]*sub/); });
+});

@@ -1132,3 +1132,23 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .hpan-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0}
 .hpan-h .lnk{background:none;border:0;color:var(--gold);font-weight:700;font-size:12.5px;min-height:32px}
 .hpan .trow2{padding:7px 0}
+/* V3.2 A12 Maçı Başlat */
+.pm-set .seg{margin-bottom:4px}.pm-set h3{margin:6px 0 4px}.pm-set p{margin:2px 0 6px}
+.pm-cta{padding-top:6px}.pm-cta .btn{min-height:44px}
+@media (orientation:landscape) and (max-height:620px){.content>.card.center{padding:6px}.content>.card.center .big{font-size:18px}}
+.pm-xi-l{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.pm-chip{display:inline-flex;gap:4px;align-items:center;padding:3px 7px;border-radius:8px;background:#0c1a3a;border:1px solid #243a6e;font-size:11px}.pm-chip i{font-style:normal;color:var(--gold,#f5c84b);font-weight:700}.pm-chip b{color:#9fe3a0}.pm-chip.bad{border-color:#c0392b}
+/* V3.2 A13 oyuncu değişikliği */
+.sv-ov{position:fixed;inset:0;z-index:60;background:#050b1aee;display:flex}
+.sv{display:flex;flex-direction:column;width:100%;height:100%;padding:6px 10px;gap:6px;min-height:0}
+.sv-h{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.sv-b{flex:1;min-height:0;display:grid;grid-template-columns:60fr 40fr;gap:8px}
+.sv-p{background:linear-gradient(180deg,#0f5a2c,#0b4a24);border:1px solid #2f7a48;border-radius:12px;display:flex;flex-direction:column;justify-content:space-around;padding:4px;overflow:hidden;min-height:0}
+.sv-r{display:flex;justify-content:space-evenly;align-items:center}
+.sv-bn{display:flex;flex-direction:column;min-height:0;background:#0a1632;border:1px solid #243a6e;border-radius:12px;padding:6px}
+.sv-bl{display:flex;flex-wrap:wrap;gap:6px;overflow-y:auto;align-content:flex-start;min-height:0;flex:1;padding:2px}
+.sv-c{position:relative;touch-action:none;cursor:grab;border-radius:8px;outline-offset:2px;user-select:none}.sv-c:focus-visible{outline:2px solid #f3c14b}
+.sv-c.sel{filter:drop-shadow(0 0 6px #f3c14b)}.sv-c.drg{opacity:.35}.sv-c.bad{opacity:.75}
+.sv-f{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-size:10px;font-style:normal;font-weight:700;text-shadow:0 1px 2px #000}
+.sv-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#0a1632;border:1px solid #243a6e;border-radius:10px;padding:6px 8px}
+.sv-m{color:#ffd166;font-size:12px}.sv-ghost{position:fixed;transform:translate(-50%,-60%);pointer-events:none;z-index:70}
+.sv-c{padding-bottom:10px}.pm-cta{background:linear-gradient(180deg,transparent,#060c1d 35%)}
