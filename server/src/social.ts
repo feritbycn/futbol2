@@ -17,6 +17,13 @@ const wkKey = (t: number) => S.weekKey(t);
 const pair = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 export const newSoc = (): SocUser => ({ friends: [], reqIn: [], reqOut: [], rivals: [], privacy: { lastSeen: 'friends', showOnline: true, dm: 'friends' }, seen: 0 });
 
+export const REPORT_CATS = ['cheat', 'suspicious_money', 'transfer', 'abuse', 'bad_name_image', 'other'];
+export const REPORT_DAILY = 10; const SHOT_TYPES = ['image/png', 'image/jpeg', 'image/webp']; const SHOT_MAX = 300_000;
+/** Ekran görüntüsü: tür beyaz listesi, boyut sınırı, taban-64 + sihirli bayt doğrulaması. */
+export function checkShot(s: { type: string; size: number; data: string }) {
+  if (!s || !SHOT_TYPES.includes(s.type) || !(s.size > 0 && s.size <= SHOT_MAX) || typeof s.data !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(s.data) || s.data.length > SHOT_MAX * 1.4) return undefined;
+  const h = Buffer.from(s.data.slice(0, 16), 'base64'); const ok = (s.type === 'image/png' && h[0] === 0x89 && h[1] === 0x50) || (s.type === 'image/jpeg' && h[0] === 0xff && h[1] === 0xd8) || (s.type === 'image/webp' && h.slice(0, 4).toString() === 'RIFF'); return ok ? { type: s.type, size: s.size, data: s.data } : undefined;
+}
 export class SocialService {
   private chain: Promise<unknown> = Promise.resolve(); private touched = new Map<number, number>();
   constructor(private store: Store, private clans: ClanService, private now: () => number = Date.now, private emit: (uids: number[], ev: string, p: any) => void = () => undefined, private simulate?: (a: number, b: number, seed: string) => Promise<{ score: [number, number] } | null>) {}
@@ -97,19 +104,26 @@ export class SocialService {
   async inviteFriend(uid: number, friend: number): Promise<{ ok: true } | Err> { const me = await this.soc(uid); if (!me.friends.some((f) => f.id === friend)) return { error: 'not_friends' }; const r = await this.clans.invite(uid, friend); if ('error' in r) return r; this.emit([friend], 'clan:invite', { from: uid }); return { ok: true as const }; }
 
   // ---- Şikayet + moderasyon ----
-  async report(uid: number, p: { target: number; kind: 'user' | 'dm' | 'announce' | 'clan'; reason: string }): Promise<{ ok: true; id: number } | Err> {
+  async report(uid: number, p: { target: number; kind: 'user' | 'dm' | 'announce' | 'clan'; reason: string; category?: string; ctx?: { matchId?: string; txId?: string; clanId?: string }; shot?: { type: string; size: number; data: string } }): Promise<{ ok: true; id: number } | Err> {
+    const cat = p.category || 'other'; if (!REPORT_CATS.includes(cat)) return { error: 'bad_category' } as any;
+    const shot = p.shot ? checkShot(p.shot) : undefined; if (p.shot && !shot) return { error: 'bad_attachment' } as any;
+    { const day = Math.floor(this.now() / 86_400_000); let over = false; await this.store.kvUpdate(`soc:rl:${uid}:${day}`, (c: number | undefined) => { if ((c || 0) >= REPORT_DAILY) { over = true; return c; } return (c || 0) + 1; }); if (over) return { error: 'rate_limited' } as any; } // kötüye kullanım: günlük sınır
     return this.lock(async () => { if (p.kind === 'clan') { const c = await this.clans.getPublic(p.target); if (!c) return { error: 'not_found' }; if ((c as any).members?.[uid]) return { error: 'self' }; } else { if (p.target === uid) return { error: 'self' }; if (!(await this.store.byId(p.target))) return { error: 'not_found' }; } const reason = String(p.reason || '').trim().slice(0, 200); if (!reason) return { error: 'empty' };
       const evidence = p.kind === 'dm' ? (((await this.store.kvGet(`dm:${pair(uid, p.target)}`)) as { msgs: DmMsg[] } | undefined)?.msgs || []).filter((m) => m.from === p.target).slice(-5) : undefined; // yalnız raporlayanın kendi konuşmasından
-      let id = 0; await this.store.kvUpdate('soc:reports', (cur: any[] | undefined) => { const l = cur || []; if (l.some((r) => r.by === uid && r.target === p.target && r.status === 'open' && r.kind === p.kind)) { id = -1; return l; } id = (l[l.length - 1]?.id || 0) + 1; l.push({ id, by: uid, target: p.target, kind: p.kind, reason, evidence, at: this.now(), status: 'open' }); return l.slice(-500); });
+      let id = 0; await this.store.kvUpdate('soc:reports', (cur: any[] | undefined) => { const l = cur || []; if (l.some((r) => r.by === uid && r.target === p.target && r.status === 'open' && r.kind === p.kind)) { id = -1; return l; } id = (l[l.length - 1]?.id || 0) + 1; l.push({ id, by: uid, target: p.target, kind: p.kind, reason, category: cat, ctx: p.ctx && { matchId: String(p.ctx.matchId || '').slice(0, 64) || undefined, txId: String(p.ctx.txId || '').slice(0, 64) || undefined, clanId: String(p.ctx.clanId || '').slice(0, 64) || undefined }, shot: shot ? `shot:${id}` : undefined, evidence, at: this.now(), status: 'open', riskCase: ['cheat', 'suspicious_money', 'transfer'].includes(cat) ? `RC:${p.kind === 'clan' ? 'clan' : 'u'}:${p.target}:report` : undefined }); return l.slice(-2000); });
+      if (id > 0 && shot) await this.store.kvPut(`soc:shot:${id}`, shot); // ekran görüntüsü yalnız yönetici uçlarından okunur; hedefe/raporlayana geri sunulmaz
       return id < 0 ? { error: 'duplicate' } : { ok: true as const, id }; });
   }
+  /** Raporlayanın kendi raporları: yalnız durum + gerekçeli sonuç; hedef kimliği/ekran görüntüsü yok. Hedef kullanıcı raporlayanı hiçbir yerden göremez. */
+  async myReports(uid: number) { return (((await this.store.kvGet('soc:reports')) as any[]) || []).filter((r) => r.by === uid).map((r) => ({ id: r.id, kind: r.kind, category: r.category, status: r.status, at: r.at, note: r.status === 'resolved' ? r.note : undefined })); }
+  async shot(id: number) { return (await this.store.kvGet(`soc:shot:${id}`)) as { type: string; data: string } | undefined; }
   async reports(status?: string) { const l = ((await this.store.kvGet('soc:reports')) as any[]) || []; return status ? l.filter((r) => r.status === status) : l; }
   /** Moderatör kararı: dismiss | warn | mute (24 sa DM/sohbet) | ban. Rapor tek kez sonuçlanır. */
-  async resolve(id: number, action: 'dismiss' | 'warn' | 'mute' | 'ban', actor: string): Promise<{ ok: true } | Err> {
+  async resolve(id: number, action: 'dismiss' | 'warn' | 'mute' | 'ban', actor: string, note?: string): Promise<{ ok: true } | Err> {
     return this.lock(async () => { const l = (((await this.store.kvGet('soc:reports')) as any[]) || []); const r = l.find((x) => x.id === id); if (!r) return { error: 'not_found' }; if (r.status !== 'open') return { error: 'already_resolved' };
       if (r.kind === 'clan') { if (action === 'mute' || action === 'ban') return { error: 'invalid_action_for_clan' }; if (action === 'warn') await this.store.kvUpdate(`soc:warn:clan:${r.target}`, (c: number | undefined) => (c || 0) + 1); } else
       if (action === 'mute') await this.store.kvPut(`soc:mute:${r.target}`, this.now() + MUTE_MS); else if (action === 'ban') await this.store.ban(r.target, true); else if (action === 'warn') await this.store.kvUpdate(`soc:warn:${r.target}`, (c: number | undefined) => (c || 0) + 1);
-      r.status = 'resolved'; r.action = action; r.by_admin = actor; r.resolvedAt = this.now(); await this.store.kvPut('soc:reports', l); await this.clans.audit(actor, 'social.report', { id, action, target: r.target }); return { ok: true as const }; });
+      r.status = 'resolved'; r.action = action; r.note = String(note || '').slice(0, 300); r.by_admin = actor; r.resolvedAt = this.now(); await this.store.kvPut('soc:reports', l); await this.clans.audit(actor, 'social.report', { id, action, target: r.target }); return { ok: true as const }; });
   }
 
   // ---- Ezeli rakip / dostluk maçı / rövanş ----

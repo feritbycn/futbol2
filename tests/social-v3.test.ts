@@ -75,7 +75,7 @@ describe('38/64 arkadaşlar ve mesajlar (HTTP + gerçek motor)', () => {
     const spy = await (await call('GET', `/api/social/dm/${b.id}`, c.tk)).json(); expect(spy.msgs).toEqual([]); const real = await (await call('GET', `/api/social/dm/${a.id}`, b.tk)).json(); expect(real.msgs.map((m: any) => m.body)).toEqual(['selam']);
     expect((await call('POST', '/api/social/challenge', a.tk, { userId: b.id, kind: 'friendly' })).status).toBe(200); const acc = await call('POST', '/api/social/challenge/accept', b.tk, { userId: a.id }); expect(acc.status).toBe(200); const res = await acc.json(); expect(res.score.length).toBe(2); expect((await (await call('GET', `/api/social/h2h/${b.id}`, a.tk)).json()).h2h.log.length).toBe(1);
     expect((await call('POST', '/api/social/challenge', a.tk, { userId: b.id, kind: 'rematch' })).status).toBe(200);
-    const rp = await (await call('POST', '/api/social/report', a.tk, { target: b.id, kind: 'user', reason: 'test' })).json(); expect(rp.ok).toBe(true); expect((await call('GET', '/api/admin/social/reports', null)).status).toBe(401); expect((await call('POST', `/api/admin/social/reports/${rp.id}`, null, { action: 'warn' }, { 'x-admin-token': 'adm' })).status).toBe(200);
+    const rp = await (await call('POST', '/api/social/report', a.tk, { target: b.id, kind: 'user', reason: 'test' })).json(); expect(rp.ok).toBe(true); expect((await call('GET', '/api/admin/social/reports', null)).status).toBe(401); expect((await call('POST', `/api/admin/social/reports/${rp.id}`, null, { action: 'warn', note: 'gerekçe' }, { 'x-admin-token': 'adm' })).status).toBe(200);
     expect((await (await call('GET', '/api/social/weekly', a.tk)).json()).dmSent).toBe(1);
   });
 });

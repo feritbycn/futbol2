@@ -21,14 +21,16 @@ export function registerSocial(app: express.Express, svc: SocialService, auth: e
   R.get('/social/announcements', auth, lim, async (q, r) => out(r, await svc.announcements(uid(q))));
   R.post('/social/announce', auth, lim, async (q, r) => { const b = P(z.object({ title: z.string().max(80), body: z.string().max(600), audience: z.enum(['all', 'officers']).optional() }), q, r); if (b) out(r, await svc.announce(uid(q), b)); });
   R.post('/social/invite', auth, lim, async (q, r) => { const b = P(id, q, r); if (b) out(r, await svc.inviteFriend(uid(q), b.userId)); });
-  R.post('/social/report', auth, lim, async (q, r) => { const b = P(z.object({ target: z.number().int(), kind: z.enum(['user', 'dm', 'announce', 'clan']), reason: z.string().max(300) }), q, r); if (b) out(r, await svc.report(uid(q), b)); });
+  R.post('/social/report', auth, lim, async (q, r) => { const b = P(z.object({ target: z.number().int(), kind: z.enum(['user', 'dm', 'announce', 'clan']), reason: z.string().max(300), category: z.string().max(30).optional(), ctx: z.object({ matchId: z.string().max(64).optional(), txId: z.string().max(64).optional(), clanId: z.string().max(64).optional() }).optional(), shot: z.object({ type: z.string().max(20), size: z.number().int(), data: z.string().max(450_000) }).optional() }), q, r); if (b) out(r, await svc.report(uid(q), b)); });
+  R.get('/social/reports/mine', auth, lim, async (q, r) => r.json({ reports: await svc.myReports(uid(q)) }));
   R.post('/social/rival', auth, lim, async (q, r) => { const b = P(z.object({ userId: z.number().int(), on: z.boolean() }), q, r); if (b) out(r, await svc.setRival(uid(q), b.userId, b.on)); });
   R.get('/social/h2h/:id', auth, lim, async (q, r) => r.json({ h2h: await svc.h2h(uid(q), Number(q.params.id)), open: await svc.challengeOf(uid(q), Number(q.params.id)) }));
   R.post('/social/challenge', auth, lim, async (q, r) => { const b = P(z.object({ userId: z.number().int(), kind: z.enum(['friendly', 'rematch']) }), q, r); if (b) out(r, await svc.challenge(uid(q), b.userId, b.kind)); });
   R.post('/social/challenge/accept', auth, lim, async (q, r) => { const b = P(id, q, r); if (b) out(r, await svc.accept(uid(q), b.userId)); });
   R.post('/social/challenge/decline', auth, lim, async (q, r) => { const b = P(id, q, r); if (b) out(r, await svc.decline(uid(q), b.userId)); });
   R.get('/social/weekly', auth, lim, async (q, r) => r.json(await svc.weekly(uid(q))));
+  R.get('/admin/social/reports/:id/shot', admin, async (q, r) => { const x = (await svc.shot(Number(q.params.id))); if (!x) { r.status(404).json({ error: 'not_found' }); return; } r.setHeader('Content-Type', x.type); r.setHeader('X-Content-Type-Options', 'nosniff'); r.setHeader('Cache-Control', 'private, no-store'); r.send(Buffer.from(x.data, 'base64')); });
   R.get('/admin/social/reports', admin, async (q, r) => r.json(await svc.reports(q.query.status ? String(q.query.status) : undefined)));
-  R.post('/admin/social/reports/:id', admin, async (q, r) => { const b = P(z.object({ action: z.enum(['dismiss', 'warn', 'mute', 'ban']) }), q, r); if (b) out(r, await svc.resolve(Number(q.params.id), b.action, 'admin')); });
+  R.post('/admin/social/reports/:id', admin, async (q, r) => { const b = P(z.object({ action: z.enum(['dismiss', 'warn', 'mute', 'ban']), note: z.string().min(3).max(300) }), q, r); if (b) out(r, await svc.resolve(Number(q.params.id), b.action, 'admin', b.note)); });
   app.use('/api', R);
 }
