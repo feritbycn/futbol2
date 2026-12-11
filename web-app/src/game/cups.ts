@@ -7,6 +7,7 @@ import type { Save } from './state';
 import { MY_ID, once, world, leagueOf, matchConfig, botSetup, clubDef, standings, YELLOW_LIMIT } from './state';
 import { recordPenalty, onSuspensionsTick } from './discipline';
 import * as C from './club';
+import * as Prz from './prizes';
 import * as Career from './careerHist';
 import { calRead } from './calendar';
 
@@ -62,8 +63,13 @@ function applyMine(s: Save, f: S.CupFix, res: MatchResult, cup: S.CupKind = 'nat
   onSuspensionsTick(s, susBefore);
   return { gf, ga, won };
 }
-const PRIZE_K: Record<string, number> = { G: 0.004, R32: 0.006, R16: 0.01, QF: 0.02, SF: 0.04, F: 0.08 };
-function prizeFor(s: Save, ed: S.CupEdition, f: S.CupFix, won: boolean) { const lg = leagueOf(s.leagueId), k = (ed.cup === 'champions' ? 1.4 : ed.cup === 'world' ? 1.2 : ed.cup === 'national' ? 0.7 : 1) * (PRIZE_K[f.stage.startsWith('G') ? 'G' : f.stage] || 0.01); const amt = Math.round(lg.prizeFirst * k * (won ? 1 : 0.35)); if (amt > 0) C.book(s, { cat: 'prizes', amt, key: `cupprize:${f.id}`, note: CUP_NAME_TR[ed.cup] }); return amt; }
+/** V3/14: tur/olay ödülleri (Şampiyonlar Arenası). Eski maç başı ödeme kaldırıldı; geçmiş kayıtlar defterde korunur. */
+function roundPrizes(s: Save, ed: S.CupEdition, f: S.CupFix, r: { won: boolean; gf: number; ga: number }) {
+  if (ed.cup !== 'champions') return; const hasStage = (st: string) => ed.fixtures.some((x) => x.stage === st);
+  Prz.payChampEvent(s, ed.id, 'entry');
+  if (f.stage.startsWith('G')) { if (r.won) Prz.payChampEvent(s, ed.id, 'win', f.id); else if (r.gf === r.ga) Prz.payChampEvent(s, ed.id, 'draw', f.id); }
+  else if (f.stage === 'R16' || f.stage === 'QF' || f.stage === 'SF' || f.stage === 'F') Prz.payChampEvent(s, ed.id, f.stage, undefined, hasStage(f.stage));
+}
 /** Oyuncunun kupa maçı: GERÇEK maç motoru; sonuç kayda ve tabloya yazılır, diğer maçlar oynanır, kupa bittiyse kayıt/haber/taraftar/ödül işlenir. */
 /** V3/12: eleme maçlarında uzatma + seri penaltı kuralları (grup maçında beraberlik geçerli). */
 export const cupRules = (f: S.CupFix) => (f.stage.startsWith('G') ? {} : { extraTime: true, penalties: true });
@@ -73,7 +79,7 @@ export function liveConfig(s: Save, f: S.CupFix, o?: Partial<{ mode: Save['mode'
 /** Ortak sonuç yerleştirme: sonuç, tablo, ödül, haber, diğer maçlar, kupa kapanışı. Canlı ve otomatik yol aynı fonksiyonu kullanır. */
 export function completeMine(s: Save, ed: S.CupEdition, f: S.CupFix, res: MatchResult, auto = false) {
   const r = applyMine(s, f, res, ed.cup); C.settleCupGate(s, f);
-  S.settle(ed, f, res.score[0], res.score[1], auto, res.penalties as [number, number] | undefined); prizeFor(s, ed, f, r.won);
+  S.settle(ed, f, res.score[0], res.score[1], auto, res.penalties as [number, number] | undefined); roundPrizes(s, ed, f, r);
   if (auto) S.pushNews(C.ensureEco(s), { tone: r.won ? 'pos' : r.gf === r.ga ? 'neu' : 'neg', icon: 'trophy', key: 'news.cupAuto', cat: 'cups', go: 'cups', p: { cup: CUP_NAME_TR[ed.cup], opp: clubDef(s, f.home === MY_ID ? f.away : f.home).name, score: `${r.gf}–${r.ga}` }, ev: `cupauto:${f.id}` }, s.season, s.round, true);
   runOthers(s, ed, f.day); finalize(s, ed); return { ok: true as const, ...r, fix: f };
 }
@@ -106,7 +112,8 @@ function finalize(s: Save, ed: S.CupEdition) {
   const squad = s.players.filter((p) => s.lineupIds.includes(p.id)).map((p) => ({ id: p.id, name: p.name, pos: p.position })); const scorers = seasonScorers(s);
   const row = standings(s).find((r) => r.id === MY_ID); const rank = standings(s).findIndex((r) => r.id === MY_ID) + 1;
   cs.archive.push({ id: ed.id, cup: ed.cup, season: ed.season, place, opp, score: sc, day: fin?.day || 0, rank, squad, scorers, league: row ? { rank, pts: row.points } : undefined });
-  if (place === 'champion') { s.trophies++; C.fanSeason(s, FAN_EV[ed.cup], `cup:${ed.id}`); news(s, 'news.cupChampion', ed.cup, 'pos'); const lg = leagueOf(s.leagueId); C.book(s, { cat: 'prizes', amt: Math.round(lg.prizeFirst * (ed.cup === 'champions' ? 0.5 : ed.cup === 'national' ? 0.2 : 0.3)), key: `cupchamp:${ed.id}`, note: CUP_NAME_TR[ed.cup] }); }
+  if (place === 'champion') { s.trophies++; C.fanSeason(s, FAN_EV[ed.cup], `cup:${ed.id}`); news(s, 'news.cupChampion', ed.cup, 'pos'); const lg = leagueOf(s.leagueId); void lg; }
+  { const hasSF = ed.fixtures.some((x) => x.stage === 'SF'); const pl = place === 'champion' ? 1 : place === 'final' ? 2 : place === 'semi' && hasSF ? 3 : 0; if (pl) Prz.payPlacement(s, ed.cup, pl as 1 | 2 | 3, ed.id, CUP_NAME_TR[ed.cup]); }
 }
 export function groupRows(ed: S.CupEdition) { return ed.groups.map((_, gi) => S.groupTable(ed, gi)); }
 /** Lig şampiyonluğu müze kaydı (sezon sonu, gerçek sıralamadan, bir kez). */

@@ -36,6 +36,7 @@ import * as Packs from './packs';
 import * as National from './national';
 import { nextUserMatch } from './fixtureHub';
 import * as Cups from './cups';
+import * as Prz from './prizes';
 import * as WN from './worldNews';
 import * as Press from './press';
 import * as Away from './away';
@@ -311,7 +312,7 @@ export function endSeason(s: Save): SeasonSummary {
   const champion = rank === 1;
   const promoted = lg.tier > 1 && rank <= lg.upSpots;
   const relegated = lg.downSpots > 0 && rank > lg.teams - lg.downSpots;
-  const prize = Math.round(lg.prizeFirst * Math.max(0.05, 1 - (rank - 1) / lg.teams));
+  const prize = Prz.leaguePrize(s, rank, lg.teams);
   C.book(s, { cat: 'prizes', amt: prize, key: `prize:${s.season}` }); if (champion) { s.titles++; s.trophies++; addXp(s, 120); Cel.noteLeagueTitle(s); Prep.payChampPrime(s); Packs.grantPack(s, 'gold', `title:${s.season}`); } addXp(s, 40); Coach.onSeasonEnd(s, !!champion); WR.onSeasonEnd(s);
   let newLeagueId = s.leagueId;
   if (promoted) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier - 1}`;
