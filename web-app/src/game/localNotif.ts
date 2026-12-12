@@ -21,7 +21,7 @@ const CH: Record<NCatKey, string> = { match: 'match', train: 'team', transfer: '
 export function plan(s: Save, now = Date.now()): Planned[] {
   const out: Planned[] = []; const P = prefsOf(s); const club = s.club.name; const f = G.myFixture(s); const live = MS.get();
   if (f && s.nextMatchAt && !(live && !live.finished)) { const opp = G.clubDef(s, f.home === G.MY_ID ? f.away : f.home).name;
-    out.push({ key: `match-ready:${f.id}`, cat: 'match', at: s.nextMatchAt, title: 'Maç hazır', body: `${club} — ${opp} karşılaşması oynanmaya hazır.`, go: 'prematch', channel: CH.match });
+    out.push({ key: `match-ready:${f.id}`, cat: 'match', at: s.nextMatchAt, title: 'Maç saati geldi!', body: `${club} — ${opp} maçının vakti geldi. Kadronu kontrol edip maça girebilirsin; maç sen başlatana kadar başlamaz.`, go: 'prematch', channel: CH.match });
     if (s.nextMatchAt - now > 5 * 60_000) out.push({ key: `match-soon:${f.id}`, cat: 'match', at: s.nextMatchAt - 5 * 60_000, title: 'Maça 5 dakika kaldı', body: `${club} — ${opp} maçı birazdan hazır.`, go: 'prematch', channel: CH.match }); }
   const done: Record<number, string[]> = {}; for (const j of TR.jobs(s)) { if (j.kind !== 'train') continue; const p = s.players.find((x) => x.id === j.pid); (done[Math.round(j.endAt / 60_000)] ||= []).push(p?.name || ''); }
   for (const [m, names] of Object.entries(done)) out.push({ key: `train-done:${m}`, cat: 'train', at: Number(m) * 60_000, title: 'Antrenman tamamlandı', body: names.length > 1 ? `${names[0]} ve ${names.length - 1} futbolcunun antrenmanı bitti.` : `${names[0]}'in antrenmanı bitti.`, go: 'training', channel: CH.train });
