@@ -3,8 +3,9 @@ import type { MatchResult } from '@fi/match-engine';
 import type { Save } from './state';
 import { clubDef, MY_ID } from './state';
 import * as KC from './coach';
+import { FORMATIONS } from '@fi/shared';
 
-export const REPLAY_SCHEMA = 1; export const ENGINE_VERSION = 'v3.5';
+export const REPLAY_SCHEMA = 2; export const ENGINE_VERSION = 'v3.5';
 export type Comp = { kind: 'league' | 'cup' | 'clan' | 'friendly'; name: string };
 export interface RepEv { i: number; t: number; m: number; x?: number; h: number; ty: string; sd: 'home' | 'away'; p?: string; a?: string; o?: string; px?: number; py?: number; sc?: [number, number]; d?: Record<string, number | string | boolean> }
 export interface RepPlayer { id: string; n: string; pos: string; st: 0 | 1; rt: number }
@@ -15,6 +16,10 @@ export interface Rec {
   names: Record<string, string>; players: { home: RepPlayer[]; away: RepPlayer[] };
   stats: { shots: [number, number]; onT: [number, number]; corners: [number, number]; fouls: [number, number]; poss: number; yellow: [number, number]; red: [number, number] };
   ev: RepEv[];
+  /** v2: motorun kaydettiği top konumları [tik, x, y, 0=ev|1=dep] (olay dışı 'attack/counter/throwIn' dahil); gerçek oyuncu hareketi YOK */
+  bt?: [number, number, number, 0 | 1][];
+  /** v2: başlangıç 11'inden türetilen diziliş (temsili yerleşim için) */
+  form?: { home: string; away: string };
 }
 export interface Store { rec: Record<string, Rec>; order: string[]; fav: Record<string, 1> }
 export const CFG = { maxRecords: 100 }; // arşiv politikası: son N maç (favoriler hariç); yönetimden ayarlanabilir, kullanıcı kaydı habersiz silinmez (eski kayıtlar için 'Tekrar kaydı yok' gösterilir)
@@ -36,6 +41,7 @@ export const keyOf = (s: Save, fixtureId: string) => `s${s.season}:${fixtureId}`
 /** Maç kesinleşirken çağrılır (tek sefer, anahtarlı). Orijinal motor olayları sırasıyla, eventId = sıra numarası. */
 export function record(s: Save, fx: { id: string; home: string; away: string; round: number }, res: MatchResult, comp: Comp, now = Date.now()): string {
   const S = st(s); const key = keyOf(s, fx.id); if (S.rec[key]) return key; const names: Record<string, string> = {}; const ev: RepEv[] = []; let i = 0;
+  const bt: [number, number, number, 0 | 1][] = []; for (const e of res.events) { if (e.x != null && e.y != null && e.type !== 'tactic') { const b = bt[bt.length - 1]; const poss = (e.type === 'save' || e.type === 'foul' || e.type === 'handball') ? (e.side === 'home' ? 1 : 0) : (e.side === 'home' ? 0 : 1); const q: [number, number, number, 0 | 1] = [e.tick, Math.round(e.x * 100) / 100, Math.round(e.y * 100) / 100, poss as 0 | 1]; if (!b || b[0] !== q[0] || b[1] !== q[1] || b[2] !== q[2]) bt.push(q); } }
   for (const e of res.events) { if (SKIP.has(e.type)) continue; const r: RepEv = { i: i++, t: e.tick, m: e.minute, h: e.half, ty: e.type, sd: e.side };
     if (e.extra) r.x = e.extra; if (e.playerId) { r.p = e.playerId; if (e.playerName) names[e.playerId] = e.playerName; } if (e.assistId) { r.a = e.assistId; if (e.assistName) names[e.assistId] = e.assistName; } if (e.otherId) { r.o = e.otherId; if (e.otherName) names[e.otherId] = e.otherName; }
     if (e.x != null && e.y != null) { r.px = Math.round(e.x * 100) / 100; r.py = Math.round(e.y * 100) / 100; } if (e.type === 'goal' || e.type === 'penaltyScored' || e.type === 'fulltime') r.sc = [e.score[0], e.score[1]]; if (e.data && Object.keys(e.data).length) r.d = e.data as any; ev.push(r); }
@@ -44,8 +50,11 @@ export function record(s: Save, fx: { id: string; home: string; away: string; ro
   const rec: Rec = { v: REPLAY_SCHEMA, key, season: s.season, round: fx.round, fixtureId: fx.id, comp, playedAt: now, engine: ENGINE_VERSION, quality: 'events', home: { id: fx.home, name: hd.name, short: hd.short }, away: { id: fx.away, name: ad.name, short: ad.short }, mine,
     score: [res.score[0], res.score[1]], pens: res.penalties ? [res.penalties[0], res.penalties[1]] : undefined, extraTime: !!res.extraTime, ticks: res.ticks, coach: { home: mine === 'home' ? co?.name || null : null, away: mine === 'away' ? co?.name || null : null }, names, players: { home: pl('home'), away: pl('away') },
     stats: { shots: [H.shots, A.shots], onT: [H.onTarget, A.onTarget], corners: [H.corners, A.corners], fouls: [H.fouls, A.fouls], poss: Math.round((H.possessionTicks / pt) * 100), yellow: [H.yellow, A.yellow], red: [H.red, A.red] }, ev };
+  rec.bt = bt; rec.form = { home: guessForm(rec.players.home), away: guessForm(rec.players.away) };
   S.rec[key] = rec; S.order.unshift(key); trim(S); flush(s); return key;
 }
+/** Başlangıç 11'indeki mevkilerle en uyumlu diziliş (kayıtlı bilgi yoksa). */
+export function guessForm(pl: RepPlayer[]): string { const c: Record<string, number> = {}; for (const p of pl.filter((x) => x.st)) c[p.pos] = (c[p.pos] || 0) + 1; let best = FORMATIONS[0].id, bs = -1; for (const f of FORMATIONS) { const fc: Record<string, number> = {}; for (const sl of f.slots) fc[sl.pos] = (fc[sl.pos] || 0) + 1; let sc = 0; for (const k of new Set([...Object.keys(c), ...Object.keys(fc)])) sc -= Math.abs((c[k] || 0) - (fc[k] || 0)); if (sc > bs) { bs = sc; best = f.id; } } return best; }
 function trim(S: Store) { const keep = S.order.filter((k) => !S.fav[k]); for (const k of keep.slice(CFG.maxRecords)) { delete S.rec[k]; S.order.splice(S.order.indexOf(k), 1); } }
 export const recOf = (s: Save, key?: string): Rec | undefined => (key ? st(s).rec[key] : undefined);
 export function toggleFav(s: Save, key: string): boolean { const S = st(s); if (!S.rec[key]) return false; if (S.fav[key]) delete S.fav[key]; else S.fav[key] = 1; flush(s); return !!S.fav[key]; }
