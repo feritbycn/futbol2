@@ -51,6 +51,7 @@ const Reds = ({ n }: { n: number }) => (n > 0 ? <span className="hl-red" role="i
 const Crest18 = ({ id }: { id: string }) => { const s = useStore((x) => x.save)!; const club = id === MY_ID ? s.club : id ? clubDef(s, id) : undefined; return <span className="hl-crest" style={{ display: 'inline-flex' }}>{club ? <Emblem club={club as any} size={18} /> : <span style={{ width: 20, display: 'inline-block' }} />}</span>; };
 import { VarIcon, LiveIcon } from './VarIcon';
 import * as NL from '../game/notifLog';
+import * as EL from '../game/errlog';
 function HeaderCaps() {
   const s = useStore((x) => x.save)!, go = useStore((x) => x.go); useSyncExternalStore(MS.subscribe, MS.version); useSyncExternalStore(AB.subscribe, AB.version);
   const [, force] = React.useReducer((x: number) => x + 1, 0); React.useEffect(() => { const i = setInterval(force, 1000); return () => clearInterval(i); }, []);
@@ -74,6 +75,17 @@ function HeaderCaps() {
 }
 const tr0 = (s: { lang?: string }) => s.lang !== 'en';
 const compactGem = (n: number) => (Math.abs(n) >= 1_000_000 ? fmt(n) : n.toLocaleString(getLang() === 'tr' ? 'tr-TR' : undefined));
+export function ErrLogButton() {
+  const [open, setOpen] = React.useState(false); const [, bump] = React.useState(0); React.useEffect(() => EL.subscribe(() => bump((x) => x + 1)), []); const tr = getLang() === 'tr'; const n = EL.unseen(); const list = EL.all().slice().reverse();
+  return <>
+    <button className="rbtn hdr-log" onClick={() => { setOpen(true); EL.markSeen(); }} aria-label={tr ? 'Loglar' : 'Logs'}><Icon name="clock" size={18} />{n > 0 && <i className="dot">{n > 9 ? '9+' : n}</i>}<small style={{ fontSize: 9, display: 'block', lineHeight: 1 }}>{tr ? 'Loglar' : 'Logs'}</small></button>
+    {open && <Modal onClose={() => setOpen(false)}><h3>{tr ? 'Hata günlüğü' : 'Error log'} ({list.length})</h3>
+      <p className="sm mut">{tr ? 'Bu cihazda tutulur. Hata alırsan “Kopyala”ya basıp gönder.' : 'Stored on this device. Tap Copy and send it if you hit an error.'}</p>
+      <div style={{ maxHeight: '48vh', overflow: 'auto', textAlign: 'left' }}>{list.length === 0 ? <p className="sm mut">{tr ? 'Kayıtlı hata yok.' : 'No errors recorded.'}</p> : list.map((e, i) => <div key={i} className="card" style={{ marginBottom: 6 }}><small className="mut">{new Date(e.at).toLocaleString()} · {e.src}{e.screen ? ' · ' + e.screen : ''}</small><div className="sm" style={{ wordBreak: 'break-word' }}>{e.msg}</div>{e.stack && <details><summary className="sm mut">stack</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: 10 }}>{e.stack}</pre></details>}</div>)}</div>
+      <button className="btn full" onClick={() => { const x = EL.asText(); try { navigator.clipboard?.writeText(x); useStore.getState().notify(tr ? 'Kopyalandı' : 'Copied'); } catch { /* */ } }}>{tr ? 'Kopyala' : 'Copy'}</button>
+      <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => EL.clear()}>{tr ? 'Temizle' : 'Clear'}</button></Modal>}
+  </>;
+}
 export function ProfileBar() {
   const s = useStore((x) => x.save), go = useStore((x) => x.go), n = useStore((x) => x.notifCount);
   if (!s) return null;
@@ -84,6 +96,7 @@ export function ProfileBar() {
       <HeaderCaps />
       <div className="hdr-bal"><Capsule kind="gold" icon="coin" value={money(s.money)} full={fullNum(s.money)} onPlus={() => go('store')} /><Capsule kind="gem" icon="gem" value={compactGem(s.diamonds)} full={fullNum(s.diamonds)} onPlus={() => go('store')} /></div>
       {(() => { const pn = V34.activeCount(s); return <button className="rbtn hdr-proc" onClick={() => go('processes')} aria-label={tr0(s) ? `İşlemler (${pn})` : `Processes (${pn})`}><Icon name="clock" size={18} />{pn > 0 && <i className="dot dot-b">{pn > 99 ? '99+' : pn}</i>}</button>; })()}
+      <ErrLogButton />
       <button className="rbtn hdr-bell" onClick={() => go('notifications')} aria-label={tr0(s) ? 'Bildirimler' : 'Notifications'}><Icon name="bell" size={18} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`} aria-label={`${n}`}>{n > 99 ? '99+' : n}</i>}</button>
     </div>
   );

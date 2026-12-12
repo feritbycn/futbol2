@@ -194,7 +194,9 @@ export function squadGuard(s: Save): { lineupIds: string[]; benchIds: string[]; 
   return { lineupIds: xi, benchIds: bench, swaps, blocked };
 }
 function mySetupBase(s: Save, over: Partial<{ mode: Save['mode']; tactics: Tactics }> = {}): TeamSetup {
-  const players = s.players.filter((p) => !(p as any)._loanedOut && !(p as any).trainBusy); const sg = squadGuard(s);
+  let players = s.players.filter((p) => !(p as any)._loanedOut && !(p as any).trainBusy); const sg = squadGuard(s);
+  /* V3.8: antrenmandaki oyuncular çıkarılınca 11 kişi kalmıyorsa (toplu antrenman) maç engellenmez: meşgul oyuncular da havuza girer */
+  if (players.length < 14) players = s.players.filter((p) => !(p as any)._loanedOut);
   const b = s.boosts;
   return buildSetup({
     clubId: MY_ID, name: s.club.name, short: s.club.short, color: s.kits?.home.c1 || s.club.colors[0], gender: s.club.gender, players, formationId: s.formationId,

@@ -82,6 +82,7 @@ import { needsTeam } from './game/manager';
 import { MiniMatch } from './ui/MiniMatch';
 import { AdOverlay } from './screens/adFlow';
 import * as MS from './game/matchservice';
+import * as EL from './game/errlog';
 import { Replays, ReplayView } from './screens/replay';
 import { ClanHub, ClanTasks, ClanLedger, ClanTest, ClanStadiumScreen, ClanFacilitiesScreen, ClanStaffScreen, ClanSponsorsScreen } from './screens/clanv2';
 const SCREENS: Record<string, React.ComponentType> = {
@@ -94,7 +95,7 @@ class ScreenBoundary extends React.Component<{ screenKey: string; children: Reac
   state = { err: null as Error | null, key: this.props.screenKey };
   static getDerivedStateFromError(err: Error) { return { err }; }
   static getDerivedStateFromProps(p: { screenKey: string }, st: { key: string; err: Error | null }) { return p.screenKey !== st.key ? { err: null, key: p.screenKey } : null; }
-  componentDidCatch(err: Error) { try { localStorage.setItem('fi_last_error', JSON.stringify({ at: Date.now(), screen: this.props.screenKey, msg: String(err?.message || err).slice(0, 300), stack: String(err?.stack || '').slice(0, 800) })); } catch { /* yok say */ } }
+  componentDidCatch(err: Error) { try { EL.add('screen', err, this.props.screenKey); } catch { /* */ } try { localStorage.setItem('fi_last_error', JSON.stringify({ at: Date.now(), screen: this.props.screenKey, msg: String(err?.message || err).slice(0, 300), stack: String(err?.stack || '').slice(0, 800) })); } catch { /* yok say */ } }
   render() {
     if (!this.state.err) return this.props.children;
     const tr = (useStore.getState().save?.lang || 'tr') === 'tr';
