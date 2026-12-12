@@ -1,4 +1,5 @@
 // V3.7: maç tekrarı — orijinal maç olaylarının DEĞİŞMEZ kaydı. Tekrar izleme salt okunurdur: kayıt yalnız maç kesinleşirken (tek yetkili işlem) yazılır; izleme hiçbir kariyer verisini değiştirmez.
+import * as PL from './posLib';
 import type { MatchResult } from '@fi/match-engine';
 import type { Save } from './state';
 import { clubDef, MY_ID } from './state';
@@ -7,7 +8,7 @@ import { FORMATIONS } from '@fi/shared';
 
 export const REPLAY_SCHEMA = 2; export const ENGINE_VERSION = 'v3.5';
 export type Comp = { kind: 'league' | 'cup' | 'clan' | 'friendly'; name: string };
-export interface RepEv { i: number; t: number; m: number; x?: number; h: number; ty: string; sd: 'home' | 'away'; p?: string; a?: string; o?: string; px?: number; py?: number; sc?: [number, number]; d?: Record<string, number | string | boolean> }
+export interface RepEv { i: number; t: number; m: number; x?: number; h: number; ty: string; sd: 'home' | 'away'; p?: string; a?: string; o?: string; vid?: string; av?: string; px?: number; py?: number; sc?: [number, number]; d?: Record<string, number | string | boolean> }
 export interface RepPlayer { id: string; n: string; pos: string; st: 0 | 1; rt: number }
 export interface Rec {
   v: number; key: string; season: number; round: number; fixtureId: string; comp: Comp; playedAt: number; engine: string; quality: 'events';
@@ -45,6 +46,7 @@ export function record(s: Save, fx: { id: string; home: string; away: string; ro
   for (const e of res.events) { if (SKIP.has(e.type)) continue; const r: RepEv = { i: i++, t: e.tick, m: e.minute, h: e.half, ty: e.type, sd: e.side };
     if (e.extra) r.x = e.extra; if (e.playerId) { r.p = e.playerId; if (e.playerName) names[e.playerId] = e.playerName; } if (e.assistId) { r.a = e.assistId; if (e.assistName) names[e.assistId] = e.assistName; } if (e.otherId) { r.o = e.otherId; if (e.otherName) names[e.otherId] = e.otherName; }
     if (e.x != null && e.y != null) { r.px = Math.round(e.x * 100) / 100; r.py = Math.round(e.y * 100) / 100; } if (e.type === 'goal' || e.type === 'penaltyScored' || e.type === 'fulltime') r.sc = [e.score[0], e.score[1]]; if (e.data && Object.keys(e.data).length) r.d = e.data as any; ev.push(r); }
+  { const hist: Record<string, PL.Hist> = {}; for (const r of ev) { const ty = PL.typeOfEvent(r.ty); if (!ty) continue; const h = (hist[ty] ||= PL.newHist()); const v = PL.pick(ty, { matchId: key, eventId: r.i, engineVersion: ENGINE_VERSION, side: r.sd === 'home' ? 0 : 1 }, h); PL.remember(h, v); r.vid = v.vid; r.av = PL.ANIM_VERSION; } } // V3.9: görsel senaryo kimliği KALICI kaydedilir (kütüphane sonra değişse de eski maç yeniden yazılmaz); motor olayını değiştirmez
   const mine = fx.home === MY_ID ? 'home' : 'away'; const H = res.stats.home, A = res.stats.away; const pt = Math.max(1, H.possessionTicks + A.possessionTicks); const co: any = KC.coachSt(s).cur; const hd = clubDef(s, fx.home), ad = clubDef(s, fx.away);
   const pl = (side: 'home' | 'away'): RepPlayer[] => res.players.filter((p) => p.side === side && (p.started || p.minutes > 0)).map((p) => ({ id: p.id, n: p.name, pos: p.pos as string, st: p.started ? 1 : 0, rt: Math.round(p.rating * 10) / 10 }));
   const rec: Rec = { v: REPLAY_SCHEMA, key, season: s.season, round: fx.round, fixtureId: fx.id, comp, playedAt: now, engine: ENGINE_VERSION, quality: 'events', home: { id: fx.home, name: hd.name, short: hd.short }, away: { id: fx.away, name: ad.name, short: ad.short }, mine,

@@ -7,13 +7,13 @@ const T0 = 1_800_000_000_000, MIN = 60_000;
 const entry = (s: G.Save, now: number) => MD.tick(s, now)!;
 describe('V3.8 maç günü bariyeri', () => {
   it('kayıt oluşur: kickoff>=hazırlık+0; publishAt=kickoff-60dk; remindAt=kickoff-10dk', () => {
-    const s = mk(); s.nextMatchAt = T0 + 120 * MIN; const e = entry(s, T0); expect(e.status).toBe('DRAFT'); expect(e.kickoffAt - e.remindAt).toBe(10 * MIN); expect(e.kickoffAt - e.publishAt).toBeLessThanOrEqual(60 * MIN); expect(MD.gate(s, T0).ok).toBe(false);
+    const s = mk(); s.nextMatchAt = T0 + 120 * MIN; const e = entry(s, T0); expect(e.status).toBe('DRAFT'); expect(e.kickoffAt - e.remindAt).toBe(10 * MIN); expect(e.kickoffAt - e.publishAt).toBe(5 * MIN); expect(MD.gate(s, T0).ok).toBe(false);
   });
-  it('sınır: kickoff-61 dk açıklanmaz; -60 açıklanır+kilit; -59 kilitli', () => {
+  it('sınır: kickoff-6 dk açıklanmaz; -5 açıklanır+kilit; -4 kilitli', () => {
     const s = mk(); s.nextMatchAt = T0 + 300 * MIN; const e = entry(s, T0); const k = e.kickoffAt;
-    entry(s, k - 61 * MIN); expect(e.status).toBe('DRAFT'); expect(MD.isLocked(s)).toBe(false);
-    entry(s, k - 60 * MIN); expect(e.status).toBe('PUBLISHED_LOCKED'); expect(MD.isLocked(s, k - 60 * MIN)).toBe(true);
-    entry(s, k - 59 * MIN); expect(e.status).toBe('PUBLISHED_LOCKED');
+    entry(s, k - 6 * MIN); expect(e.status).toBe('DRAFT'); expect(MD.isLocked(s)).toBe(false);
+    entry(s, k - 5 * MIN); expect(e.status).toBe('PUBLISHED_LOCKED'); expect(MD.isLocked(s, k - 5 * MIN)).toBe(true);
+    entry(s, k - 4 * MIN); expect(e.status).toBe('PUBLISHED_LOCKED');
   });
   it('T-10 bildirimi bir kez (dedupe), kickoff sonrası eski T-10 yazılmaz', () => {
     const s = mk(); s.nextMatchAt = T0 + 300 * MIN; const e = entry(s, T0); entry(s, e.remindAt + MIN); entry(s, e.remindAt + 2 * MIN); expect((s as any).nlog.filter((x: any) => x.key === 'match.t10').length).toBe(1);

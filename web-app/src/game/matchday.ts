@@ -15,7 +15,7 @@ import { nextUserMatch } from './fixtureHub';
 export type MStatus = 'DRAFT' | 'PUBLISHED_LOCKED' | 'READY_WAITING_USER' | 'IN_PROGRESS' | 'FINISHED' | 'POSTPONED' | 'CANCELLED';
 export interface MEntry { matchId: string; status: MStatus; comp: 'league' | 'cup'; prepStartAt: number; kickoffAt: number; publishAt: number; remindAt: number; lineupVersion: number; publishedAt?: number; lockedAt?: number; readyAt?: number; actualStartedAt?: number; actualFinishedAt?: number; src: 'new' | 'migrated' }
 export interface MDState { md: Record<string, MEntry>; lastFinishAt?: number; order: string[] }
-export const CFG = { enabled: true, prepMin: 60, publishMin: 60, remindMin: 10 };
+export const CFG = { enabled: true, prepMin: 60, publishMin: 5, remindMin: 10 };
 const min = 60_000;
 export const st = (s: Save): MDState => { const a = s as any; a.v38 ||= { md: {}, order: [] }; a.v38.md ||= {}; a.v38.order ||= []; return a.v38; };
 export const keyOf = (s: Save, fid: string) => `s${s.season}:${fid}`;
@@ -44,7 +44,7 @@ function catchUp(s: Save) { let i = 0; while (i++ < 14 && G.pendingUserDay(s) !=
 export function tick(s: Save, now = Date.now()): MEntry | null {
   const e = ensure(s, now); if (!e || e.status === 'IN_PROGRESS' || e.status === 'FINISHED' || e.status === 'READY_WAITING_USER') return e; const m = nextUserMatch(s); if (!m) return e;
   if (e.status === 'DRAFT' && now >= e.publishAt) publish(s, e, now);
-  if (e.status === 'PUBLISHED_LOCKED' && now >= e.remindAt && now < e.kickoffAt && now - e.remindAt < 8 * min) { const club = s.club.name, o = oppName(s, m); NL.addEntry(s, { id: `mt10:${e.matchId}`, cat: 'match', icon: 'clock', tone: 'neu', key: 'match.t10', title: 'Maça 10 dakika kaldı!', body: `${m.isHome ? club : o} – ${m.isHome ? o : club} karşılaşması birazdan başlayacak. Takımını son kez kontrol et.`, go: 'prematch' }, now); }
+  if ((e.status === 'PUBLISHED_LOCKED' || e.status === 'DRAFT') && now >= e.remindAt && now < e.kickoffAt && now - e.remindAt < 4 * min) { const club = s.club.name, o = oppName(s, m); NL.addEntry(s, { id: `mt10:${e.matchId}`, cat: 'match', icon: 'clock', tone: 'neu', key: 'match.t10', title: 'Maça 10 dakika kaldı!', body: `${m.isHome ? club : o} – ${m.isHome ? o : club} karşılaşması birazdan başlayacak. Takımını son kez kontrol et.`, go: 'prematch' }, now); }
   if (now >= e.kickoffAt && (e.status as MStatus) !== 'READY_WAITING_USER') { if (e.status === 'DRAFT') publish(s, e, now); catchUp(s); e.status = 'READY_WAITING_USER'; e.readyAt = now; }
   return e;
 }

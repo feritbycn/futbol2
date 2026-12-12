@@ -2,6 +2,7 @@
 // top = motorun kaydettiği top konumları (Hermite ile sürekli), oyuncular = diziliş + topa/oyun yönüne göre sürekli kayma + oyuncuya özgü (deterministik) koşu fazları.
 import { FORMATIONS } from '@fi/shared';
 import type { Rec, RepEv, Timeline } from './replay';
+import * as PL from './posLib';
 
 export const hs = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 export const u01 = (s: string) => hs(s) / 4294967296;
@@ -46,6 +47,13 @@ export function makeCtx(rec: Rec, tl: Timeline): Ctx {
   const extra: KF[] = []; for (const it of tl.items) { if (!SHOT_T.has(it.ev.ty)) continue; const sd = shooterSide(it.ev); const e = shotEnd(it.ev, sd, rec.key); if (!e) continue; const ox = it.ev.px ?? 0.88, oy = it.ev.py ?? 0.5;
     extra.push({ at: it.at, x: ox, y: oy, s: sd === 0 ? 1 : 0, lin: true, shot: { side: sd, res: e.res, ox, oy } }); extra.push({ at: it.at + 0.5, x: e.x, y: e.y, s: sd === 0 ? 1 : 0, lin: true });
     if (e.res === 'goal') { extra.push({ at: it.at + 2.2, x: e.x, y: e.y, s: sd === 0 ? 1 : 0 }); extra.push({ at: it.at + 3.4, x: 0.5, y: 0.5, s: sd === 0 ? 0 : 1 }); } }
+  // V3.9: kayıtlı senaryo kimliğinden (ev.vid) hücum geliştirme anahtarları: şuttan önceki ~1.6 sn'de pas ağı/koşu rotası; eski kayıtlarda (vid yok) eklenmez.
+  const lead: KF[] = []; const win: [number, number][] = [];
+  for (const it of tl.items) { if (!SHOT_T.has(it.ev.ty) || !it.ev.vid || it.ev.px == null) continue; const v = PL.BY_ID.get(it.ev.vid); if (!v || it.ev.av !== PL.ANIM_VERSION) continue; const sd = shooterSide(it.ev); const pl = PL.plan(v, `${rec.key}:${it.ev.i}`); const pre = pl.pts.slice(0, -1); if (pre.length < 2) continue;
+    const ox = it.ev.px, oy = it.ev.py ?? 0.5; const last = pre[pre.length - 1]; const dur = Math.min(1.7, Math.max(0.6, it.at - (win.length ? win[win.length - 1][1] : 0) - 0.3)); if (dur < 0.6) continue; const t0 = it.at - dur;
+    pre.forEach((q, i) => { const f = i / (pre.length - 1); let x = q.x + (ox - last.x) * f, y = q.y + (oy - last.y) * f; if (sd === 1) { x = 1 - x; y = 1 - y; } lead.push({ at: t0 + f * (dur - 0.05), x: clamp(x, 0.02, 0.98), y: clamp(y, 0.03, 0.97), s: sd === 0 ? 1 : 0, lin: q.k !== 'c' }); }); win.push([t0 - 0.02, it.at - 0.01]); }
+  const inWin = (a: number) => win.some((w) => a > w[0] && a < w[1]); for (let i = base.length - 1; i >= 0; i--) if (inWin(base[i].at)) base.splice(i, 1);
+  if (lead.length) for (const l of lead) extra.push(l);
   const all = [...base.map((b) => ({ ...b } as KF)), ...extra].sort((a, b) => a.at - b.at || (a.lin ? 1 : 0) - (b.lin ? 1 : 0));
   // aynı anda iki konum: şut kaydı baz konumu geçersiz kılar; çok yakın anahtarları ele
   for (const k of all) { const l = kf[kf.length - 1]; if (l && k.at - l.at < 0.02) { if ((k.shot && !l.shot) || (k.lin && !l.shot && !l.lin)) kf[kf.length - 1] = k; continue; } push(k); }

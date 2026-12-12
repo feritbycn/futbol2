@@ -49,7 +49,7 @@ describe('V3.6 A1/A2: kadro açıklama, revizyon, haber/bildirim', () => {
     const none = V.announce(s, 1_800_000_000_000, false); expect([false, true]).toContain(none.done); if (!(s as any).v36?.ann?.[f.id]) expect(none.done).toBe(false);
     const r = V.announce(s, 1_800_000_000_000, true); expect(V.annOf(s, f.id)).toBeTruthy(); const a = V.annOf(s, f.id); expect(a.rev).toBe(1); expect(a.home.xi.length).toBe(11); expect(a.away.xi.length).toBe(11); expect(a.home.bench.length).toBeGreaterThan(0); expect(r.fixtureId).toBe(f.id);
     expect(a.home.xi.some((x) => a.away.xi.includes(x))).toBe(false); expect(new Set([...a.home.xi, ...a.home.bench]).size).toBe(a.home.xi.length + a.home.bench.length);
-    V.announce(s, 1_800_000_001_000, true); V.announce(s, 1_800_000_002_000, true); const news = ((C.ensureEco(s) as any).news as any[]).filter((n) => n.key === 'news.lineups'); expect(news.length).toBe(1); expect(news[0].p.home).toBe(a.home.name); expect(news[0].go).toBe('prematch');
+    V.announce(s, 1_800_000_001_000, true); V.announce(s, 1_800_000_002_000, true); const news = ((C.ensureEco(s) as any).news as any[]).filter((n) => n.key === 'news.lineups'); expect(news.length).toBe(1); expect(news[0].p.home).toBe(a.home.name); expect(news[0].go).toBe('lineups');
     const ents = ((s as any).nlog as any[]).filter((x) => x.id.startsWith(`ln:s${s.season}:${f.id}`)); expect(ents.length).toBe(1); expect(ents[0].title).toBe('İlk 11’ler açıklandı!');
   });
   it('revizyon: kullanıcı kadrosu değişince rev 2 + değişenler + "Kadro güncellendi" bildirimi; rakip kadro yeniden üretilmez; kilitten sonra değişmez', () => {

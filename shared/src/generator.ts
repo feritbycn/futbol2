@@ -15,6 +15,8 @@ const ALT: Partial<Record<Position, Position[]>> = {
 };
 
 export const PORTRAITS_PER_GENDER = 100;
+/** Portre havuzu: 0–99 eski set, 100+ yeni animasyon portreleri (erkek 100–119, kadın 100–124). Kayıtlı oyuncuların portre kimliği değişmez. */
+export const PORTRAIT_COUNT: Record<string, number> = { m: 120, f: 125 };
 
 export interface GenOptions {
   gender: Gender;
@@ -110,7 +112,7 @@ export function generatePlayer(rngIn: Rng, o: GenOptions): Player {
     injury: null, suspension: 0,
     contract: { salary: weeklySalary(val), seasonsLeft: contractSeasons },
     skills,
-    portrait: `${gender.toLowerCase()}_${String(Math.abs(idx * 7 + rng.int(0, 239)) % PORTRAITS_PER_GENDER).padStart(3, '0')}`,
+    portrait: `${gender.toLowerCase()}_${String(Math.abs(idx * 7 + rng.int(0, 239)) % (PORTRAIT_COUNT[gender.toLowerCase()] || PORTRAITS_PER_GENDER)).padStart(3, '0')}`,
     marketValue: val,
     style: '',
     stats: emptyStats(),

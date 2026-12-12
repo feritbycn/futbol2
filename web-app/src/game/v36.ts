@@ -92,9 +92,9 @@ export function announce(s: Save, now = Date.now(), prepOpen = false): { done: b
 }
 function news(s: Save, a: Ann, rev: number, inn: string[], out: string[]) {
   const tr = s.lang !== 'en'; const p = { home: a.home.name, away: a.away.name, comp: a.comp, round: a.round, rev, ins: inn.join(', '), outs: out.join(', ') };
-  S.pushNews(C.ensureEco(s), { key: rev === 1 ? 'news.lineups' : 'news.lineupsRev', tone: 'neu', icon: 'shield', p, cat: 'league', go: 'prematch', ev: `ln:s${s.season}:${a.fixtureId}:${rev}` }, s.season, s.round);
-  NL.addEntry(s, { id: `ln:s${s.season}:${a.fixtureId}:${rev}`, cat: 'match', icon: 'shield', tone: 'neu', title: rev === 1 ? (tr ? 'İlk 11’ler açıklandı!' : 'Starting XIs announced!') : (tr ? 'Kadro güncellendi' : 'Lineup updated'),
-    body: rev === 1 ? (tr ? `${a.home.name} – ${a.away.name} karşılaşmasının kadroları belli oldu.` : `Lineups for ${a.home.name} – ${a.away.name} are confirmed.`) : (tr ? `${a.home.name} – ${a.away.name}: ${inn.join(', ')} ilk 11'e girdi.` : `${a.home.name} – ${a.away.name}: ${inn.join(', ')} now start.`), go: 'prematch', params: { fixtureId: a.fixtureId } });
+  S.pushNews(C.ensureEco(s), { key: rev === 1 ? 'news.lineups' : 'news.lineupsRev', tone: 'neu', icon: 'shield', p, cat: 'league', go: 'lineups', ev: `ln:s${s.season}:${a.fixtureId}:${rev}` }, s.season, s.round);
+  NL.addEntry(s, { id: `ln:s${s.season}:${a.fixtureId}:${rev}`, cat: 'match', icon: 'shield', tone: 'neu', go: 'lineups', title: rev === 1 ? (tr ? 'İlk 11’ler açıklandı!' : 'Starting XIs announced!') : (tr ? 'Kadro güncellendi' : 'Lineup updated'),
+    body: rev === 1 ? (tr ? `${a.home.name} – ${a.away.name} karşılaşmasının kadroları belli oldu.` : `Lineups for ${a.home.name} – ${a.away.name} are confirmed.`) : (tr ? `${a.home.name} – ${a.away.name}: ${inn.join(', ')} ilk 11'e girdi.` : `${a.home.name} – ${a.away.name}: ${inn.join(', ')} now start.`), params: { fixtureId: a.fixtureId } });
 }
 /** Maç başında kadro kesinleşir (atomik): mevcut açıklama güncellenir ve kilitlenir; kilitten sonra geriye dönük değişmez. */
 export function lock(s: Save, f: S.Fixture, now = Date.now()) {
