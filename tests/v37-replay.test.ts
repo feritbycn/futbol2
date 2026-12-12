@@ -37,7 +37,7 @@ describe('V3.7 maç tekrarı (gerçek kayıt)', () => {
   });
   it('filtre/sayfalama/favori: favori kayıtlar arşiv sınırında silinmez; yeniden kayıt (aynı maç) mükerrer olay yaratmaz', () => {
     const s = mk('rp5'); for (let j = 0; j < 5; j++) play(s); const keys = [...RP.st(s).order]; const nCup = RP.list(s, { kind: 'cup' }).total; expect(RP.list(s, { kind: 'league' }).total + nCup).toBe(keys.length); expect(RP.list(s, { kind: 'league' }).total).toBeGreaterThanOrEqual(5); expect(RP.list(s, { limit: 2, offset: 2 }).rows.length).toBe(2); expect(RP.list(s, { season: 99 }).total).toBe(0);
-    const k0 = keys[keys.length - 1]; expect(RP.toggleFav(s, k0)).toBe(true); const f = G.myFixture(s) ? null : null; void f; RP.CFG.maxRecords = 2; const fx = s.fixtures[0]; const before = RP.st(s).rec[keys[0]].ev.length; RP.record(s, { id: RP.st(s).rec[keys[0]].fixtureId, home: fx.home, away: fx.away, round: 1 }, simulateMatch({ id: 'z', seed: 'z', home: team(60, 'h'), away: team(60, 'a') }), { kind: 'league', name: 'x' }); expect(RP.st(s).rec[keys[0]].ev.length).toBe(before);
+    const k0 = keys[keys.length - 1]; expect(RP.toggleFav(s, k0)).toBe(true); RP.CFG.maxRecords = 2; const fx = s.fixtures[0]; const before = RP.st(s).rec[keys[0]].ev.length; RP.record(s, { id: RP.st(s).rec[keys[0]].fixtureId, home: fx.home, away: fx.away, round: 1 }, simulateMatch({ id: 'z', seed: 'z', home: team(60, 'h'), away: team(60, 'a') }), { kind: 'league', name: 'x' }); expect(RP.st(s).rec[keys[0]].ev.length).toBe(before);
     G.finishMyMatch && RP.record(s, { id: 'extra1', home: fx.home, away: fx.away, round: 1 }, simulateMatch({ id: 'e', seed: 'e', home: team(60, 'h'), away: team(60, 'a') }), { kind: 'league', name: 'x' }); expect(RP.st(s).rec[k0]).toBeTruthy(); expect(RP.st(s).order.filter((k) => !RP.st(s).fav[k]).length).toBeLessThanOrEqual(2); RP.CFG.maxRecords = 100;
   });
   it('uzatma + seri penaltı: kayıt gerçek sıralarıyla; penaltı skoru normal skordan ayrı', () => {
@@ -47,4 +47,8 @@ describe('V3.7 maç tekrarı (gerçek kayıt)', () => {
     expect(found).toBe(1);
   }, 120000);
   it('spoiler tercihi ve konum kaydı kariyerden bağımsız (yerel depolama yoksa hata vermez)', () => { RP.setSpoiler(true); expect(RP.spoilerOn()).toBe(false); RP.savePos('k', 'full', 3); expect(RP.loadPos('k')).toBeNull(); });
+  it('arşiv kayıt dosyasının içinde değil: kayıt boyutu büyümez, eski kayıttaki v37 verisi taşınır', () => {
+    const s = mk('rp7'); for (let j = 0; j < 8; j++) play(s); expect((s as any).v37).toBeUndefined(); expect(JSON.stringify(s)).not.toContain('"fixtureId"'); const n = Object.keys(RP.st(s).rec).length; expect(n).toBeGreaterThanOrEqual(8);
+    const old = mk('rp8'); (old as any).v37 = { rec: { k1: { ...RP.st(s).rec[RP.st(s).order[0]], key: 'k1' } }, order: ['k1'], fav: { k1: 1 } }; expect(RP.recOf(old, 'k1')).toBeTruthy(); expect((old as any).v37).toBeUndefined();
+  });
 });

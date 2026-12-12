@@ -543,7 +543,7 @@ export function load(): Save | null {
 }
 /** Atomik + sağlama toplamlı yazım. Hata sessiz değil: SG.status ve dönüş değeri. */
 export function persist(s: Save, force = false): { ok: boolean; error?: string } { try { return SG.write(JSON.stringify(s), { force }); } catch (e: any) { return { ok: false, error: String(e?.message || e) }; } }
-export function wipe() { try { SG.wipeAll(); } catch { /* */ } }
+export function wipe() { try { SG.wipeAll(); } catch { /* */ } try { Rp.wipeAll(); } catch { /* */ } }
 export { COUNTRIES };
 
 // ---- Takip listesi, teklifler, yetenek öğretme, bildirimler ----

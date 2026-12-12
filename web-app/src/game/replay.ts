@@ -18,7 +18,17 @@ export interface Rec {
 }
 export interface Store { rec: Record<string, Rec>; order: string[]; fav: Record<string, 1> }
 export const CFG = { maxRecords: 100 }; // arşiv politikası: son N maç (favoriler hariç); yönetimden ayarlanabilir, kullanıcı kaydı habersiz silinmez (eski kayıtlar için 'Tekrar kaydı yok' gösterilir)
-export const st = (s: Save): Store => { const a = s as any; a.v37 ||= { rec: {}, order: [], fav: {} }; return a.v37; };
+// Arşiv kayıt dosyasının DIŞINDA tutulur: her mutate'te kopyalanıp yazılmaz (donma/kota). Ayrı anahtar + geciktirilmiş yazma.
+const MEM: Record<string, Store> = {}; const timers: Record<string, any> = {};
+const SKEY = (s: Save) => `fi.replay.v37.${(s as any).username || 'x'}`;
+export const st = (s: Save): Store => {
+  const a = s as any; const k = SKEY(s); let m = MEM[k];
+  if (!m) { try { const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null; if (raw) m = JSON.parse(raw); } catch { /* */ } m ||= { rec: {}, order: [], fav: {} }; MEM[k] = m; }
+  if (a.v37) { for (const x of Object.keys(a.v37.rec || {})) m.rec[x] ||= a.v37.rec[x]; for (const x of a.v37.order || []) if (!m.order.includes(x)) m.order.push(x); Object.assign(m.fav, a.v37.fav || {}); delete a.v37; flush(s); } // eski kayıttan taşı
+  return m;
+};
+export const flush = (s: Save) => { const k = SKEY(s); clearTimeout(timers[k]); timers[k] = setTimeout(() => { try { if (typeof localStorage !== 'undefined' && MEM[k]) localStorage.setItem(k, JSON.stringify(MEM[k])); } catch { /* kota dolu: arşiv bellekte kalır, kariyer etkilenmez */ } }, 1500); };
+export const wipeAll = () => { for (const k of Object.keys(MEM)) { delete MEM[k]; try { localStorage.removeItem(k); } catch { /* */ } } };
 const SKIP = new Set(['throwIn', 'tired', 'counter', 'attack', 'tactic', 'advantage']);
 export const KEY_TYPES = new Set(['goal', 'penaltyAwarded', 'penaltyScored', 'penaltyMissed', 'penaltySaved', 'penaltyCancelled', 'goalDisallowed', 'varReview', 'varDecision', 'red', 'secondYellow', 'injury', 'sub', 'halftime', 'fulltime', 'extraTime', 'shootoutKick']);
 export const SUMMARY_TYPES = new Set(['goal', 'penaltyAwarded', 'penaltyScored', 'penaltyMissed', 'penaltySaved', 'goalDisallowed', 'varDecision', 'red', 'secondYellow', 'halftime', 'fulltime', 'save', 'post', 'bigChance']);
@@ -34,11 +44,11 @@ export function record(s: Save, fx: { id: string; home: string; away: string; ro
   const rec: Rec = { v: REPLAY_SCHEMA, key, season: s.season, round: fx.round, fixtureId: fx.id, comp, playedAt: now, engine: ENGINE_VERSION, quality: 'events', home: { id: fx.home, name: hd.name, short: hd.short }, away: { id: fx.away, name: ad.name, short: ad.short }, mine,
     score: [res.score[0], res.score[1]], pens: res.penalties ? [res.penalties[0], res.penalties[1]] : undefined, extraTime: !!res.extraTime, ticks: res.ticks, coach: { home: mine === 'home' ? co?.name || null : null, away: mine === 'away' ? co?.name || null : null }, names, players: { home: pl('home'), away: pl('away') },
     stats: { shots: [H.shots, A.shots], onT: [H.onTarget, A.onTarget], corners: [H.corners, A.corners], fouls: [H.fouls, A.fouls], poss: Math.round((H.possessionTicks / pt) * 100), yellow: [H.yellow, A.yellow], red: [H.red, A.red] }, ev };
-  S.rec[key] = rec; S.order.unshift(key); trim(S); return key;
+  S.rec[key] = rec; S.order.unshift(key); trim(S); flush(s); return key;
 }
 function trim(S: Store) { const keep = S.order.filter((k) => !S.fav[k]); for (const k of keep.slice(CFG.maxRecords)) { delete S.rec[k]; S.order.splice(S.order.indexOf(k), 1); } }
 export const recOf = (s: Save, key?: string): Rec | undefined => (key ? st(s).rec[key] : undefined);
-export function toggleFav(s: Save, key: string): boolean { const S = st(s); if (!S.rec[key]) return false; if (S.fav[key]) delete S.fav[key]; else S.fav[key] = 1; return !!S.fav[key]; }
+export function toggleFav(s: Save, key: string): boolean { const S = st(s); if (!S.rec[key]) return false; if (S.fav[key]) delete S.fav[key]; else S.fav[key] = 1; flush(s); return !!S.fav[key]; }
 export interface ListQ { kind?: 'all' | 'league' | 'cup' | 'clan' | 'friendly'; season?: number; team?: string; offset?: number; limit?: number }
 export interface Row { key: string; season: number; round: number; comp: Comp; home: Rec['home']; away: Rec['away']; score: [number, number]; pens?: [number, number]; mine: 'home' | 'away'; playedAt: number; fav: boolean }
 /** Hafif liste özeti: olay dizisini taşımaz (tam kayıt yalnız izleme anında okunur). Sayfalı. */
