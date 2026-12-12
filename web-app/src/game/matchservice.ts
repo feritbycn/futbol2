@@ -1,3 +1,4 @@
+import * as MD from './matchday';
 import * as V34 from './v34';
 import * as SFd from './subFeed';
 import * as Cups from './cups';
@@ -94,10 +95,12 @@ export function recover(now = Date.now()): RecoverResult {
 }
 
 /** Maçı başlatır ya da (aynı maç) kaldığı yerden döndürür. Başka maç sürerken ikinci maç engellenir. */
-export function start(fixtureId: string, now = Date.now()): { ok: boolean; error?: 'other_active' | 'no_fixture' | 'no_save' | 'played'; svc?: Svc } {
+export function start(fixtureId: string, now = Date.now()): { ok: boolean; error?: 'other_active' | 'no_fixture' | 'no_save' | 'played' | 'not_ready'; waitMs?: number; svc?: Svc } {
   const save = useStore.getState().save as G.Save | null; if (!save) return { ok: false, error: 'no_save' };
   if (svc && !svc.finished) return svc.fixtureId === fixtureId ? { ok: true, svc } : { ok: false, error: 'other_active' };
   const fxr = fxOf(save, fixtureId); const fx = fxr?.fx; if (!fx) return { ok: false, error: 'no_fixture' }; if (fx.played) return { ok: false, error: 'played' };
+  const gt = MD.gate(save, now); if (!gt.ok) return { ok: false, error: 'not_ready', waitMs: gt.waitMs };
+  MD.markStarted(save, fx.id, now); // V3.8: tek açık başlatma noktası (idempotent)
   V34.applyCamp(save, fx.id, now); // V3.4: bitmiş kamp etkisi bir kez
   Tpl.beforeMatch(save, fx.home === G.MY_ID ? 'home' : 'away'); // 60/64: sonraki maç için şablon/rotasyon, canlı snapshot'a dokunmaz
   try { V36.lock(save, fx as any, now); } catch { /* */ }
@@ -153,7 +156,7 @@ function notifyBackground(s: Svc, evs: MatchEvent[]) {
 export function finalize() {
   const s = svc; if (!s || s.finished) return; s.finished = true; if (timer) { clearInterval(timer); timer = null; }
   const res = s.engine.result(); s.result = res; { const h = s.cfg.home.short || s.cfg.home.name, a = s.cfg.away.short || s.cfg.away.name; void import('./push').then((m) => m.relayEvent('matchResult', `m:${s.fixtureId}`, { kind: Cups.findFix(useStore.getState().save as G.Save, s.fixtureId) ? (getLang() === 'en' ? 'Cup' : 'Kupa') : getLang() === 'en' ? 'League' : 'Lig', score: `${h} ${res.score[0]}–${res.score[1]} ${a}` })); } LIVE.id = undefined; LIVE.engine = undefined;
-  if (!s.applied) { s.applied = true; useStore.getState().mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === s.fixtureId); if (!f) { Cups.finishLive(x, s.fixtureId, res); return; } if (f.played) return; return G.finishMyMatch(x, f, res); }); }
+  if (!s.applied) { s.applied = true; useStore.getState().mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === s.fixtureId); if (!f) { MD.markFinished(x, s.fixtureId); Cups.finishLive(x, s.fixtureId, res); return; } if (f.played) return; MD.markFinished(x, f.id); return G.finishMyMatch(x, f, res); }); }
   wipePersist(); // önce kayıt (mutate) yazıldı, sonra canlı kayıt silinir: arada çökme olursa kurtarma 'already_played' görüp tekrar uygulamaz
   bump();
 }

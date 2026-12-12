@@ -12,7 +12,7 @@ const init = (stage: string) => {
   MS.reset(); const s = G.newSave({ lang: 'tr', username: 'cup12', guest: true, club: { name: 'Test FK', short: 'TFK', country: 'TR', leagueId: 'M-TR-4', gender: 'M', colors: ['#123456', '#ffcc00'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: 'A', slogan: '' } } as any) as G.Save; s.watch = 'normal'; (s as any).seasonStarted = true;
   const other = s.fixtures.find((f) => f.home !== G.MY_ID && f.away !== G.MY_ID)!;
   (s as any).cups = { rights: [], archive: [], eds: [{ id: 'ed1', cup: 'national', season: s.season, entrants: [{ id: G.MY_ID, strength: 70 }, { id: other.home, strength: 60 }], groups: [], stages: [stage], stageRounds: [1], done: false, mine: true, fixtures: [{ id: `ed1:${stage}:0`, stage, md: 0, day: 3, round: 1, home: G.MY_ID, away: other.home, played: false }] }] };
-  Cal.calOf(s).day = 3; useStore.setState({ save: s, screen: 'home', stack: [], toast: null } as any); return s;
+  Cal.calOf(s).day = 3; (s as any).seasonStarted = false; /* V3.8: bu testler MS.start birim testidir; maç günü bariyeri v38 testlerinde */ useStore.setState({ save: s, screen: 'home', stack: [], toast: null } as any); return s;
 };
 class FakeLS { m = new Map<string, string>(); get length() { return this.m.size; } getItem(k: string) { return this.m.has(k) ? this.m.get(k)! : null; } setItem(k: string, v: string) { this.m.set(k, v); } removeItem(k: string) { this.m.delete(k); } clear() { this.m.clear(); } key(i: number) { return [...this.m.keys()][i] ?? null; } }
 beforeEach(() => { MS.reset(); (globalThis as any).localStorage = new FakeLS(); });

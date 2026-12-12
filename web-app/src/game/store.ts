@@ -1,4 +1,5 @@
 import * as NL from './notifLog';
+import * as MD from './matchday';
 import * as TR from './train';
 import { create } from 'zustand';
 import * as SG from './saveguard';
@@ -30,8 +31,9 @@ export const useStore = create<Store>((set, get) => ({
   setSave: (s) => { discardSave(); if (s) { try { TR.tick(s); NL.sync(s); } catch { /* */ } persist(s); setLang(s.lang); } set({ save: s, notifCount: s ? NL.unreadTotal(s) : 0 }); },
   mutate: (f) => {
     const cur = get().save; if (!cur) return;
-    const s = structuredClone(cur); const r = f(s); try { TR.tick(s); NL.sync(s); } catch { /* */ } queueSave(s, s.round !== cur.round);
+    const s = structuredClone(cur); const r = f(s); let lockedMsg = false; try { lockedMsg = MD.enforce(cur, s); } catch { /* */ } try { TR.tick(s); NL.sync(s); } catch { /* */ } queueSave(s, s.round !== cur.round);
       set({ save: s, notifCount: NL.unreadTotal(s) });
+      if (lockedMsg) { set({ toast: MD.LOCK_MSG }); setTimeout(() => { if (get().toast === MD.LOCK_MSG) set({ toast: null }); }, 2600); }
       if (s.managerLevel > cur.managerLevel) set({ fx: { kind: 'levelUp', title: 'fx.levelUp', sub: String(s.managerLevel) } });
       return r;
   },
