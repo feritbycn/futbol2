@@ -57,8 +57,8 @@ export function view(s: Save, now = Date.now()): MView {
   return { status: ready && e.status !== 'IN_PROGRESS' ? 'READY_WAITING_USER' : e.status, kickoffAt: e.kickoffAt, publishAt: e.publishAt, waitMs: Math.max(0, e.kickoffAt - now), locked: published && e.status !== 'FINISHED', ready, canStart: e.status === 'IN_PROGRESS' || ready, published };
 }
 /** Başlatma kapısı (MS.start tek giriş): erken başlatma reddedilir; ekran açma/bildirim/giriş başlatma sayılmaz. */
-export function gate(s: Save, now = Date.now()): { ok: boolean; reason?: 'not_ready'; waitMs?: number } {
-  if (!on(s)) return { ok: true }; const e = tick(s, now); if (!e) return { ok: true }; if (e.status === 'IN_PROGRESS' || e.status === 'READY_WAITING_USER') return { ok: true }; return { ok: false, reason: 'not_ready', waitMs: Math.max(0, e.kickoffAt - now) };
+export function gate(s: Save, now = Date.now()): { ok: boolean; reason?: 'not_ready'; waitMs?: number; published?: boolean } {
+  if (!on(s)) return { ok: true }; const e = tick(s, now); if (!e) return { ok: true }; if (e.status === 'IN_PROGRESS' || e.status === 'READY_WAITING_USER') return { ok: true }; return { ok: false, reason: 'not_ready', waitMs: Math.max(0, e.kickoffAt - now), published: e.status !== 'DRAFT' };
 }
 export function markStarted(s: Save, fid: string, now = Date.now()) { const e = st(s).md[keyOf(s, fid)]; if (e && e.status !== 'IN_PROGRESS' && e.status !== 'FINISHED') { e.status = 'IN_PROGRESS'; e.actualStartedAt = now; } }
 export function markFinished(s: Save, fid: string, now = Date.now()) { const S = st(s); const e = S.md[keyOf(s, fid)]; if (e && e.status !== 'FINISHED') { e.status = 'FINISHED'; e.actualFinishedAt = now; } if (on(s) || e) S.lastFinishAt = now; }

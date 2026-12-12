@@ -5,6 +5,7 @@ import { clubDef, MY_ID, nextMatchEta } from './state';
 import * as Cal from './calendar';
 import * as MS from './matchservice';
 import * as AB from './autoBanner';
+import * as MD from './matchday';
 
 /** Üst bilgi paneli için TEK merkezi durum: normal kariyer paneli ile canlı skor paneli aynı kaynaktan beslenir (maç motoru, otomatik şerit, takvim). Saf fonksiyon → test edilebilir. */
 export type HeaderMode = 'normal' | 'live' | 'ended' | 'seasonOver';
@@ -30,6 +31,7 @@ export const realLeftText = (ms: number): string => { const sec = Math.max(0, Ma
 export function etaOf(s: Save, now: number, tr: boolean): HeaderVM['eta'] {
   const e = nextMatchEta(s, now); if (!e) return { text: '', kind: 'none' };
   if (s.seasonStarted === false) return { text: '—', kind: 'none' }; /* sezon başlamadıysa canlı sayaç yok */
+  const mv = MD.view(s, now); if (mv.status !== 'NONE') return mv.ready ? { text: tr ? 'Maç hazır' : 'Match ready', kind: 'matchday' } : { text: realLeftText(mv.waitMs), kind: 'secs' }; /* V3.8: maç günü bariyeri tek otorite */
   if (e.days === 0 && e.hours === 0 && e.md <= e.today) return { text: tr ? 'Maç hazır' : 'Match ready', kind: 'matchday' }; // takvim maç gününde duraklar: sahte geri sayım yok
   if (e.realMs <= 0) return { text: tr ? 'Maç hazır' : 'Match ready', kind: 'matchday' };
   return { text: realLeftText(e.realMs), kind: 'secs' };
