@@ -1,6 +1,7 @@
 import * as NL from './notifLog';
 import * as TR from './train';
 import { create } from 'zustand';
+import * as SG from './saveguard';
 import { Save, load, persist, wipe, notifications, unseenNotifs } from './state';
 import { setLang, getLang } from '../i18n';
 import * as Guide from './guide';
@@ -16,12 +17,20 @@ interface Store {
   go: (s: Screen, params?: any) => void; back: () => void; root: (s: Screen) => void; notify: (m: string) => void; reset: () => void;
 }
 let failShown = false;
+let pend: { s: Save; force: boolean } | null = null; let tmr: any = 0;
+function reportFail(w: { ok: boolean; error?: string }) { if (w.ok || failShown) return; failShown = true; setTimeout(() => { failShown = false; }, 20000); useStore.setState({ toast: getLang() === 'tr' ? (w.error === 'quota' ? 'Kayıt başarısız: depolama dolu. Ayarlar > Kayıt Güvenliği\'nden dışa aktar.' : 'Kayıt başarısız! Kayıt Güvenliği ekranından yeniden dene veya dışa aktar.') : (w.error === 'quota' ? 'Save failed: storage full. Export from Settings > Save Safety.' : 'Save failed! Retry or export from Save Safety.') }); }
+/** Gecikme: serileştirme+yazma işlem anında değil, en geç 350 ms sonra (ve gizlenme/kapanışta hemen) yapılır; tur değişimi gibi kritik anlar anında yazılır. */
+export function flushSave() { if (tmr) { clearTimeout(tmr); tmr = 0; } if (!pend) return; const p = pend; pend = null; reportFail(persist(p.s, p.force)); }
+function queueSave(s: Save, force: boolean) { pend = { s, force: force || !!pend?.force }; if (force) { flushSave(); return; } if (!tmr) tmr = setTimeout(flushSave, 350); }
+const discardSave = () => { if (tmr) { clearTimeout(tmr); tmr = 0; } pend = null; };
+SG.setFlushHook(flushSave, discardSave);
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && typeof document !== 'undefined' && typeof document.addEventListener === 'function') { window.addEventListener('pagehide', flushSave); window.addEventListener('beforeunload', flushSave); document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') flushSave(); }); }
 export const useStore = create<Store>((set, get) => ({
   save: load(), notifCount: 0, fx: null, celebrate: (f) => set({ fx: f }), clearFx: () => set({ fx: null }), screen: 'splash', stack: [], params: null, toast: null, seasonFx: null, setSeasonFx: (v) => set({ seasonFx: v }), marketOpen: false, openMarket: () => set({ marketOpen: true }), closeMarket: () => set({ marketOpen: false }),
-  setSave: (s) => { if (s) { try { TR.tick(s); NL.sync(s); } catch { /* */ } persist(s); setLang(s.lang); } set({ save: s, notifCount: s ? NL.unreadTotal(s) : 0 }); },
+  setSave: (s) => { discardSave(); if (s) { try { TR.tick(s); NL.sync(s); } catch { /* */ } persist(s); setLang(s.lang); } set({ save: s, notifCount: s ? NL.unreadTotal(s) : 0 }); },
   mutate: (f) => {
     const cur = get().save; if (!cur) return;
-    const s = structuredClone(cur); const r = f(s); try { TR.tick(s); NL.sync(s); } catch { /* */ } const w = persist(s, s.round !== cur.round); if (!w.ok && !failShown) { failShown = true; setTimeout(() => { failShown = false; }, 20000); set({ toast: getLang() === 'tr' ? (w.error === 'quota' ? 'Kayıt başarısız: depolama dolu. Ayarlar > Kayıt Güvenliği\'nden dışa aktar.' : 'Kayıt başarısız! Kayıt Güvenliği ekranından yeniden dene veya dışa aktar.') : (w.error === 'quota' ? 'Save failed: storage full. Export from Settings > Save Safety.' : 'Save failed! Retry or export from Save Safety.') }); }
+    const s = structuredClone(cur); const r = f(s); try { TR.tick(s); NL.sync(s); } catch { /* */ } queueSave(s, s.round !== cur.round);
       set({ save: s, notifCount: NL.unreadTotal(s) });
       if (s.managerLevel > cur.managerLevel) set({ fx: { kind: 'levelUp', title: 'fx.levelUp', sub: String(s.managerLevel) } });
       return r;

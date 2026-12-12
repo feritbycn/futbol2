@@ -72,6 +72,8 @@ export function write(json: string, opts: { force?: boolean; now?: number } = {}
 }
 
 /** Yükleme sırası: ana kayıt → yarım kalmış geçici kayıt → dönen yedekler → eski düz kayıt (migration). Hiçbiri yoksa null. */
+/** Bekleyen (geciktirilmiş) yazmayı diske indirir; depolamayı okuyan her işlem önce bunu çağırır. */
+let flushHook: (() => void) | null = null; let discardHook: (() => void) | null = null; export const setFlushHook = (f: () => void, d?: () => void) => { flushHook = f; discardHook = d || null; };
 export function read(): { json: string; from: 'main' | 'tmp' | 'backup' | 'legacy'; slot?: number } | null {
   const ls = store(); if (!ls) return null;
   const tryKey = (k: string) => { const o = open(ls.getItem(k)); return o.ok ? o : null; };
@@ -86,8 +88,8 @@ export function read(): { json: string; from: 'main' | 'tmp' | 'backup' | 'legac
 }
 export function init(): SaveStatus { const m = readMeta(); status.rev = m.rev; refreshBackups(); return { ...status }; }
 export function restoreBackup(slot: number): string | null { const o = open(store()?.getItem(BAK(slot)) ?? null); if (!o.ok) return null; const r = write(o.json, { force: true }); return r.ok ? o.json : null; }
-export function wipeAll() { const ls = store(); if (!ls) return; for (const k of [MAIN, TMP, LEGACY, META, ...Array.from({ length: BACKUPS }, (_, i) => BAK(i + 1))]) { try { ls.removeItem(k); } catch { /* */ } } status.backups = []; }
-export function exportText(): string | null { const ls = store(); return ls?.getItem(MAIN) ?? null; }
+export function wipeAll() { try { discardHook?.(); } catch { /* */ } const ls = store(); if (!ls) return; for (const k of [MAIN, TMP, LEGACY, META, ...Array.from({ length: BACKUPS }, (_, i) => BAK(i + 1))]) { try { ls.removeItem(k); } catch { /* */ } } status.backups = []; }
+export function exportText(): string | null { try { flushHook?.(); } catch { /* */ } const ls = store(); return ls?.getItem(MAIN) ?? null; }
 export function importText(text: string): { ok: boolean; json?: string; why?: string } { const o = open(text); if (o.ok) return { ok: true, json: o.json }; try { JSON.parse(text); return { ok: true, json: text }; } catch { return { ok: false, why: (o as any).why }; } }
 
 /** İki cihaz çakışması: bulut/uzak kayıt ile yerel kayıt karşılaştırılır; sessizce ezilmez. */
@@ -99,4 +101,4 @@ export function compare(local: { rev: number; ts: number; device: string; sum: s
   // farklı cihazlar farklı içerik: hangisi "ileride" olduğu güvenle söylenemez → kullanıcıya seçim sun
   return { kind: 'diverged', ...base };
 }
-export const localMeta = (): { rev: number; ts: number; device: string; sum: string } | null => { const o = open(store()?.getItem(MAIN) ?? null); return o.ok ? { rev: o.env.rev, ts: o.env.ts, device: o.env.device, sum: o.env.sum } : null; };
+export const localMeta = (): { rev: number; ts: number; device: string; sum: string } | null => { try { flushHook?.(); } catch { /* */ } const o = open(store()?.getItem(MAIN) ?? null); return o.ok ? { rev: o.env.rev, ts: o.env.ts, device: o.env.device, sum: o.env.sum } : null; };
