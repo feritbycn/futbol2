@@ -34,6 +34,7 @@ export function ensure(s: Save, now = Date.now()): MEntry | null {
 }
 const oppName = (s: Save, m: { opp: string }) => G.clubDef(s, m.opp)?.name || m.opp;
 function publish(s: Save, e: MEntry, now: number) {
+  try { if (s.lineupIds.length < 11 || new Set(s.lineupIds).size < 11 || s.lineupIds.some((id) => !s.players.find((p) => p.id === id))) G.repairLineup(s); } catch { /* */ }
   const m = nextUserMatch(s); let ver = 1;
   if (m && m.comp === 'league') { try { V36.announce(s, now, true); const a = V36.annOf(s, m.fixtureId); if (a) { a.locked = true; a.startAt = e.kickoffAt; ver = a.rev; } } catch { /* */ } }
   e.status = 'PUBLISHED_LOCKED'; e.publishedAt = now; e.lockedAt = now; e.lineupVersion = ver;
@@ -65,7 +66,7 @@ export const isLocked = (s: Save) => { const v = view(s); return v.locked && (v.
 
 /** Kilit zorlaması (UI dışı, tek nokta): kilitliyken ilk 11/yedek/diziliş değişikliği geri alınır. Oyuncu artık uygun değilse (sakat/satıldı/ceza) zorunlu düzeltmeye izin verilir. */
 export function enforce(cur: Save, next: Save, now = Date.now()): boolean {
-  if (!isLocked(cur)) return false; const sig = (x: Save) => JSON.stringify([x.lineupIds, x.benchIds, x.formationId]); if (sig(cur) === sig(next)) return false;
+  if (!isLocked(cur)) return false; if (cur.lineupIds.length < 11 || new Set(cur.lineupIds).size < 11 || cur.lineupIds.some((id) => !cur.players.find((p) => p.id === id))) return false; /* eksik/geçersiz kadro kilitlenemez: tamamlanabilir */ const sig = (x: Save) => JSON.stringify([x.lineupIds, x.benchIds, x.formationId]); if (sig(cur) === sig(next)) return false;
   const ok = (id: string) => { const p = cur.players.find((q) => q.id === id); const n = next.players.find((q) => q.id === id); return !!p && !!n && !n.injury && n.suspension <= 0; }; if (![...cur.lineupIds, ...cur.benchIds].every(ok)) return false;
   next.lineupIds = cur.lineupIds.slice(); next.benchIds = cur.benchIds.slice(); next.formationId = cur.formationId; return true;
 }

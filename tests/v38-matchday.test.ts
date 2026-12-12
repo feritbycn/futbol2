@@ -39,6 +39,10 @@ describe('V3.8 maç günü bariyeri', () => {
       const hurt = structuredClone(s); hurt.players.find((p) => p.id === s.lineupIds[0])!.injury = { days: 5 } as any; hurt.lineupIds = [spare.id, ...s.lineupIds.slice(1)]; expect(MD.enforce(s, hurt)).toBe(false);
     } finally { (Date as any).now = real; }
   });
+  it('eksik (10 kişilik) kadro kilitlenmeden önce onarılır; kilitliyken de tamamlanabilir (11 oyuncu gerekli hatası olmaz)', () => {
+    const s = mk(); s.nextMatchAt = T0 + 300 * MIN; s.lineupIds = s.lineupIds.slice(0, 10); const e = entry(s, T0); MD.tick(s, e.publishAt + 1); expect(s.lineupIds.length).toBe(11);
+    const c = structuredClone(s); c.lineupIds = c.lineupIds.slice(0, 10); const nx = structuredClone(c); nx.lineupIds = s.lineupIds.slice(); expect(MD.enforce(c, nx)).toBe(false);
+  });
   it('30 maç üst üste: her biri açık başlatma ister, hazırlık atlanmaz, hiçbiri sessiz oynanmaz', () => {
     const s = mk(); (s as any).cups = { rights: [], archive: [], eds: [] }; let now = T0; s.nextMatchAt = now + 60 * MIN; let n = 0;
     for (let i = 0; i < 30; i++) { const m = nextUserMatch(s); if (!m) { console.log('nomatch', i); break; } const e = entry(s, now); expect(MD.gate(s, now).ok).toBe(false); now = e.kickoffAt + 2 * MIN; entry(s, now); expect(e.status).toBe('READY_WAITING_USER'); const g = MD.gate(s, now); expect(g.ok).toBe(true); MD.markStarted(s, m.fixtureId, now); now += 20 * MIN; MD.markFinished(s, m.fixtureId, now); const f = s.fixtures.find((q) => q.id === m.fixtureId); if (f) { (f as any).played = true; (f as any).hg = 0; (f as any).ag = 0; } else { console.log('nofx', i, m.fixtureId, m.comp); break; } n++; s.nextMatchAt = now + 60 * MIN; }
