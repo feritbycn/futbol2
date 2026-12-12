@@ -64,7 +64,7 @@ export interface HistoryItem { rk?: string; ev?: HistEv[]; sc?: [number, number]
 export interface Offer { id: string; playerId: string; club: string; price: number; expires?: number }
 export interface Kit { c1: string; c2: string; pattern: number }
 export interface Settings {
-  crowd?: boolean; vol?: { master: number; crowd: number; fx: number; music: number }; sound: boolean; vibration: boolean; reduceMotion: boolean; quality: 'high' | 'medium' | 'low'; colorblind: boolean; testMode?: boolean; serverUrl: string; theme: 'dark' | 'light' | 'system'; textScale?: 'small' | 'normal' | 'large'; matchNotif?: 'detailed' | 'compact' | 'important' | 'strip' | 'off';
+  crowd?: boolean; vol?: { master: number; crowd: number; fx: number; music: number }; sound: boolean; vibration: boolean; reduceMotion: boolean; quality: 'high' | 'medium' | 'low'; cardFx?: 'low' | 'normal' | 'high'; colorblind: boolean; testMode?: boolean; serverUrl: string; theme: 'dark' | 'light' | 'system'; textScale?: 'small' | 'normal' | 'large'; matchNotif?: 'detailed' | 'compact' | 'important' | 'strip' | 'off';
 }
 export interface Save {
   v: 1; lang: string; username: string; clanCrest?: string; clan?: MyClan; logoChanges?: number; avatar?: string; avatarChanges?: number; guest: boolean; email?: string; createdAt: number; pendingClub?: boolean;

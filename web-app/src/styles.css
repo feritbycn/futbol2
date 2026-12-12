@@ -832,13 +832,41 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 .sectabs .chip.on{background:linear-gradient(180deg,#ffe38a,#d9a526);color:#2a1a00;border-color:#fff2b0}
 .content>.sectabs{grid-column:1/-1}
 
+/* V3.10: 90–99 premium kart kademeleri (kalite: düşük=sade, normal=statik aura, yüksek=animasyon) */
+.pc.el[data-el="90"]{--gr:3.0px;--ga:0.45}
+.pc.el[data-el="91"]{--gr:3.9px;--ga:0.51}
+.pc.el[data-el="92"]{--gr:4.8px;--ga:0.57}
+.pc.el[data-el="93"]{--gr:5.7px;--ga:0.63}
+.pc.el[data-el="94"]{--gr:6.6px;--ga:0.69}
+.pc.el[data-el="95"]{--gr:7.5px;--ga:0.75}
+.pc.el[data-el="96"]{--gr:8.4px;--ga:0.81}
+.pc.el[data-el="97"]{--gr:9.3px;--ga:0.87}
+.pc.el[data-el="98"]{--gr:10.2px;--ga:0.93}
+.pc.el[data-el="99"]{--gr:11.1px;--ga:0.99}
+@keyframes elpulse{0%,100%{filter:drop-shadow(0 0 calc(var(--gr)*.7) var(--glow)) drop-shadow(0 4px 6px #000a)}50%{filter:drop-shadow(0 0 calc(var(--gr)*1.5) var(--glow)) drop-shadow(0 4px 6px #000a)}}
+@keyframes elstrip{to{stroke-dashoffset:-546}}
+.pc.el .pc-rar{color:#fff!important;text-shadow:0 1px 2px #000,0 0 5px #000}.pc.el .pc-ovr,.pc.el .pc-pos,.pc.el .pc-name{text-shadow:0 1px 2px #000,0 0 5px #000c}
+.pc.el.fx-low .pc-art{filter:drop-shadow(0 2px 3px #000a)!important;animation:none}
+.pc.el.fx-low .el-strip,.pc.el.fx-low .shine-rect,.pc.el.fx-low .el-fine,.pc.el.fx-normal .el-strip{display:none}
+.pc.el.fx-normal .pc-art{filter:drop-shadow(0 0 var(--gr) var(--glow)) drop-shadow(0 4px 6px #000a);animation:none}
+.pc.el.fx-normal .shine-rect{display:none}
+.pc.el.fx-high .pc-art{filter:drop-shadow(0 0 var(--gr) var(--glow)) drop-shadow(0 4px 6px #000a);animation:elpulse 3s ease-in-out infinite}
+.pc.el.fx-high .el-strip{animation:elstrip 2.6s linear infinite}
+.pc.el.fx-high .shine-rect{display:block;animation:shine 3.2s ease-in-out infinite}
+.pc.el.mini .el-fine{display:none}.pc.el.mini .pc-art{--gr:3px}
+.pc.el.sel .pc-art{filter:drop-shadow(0 0 7px #fff) drop-shadow(0 0 16px var(--glow))!important;animation:none}
+.pc.el.large.e99 .pc-art,.pc.el.large.e98 .pc-art{overflow:visible}
+@media (prefers-reduced-motion:reduce){.pc.el .pc-art,.pc.el .el-strip,.pc.el .shine-rect{animation:none!important}}
 /* V3/15: şeffaf kupa görselleri ve efektleri */
 .tro{position:relative;display:inline-block;flex:none}.tro img{position:relative;width:100%;height:100%;object-fit:contain;display:block;animation:troIn .25s ease-out both;filter:drop-shadow(0 4px 10px #0009)}
-.tro-glow{position:absolute;inset:-12%;border-radius:50%;background:radial-gradient(circle,#ffd24a55 0%,#ffd24a00 62%);pointer-events:none}.tro.silver .tro-glow{background:radial-gradient(circle,#cfd8e655,#cfd8e600 62%)}.tro.bronze .tro-glow{background:radial-gradient(circle,#e0a07055,#e0a07000 62%)}
-.tro-shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,#ffffffaa 50%,transparent 65%);background-size:250% 100%;mix-blend-mode:overlay;animation:troShine 2.6s ease-in-out .3s 1 both;opacity:.0}
+.tro{--hc:#ffd24a}.tro.silver{--hc:#cfd8e6}.tro.bronze{--hc:#e0a070}
+/* V3.10: ışıma kupa ALFA siluetini izler (drop-shadow şeffaf pikselleri aydınlatmaz); dikdörtgen/daire kutu yok */
+.tro img{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--hc) 70%,transparent)) drop-shadow(0 0 9px color-mix(in srgb,var(--hc) 38%,transparent)) drop-shadow(0 4px 8px #0008)}
+.tro.still img{filter:drop-shadow(0 0 2px color-mix(in srgb,var(--hc) 45%,transparent)) drop-shadow(0 3px 6px #0008)}
+.tro-shine{position:absolute;inset:0;pointer-events:none;-webkit-mask:var(--tm) center/contain no-repeat;mask:var(--tm) center/contain no-repeat;background:linear-gradient(115deg,transparent 35%,#ffffffcc 50%,transparent 65%);background-size:250% 100%;animation:troShine 2.6s ease-in-out .3s 1 both;opacity:.0}
 .tro-sp{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff6c8;box-shadow:0 0 8px 2px #ffd24acc;opacity:0;animation:troSp 2.2s ease-in-out infinite;pointer-events:none}
-.tro.paused *{animation-play-state:paused!important}.tro.still .tro-glow{opacity:.5}.tro.still img{animation:none}
-.tro.dim img{filter:brightness(0) opacity(.28);animation:none}.tro.dim .tro-glow{display:none}
+.tro.paused *{animation-play-state:paused!important}.tro.still img{animation:none}
+.tro.dim img{filter:brightness(0) opacity(.28);animation:none}
 @keyframes troIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 @keyframes troShine{0%{background-position:150% 0;opacity:.9}100%{background-position:-50% 0;opacity:0}}
 @keyframes troSp{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1.1)}}

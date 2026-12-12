@@ -43,3 +43,25 @@ export function faceStats(p: Player): { key: string; v: number }[] {
     { key: 'dribble', v: avg(a.dribbling, a.ballControl, a.agility) }, { key: 'defend', v: avg(a.defending, a.marking, a.tackling) }, { key: 'physical', v: avg(a.strength, a.stamina, a.balance, a.heading) },
   ];
 }
+
+/** V3.10: 90–99 GEN premium kademeleri. Yalnız GÖRÜNÜM; maç gücüne etkisi yoktur. Aynı kart ailesinin üst üste gelişmiş sürümleri: çerçeve rengi, arka plan, köşe süsü, ışık şeridi, taç/defne/kanat farklı. */
+export interface EliteTier {
+  lvl: number; band: 'e90' | 'e92' | 'e94' | 'e96' | 'e98' | 'e99'; nameTr: string; nameEn: string;
+  frame: string[]; bg: [string, string]; aura: string; aura2: string;
+  corners: 0 | 1 | 2 | 3; strip: boolean; sweep: boolean; facets: boolean; laurel: boolean; crown: boolean; wings: boolean; doubleFrame: boolean; band2: string; plate: 'none' | 'gold' | 'neon' | 'crimson';
+}
+const T = (lvl: number, band: EliteTier['band'], nameTr: string, nameEn: string, frame: string[], bg: [string, string], aura: string, aura2: string, o: Partial<EliteTier>): EliteTier => ({ lvl, band, nameTr, nameEn, frame, bg, aura, aura2, corners: 0, strip: false, sweep: false, facets: false, laurel: false, crown: false, wings: false, doubleFrame: false, band2: aura, plate: 'none', ...o });
+export const ELITE_TIERS: EliteTier[] = [
+  T(90, 'e90', 'Elit Başlangıç', 'Elite Start', ['#fff3b0', '#e8b923', '#7a5a08'], ['#0c1b3d', '#050b1f'], '#ffcb2f', '#ffe27a', { doubleFrame: true }),
+  T(91, 'e90', 'Elit Başlangıç', 'Elite Start', ['#fff6c0', '#f0c030', '#8a6a10'], ['#0d1f48', '#050b22'], '#ffd24a', '#ffe9a0', { doubleFrame: true, corners: 1 }),
+  T(92, 'e92', 'Gelişmiş Elit', 'Advanced Elite', ['#fffbd0', '#ffd24a', '#a87a10'], ['#101c4a', '#060b24'], '#ffd24a', '#b9a0ff', { doubleFrame: true, corners: 2, sweep: true }),
+  T(93, 'e92', 'Gelişmiş Elit', 'Advanced Elite', ['#ffffff', '#ffd24a', '#b8861a'], ['#12204f', '#070c28'], '#ffdc5e', '#c5a8ff', { doubleFrame: true, corners: 2, sweep: true, band2: '#c5a8ff' }),
+  T(94, 'e94', 'Yıldız Oyuncu', 'Star Player', ['#ffe27a', '#b36bff', '#4a1a9a'], ['#2b0f5c', '#0b0522'], '#b36bff', '#ffd24a', { doubleFrame: true, corners: 2, sweep: true, facets: true, plate: 'gold' }),
+  T(95, 'e94', 'Yıldız Oyuncu', 'Star Player', ['#ffe27a', '#5cc8ff', '#7a3cff'], ['#2a1070', '#080625'], '#8a6cff', '#5cc8ff', { doubleFrame: true, corners: 3, sweep: true, facets: true, plate: 'gold' }),
+  T(96, 'e96', 'Dünya Klası', 'World Class', ['#ffe9a0', '#ffb02e', '#c8501a'], ['#34140a', '#0d0504'], '#ffb02e', '#ff7a3c', { doubleFrame: true, corners: 3, sweep: true, strip: true, plate: 'gold' }),
+  T(97, 'e96', 'Dünya Klası', 'World Class', ['#fff4c0', '#ff7a3c', '#a02060'], ['#3a1020', '#0e0410'], '#ff7a3c', '#c8379a', { doubleFrame: true, corners: 3, sweep: true, strip: true, facets: true, plate: 'gold' }),
+  T(98, 'e98', 'Özel Seviye', 'Special Tier', ['#ffffff', '#5ce1ff', '#ffd24a'], ['#06265a', '#030a22'], '#5ce1ff', '#ffffff', { doubleFrame: true, corners: 3, sweep: true, strip: true, facets: true, laurel: true, plate: 'neon', band2: '#5ce1ff' }),
+  T(99, 'e99', 'Efsane Seviye', 'Legendary', ['#fff6c0', '#ff4d4d', '#ffd24a', '#7a0a0a'], ['#4a0a12', '#120206'], '#ff5a3c', '#ffd24a', { doubleFrame: true, corners: 3, sweep: true, strip: true, facets: true, laurel: true, crown: true, wings: true, plate: 'crimson', band2: '#ffd24a' }),
+];
+/** 90 altı → null (normal kart). */
+export const eliteTier = (ovr: number): EliteTier | null => { const v = clamp(Math.round(ovr), 0, 99); return v >= 90 ? ELITE_TIERS[v - 90] : null; };

@@ -1,8 +1,9 @@
 // Futbolcu kartı: ayrı katmanlar (vektör çerçeve + arka plan deseni, portre, dinamik metin). Metinler resme gömülü değildir.
 import { preload } from './imgCache';
 import React from 'react';
-import { Player, cardClass, CARD_CLASSES, flag, faceStats, isAvailable, positionFit, CardClass } from '@fi/shared';
-import { t } from '../i18n';
+import { Player, cardClass, CARD_CLASSES, flag, faceStats, isAvailable, positionFit, CardClass, ELITE_TIERS, eliteTier, EliteTier } from '@fi/shared';
+import { useStore } from '../game/store';
+import { t, getLang } from '../i18n';
 import { Icon, SkillBadge } from './icons';
 
 const OUTER = 'M30 6H170L194 32V178Q194 208 168 226L100 256 32 226Q6 208 6 178V32Z';
@@ -24,6 +25,11 @@ export function CardDefs() {
             <radialGradient id={`gl-${g}-${c.id}`} cx=".5" cy=".38" r=".6"><stop offset="0" stopColor={c.glow} stopOpacity=".55" /><stop offset="1" stopColor={c.glow} stopOpacity="0" /></radialGradient>
           </React.Fragment>
         )))}
+        {ELITE_TIERS.map((e) => <React.Fragment key={e.lvl}>
+          <linearGradient id={`elf-${e.lvl}`} x1="0" y1="0" x2="1" y2="1">{e.frame.map((c, i) => <stop key={i} offset={i / (e.frame.length - 1)} stopColor={c} />)}</linearGradient>
+          <linearGradient id={`elbg-${e.lvl}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={e.bg[0]} /><stop offset="1" stopColor={e.bg[1]} /></linearGradient>
+          <radialGradient id={`elgl-${e.lvl}`} cx=".5" cy=".36" r=".62"><stop offset="0" stopColor={e.aura} stopOpacity={0.18 + (e.lvl - 90) * 0.035} /><stop offset="1" stopColor={e.aura2} stopOpacity="0" /></radialGradient>
+        </React.Fragment>)}
         <linearGradient id="np" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#000" stopOpacity="0" /><stop offset=".45" stopColor="#000" stopOpacity=".62" /><stop offset="1" stopColor="#000" stopOpacity=".9" /></linearGradient>
         <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset=".5" stopColor="#fff" stopOpacity=".45" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
         <linearGradient id="holo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ff6ec7" stopOpacity=".45" /><stop offset=".25" stopColor="#ffe27a" stopOpacity=".35" /><stop offset=".5" stopColor="#6effd0" stopOpacity=".4" /><stop offset=".75" stopColor="#6ec8ff" stopOpacity=".4" /><stop offset="1" stopColor="#c58bff" stopOpacity=".45" /></linearGradient>
@@ -58,6 +64,37 @@ function Pattern({ cls, g }: { cls: CardClass; g: 'M' | 'F' }) {
     </g>
   );
 }
+
+const FACETS = 'M100 20 150 76 100 132 50 76Z M16 120 60 90 100 150 40 200Z M184 120 140 90 100 150 160 200Z';
+/** Premium arka plan: seviyeye göre ton + ışık + (94+) kristal/enerji dokusu. INNER içinde kırpılır. */
+function EliteBg({ e }: { e: EliteTier }) {
+  return <g clipPath="url(#ic)" style={{ pointerEvents: 'none' }}>
+    <rect width="200" height="260" fill={`url(#elbg-${e.lvl})`} opacity=".86" /><rect width="200" height="260" fill={`url(#elgl-${e.lvl})`} />
+    {e.facets && <path className="el-fine" d={FACETS} fill="none" stroke={e.aura2} strokeOpacity={0.12 + (e.lvl - 90) * 0.02} strokeWidth="1" />}
+    {e.lvl >= 96 && <path className="el-fine" d="M100 150 L20 20 M100 150 L180 20 M100 150 L100 0" stroke={e.aura} strokeOpacity=".12" strokeWidth="6" />}
+  </g>;
+}
+/** Çerçeve işçiliği (portre ÜSTÜNDE, yalnız kenar halkasında): ana halka, çift çerçeve, köşe süsü, ışık şeridi, defne/kanat/taç, alt bant, rating plakası. Okunabilirlik: içerik alanına girmez. */
+function EliteArt({ e }: { e: EliteTier }) {
+  const col = e.aura, c2 = e.aura2; const corner = (x: number, y: number, sx: number, sy: number, k: number) => <g key={`${x}${y}`} transform={`translate(${x} ${y}) scale(${sx} ${sy})`}>
+    {k >= 1 && <circle r="2.6" fill={c2} />}
+    {k >= 2 && <path d="M0 0H16M0 0L-14 18" fill="none" stroke={c2} strokeWidth="1.6" strokeLinecap="round" />}
+    {k >= 3 && <path d="M4 5H22M-6 9L-17 24" fill="none" stroke={col} strokeOpacity=".8" strokeWidth="1" strokeLinecap="round" />}</g>;
+  return <g style={{ pointerEvents: 'none' }}>
+    <g clipPath="url(#ic)"><rect width="200" height="260" fill={`url(#elgl-${e.lvl})`} style={{ mixBlendMode: 'screen' }} opacity=".7" /></g>
+    <path d={OUTER} fill="none" stroke={`url(#elf-${e.lvl})`} strokeWidth={e.lvl >= 98 ? 3.6 : e.lvl >= 94 ? 3.1 : 2.6} />
+    {e.doubleFrame && <path d={INNER} fill="none" stroke={col} strokeOpacity={e.lvl >= 96 ? 0.9 : 0.6} strokeWidth=".9" transform="translate(100 130) scale(.972) translate(-100 -130)" />}
+    {e.lvl >= 98 && <path d={OUTER} fill="none" stroke={c2} strokeOpacity=".55" strokeWidth=".8" transform="translate(100 130) scale(1.025) translate(-100 -130)" className="el-fine" />}
+    {e.corners > 0 && <>{corner(30, 6, 1, 1, e.corners)}{corner(170, 6, -1, 1, e.corners)}{corner(6, 32, 1, 1, Math.min(1, e.corners))}{corner(194, 32, -1, 1, Math.min(1, e.corners))}</>}
+    {e.strip && <path className="el-strip" d={OUTER} fill="none" stroke="#fff" strokeOpacity=".9" strokeWidth="1.5" strokeDasharray="26 520" strokeLinecap="round" />}
+    {e.laurel && <g className="el-fine" fill={c2} fillOpacity=".75">{[0, 1, 2, 3, 4, 5].flatMap((i) => [[-1, 12 + i * 4], [1, 188 - i * 4]].map(([s, x], j) => <ellipse key={`${i}${j}`} cx={x} cy={120 + i * 17} rx="2.4" ry="5.5" transform={`rotate(${s * 26} ${x} ${120 + i * 17})`} />))}</g>}
+    {e.wings && <g className="el-fine" fill="none" stroke={c2} strokeWidth="1.6" strokeLinecap="round" strokeOpacity=".9">{[0, 1, 2, 3].map((i) => <React.Fragment key={i}><path d={`M6 ${60 + i * 14} Q-${8 + i * 3} ${52 + i * 12} -${12 + i * 2} ${44 + i * 10}`} /><path d={`M194 ${60 + i * 14} Q${208 + i * 3} ${52 + i * 12} ${212 + i * 2} ${44 + i * 10}`} /></React.Fragment>)}</g>}
+    {e.crown && <g transform="translate(100 3) scale(1.7)"><path d="M-17 6 L-17 -5 L-9 1 L0 -9 L9 1 L17 -5 L17 6Z" fill="url(#elf-99)" stroke="#fff6c0" strokeWidth=".8" /><circle cx="0" cy="-9" r="1.8" fill="#fff" /></g>}
+    <path d="M26 207 Q100 226 174 207" fill="none" stroke={e.band2} strokeOpacity={0.4 + (e.lvl - 90) * 0.04} strokeWidth={e.lvl >= 96 ? 1.6 : 1} />
+    {e.plate !== 'none' && <path d="M17 17 H60 L52 50 H17Z" fill="#000" fillOpacity=".42" stroke={e.plate === 'neon' ? '#5ce1ff' : e.plate === 'crimson' ? '#ffd24a' : col} strokeOpacity=".8" strokeWidth=".9" />}
+  </g>;
+}
+const FX_OF = (q?: string) => (q === 'medium' ? 'normal' : q === 'low' ? 'low' : 'high');
 
 const SZ = { mini: 64, medium: 92, large: 220 } as const;
 export interface CardProps {
@@ -98,15 +135,16 @@ export function FitName({ text, basePct = 10.5, className = 'pc-name', style, ba
 
 export const PlayerCard = React.memo(function PlayerCard({ p, variant, small, selected, bad, pos, warnPos, boost, onClick, upgrade, width, hideStatus }: CardProps) {
   const v = variant || (small ? 'mini' : 'medium'); if (p.portrait) preload(asset(`player-portraits/${p.portrait}.webp`));
-  const g = p.gender, cls = cardClass(p.ovr, g), w = width || SZ[v];
+  const g = p.gender, cls = cardClass(p.ovr, g), w = width || SZ[v]; const et = eliteTier(p.ovr); const fx = useStore((s) => (s.save?.settings as any)?.cardFx || FX_OF(s.save?.settings.quality));
   const last = p.name.split(' ').slice(-1)[0];
   const card = (
-    <div className={`pc ${v} t-${cls.id} ${selected ? 'sel' : ''} ${bad ? 'bad' : ''} ${upgrade ? 'upg' : ''}`} style={{ width: w, ['--glow' as any]: cls.glow, ['--acc' as any]: cls.accent, ['--ptxt' as any]: cls.text }} onClick={onClick} role={onClick ? 'button' : undefined}>
+    <div className={`pc ${v} t-${cls.id} ${et ? `el e${et.lvl} eb-${et.band} fx-${fx}` : ''} ${selected ? 'sel' : ''} ${bad ? 'bad' : ''} ${upgrade ? 'upg' : ''}`} data-el={et?.lvl} style={{ width: w, ['--glow' as any]: et ? et.aura : cls.glow, ['--aura2' as any]: et?.aura2, ['--acc' as any]: cls.accent, ['--ptxt' as any]: cls.text }} onClick={onClick} role={onClick ? 'button' : undefined}>
       <svg className="pc-art" viewBox="0 0 200 260" preserveAspectRatio="xMidYMid meet">
         <defs><clipPath id="ic"><path d={INNER} /></clipPath></defs>
-        <path d={OUTER} fill={`url(#fr-${g}-${cls.id})`} />
+        <path d={OUTER} fill={et ? `url(#elf-${et.lvl})` : `url(#fr-${g}-${cls.id})`} />
         <path d={OUTER} fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="1.2" />
         <Pattern cls={cls} g={g} />
+        {et && <EliteBg e={et} />}
         <g clipPath="url(#ic)">
           <image href={asset(`player-portraits/${p.portrait}.webp`)} x="14" y="16" width="172" height="215" preserveAspectRatio="xMidYMin slice" />
           <path d={PLATE} fill="url(#np)" />
@@ -114,13 +152,14 @@ export const PlayerCard = React.memo(function PlayerCard({ p, variant, small, se
         </g>
         <path d={INNER} fill="none" stroke={cls.frame[0]} strokeOpacity=".9" strokeWidth="1.5" />
         <path d={OUTER} fill="none" stroke={cls.frame[2]} strokeOpacity=".7" strokeWidth="1" transform="translate(0 1)" />
+        {et && <EliteArt e={et} />}
       </svg>
       <div className="pc-ovr" style={{ color: cls.text }}>{p.ovr}{boost ? <b className="boost">+{boost}</b> : null}</div>
       <div className="pc-pos">{t(`pos.${pos || p.position}`)}</div>
       {v !== 'mini' && <div className="pc-flag"><Flag cc={p.nationality} /></div>}
       {!hideStatus && <StatusIcons p={p} warnPos={warnPos} />}
       {v === 'large' ? <FitName text={p.name} className="pc-name pc-name-fit" /> : <div className="pc-name">{last}</div>}
-      {v === 'large' && <div className="pc-rar" style={{ color: cls.accent }}>{t(cls.nameKey)}</div>}
+      {v === 'large' && <div className="pc-rar" style={{ color: et ? et.aura2 : cls.accent }}>{et ? (getLang() === 'tr' ? et.nameTr : et.nameEn) : t(cls.nameKey)}</div>}
       <div className="pc-stars" style={{ ['--n' as any]: Math.max(1, v === 'mini' ? p.stars : 7) }}><Stars n={p.stars} max={v === 'mini' ? p.stars : 7} small /></div>
       {v === 'large' && <div className="pc-lv">Lv {p.level}</div>}
     </div>
