@@ -64,3 +64,13 @@ describe('48/64 istemci bildirim katmanı', () => {
     const srv = readFileSync('server/src/push.ts', 'utf8'); for (const k of ['match30', 'match5', 'discEnded', 'jobDone', 'dm']) expect(srv).toContain(k); void readdirSync;
   });
 });
+
+import { readFileSync as __r2 } from 'node:fs';
+describe('FCM yapılandırması yoksa çökme yok', () => {
+  it('Firebase açıkça etkin değilse register() çağrılmaz (google-services.json yok → yerel çökme)', async () => {
+    const P2 = await import('../web-app/src/game/push'); let called = false;
+    (globalThis as any).window = { Capacitor: { Plugins: { PushNotifications: { requestPermissions: async () => ({ receive: 'granted' }), register: async () => { called = true; }, addListener: async () => {} } } } };
+    expect(await P2.setupPush('tr')).toBe('unavailable'); expect(called).toBe(false); delete (globalThis as any).window;
+    expect(__r2(new URL('../web-app/src/game/push.ts', import.meta.url), 'utf8')).toContain('VITE_FCM_ENABLED');
+  });
+});
