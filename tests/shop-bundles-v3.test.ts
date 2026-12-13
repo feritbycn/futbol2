@@ -15,7 +15,4 @@ describe('08/14/15 mağaza kutuları ve para birimleri', () => {
     for (let i = 0; i < 3; i++) expect(Shop.buy(s, 'shotBox').ok).toBe(true); expect(Shop.buy(s, 'shotBox')).toMatchObject({ ok: false, err: 'limit' }); expect(s.diamonds).toBe(dia);
     (s as any).cal = { season: s.season, day: 5, credit: 0 }; expect(Shop.buy(s, 'shotBox').ok).toBe(true);
   });
-  it('test altıyla alınan kutu test havuzuna girer; test kapanınca kullanılamaz', () => {
-    const s = mkSave('M-TR-4'); K.setTestMode(s, true); P.grantTestGold(s, 100); expect(Shop.buy(s, 'xpBox').ok).toBe(true); expect(K.count(s, 'xp', 'silver')).toBe(3); K.setTestMode(s, false); expect(K.count(s, 'xp', 'silver')).toBe(0);
-  });
 });

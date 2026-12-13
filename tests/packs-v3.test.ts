@@ -33,8 +33,8 @@ describe('futbolcu paketleri', () => {
     const s = mkSave('M-TR-4'); (s as any).gold = 500; const r = P.open(s, P.buy(s, 'gold').pack!.id); const h = P.pOf(s).hist[0]; expect(h.txId).toBe(`open:${h.packId}`); const o0 = h.ovr0; r.player!.ovr = 99; expect(P.pOf(s).hist[0].ovr0).toBe(o0); expect(P.pOf(s).hist[0].rarity).toBe(rarityOf(o0));
     s.players = s.players.filter((p) => p.id !== r.player!.id); expect(P.album(s).total).toBe(1);
   });
-  it('test modu: test altını yalnız açıkken; kapatınca kullanılamaz; ücretsiz kaynak paketleri (görev/şampiyonluk)', () => {
-    const s = mkSave('M-TR-4'); expect(P.grantTestGold(s)).toMatchObject({ ok: false }); K.setTestMode(s, true); P.grantTestGold(s, 100); expect(P.buy(s, 'gold').ok).toBe(true); expect(P.pOf(s).inv[0].test).toBe(true); K.setTestMode(s, false); expect(P.goldOf(s)).toBe(0); expect(P.buy(s, 'bronze')).toMatchObject({ ok: false, err: 'no_gold' });
+  it('altın yoksa paket alınamaz; ücretsiz kaynak paketleri (görev/şampiyonluk)', () => {
+    const s = mkSave('M-TR-4'); expect(P.goldOf(s)).toBe(0); expect(P.buy(s, 'bronze')).toMatchObject({ ok: false, err: 'no_gold' });
     const pk = P.grantPack(s, 'bronze', 'goal:w_play'); expect(pk.cost).toBe(0); void G;
   });
 });

@@ -152,7 +152,7 @@ export function Crest({ id, size = 18 }: { id?: string; size?: number }) {
   if (!id || !CLAN_CRESTS.some(([k]) => k === id)) return null;
   return <img className="crest" src={asset(`clan-crests/${id}.png`)} width={size} height={size} alt="" loading="lazy" />;
 }
-/** Kullanıcının kendi şampiyonluk efekti: test modu sırası veya klanın gerçek efekti (ClanHub önbelleğe yazar). */
+/** Kullanıcının kendi şampiyonluk efekti: efekt önizleme sırası veya klanın gerçek efekti (ClanHub önbelleğe yazar). */
 const myFx = (): { kind: string; animated: boolean } => {
   try {
     const tr = localStorage.getItem('fi.testEffectRank');

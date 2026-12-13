@@ -8,7 +8,6 @@ import { STADIUM_STAGES, stadiumUpgradeCost, stadiumCapacityAt, extLevel, extEff
 import { setVolumes } from '../ui/sfx';
 import { t, fmt, getLang, setLang, LANGS } from '../i18n';
 import { useStore } from '../game/store';
-import { DEV_BUILD, isTest as G_isTest } from '../game/devGate';
 import * as Cards from '../game/cards';
 import * as Shop from '../game/shop';
 import * as G from '../game/state';
@@ -18,7 +17,6 @@ import { GoldShop } from './packs';
 import { Page, PlayerDetail } from './main';
 import * as C from '../game/club';
 import { SkorxLogo } from '../ui/brand';
-import { DevTimePanel } from '../ui/DevTimePanel';
 import { TicketsPanel, BizPanel } from './club';
 import { Select } from '../ui/Select';
 
@@ -155,12 +153,12 @@ export function Online() {
 
 export function Settings() {
   const s = useSave(), mut = useStore((x) => x.mutate), reset = useStore((x) => x.reset), notify = useStore((x) => x.notify), go = useStore((x) => x.go);
-  const [tAmt, setTAmt] = useState('1000000'); const [tab, setTab] = useState<'gen' | 'snd' | 'ntf' | 'game' | 'acct'>('gen');
+  const [tab, setTab] = useState<'gen' | 'snd' | 'ntf' | 'acct'>('gen');
   const tog = (k: keyof G.Settings, label: string) => <div className="row plist"><span className="sp">{t(label)}</span><button className={`btn sm ${(s.settings as any)[k] ? '' : 'sec'}`} onClick={() => mut((x: G.Save) => { (x.settings as any)[k] = !(x.settings as any)[k]; })}>{(s.settings as any)[k] ? 'ON' : 'OFF'}</button></div>;
   const H = ({ children }: { children: string }) => <div className="set-h">{children}</div>;
   return <Page title={t('settings.title')} back>
     <div className="set2">
-    <nav className="set2-l" aria-label={getLang() === 'tr' ? 'Ayar kategorileri' : 'Settings categories'}>{([['gen', 'Genel ve Görünüm', 'General & Look', 'gear'], ['snd', 'Ses', 'Sound', 'megaphone'], ['ntf', 'Bildirimler', 'Notifications', 'bell'], ['acct', 'Hesap ve Veri', 'Account & Data', 'profile'], ...(DEV_BUILD ? [['game', 'Oyun / Test', 'Game / Test', 'star']] : [])] as const).map(([k, a, b, ic]) => <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k as any)}><Icon name={ic as any} size={18} /><span>{getLang() === 'tr' ? a : b}</span></button>)}
+    <nav className="set2-l" aria-label={getLang() === 'tr' ? 'Ayar kategorileri' : 'Settings categories'}>{([['gen', 'Genel ve Görünüm', 'General & Look', 'gear'], ['snd', 'Ses', 'Sound', 'megaphone'], ['ntf', 'Bildirimler', 'Notifications', 'bell'], ['acct', 'Hesap ve Veri', 'Account & Data', 'profile']] as const).map(([k, a, b, ic]) => <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k as any)}><Icon name={ic as any} size={18} /><span>{getLang() === 'tr' ? a : b}</span></button>)}
       <div className="set2-sep" />{([['saveSafety', 'Güvenlik / Gizlilik', 'Security / Privacy', 'shield'], ['community', 'Topluluk', 'Community', 'friends'], ['autotd', 'Teknik ekip', 'Staff', 'staff'], ['support', 'Destek', 'Support', 'chat']] as const).map(([r, a, b, ic]) => <button key={r} className="lnk" onClick={() => go(r)}><Icon name={ic as any} size={18} /><span>{getLang() === 'tr' ? a : b}</span><i aria-hidden>›</i></button>)}</nav>
     <div className="set2-r">
     {tab === 'gen' && <>
@@ -182,14 +180,6 @@ export function Settings() {
 <DeviceNotif />
 {C.NOTIF_TYPES.map((n) => <div key={n} className="row plist"><span className="sp sm">{t(`notifT.${n}`)}</span><button className={`btn sm ${C.ensureEco(s).notifOff[n] ? 'sec' : ''}`} onClick={() => mut((x: G.Save) => { const o = C.ensureEco(x).notifOff; o[n] = !o[n]; })}>{C.ensureEco(s).notifOff[n] ? 'OFF' : 'ON'}</button></div>)}<p className="sm mut">{t('settings.fcmNote')}</p>
 </div>}
-    {tab === 'game' && <>{DEV_BUILD && <div className="card"><div className="row plist"><span className="sp"><b>{t('settings.testMode')}</b><br /><span className="sm mut">{t('settings.testModeInfo')}</span></span><button className={`btn sm ${(s.settings as any).testMode ? '' : 'sec'}`} onClick={() => mut((x: G.Save) => { Cards.setTestMode(x, !(x.settings as any).testMode); })}>{(s.settings as any).testMode ? t('common.on') : t('common.off')}</button></div>
-      {G_isTest(s) && <><DevTimePanel s={s} /><button className="btn sm full" style={{ marginTop: 6 }} onClick={() => { const r = mut((x: G.Save) => Cards.grantTest(x)); notify(r.ok ? `+${r.n}` : '!'); }}>{t('menu.cards')}: +{Cards.TEST_GRANT} × {Cards.CARD_TYPES.length * Cards.QUALITIES.length}</button><button className="btn sm sec full" style={{ marginTop: 6 }} onClick={() => go('cards')}>{t('menu.cards')}</button>
-        <div className="sm" style={{ marginTop: 8 }}><b>{getLang() === 'tr' ? 'Test kaynağı ekle (istediğin kadar)' : 'Add test resources (any amount)'}</b></div>
-        <div className="row" style={{ gap: 6, marginTop: 4 }}><input className="inp" inputMode="numeric" style={{ flex: 1, minHeight: 44 }} value={tAmt} onChange={(e) => setTAmt(e.target.value.replace(/[^0-9]/g, ''))} placeholder="1000000" /></div>
-        <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>{([['money', 'TL'], ['gold', getLang() === 'tr' ? 'Altın' : 'Gold'], ['diamonds', getLang() === 'tr' ? 'Elmas' : 'Diamonds']] as const).map(([k, lb]) => <button key={k} className="btn sm" style={{ minHeight: 44 }} onClick={() => { const r = mut((x: G.Save) => Shop.grantTestResource(x, k, Number(tAmt))) as any; notify(r.ok ? `+${Number(tAmt).toLocaleString()} ${lb}` : '!'); }}>+ {lb}</button>)}</div>
-        <div className="sm mut">{getLang() === 'tr' ? 'Test altını yalnız test modu açıkken harcanır.' : 'Test gold is only spendable while test mode is on.'}</div></>}</div>}
-      {!DEV_BUILD && <div className="card setc"><div className="row plist"><span className="sp"><b>{t('settings.testMode')}</b><br /><span className="sm mut">{getLang() === 'tr' ? 'Test modu bu derlemede kapalı. Yalnızca geliştirme/önizleme derlemesinde (web önizleme zip) açılır; mağaza sürümünde gerçek ekonomi korunur.' : 'Test mode is off in this build. It only exists in the development/preview build; the store build keeps the real economy.'}</span></span><span className="btn sm sec" aria-disabled>{t('common.off')}</span></div></div>}
-    </>}
     {tab === 'acct' && <>
     <div className="card"><h3>{t('settings.assets')}</h3><p className="sm mut">assets/LICENSES.md</p><p className="sm mut">{t('settings.version')}: 0.1.0 ({t('common.demo')})</p></div>
     <div className="card"><button className="btn sec full" onClick={() => { const b = new Blob([JSON.stringify(s)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'futbol-imparatorlugu-kayit.json'; a.click(); }}>{t('settings.export')}</button>

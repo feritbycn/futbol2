@@ -1,14 +1,13 @@
 /** V3.8: maç günü durum makinesi (kişisel MANUEL kariyer). Mevcut takvim/fikstür/V3.6 kadro açıklamasının ÜSTÜNE tek otorite:
  *  DRAFT → PUBLISHED_LOCKED (kickoff−60 dk) → READY_WAITING_USER (kickoff) → IN_PROGRESS (yalnız açık 'Maçı Başlat') → FINISHED.
  *  Beklemede zaman aşımı, hükmen, sessiz otomatik başlangıç YOK; kapalı geçen süre sonraki maçlara devredilmez.
- *  Açık otomatik mod (TD fastMode) ve test modu bu bariyerin dışındadır (kendi kuralları). */
+ *  Açık otomatik mod (TD fastMode) bu bariyerin dışındadır (kendi kuralları). */
 import type { Save } from './state';
 import * as G from './state';
 import * as Cal from './calendar';
 import * as TD from './autoTd';
 import * as NL from './notifLog';
 import * as V36 from './v36';
-import { isTest } from './devGate';
 import { LIVE } from './live';
 import { nextUserMatch } from './fixtureHub';
 
@@ -19,8 +18,8 @@ export const CFG = { enabled: true, prepMin: 60, publishMin: 5, remindMin: 10 };
 const min = 60_000;
 export const st = (s: Save): MDState => { const a = s as any; a.v38 ||= { md: {}, order: [] }; a.v38.md ||= {}; a.v38.order ||= []; return a.v38; };
 export const keyOf = (s: Save, fid: string) => `s${s.season}:${fid}`;
-/** Bariyer yalnız kişisel manuel kariyerde çalışır (açık otomatik mod ve test modu ayrı). */
-export const on = (s: Save) => CFG.enabled && s.seasonStarted !== false && !isTest(s) && !TD.fastMode(s);
+/** Bariyer yalnız kişisel manuel kariyerde çalışır (açık otomatik mod ayrı). */
+export const on = (s: Save) => CFG.enabled && s.seasonStarted !== false && !TD.fastMode(s);
 export const entryOf = (s: Save, fid?: string): MEntry | undefined => { const m = fid ? { fixtureId: fid } : nextUserMatch(s); return m ? st(s).md[keyOf(s, m.fixtureId)] : undefined; };
 
 /** Sıradaki fikstür için kayıt oluşturur (bir kez). Bitişten sonra: hazırlık = bitişten en az 60 dk; eski kayıt (migration): zamanı geçmişse doğrudan READY. */
@@ -72,5 +71,3 @@ export function enforce(cur: Save, next: Save, now = Date.now()): boolean {
 }
 export const LOCK_MSG = 'Resmî kadro açıklandı. Artık oyuncu değişikliği yapılamaz.';
 
-/** TEST modu kontrolleri (yalnız yerel demo/geliştirme): adımlar sırayla işler, açık başlatma gerektirir. */
-export function testPublish(s: Save, now = Date.now()) { if (!isTest(s)) return false; const m = nextUserMatch(s); if (!m) return false; const S = st(s); const k = keyOf(s, m.fixtureId); const e = (S.md[k] ||= { matchId: k, status: 'DRAFT', comp: m.comp, prepStartAt: now, kickoffAt: now + CFG.prepMin * min, publishAt: now, remindAt: now + 50 * min, lineupVersion: 0, src: 'new' }); if (e.status === 'DRAFT') publish(s, e, now); return true; }

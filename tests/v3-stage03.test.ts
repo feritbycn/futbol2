@@ -19,9 +19,13 @@ describe('V3 Aşama 03: üretim/test ayrımı ve sunucu otoritesi', () => {
     expect(await g.earn('b1', 100, 'k3')).toBe(true); expect(await g.earn('b1', 100, 'k3')).toBe(false); expect(await g.balance('b1')).toBe(100); // tekrarlı istek tek kez
     const app = (await import('node:fs')).readFileSync(new URL('../server/src/app.ts', import.meta.url), 'utf8'); expect(app).toContain("GM_TEST_MODE !== '1'");
   });
-  it('istemci: üretim derlemesinde test modu kayıtta açık olsa da etkisiz; demo kalıcı işaretlenir', async () => {
-    const s = mk(); expect(Cards.isTest(s)).toBe(false); Cards.setTestMode(s, true); expect(Cards.isTest(s)).toBe(true); expect(isDemo(s)).toBe(true); Cards.setTestMode(s, false); expect(isDemo(s)).toBe(true); // geliştirme derlemesi (vitest)
-    const m = await import('../web-app/src/game/devGate'); expect(m.computeDev({ DEV: false, PROD: true })).toBe(false); expect(m.computeDev({ DEV: false, VITE_ENABLE_DEV: '1' })).toBe(true); expect(m.computeDev({ DEV: 'false' })).toBe(false);
+  it('istemci: test modu kaynakta YOK (isTest/setTestMode/test kaynağı/test günü); eski kayıttaki demo işareti kalıcı kalır', async () => {
+    const fs = await import('node:fs'); const rdf = (f: string) => fs.readFileSync(new URL(`../web-app/src/${f}`, import.meta.url), 'utf8');
+    const dg = rdf('game/devGate.ts'); for (const k of ['isTest', 'DEV_BUILD', 'computeDev', 'markDemo', 'VITE_ENABLE_DEV']) expect(dg).not.toContain(k);
+    for (const f of ['game/cards.ts', 'game/packs.ts', 'game/shop.ts', 'game/autoTd.ts', 'game/matchday.ts', 'game/state.ts', 'screens/more.tsx']) { const t = rdf(f); for (const k of ['isTest', 'setTestMode', 'grantTest', 'goldTest', 'TEST_DAY_MS', 'testPublish']) expect(t, f + ':' + k).not.toContain(k); }
+    expect(fs.existsSync(new URL('../web-app/src/ui/DevTimePanel.tsx', import.meta.url))).toBe(false);
+    const wf = fs.readFileSync(new URL('../.github/workflows/android.yml', import.meta.url), 'utf8'); expect(wf).not.toContain('VITE_ENABLE_DEV');
+    const s: any = mk(); s.demo = true; expect(isDemo(s)).toBe(true);
   });
   it('istemci: demo kayıt resmi yazma uçlarına gidemez, giriş/bildirim izinli', async () => {
     vi.resetModules(); const dg = await import('../web-app/src/game/devGate'); const on = await import('../web-app/src/game/online'); dg.setDemoActive(true);
