@@ -99,4 +99,5 @@ async feedback(el){const L=await api('/admin/feedback');const ST=['new','triaged
 async audit(el,before){const j=await api('/admin/admin-audit'+(before?'?before='+before:''));const rows=j.items.map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(new Date(x.t).toLocaleString(LG))}</td><td>${esc(x.admin)}${x.legacy?' ⚠':''}</td><td>${esc(x.method+' '+x.path)}</td><td>${esc(x.status)}</td></tr>`).join('');el.innerHTML=sec(T('audit'),`<div class="row"><button class="sec" id="vf">${esc(T('verify'))}</button></div><table><caption>${esc(T('audit'))}</caption><tr><th>#</th><th>${T('time')}</th><th>${T('admin')}</th><th>${T('action')}</th><th>${T('result')}</th></tr>${rows||`<tr><td colspan=5>${esc(T('noData'))}</td></tr>`}</table>`);$('vf').onclick=async()=>{const v=await api('/admin/admin-audit/verify');msg(v.ok?T('chainOk')+' ('+v.n+')':T('chainBad')+' #'+v.badAt,!v.ok)}}
 };
 applyLang();
+try{const _t=sessionStorage.getItem('adm.tok'),_l=sessionStorage.getItem('adm.leg');if(_t||_l){S={token:_t||undefined,legacy:_l||undefined};enter().catch(()=>{S=null})}}catch(e){} /* konsoldan gömülü açılışta tek oturum */
 </script></body></html>

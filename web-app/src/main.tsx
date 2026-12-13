@@ -1,3 +1,4 @@
+import './game/trustedBoot'; // Date.now/new Date() → sunucu saati (telefon saatine güvenme)
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

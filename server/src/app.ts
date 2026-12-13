@@ -98,10 +98,12 @@ export function createApp(store: Store, cfg: Cfg) {
   const authLimit = rateLimit({ windowMs: 15 * 60_000, limit: 100, standardHeaders: true, legacyHeaders: false }); const recLimit = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false });
   let socialSvc: SocialService | undefined; let pushRef: PushService | undefined;
   const ulog = new UserLog(store, cfg.now || Date.now);
+  let opsSeen: ((uid: number) => Promise<void>) | undefined;
   const auth: express.RequestHandler = async (req, res, next) => {
-    try { const tk = (req.headers.authorization || '').replace('Bearer ', ''); const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || u.banned || (p.tv ?? 0) !== (await tvOf(p.id))) return res.status(401).json({ error: 'unauthorized' }); (req as any).user = u; if (req.method !== 'GET') res.on('finish', () => { void ulog.add(u.id, { ev: 'api', m: req.method, path: req.originalUrl, status: res.statusCode, ip: req.ip }); }); socialSvc?.touch(u.id).catch(() => undefined); next(); }
+    try { const tk = (req.headers.authorization || '').replace('Bearer ', ''); const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || u.banned || (p.tv ?? 0) !== (await tvOf(p.id))) return res.status(401).json({ error: 'unauthorized' }); (req as any).user = u; if (req.method !== 'GET') res.on('finish', () => { void ulog.add(u.id, { ev: 'api', m: req.method, path: req.originalUrl, status: res.statusCode, ip: req.ip }); }); socialSvc?.touch(u.id).catch(() => undefined); void opsSeen?.(u.id); next(); }
     catch { res.status(401).json({ error: 'unauthorized' }); }
   };
+  app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
   app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0' }));
 
   // --- Hesap ---
@@ -249,10 +251,12 @@ export function createApp(store: Store, cfg: Cfg) {
   // Yönetim konsolu (tek sayfa): /yonetim. Giriş zorunlu (admin hesabı/RBAC); sayfanın kendisi veri içermez. Kendi CSP'si (satır içi betik) yalnız bu yolda geçerlidir.
   app.get('/yonetim', (_q, r) => { const c = [pathRes(process.cwd(), '../admin-panel/console.html'), pathRes(process.cwd(), 'admin-panel/console.html'), pathRes(process.cwd(), '../../admin-panel/console.html')].find((x) => fsHas(x)); if (!c) return r.status(404).type('text/plain').send('konsol dosyası bulunamadı');
     r.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"); r.setHeader('Cache-Control', 'no-store'); r.setHeader('X-Robots-Tag', 'noindex'); r.type('html').send(fsRead(c, 'utf8')); });
+  app.get('/yonetim/klasik', (_q, r) => { const c = [pathRes(process.cwd(), '../admin-panel/index.html'), pathRes(process.cwd(), 'admin-panel/index.html'), pathRes(process.cwd(), '../../admin-panel/index.html')].find((x) => fsHas(x)); if (!c) return r.status(404).type('text/plain').send('klasik panel dosyası bulunamadı');
+    r.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"); r.setHeader('Cache-Control', 'no-store'); r.setHeader('X-Robots-Tag', 'noindex'); r.type('html').send(fsRead(c, 'utf8')); }); // yönetim konsoluna gömülü ayar sekmeleri (ekonomi, VAR, sezon, bildirim, yöneticiler…)
   // Yönetim operasyonları: oyuncu profili/yedek/yönerge/şüpheli/taşıma + klan kurma seviye kapısı (yönetici kilidi açabilir)
-  const ops = new PlayerOps(store, cfg.now || Date.now); void ops.loadWords().catch(() => undefined); const banTimer = setInterval(() => { void ops.sweepBans().catch(() => undefined); }, 30000); (banTimer as any).unref?.();
+  const ops = new PlayerOps(store, cfg.now || Date.now); opsSeen = (id) => ops.seen(id).catch(() => undefined); void ops.loadWords().catch(() => undefined); const banTimer = setInterval(() => { void ops.sweepBans().catch(() => undefined); }, 30000); (banTimer as any).unref?.();
   app.post('/api/clan', auth, async (q, _r, n) => { (q as any).clanUnlocked = await ops.clanUnlocked((q as any).user.id); n(); }); // yönetici kilidi açtıysa route'taki seviye şartı atlanır
-  registerAdminOps(app, ops, auth, admin, { clans, central, store, kick });
+  registerAdminOps(app, ops, auth, admin, { clans, central, store, kick, ulog, audit: async (n) => (await adminAuth.auditList(undefined, n)).items });
   registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '', disc });
 
   // --- Canlı maç (sunucu otoriter) ---

@@ -44,6 +44,11 @@ describe('admin ops HTTP', () => {
     expect((await w.j('POST', `/admin/ops/clans/${c.id}/rename`, { name: 'Yeni Ad', reason: 'uygunsuz isim' }, w.L)).status).toBe(200); expect(((await (await w.j('GET', '/admin/ops/clans', undefined, w.L)).json()) as any).clans[0].name).toBe('Yeni Ad');
     expect((await w.j('GET', '/admin/ops/purchases', undefined, w.L)).status).toBe(200); expect((await w.j('GET', '/admin/ops/suspects', undefined, w.L)).status).toBe(200); expect((await w.j('GET', `/admin/ops/earnings/${a.id}`, undefined, w.L)).status).toBe(200); w.close();
   });
+  it('klasik ayar paneli konsola gömülebilir (frame-ancestors self) ve konsol kendisi gömülemez', async () => {
+    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain("sessionStorage.getItem('adm.tok')");
+    const c = await fetch(base + '/yonetim'); expect(c.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(await c.text()).toContain('/yonetim/klasik'); server.close();
+  });
 });
 
 describe('yönetim konsolu sayfası', () => {
@@ -58,6 +63,11 @@ describe('yönetim konsolu sayfası', () => {
     expect((await w.j('GET', '/admin/ops/players', undefined, sup)).status).toBe(200); expect((await w.j('POST', '/admin/ops/directive/1', { type: 'message', params: { text: 'x' }, reason: 'deneme' }, sup)).status).toBe(403); expect((await w.j('POST', '/admin/ops/transfer', { from: 1, to: 2, reason: 'deneme' }, sup)).status).toBe(403);
     expect((await w.j('GET', '/admin/ops/purchases', undefined, fin)).status).toBe(200); expect((await w.j('GET', '/admin/ops/players', undefined, fin)).status).toBe(403); expect((await w.j('PUT', '/admin/ops/cfg', {}, sup)).status).toBe(403); w.close();
   });
+  it('klasik ayar paneli konsola gömülebilir (frame-ancestors self) ve konsol kendisi gömülemez', async () => {
+    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain("sessionStorage.getItem('adm.tok')");
+    const c = await fetch(base + '/yonetim'); expect(c.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(await c.text()).toContain('/yonetim/klasik'); server.close();
+  });
 });
 
 describe('yönetim: şüpheli zenginleştirme + yasaklılar', () => {
@@ -71,5 +81,31 @@ describe('yönetim: şüpheli zenginleştirme + yasaklılar', () => {
     const b: any = await (await w.j('GET', '/admin/ops/players?banned=1', undefined, w.L)).json(); expect(b.players.map((x: any) => x.id)).toContain(a.id); expect(b.players.find((x: any) => x.id === a.id).ban).toMatchObject({ reason: 'hile' }); expect(b.players.find((x: any) => x.id === a.id).ban.until).toBeGreaterThan(Date.now());
     await w.j('POST', `/admin/ops/ban/${a.id}`, { banned: false }, w.L);
     const b2: any = await (await w.j('GET', '/admin/ops/players?banned=1', undefined, w.L)).json(); expect(b2.players.map((x: any) => x.id)).not.toContain(a.id); w.close();
+  });
+  it('klasik ayar paneli konsola gömülebilir (frame-ancestors self) ve konsol kendisi gömülemez', async () => {
+    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain("sessionStorage.getItem('adm.tok')");
+    const c = await fetch(base + '/yonetim'); expect(c.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(await c.text()).toContain('/yonetim/klasik'); server.close();
+  });
+});
+
+describe('yönetim: aktif sayaçları, loglar, saat', () => {
+  it('/api/time sunucu saatini verir; stats/aktif/kayıtlı-misafir filtreleri; log arama (elmas eklendi, kullanıcı adı); saat oynama şüphesi', async () => {
+    const w = await boot(); const a = await w.reg('Logcu1'); const b: any = await (await w.j('POST', '/api/register', { username: 'Misafir5555', password: 'secret1', guest: true })).json();
+    const t: any = await (await w.j('GET', '/api/time')).json(); expect(Math.abs(t.now - Date.now())).toBeLessThan(5000);
+    await w.j('POST', '/api/me/ops/sync', { deviceId: 'DEV-LOG-0001', money: 1000, diamonds: 10, level: 2 }, a.h);
+    await w.j('POST', '/api/me/ops/sync', { deviceId: 'DEV-LOG-0001', money: 1500, diamonds: 60, level: 2, earn: { ad: 50 }, skewMs: 3_600_000, clockJumps: 2 }, a.h);
+    await w.j('POST', '/api/me/ops/sync', { deviceId: 'DEV-LOG-0002', money: 5 }, { authorization: `Bearer ${b.token}` });
+    const st: any = await (await w.j('GET', '/admin/ops/stats', undefined, w.L)).json(); expect(st).toMatchObject({ total: 2, guests: 1, registered: 1 }); expect(st.online5).toBe(2);
+    const act: any = await (await w.j('GET', '/admin/ops/players?activeMin=5', undefined, w.L)).json(); expect(act.players).toHaveLength(2);
+    const g: any = await (await w.j('GET', '/admin/ops/players?kind=guest', undefined, w.L)).json(); expect(g.players.map((x: any) => x.username)).toEqual(['Misafir5555']);
+    const lg: any = await (await w.j('GET', `/admin/ops/logs?uid=${a.id}&cat=elmas&dir=in`, undefined, w.L)).json(); expect(lg.rows).toHaveLength(1); expect(lg.rows[0].title).toContain('Elmas eklendi +50'); expect(lg.rows[0].detail).toContain('ad:50');
+    const q: any = await (await w.j('GET', '/admin/ops/logs?q=logcu1&cat=giris', undefined, w.L)).json(); expect(q.rows.length).toBeGreaterThan(0);
+    const sus: any = await (await w.j('GET', '/admin/ops/suspects?status=open', undefined, w.L)).json(); const kinds = sus.suspects.map((x: any) => x.kind); expect(kinds).toContain('clock_skew'); expect(kinds).toContain('clock_jump'); w.close();
+  });
+  it('klasik ayar paneli konsola gömülebilir (frame-ancestors self) ve konsol kendisi gömülemez', async () => {
+    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain("sessionStorage.getItem('adm.tok')");
+    const c = await fetch(base + '/yonetim'); expect(c.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(await c.text()).toContain('/yonetim/klasik'); server.close();
   });
 });

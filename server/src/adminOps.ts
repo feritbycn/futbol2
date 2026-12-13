@@ -7,11 +7,13 @@ import * as S from '@fi/shared';
 
 export interface OpsCfg {
   maxGainMoney: number; maxGainDiamond: number; maxGainGold: number; maxLevelJump: number; maxMoneyAbs: number; maxDiamondAbs: number;
-  keepDaily: number; keepIntraday: number; backupMinGapMs: number; enforceClanLevel: boolean; clanMinLevel: number; allowedSigs: string[];
+  keepDaily: number; keepIntraday: number; backupMinGapMs: number; enforceClanLevel: boolean; clanMinLevel: number; allowedSigs: string[]; maxClockSkewMs: number;
 }
-export const DEFAULT_OPS: OpsCfg = { maxGainMoney: 5_000_000, maxGainDiamond: 5_000, maxGainGold: 3_000, maxLevelJump: 3, maxMoneyAbs: 50_000_000_000, maxDiamondAbs: 100_000_000, keepDaily: 30, keepIntraday: 6, backupMinGapMs: 20 * 60_000, enforceClanLevel: true, clanMinLevel: 5, allowedSigs: [] };
-export interface SyncIn { deviceId?: string; appVersion?: string; platform?: string; username?: string; club?: string; money?: number; diamonds?: number; gold?: number; level?: number; xp?: number; seasonDay?: number; players?: number; flags?: string[]; earn?: Record<string, number> }
+export const DEFAULT_OPS: OpsCfg = { maxGainMoney: 5_000_000, maxGainDiamond: 5_000, maxGainGold: 3_000, maxLevelJump: 3, maxMoneyAbs: 50_000_000_000, maxDiamondAbs: 100_000_000, keepDaily: 30, keepIntraday: 6, backupMinGapMs: 20 * 60_000, enforceClanLevel: true, clanMinLevel: 5, allowedSigs: [], maxClockSkewMs: 300_000 };
+export interface SyncIn { deviceId?: string; appVersion?: string; platform?: string; username?: string; club?: string; money?: number; diamonds?: number; gold?: number; level?: number; xp?: number; seasonDay?: number; players?: number; flags?: string[]; earn?: Record<string, number>; skewMs?: number; clockJumps?: number }
 export interface Profile extends SyncIn { uid: number; at: number; firstSeen: number }
+export interface EconEv { at: number; k: 'money' | 'diamond' | 'gold' | 'level'; d: number; from: number; to: number; src?: string }
+export interface LogRow { at: number; uid: number; username?: string; cat: string; dir: '' | 'in' | 'out'; title: string; detail?: string; amount?: number }
 export interface Suspect { id: string; uid: number; kind: string; detail: string; delta?: number; at: number; status: 'open' | 'clean' | 'confirmed'; note?: string; by?: string }
 export interface BanInfo { until: number | null; reason: string; by: string; at: number; note?: string }
 export type DirType = 'patch' | 'restore' | 'message';
@@ -35,7 +37,7 @@ export class PlayerOps {
       const t = this.now(); const cfg = await this.cfg(); const prev = (await this.store.kvGet(`prof:${uid}`)) as Profile | undefined;
       const money = num(p.money), diamonds = num(p.diamonds), gold = num(p.gold), level = num(p.level, 1000), xp = num(p.xp);
       const dev = typeof p.deviceId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(p.deviceId) ? p.deviceId : undefined;
-      const cur: Profile = { uid, at: t, firstSeen: prev?.firstSeen ?? t, deviceId: dev ?? prev?.deviceId, appVersion: String(p.appVersion || '').slice(0, 20), platform: String(p.platform || '').slice(0, 12), username: String(p.username || '').slice(0, 40) || prev?.username, club: String(p.club || '').slice(0, 40) || prev?.club, money, diamonds, gold, level, xp, seasonDay: num(p.seasonDay, 100000), players: num(p.players, 1000), flags: (Array.isArray(p.flags) ? p.flags : []).filter((x) => typeof x === 'string').map((x) => x.slice(0, 30)).slice(0, 8), earn: sanitizeEarn(p.earn) };
+      const cur: Profile = { uid, at: t, firstSeen: prev?.firstSeen ?? t, deviceId: dev ?? prev?.deviceId, appVersion: String(p.appVersion || '').slice(0, 20), platform: String(p.platform || '').slice(0, 12), username: String(p.username || '').slice(0, 40) || prev?.username, club: String(p.club || '').slice(0, 40) || prev?.club, money, diamonds, gold, level, xp, skewMs: Number.isFinite(Number(p.skewMs)) ? Math.round(Number(p.skewMs)) : undefined, clockJumps: Number(p.clockJumps) > 0 ? Math.min(1e6, Math.round(Number(p.clockJumps))) : undefined, seasonDay: num(p.seasonDay, 100000), players: num(p.players, 1000), flags: (Array.isArray(p.flags) ? p.flags : []).filter((x) => typeof x === 'string').map((x) => x.slice(0, 30)).slice(0, 8), earn: sanitizeEarn(p.earn) };
       let flagged = 0; const sus = async (kind: string, detail: string, delta?: number) => { flagged++; await this.addSuspect({ uid, kind, detail, delta }); };
       if (prev) {
         const dm = (money ?? 0) - (prev.money ?? 0), dd = (diamonds ?? 0) - (prev.diamonds ?? 0), dg = (gold ?? 0) - (prev.gold ?? 0), dl = (level ?? 0) - (prev.level ?? 0);
@@ -44,6 +46,11 @@ export class PlayerOps {
         if (prev.gold !== undefined && gold !== undefined && dg > cfg.maxGainGold) await sus('gold_jump', `Altın ${prev.gold} → ${gold} (+${dg}; üst sınır ${cfg.maxGainGold})`, dg);
         if (prev.level !== undefined && level !== undefined && dl > cfg.maxLevelJump) await sus('level_jump', `Seviye ${prev.level} → ${level} (+${dl}; üst sınır ${cfg.maxLevelJump})`, dl);
       }
+      if (prev) { const ev: EconEv[] = []; const top = Object.entries(cur.earn || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k}:${v}`).join(', ');
+        for (const [k, a, b] of [['money', prev.money, money], ['diamond', prev.diamonds, diamonds], ['gold', prev.gold, gold], ['level', prev.level, level]] as const) if (a !== undefined && b !== undefined && a !== b) ev.push({ at: t, k, d: b - a, from: a, to: b, src: b > a ? top || undefined : undefined });
+        if (ev.length) await this.store.kvUpdate<EconEv[]>(`elog:${uid}`, (c) => [...(c || []), ...ev].slice(-400)); }
+      const sk = Number(p.skewMs); if (Number.isFinite(sk) && Math.abs(sk) > cfg.maxClockSkewMs) await sus('clock_skew', `Telefon saati sunucudan ${Math.round(Math.abs(sk) / 60000)} dk ${sk > 0 ? 'İLERİ' : 'geri'} (sınır ${Math.round(cfg.maxClockSkewMs / 60000)} dk)`, sk);
+      if (Number(p.clockJumps) > 0) await sus('clock_jump', `Oyun sırasında telefon saati ${Number(p.clockJumps)} kez ani değiştirildi (saat oynama şüphesi)`, Number(p.clockJumps));
       if (money !== undefined && money > cfg.maxMoneyAbs) await sus('money_abs', `TL ${money} mutlak üst sınırı (${cfg.maxMoneyAbs}) aşıyor`, money);
       if (diamonds !== undefined && diamonds > cfg.maxDiamondAbs) await sus('diamond_abs', `Elmas ${diamonds} mutlak üst sınırı (${cfg.maxDiamondAbs}) aşıyor`, diamonds);
       for (const f of cur.flags || []) if (/^(root|hook|patcher|guardian|tamper|emulator|debug)/.test(f)) await sus('integrity', `İstemci bütünlük işareti: ${f}`);
@@ -106,6 +113,29 @@ export class PlayerOps {
   async sourceMax() { return (await this.store.kvList('ops:srcmax:')).map((x) => ({ source: x.key.slice('ops:srcmax:'.length), max: x.value as number })); }
 
   // ---------- Oyuncu listesi / profil ----------
+  private seenAt = new Map<number, number>();
+  /** Her kimliği doğrulanmış istekte çağrılır; 30 sn'de bir yazılır. */
+  async seen(uid: number) { const t = this.now(); if (t - (this.seenAt.get(uid) || 0) < 30_000) return; this.seenAt.set(uid, t); await this.store.kvPut(`seen:${uid}`, t); }
+  /** Sayaçlar: aktif (son N dk), kayıtlı/misafir, yeni, yasaklı. */
+  async stats() {
+    const t = this.now(); const users = await this.store.listUsers(); const profs = new Map<number, Profile>((await this.store.kvList('prof:')).map((x) => [x.value.uid as number, x.value as Profile])); const sn = new Map<number, number>((await this.store.kvList('seen:')).map((x) => [Number(String(x.key).split(':')[1]), x.value as number]));
+    const last = (id: number) => Math.max(profs.get(id)?.at ?? 0, sn.get(id) ?? 0); const within = (ms: number) => users.filter((u) => t - last(u.id) <= ms && last(u.id) > 0).length;
+    return { total: users.length, registered: users.filter((u) => !u.guest).length, guests: users.filter((u) => u.guest).length, banned: users.filter((u) => u.banned).length, online5: within(5 * 60_000), active1h: within(3600_000), active24h: within(86400_000), active7d: within(7 * 86400_000), new24h: users.filter((u) => t - u.createdAt <= 86400_000).length, new7d: users.filter((u) => t - u.createdAt <= 7 * 86400_000).length, neverSynced: users.filter((u) => !profs.has(u.id)).length, at: t };
+  }
+  /** Birleşik olay günlüğü: giriş/API (ulog) + ekonomi değişimleri + şüpheler + yönerge/yönetici işlemleri. */
+  async logs(q: { uid?: number; q?: string; cat?: string; dir?: string; from?: number; to?: number; limit?: number }, ulogs: (uid: number) => Promise<{ at: number; ev: string; path?: string; m?: string; status?: number; ip?: string }[]>, audit: () => Promise<{ at: number; admin: string; method: string; path: string; status: number }[]>) {
+    const users = await this.store.listUsers(); const nm = new Map(users.map((u) => [u.id, u.username])); const rows: LogRow[] = []; const uids = q.uid ? [q.uid] : users.map((u) => u.id);
+    const catOf = (p = ''): string => /\/clan/.test(p) ? 'klan' : /(purchase|billing|iap|gold)/.test(p) ? 'satin_alma' : /(market|loan|transfer)/.test(p) ? 'pazar' : /(chat|social|friend|msg)/.test(p) ? 'sosyal' : 'islem';
+    const TR: Record<string, string> = { register: 'Kayıt oldu', login: 'Giriş yaptı', login_failed: 'Hatalı giriş denemesi' };
+    for (const uid of uids) {
+      for (const e of await ulogs(uid)) if (!/^\/api\/me\/ops\//.test(e.path || '')) rows.push(e.ev === 'api' ? { at: e.at, uid, cat: catOf(e.path), dir: '', title: `${e.m || ''} ${e.path || ''}`.trim(), detail: `durum ${e.status ?? ''}${e.ip ? ' · IP ' + e.ip : ''}`, username: nm.get(uid) } : { at: e.at, uid, cat: e.ev === 'login_failed' ? 'guvenlik' : 'giris', dir: '', title: TR[e.ev] || e.ev, detail: e.ip ? 'IP ' + e.ip : undefined, username: nm.get(uid) });
+      for (const e of ((await this.store.kvGet(`elog:${uid}`)) as EconEv[] | undefined) || []) { const L = { money: ['para', 'TL'], diamond: ['elmas', 'Elmas'], gold: ['altin', 'Altın'], level: ['seviye', 'Seviye'] }[e.k]; rows.push({ at: e.at, uid, username: nm.get(uid), cat: L[0], dir: e.d > 0 ? 'in' : 'out', title: `${L[1]} ${e.d > 0 ? 'eklendi' : 'çıktı'} ${e.d > 0 ? '+' : ''}${e.d}`, detail: `${e.from} → ${e.to}${e.src ? ' · kaynak: ' + e.src : ''}`, amount: e.d }); }
+    }
+    for (const s of await this.suspects({ limit: 500 })) if (!q.uid || s.uid === q.uid) rows.push({ at: s.at, uid: s.uid, username: nm.get(s.uid), cat: 'guvenlik', dir: '', title: `Şüpheli: ${s.kind}`, detail: s.detail });
+    for (const a of await audit()) { const m = /\/(?:ban|punish|directive|snapshot|backup|profile|earnings)\/(\d+)/.exec(a.path); const uid = m ? Number(m[1]) : 0; if (q.uid ? uid !== q.uid : false) continue; if (!q.uid && !uid && !/\/admin\//.test(a.path)) continue; if (a.method === 'GET') continue; rows.push({ at: a.at, uid, username: nm.get(uid), cat: 'yonetici', dir: '', title: `${a.admin}: ${a.method} ${a.path}`, detail: `durum ${a.status}` }); }
+    const term = String(q.q || '').toLowerCase().trim(); let out = rows.filter((r) => (!q.cat || r.cat === q.cat) && (!q.dir || r.dir === q.dir) && (!q.from || r.at >= q.from) && (!q.to || r.at <= q.to) && (!term || `${r.username || ''} #${r.uid} ${r.title} ${r.detail || ''} ${r.cat}`.toLowerCase().includes(term)));
+    out.sort((a, b) => b.at - a.at); return { total: out.length, rows: out.slice(0, Math.min(1000, q.limit || 300)) };
+  }
   /** Süreli/kalıcı yasak: minutes yoksa kalıcı. Süre dolunca sweepBans() yasağı kaldırır. */
   async setBan(uid: number, on: boolean, o: { minutes?: number; reason?: string; by?: string } = {}): Promise<BanInfo | null> {
     if (!on) { await this.store.ban(uid, false); await this.store.kvDel(`banx:${uid}`); return null; }
@@ -115,15 +145,18 @@ export class PlayerOps {
   }
   async sweepBans() { const t = this.now(); let n = 0; for (const x of await this.store.kvList('banx:')) { const b = x.value as BanInfo; const uid = Number(String(x.key).split(':')[1]); if (b && b.until && b.until <= t && uid) { await this.store.ban(uid, false); await this.store.kvDel(x.key); n++; } } return n; }
   async banInfo(uid: number) { return ((await this.store.kvGet(`banx:${uid}`)) as BanInfo | undefined) || null; }
-  async players(q: { search?: string; sort?: string; flagged?: boolean; banned?: boolean } = {}) {
+  async players(q: { search?: string; sort?: string; flagged?: boolean; banned?: boolean; activeMin?: number; kind?: string; newDays?: number; clanOf?: (uid: number) => Promise<string | undefined> } = {}) {
     await this.sweepBans(); const bx = new Map<number, BanInfo>((await this.store.kvList('banx:')).map((x) => [Number(String(x.key).split(':')[1]), x.value as BanInfo]));
     const users = await this.store.listUsers(); const profs = new Map<number, Profile>((await this.store.kvList('prof:')).map((x) => [x.value.uid as number, x.value as Profile])); const open = new Map<number, number>(); for (const s of await this.suspects({ status: 'open' })) open.set(s.uid, (open.get(s.uid) || 0) + 1);
     const devIp = new Map<number, string | undefined>(); for (const x of await this.store.kvList('devh:')) { const uid = Number(String(x.key ?? '').split(':')[1]); const l = x.value as { ip?: string; last: number }[]; if (uid && Array.isArray(l) && l.length) devIp.set(uid, [...l].sort((a, b) => b.last - a.last)[0].ip); }
-    const term = String(q.search || '').toLowerCase().trim(); let rows = users.map((u) => { const p = profs.get(u.id); return { id: u.id, username: u.username, guest: u.guest, banned: u.banned, createdAt: u.createdAt, lastSeen: p?.at, level: p?.level ?? u.managerLevel, money: p?.money, diamonds: p?.diamonds, gold: p?.gold, club: p?.club, deviceId: p?.deviceId, appVersion: p?.appVersion, platform: p?.platform, ip: devIp.get(u.id), ban: u.banned ? bx.get(u.id) || null : null, flags: p?.flags || [], suspects: open.get(u.id) || 0 }; });
+    const sn = new Map<number, number>((await this.store.kvList('seen:')).map((x) => [Number(String(x.key).split(':')[1]), x.value as number])); const nowT = this.now();
+    const term = String(q.search || '').toLowerCase().trim(); let rows = users.map((u) => { const p = profs.get(u.id); return { id: u.id, username: u.username, guest: u.guest, banned: u.banned, createdAt: u.createdAt, lastSeen: p?.at, level: p?.level ?? u.managerLevel, money: p?.money, diamonds: p?.diamonds, gold: p?.gold, club: p?.club, deviceId: p?.deviceId, appVersion: p?.appVersion, platform: p?.platform, ip: devIp.get(u.id), ban: u.banned ? bx.get(u.id) || null : null, lastActive: Math.max(p?.at ?? 0, sn.get(u.id) ?? 0) || undefined, skewMs: p?.skewMs, clan: undefined as string | undefined, flags: p?.flags || [], suspects: open.get(u.id) || 0 }; });
     if (term) rows = rows.filter((r) => String(r.id) === term || r.username.toLowerCase().includes(term) || (r.club || '').toLowerCase().includes(term) || (r.deviceId || '').toLowerCase().includes(term));
     if (q.banned) rows = rows.filter((r) => r.banned);
+    if (q.activeMin) rows = rows.filter((r) => r.lastActive && nowT - r.lastActive <= q.activeMin! * 60000);
+    if (q.kind === 'guest') rows = rows.filter((r) => r.guest); if (q.kind === 'registered') rows = rows.filter((r) => !r.guest); if (q.newDays) rows = rows.filter((r) => nowT - r.createdAt <= q.newDays! * 86400000);
     if (q.flagged) rows = rows.filter((r) => r.suspects > 0 || r.flags.length > 0);
-    const key = q.sort || 'lastSeen'; rows.sort((a, b) => key === 'money' ? (b.money ?? -1) - (a.money ?? -1) : key === 'level' ? (b.level ?? -1) - (a.level ?? -1) : key === 'created' ? b.createdAt - a.createdAt : (b.lastSeen ?? 0) - (a.lastSeen ?? 0)); return rows.slice(0, 500);
+    const key = q.sort || 'lastSeen'; rows.sort((a, b) => key === 'active' ? (b.lastActive ?? 0) - (a.lastActive ?? 0) : key === 'money' ? (b.money ?? -1) - (a.money ?? -1) : key === 'level' ? (b.level ?? -1) - (a.level ?? -1) : key === 'created' ? b.createdAt - a.createdAt : (b.lastSeen ?? 0) - (a.lastSeen ?? 0)); rows = rows.slice(0, 500); if (q.clanOf) for (const r of rows) r.clan = await q.clanOf(r.id).catch(() => undefined); return rows;
   }
   async history(uid: number, days = 30) { const l = (await this.store.kvList(`profh:${uid}:`)).map((x) => x.value).sort((a, b) => (a.day < b.day ? 1 : -1)); return l.slice(0, days).map((h) => ({ day: h.day, first: pick(h.first), last: pick(h.last), min: h.min, max: h.max })); }
   async profile(uid: number) {

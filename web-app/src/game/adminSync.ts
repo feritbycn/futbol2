@@ -2,6 +2,7 @@
  *  Yalnız çevrimiçi oturum açıkken çalışır. Hata oyunu asla durdurmaz. Yönergeler idempotent (id ile) ve tek sefer onaylanır. */
 import type { Save } from './state';
 import { takeEarn } from './earnLog';
+import { skewMs, takeJumps, isSynced } from './trustedTime';
 import * as MG from './memguard';
 const DEV = 'fi.deviceId';
 let memDev = '';
@@ -48,7 +49,7 @@ export async function applyDirectives(list: any[]) {
   for (const d of list || []) { if (!d?.id || done.has(d.id)) continue; done.add(d.id); const r = await runDirective(d); await api('POST', `/api/me/ops/directives/${d.id}/ack`, { ok: r.ok, result: r.result }); }
 }
 let busy = false;
-function summary(s: Save) { const a: any = s; const sc = scan(); return { deviceId: deviceId(), appVersion: String((import.meta as any).env?.VITE_APP_VERSION || '').slice(0, 20), platform: (globalThis as any).Capacitor?.getPlatform?.() || 'web', username: s.username, club: s.club?.name, money: Math.max(0, Math.trunc(s.money || 0)), diamonds: Math.max(0, Math.trunc(s.diamonds || 0)), gold: Math.max(0, Math.trunc(a.gold || 0)), level: s.managerLevel, xp: s.xp, seasonDay: s.season, players: s.players?.length, flags: [...sc.flags, ...(sc.sig ? [`sig:${sc.sig}`] : [])].slice(0, 8), earn: takeEarn() }; }
+function summary(s: Save) { const a: any = s; const sc = scan(); return { deviceId: deviceId(), appVersion: String((import.meta as any).env?.VITE_APP_VERSION || '').slice(0, 20), platform: (globalThis as any).Capacitor?.getPlatform?.() || 'web', username: s.username, club: s.club?.name, money: Math.max(0, Math.trunc(s.money || 0)), diamonds: Math.max(0, Math.trunc(s.diamonds || 0)), gold: Math.max(0, Math.trunc(a.gold || 0)), level: s.managerLevel, xp: s.xp, seasonDay: s.season, players: s.players?.length, flags: [...sc.flags, ...(sc.sig ? [`sig:${sc.sig}`] : [])].slice(0, 8), earn: takeEarn(), ...(isSynced() ? { skewMs: skewMs(), clockJumps: takeJumps() } : {}) }; }
 export async function syncNow(): Promise<boolean> {
   if (busy) return false; busy = true;
   try {
