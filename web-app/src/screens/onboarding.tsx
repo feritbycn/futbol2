@@ -19,18 +19,20 @@ export function runSplashSteps(onStep: (id: string, ok: boolean) => void, urls: 
   return Promise.all(jobs.map(async ([id, p, critical]) => { try { await withTimeout(p); onStep(id, true); } catch { onStep(id, false); if (critical) failed.push(id); } })).then(() => ({ ok: failed.length === 0, failed }));
 }
 import { SplashRank, SplashTips } from '../ui/SplashRank';
+const MIN_SPLASH = 4800; // ms: açılış biraz daha yavaş (kullanıcı isteği)
 export function Splash() {
   const root = useStore((s) => s.root), save = useStore((s) => s.save);
-  const [done, setDone] = useState(0); const [err, setErr] = useState<string[] | null>(null); const [run, setRun] = useState(0); const total = SPLASH_STEPS.length;
+  const [done, setDone] = useState(0); const [err, setErr] = useState<string[] | null>(null); const [run, setRun] = useState(0); const total = SPLASH_STEPS.length; const [el, setEl] = useState(0); // açılış en az MIN_SPLASH ms sürer; yüzde gerçek adımlarla süreden küçük olanıdır
+  useEffect(() => { const t0 = Date.now(); let id = 0, dead = false; const f = () => { if (dead) return; const e = Date.now() - t0; setEl(e); if (e < MIN_SPLASH) id = window.setTimeout(f, 100); }; f(); return () => { dead = true; clearTimeout(id); }; }, [run]);
   useEffect(() => {
     let dead = false; setDone(0); setErr(null); const t0 = Date.now();
     void runSplashSteps(() => { if (!dead) setDone((d) => d + 1); }, { splash: abs(asset('branding/launch-16x9.webp')), logo: abs(asset('branding/logo-512.webp')), stadium: abs(asset('stadium-assets/stadium_8_90000.webp')) }).then((r) => {
       if (dead) return; if (!r.ok) { setErr(r.failed); return; }
-      const wait = Math.max(0, 2600 - (Date.now() - t0)); setTimeout(() => { if (dead) return; if (save) { setLang(save.lang); root('home'); } else root('lang'); }, wait);
+      const wait = Math.max(0, MIN_SPLASH - (Date.now() - t0)); setTimeout(() => { if (dead) return; if (save) { setLang(save.lang); root('home'); } else root('lang'); }, wait);
     });
     return () => { dead = true; };
   }, [run]);
-  const pct = Math.round((done / total) * 100);
+  const pct = Math.min(Math.round((done / total) * 100), Math.min(100, Math.round((el / MIN_SPLASH) * 100)));
   return (
     <div className="splash sp3" style={{ ['--sp' as any]: `url(${abs(asset('branding/launch-16x9.webp'))})`, ['--spl' as any]: `url(${abs(asset('branding/launch-16x9.webp'))})` }}>
       <div className="sp3-bg" aria-hidden /><div className="sp3-shade" aria-hidden /><div className="sp3-mid" aria-hidden />

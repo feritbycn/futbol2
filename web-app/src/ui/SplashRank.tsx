@@ -14,7 +14,6 @@ const avatarId = (id?: string) => (id && AVATARS.some(([x]) => x === id) ? id : 
 /* ---------- küçük SVG parçaları (ağır görsel yok; hepsi vektör) ---------- */
 const LAUREL = [0, 1, 2, 3, 4, 5, 6].map((i) => { const a = (18 + i * 24) * Math.PI / 180, deg = 18 + i * 24; return { x: 32 - 23 * Math.sin(a), y: 33 + 23 * Math.cos(a), r: 90 + deg + 18 }; });
 const Laurel = () => <svg className="sp3-laurel" viewBox="0 0 64 64" aria-hidden>{LAUREL.map((l, i) => <g key={i} fill="currentColor"><ellipse cx={l.x} cy={l.y} rx="3.6" ry="8.4" transform={`rotate(${l.r} ${l.x} ${l.y})`} /><ellipse cx={64 - l.x} cy={l.y} rx="3.6" ry="8.4" transform={`rotate(${-l.r} ${64 - l.x} ${l.y})`} /></g>)}</svg>;
-const Crown = () => <svg className="sp3-crown" viewBox="0 0 32 22" aria-hidden><path d="M2 19 L4 5 L11 12 L16 2 L21 12 L28 5 L30 19 Z" fill="url(#crn)" stroke="#7a4a00" strokeWidth=".8" /><defs><linearGradient id="crn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff0a8" /><stop offset=".55" stopColor="#f4b400" /><stop offset="1" stopColor="#b86e00" /></linearGradient></defs><circle cx="4" cy="5" r="1.6" fill="#ff5d5d" /><circle cx="16" cy="2.4" r="1.6" fill="#ff5d5d" /><circle cx="28" cy="5" r="1.6" fill="#ff5d5d" /></svg>;
 const Swords = () => <svg className="sp3-swords" viewBox="0 0 20 20" aria-hidden><path d="M3 3 L12 12 M17 3 L8 12 M5 15 L8 12 M15 15 L12 12 M3 17 L6 14 M17 17 L14 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" /></svg>;
 const Shield = () => <svg viewBox="0 0 40 46" className="sp3-shield" aria-hidden><defs><linearGradient id="shd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3b4f86" /><stop offset="1" stopColor="#141c3a" /></linearGradient></defs><path d="M20 2 L37 8 V24 C37 34 29 41 20 44 C11 41 3 34 3 24 V8 Z" fill="url(#shd)" stroke="#c9a24a" strokeWidth="2" /><path d="M20 12 l2.6 6 6.4.6-4.9 4.3 1.5 6.3-5.6-3.4-5.6 3.4 1.5-6.3-4.9-4.3 6.4-.6z" fill="#e8c76a" /></svg>;
 const Person = () => <svg viewBox="0 0 40 40" className="sp3-shield" aria-hidden><circle cx="20" cy="20" r="18" fill="#1b1f45" stroke="#a78bfa" strokeWidth="2" /><circle cx="20" cy="15" r="6" fill="#c4b5fd" /><path d="M7 33 C9 25 15 23 20 23 C25 23 31 25 33 33 C29 37 25 38 20 38 C15 38 11 37 7 33Z" fill="#c4b5fd" /></svg>;
@@ -44,7 +43,7 @@ function Row({ tier, rank, kind, logo, tag, name, score, delta }: { tier: Return
       <Sparks tier={tier} />
       <span className="sp3-rk">{top && <Laurel />}<b>{rank}</b></span>
       <Logo kind={kind} id={logo} name={name} />
-      <span className="sp3-tx"><span className="sp3-nm">{t && <em className="sp3-tag">{t}</em>}<span className="sp3-nmt">{name}</span>{tier === 'gold' && <Crown />}</span>
+      <span className="sp3-tx"><span className="sp3-nm">{t && <em className="sp3-tag">{t}</em>}<span className="sp3-nmt">{name}</span></span>
         <span className="sp3-sc"><Swords /><b>{R.fmtScore(score)}</b><Delta d={delta} /></span></span>
     </span></li>;
 }
