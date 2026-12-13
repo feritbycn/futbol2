@@ -68,6 +68,7 @@ import { MatchEngine, replayMatch, buildSetup, MatchResult, Side, TeamSetup, Com
 import { Store, ClubRec } from './store';
 import { registerSkorx } from './skorx';
 import { ClanService } from './clan';
+import { registerClanApply } from './clanApplyRoutes';
 import { registerClan } from './clanRoutes';
 import { GoogleKeys, KeyProvider } from './ssv';
 
@@ -248,7 +249,15 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });
-  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket'])); registerPush(app, push, auth); pushRef = push;
+  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket'])); registerPush(app, push, auth); pushRef = push;
+  clans.onEvent = async (e) => { // başvuru/karar/davet bildirimleri: idempotent anahtar; hata üyelik işlemini bozmaz; başvuru notu/kişisel veri taşımaz
+    const c = await clans.clanOf(e.uid).catch(() => undefined); const cl = await store.kvGet(`clan:${e.clanId}`) as any;
+    if (e.type === 'apply') { for (const m of Object.values(cl?.members || {}) as any[]) if (['leader', 'deputy', 'officer'].includes(m.role) && S.can(m.role, 'approve')) await push.notify(m.userId, e.key, { tpl: 'clanApply', go: 'clanApps', params: { name: cl?.name || '' } }); }
+    else if (e.type === 'decision') await push.notify(e.uid, e.key, { tpl: e.accepted ? 'clanAppOk' : 'clanAppNo', go: e.accepted ? 'clan' : 'clanDiscover', params: { name: cl?.name || '' } });
+    else if (e.type === 'inviteJoin' && e.inviterId) await push.notify(e.inviterId, e.key, { tpl: 'clanInviteJoin', go: 'clanInvites' });
+    void c;
+  };
+  registerClanApply(app, clans, store, auth, { publicUrl: process.env.PUBLIC_URL || 'https://futbol.turkuazads.com', playUrl: process.env.PLAY_URL || undefined, androidPkg: process.env.ANDROID_PKG || 'com.futbolimparatorlugu.app', sha256: (process.env.ANDROID_SHA256 || '').split(',').map((x) => x.trim()).filter(Boolean) });
   war.onPair = async (w, n) => { for (const [ros, opp] of [[w.rosterA, n.b], [w.rosterB, n.a]] as [number[], string][]) for (const u of ros) await push.notify(u, `pair:${w.id}`, { tpl: 'clanPair', go: 'clan', params: { name: opp } }); };
   // 63/64 kalıcı olay defteri: ödül olayı → uygulama içi kutu + FCM (olay kimliği anahtarıyla kullanıcı başına tek kez)
   const events = new EventLedger(store, cfg.now || Date.now); clans.events = events;

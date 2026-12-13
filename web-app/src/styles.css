@@ -1427,3 +1427,6 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 }
 .cl3-row>.sp{flex:1 1 150px;min-width:0}
 @media (max-width:760px){.cl3-row>.btn{flex:1 1 40%}.cl3-pts{flex-direction:row;gap:6px;align-items:baseline;margin-inline-start:auto}}
+
+/* V3.9.1 */
+.cl3 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#556;flex:none}.cl3 .dot.on{background:#38d27a}.cl3-badge{display:inline-block;min-width:16px;padding:0 4px;border-radius:8px;background:#e5484d;color:#fff;font-size:10px;font-weight:800;line-height:16px;text-align:center}

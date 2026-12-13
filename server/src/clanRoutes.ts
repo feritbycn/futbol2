@@ -17,7 +17,12 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
 
   R.get('/rankings/weekly', async (_q, res) => res.json(await svc.weeklyBoard()));
   R.get('/clans', async (_q, res) => res.json((await svc.listClans()).filter((c) => Object.keys(c.members).length).map(brief)));
-  R.get('/clans/search', async (req, res) => res.json(await svc.discover(uid(req), { q: String(req.query.q || '').slice(0, 40), filter: String(req.query.filter || 'all'), sort: String(req.query.sort || 'points'), page: Number(req.query.page) || 1, limit: Number(req.query.limit) || 20, minLevel: Number(req.query.minLevel) || 0, freeOnly: req.query.free === '1' })));
+  R.get('/clans/search', async (req, res) => {
+    const q = String(req.query.q || '').trim().slice(0, 40), base = { q, filter: String(req.query.filter || 'all'), sort: String(req.query.sort || 'points'), page: Number(req.query.page) || 1, limit: Number(req.query.limit) || 20, minLevel: Number(req.query.minLevel) || 0, freeOnly: req.query.free === '1' };
+    // Davet kodu yalnız TAM eşleşmede çözülür (toplu kod/bağlantı listesi dönmez); sonuç kaynak bilgisiyle klanı gösterir.
+    if (/^[A-Za-z0-9]{6}$/.test(q)) { const inv = await svc.ap.lookup({ code: q }); if (inv) { const r = await svc.discover(uid(req), { ...base, q: '', onlyId: inv.clanId, page: 1 }); if (r.items.length) { const c = await svc.getPublic(inv.clanId); const m = inv.kind === 'personal' ? c?.members[inv.issuer] : undefined; if (inv.kind === 'general' || (m && S.can(m.role, 'invite'))) return void res.json({ ...r, invite: { code: inv.code, kind: inv.kind, inviterName: m?.name || null } }); } } }
+    res.json(await svc.discover(uid(req), base));
+  });
   R.get('/clan/applications/mine', async (req, res) => res.json(await svc.myApplications(uid(req))));
   R.post('/clan/applications/withdraw', async (req, res) => { const b = S1(z.object({ clanId: z.number().int() }), req, res); if (b) send(res, await svc.withdraw(uid(req), b.clanId)); });
   R.get('/clan/me', async (req, res) => {
@@ -32,9 +37,9 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   // Menajer seviyesi: istemci yerel XP'sini bildirir; sunucu günlük artışı sınırlar (tam sunucu otoritesi, oyun ilerlemesi sunucuya taşınınca).
   R.post('/me/level', async (req, res) => { const n = Number(req.body?.level), x = Number(req.body?.xp ?? 0); if (!Number.isInteger(n) || n < 1 || n > 200 || !Number.isFinite(x) || x < 0 || x > 1e7) return res.status(400).json({ error: 'invalid' }); res.json({ ok: true, ...(await svc.syncLevel(uid(req), n, x)) }); });
   R.post('/clan/center/upgrade', async (req, res) => send(res, await svc.upgradeCenter(uid(req))));
-  R.post('/clan/join', async (req, res) => { const b = S1(z.object({ clanId: z.number().int() }), req, res); if (!b) return; send(res, await svc.join(uid(req), uname(req), b.clanId)); });
+  R.post('/clan/join', async (req, res) => { const b = S1(z.object({ clanId: z.number().int(), note: z.string().max(1500).optional(), chips: z.array(z.string().max(20)).max(6).optional(), code: z.string().max(8).optional(), token: z.string().max(64).optional() }), req, res); if (!b) return; send(res, await svc.join(uid(req), uname(req), b.clanId, b)); });
   R.post('/clan/leave', async (req, res) => send(res, await svc.leave(uid(req))));
-  R.post('/clan/approve', async (req, res) => { const b = S1(z.object({ userId: z.number().int(), accept: z.boolean() }), req, res); if (!b) return; send(res, await svc.approve(uid(req), b.userId, b.accept)); });
+  R.post('/clan/approve', async (req, res) => { const b = S1(z.object({ userId: z.number().int(), accept: z.boolean(), reason: z.string().max(200).optional() }), req, res); if (!b) return; send(res, await svc.approve(uid(req), b.userId, b.accept, b.reason)); });
   R.post('/clan/invite', async (req, res) => { const b = S1(z.object({ userId: z.number().int() }), req, res); if (!b) return; send(res, await svc.invite(uid(req), b.userId)); });
   R.post('/clan/kick', async (req, res) => { const b = S1(z.object({ userId: z.number().int() }), req, res); if (!b) return; send(res, await svc.kick(uid(req), b.userId)); });
   R.post('/clan/role', async (req, res) => { const b = S1(z.object({ userId: z.number().int(), role: z.enum(['leader', 'deputy', 'officer', 'member']) }), req, res); if (!b) return; send(res, await svc.setRole(uid(req), b.userId, b.role)); });

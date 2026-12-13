@@ -21,7 +21,7 @@ describe('klan keşfet / başvurularım', () => {
     expect((await w.svc.discover(w.z, {})).items.find((x) => x.id === w.c1.id)!.applied).toBe(true);
     expect(await w.svc.withdraw(w.z, w.c1.id)).toEqual({ ok: true }); expect((await w.svc.myApplications(w.z))[0].status).toBe('withdrawn'); expect(await w.svc.withdraw(w.z, w.c1.id)).toEqual({ error: 'no_application' });
     await w.svc.join(w.z, 'aday', w.c3.id); expect(await w.svc.approve(w.c, w.z, false)).toEqual({ ok: true }); expect((await w.svc.myApplications(w.z)).find((x) => x.clanId === w.c3.id)!.status).toBe('rejected');
-    await w.svc.join(w.z, 'aday', w.c1.id); expect(await w.svc.approve(w.a, w.z, true)).toEqual({ ok: true }); expect((await w.svc.myApplications(w.z)).find((x) => x.clanId === w.c1.id)!.status).toBe('approved');
+    await w.svc.join(w.z, 'aday', w.c1.id); expect(await w.svc.approve(w.a, w.z, true)).toEqual({ ok: true }); expect((await w.svc.myApplications(w.z)).find((x) => x.clanId === w.c1.id)!.status).toBe('accepted');
     expect(await w.svc.join(w.z, 'aday', w.c2.id)).toEqual({ error: 'already_in_clan' }); expect((await w.svc.discover(w.z, {})).items.find((x) => x.id === w.c1.id)!.mine).toBe(true);
   });
   it('galibiyet sıralaması ve alan', async () => {

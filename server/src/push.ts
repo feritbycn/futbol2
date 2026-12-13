@@ -16,6 +16,9 @@ export const TPL = {
   transfer: { cat: 'transfer', tr: ['Transfer güncellemesi', '{name}'], en: ['Transfer update', '{name}'] }, discEnded: { cat: 'health', tr: ['Ceza sona erdi', 'Futbolcun kadroya hazır'], en: ['Suspension served', 'Your player is available'] },
   injuryHealed: { cat: 'health', tr: ['Sakatlık geçti', '{name} kadroya hazır'], en: ['Injury recovered', '{name} is available'] }, jobDone: { cat: 'develop', tr: ['Geliştirme tamamlandı', '{name}'], en: ['Development complete', '{name}'] },
   trainDone: { cat: 'develop', tr: ['Antrenman tamamlandı', '{name}'], en: ['Training complete', '{name}'] }, genUp: { cat: 'develop', tr: ['Futbolcun GEN kazandı', '{name}'], en: ['Your player gained OVR', '{name}'] }, clanApply: { cat: 'system', tr: ['Klan başvurusu geldi', '{name}'], en: ['New clan application', '{name}'] },
+  clanAppOk: { cat: 'message', tr: ['Başvurun kabul edildi', '{name} klanına katıldın'], en: ['Application accepted', 'You joined {name}'] },
+  clanAppNo: { cat: 'message', tr: ['Başvurun sonuçlandı', '{name} klan başvurun kabul edilmedi'], en: ['Application result', 'Your application to {name} was not accepted'] },
+  clanInviteJoin: { cat: 'message', tr: ['Davetin kabul edildi', 'Bir oyuncu davetinle klana katıldı'], en: ['Your invite worked', 'A player joined via your invite'] },
   clanPair: { cat: 'tournament', tr: ['Takımlar eşleşti!', '{name} ile klan karşılaşması belirlendi'], en: ['Teams matched!', 'Clan match vs {name} is set'] },
   sponsor: { cat: 'sponsor', tr: ['Sponsor güncellemesi', '{name}'], en: ['Sponsor update', '{name}'] }, dm: { cat: 'message', tr: ['Yeni özel mesaj', 'Yeni bir mesajın var'], en: ['New private message', 'You have a new message'] }, system: { cat: 'system', tr: ['Bildirim', '{name}'], en: ['Notification', '{name}'] },
 } as const;

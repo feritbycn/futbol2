@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as S from '@fi/shared';
 import { t, getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -31,7 +31,7 @@ export const getTestRank = (): number | null => { try { const v = localStorage.g
 export const errText = (e?: string) => (e ? t(`v2.err.${e}`) !== `v2.err.${e}` ? t(`v2.err.${e}`) : e : t('v2.err.offline'));
 export function useApi<T = any>(path: string, deps: any[] = []) {
   const [d, setD] = useState<T | null>(null); const [err, setErr] = useState(''); const [loading, setLoading] = useState(true);
-  const load = useCallback(async () => { if (!path) { setLoading(false); return; } setLoading(true); const r = await api<any>('GET', path); if (r.ok) { setD(r.data); setErr(''); } else setErr(r.data?.error || 'offline'); setLoading(false); }, [path]);
+  const seq = useRef(0); const load = useCallback(async () => { if (!path) { setLoading(false); return; } const my = ++seq.current; setLoading(true); const r = await api<any>('GET', path); if (my !== seq.current) return; /* eski yanıt yenisini ezmesin */ if (r.ok) { setD(r.data); setErr(''); } else setErr(r.data?.error || 'offline'); setLoading(false); }, [path]);
   useEffect(() => { load(); }, [load, ...deps]);
   return { d, err, loading, reload: load };
 }

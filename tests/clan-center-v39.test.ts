@@ -12,7 +12,7 @@ describe('V3.9 Premium Klan Merkezi (kaynak bağları)', () => {
     expect(hub).toMatch(/import\.meta as any\)\.env\?\.DEV && <button[\s\S]{0,120}clanTest/);
   });
   it('Keşfet gerçek sunucu araması kullanır (gecikmeli istek, sayfalama, filtre); sahte klan yok; Başvurularım geri çekme', () => {
-    expect(cc).toContain('/api/clans/search'); expect(cc).toContain('setTimeout(() =>'); expect(cc).toContain('/api/clan/applications/mine'); expect(cc).toContain('/api/clan/applications/withdraw'); expect(cc).toContain('lock.current');
+    expect(cc).toContain('/api/clans/search'); expect(cc).toContain('setTimeout(() =>'); expect(cc).toContain('/api/clan/applications/mine'); { const ap = rd('web-app/src/screens/clanApplyUi.tsx'); expect(ap).toContain('/api/clan/applications/withdraw'); expect(ap).toContain('lock.current'); }
     expect(cc).toContain('Sıra numarası = genel sıra'); expect(hub).not.toContain('function NoClan');
   });
   it('görselli kartlar: 6 ASCII WebP dosyası var, kartlar tek route\'a gider; ekran PNG\'si gömülmedi', () => {
