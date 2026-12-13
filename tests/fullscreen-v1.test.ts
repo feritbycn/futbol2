@@ -44,3 +44,11 @@ describe('9/20: ana sayfa (statik)', () => {
 describe('13/20: genel yatay denetim kuralları (statik)', () => {
   it('başlıklar tam satır, sarmalayıcı div tam genişlik', () => { const s = rd('web-app/src/styles.css'); expect(s).toContain('.content>.set-h,.content>.sec'); expect(s).toContain('.content>div:not([class])'); });
 });
+
+import { readFileSync as __rf } from 'node:fs';
+describe('native çökme raporu', () => {
+  it('MainActivity yakalanmamış hatayı saklar ve sonraki açılışta paylaş/kopyala penceresi gösterir; otomatik gönderim yok', () => {
+    const j = __rf(new URL('../web-app/android/app/src/main/java/com/futbolimparatorlugu/app/MainActivity.java', import.meta.url), 'utf8');
+    expect(j).toContain('setDefaultUncaughtExceptionHandler'); expect(j).toContain('showPreviousCrash'); expect(j).toContain('ACTION_SEND'); expect(j).toContain('ClipData'); expect(j).not.toMatch(/HttpURLConnection|okhttp|http:\/\//i);
+  });
+});
