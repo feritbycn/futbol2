@@ -24,7 +24,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   });
   R.post('/clan', async (req, res) => { const b = S1(z.object({ name: z.string(), tag: z.string(), desc: z.string().optional(), crest: z.string().optional(), joinMode: z.enum(['open', 'approval', 'invite']).optional() }), req, res); if (!b) return;
     if (b.crest !== undefined && !/^(0[1-9]|1[0-9]|20)$/.test(b.crest)) return send(res, { error: 'invalid_crest' });
-    if ((await svc.levelOf(uid(req))) < CLAN_MIN_LEVEL) return send(res, { error: 'level_too_low' });
+    if (!(req as any).clanUnlocked && (await svc.levelOf(uid(req))) < CLAN_MIN_LEVEL) return send(res, { error: 'level_too_low' });
     const r: any = await svc.createClan(uid(req), uname(req), { ...b, crest: b.crest || '01' }); send(res, r.error ? r : { id: r.id }); });
   // Menajer seviyesi: istemci yerel XP'sini bildirir; sunucu günlük artışı sınırlar (tam sunucu otoritesi, oyun ilerlemesi sunucuya taşınınca).
   R.post('/me/level', async (req, res) => { const n = Number(req.body?.level), x = Number(req.body?.xp ?? 0); if (!Number.isInteger(n) || n < 1 || n > 200 || !Number.isFinite(x) || x < 0 || x > 1e7) return res.status(400).json({ error: 'invalid' }); res.json({ ok: true, ...(await svc.syncLevel(uid(req), n, x)) }); });

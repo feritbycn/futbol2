@@ -1,0 +1,61 @@
+import { describe, it, expect } from 'vitest';
+import type { AddressInfo } from 'node:net';
+import { MemoryStore } from '../server/src/store';
+import { createApp } from '../server/src/app';
+
+const boot = async () => {
+  const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const j = (m: string, p: string, b?: any, h: any = {}) => fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined });
+  const reg = async (n: string) => { const r: any = await (await j('POST', '/api/register', { username: n, password: 'secret1' })).json(); return { id: r.user.id as number, h: { authorization: `Bearer ${r.token}` } }; };
+  return { j, reg, L: { 'x-admin-token': 'bootstrap-token' }, close: () => server.close() };
+};
+describe('admin ops HTTP', () => {
+  it('istemci eşitleme + yedek → yönetici profili görür, yönerge verir, oyuncu çeker ve onaylar; yetkisiz erişim yok', async () => {
+    const w = await boot(); const a = await w.reg('Oyuncu1'); const save = JSON.stringify({ money: 5000, managerLevel: 4, players: [1] });
+    expect((await w.j('POST', '/api/me/ops/sync', { money: 1 })).status).toBe(401); expect((await w.j('GET', '/admin/ops/players')).status).toBe(401);
+    const s: any = await (await w.j('POST', '/api/me/ops/sync', { deviceId: 'DEVICE-HTTP-01', username: 'Oyuncu1', money: 5000, level: 4 }, a.h)).json(); expect(s.ok).toBe(true);
+    expect((await w.j('POST', '/api/me/ops/backup', { data: save }, a.h)).status).toBe(200);
+    const pl: any = await (await w.j('GET', '/admin/ops/players?q=DEVICE-HTTP', undefined, w.L)).json(); expect(pl.players[0]).toMatchObject({ id: a.id, money: 5000 });
+    const pr: any = await (await w.j('GET', `/admin/ops/profile/${a.id}`, undefined, w.L)).json(); expect(pr.snapshots).toHaveLength(1); expect(pr.user.passHash).toBeUndefined();
+    const ts = pr.snapshots[0].ts; const d1: any = await (await w.j('POST', `/admin/ops/directive/${a.id}`, { type: 'patch', params: { set: { managerLevel: 2, money: 100 }, clear: ['cards'] }, reason: 'hile' }, w.L)).json(); expect(d1.ok).toBe(true);
+    const d2: any = await (await w.j('POST', `/admin/ops/directive/${a.id}`, { type: 'restore', params: { ts, fromUid: 999 }, reason: 'geri yükle' }, w.L)).json(); expect(d2.ok).toBe(true);
+    const pend: any = await (await w.j('GET', '/api/me/ops/directives', undefined, a.h)).json(); expect(pend.directives).toHaveLength(2);
+    const pay: any = await (await w.j('GET', `/api/me/ops/directives/${d2.id}/payload`, undefined, a.h)).json(); expect(JSON.parse(pay.data).money).toBe(5000);
+    expect((await w.j('POST', `/api/me/ops/directives/${d1.id}/ack`, { ok: true, result: 'uygulandı' }, a.h)).status).toBe(200); expect(((await (await w.j('GET', '/api/me/ops/directives', undefined, a.h)).json()) as any).directives).toHaveLength(1);
+    expect((await w.j('POST', `/admin/ops/directive/${a.id}`, { type: 'patch', params: { set: { money: 1 } }, reason: '' }, w.L)).status).toBe(400); w.close();
+  });
+  it('başka oyuncunun yönergesi/yedeği okunamaz; ban ve ceza uçları; sebepsiz taşıma reddedilir', async () => {
+    const w = await boot(); const a = await w.reg('A1x'); const b = await w.reg('B2y'); await w.j('POST', '/api/me/ops/backup', { data: JSON.stringify({ money: 1 }) }, a.h);
+    const ts = (((await (await w.j('GET', `/admin/ops/profile/${a.id}`, undefined, w.L)).json()) as any).snapshots[0].ts); const d: any = await (await w.j('POST', `/admin/ops/directive/${a.id}`, { type: 'restore', params: { ts }, reason: 'deneme' }, w.L)).json();
+    expect((await w.j('GET', `/api/me/ops/directives/${d.id}/payload`, undefined, b.h)).status).toBe(404);
+    const pn: any = await (await w.j('POST', `/admin/ops/punish/${b.id}`, { level: 2, capMoney: 1000, clear: ['cards', 'packs'], reason: 'hile yaptı' }, w.L)).json(); expect(pn.ok).toBe(true);
+    expect((await w.j('POST', '/admin/ops/transfer', { from: a.id, to: b.id, reason: 'x' }, w.L)).status).toBe(400); expect((await w.j('POST', '/admin/ops/transfer', { from: a.id, to: b.id, reason: 'telefon değişikliği' }, w.L)).status).toBe(200);
+    expect((await w.j('POST', '/api/login', { username: 'A1x', password: 'secret1' })).status).toBe(401); expect(((await (await w.j('GET', '/admin/ops/transfers', undefined, w.L)).json()) as any).transfers).toHaveLength(1); w.close();
+  });
+  it('klan kapısı HTTP: seviye 3 ise 403 level_too_low; yönetici kilidi açınca klan kurulur', async () => {
+    const w = await boot(); const a = await w.reg('Klancı1'); await w.j('POST', '/api/me/level', { level: 3, xp: 0 }, a.h);
+    const body = { name: 'Deneme Klanı', tag: 'DNK', crest: '01' }; const r1 = await w.j('POST', '/api/clan', body, a.h); expect(r1.status).toBe(403); expect(((await r1.json()) as any).error).toBe('level_too_low');
+    await w.j('POST', `/admin/ops/directive/${a.id}`, { type: 'patch', params: { clanUnlock: true }, reason: 'destek' }, w.L); const r2 = await w.j('POST', '/api/clan', body, a.h); expect(r2.status).toBe(200); w.close();
+  });
+  it('yasaklı kelime + klan adı değiştirme + satın alım/şüpheli uçları çalışır', async () => {
+    const w = await boot(); const a = await w.reg('Sohbetci'); await w.j('PUT', '/admin/ops/words', { words: ['yasakli'] }, w.L);
+    const m = await w.j('POST', '/api/chat/global', { body: 'bu YASAKLI kelime' }, a.h); expect(m.status).toBeGreaterThanOrEqual(400); expect(JSON.stringify(await m.json())).toContain('banned_word'); await w.j('PUT', '/admin/ops/words', { words: [] }, w.L);
+    await w.j('POST', `/admin/ops/directive/${a.id}`, { type: 'patch', params: { set: { managerLevel: 6 } }, reason: 'test' }, w.L); const c: any = await (await w.j('POST', '/api/clan', { name: 'Eski Ad', tag: 'ESK', crest: '01' }, a.h)).json(); expect(c.id).toBeTruthy();
+    expect((await w.j('POST', `/admin/ops/clans/${c.id}/rename`, { name: 'Yeni Ad', reason: 'uygunsuz isim' }, w.L)).status).toBe(200); expect(((await (await w.j('GET', '/admin/ops/clans', undefined, w.L)).json()) as any).clans[0].name).toBe('Yeni Ad');
+    expect((await w.j('GET', '/admin/ops/purchases', undefined, w.L)).status).toBe(200); expect((await w.j('GET', '/admin/ops/suspects', undefined, w.L)).status).toBe(200); expect((await w.j('GET', `/admin/ops/earnings/${a.id}`, undefined, w.L)).status).toBe(200); w.close();
+  });
+});
+
+describe('yönetim konsolu sayfası', () => {
+  it('/yonetim konsolu sunar (kendi CSP, önbellek yok); giriş olmadan hiçbir veri API\'si açık değil', async () => {
+    const w = await boot(); const base = (await w.j('GET', '/yonetim')); expect(base.status).toBe(200); const html = await base.text(); expect(html).toContain('Yönetim Konsolu'); expect(base.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(base.headers.get('cache-control')).toBe('no-store');
+    for (const p of ['/admin/ops/players', '/admin/ops/profile/1', '/admin/ops/purchases', '/admin/ops/suspects', '/admin/ops/chat', '/admin/ops/cfg']) expect((await w.j('GET', p)).status).toBe(401);
+    expect((await w.j('GET', '/admin/ops/players', undefined, { 'x-admin-token': 'yanlis' })).status).toBe(403); w.close();
+  });
+  it('RBAC: destek rolü oyuncuyu görür ama düzenleyemez; finans yalnız satın alımı görür', async () => {
+    const w = await boot(); await w.j('POST', '/admin/accounts', { name: 'destek1', password: 'destekparola123', roles: ['support'] }, w.L); await w.j('POST', '/admin/accounts', { name: 'finans1', password: 'finansparola123', roles: ['finance'] }, w.L);
+    const lg = async (n: string, p: string) => { const r: any = await (await w.j('POST', '/admin/login', { name: n, password: p })).json(); return { authorization: `Bearer ${r.token}` }; }; const sup = await lg('destek1', 'destekparola123'), fin = await lg('finans1', 'finansparola123');
+    expect((await w.j('GET', '/admin/ops/players', undefined, sup)).status).toBe(200); expect((await w.j('POST', '/admin/ops/directive/1', { type: 'message', params: { text: 'x' }, reason: 'deneme' }, sup)).status).toBe(403); expect((await w.j('POST', '/admin/ops/transfer', { from: 1, to: 2, reason: 'deneme' }, sup)).status).toBe(403);
+    expect((await w.j('GET', '/admin/ops/purchases', undefined, fin)).status).toBe(200); expect((await w.j('GET', '/admin/ops/players', undefined, fin)).status).toBe(403); expect((await w.j('PUT', '/admin/ops/cfg', {}, sup)).status).toBe(403); w.close();
+  });
+});

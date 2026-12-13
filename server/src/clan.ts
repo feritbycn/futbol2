@@ -91,6 +91,13 @@ export class ClanService {
   async clanIdOf(uid: number): Promise<number | undefined> { return this.store.kvGet(`userclan:${uid}`); }
   async clanOf(uid: number) { const id = await this.clanIdOf(uid); return id ? this.getClan(id) : undefined; }
   async getPublic(id: number) { return this.getClan(id); }
+  /** Yönetici: klan adı/etiketi değiştirme (benzersizlik korunur). */
+  async adminRename(id: number, name: string | undefined, tag: string | undefined, by: string, reason: string): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const c = await this.getClan(id); if (!c) return { error: 'not_found' }; const all = await this.listClans();
+      if (name !== undefined) { const n = name.trim(); if (!/^[\p{L}\p{N} _.-]{3,24}$/u.test(n)) return { error: 'invalid' }; if (all.some((x) => x.id !== id && x.name.toLowerCase() === n.toLowerCase())) return { error: 'name_taken' }; c.name = n; }
+      if (tag !== undefined) { const t = normTag(tag); if (!/^[A-Z0-9]{2,5}$/.test(t)) return { error: 'invalid' }; if (all.some((x) => x.id !== id && tagSkeleton(x.tag) === tagSkeleton(t))) return { error: 'tag_taken' }; c.tag = t; }
+      await this.putClan(c); await this.store.kvPut(`clanrename:${this.now()}:${id}`, { id, name: c.name, tag: c.tag, by, reason, at: this.now() }); return { ok: true as const }; });
+  }
   async listClans(): Promise<Clan[]> { return (await this.store.kvList('clan:')).map((x) => x.value as Clan).filter((c) => c && c.id); }
   private async ledgerDoc(id: number): Promise<LedgerDoc> { return (await this.store.kvGet(`clanledger:${id}`)) || { entries: [], keys: {} }; }
 

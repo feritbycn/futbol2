@@ -1,6 +1,7 @@
 // Kulüp yönetimi entegrasyonu: taraftar, bilet, işletme, mağaza, sponsor, itibar, finans, haber, kriz, SkorX (yerel demo).
 // Saf kural kodu shared paketindedir; burası Save ile köprüdür. Para değişimi yalnızca book()/note() üzerinden olur.
 import { TC } from './stadiumTierCfg';
+import { noteEarn } from './earnLog';
 import {
   tierMatchEconomy, Eco, newEco, Flow, ledgerAdd, applySat, raiseSat, fansTick, fansBump, repUpdate, pushNews, crisisStage, clubCfg, SatKind, satLevel, ledgerSum, DAYS_PER_ROUND,
   advanceSales, closeSales, newSale, SaleCtx, SaleRec, soldTotal, capacities, combineDemand, combineRefPrice, combineLimit, BIZ, bizOf, bizMatchDay, bizWeekly, bizBuildCost, bizUnlocked, bizCat, BIZ_MAX,
@@ -52,10 +53,10 @@ function openCombine(s: Save, e: Eco) {
 // ------------------------------------------------------------------ para / defter
 export function book(s: Save, f: Flow): boolean {
   const e = ensureEco(s); if (!f.amt) return false;
-  if (!ledgerAdd(e, f, s.season, s.round)) return false; s.money += f.amt; return true;
+  if (!ledgerAdd(e, f, s.season, s.round)) return false; s.money += f.amt; noteEarn(String(f.cat), f.amt); return true;
 }
 /** Para zaten değiştirilmişse yalnızca deftere işler. */
-export function note(s: Save, f: Flow) { const e = ensureEco(s); if (f.amt) ledgerAdd(e, f, s.season, s.round); }
+export function note(s: Save, f: Flow) { const e = ensureEco(s); if (f.amt) { ledgerAdd(e, f, s.season, s.round); noteEarn(String(f.cat), f.amt); } }
 /** Maaş yükü: ilk 30 (en yüksek maaşlı) oyuncu ödenir; 30 üstü depodaki kartlar maaş yaratmaz (stok kartı biriktirmek maliyetsiz, en iyi 30 hep ödenir). */
 export const WAGE_SLOTS = 30;
 export const wageBill = (s: Save) => s.players.map((p) => p.contract.salary).sort((a, b) => b - a).slice(0, WAGE_SLOTS).reduce((a, b) => a + b, 0);

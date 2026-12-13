@@ -6,6 +6,7 @@ import * as SG from './saveguard';
 import { Save, load, persist, wipe, notifications, unseenNotifs } from './state';
 import { setLang, getLang } from '../i18n';
 import * as Guide from './guide';
+import * as MG from './memguard';
 
 export type Screen = string;
 export interface Fx { kind: string; title: string; sub?: string; player?: any; trophy?: string; }
@@ -28,11 +29,11 @@ SG.setFlushHook(flushSave, discardSave);
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && typeof document !== 'undefined' && typeof document.addEventListener === 'function') { window.addEventListener('pagehide', flushSave); window.addEventListener('beforeunload', flushSave); document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') flushSave(); }); }
 export const useStore = create<Store>((set, get) => ({
   save: load(), notifCount: 0, fx: null, celebrate: (f) => set({ fx: f }), clearFx: () => set({ fx: null }), screen: 'splash', stack: [], params: null, toast: null, seasonFx: null, setSeasonFx: (v) => set({ seasonFx: v }), marketOpen: false, openMarket: () => set({ marketOpen: true }), closeMarket: () => set({ marketOpen: false }),
-  setSave: (s) => { discardSave(); if (s) { try { TR.tick(s); NL.sync(s); } catch { /* */ } persist(s); setLang(s.lang); } set({ save: s, notifCount: s ? NL.unreadTotal(s) : 0 }); },
+  setSave: (s) => { discardSave(); if (s) { try { TR.tick(s); NL.sync(s); } catch { /* */ } persist(s); setLang(s.lang); } MG.update(s); set({ save: s, notifCount: s ? NL.unreadTotal(s) : 0 }); },
   mutate: (f) => {
     const cur = get().save; if (!cur) return;
-    const s = structuredClone(cur); const r = f(s); let lockedMsg = false; try { lockedMsg = MD.enforce(cur, s); } catch { /* */ } try { TR.tick(s); NL.sync(s); } catch { /* */ } queueSave(s, s.round !== cur.round);
-      set({ save: s, notifCount: NL.unreadTotal(s) });
+    const s = structuredClone(cur); const tp = MG.verify(cur); if (tp) { Object.assign(s, tp.fix); } /* dışarıdan yazılan değer geri alınır; bayrak sunucuya bildirilir */ const r = f(s); let lockedMsg = false; try { lockedMsg = MD.enforce(cur, s); } catch { /* */ } try { TR.tick(s); NL.sync(s); } catch { /* */ } queueSave(s, s.round !== cur.round);
+      MG.update(s); set({ save: s, notifCount: NL.unreadTotal(s) });
       if (lockedMsg) { set({ toast: MD.LOCK_MSG }); setTimeout(() => { if (get().toast === MD.LOCK_MSG) set({ toast: null }); }, 2600); }
       if (s.managerLevel > cur.managerLevel) set({ fx: { kind: 'levelUp', title: 'fx.levelUp', sub: String(s.managerLevel) } });
       return r;

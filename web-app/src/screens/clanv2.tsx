@@ -57,7 +57,7 @@ const TABS: Tab[] = ['overview', 'members', 'tournaments', 'news', 'chat', 'mana
 export function ClanHub() {
   const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [sess, setS] = useState(getSess()); const [tab, setTab] = useState<Tab>('overview'); const [tick, setTick] = useState(0);
   const me = useApi<any>(sess ? '/api/clan/me' : '', [sess, tick]); const refresh = () => setTick((x) => x + 1);
-  const clan = me.d?.clan; const mutate = useStore((x) => x.mutate); const saveLv = useStore((x) => x.save?.managerLevel ?? 1);
+  const clan = me.d?.clan; const mutate = useStore((x) => x.mutate); const saveLv = useStore((x) => ((x.save as any)?.clanUnlock ? 999 : (x.save?.managerLevel ?? 1)));
   useEffect(() => { if (me.d) { try { const e = me.d.clan ? me.d.effect : null; e?.kind && e.kind !== 'none' ? localStorage.setItem('fi.myFx', JSON.stringify({ kind: e.kind, animated: !!e.animated })) : localStorage.removeItem('fi.myFx'); } catch { /* */ } } }, [me.d]);
   useEffect(() => { if (me.d) mutate((x: any) => C.syncClan(x, me.d.clan ? { id: me.d.clan.id, name: me.d.clan.name, tag: me.d.clan.tag, crest: me.d.clan.crest, memberCount: me.d.clan.memberCount ?? Object.keys(me.d.clan.members || {}).length, leaderId: me.d.clan.leaderId } : null)); }, [me.d]);
   if (saveLv < C.CLAN.minLevel) return <Page title={t('clan.title')} nav><div className="card center" data-testid="clan-locked"><Icon name="lock" size={36} /><h3>{t('clan.locked')}</h3><p className="sm mut">{t('clan.lockedLevel', { n: C.CLAN.minLevel, me: saveLv })}</p></div></Page>;
@@ -79,7 +79,7 @@ export function ClanHub() {
 }
 function NoClan({ wallet, onChange }: { wallet: any; onChange: () => void }) {
   const notify = useStore((x) => x.notify), mut = useStore((x) => x.mutate), save = useStore((x) => x.save); const list = useApi<any[]>('/api/clans'); const [name, setName] = useState(''); const [tag, setTag] = useState(''); const [crest, setCrest] = useState('01');
-  const lvl = save?.managerLevel ?? 1, okLevel = lvl >= C.CLAN.minLevel, okMoney = !!save && C.canAffordClan(save as any);
+  const lvl = save?.managerLevel ?? 1, okLevel = !!(save as any)?.clanUnlock || lvl >= C.CLAN.minLevel, okMoney = !!save && C.canAffordClan(save as any);
   const act = async (path: string, body: any) => { const r = await api('POST', path, body); notify(r.ok ? (r.data.status === 'applied' ? t('v2.applied') : t('common.success')) : errText(r.data?.error)); if (r.ok) onChange(); };
   const create = async () => {
     if (!okLevel || !okMoney) return;

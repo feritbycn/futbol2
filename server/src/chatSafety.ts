@@ -2,12 +2,15 @@ import type { Store } from './store';
 import { HOSTS } from './community';
 /** 47: Sohbet içerik güvenliği. Gerçek para satış teklifi, harici dolandırıcılık bağlantısı, aşırı uzunluk reddedilir. Render istemcide düz metin (HTML yok). */
 export const MSG_MAX = 300;
+let BANNED: string[] = []; export const setBannedWords = (l: string[]) => { BANNED = l.map((x) => x.toLowerCase()); };
+const fold = (t: string) => t.toLowerCase().replace(/[ıİ]/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9]+/g, '');
 const MONEY = /(satılık|satilik|satıyorum|satiyorum|alırım|alirim)[^.]{0,30}(hesap|kart|oyuncu|altın|altin|elmas|coin)|\b(iban|papara|ininal|paypal|western ?union|btc|usdt|bitcoin|havale|eft)\b|gerçek para|gercek para|real money|\bwts\b|\bwtb\b|ücret karşılığı|ucret karsiligi/i;
 const URL_RE = /\b(?:https?:\/\/|www\.)[^\s]+|\b[a-z0-9-]+\.(?:com|net|org|io|me|xyz|top|click|link|ru|tk|ly|gl|cc|info)\b[^\s]*/gi;
 const okHost = (h: string) => Object.values(HOSTS).some((l) => l.includes(h.toLowerCase()));
-export function screen(raw: unknown): { ok: true; text: string } | { ok: false; error: 'empty' | 'too_long' | 'money_offer' | 'external_link' } {
+export function screen(raw: unknown): { ok: true; text: string } | { ok: false; error: 'empty' | 'too_long' | 'money_offer' | 'external_link' | 'banned_word' } {
   const text = String(raw ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f‪-‮⁦-⁩]/g, '').replace(/\s+/g, ' ').trim(); if (!text) return { ok: false, error: 'empty' }; if (text.length > MSG_MAX) return { ok: false, error: 'too_long' };
   if (MONEY.test(text)) return { ok: false, error: 'money_offer' };
+  if (BANNED.length) { const f = fold(text); if (BANNED.some((w) => f.includes(fold(w)))) return { ok: false, error: 'banned_word' }; } // boşluk/noktalama/aksan gizlemesine karşı katlanmış karşılaştırma
   for (const m of text.match(URL_RE) || []) { let h = ''; try { h = new URL(/^https?:/i.test(m) ? m : `https://${m}`).hostname; } catch { return { ok: false, error: 'external_link' }; } if (!/^https:/i.test(m) && /^http:/i.test(m)) return { ok: false, error: 'external_link' }; if (!okHost(h)) return { ok: false, error: 'external_link' }; }
   return { ok: true, text };
 }

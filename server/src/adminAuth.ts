@@ -17,6 +17,10 @@ export const ROLES: Record<string, Perm[] | ['*']> = {
 };
 /** Yol → gereken izin. İlk eşleşen kazanır; eşleşmeyen yol yalnız owner'a açıktır (varsayılan ret). */
 const RULES: [RegExp, Record<string, Perm>][] = [
+  [/^\/admin\/ops\/purchases/, { GET: 'payments.read' }], [/^\/admin\/ops\/(words|chat)/, { GET: 'social.moderate', '*': 'social.moderate' }], [/^\/admin\/ops\/(cfg|srcmax)/, { GET: 'config.read', '*': 'config.write' }],
+  [/^\/admin\/ops\//, { GET: 'users.read', '*': 'users.ban' }],
+  [/^\/admin\/ops\/purchases/, { GET: 'payments.read' }], [/^\/admin\/ops\/(words|chat)/, { GET: 'social.moderate', '*': 'social.moderate' }], [/^\/admin\/ops\/(cfg|srcmax)/, { GET: 'config.read', '*': 'config.write' }],
+  [/^\/admin\/ops\//, { GET: 'users.read', '*': 'users.ban' }],
   [/^\/admin\/me$/, { GET: 'users.read' }], // me: herhangi bir oturum yeter (aşağıda özel işlenir)
   [/^\/admin\/accounts/, { '*': 'admins.manage' }],
   [/^\/admin\/(admin-audit|audit)/, { '*': 'audit.read' }],

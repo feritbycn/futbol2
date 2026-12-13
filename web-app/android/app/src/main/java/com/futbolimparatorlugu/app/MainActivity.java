@@ -20,7 +20,7 @@ public class MainActivity extends BridgeActivity {
         WindowCompat.setDecorFitsSystemWindows(w, false);
         w.setStatusBarColor(Color.parseColor("#081326"));
         w.setNavigationBarColor(Color.parseColor("#081326"));
-        try { getBridge().getWebView().setBackgroundColor(Color.parseColor("#081326")); } catch (Exception ignored) { }
+        try { getBridge().getWebView().setBackgroundColor(Color.parseColor("#081326")); getBridge().getWebView().addJavascriptInterface(new IntegrityGuard(this), "FIGuard"); } catch (Exception ignored) { }
         applyImmersive();
         // Açılışta çubuk/çentik ölçüleri geç oturabilir: gecikmeli yeniden uygula + WebView'i yeniden yerleştir
         for (int d : new int[]{300, 900, 1800, 3000}) w.getDecorView().postDelayed(() -> { applyImmersive(); try { getBridge().getWebView().requestLayout(); } catch (Exception ignored) { } }, d);

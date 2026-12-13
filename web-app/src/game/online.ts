@@ -11,7 +11,7 @@ export const setSess = (s: Sess | null) => { if (!s && pushTokenRef.token) { con
 export const DEFAULT_SERVER: string = String((import.meta as any).env?.VITE_SERVER_URL || '').replace(/\/$/, '');
 export const serverUrl = () => (useStore.getState().save?.settings.serverUrl || getSess()?.url || DEFAULT_SERVER || '').replace(/\/$/, '');
 export interface ApiRes<T = any> { ok: boolean; status: number; data: T }
-const DEMO_OK = /^\/api\/(auth|login|register|logout|notif|push\/(register|unregister)|flags)/;
+const DEMO_OK = /^\/api\/(auth|login|register|logout|notif|push\/(register|unregister)|flags|me\/ops)/;
 export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: any, urlOverride?: string): Promise<ApiRes<T>> {
   if (demoBlocked() && method !== 'GET' && !DEMO_OK.test(path)) return { ok: false, status: 403, data: { error: 'demo_blocked' } as any }; // demo/test kaydı resmi sisteme yazamaz
   const base = (urlOverride ?? serverUrl()); if (!base) return { ok: false, status: 0, data: { error: 'no_server' } as any };
@@ -24,6 +24,6 @@ export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', pa
 }
 export async function login(url: string, username: string, password: string, register: boolean, country?: string) {
   const base = url.replace(/\/$/, ''); const r = await api<any>('POST', register ? '/api/register' : '/api/login', register ? { username, password, country } : { username, password }, base);
-  if (r.ok) setSess({ url: base, token: r.data.token, username: r.data.user.username, id: r.data.user.id }); return r;
+  if (r.ok) { setSess({ url: base, token: r.data.token, username: r.data.user.username, id: r.data.user.id }); void import('./adminSync').then((m) => m.start()).catch(() => undefined); } return r;
 }
 export const money = (n: number) => `${Math.round(n).toLocaleString('tr-TR')} TL`;
