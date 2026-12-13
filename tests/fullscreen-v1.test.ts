@@ -45,11 +45,18 @@ describe('13/20: genel yatay denetim kuralları (statik)', () => {
   it('başlıklar tam satır, sarmalayıcı div tam genişlik', () => { const s = rd('web-app/src/styles.css'); expect(s).toContain('.content>.set-h,.content>.sec'); expect(s).toContain('.content>div:not([class])'); });
 });
 
-import { readFileSync as __rf } from 'node:fs';
-describe('native çökme raporu', () => {
-  it('CrashApp (Application düzeyi) hatayı + Android çıkış nedenini saklar; ayrı rapor ekranı Paylaş/Kopyala sunar; otomatik gönderim yok', () => {
-    const d = '../web-app/android/app/src/main/'; const app = __rf(new URL(d + 'java/com/futbolimparatorlugu/app/CrashApp.java', import.meta.url), 'utf8'); const act = __rf(new URL(d + 'java/com/futbolimparatorlugu/app/CrashReportActivity.java', import.meta.url), 'utf8'); const mf = __rf(new URL(d + 'AndroidManifest.xml', import.meta.url), 'utf8');
-    expect(app).toContain('setDefaultUncaughtExceptionHandler'); expect(app).toContain('getHistoricalProcessExitReasons'); expect(act).toContain('ACTION_SEND'); expect(act).toContain('ClipData');
-    expect(mf).toContain('android:name=".CrashApp"'); expect(mf).toContain('.CrashReportActivity'); for (const t of [app, act]) expect(t).not.toMatch(/HttpURLConnection|okhttp|http:\/\//i);
+import { readFileSync as __rf, existsSync as __ex } from 'node:fs';
+describe('çökme raporu kaldırıldı', () => {
+  it('CrashApp/CrashReportActivity yok, manifest temiz', () => {
+    const d = '../web-app/android/app/src/main/'; expect(__ex(new URL(d + 'java/com/futbolimparatorlugu/app/CrashApp.java', import.meta.url))).toBe(false); expect(__ex(new URL(d + 'java/com/futbolimparatorlugu/app/CrashReportActivity.java', import.meta.url))).toBe(false);
+    const mf = __rf(new URL(d + 'AndroidManifest.xml', import.meta.url), 'utf8'); expect(mf).not.toContain('Crash');
+  });
+});
+
+describe('klan bölümü seviye kilidi', () => {
+  it('menajer seviyesi minLevel (5) altında klan ekranı kilitli; seviye gerekçesi yazılır; sunucuya istek atılmaz', () => {
+    const c = __rf(new URL('../web-app/src/screens/clanv2.tsx', import.meta.url), 'utf8'); expect(c).toContain('saveLv < C.CLAN.minLevel'); expect(c).toContain("t('clan.lockedLevel'");
+    const i = c.indexOf('saveLv < C.CLAN.minLevel'); expect(i).toBeLessThan(c.indexOf("if (!sess) return")); const tr = JSON.parse(__rf(new URL('../localization/tr.json', import.meta.url), 'utf8')); expect(tr['clan.lockedLevel']).toContain('{n}');
+    const cl = __rf(new URL('../web-app/src/game/club.ts', import.meta.url), 'utf8'); expect(cl).toContain('minLevel: 5');
   });
 });

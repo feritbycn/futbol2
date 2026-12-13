@@ -57,9 +57,10 @@ const TABS: Tab[] = ['overview', 'members', 'tournaments', 'news', 'chat', 'mana
 export function ClanHub() {
   const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [sess, setS] = useState(getSess()); const [tab, setTab] = useState<Tab>('overview'); const [tick, setTick] = useState(0);
   const me = useApi<any>(sess ? '/api/clan/me' : '', [sess, tick]); const refresh = () => setTick((x) => x + 1);
-  const clan = me.d?.clan; const mutate = useStore((x) => x.mutate);
+  const clan = me.d?.clan; const mutate = useStore((x) => x.mutate); const saveLv = useStore((x) => x.save?.managerLevel ?? 1);
   useEffect(() => { if (me.d) { try { const e = me.d.clan ? me.d.effect : null; e?.kind && e.kind !== 'none' ? localStorage.setItem('fi.myFx', JSON.stringify({ kind: e.kind, animated: !!e.animated })) : localStorage.removeItem('fi.myFx'); } catch { /* */ } } }, [me.d]);
   useEffect(() => { if (me.d) mutate((x: any) => C.syncClan(x, me.d.clan ? { id: me.d.clan.id, name: me.d.clan.name, tag: me.d.clan.tag, crest: me.d.clan.crest, memberCount: me.d.clan.memberCount ?? Object.keys(me.d.clan.members || {}).length, leaderId: me.d.clan.leaderId } : null)); }, [me.d]);
+  if (saveLv < C.CLAN.minLevel) return <Page title={t('clan.title')} nav><div className="card center" data-testid="clan-locked"><Icon name="lock" size={36} /><h3>{t('clan.locked')}</h3><p className="sm mut">{t('clan.lockedLevel', { n: C.CLAN.minLevel, me: saveLv })}</p></div></Page>;
   if (!sess) return <Page title={t('clan.title')} nav>{(DEFAULT_SERVER || serverUrl()) && <WeeklyBoard />}<Account onDone={() => setS(getSess())} /><div className="card"><p className="sm mut">{t('v2.clanNeedsAccount')}</p></div><button className="btn sec full" onClick={() => go('clanTest')}>{t('v2.test.open')}</button></Page>;
   return <Page title={clan ? clan.name : t('clan.title')} nav right={<button className="btn sec sm" onClick={() => { setSess(null); setS(null); }}>{t('v2.logout')}</button>}>
     <button className="btn sec sm full" style={{ marginBottom: 8 }} onClick={() => go('clanTest')}>{t('v2.test.open')}</button>

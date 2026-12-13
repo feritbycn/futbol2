@@ -8,16 +8,6 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
-import android.app.AlertDialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
-import android.content.Intent;
-import android.content.SharedPreferences;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 
 /** Tam ekran yatay: edge-to-edge + kalıcı "immersive sticky" (sistem çubukları gizli; kenardan kaydırınca geçici görünür, kendiliğinden saklanır).
  *  Odak/resume/klavye/yön değişimlerinde yeniden uygulanır. Sistem geri hareketi ve erişilebilirlik bozulmaz. */
