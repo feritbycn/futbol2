@@ -57,7 +57,7 @@ describe('süreli antrenman', () => {
   });
   it('V3.8: antrenman sakatlığı çok nadir (yoğun %0.5); oluşursa kaynak TRAINING; elle antrenman (trainPlayer) sakatlık üretmez', () => {
     const s = mkSave(4); for (let i = 0; i < 400; i++) { for (const p of s.players) { p.fitness = 20; p.fatigue = 95; } const ids = s.players.map((p) => p.id); TR.start(s, ids, 'shoot', undefined, 'intense', T0 + i * 30 * MIN); TR.start(s, ids, 'keeper', undefined, 'intense', T0 + i * 30 * MIN); TR.tick(s, T0 + (i + 1) * 30 * MIN); }
-    const inj = s.players.filter((p: any) => p.injury); expect(inj.length).toBeLessThanOrEqual(4); expect(inj.every((p: any) => p.injury.source === 'TRAINING')).toBe(true); const q = s.players[3]; q.fitness = 90; q.fatigue = 0; G.trainPlayer(s, q.id, 'shooting', { free: true }); expect(q.injury).toBeFalsy();
+    const inj = s.players.filter((p: any) => p.injury); expect(inj.length).toBeLessThanOrEqual(4); expect(inj.every((p: any) => p.injury.source === 'TRAINING')).toBe(true); const q: any = s.players[3]; delete q.injury; q.fitness = 90; q.fatigue = 0; G.trainPlayer(s, q.id, 'shooting', { free: true }); expect(q.injury).toBeFalsy();
   });
   it('yoğun antrenman yorgunluğu/kondisyon kaybını artırır; dinlenme geri toparlar; hafif < normal < yoğun', () => {
     const f = (i: 'light' | 'normal' | 'intense') => { const p: any = generatePlayer(createRng('f' + i), { position: 'CM', ovr: 60, age: 25, gender: 'M' } as any); p.fitness = 100; p.fatigue = 0; applySession(p, 'pass', undefined, i); return [100 - p.fitness, p.fatigue]; };
