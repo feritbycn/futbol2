@@ -109,9 +109,9 @@ export function App() {
   useEffect(() => { armLandscapeLock(); }, []);
   const [guardHit, setGuardHit] = React.useState(() => { try { return AS.blocked(); } catch { return false; } }); // Lucky Patcher/Game Guardian benzeri araç, imza değişikliği, hook: oyun açılmaz
   useEffect(() => { const t = setInterval(() => { try { if (AS.blocked()) setGuardHit(true); } catch { /* */ } }, 15000); return () => clearInterval(t); }, []);
-  useEffect(() => { void import('./game/online').then((o) => { if (o.getSess()) AS.start(); }); }, []); // profil eşitleme/yedek köprüsü (oturum varsa)
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
   const [, force] = React.useReducer((x) => x + 1, 0);
+  useEffect(() => { if (save) AS.start(); }, [!!save]); // profil eşitleme/yedek köprüsü (oturum yoksa sessiz misafir hesabı açılır)
   useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => m.setupPush(save.lang || 'tr')); }); }, [!!save]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)
   // V3/15: gerçek kupa şampiyonluğunda tek sefer kupa kutlaması (eski kayıtlar sessizce "görüldü" sayılır; başkasının profili kutlama açmaz).
   const arcN = save ? ((save as any).cups?.archive?.length ?? 0) : 0;

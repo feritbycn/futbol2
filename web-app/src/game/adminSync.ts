@@ -60,10 +60,26 @@ let lastBackup = 0;
 export async function backupNow(force = false): Promise<boolean> {
   try { const { api, getSess } = await on(); if (!getSess()) return false; if (!force && Date.now() - lastBackup < 20 * 60_000) return false; const { useStore } = await store(); const { flushSave } = await store(); flushSave(); const s = useStore.getState().save; if (!s) return false; lastBackup = Date.now(); const r = await api('POST', '/api/me/ops/backup', { data: JSON.stringify(s) }); return r.ok; } catch { return false; }
 }
+/** Çevrimiçi hesabı olmayan oyuncu için sessiz misafir hesabı (yalnız gömülü sunucu adresi varsa): yönetici herkesi görebilsin diye.
+ *  Parola rastgele üretilir ve yalnız bu cihazda saklanır; kullanıcı sonradan kendi hesabıyla giriş yaparsa o oturum kullanılır. Hata sessizdir. */
+const GK = 'fi.autoguest';
+export async function ensureAccount(): Promise<boolean> {
+  try {
+    const o = await on(); if (o.getSess()) return true; if (!o.DEFAULT_SERVER) return false; const { useStore } = await store(); const sv = useStore.getState().save; if (!sv) return false;
+    let c: { u: string; p: string } | null = null; try { c = JSON.parse(localStorage.getItem(GK) || 'null'); } catch { /* */ }
+    if (c?.u && c?.p) { const r = await o.login(o.DEFAULT_SERVER, c.u, c.p, false); if (r.ok) return true; if (r.status !== 401) return false; }
+    const base = String(sv.username || 'Misafir').replace(/[^\p{L}\p{N}_.]/gu, '').slice(0, 12) || 'Misafir';
+    for (let i = 0; i < 4; i++) {
+      const u = i === 0 ? base.padEnd(3, '0') : `${base}${Math.floor(Math.random() * 9000 + 1000)}`.slice(0, 16); const arr = new Uint8Array(18); crypto.getRandomValues(arr); const p = Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+      const r = await o.login(o.DEFAULT_SERVER, u, p, true, (sv as any).club?.country); if (r.ok) { localStorage.setItem(GK, JSON.stringify({ u, p })); return true; } if (r.status !== 409) return false;
+    }
+  } catch { /* sessiz */ }
+  return false;
+}
 let timer: any = 0;
 /** Girişten sonra bir kez başlatılır: açılışta eşitle, sonra 5 dk'da bir; yedek 30 dk'da bir; gizlenince hemen. */
 export function start() {
-  if (timer || typeof window === 'undefined') return; void syncNow().then(() => backupNow());
+  if (timer || typeof window === 'undefined') return; void ensureAccount().then(() => syncNow()).then(() => backupNow());
   timer = setInterval(() => { void syncNow(); void backupNow(); }, 5 * 60_000);
   try { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { void syncNow(); void backupNow(); } }); } catch { /* */ }
 }
