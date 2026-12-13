@@ -8,6 +8,7 @@ import * as C from '../game/club';
 import { Page } from './main';
 import { StadiumArt } from './stadiumCatalog';
 import { Select } from '../ui/Select';
+import { Discover, OverviewV3, MembersV3, ChatV3, NewsV3, TabRow, ImgCard, clanImg, type CTab } from './clanCenter';
 
 /** Şampiyonluk efekt çerçevesi. kind 'none' ise çerçevesiz çizer. */
 export function EffectFrame({ kind, animated = true, children }: { kind: S.EffectKind; animated?: boolean; children: React.ReactNode }) {
@@ -27,14 +28,14 @@ export function PlayerFx({ kind, animated = true, children }: { kind: S.EffectKi
 const clanKind = (effect: any): { kind: S.EffectKind; animated: boolean } => { const tr = getTestRank(); const k: S.EffectKind = tr ? S.effectForRank(tr) : effect?.kind || 'none'; return { kind: k, animated: tr ? S.ANIMATED[k] : !!effect?.animated }; };
 const TEST_KEY = 'fi.testEffectRank';
 export const getTestRank = (): number | null => { try { const v = localStorage.getItem(TEST_KEY); return v ? Number(v) : null; } catch { return null; } };
-const errText = (e?: string) => (e ? t(`v2.err.${e}`) !== `v2.err.${e}` ? t(`v2.err.${e}`) : e : t('v2.err.offline'));
-function useApi<T = any>(path: string, deps: any[] = []) {
+export const errText = (e?: string) => (e ? t(`v2.err.${e}`) !== `v2.err.${e}` ? t(`v2.err.${e}`) : e : t('v2.err.offline'));
+export function useApi<T = any>(path: string, deps: any[] = []) {
   const [d, setD] = useState<T | null>(null); const [err, setErr] = useState(''); const [loading, setLoading] = useState(true);
   const load = useCallback(async () => { if (!path) { setLoading(false); return; } setLoading(true); const r = await api<any>('GET', path); if (r.ok) { setD(r.data); setErr(''); } else setErr(r.data?.error || 'offline'); setLoading(false); }, [path]);
   useEffect(() => { load(); }, [load, ...deps]);
   return { d, err, loading, reload: load };
 }
-const Status = ({ loading, err }: { loading: boolean; err: string }) => (loading ? <p className="sm mut">{t('v2.loading')}</p> : err ? <div className="card" style={{ borderColor: 'var(--red,#e5484d)' }}><p className="sm">{errText(err)}</p></div> : null);
+export const Status = ({ loading, err }: { loading: boolean; err: string }) => (loading ? <p className="sm mut">{t('v2.loading')}</p> : err ? <div className="card" style={{ borderColor: 'var(--red,#e5484d)' }}><p className="sm">{errText(err)}</p></div> : null);
 
 /** Giriş/kayıt: gerçek hesap, sunucuda benzersiz menajer adı. */
 function Account({ onDone }: { onDone: () => void }) {
@@ -51,55 +52,39 @@ function Account({ onDone }: { onDone: () => void }) {
     <button className="btn sec sm full" style={{ marginTop: 6 }} onClick={() => go('online')}>{t('online.title')}</button></div>;
 }
 
-type Tab = 'overview' | 'members' | 'tournaments' | 'news' | 'chat' | 'manage';
-const TABS: Tab[] = ['overview', 'members', 'tournaments', 'news', 'chat', 'manage'];
-
+const TAB_NAMES: [CTab, string][] = [['overview', 'Genel Bakış'], ['members', 'Üyeler'], ['wars', 'Savaşlar'], ['tournaments', 'Turnuvalar'], ['chat', 'Sohbet'], ['news', 'Haberler'], ['finance', 'Finans'], ['manage', 'Yönetim']];
+const tabState: { tab: CTab } = { tab: 'overview' }; // ekran bazlı sekme (geri dönüşte korunur)
 export function ClanHub() {
-  const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [sess, setS] = useState(getSess()); const [tab, setTab] = useState<Tab>('overview'); const [tick, setTick] = useState(0);
+  const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [sess, setS] = useState(getSess()); const [tab, setTabS] = useState<CTab>(tabState.tab); const [tick, setTick] = useState(0);
+  const setTab = (x: CTab) => { tabState.tab = x; setTabS(x); };
   const me = useApi<any>(sess ? '/api/clan/me' : '', [sess, tick]); const refresh = () => setTick((x) => x + 1);
   const clan = me.d?.clan; const mutate = useStore((x) => x.mutate); const saveLv = useStore((x) => ((x.save as any)?.clanUnlock ? 999 : (x.save?.managerLevel ?? 1)));
+  const weekly = useApi<any>(clan ? '/api/rankings/weekly' : '', [clan?.id]); const wars = useApi<any>(clan ? '/api/war/me' : '', [clan?.id, tick]);
   useEffect(() => { if (me.d) { try { const e = me.d.clan ? me.d.effect : null; e?.kind && e.kind !== 'none' ? localStorage.setItem('fi.myFx', JSON.stringify({ kind: e.kind, animated: !!e.animated })) : localStorage.removeItem('fi.myFx'); } catch { /* */ } } }, [me.d]);
   useEffect(() => { if (me.d) mutate((x: any) => C.syncClan(x, me.d.clan ? { id: me.d.clan.id, name: me.d.clan.name, tag: me.d.clan.tag, crest: me.d.clan.crest, memberCount: me.d.clan.memberCount ?? Object.keys(me.d.clan.members || {}).length, leaderId: me.d.clan.leaderId } : null)); }, [me.d]);
   if (saveLv < C.CLAN.minLevel) return <Page title={t('clan.title')} nav><div className="card center" data-testid="clan-locked"><Icon name="lock" size={36} /><h3>{t('clan.locked')}</h3><p className="sm mut">{t('clan.lockedLevel', { n: C.CLAN.minLevel, me: saveLv })}</p></div></Page>;
   if (!sess) return <Page title={t('clan.title')} nav>{(DEFAULT_SERVER || serverUrl()) && <WeeklyBoard />}<Account onDone={() => setS(getSess())} /><div className="card"><p className="sm mut">{t('v2.clanNeedsAccount')}</p></div><button className="btn sec full" onClick={() => go('clanTest')}>{t('v2.test.open')}</button></Page>;
   return <Page title={clan ? clan.name : t('clan.title')} nav right={<button className="btn sec sm" onClick={() => { setSess(null); setS(null); }}>{t('v2.logout')}</button>}>
-    <button className="btn sec sm full" style={{ marginBottom: 8 }} onClick={() => go('clanTest')}>{t('v2.test.open')}</button>
+    {(import.meta as any).env?.DEV && <button className="btn sec sm" style={{ marginBottom: 6 }} onClick={() => go('clanTest')}>{t('v2.test.open')}</button>}
     <Status loading={me.loading} err={me.err} />
-    {me.d && !clan && <NoClan wallet={me.d.wallet} onChange={refresh} />}
-    {clan && <>
-      <div className="row2" style={{ gap: 4, overflowX: 'auto', margin: '0 0 8px' }}>{TABS.map((x) => <button key={x} className={`btn sm ${tab === x ? '' : 'sec'}`} onClick={() => setTab(x)}>{t(`v2.tab.${x}`)}</button>)}</div>
-      {tab === 'overview' && <><Overview clan={clan} wallet={me.d.wallet} effect={me.d.effect} onChange={refresh} /><CenterCard clan={clan} onChange={refresh} /></>}
-      {tab === 'members' && <Members clan={clan} onChange={refresh} effect={me.d.effect} />}
-      {tab === 'tournaments' && <Tournaments clan={clan} onChange={refresh} />}
-      {tab === 'news' && <News />}
-      {tab === 'chat' && <Chat effect={me.d.effect} />}
-      {tab === 'manage' && <Manage clan={clan} onChange={refresh} go={go} notify={notify} />}
-    </>}
+    <Status loading={me.loading && !me.d} err={me.err} />
+    {me.d && !clan && <Discover hasClan={false} onJoined={refresh} />}
+    {clan && <div className="cl3">
+      <TabRow tab={tab} set={setTab} tabs={TAB_NAMES.filter(([k]) => k !== 'manage' || clan.perms.some((p: string) => ['settings', 'approve', 'setRoles', 'facility', 'announce'].includes(p)))} badge={{ members: clan.applications?.length || 0 }} />
+      <div className="cl3-body" key={tab}>
+        {tab === 'overview' && <><OverviewV3 clan={clan} wallet={me.d.wallet} effect={me.d.effect} onChange={refresh} setTab={setTab} weekly={weekly.d} activeWar={wars.d?.active} /><details className="cl3-more"><summary>TAG / {t('clan.title')}</summary>{clan.perms?.includes('setRoles') ? <TagEdit cur={clan.tag} pending={clan.tagPending} done={refresh} /> : null}<CenterCard clan={clan} onChange={refresh} /></details></>}
+        {tab === 'members' && <MembersV3 clan={clan} onChange={refresh} effect={me.d.effect} />}
+        {tab === 'wars' && <><div className="cl3-banner" style={{ backgroundImage: `url(${clanImg('war')})` }} aria-hidden /><Wars clan={clan} onChange={refresh} /></>}
+        {tab === 'tournaments' && <Tournaments clan={clan} onChange={refresh} />}
+        {tab === 'chat' && <ChatV3 effect={me.d.effect} />}
+        {tab === 'news' && <NewsV3 clan={clan} onTab={setTab} />}
+        {tab === 'finance' && <><div className="cl3-card"><h4>{t('v2.vault')}</h4><div className="gold" style={{ fontSize: 22, fontWeight: 700 }}>{money(clan.balance)}</div><div className="sm mut">{t('v2.myWallet')}: {money(me.d.wallet?.balance || 0)} · 💎 {me.d.wallet?.diamonds || 0}</div><div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}><button className="btn sm" onClick={() => go('clanLedger')}>{t('v2.ledger')}</button><button className="btn sec sm" onClick={() => go('clanTasks')}>{t('v2.tasksFinance')}</button></div></div><FinanceCenter /></>}
+        {tab === 'manage' && <Manage clan={clan} onChange={refresh} go={go} notify={notify} />}
+      </div></div>}
   </Page>;
 }
-function NoClan({ wallet, onChange }: { wallet: any; onChange: () => void }) {
-  const notify = useStore((x) => x.notify), mut = useStore((x) => x.mutate), save = useStore((x) => x.save); const list = useApi<any[]>('/api/clans'); const [name, setName] = useState(''); const [tag, setTag] = useState(''); const [crest, setCrest] = useState('01');
-  const lvl = save?.managerLevel ?? 1, okLevel = !!(save as any)?.clanUnlock || lvl >= C.CLAN.minLevel, okMoney = !!save && C.canAffordClan(save as any);
-  const act = async (path: string, body: any) => { const r = await api('POST', path, body); notify(r.ok ? (r.data.status === 'applied' ? t('v2.applied') : t('common.success')) : errText(r.data?.error)); if (r.ok) onChange(); };
-  const create = async () => {
-    if (!okLevel || !okMoney) return;
-    await api('POST', '/api/me/level', { level: lvl, xp: save?.xp ?? 0 }); // seviye bildirimi: sunucu günlük artışı sınırlar ve şartı kendisi doğrular
-    const r = await api<any>('POST', '/api/clan', { name, tag, crest, joinMode: 'approval' });
-    if (!r.ok) { notify(errText(r.data?.error)); return; }
-    mut((x: any) => C.chargeClan(x, r.data.id)); notify(t('common.success')); onChange();
-  };
-  return <>
-    {!okLevel ? <div className="card center"><Icon name="lock" size={28} /><h3>{t('clan.locked')}</h3><p className="sm mut">{t('clan.needLevel', { n: C.CLAN.minLevel, me: lvl })}</p></div>
-    : <div className="card"><h3>{t('v2.createClan')}</h3><p className="sm mut">{t('clan.createCost', { n: C.CLAN.cost.toLocaleString(), max: C.CLAN.max })}</p>
-      <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('v2.clanName')} /><input value={tag} onChange={(e) => setTag(e.target.value.toUpperCase())} maxLength={4} placeholder="TAG" style={{ marginTop: 6 }} />
-      <div className="crestgrid" style={{ marginTop: 8 }}>{CLAN_CRESTS.map(([k]) => <button key={k} className={crest === k ? 'on' : ''} onClick={() => setCrest(k)} style={{ padding: 2 }}><Crest id={k} size={40} /></button>)}</div>
-      <button className="btn full" style={{ marginTop: 8 }} disabled={name.trim().length < 3 || tag.length < 2 || !okMoney} onClick={create}>{t('v2.create')} · {C.CLAN.cost.toLocaleString()}</button>{!okMoney && <p className="sm mut">{t('transfer.noMoney')}</p>}</div>}
-    <div className="card"><h3>{t('v2.findClan')}</h3><Status loading={list.loading} err={list.err} />{list.d && list.d.length === 0 && <p className="sm mut">{t('v2.noClans')}</p>}
-      {list.d?.map((c) => <div className="plist" key={c.id}><ReportBtn kind="clan" target={c.id} /><span className="sp"><b>{c.name}</b> [{c.tag}]<br /><small className="mut">{c.memberCount}/{c.cap} · {c.prestigeTier} · {c.fanTitle}</small></span><button className="btn sm" onClick={() => act('/api/clan/join', { clanId: c.id })}>{c.joinMode === 'open' ? t('v2.join') : t('v2.apply')}</button></div>)}</div>
-    <p className="sm mut">{t('v2.myWallet')}: {money(wallet?.balance || 0)} · 💎 {wallet?.diamonds || 0}</p></>;
-}
 const MEDAL = ['🥇', '🥈', '🥉'];
-function WeeklyBoard({ clanId }: { clanId?: number }) {
+export function WeeklyBoard({ clanId }: { clanId?: number }) {
   const w = useApi<any>('/api/rankings/weekly', []); const d = w.d; const [k, setK] = useState<'clans' | 'users'>('clans');
   if (!d) return null; const list: any[] = d[k] || [];
   return <div className="card"><h3>{t('v2.weekly.title')}</h3><p className="sm mut">{d.week ? t('v2.weekly.info') : t('v2.weekly.none')}</p>
@@ -143,7 +128,7 @@ function Members({ clan, onChange, effect }: { clan: any; onChange: () => void; 
 const TIER_ICON = ['🥉', '🥈', '🥇', '💠', '💎', '🏆', '👑'];
 const fdt = (ts: number) => new Date(ts).toLocaleString();
 /** Klan savaşları ve klan ligi: gerçek sunucu verisi; başkan/yardımcı kuyruğa girer, kadro kilitlenir, maçlar sunucuda otomatik oynanır. */
-function Wars({ clan, onChange }: { clan: any; onChange: () => void }) {
+export function Wars({ clan, onChange }: { clan: any; onChange: () => void }) {
   const notify = useStore((x) => x.notify); const go = useStore((x) => x.go); const [tick, setTick] = useState(0); const w = useApi<any>('/api/war/me', [tick]); const tb = useApi<any>('/api/war/table', [tick]);
   const [size, setSize] = useState<5 | 10 | 20>(5); const [sel, setSel] = useState<number[]>([]); const [an, setAn] = useState<any>(null); const [open, setOpen] = useState('');
   const mem: any[] = clan.members; const uname = (id: number) => mem.find((m) => m.userId === id)?.name || `#${id}`;
@@ -212,11 +197,11 @@ function Elig({ id }: { id: string }) {
   const e = useApi<any>(`/api/clan/tournaments/${id}/eligibility`); if (!e.d) return null;
   return <p className="sm" style={{ color: e.d.ok ? 'var(--green)' : 'var(--red)' }}>{e.d.ok ? (e.d.viaSeason ? 'Katılım hakkı: geçmiş sezon başarısıyla kazanıldı' : 'Katılım hakkı: uygun') : `Katılım hakkı yok: en az ${TIERS[e.d.needTier] || e.d.needTier} lig gerekir (şu an ${TIERS[e.d.tier] || e.d.tier}); ücret alınmaz`}</p>;
 }
-function Tournaments({ clan, onChange }: { clan: any; onChange: () => void }) {
+export function Tournaments({ clan, onChange }: { clan: any; onChange: () => void }) {
   const notify = useStore((x) => x.notify); const l = useApi<any[]>('/api/clan/tournaments'); const [openT, setOpenT] = useState(''); const can = clan.perms.includes('tournament');
   const reg = async (tr: any) => { const ids = clan.members.map((m: any) => m.userId).slice(0, tr.teamSize); const r = await api('POST', `/api/clan/tournaments/${tr.id}/register`, { members: ids }); notify(r.ok ? t('common.success') : errText(r.data?.error)); if (r.ok) { onChange(); l.reload(); } };
   const cancel = async (tr: any) => { const r = await api('POST', `/api/clan/tournaments/${tr.id}/cancel`, {}); notify(r.ok ? t('v2.refunded', { n: money(r.data.refunded) }) : errText(r.data?.error)); if (r.ok) { onChange(); l.reload(); } };
-  const go = useStore((x) => x.go); return <><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => go('prizes')}>Ödül geçmişi / koleksiyon</button><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => go('clanStadium')}>Klan stadyumu</button><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => go('clanFacilities')}>Klan tesisleri</button><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => go('clanStaff')}>Klan personeli</button><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => go('clanSponsors')}>Klan sponsorları</button><Wars clan={clan} onChange={onChange} />{openT && <TourneyDetail id={openT} myClan={clan.id} onClose={() => setOpenT('')} />}<Status loading={l.loading} err={l.err} />{l.d && l.d.length === 0 && <div className="card"><p className="sm mut">{t('v2.noTournaments')}</p></div>}
+  const go = useStore((x) => x.go); return <><div className="cl3-grid5" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}><ImgCard img={clanImg('museum')} title="Ödül geçmişi / koleksiyon" sub="Kazanılan ödüller" onClick={() => go('prizes')} /></div>{openT && <TourneyDetail id={openT} myClan={clan.id} onClose={() => setOpenT('')} />}<Status loading={l.loading} err={l.err} />{l.d && l.d.length === 0 && <div className="card"><p className="sm mut">{t('v2.noTournaments')}</p></div>}
     {l.d?.map((tr) => <div className="card" key={tr.id}><div className="row2" onClick={() => setOpenT(tr.id)} style={{ cursor: 'pointer' }}><b>{tr.name}</b><Tag>{tr.teamSize}v{tr.teamSize}</Tag><span className="sp" /><small className="mut">{t('v2.tour.details')} ›</small></div><p className="sm">{t('v2.fee')}: <b>{money(tr.fee)}</b> · {t('v2.regOpen')}: {new Date(tr.opensAt).toLocaleDateString()} → {new Date(tr.locksAt).toLocaleDateString()}</p><Elig id={tr.id} /><p className="sm mut">{tr.rulesPublished}</p><p className="sm mut">{t('v2.prizeNote')}</p>
       {can && tr.status === 'open' && <div className="row2" style={{ gap: 6 }}><button className="btn sm" onClick={() => reg(tr)}>{t('v2.register')}</button><button className="btn sec sm" onClick={() => cancel(tr)}>{t('v2.cancelReg')}</button></div>}</div>)}</>;
 }
@@ -231,7 +216,7 @@ function Chat({ effect }: { effect?: any }) {
   return <div className="card"><Status loading={c.loading && !c.d} err={c.err} />{c.d?.map((x) => <div className="sm" key={x.id} style={{ marginBottom: 4 }}><PlayerFx kind={fx.kind} animated={fx.animated}><b>{x.name}</b></PlayerFx>: {x.body} {x.uid !== getSess()?.id && <small className="mut"><a onClick={() => report(x.uid)}>⚑</a> <a onClick={() => block(x.uid)}>⛔</a></small>}</div>)}
     <div className="row2" style={{ gap: 6, marginTop: 8 }}><input value={m} maxLength={300} onChange={(e) => setM(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && m.trim() && send()} /><button className="btn sm" disabled={!m.trim()} onClick={send}>{t('v2.send')}</button></div></div>;
 }
-function Manage({ clan, onChange, go, notify }: { clan: any; onChange: () => void; go: (s: string) => void; notify: (m: string) => void }) {
+export function Manage({ clan, onChange, go, notify }: { clan: any; onChange: () => void; go: (s: string) => void; notify: (m: string) => void }) {
   const [desc, setDesc] = useState(clan.desc || ''); const [mode, setMode] = useState(clan.joinMode); const can = (p: S.Perm) => clan.perms.includes(p);
   const save = async () => { const r = await api('POST', '/api/clan/settings', { desc, joinMode: mode }); notify(r.ok ? t('common.success') : errText(r.data?.error)); if (r.ok) onChange(); };
   return <>
@@ -358,7 +343,7 @@ export function ClanTasks() {
 // ---------------------------------------------------------------- Kasa Hareketleri
 const FILTERS = ['all', 'ad', 'donation', 'task', 'ticket', 'sponsor', 'tournament', 'expense'];
 const SRC: Record<string, string> = { ad: 'Reklam desteği', donation: 'Bağış', task: 'Görev', ticket: 'Bilet', sponsor: 'Sponsor', tournament: 'Turnuva', prize: 'Ödül', expense: 'Harcama', reversal: 'Düzeltme' };
-function FinanceCenter() {
+export function FinanceCenter() {
   const f = useApi<any>('/api/clan/finance/summary', []); const [open, setOpen] = useState(false); const fmt = (n: number) => n.toLocaleString('tr-TR'); const d = f.d;
   const dl = async () => { const s = getSess(); try { const r = await fetch(serverUrl() + '/api/clan/ledger/export', { headers: s ? { authorization: `Bearer ${s.token}` } : {} }); if (!r.ok) return; const u = URL.createObjectURL(await r.blob()); const el = document.createElement('a'); el.href = u; el.download = 'klan-kasa.csv'; el.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); } catch { /* çevrimdışı */ } };
   const days: any[] = d?.daily || []; const max = Math.max(1, ...days.map((x) => Math.max(x.in, x.out))); const cats: any[] = d?.categories || []; const cmax = Math.max(1, ...cats.map((x) => x.in + x.out));
@@ -418,7 +403,7 @@ function TagEdit({ cur, pending, done }: { cur: string; pending?: boolean; done:
 /** Oyuncu / klan şikâyeti: sebep seçilir, sunucuya kaydedilir (yönetici inceler; aynı hedefe tekrar şikâyet engellenir). */
 const REASONS: [string, string][] = [['Hakaret / küfür', 'Abuse'], ['Spam / reklam', 'Spam / ads'], ['Dolandırıcılık / gerçek para teklifi', 'Scam / real-money offer'], ['Uygunsuz isim veya etiket', 'Inappropriate name or tag'], ['Hile şüphesi', 'Cheating'], ['Şüpheli para / transfer', 'Suspicious money / transfer']];
 const REASON_CAT: Record<number, string> = { 0: 'abuse', 1: 'other', 2: 'suspicious_money', 3: 'bad_name_image', 4: 'cheat', 5: 'transfer' };
-function ReportBtn({ kind, target, ctx, label }: { kind: 'user' | 'clan'; target: number; ctx?: { matchId?: string; clanId?: string }; label?: string }) {
+export function ReportBtn({ kind, target, ctx, label }: { kind: 'user' | 'clan'; target: number; ctx?: { matchId?: string; clanId?: string }; label?: string }) {
   const notify = useStore((x) => x.notify); const [open, setOpen] = useState(false), [ci, setCi] = useState(0), [txt, setTxt] = useState(''), [busy, setBusy] = useState(false); const tr = getLang() === 'tr';
   const send = async () => {
     setBusy(true); const base = tr ? REASONS[ci][0] : REASONS[ci][1]; const reason = (txt.trim() ? `${base}: ${txt.trim()}` : base).slice(0, 300);

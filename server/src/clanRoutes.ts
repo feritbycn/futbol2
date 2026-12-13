@@ -17,10 +17,13 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
 
   R.get('/rankings/weekly', async (_q, res) => res.json(await svc.weeklyBoard()));
   R.get('/clans', async (_q, res) => res.json((await svc.listClans()).filter((c) => Object.keys(c.members).length).map(brief)));
+  R.get('/clans/search', async (req, res) => res.json(await svc.discover(uid(req), { q: String(req.query.q || '').slice(0, 40), filter: String(req.query.filter || 'all'), sort: String(req.query.sort || 'points'), page: Number(req.query.page) || 1, limit: Number(req.query.limit) || 20, minLevel: Number(req.query.minLevel) || 0, freeOnly: req.query.free === '1' })));
+  R.get('/clan/applications/mine', async (req, res) => res.json(await svc.myApplications(uid(req))));
+  R.post('/clan/applications/withdraw', async (req, res) => { const b = S1(z.object({ clanId: z.number().int() }), req, res); if (b) send(res, await svc.withdraw(uid(req), b.clanId)); });
   R.get('/clan/me', async (req, res) => {
     const c = await svc.clanOf(uid(req)); if (!c) return res.json({ clan: null, wallet: await svc.wallet(uid(req)) }); const me = c.members[uid(req)]; const full = S.can(me.role, 'viewFinanceDetail');
     res.json({ clan: { ...brief(c), center: await svc.centerInfo(c), leaderId: c.leaderId, tagPending: !!(c as any).tagPending, motivation: c.motivation, balance: c.balance, stats: c.stats, effects: c.effects, role: me.role, perms: S.ROLE_PERMS[me.role], applications: S.can(me.role, 'approve') ? c.applications : [], proposals: c.proposals.map((p) => ({ ...p, eligible: undefined })),
-      members: Object.values(c.members).map((m) => ({ userId: m.userId, name: m.name, role: m.role, lastActive: m.lastActive, joinedAt: m.joinedAt })) , detail: full }, wallet: await svc.wallet(uid(req)), effect: await svc.userEffect(uid(req)) });
+      members: await Promise.all(Object.values(c.members).map(async (m) => { const x = await svc.memberMeta(m.userId); return { userId: m.userId, name: m.name, role: m.role, lastActive: Math.max(m.lastActive || 0, x.seen), joinedAt: m.joinedAt, level: x.level, online: x.online }; })), detail: full }, wallet: await svc.wallet(uid(req)), effect: await svc.userEffect(uid(req)) });
   });
   R.post('/clan', async (req, res) => { const b = S1(z.object({ name: z.string(), tag: z.string(), desc: z.string().optional(), crest: z.string().optional(), joinMode: z.enum(['open', 'approval', 'invite']).optional() }), req, res); if (!b) return;
     if (b.crest !== undefined && !/^(0[1-9]|1[0-9]|20)$/.test(b.crest)) return send(res, { error: 'invalid_crest' });
