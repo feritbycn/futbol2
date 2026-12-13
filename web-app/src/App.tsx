@@ -37,6 +37,7 @@ import { FanClubScreen } from './screens/fanClub';
 import { SupportScreen } from './screens/support';
 import { BanScreen, ContactScreen } from './screens/banScreen';
 import { AccountScreen } from './screens/account';
+import { ConfirmHost } from './ui/confirmBox';
 import { DiscoverScreen } from './screens/clanDiscoverScreen';
 import { ClanViewScreen, InvitesScreen, AppsScreen } from './screens/clanApplyUi';
 import { installDeepLinks, takePending, hasPending } from './game/deepLink';
@@ -137,5 +138,5 @@ export function App() {
   const C = screen === 'team' && save?.pendingClub ? ClubCreate : needsTeam(save, screen) ? NeedTeam : screen === 'home' && save?.pendingClub ? ManagerHome : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı
   if (ban.banned) return <BanScreen />;
   if (guardHit) return <div className="app" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24, background: '#081326', color: '#fff', minHeight: '100vh' }}><div><h2 className="gold">{(save?.lang || 'tr') === 'en' ? 'Security violation detected' : 'Güvenlik ihlali tespit edildi'}</h2><p className="sm mut">{(save?.lang || 'tr') === 'en' ? 'A tool that modifies the game (patcher, memory editor or hook) or a modified app was detected on this device. Remove it and reinstall the official app from the store.' : 'Bu cihazda oyunu değiştiren bir araç (yama, bellek düzenleyici, hook) ya da değiştirilmiş uygulama tespit edildi. Aracı kaldırıp uygulamayı resmî mağazadan yeniden yükleyin.'}</p></div></div>;
-  return <div className="app"><RotateGate /><AwayDigest /><MarketPicker /><NewSeasonSplash /><CardDefs /><ScreenBoundary screenKey={screen}><C /></ScreenBoundary><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay />{toast && <div className="toast">{toast}</div>}</div>;
+  return <div className="app"><RotateGate /><ConfirmHost /><AwayDigest /><MarketPicker /><NewSeasonSplash /><CardDefs /><ScreenBoundary screenKey={screen}><C /></ScreenBoundary><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay />{toast && <div className="toast">{toast}</div>}</div>;
 }

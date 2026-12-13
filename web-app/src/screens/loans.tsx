@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { askConfirm } from '../ui/confirmBox';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
@@ -28,7 +29,7 @@ export function LoansScreen() {
     </>}
     {tab === 'mine' && (Ln.mine(s).length ? Ln.mine(s).map((c) => { const p = s.players.find((x) => x.id === c.playerId); return <div key={c.id} className="card">{p && <PlayerCard p={p} variant="medium" warnPos={false} hideStatus />}<div className="sm"><b>{L('KİRALIK', 'LOANED')}</b> • {c.term} {L('maç', 'm')} • {L('kalan', 'left')} {c.left}/{c.term} • {L('gün', 'day')} {Math.max(0, c.endDay - day)} • {L('bedel', 'fee')} {c.price.toLocaleString()} TL</div>
       <div className="seg" style={{ marginTop: 6 }}><button onClick={() => mut((x: G.Save) => { if (p) Ln.place(x, p, 'xi'); })}>{L('İlk 11\'e yerleştir', 'Put in XI')}</button><button onClick={() => mut((x: G.Save) => { if (p) Ln.place(x, p, 'td'); })}>{L('Teknik direktöre bırak', 'Leave to coach')}</button><button onClick={() => mut((x: G.Save) => { if (p) Ln.place(x, p, 'bench'); })}>{L('Yedeğe ekle', 'Add to bench')}</button></div>
-      <button className="btn sec sm full" style={{ marginTop: 6 }} onClick={() => { if (confirm(L('Erken iade: kullanılmamış maç bedeli geri ödenmez. Onaylıyor musun?', 'Early return: unused matches are not refunded. Confirm?'))) { const r = mut((x: G.Save) => Ln.returnEarly(x, c.id)); notify(r.ok ? L('İade edildi', 'Returned') : L(...(ERR[r.err || ''] || ['Başarısız', 'Failed']))); } }}>{L('Erken iade', 'Return early')}</button></div>; }) : <div className="card sm mut">{L('Aktif kiralık yok.', 'No active loans.')}</div>)}
+      <button className="btn sec sm full" style={{ marginTop: 6 }} onClick={async () => { if (await askConfirm(L('Erken iade: kullanılmamış maç bedeli geri ödenmez. Onaylıyor musun?', 'Early return: unused matches are not refunded. Confirm?'))) { const r = mut((x: G.Save) => Ln.returnEarly(x, c.id)); notify(r.ok ? L('İade edildi', 'Returned') : L(...(ERR[r.err || ''] || ['Başarısız', 'Failed']))); } }}>{L('Erken iade', 'Return early')}</button></div>; }) : <div className="card sm mut">{L('Aktif kiralık yok.', 'No active loans.')}</div>)}
     {tab === 'hist' && (Ln.history(s).length ? Ln.history(s).map((c) => <div key={c.id} className="card sm"><b>{c.name}</b> • {c.ovr0} GEN • {c.term} {L('maç', 'm')} • {c.played} {L('oynadı', 'played')} • {c.price.toLocaleString()} TL • {L(...(ST[c.status] || ['-', '-']))} ({c.reason})</div>) : <div className="card sm mut">{L('Geçmiş boş.', 'No history.')}</div>)}
     {pick && q && <Modal onClose={() => setPick(null)}><h3>{pick.player.name} • {pick.player.ovr} GEN</h3>
       <PlayerCard p={pick.player} variant="medium" warnPos={false} hideStatus />

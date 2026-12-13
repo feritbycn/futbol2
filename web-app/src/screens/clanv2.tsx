@@ -8,6 +8,7 @@ import * as C from '../game/club';
 import { Page } from './main';
 import { StadiumArt } from './stadiumCatalog';
 import { Select } from '../ui/Select';
+import { AppsPanel, InvitesPanel } from './clanApplyUi';
 import { Discover, OverviewV3, MembersV3, ChatV3, NewsV3, TabRow, ImgCard, clanImg, type CTab } from './clanCenter';
 
 /** Şampiyonluk efekt çerçevesi. kind 'none' ise çerçevesiz çizer. */
@@ -52,7 +53,7 @@ function Account({ onDone }: { onDone: () => void }) {
     <button className="btn sec sm full" style={{ marginTop: 6 }} onClick={() => go('online')}>{t('online.title')}</button></div>;
 }
 
-const TAB_NAMES: [CTab, string][] = [['overview', 'Genel Bakış'], ['members', 'Üyeler'], ['wars', 'Savaşlar'], ['tournaments', 'Turnuvalar'], ['chat', 'Sohbet'], ['news', 'Haberler'], ['finance', 'Finans'], ['manage', 'Yönetim']];
+const TAB_NAMES: [CTab, string][] = [['overview', 'Genel Bakış'], ['members', 'Üyeler'], ['apps', 'Başvurular'], ['invite', 'Davet'], ['wars', 'Savaşlar'], ['tournaments', 'Turnuvalar'], ['chat', 'Sohbet'], ['news', 'Haberler'], ['finance', 'Finans'], ['manage', 'Yönetim']];
 const tabState: { tab: CTab } = { tab: 'overview' }; // ekran bazlı sekme (geri dönüşte korunur)
 export function ClanHub() {
   const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [sess, setS] = useState(getSess()); const [tab, setTabS] = useState<CTab>(tabState.tab); const [tick, setTick] = useState(0);
@@ -70,10 +71,12 @@ export function ClanHub() {
     <Status loading={me.loading && !me.d} err={me.err} />
     {me.d && !clan && <Discover hasClan={false} onJoined={refresh} />}
     {clan && <div className="cl3">
-      <TabRow tab={tab} set={setTab} tabs={TAB_NAMES.filter(([k]) => k !== 'manage' || clan.perms.some((p: string) => ['settings', 'approve', 'setRoles', 'facility', 'announce'].includes(p)))} badge={{ members: clan.applications?.length || 0 }} />
+      <TabRow tab={tab} set={setTab} tabs={TAB_NAMES.filter(([k]) => k === 'apps' ? clan.perms.includes('approve') : k === 'invite' ? clan.perms.includes('invite') : k !== 'manage' || clan.perms.some((p: string) => ['settings', 'approve', 'setRoles', 'facility', 'announce'].includes(p)))} badge={{ apps: clan.applications?.length || 0 }} />
       <div className="cl3-body" key={tab}>
         {tab === 'overview' && <><OverviewV3 clan={clan} wallet={me.d.wallet} effect={me.d.effect} onChange={refresh} setTab={setTab} weekly={weekly.d} activeWar={wars.d?.active} /><details className="cl3-more"><summary>TAG / {t('clan.title')}</summary>{clan.perms?.includes('setRoles') ? <TagEdit cur={clan.tag} pending={clan.tagPending} done={refresh} /> : null}<CenterCard clan={clan} onChange={refresh} /></details></>}
         {tab === 'members' && <MembersV3 clan={clan} onChange={refresh} effect={me.d.effect} />}
+        {tab === 'apps' && <AppsPanel onChange={refresh} />}
+        {tab === 'invite' && <InvitesPanel clan={{ ...clan, memberCount: Object.keys(clan.members || {}).length, cap: clan.cap }} />}
         {tab === 'wars' && <><div className="cl3-banner" style={{ backgroundImage: `url(${clanImg('war')})` }} aria-hidden /><Wars clan={clan} onChange={refresh} /></>}
         {tab === 'tournaments' && <Tournaments clan={clan} onChange={refresh} />}
         {tab === 'chat' && <ChatV3 effect={me.d.effect} />}

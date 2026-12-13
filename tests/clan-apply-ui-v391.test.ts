@@ -17,4 +17,8 @@ describe('V3.9.1 istemci', () => {
     const srv = f('server/src/clanApplyRoutes.ts'); expect(srv).toContain('assetlinks.json'); expect(srv).toContain('sha256_cert_fingerprints'); expect(srv).not.toMatch(/[0-9A-F]{2}(:[0-9A-F]{2}){31}/); expect(srv).toContain('esc(');
   });
   it('sunucu: ham belirteç günlüğe yazılmaz, kodlar kv ile tam eşleşme', () => { const c = f('server/src/clanApply.ts'); expect(c).toContain('sha256'); expect(c).not.toMatch(/console\.log/); });
+  it('tarayıcı confirm() kullanılmaz (WebView ekranı dikeye zorluyordu); uygulama içi onay + klan sekmeleri Başvurular/Davet', () => {
+    const { execSync } = require('node:child_process'); const out = execSync("grep -rnE '(^|[^.a-zA-Z])(window\\.)?confirm\\(' web-app/src --include=*.tsx --include=*.ts | grep -v confirmBox || true").toString(); expect(out.trim()).toBe('');
+    const h = f('web-app/src/screens/clanv2.tsx'); expect(h).toContain("['apps', 'Başvurular'], ['invite', 'Davet']"); expect(h).toContain('<AppsPanel'); expect(h).toContain('<InvitesPanel');
+  });
 });

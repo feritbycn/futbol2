@@ -1,4 +1,5 @@
 import * as V36 from '../game/v36';
+import { askConfirm } from '../ui/confirmBox';
 import { STAD_TIERS, prestigeTier, fanTitle, fanReport, newsCatOf, dateOf, matchDay } from '@fi/shared';
 import { api } from '../game/online';
 import React, { useMemo, useState } from 'react';
@@ -215,7 +216,7 @@ export function Sponsors() {
       <KitPreview />
       <div className="card"><h3>{t('spons.contracts')}</h3>{active.length === 0 && <p className="mut sm">-</p>}
         {active.map((a) => <div key={a.id} className="biz"><BrandLogo name={a.brand} /><div className="sp"><b className="sm">{a.brand}</b><div className="sm mut">{t(`slot.${a.slot}`)} · {money(sponsorPayment(a))}/{t('shop.wk')} · {t('spons.left', { n: a.seasonsLeft })}{a.seasonsLeft <= 1 ? ` · ${getLang() === 'tr' ? 'bitiş yaklaşıyor' : 'ending soon'}` : ''}</div>
-          <button className="btn sec sm" onClick={() => { if (confirm(getLang() === 'tr' ? 'Erken fesih cezası ödenecek. Onaylıyor musun?' : 'An early-termination fee applies. Confirm?')) { const r = mut((x: G.Save) => C.terminateSponsor(x, a.id)); notify(r.ok ? `${getLang() === 'tr' ? 'Feshedildi' : 'Terminated'}: -${money(r.paid || 0)}` : errMsg(r.err)); } }}>{getLang() === 'tr' ? 'Erken fesih' : 'Terminate early'}</button>
+          <button className="btn sec sm" onClick={async () => { if (await askConfirm(getLang() === 'tr' ? 'Erken fesih cezası ödenecek. Onaylıyor musun?' : 'An early-termination fee applies. Confirm?')) { const r = mut((x: G.Save) => C.terminateSponsor(x, a.id)); notify(r.ok ? `${getLang() === 'tr' ? 'Feshedildi' : 'Terminated'}: -${money(r.paid || 0)}` : errMsg(r.err)); } }}>{getLang() === 'tr' ? 'Erken fesih' : 'Terminate early'}</button>
           {a.conds.map((c, i) => <small key={i} className="mut" style={{ display: 'block' }}>• {condText(c)} (+{money(c.bonus)})</small>)}</div></div>)}
         <button className="btn sec sm full" disabled={C.adRemain(s, 'sponsorOffer') <= 0} onClick={() => { const r = mut((x: G.Save) => C.claimAd(x, 'sponsorOffer')); notify(r.ok ? t('spons.moreOffers') : errMsg(r.err)); }}><Icon name="ads" size={13} /> {t('spons.adOffers')} ({C.adRemain(s, 'sponsorOffer')})</button></div>
       {SLOTS.filter((sl) => s.stadiumStage >= sl.stage).map((sl) => { const taken = active.find((a) => a.slot === sl.id), offers = e.sponsors.offers[sl.id] || [];

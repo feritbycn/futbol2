@@ -1,4 +1,5 @@
 import * as LNf from '../game/localNotif';
+import { askConfirm } from '../ui/confirmBox';
 import React, { useState, useEffect } from 'react';
 import { capacityOfModel, STADIUM_MODELS } from '@fi/shared';
 import { modelOf, qualityOf, capacityOf } from '../game/stadium';
@@ -183,7 +184,7 @@ export function Settings() {
     {tab === 'acct' && <>
     <div className="card"><h3>{t('settings.assets')}</h3><p className="sm mut">assets/LICENSES.md</p><p className="sm mut">{t('settings.version')}: 0.1.0 ({t('common.demo')})</p></div>
     <div className="card"><button className="btn sec full" onClick={() => { const b = new Blob([JSON.stringify(s)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'futbol-imparatorlugu-kayit.json'; a.click(); }}>{t('settings.export')}</button>
-      <button className="btn danger full" style={{ marginTop: 8 }} onClick={() => { if (confirm(t('settings.resetConfirm'))) reset(); }}>{t('settings.reset')}</button></div></>}
+      <button className="btn danger full" style={{ marginTop: 8 }} onClick={async () => { if (await askConfirm(t('settings.resetConfirm'))) reset(); }}>{t('settings.reset')}</button></div></>}
     </div></div></Page>;
 }
 
