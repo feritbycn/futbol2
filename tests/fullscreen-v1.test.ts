@@ -47,8 +47,9 @@ describe('13/20: genel yatay denetim kuralları (statik)', () => {
 
 import { readFileSync as __rf } from 'node:fs';
 describe('native çökme raporu', () => {
-  it('MainActivity yakalanmamış hatayı saklar ve sonraki açılışta paylaş/kopyala penceresi gösterir; otomatik gönderim yok', () => {
-    const j = __rf(new URL('../web-app/android/app/src/main/java/com/futbolimparatorlugu/app/MainActivity.java', import.meta.url), 'utf8');
-    expect(j).toContain('setDefaultUncaughtExceptionHandler'); expect(j).toContain('showPreviousCrash'); expect(j).toContain('ACTION_SEND'); expect(j).toContain('ClipData'); expect(j).not.toMatch(/HttpURLConnection|okhttp|http:\/\//i);
+  it('CrashApp (Application düzeyi) hatayı + Android çıkış nedenini saklar; ayrı rapor ekranı Paylaş/Kopyala sunar; otomatik gönderim yok', () => {
+    const d = '../web-app/android/app/src/main/'; const app = __rf(new URL(d + 'java/com/futbolimparatorlugu/app/CrashApp.java', import.meta.url), 'utf8'); const act = __rf(new URL(d + 'java/com/futbolimparatorlugu/app/CrashReportActivity.java', import.meta.url), 'utf8'); const mf = __rf(new URL(d + 'AndroidManifest.xml', import.meta.url), 'utf8');
+    expect(app).toContain('setDefaultUncaughtExceptionHandler'); expect(app).toContain('getHistoricalProcessExitReasons'); expect(act).toContain('ACTION_SEND'); expect(act).toContain('ClipData');
+    expect(mf).toContain('android:name=".CrashApp"'); expect(mf).toContain('.CrashReportActivity'); for (const t of [app, act]) expect(t).not.toMatch(/HttpURLConnection|okhttp|http:\/\//i);
   });
 });
