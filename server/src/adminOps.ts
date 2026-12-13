@@ -105,10 +105,12 @@ export class PlayerOps {
   async sourceMax() { return (await this.store.kvList('ops:srcmax:')).map((x) => ({ source: x.key.slice('ops:srcmax:'.length), max: x.value as number })); }
 
   // ---------- Oyuncu listesi / profil ----------
-  async players(q: { search?: string; sort?: string; flagged?: boolean } = {}) {
+  async players(q: { search?: string; sort?: string; flagged?: boolean; banned?: boolean } = {}) {
     const users = await this.store.listUsers(); const profs = new Map<number, Profile>((await this.store.kvList('prof:')).map((x) => [x.value.uid as number, x.value as Profile])); const open = new Map<number, number>(); for (const s of await this.suspects({ status: 'open' })) open.set(s.uid, (open.get(s.uid) || 0) + 1);
-    const term = String(q.search || '').toLowerCase().trim(); let rows = users.map((u) => { const p = profs.get(u.id); return { id: u.id, username: u.username, guest: u.guest, banned: u.banned, createdAt: u.createdAt, lastSeen: p?.at, level: p?.level ?? u.managerLevel, money: p?.money, diamonds: p?.diamonds, gold: p?.gold, club: p?.club, deviceId: p?.deviceId, appVersion: p?.appVersion, flags: p?.flags || [], suspects: open.get(u.id) || 0 }; });
+    const devIp = new Map<number, string | undefined>(); for (const x of await this.store.kvList('devh:')) { const uid = Number(String(x.key ?? '').split(':')[1]); const l = x.value as { ip?: string; last: number }[]; if (uid && Array.isArray(l) && l.length) devIp.set(uid, [...l].sort((a, b) => b.last - a.last)[0].ip); }
+    const term = String(q.search || '').toLowerCase().trim(); let rows = users.map((u) => { const p = profs.get(u.id); return { id: u.id, username: u.username, guest: u.guest, banned: u.banned, createdAt: u.createdAt, lastSeen: p?.at, level: p?.level ?? u.managerLevel, money: p?.money, diamonds: p?.diamonds, gold: p?.gold, club: p?.club, deviceId: p?.deviceId, appVersion: p?.appVersion, platform: p?.platform, ip: devIp.get(u.id), flags: p?.flags || [], suspects: open.get(u.id) || 0 }; });
     if (term) rows = rows.filter((r) => String(r.id) === term || r.username.toLowerCase().includes(term) || (r.club || '').toLowerCase().includes(term) || (r.deviceId || '').toLowerCase().includes(term));
+    if (q.banned) rows = rows.filter((r) => r.banned);
     if (q.flagged) rows = rows.filter((r) => r.suspects > 0 || r.flags.length > 0);
     const key = q.sort || 'lastSeen'; rows.sort((a, b) => key === 'money' ? (b.money ?? -1) - (a.money ?? -1) : key === 'level' ? (b.level ?? -1) - (a.level ?? -1) : key === 'created' ? b.createdAt - a.createdAt : (b.lastSeen ?? 0) - (a.lastSeen ?? 0)); return rows.slice(0, 500);
   }

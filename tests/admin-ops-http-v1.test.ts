@@ -59,3 +59,16 @@ describe('yönetim konsolu sayfası', () => {
     expect((await w.j('GET', '/admin/ops/purchases', undefined, fin)).status).toBe(200); expect((await w.j('GET', '/admin/ops/players', undefined, fin)).status).toBe(403); expect((await w.j('PUT', '/admin/ops/cfg', {}, sup)).status).toBe(403); w.close();
   });
 });
+
+describe('yönetim: şüpheli zenginleştirme + yasaklılar', () => {
+  it('şüpheli kaydı oyuncu adı/cihaz/yasak taşır; banned filtresi ve geri açma çalışır', async () => {
+    const w = await boot(); const a = await w.reg('Hileci1');
+    await w.j('POST', '/api/me/ops/sync', { deviceId: 'dev-xyz-1', money: 1, diamonds: 999999999999, level: 3, platform: 'android', appVersion: '1.2' }, a.h);
+    const s: any = await (await w.j('GET', '/admin/ops/suspects?status=open', undefined, w.L)).json(); const row = s.suspects.find((x: any) => x.uid === a.id);
+    expect(row.player.username).toBe('Hileci1'); expect(row.player.deviceId).toBe('dev-xyz-1');
+    await w.j('POST', `/admin/ops/ban/${a.id}`, { banned: true }, w.L);
+    const b: any = await (await w.j('GET', '/admin/ops/players?banned=1', undefined, w.L)).json(); expect(b.players.map((x: any) => x.id)).toContain(a.id);
+    await w.j('POST', `/admin/ops/ban/${a.id}`, { banned: false }, w.L);
+    const b2: any = await (await w.j('GET', '/admin/ops/players?banned=1', undefined, w.L)).json(); expect(b2.players.map((x: any) => x.id)).not.toContain(a.id); w.close();
+  });
+});

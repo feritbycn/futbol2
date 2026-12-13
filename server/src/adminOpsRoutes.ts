@@ -20,7 +20,7 @@ export function registerAdminOps(app: express.Express, ops: PlayerOps, auth: Req
   // ----- yönetici -----
   const A = express.Router(); A.use(express.json({ limit: '200kb' })); A.use(admin);
   const int = (v: any) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : undefined; };
-  A.get('/players', async (q, r) => r.json({ players: await ops.players({ search: String(q.query.q || ''), sort: String(q.query.sort || ''), flagged: q.query.flagged === '1' }) }));
+  A.get('/players', async (q, r) => r.json({ players: await ops.players({ search: String(q.query.q || ''), sort: String(q.query.sort || ''), flagged: q.query.flagged === '1', banned: q.query.banned === '1' }) }));
   A.get('/profile/:id', async (q, r) => { const p = await ops.profile(Number(q.params.id)); p ? r.json(p) : r.status(404).json({ error: 'not_found' }); });
   A.get('/snapshot/:id/:ts', async (q, r) => { const s = await ops.snapshot(Number(q.params.id), Number(q.params.ts)); if (!s) return r.status(404).json({ error: 'not_found' }); r.json({ ts: s.ts, by: s.by, summary: s.summary, bytes: s.data.length, data: q.query.full === '1' ? s.data : undefined }); });
   A.post('/backup/:id', async (q, r) => { const sn = await ops.snapshots(Number(q.params.id)); const last = sn[0] && (await ops.snapshot(Number(q.params.id), sn[0].ts)); if (!last) return r.status(404).json({ error: 'no_snapshot' }); r.json(await ops.backup(Number(q.params.id), last.data, 'admin')); });
@@ -35,7 +35,7 @@ export function registerAdminOps(app: express.Express, ops: PlayerOps, auth: Req
   A.post('/transfer', async (q, r) => { const b = z.object({ from: z.number().int(), to: z.number().int(), reason: z.string().min(3).max(300) }).safeParse(q.body); if (!b.success) return r.status(400).json({ error: 'invalid' }); const x: any = await ops.transfer(b.data.from, b.data.to, b.data.reason, who(q)); r.status(x.error ? 400 : 200).json(x); });
   A.post('/device-move', async (q, r) => { const b = z.object({ deviceId: z.string().max(64), to: z.number().int(), reason: z.string().min(3).max(300) }).safeParse(q.body); if (!b.success) return r.status(400).json({ error: 'invalid' }); const x: any = await ops.moveDevice(b.data.deviceId, b.data.to, b.data.reason, who(q)); r.status(x.error ? 400 : 200).json(x); });
   A.get('/transfers', async (_q, r) => r.json({ transfers: await ops.transfers() }));
-  A.get('/suspects', async (q, r) => r.json({ suspects: await ops.suspects({ status: q.query.status ? String(q.query.status) : undefined, uid: int(q.query.uid) }), sources: await ops.sourceMax() }));
+  A.get('/suspects', async (q, r) => { const sl = await ops.suspects({ status: q.query.status ? String(q.query.status) : undefined, uid: int(q.query.uid) }); const pm = new Map((await ops.players({})).map((x) => [x.id, x])); r.json({ suspects: sl.map((x) => ({ ...x, player: pm.get(x.uid) || null })), sources: await ops.sourceMax() }); });
   A.post('/suspects/:id', async (q, r) => { const b = z.object({ status: z.enum(['open', 'clean', 'confirmed']), note: z.string().max(300).optional() }).safeParse(q.body); if (!b.success) return r.status(400).json({ error: 'invalid' }); r.json({ ok: await ops.setSuspect(String(q.params.id), b.data.status, b.data.note || '', who(q)) }); });
   A.get('/cfg', async (_q, r) => r.json({ cfg: await ops.cfg(), sources: await ops.sourceMax(), seenSigs: await ops.seenSigs() }));
   A.put('/cfg', async (q, r) => r.json({ cfg: await ops.setCfg(q.body || {}) }));
