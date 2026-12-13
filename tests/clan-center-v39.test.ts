@@ -28,4 +28,8 @@ describe('V3.9 Premium Klan Merkezi (kaynak bağları)', () => {
     expect(cc).toContain("/api/clan/contrib?period=all"); expect(cc).toContain('outranks(m)'); expect(cc).toContain('m.userId !== sess?.id'); expect(cc).toContain('atBottom'); expect(cc).toContain('cl3-new'); expect(cc).not.toContain('dangerouslySetInnerHTML');
   });
   it('klan şikâyeti: sebep + açıklama', () => { expect(hub).toContain('Açıklama (isteğe bağlı)'); });
+  it('en popüler klanlar şeridi + disiplin: sarı cezaya yalnız sarı af, kırmızıya yalnız kırmızı indirim', () => {
+    expect(cc).toContain('EN POPÜLER KLANLAR'); expect(cc).toContain("sort=wins");
+    const d = rd('web-app/src/screens/discipline.tsx'); expect(d).toContain("[a.kind === 'yellowAcc' ? 'yellowPardon' : 'redReduce']"); expect(d).not.toContain("(['yellowPardon', 'redReduce'] as S.ProductId[]).filter");
+  });
 });

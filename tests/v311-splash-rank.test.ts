@@ -7,7 +7,7 @@ import { GlobalRank } from '../server/src/globalRank';
 const T0 = Date.UTC(2026, 0, 5, 12); const DAY = 86_400_000;
 async function world(nClans = 7) {
   const st = new MemoryStore(); const clock = { t: T0 }; const clans = new ClanService(st, () => clock.t); const contrib = new ClanContrib(st, clans, () => clock.t); contrib.attach();
-  const g = new GlobalRank(st, clans, contrib, {}, () => clock.t, 0);
+  const g = new GlobalRank(st, clans, contrib, {}, () => clock.t, 0); g.previewFill = false; // gerçek sıralama davranışı; önizleme ayrı testte
   const users: number[] = [], cids: number[] = [];
   for (let i = 0; i < nClans; i++) { const id = (await st.createUser({ username: `Menajer${i}`, passHash: 'x', guest: false }) as any).id as number; users.push(id); const c: any = await clans.createClan(id, `Menajer${i}`, { name: `Klan Numara ${i}`, tag: `K${i}X`, joinMode: 'open', crest: 'c01' }); cids.push(c.id); }
   const win = async (i: number, n: number) => { for (let k = 0; k < n; k++) await clans.recordWin(users[i], `w${i}-${k}-${clock.t}`); };
@@ -41,5 +41,12 @@ describe('V3.11 açılış sıralaması (herkese açık)', () => {
   it('profil resmi kv ile gelir; boş sunucuda sahte sıralama üretilmez', async () => {
     const w = await world(1); await w.win(0, 2); await w.st.kvPut(`avatar:${w.users[0]}`, '07'); expect((await w.g.splash(null)).users[0].avatar).toBe('07');
     const e = await world(0); const s = await e.g.splash(null); expect(s.clans).toEqual([]); expect(s.users).toEqual([]);
+  });
+  it('GEÇİCİ ÖNİZLEME: puanı olmayan mevcut klan/menajerler 0 puanla 1-2-3… sıraya eklenir; puanlılar önde kalır; banlı listelenmez; kapatılabilir', async () => {
+    const w = await world(4); await w.win(1, 3); w.g.previewFill = true;
+    const s = await w.g.splash(null); expect(s.clans.map((c) => c.rank)).toEqual([1, 2, 3, 4]); expect(s.clans[0].name).toBe('Klan Numara 1'); expect(s.clans[0].score).toBeGreaterThan(0); expect(s.clans.slice(1).every((c) => c.score === 0 && c.delta === null)).toBe(true);
+    expect(s.users[0].name).toBe('Menajer1'); expect(s.users.length).toBe(4);
+    await w.st.ban(w.users[3], true); w.g.invalidate(); expect((await w.g.splash(null)).users.some((u) => u.name === 'Menajer3')).toBe(false);
+    w.g.previewFill = false; expect((await w.g.splash(null)).clans.map((c) => c.name)).toEqual(['Klan Numara 1']);
   });
 });

@@ -68,6 +68,9 @@ export class GlobalRank {
 
   /** Açılış ekranı (V3.11): herkese açık, girişsiz. İlk 5 klan + ilk 5 menajer (sportif, tüm zamanlar), önceki sıra anlık görüntüsü (günlük) ve — oturum varsa — kendi sıram.
    *  Puan hesaplaması DEĞİŞMEZ: board() sonuçları kullanılır. Önceki veri yoksa `delta` null döner (istemci gösterim yapmaz). */
+  /** GEÇİCİ ÖNİZLEME: açılış panelinde sıralaması boş kalan (puanı olmayan) mevcut klan/menajerleri 0 puanla listeye ekler; tasarımı görmek içindir.
+   *  Kapatmak için sunucu ortamında SPLASH_PREVIEW=0. Banlı hesap listelenmez; sıralama puanı/ödülü etkilemez, kaydedilmez. */
+  previewFill = process.env.SPLASH_PREVIEW !== '0';
   async splash(uid: number | null): Promise<SplashData> {
     const t = this.now(); const SNAP = 24 * 3600_000;
     const cb: any = await this.board(0, { scope: 'clan', cat: 'sport', period: 'all', size: PAGE_MAX }); const ub: any = await this.board(0, { scope: 'user', cat: 'sport', period: 'all', size: PAGE_MAX });
@@ -78,6 +81,14 @@ export class GlobalRank {
     const clans: SplashClan[] = (cb.rows as Row[]).slice(0, 5).map((r) => ({ rank: r.rank, id: r.id, name: r.name, tag: r.tag || '', crest: r.crest || '', score: r.score, delta: delta('clan', r.id, r.rank) }));
     const users: SplashUser[] = [];
     for (const r of (ub.rows as Row[]).slice(0, 5)) { const u = await this.store.byId(r.id); const cl = await this.clans.clanOf(r.id); const av = ((await this.store.kvGet(`avatar:${r.id}`)) as string | undefined) || ''; users.push({ rank: r.rank, id: r.id, name: u?.username || r.name, tag: cl?.tag || '', avatar: av, score: r.score, delta: delta('user', r.id, r.rank) }); }
+    if (this.previewFill) {
+      const have = new Set(clans.map((c) => c.id)); const extra = (await this.clans.listClans()).filter((c) => !have.has(c.id) && Object.keys(c.members).length).sort((a, b) => b.prestige - a.prestige || a.id - b.id);
+      for (const c of extra) { if (clans.length >= 5) break; clans.push({ rank: clans.length + 1, id: c.id, name: c.name, tag: c.tag || '', crest: c.crest || '', score: 0, delta: null }); }
+      const haveU = new Set(users.map((x) => x.id)); const all = (await this.store.listUsers()).filter((u) => !u.banned && !haveU.has(u.id));
+      const lv = new Map<number, number>(); for (const u of all) lv.set(u.id, Number(await this.store.kvGet(`level:${u.id}`)) || u.managerLevel || 1);
+      all.sort((a, b) => (lv.get(b.id)! - lv.get(a.id)!) || a.id - b.id);
+      for (const u of all) { if (users.length >= 5) break; const cl = await this.clans.clanOf(u.id); users.push({ rank: users.length + 1, id: u.id, name: u.username, tag: cl?.tag || '', avatar: ((await this.store.kvGet(`avatar:${u.id}`)) as string | undefined) || '', score: 0, delta: null }); }
+    }
     let me: SplashData['me'] = null;
     if (uid != null) { const cl = await this.clans.clanOf(uid); const cr = cl ? (cb.rows as Row[]).find((r) => r.id === cl.id) : undefined; const ur = (ub.rows as Row[]).find((r) => r.id === uid); const u = await this.store.byId(uid);
       me = { clan: cl ? { id: cl.id, name: cl.name, tag: cl.tag, crest: cl.crest || '', rank: cr ? cr.rank : null, delta: cr ? delta('clan', cl.id, cr.rank) : null } : null, user: { rank: ur ? ur.rank : null, name: u?.username || '', avatar: ((await this.store.kvGet(`avatar:${uid}`)) as string | undefined) || '', delta: ur ? delta('user', uid, ur.rank) : null } }; }

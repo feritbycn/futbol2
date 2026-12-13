@@ -63,6 +63,15 @@ export function CreateClanModal({ onClose, onDone }: { onClose: () => void; onDo
 
 const STATUS_TR: Record<string, string> = { pending: 'Bekliyor', approved: 'Onaylandı', rejected: 'Reddedildi', withdrawn: 'Geri çekildi' }; const STATUS_EN: Record<string, string> = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn' };
 
+/** En popüler klanlar: gerçek klan puanına göre ilk 3 (1. altın, 2. gümüş, 3. bronz) + en çok galibiyet alan. */
+function Popular() {
+  const top = useApi<any>('/api/clans/search?sort=points&limit=3', []); const win = useApi<any>('/api/clans/search?sort=wins&limit=1', []); const items: any[] = top.d?.items || [];
+  if (!items.length) return null; const mw = win.d?.items?.[0];
+  return <div className="cl3-card"><h4>🏆 {L('EN POPÜLER KLANLAR', 'MOST POPULAR CLANS')}</h4><div className="cl3-grid3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
+    {items.map((c, i) => <div key={c.id} className={`cl3-row top${i + 1}`} style={{ flexWrap: 'nowrap' }}><b className="cl3-rk" style={{ color: RANK_COL[i] }}>{['🥇', '🥈', '🥉'][i]}</b><Crest id={c.crest} size={40} /><div className="sp" style={{ minWidth: 0 }}><b className="cl3-nm" style={{ color: RANK_COL[i] }}>[{c.tag}] {c.name}</b><small className="mut">{N(c.points)} {L('puan', 'pts')} • {c.wins} {L('galibiyet', 'wins')}</small></div></div>)}</div>
+    {mw && mw.wins > 0 && <div className="sm mut" style={{ marginTop: 6 }}>{L('En çok galibiyet', 'Most wins')}: <b>[{mw.tag}] {mw.name}</b> ({mw.wins})</div>}</div>;
+}
+
 export function Discover({ hasClan, onJoined }: { hasClan: boolean; onJoined: () => void }) {
   const notify = useStore((x) => x.notify), save = useStore((x) => x.save); const lvl = save?.managerLevel ?? 1;
   const [view, setView] = useState<'discover' | 'rank' | 'mine'>('discover'), [q, setQ] = useState(''), [dq, setDq] = useState(''), [filter, setFilter] = useState('all'), [free, setFree] = useState(false), [minLv, setMinLv] = useState(0), [sort, setSort] = useState('points'), [page, setPage] = useState(1), [create, setCreate] = useState(false), [detail, setDetail] = useState<any>(null), [tick, setTick] = useState(0), [busy, setBusy] = useState(0);
@@ -75,6 +84,7 @@ export function Discover({ hasClan, onJoined }: { hasClan: boolean; onJoined: ()
   const clear = () => { setQ(''); setFilter('all'); setFree(false); setMinLv(0); setSort('points'); setPage(1); };
   return <div className="cl3">
     <div className="cl3-tabs"><button className={view === 'discover' ? 'on' : ''} onClick={() => { setView('discover'); setPage(1); }}>{L('Keşfet', 'Discover')}</button><button className={view === 'rank' ? 'on' : ''} onClick={() => { setView('rank'); setPage(1); }}>{L('Sıralama', 'Ranking')}</button><button className={view === 'mine' ? 'on' : ''} onClick={() => setView('mine')}>{L('Başvurularım', 'My applications')}</button><span className="sp" />{!hasClan && <button className="gold" onClick={() => setCreate(true)}>+ {L('Klan Kur', 'Create clan')}</button>}</div>
+    {view === 'discover' && !dq && filter === 'all' && !free && !minLv && <Popular />}
     {view !== 'mine' && <input className="cl3-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Klan adı veya TAG ile ara…', 'Search clan name or TAG…')} aria-label={L('Klan ara', 'Search clans')} />}
     {view === 'mine' ? <div className="cl3-list"><Status loading={mine.loading} err={mine.err} />{mine.d?.length === 0 && <p className="sm mut">{L('Henüz başvurun yok.', 'No applications yet.')}</p>}
       {mine.d?.map((a) => <div className="cl3-row" key={a.clanId}><Crest id={a.crest} size={44} /><div className="sp"><b>[{a.tag}] {a.name}</b><small className="mut">{ago(a.at)}</small></div><Tag c={a.status === 'approved' ? 'g' : a.status === 'pending' ? 'y' : undefined}>{(getLang() === 'tr' ? STATUS_TR : STATUS_EN)[a.status]}</Tag>{a.status === 'pending' && <button className="btn sec sm" disabled={busy === a.clanId} onClick={() => act({ id: a.clanId }, 'withdraw')}>{L('Geri çek', 'Withdraw')}</button>}</div>)}</div>
@@ -83,7 +93,7 @@ export function Discover({ hasClan, onJoined }: { hasClan: boolean; onJoined: ()
         {[['all', 'Tüm klanlar', 'All clans'], ['open', 'Katılıma açık', 'Open'], ['approval', 'Başvuru ile', 'By application']].map(([k, a, b]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => { setFilter(k); setPage(1); }}>{L(a, b)}</button>)}
         <button className={free ? 'on' : ''} onClick={() => { setFree(!free); setPage(1); }}>{L('Boş kontenjan', 'Free slots')}</button>
         <label className="sm mut">{L('Min. klan seviyesi', 'Min clan level')}<Select value={String(minLv)} onChange={(e) => { setMinLv(Number(e.target.value)); setPage(1); }}>{[0, 2, 3, 5, 8, 10].map((n) => <option key={n} value={n}>{n || L('Hepsi', 'Any')}</option>)}</Select></label>
-        <label className="sm mut">{L('Sırala', 'Sort')}<Select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>{[['points', 'Klan puanı', 'Clan points'], ['level', 'Seviye', 'Level'], ['members', 'Üye sayısı', 'Members'], ['name', 'Ad', 'Name']].map(([k, a, b]) => <option key={k} value={k}>{L(a, b)}</option>)}</Select></label>
+        <label className="sm mut">{L('Sırala', 'Sort')}<Select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>{[['points', 'Klan puanı', 'Clan points'], ['wins', 'Galibiyet', 'Wins'], ['level', 'Seviye', 'Level'], ['members', 'Üye sayısı', 'Members'], ['name', 'Ad', 'Name']].map(([k, a, b]) => <option key={k} value={k}>{L(a, b)}</option>)}</Select></label>
         <button className="lnk" onClick={clear}>{L('Filtreleri temizle', 'Clear filters')}</button></aside>}
       <div className="cl3-list"><Status loading={list.loading && !d} err={list.err} />
         {d && items.length === 0 && <p className="sm mut">{L('Sonuç bulunamadı.', 'No results.')}</p>}

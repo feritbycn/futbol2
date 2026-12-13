@@ -173,10 +173,10 @@ export class ClanService {
     const rankOf = new Map(all.slice().sort((a, b) => b.prestige - a.prestige || a.id - b.id).map((c, i) => [c.id, i + 1] as [number, number]));
     const fold = (x: string) => x.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
     const nq = fold((q.q || '').trim()); const mine = await this.clanIdOf(uid);
-    let l = all.map((c) => { const n = Object.keys(c.members).length, cap = S.memberCap(c.centerLevel, cfg); return { id: c.id, name: c.name, tag: c.tag, crest: c.crest, desc: c.desc, joinMode: c.joinMode, minLevel: c.minLevel || 0, level: c.centerLevel, memberCount: n, cap, full: n >= cap, points: Math.round(c.prestige), rank: rankOf.get(c.id)!, applied: c.applications.includes(uid), mine: mine === c.id }; });
+    let l = all.map((c) => { const n = Object.keys(c.members).length, cap = S.memberCap(c.centerLevel, cfg); return { id: c.id, name: c.name, tag: c.tag, crest: c.crest, desc: c.desc, joinMode: c.joinMode, minLevel: c.minLevel || 0, level: c.centerLevel, memberCount: n, cap, full: n >= cap, points: Math.round(c.prestige), wins: c.stats?.wins || 0, rank: rankOf.get(c.id)!, applied: c.applications.includes(uid), mine: mine === c.id }; });
     if (nq) l = l.filter((c) => fold(c.name).includes(nq) || fold(c.tag).includes(nq));
     const f = q.filter || 'all'; if (f === 'open') l = l.filter((c) => c.joinMode === 'open'); else if (f === 'approval') l = l.filter((c) => c.joinMode === 'approval'); if (q.freeOnly) l = l.filter((c) => !c.full); if (q.minLevel) l = l.filter((c) => c.level >= q.minLevel!);
-    const so = q.sort || 'points'; l.sort((a, b) => (so === 'level' ? b.level - a.level : so === 'members' ? b.memberCount - a.memberCount : so === 'name' ? a.name.localeCompare(b.name, 'tr') : b.points - a.points) || a.id - b.id);
+    const so = q.sort || 'points'; l.sort((a, b) => (so === 'level' ? b.level - a.level : so === 'members' ? b.memberCount - a.memberCount : so === 'wins' ? b.wins - a.wins : so === 'name' ? a.name.localeCompare(b.name, 'tr') : b.points - a.points) || a.id - b.id);
     const limit = Math.min(50, Math.max(1, q.limit || 20)), pages = Math.max(1, Math.ceil(l.length / limit)), page = Math.min(pages, Math.max(1, q.page || 1));
     return { items: l.slice((page - 1) * limit, page * limit), total: l.length, page, pages };
   }

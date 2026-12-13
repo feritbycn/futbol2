@@ -78,7 +78,7 @@ export function Discipline() {
       <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
         {need > 0 && <button className="btn sm" disabled={!canAd.ok && w === 0} onClick={() => start(pid)}><Icon name="ads" size={14} /> {L('Reklam izle', 'Watch ad')} ({canAd.remainingAds})</button>}
         {!un && <button className="btn sm sec" onClick={() => setConfirm({ pid, kind: 'appeal' })}>{L('Ücretsiz itiraz', 'Free appeal')}</button>}
-        {(['yellowPardon', 'redReduce'] as S.ProductId[]).filter((k) => (d.inv[k] || 0) > 0).map((k) => <button key={k} className="btn sm sec" onClick={() => setConfirm({ pid, kind: 'prod', prod: k })}>{L(PROD[k].tr, PROD[k].en)} ×{d.inv[k]}</button>)}
+        {([a.kind === 'yellowAcc' ? 'yellowPardon' : 'redReduce'] as S.ProductId[]).filter((k) => (d.inv[k] || 0) > 0).map((k) => <button key={k} className="btn sm sec" onClick={() => setConfirm({ pid, kind: 'prod', prod: k })}>{L(PROD[k].tr, PROD[k].en)} ×{d.inv[k]}</button>)}
       </div>{!canAd.ok && need > 0 && w === 0 && <div className="sm mut" style={{ marginTop: 4 }}>{errTxt(canAd.reason)}</div>}</div>); };
   const cp = confirm ? pl(confirm.pid) : null;
   return (

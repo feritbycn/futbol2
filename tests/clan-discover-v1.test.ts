@@ -24,4 +24,7 @@ describe('klan keşfet / başvurularım', () => {
     await w.svc.join(w.z, 'aday', w.c1.id); expect(await w.svc.approve(w.a, w.z, true)).toEqual({ ok: true }); expect((await w.svc.myApplications(w.z)).find((x) => x.clanId === w.c1.id)!.status).toBe('approved');
     expect(await w.svc.join(w.z, 'aday', w.c2.id)).toEqual({ error: 'already_in_clan' }); expect((await w.svc.discover(w.z, {})).items.find((x) => x.id === w.c1.id)!.mine).toBe(true);
   });
+  it('galibiyet sıralaması ve alan', async () => {
+    const w = await world(); await w.svc.recordWin(w.b, 'w1'); await w.svc.recordWin(w.b, 'w2'); const r = await w.svc.discover(w.z, { sort: 'wins' }); expect(r.items[0].tag).toBe('KRT'); expect(r.items[0].wins).toBe(2);
+  });
 });
