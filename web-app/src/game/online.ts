@@ -7,7 +7,9 @@ export const getSess = (): Sess | null => { try { return JSON.parse(localStorage
 /** Çıkışta (oturum silinirken) bu cihazın bildirim jetonu sunucudan silinir. */
 export const pushTokenRef: { token?: string } = {};
 export const setSess = (s: Sess | null) => { if (!s && pushTokenRef.token) { const t = pushTokenRef.token; pushTokenRef.token = undefined; void import('./push').then((m) => m.teardownPush(t)); } try { s ? localStorage.setItem(K, JSON.stringify(s)) : localStorage.removeItem(K); } catch { /* depolama kapalı */ } };
-export const serverUrl = () => (useStore.getState().save?.settings.serverUrl || getSess()?.url || '').replace(/\/$/, '');
+/** Derleme anında gömülü varsayılan sunucu (VITE_SERVER_URL). Boşsa eski davranış: kullanıcı/ayar adresi. Gizli değer değildir (herkese açık API adresi). */
+export const DEFAULT_SERVER: string = String((import.meta as any).env?.VITE_SERVER_URL || '').replace(/\/$/, '');
+export const serverUrl = () => (useStore.getState().save?.settings.serverUrl || getSess()?.url || DEFAULT_SERVER || '').replace(/\/$/, '');
 export interface ApiRes<T = any> { ok: boolean; status: number; data: T }
 const DEMO_OK = /^\/api\/(auth|login|register|logout|notif|push\/(register|unregister)|flags)/;
 export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: any, urlOverride?: string): Promise<ApiRes<T>> {

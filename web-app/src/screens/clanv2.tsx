@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import * as S from '@fi/shared';
 import { t, getLang } from '../i18n';
 import { useStore } from '../game/store';
-import { api, getSess, login, setSess, money, serverUrl } from '../game/online';
+import { api, getSess, login, setSess, money, serverUrl, DEFAULT_SERVER } from '../game/online';
 import { Bar, Crest, CLAN_CRESTS, Icon, Tag } from '../ui/common';
 import * as C from '../game/club';
 import { Page } from './main';
@@ -39,12 +39,12 @@ const Status = ({ loading, err }: { loading: boolean; err: string }) => (loading
 /** Giriş/kayıt: gerçek hesap, sunucuda benzersiz menajer adı. */
 function Account({ onDone }: { onDone: () => void }) {
   const s = useStore((x) => x.save), go = useStore((x) => x.go), notify = useStore((x) => x.notify);
-  const [url, setUrl] = useState(s?.settings.serverUrl || ''); const [u, setU] = useState(s?.username || ''); const [p, setP] = useState(''); const [reg, setReg] = useState(true); const [busy, setBusy] = useState(false); const [code, setCode] = useState(''); const [rec, setRec] = useState(false); const [rc, setRc] = useState('');
+  const [url, setUrl] = useState(s?.settings.serverUrl || DEFAULT_SERVER || ''); const [u, setU] = useState(s?.username || ''); const [p, setP] = useState(''); const [reg, setReg] = useState(true); const [busy, setBusy] = useState(false); const [code, setCode] = useState(''); const [rec, setRec] = useState(false); const [rc, setRc] = useState('');
   const submit = async () => { setBusy(true); const r = await login(url, u, p, reg, s?.club?.country); setBusy(false); if (r.ok) { notify(t('v2.loggedIn')); if (r.data?.recoveryCode) setCode(r.data.recoveryCode); else onDone(); } else notify(errText(r.data?.error)); };
   const recover = async () => { setBusy(true); const r = await api<any>('POST', '/api/recover', { username: u, recoveryCode: rc, newPassword: p }, url.replace(/\/$/, '')); setBusy(false); if (r.ok) { const l = await login(url, u, p, false); if (l.ok) { setCode(r.data.recoveryCode); notify(t('v2.recovery.done')); } } else notify(errText(r.data?.error)); };
   if (code) return <div className="card"><h3>{t('v2.recovery.title')}</h3><p className="sm">{t('v2.recovery.note')}</p><div className="card" style={{ textAlign: 'center', fontSize: 20, letterSpacing: 2, userSelect: 'all' }}><b>{code}</b></div><button className="btn full" onClick={onDone}>{t('v2.recovery.saved')}</button></div>;
   return <div className="card"><h3>{t('v2.account')}</h3><p className="sm mut">{t('v2.accountNote')}</p>
-    <label>{t('online.server')}</label><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://oyun.alanadiniz.com" />
+    {!DEFAULT_SERVER && <><label>{t('online.server')}</label><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://oyun.alanadiniz.com" /></>}
     <label>{t('v2.username')}</label><input value={u} onChange={(e) => setU(e.target.value)} autoCapitalize="none" /><label>{t('v2.password')}</label><input type="password" value={p} onChange={(e) => setP(e.target.value)} />
     <div className="row2" style={{ marginTop: 8, gap: 6 }}><button className="btn full" disabled={busy || !url || u.length < 3 || p.length < 6} onClick={submit}>{reg ? t('v2.register') : t('v2.login')}</button><button className="btn sec" onClick={() => setReg(!reg)}>{reg ? t('v2.haveAccount') : t('v2.newAccount')}</button></div>
     {!reg && <><button className="btn sec sm full" style={{ marginTop: 6 }} onClick={() => setRec(!rec)}>{t('v2.recovery.forgot')}</button>{rec && <><label>{t('v2.recovery.code')}</label><input value={rc} onChange={(e) => setRc(e.target.value)} autoCapitalize="characters" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" /><p className="sm mut">{t('v2.recovery.hint')}</p><button className="btn sm full" disabled={busy || !url || u.length < 3 || p.length < 6 || rc.length < 10} onClick={recover}>{t('v2.recovery.reset')}</button></>}</>}
@@ -60,7 +60,7 @@ export function ClanHub() {
   const clan = me.d?.clan; const mutate = useStore((x) => x.mutate);
   useEffect(() => { if (me.d) { try { const e = me.d.clan ? me.d.effect : null; e?.kind && e.kind !== 'none' ? localStorage.setItem('fi.myFx', JSON.stringify({ kind: e.kind, animated: !!e.animated })) : localStorage.removeItem('fi.myFx'); } catch { /* */ } } }, [me.d]);
   useEffect(() => { if (me.d) mutate((x: any) => C.syncClan(x, me.d.clan ? { id: me.d.clan.id, name: me.d.clan.name, tag: me.d.clan.tag, crest: me.d.clan.crest, memberCount: me.d.clan.memberCount ?? Object.keys(me.d.clan.members || {}).length, leaderId: me.d.clan.leaderId } : null)); }, [me.d]);
-  if (!sess) return <Page title={t('clan.title')} nav><Account onDone={() => setS(getSess())} /><div className="card"><p className="sm mut">{t('v2.clanNeedsAccount')}</p></div><button className="btn sec full" onClick={() => go('clanTest')}>{t('v2.test.open')}</button></Page>;
+  if (!sess) return <Page title={t('clan.title')} nav>{(DEFAULT_SERVER || serverUrl()) && <WeeklyBoard />}<Account onDone={() => setS(getSess())} /><div className="card"><p className="sm mut">{t('v2.clanNeedsAccount')}</p></div><button className="btn sec full" onClick={() => go('clanTest')}>{t('v2.test.open')}</button></Page>;
   return <Page title={clan ? clan.name : t('clan.title')} nav right={<button className="btn sec sm" onClick={() => { setSess(null); setS(null); }}>{t('v2.logout')}</button>}>
     <button className="btn sec sm full" style={{ marginBottom: 8 }} onClick={() => go('clanTest')}>{t('v2.test.open')}</button>
     <Status loading={me.loading} err={me.err} />
