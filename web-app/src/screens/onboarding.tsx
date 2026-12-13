@@ -75,13 +75,20 @@ function CountryPicker({ value, onChange }: { value: string; onChange: (cc: stri
 
 const norm = (u: string) => u.trim().toLowerCase();
 export function Auth() {
-  const { setSave, root } = useStore() as any; const [u, setU] = useState(''), [em, setEm] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState('');
-  const next = (guest: boolean) => {
-    const name = guest && !u ? `Misafir${Math.floor(Math.random() * 9000 + 1000)}` : u.trim();
+  const { setSave, root } = useStore() as any; const [u, setU] = useState(''), [em, setEm] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState(''); const [prov, setProv] = useState<{ google: boolean; facebook: boolean }>({ google: false, facebook: false }), [wait, setWait] = useState<string | null>(null); const cancel = React.useRef({ v: false });
+  useEffect(() => { void import('../game/oauthClient').then((m) => m.providers().then(setProv)); }, []);
+  const social = async (p: 'google' | 'facebook') => {
+    const O = await import('../game/oauthClient'); cancel.current = { v: false }; setErr(''); setWait(p); const r = await O.run(p, 'login', cancel.current); setWait(null);
+    if (r.kind === 'cancelled') return; if (r.kind !== 'login') return setErr(r.kind === 'error' ? (O.ERR_TR[r.error] || r.error) : 'Giriş tamamlanamadı');
+    const a = await O.adopt(r); if (a.banned) return; if (a.err) return setErr('Hesap kaydı indirilemedi: ' + a.err);
+    if (a.json) { setSave(JSON.parse(a.json)); root('home'); return; } next(false, r.user.username);
+  };
+  const next = (guest: boolean, forced?: string) => {
+    const name = forced ?? (guest && !u ? `Misafir${Math.floor(Math.random() * 9000 + 1000)}` : u.trim());
     if (!/^[\p{L}\p{N}_.]{3,16}$/u.test(name)) return setErr(t('auth.usernameInvalid'));
     // Yerel demoda benzersizlik yalnızca bu cihazda kontrol edilebilir; gerçek benzersizlik sunucuda (bkz. server/ users: UNIQUE LOWER(username)).
     const taken = JSON.parse(localStorage.getItem('fi-usernames') || '[]') as string[];
-    if (taken.includes(norm(name)) ) return setErr(t('auth.usernameTaken'));
+    if (!forced && taken.includes(norm(name))) return setErr(t('auth.usernameTaken'));
     // Kariyer (hesap) şimdi oluşur; takım, oyuna girdikten sonra "Takım" sekmesine basınca kurulur.
     const country = navigator.language.toLowerCase().startsWith('tr') ? 'TR' : 'GB'; const lg = world().leagues.filter((l) => l.country === country && l.gender === 'M').sort((a, b) => b.tier - a.tier)[0];
     const nm = `${name} FK`; const sv = newSave({ lang: getLang(), username: name, guest, email: em, club: { name: nm, short: shortOf(nm), country, leagueId: lg.id, gender: 'M', colors: ['#1f3a93', '#f1c40f'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: `${nm} Arena`, slogan: '' } });
@@ -97,7 +104,8 @@ export function Auth() {
         {err && <p style={{ color: 'var(--red)' }} className="sm">{err}</p>}
         <button className="btn full" style={{ marginTop: 12 }} onClick={() => next(false)}>{t('auth.register')}</button>
         <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => next(true)}>{t('auth.guest')}</button>
-        <button className="btn sec full" style={{ marginTop: 8 }} disabled>{t('auth.google')} — {t('common.needsServer')}</button>
+        {(prov.google || prov.facebook) && <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>{prov.google && <button className="btn sec full" disabled={!!wait} onClick={() => social('google')}>G&nbsp; Google ile devam et</button>}{prov.facebook && <button className="btn sec full" disabled={!!wait} onClick={() => social('facebook')}>f&nbsp; Facebook ile devam et</button>}</div>}
+        {wait && <div className="card" role="status" style={{ marginTop: 8 }}><b>{wait === 'google' ? 'Google' : 'Facebook'}</b><div className="sm mut">Tarayıcıda girişi tamamla; bitince bu uygulamaya dön. Otomatik devam edilir.</div><button className="btn sec sm" style={{ marginTop: 6 }} onClick={() => { cancel.current.v = true; }}>Vazgeç</button></div>}
       </div>
       <p className="sm mut">{t('auth.demoNote')}</p>
     </div>

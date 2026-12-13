@@ -23,6 +23,16 @@ public class IntegrityGuard {
     private static final String[] HOOK = {"de.robv.android.xposed.installer", "org.lsposed.manager", "io.va.exposed", "com.lbe.parallel.intl", "com.excelliance.dualaid"};
     private static final String[] ROOT = {"com.topjohnwu.magisk", "eu.chainfire.supersu", "com.koushikdutta.superuser", "me.weishu.kernelsu"};
     private boolean has(String pkg) { try { ctx.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Throwable e) { return false; } }
+    /** Destek talebi için cihaz bilgisi (model, üretici, Android sürümü). Kimlik/parola/konum içermez. */
+    @JavascriptInterface public String info() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("model", Build.MODEL); o.put("manufacturer", Build.MANUFACTURER); o.put("brand", Build.BRAND); o.put("device", Build.DEVICE);
+            o.put("os", "Android " + Build.VERSION.RELEASE); o.put("sdk", Build.VERSION.SDK_INT);
+            try { o.put("pkg", ctx.getPackageName()); o.put("build", ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName); } catch (Throwable e) { /* */ }
+        } catch (Throwable e) { /* */ }
+        return o.toString();
+    }
     @JavascriptInterface public String scan() {
         JSONArray f = new JSONArray(); JSONObject o = new JSONObject();
         try {

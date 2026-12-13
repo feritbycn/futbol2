@@ -30,7 +30,7 @@ describe('admin ops HTTP', () => {
     expect((await w.j('GET', `/api/me/ops/directives/${d.id}/payload`, undefined, b.h)).status).toBe(404);
     const pn: any = await (await w.j('POST', `/admin/ops/punish/${b.id}`, { level: 2, capMoney: 1000, clear: ['cards', 'packs'], reason: 'hile yaptı' }, w.L)).json(); expect(pn.ok).toBe(true);
     expect((await w.j('POST', '/admin/ops/transfer', { from: a.id, to: b.id, reason: 'x' }, w.L)).status).toBe(400); expect((await w.j('POST', '/admin/ops/transfer', { from: a.id, to: b.id, reason: 'telefon değişikliği' }, w.L)).status).toBe(200);
-    expect((await w.j('POST', '/api/login', { username: 'A1x', password: 'secret1' })).status).toBe(401); expect(((await (await w.j('GET', '/admin/ops/transfers', undefined, w.L)).json()) as any).transfers).toHaveLength(1); w.close();
+    expect((await w.j('POST', '/api/login', { username: 'A1x', password: 'secret1' })).status).toBe(403); expect(((await (await w.j('GET', '/admin/ops/transfers', undefined, w.L)).json()) as any).transfers).toHaveLength(1); w.close();
   });
   it('klan kapısı HTTP: seviye 3 ise 403 level_too_low; yönetici kilidi açınca klan kurulur', async () => {
     const w = await boot(); const a = await w.reg('Klancı1'); await w.j('POST', '/api/me/level', { level: 3, xp: 0 }, a.h);

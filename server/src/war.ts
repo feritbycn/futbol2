@@ -22,6 +22,8 @@ export interface War {
 const emptyWC = (wk: number, day: number): WarClan => ({ tier: 0, div: 2, weekKey: wk, pts: 0, played: 0, w: 0, d: 0, l: 0, repGf: 0, repGa: 0, repMatches: 0, form: [], unbeaten: 0, winStreak: 0, lossStreak: 0, wars: [], dayKey: day, dayCount: 0 });
 
 export class WarService {
+  /** Eşleşme olduğunda (her iki klanın kadrosu için) çağrılır; push/uygulama içi kutu bağlanır. Hata eşleşmeyi bozmaz. */
+  onPair?: (w: { id: string; a: number; b: number; rosterA: number[]; rosterB: number[] }, names: { a: string; b: string }) => void | Promise<void>;
   official: OfficialSquads;
   constructor(private clans: ClanService, private store: Store, private now: () => number = Date.now) { this.official = new OfficialSquads(store, now, (u) => this.xp(u)); }
   run<T>(fn: () => Promise<T>) { return this.clans.run(fn); }
@@ -103,6 +105,7 @@ export class WarService {
           const n = ((await this.store.kvGet('warnext')) as number | undefined) || 1; await this.store.kvPut('warnext', n + 1); const id = `W${n}`;
           const w: War = { id, size, a: a.id, b: b.id, rosterA: a.v.queue!.roster, rosterB: b.v.queue!.roster, strengthA: a.strength, strengthB: b.strength, status: 'scheduled', createdAt: now, lockAt: now + cfg.war.lockMs, startAt: now + cfg.war.lockMs + 300_000, matches: [] };
           await this.store.kvPut(`war:${id}`, w);
+          try { void Promise.resolve(this.onPair?.(w, { a: a.c.name, b: b.c.name })).catch(() => undefined); } catch { /* bildirim hatası eşleşmeyi bozmaz */ }
           for (const x of [a, b]) { const v = this.rollWc(await this.wc(x.id)); delete v.queue; v.dayCount++; await this.putWc(x.id, v); await this.clans.news(x.id, 'war_scheduled', { warId: id, size, opponent: x.id === a.id ? b.c.name : a.c.name, opponentId: x.id === a.id ? b.id : a.id }); }
           made.push(id);
         }

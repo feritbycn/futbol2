@@ -6,6 +6,7 @@ import * as V34 from './v34';
 import * as TR from './train';
 import * as MS from './matchservice';
 import { useStore } from './store';
+import { nextUserMatch, kindName } from './fixtureHub';
 
 export type NCatKey = 'match' | 'train' | 'transfer' | 'squad' | 'task' | 'finance' | 'social' | 'skorx' | 'remind';
 export const NCAT_KEYS: NCatKey[] = ['match', 'train', 'transfer', 'squad', 'task', 'finance', 'social', 'skorx', 'remind'];
@@ -23,6 +24,13 @@ export function plan(s: Save, now = Date.now()): Planned[] {
   if (f && s.nextMatchAt && !(live && !live.finished)) { const opp = G.clubDef(s, f.home === G.MY_ID ? f.away : f.home).name;
     out.push({ key: `match-ready:${f.id}`, cat: 'match', at: s.nextMatchAt, title: 'Maç saati geldi!', body: `${club} — ${opp} maçının vakti geldi. Kadronu kontrol edip maça girebilirsin; maç sen başlatana kadar başlamaz.`, go: 'prematch', channel: CH.match });
     if (s.nextMatchAt - now > 5 * 60_000) out.push({ key: `match-soon:${f.id}`, cat: 'match', at: s.nextMatchAt - 5 * 60_000, title: 'Maça 5 dakika kaldı', body: `${club} — ${opp} maçı birazdan hazır.`, go: 'prematch', channel: CH.match }); }
+  { // Uluslararası kupa (Şampiyonlar Ligi vb.) maçı: başlığı kupa adıyla ver
+    const nm = nextUserMatch(s); const intl = !!nm && nm.kind !== 'league' && nm.kind !== 'national';
+    if (f && intl && nm) { const kn = kindName(nm.kind); for (const x of out) if (x.key.startsWith('match-ready:')) { x.title = `${kn} maçı vakti!`; x.body = x.body.replace(/^.* — /, `${kn} — `); } else if (x.key.startsWith('match-soon:')) { x.title = `${kn} maçına 5 dakika kaldı`; } }
+  }
+  { // Günlük giriş ödülü hatırlatması: her gün 12:00 (TSİ); bildirime dokunmak yalnızca klan ekranını açar (ödül otomatik tahsil edilmez)
+    const H = 3600_000, D = 24 * H; const t0 = Math.floor((now + 3 * H) / D) * D - 3 * H + 12 * H; // bugünün 12:00 TSİ
+    for (let i = 0; i < 3; i++) { const at = t0 + i * D; out.push({ key: `daily:${Math.floor((at + 3 * H) / D)}`, cat: 'task', at, title: 'Günlük giriş ödülü seni bekliyor', body: 'Bugün oyuna girip klan görevinde yerini al; ödülü kaçırma.', go: 'clan', channel: CH.task }); } }
   const done: Record<number, string[]> = {}; for (const j of TR.jobs(s)) { if (j.kind !== 'train') continue; const p = s.players.find((x) => x.id === j.pid); (done[Math.round(j.endAt / 60_000)] ||= []).push(p?.name || ''); }
   for (const [m, names] of Object.entries(done)) out.push({ key: `train-done:${m}`, cat: 'train', at: Number(m) * 60_000, title: 'Antrenman tamamlandı', body: names.length > 1 ? `${names[0]} ve ${names.length - 1} futbolcunun antrenmanı bitti.` : `${names[0]}'in antrenmanı bitti.`, go: 'training', channel: CH.train });
   const v = V34.v34(s); if (v.scout && v.scout.state === 'active') out.push({ key: `scout:${v.scout.id}`, cat: 'transfer', at: v.scout.endAt, title: 'Gözlemci raporu', body: 'Araştırma tamamlandı; adaylara göz atın.', go: 'scout', channel: CH.transfer });

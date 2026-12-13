@@ -31,7 +31,7 @@ describe('istemci: yönetim köprüsü ve koruma', () => {
   });
   it('kaynak bağları: mutate bellek korumasını çağırır, App engelleyici ekran + köprü başlatır, giriş sonrası eşitleme, demo kayıt eşitleyebilir, klan kilidi yönetici açışını sayar', () => {
     const st = rd('web-app/src/game/store.ts'); expect(st).toContain('MG.verify(cur)'); expect(st).toContain('MG.update(s)'); const app = rd('web-app/src/App.tsx'); expect(app).toContain('AS.blocked()'); expect(app).toContain('AS.start()'); expect(rd('web-app/src/game/adminSync.ts')).toContain('ensureAccount'); expect(app).toContain('guardHit');
-    expect(rd('web-app/src/game/online.ts')).toContain("import('./adminSync')"); expect(rd('web-app/src/game/online.ts')).toMatch(/flags\|me\\\/ops/); const cl = rd('web-app/src/screens/clanv2.tsx'); expect(cl).toContain('clanUnlock');
+    expect(rd('web-app/src/game/online.ts')).toContain("import('./adminSync')"); expect(rd('web-app/src/game/online.ts')).toMatch(/flags\|oauth\|me\\\/\(ops\|identities\)/); const cl = rd('web-app/src/screens/clanv2.tsx'); expect(cl).toContain('clanUnlock');
     const j = rd('web-app/android/app/src/main/java/com/futbolimparatorlugu/app/MainActivity.java'); expect(j).toContain('addJavascriptInterface(new IntegrityGuard(this), "FIGuard")'); const g = rd('web-app/android/app/src/main/java/com/futbolimparatorlugu/app/IntegrityGuard.java'); for (const k of ['luckypatcher', 'xposed', 'frida', 'FLAG_DEBUGGABLE', 'GET_SIGNING_CERTIFICATES']) expect(g).toContain(k);
     expect(rd('web-app/android/app/src/main/AndroidManifest.xml')).toContain('<queries>');
   });

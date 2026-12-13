@@ -17,6 +17,11 @@ services:
       REDIS_URL: "redis://redis:6379"
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET zorunlu}"
       ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN zorunlu}"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      FACEBOOK_APP_ID: "${FACEBOOK_APP_ID:-}"
+      FACEBOOK_APP_SECRET: "${FACEBOOK_APP_SECRET:-}"
+      PUBLIC_URL: "${PUBLIC_URL:-}"
       NODE_ENV: production
       PORT: "3000"
     ports: ["127.0.0.1:3000:3000"]
