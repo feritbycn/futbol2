@@ -13,6 +13,7 @@ export const DEFAULT_OPS: OpsCfg = { maxGainMoney: 5_000_000, maxGainDiamond: 5_
 export interface SyncIn { deviceId?: string; appVersion?: string; platform?: string; username?: string; club?: string; money?: number; diamonds?: number; gold?: number; level?: number; xp?: number; seasonDay?: number; players?: number; flags?: string[]; earn?: Record<string, number> }
 export interface Profile extends SyncIn { uid: number; at: number; firstSeen: number }
 export interface Suspect { id: string; uid: number; kind: string; detail: string; delta?: number; at: number; status: 'open' | 'clean' | 'confirmed'; note?: string; by?: string }
+export interface BanInfo { until: number | null; reason: string; by: string; at: number; note?: string }
 export type DirType = 'patch' | 'restore' | 'message';
 export interface Directive { id: string; type: DirType; params: any; reason: string; by: string; at: number; status: 'pending' | 'applied' | 'failed'; appliedAt?: number; result?: string }
 const pad = (n: number, w = 6) => String(n).padStart(w, '0');
@@ -105,10 +106,20 @@ export class PlayerOps {
   async sourceMax() { return (await this.store.kvList('ops:srcmax:')).map((x) => ({ source: x.key.slice('ops:srcmax:'.length), max: x.value as number })); }
 
   // ---------- Oyuncu listesi / profil ----------
+  /** Süreli/kalıcı yasak: minutes yoksa kalıcı. Süre dolunca sweepBans() yasağı kaldırır. */
+  async setBan(uid: number, on: boolean, o: { minutes?: number; reason?: string; by?: string } = {}): Promise<BanInfo | null> {
+    if (!on) { await this.store.ban(uid, false); await this.store.kvDel(`banx:${uid}`); return null; }
+    const at = this.now(); const m = Number(o.minutes) > 0 ? Math.min(Number(o.minutes), 60 * 24 * 3650) : 0;
+    const info: BanInfo = { until: m ? at + m * 60000 : null, reason: String(o.reason || '').slice(0, 300), by: String(o.by || ''), at };
+    await this.store.ban(uid, true); await this.store.kvPut(`banx:${uid}`, info); return info;
+  }
+  async sweepBans() { const t = this.now(); let n = 0; for (const x of await this.store.kvList('banx:')) { const b = x.value as BanInfo; const uid = Number(String(x.key).split(':')[1]); if (b && b.until && b.until <= t && uid) { await this.store.ban(uid, false); await this.store.kvDel(x.key); n++; } } return n; }
+  async banInfo(uid: number) { return ((await this.store.kvGet(`banx:${uid}`)) as BanInfo | undefined) || null; }
   async players(q: { search?: string; sort?: string; flagged?: boolean; banned?: boolean } = {}) {
+    await this.sweepBans(); const bx = new Map<number, BanInfo>((await this.store.kvList('banx:')).map((x) => [Number(String(x.key).split(':')[1]), x.value as BanInfo]));
     const users = await this.store.listUsers(); const profs = new Map<number, Profile>((await this.store.kvList('prof:')).map((x) => [x.value.uid as number, x.value as Profile])); const open = new Map<number, number>(); for (const s of await this.suspects({ status: 'open' })) open.set(s.uid, (open.get(s.uid) || 0) + 1);
     const devIp = new Map<number, string | undefined>(); for (const x of await this.store.kvList('devh:')) { const uid = Number(String(x.key ?? '').split(':')[1]); const l = x.value as { ip?: string; last: number }[]; if (uid && Array.isArray(l) && l.length) devIp.set(uid, [...l].sort((a, b) => b.last - a.last)[0].ip); }
-    const term = String(q.search || '').toLowerCase().trim(); let rows = users.map((u) => { const p = profs.get(u.id); return { id: u.id, username: u.username, guest: u.guest, banned: u.banned, createdAt: u.createdAt, lastSeen: p?.at, level: p?.level ?? u.managerLevel, money: p?.money, diamonds: p?.diamonds, gold: p?.gold, club: p?.club, deviceId: p?.deviceId, appVersion: p?.appVersion, platform: p?.platform, ip: devIp.get(u.id), flags: p?.flags || [], suspects: open.get(u.id) || 0 }; });
+    const term = String(q.search || '').toLowerCase().trim(); let rows = users.map((u) => { const p = profs.get(u.id); return { id: u.id, username: u.username, guest: u.guest, banned: u.banned, createdAt: u.createdAt, lastSeen: p?.at, level: p?.level ?? u.managerLevel, money: p?.money, diamonds: p?.diamonds, gold: p?.gold, club: p?.club, deviceId: p?.deviceId, appVersion: p?.appVersion, platform: p?.platform, ip: devIp.get(u.id), ban: u.banned ? bx.get(u.id) || null : null, flags: p?.flags || [], suspects: open.get(u.id) || 0 }; });
     if (term) rows = rows.filter((r) => String(r.id) === term || r.username.toLowerCase().includes(term) || (r.club || '').toLowerCase().includes(term) || (r.deviceId || '').toLowerCase().includes(term));
     if (q.banned) rows = rows.filter((r) => r.banned);
     if (q.flagged) rows = rows.filter((r) => r.suspects > 0 || r.flags.length > 0);
@@ -117,7 +128,7 @@ export class PlayerOps {
   async history(uid: number, days = 30) { const l = (await this.store.kvList(`profh:${uid}:`)).map((x) => x.value).sort((a, b) => (a.day < b.day ? 1 : -1)); return l.slice(0, days).map((h) => ({ day: h.day, first: pick(h.first), last: pick(h.last), min: h.min, max: h.max })); }
   async profile(uid: number) {
     const u = await this.store.byId(uid); if (!u) return null; const { passHash, ...user } = u as any;
-    return { user, club: (await this.store.clubOf(uid)) || null, profile: (await this.store.kvGet(`prof:${uid}`)) || null, devices: (await this.store.kvGet(`devh:${uid}`)) || [], names: (await this.store.kvGet(`nameh:${uid}`)) || [], history: await this.history(uid), snapshots: await this.snapshots(uid), directives: await this.directives(uid), suspects: await this.suspects({ uid, limit: 50 }), clanUnlock: await this.clanUnlocked(uid), serverLevel: (await this.store.kvGet(`level:${uid}`)) ?? null, goldBal: (await this.store.kvGet(`gold:${uid}`)) || null, linkedAccounts: await this.sameDevice(uid) };
+    await this.sweepBans(); return { ban: await this.banInfo(uid), user, club: (await this.store.clubOf(uid)) || null, profile: (await this.store.kvGet(`prof:${uid}`)) || null, devices: (await this.store.kvGet(`devh:${uid}`)) || [], names: (await this.store.kvGet(`nameh:${uid}`)) || [], history: await this.history(uid), snapshots: await this.snapshots(uid), directives: await this.directives(uid), suspects: await this.suspects({ uid, limit: 50 }), clanUnlock: await this.clanUnlocked(uid), serverLevel: (await this.store.kvGet(`level:${uid}`)) ?? null, goldBal: (await this.store.kvGet(`gold:${uid}`)) || null, linkedAccounts: await this.sameDevice(uid) };
   }
   async sameDevice(uid: number) { const devs = ((await this.store.kvGet(`devh:${uid}`)) as { deviceId: string }[] | undefined) || []; const out = new Set<number>(); for (const d of devs) for (const o of ((await this.store.kvGet(`devidx:${d.deviceId}`)) as number[] | undefined) || []) if (o !== uid) out.add(o); return [...out]; }
 

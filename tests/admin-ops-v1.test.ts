@@ -73,3 +73,14 @@ describe('admin operasyonları', () => {
     for (const t of ['merhaba KÖTÜKELİME', 'k.ö.t.ü k e l i m e', 'kotukelime!!']) expect(screen(t)).toMatchObject({ ok: false, error: 'banned_word' }); expect(screen('merhaba dünya').ok).toBe(true); await ops.setWords([]); expect(screen('kötükelime').ok).toBe(true); setBannedWords([]);
   });
 });
+
+describe('süreli yasak', () => {
+  it('süre dolunca otomatik kalkar, kalıcı yasak kalkmaz, elle kaldırma kaydı siler', async () => {
+    const st = new MemoryStore(); let t = 1_000_000; const ops = new PlayerOps(st, () => t);
+    const a = (await st.createUser({ username: 'Sureli1', passHash: 'x', guest: true }) as any); const b = (await st.createUser({ username: 'Kalici1', passHash: 'x', guest: true }) as any);
+    await ops.setBan(a.id, true, { minutes: 10, reason: 'hile', by: 'ben' }); await ops.setBan(b.id, true, { reason: 'hile2', by: 'ben' });
+    expect((await st.byId(a.id))!.banned).toBe(true); t += 9 * 60000; expect(await ops.sweepBans()).toBe(0);
+    t += 2 * 60000; expect(await ops.sweepBans()).toBe(1); expect((await st.byId(a.id))!.banned).toBe(false); expect((await st.byId(b.id))!.banned).toBe(true);
+    expect((await ops.banInfo(b.id))!.until).toBeNull(); await ops.setBan(b.id, false); expect((await st.byId(b.id))!.banned).toBe(false); expect(await ops.banInfo(b.id)).toBeNull();
+  });
+});

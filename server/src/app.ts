@@ -250,7 +250,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/yonetim', (_q, r) => { const c = [pathRes(process.cwd(), '../admin-panel/console.html'), pathRes(process.cwd(), 'admin-panel/console.html'), pathRes(process.cwd(), '../../admin-panel/console.html')].find((x) => fsHas(x)); if (!c) return r.status(404).type('text/plain').send('konsol dosyası bulunamadı');
     r.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"); r.setHeader('Cache-Control', 'no-store'); r.setHeader('X-Robots-Tag', 'noindex'); r.type('html').send(fsRead(c, 'utf8')); });
   // Yönetim operasyonları: oyuncu profili/yedek/yönerge/şüpheli/taşıma + klan kurma seviye kapısı (yönetici kilidi açabilir)
-  const ops = new PlayerOps(store, cfg.now || Date.now); void ops.loadWords().catch(() => undefined);
+  const ops = new PlayerOps(store, cfg.now || Date.now); void ops.loadWords().catch(() => undefined); const banTimer = setInterval(() => { void ops.sweepBans().catch(() => undefined); }, 30000); (banTimer as any).unref?.();
   app.post('/api/clan', auth, async (q, _r, n) => { (q as any).clanUnlocked = await ops.clanUnlocked((q as any).user.id); n(); }); // yönetici kilidi açtıysa route'taki seviye şartı atlanır
   registerAdminOps(app, ops, auth, admin, { clans, central, store, kick });
   registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '', disc });

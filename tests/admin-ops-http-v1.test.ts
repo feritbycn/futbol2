@@ -66,8 +66,9 @@ describe('yönetim: şüpheli zenginleştirme + yasaklılar', () => {
     await w.j('POST', '/api/me/ops/sync', { deviceId: 'dev-xyz-1', money: 1, diamonds: 999999999999, level: 3, platform: 'android', appVersion: '1.2' }, a.h);
     const s: any = await (await w.j('GET', '/admin/ops/suspects?status=open', undefined, w.L)).json(); const row = s.suspects.find((x: any) => x.uid === a.id);
     expect(row.player.username).toBe('Hileci1'); expect(row.player.deviceId).toBe('dev-xyz-1');
-    await w.j('POST', `/admin/ops/ban/${a.id}`, { banned: true }, w.L);
-    const b: any = await (await w.j('GET', '/admin/ops/players?banned=1', undefined, w.L)).json(); expect(b.players.map((x: any) => x.id)).toContain(a.id);
+    await w.j('POST', `/admin/ops/ban/${a.id}`, { banned: true, minutes: 60, reason: 'hile' }, w.L);
+    expect((await w.j('POST', `/admin/ops/ban/${a.id}`, { banned: true }, w.L)).status).toBe(400);
+    const b: any = await (await w.j('GET', '/admin/ops/players?banned=1', undefined, w.L)).json(); expect(b.players.map((x: any) => x.id)).toContain(a.id); expect(b.players.find((x: any) => x.id === a.id).ban).toMatchObject({ reason: 'hile' }); expect(b.players.find((x: any) => x.id === a.id).ban.until).toBeGreaterThan(Date.now());
     await w.j('POST', `/admin/ops/ban/${a.id}`, { banned: false }, w.L);
     const b2: any = await (await w.j('GET', '/admin/ops/players?banned=1', undefined, w.L)).json(); expect(b2.players.map((x: any) => x.id)).not.toContain(a.id); w.close();
   });
