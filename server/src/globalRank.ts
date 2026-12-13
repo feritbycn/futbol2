@@ -14,6 +14,9 @@ export const PERIODIC: Record<Scope, string[]> = { clan: ['sport'], user: ['spor
 export const SPORT_FRAMES = ['gold', 'silver', 'bronze'] as const;
 export interface Row { rank: number; id: number; name: string; score: number; sub?: number; tag?: string; crest?: string; frame?: 'gold' | 'silver' | 'bronze' | null }
 export const PAGE_MAX = 50;
+export interface SplashClan { rank: number; id: number; name: string; tag: string; crest: string; score: number; delta: number | null }
+export interface SplashUser { rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null }
+export interface SplashData { at: number; clans: SplashClan[]; users: SplashUser[]; me: { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null } } | null }
 type Raw = { id: number; name: string; score: number; sub: number; tag?: string; crest?: string };
 export interface Sources { stadium?: (clanId: number) => Promise<{ level: number; capacity: number; value: number } | null>; power?: (uid: number) => Promise<number> }
 
@@ -61,6 +64,24 @@ export class GlobalRank {
     const all = ent.rows; const myId = q.scope === 'clan' ? (await this.clans.clanIdOf(uid)) ?? null : uid; const idx = myId == null ? -1 : all.findIndex((r) => r.id === myId); const sportFrames = q.cat === 'sport';
     const rows: Row[] = all.slice((page - 1) * size, page * size).map((r, i) => { const rank = (page - 1) * size + i + 1; return { rank, id: r.id, name: r.name, score: r.score, sub: r.sub, tag: r.tag, crest: r.crest, frame: sportFrames && rank <= 3 ? SPORT_FRAMES[rank - 1] : null }; });
     return { scope: q.scope, cat: q.cat, period: per === 'all' && !PERIODIC[q.scope].includes(q.cat) ? 'now' : per, total: all.length, page, size, rows, me: { rank: idx >= 0 ? idx + 1 : null, id: myId, score: idx >= 0 ? all[idx].score : 0, name: idx >= 0 ? all[idx].name : undefined }, sportFrames };
+  }
+
+  /** Açılış ekranı (V3.11): herkese açık, girişsiz. İlk 5 klan + ilk 5 menajer (sportif, tüm zamanlar), önceki sıra anlık görüntüsü (günlük) ve — oturum varsa — kendi sıram.
+   *  Puan hesaplaması DEĞİŞMEZ: board() sonuçları kullanılır. Önceki veri yoksa `delta` null döner (istemci gösterim yapmaz). */
+  async splash(uid: number | null): Promise<SplashData> {
+    const t = this.now(); const SNAP = 24 * 3600_000;
+    const cb: any = await this.board(0, { scope: 'clan', cat: 'sport', period: 'all', size: PAGE_MAX }); const ub: any = await this.board(0, { scope: 'user', cat: 'sport', period: 'all', size: PAGE_MAX });
+    const cur = { at: t, clan: Object.fromEntries((cb.rows as Row[]).map((r) => [r.id, r.rank])), user: Object.fromEntries((ub.rows as Row[]).map((r) => [r.id, r.rank])) };
+    let snap = ((await this.store.kvGet('rank:splashsnap')) as { cur: typeof cur; prev?: typeof cur } | undefined) || { cur };
+    if (t - snap.cur.at >= SNAP) { snap = { prev: snap.cur, cur }; await this.store.kvPut('rank:splashsnap', snap); } else if (!(await this.store.kvGet('rank:splashsnap'))) await this.store.kvPut('rank:splashsnap', snap);
+    const delta = (kind: 'clan' | 'user', id: number, rank: number): number | null => { const pr = snap.prev?.[kind]?.[id]; return pr == null ? null : pr - rank; }; // + = yükseldi
+    const clans: SplashClan[] = (cb.rows as Row[]).slice(0, 5).map((r) => ({ rank: r.rank, id: r.id, name: r.name, tag: r.tag || '', crest: r.crest || '', score: r.score, delta: delta('clan', r.id, r.rank) }));
+    const users: SplashUser[] = [];
+    for (const r of (ub.rows as Row[]).slice(0, 5)) { const u = await this.store.byId(r.id); const cl = await this.clans.clanOf(r.id); const av = ((await this.store.kvGet(`avatar:${r.id}`)) as string | undefined) || ''; users.push({ rank: r.rank, id: r.id, name: u?.username || r.name, tag: cl?.tag || '', avatar: av, score: r.score, delta: delta('user', r.id, r.rank) }); }
+    let me: SplashData['me'] = null;
+    if (uid != null) { const cl = await this.clans.clanOf(uid); const cr = cl ? (cb.rows as Row[]).find((r) => r.id === cl.id) : undefined; const ur = (ub.rows as Row[]).find((r) => r.id === uid); const u = await this.store.byId(uid);
+      me = { clan: cl ? { id: cl.id, name: cl.name, tag: cl.tag, crest: cl.crest || '', rank: cr ? cr.rank : null, delta: cr ? delta('clan', cl.id, cr.rank) : null } : null, user: { rank: ur ? ur.rank : null, name: u?.username || '', avatar: ((await this.store.kvGet(`avatar:${uid}`)) as string | undefined) || '', delta: ur ? delta('user', uid, ur.rank) : null } }; }
+    return { at: t, clans, users, me };
   }
   invalidate() { this.cache.clear(); }
 }

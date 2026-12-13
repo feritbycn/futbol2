@@ -18,6 +18,7 @@ export function runSplashSteps(onStep: (id: string, ok: boolean) => void, urls: 
   const failed: string[] = [];
   return Promise.all(jobs.map(async ([id, p, critical]) => { try { await withTimeout(p); onStep(id, true); } catch { onStep(id, false); if (critical) failed.push(id); } })).then(() => ({ ok: failed.length === 0, failed }));
 }
+import { SplashRank, SplashTips } from '../ui/SplashRank';
 export function Splash() {
   const root = useStore((s) => s.root), save = useStore((s) => s.save);
   const [done, setDone] = useState(0); const [err, setErr] = useState<string[] | null>(null); const [run, setRun] = useState(0); const total = SPLASH_STEPS.length;
@@ -31,10 +32,12 @@ export function Splash() {
   }, [run]);
   const pct = Math.round((done / total) * 100);
   return (
-    <div className="splash" style={{ ['--sp' as any]: `url(${abs(asset('branding/launch-16x9.webp'))})`, ['--spl' as any]: `url(${abs(asset('branding/launch-16x9.webp'))})` }}>
-      <div className="pb splash-ui" role="status" aria-live="polite">
+    <div className="splash sp3" style={{ ['--sp' as any]: `url(${abs(asset('branding/launch-16x9.webp'))})`, ['--spl' as any]: `url(${abs(asset('branding/launch-16x9.webp'))})` }}>
+      <div className="sp3-bg" aria-hidden /><div className="sp3-shade" aria-hidden /><div className="sp3-mid" aria-hidden />
+      <SplashRank />
+      <div className="pb splash-ui sp3-load" role="status" aria-live="polite">
         {err ? <><div className="center sm" style={{ color: '#ffb3b3' }}>{t('app.loadFail')}</div><button className="btn sm full" style={{ marginTop: 6 }} onClick={() => setRun((x) => x + 1)}>{t('app.retry')}</button></>
-          : <><div className="bar y" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div><div className="center sm mut" style={{ marginTop: 6 }}>{t('app.loading')} {pct}%</div></>}
+          : <><div className="sp3-pct"><span>{getLang() === 'tr' ? 'Oyun Yükleniyor...' : 'Loading game...'}</span> <b>%{pct}</b></div><div className="bar y sp3-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div><SplashTips /></>}
       </div>
     </div>
   );

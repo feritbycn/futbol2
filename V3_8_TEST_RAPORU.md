@@ -14,3 +14,15 @@ Eksik / yapılmadı: rakip analizi ekranı ve fikstür başına taslak kadro, te
 - Kart efektleri ayarı (Düşük/Normal/Yüksek; varsayılan grafik kalitesine bağlı): düşük = sade, normal = statik aura, yüksek = nabız + ışık şeridi + shine. Küçük kartta ince süsler gizlenir; azaltılmış hareket destekli.
 - Kupa: eski daire/dikdörtgen `.tro-glow` kaldırıldı; ışıma `drop-shadow` (alfa silueti izler), shine `mask: url(kupa)` ile yalnız görünür piksellerde; parıltı noktaları 512px alfa maskesinden çıkarılan GERÇEK kupa kenar piksellerinde (5 nokta/kupa, görünür piksele doğrulandı).
 - Eksik: kart tasarımı yalnız masaüstü Chromium'da (Playwright) görsel olarak incelendi; gerçek telefon/Android'de FPS ölçülmedi; ödül ekranı ve kadro karşılaştırma ekranı için ayrı özel yerleşim yapılmadı (aynı PlayerCard kullanılır, otomatik uyar).
+
+## V3.11 – Premium açılış ekranı ve global sıralama
+**Yapılan:** Yatay açılış üçe bölündü: sol global klan sıralaması (ilk 5), orta mevcut açılış görseli + gerçek yüzdeli altın yükleme çubuğu + dönen ipuçları, sağ global menajer sıralaması (ilk 5). Paneller dinamik bileşendir; isim/puan/sıra görsele gömülü değildir.
+- 1. altın (dönen ışık huzmesi, kıvılcım, aura, parlama süpürmesi, taç, defne, metalik TAG), 2. gümüş-mavi (elektrik mavisi huzme, kristal parıltı), 3. bronz (turuncu huzme, kor kıvılcımları), 4–5 sade lacivert. Süre/gecikmeler farklı (aynı ritimde değil), flaş/strobo yok.
+- Altta mor neon "Senin Klanın / Senin Sıralaman" kutuları; klansız → "Henüz bir klana katılmadın"; çevrimiçi giriş yoksa sade bilgi.
+- Logo parıltısı alfa siluetine bağlı (kopya görsel blur + drop-shadow), dikdörtgen parlama yok.
+- Yükselme/düşme: sunucu günlük anlık görüntüyle GERÇEK önceki sıradan hesaplar; önceki veri yoksa gösterilmez (puan değişimiyle karışmaz).
+- Önbellek: son başarılı veri localStorage; ağ arka planda; çevrimdışıysa "Son kayıt … · güncel değil"; hiç kayıt yoksa sahte sıralama yok (boş durum mesajı).
+- Düşük grafik (quality=low) ve "hareketi azalt": hareketler kapanır, altın/gümüş/bronz çerçeveler kalır. Arka plana geçince animasyonlar duraklar; açılış bitince bileşen ve zamanlayıcılar kalkar.
+- Sunucu: herkese açık `GET /api/rank/splash` (hız sınırlı; oturum jetonu varsa `me` döner), `POST /api/me/avatar` (katalog doğrulamalı profil resmi). Puan hesaplaması DEĞİŞMEDİ (mevcut `board()` sportif tablo, tüm zamanlar).
+**Testler:** `v311-splash-rank` (5, sunucu), `v311-splash-ui` (15, istemci mantığı + kaynak denetimi); Playwright (masaüstü Chromium) ile 16:9, 18:9, 20:9, 22:9, 16:10, 4:3, tablet, 640×360 görsel kontrol; animasyonun kareler arası değiştiği doğrulandı; önbelleksiz/çevrimdışı açılış, arka plana geçip dönme, ilk panel ≈1 sn, JS yığını ≈20 MB.
+**Eksikler / dürüst notlar:** gerçek Android cihaz FPS/bellek ölçümü yok; sunucuda sıralama verisi yoksa paneller boştur (VPS kurulumu ve gerçek kullanıcılar gerekir); kullanıcı profil resmi sunucuya, istemci açılışta oturum açıksa bir kez senkronlanır (ilk açılışta başkasının resmi boş görünür → harf rozeti); 4:3'te paneller dönüşümlü; referanstaki orta görsel mevcut açılış görseliyle korundu (oyuncu/taç illüstrasyonu referanstan alınmadı).

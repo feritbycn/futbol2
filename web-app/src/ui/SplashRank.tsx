@@ -1,0 +1,97 @@
+// V3.11 premium açılış: sol = global klan sıralaması, sağ = global menajer sıralaması. Panel içeriği DİNAMİKTİR (sunucu verisi/önbellek); isim/puan/sıra arka plan görseline gömülü değildir.
+import React, { useEffect, useRef, useState } from 'react';
+import { getLang } from '../i18n';
+import { asset } from './card';
+import { CLAN_CRESTS, AVATARS } from './common';
+import { getSess, api } from '../game/online';
+import { useStore } from '../game/store';
+import * as R from '../game/splashRank';
+
+const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
+const crestId = (id?: string) => { const k = (id || '').replace(/^c/i, ''); return CLAN_CRESTS.some(([x]) => x === k) ? k : ''; };
+const avatarId = (id?: string) => (id && AVATARS.some(([x]) => x === id) ? id : '');
+
+/* ---------- küçük SVG parçaları (ağır görsel yok; hepsi vektör) ---------- */
+const LAUREL = [0, 1, 2, 3, 4, 5, 6].map((i) => { const a = (18 + i * 24) * Math.PI / 180, deg = 18 + i * 24; return { x: 32 - 23 * Math.sin(a), y: 33 + 23 * Math.cos(a), r: 90 + deg + 18 }; });
+const Laurel = () => <svg className="sp3-laurel" viewBox="0 0 64 64" aria-hidden>{LAUREL.map((l, i) => <g key={i} fill="currentColor"><ellipse cx={l.x} cy={l.y} rx="3.6" ry="8.4" transform={`rotate(${l.r} ${l.x} ${l.y})`} /><ellipse cx={64 - l.x} cy={l.y} rx="3.6" ry="8.4" transform={`rotate(${-l.r} ${64 - l.x} ${l.y})`} /></g>)}</svg>;
+const Crown = () => <svg className="sp3-crown" viewBox="0 0 32 22" aria-hidden><path d="M2 19 L4 5 L11 12 L16 2 L21 12 L28 5 L30 19 Z" fill="url(#crn)" stroke="#7a4a00" strokeWidth=".8" /><defs><linearGradient id="crn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff0a8" /><stop offset=".55" stopColor="#f4b400" /><stop offset="1" stopColor="#b86e00" /></linearGradient></defs><circle cx="4" cy="5" r="1.6" fill="#ff5d5d" /><circle cx="16" cy="2.4" r="1.6" fill="#ff5d5d" /><circle cx="28" cy="5" r="1.6" fill="#ff5d5d" /></svg>;
+const Swords = () => <svg className="sp3-swords" viewBox="0 0 20 20" aria-hidden><path d="M3 3 L12 12 M17 3 L8 12 M5 15 L8 12 M15 15 L12 12 M3 17 L6 14 M17 17 L14 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" /></svg>;
+const Shield = () => <svg viewBox="0 0 40 46" className="sp3-shield" aria-hidden><defs><linearGradient id="shd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3b4f86" /><stop offset="1" stopColor="#141c3a" /></linearGradient></defs><path d="M20 2 L37 8 V24 C37 34 29 41 20 44 C11 41 3 34 3 24 V8 Z" fill="url(#shd)" stroke="#c9a24a" strokeWidth="2" /><path d="M20 12 l2.6 6 6.4.6-4.9 4.3 1.5 6.3-5.6-3.4-5.6 3.4 1.5-6.3-4.9-4.3 6.4-.6z" fill="#e8c76a" /></svg>;
+const Person = () => <svg viewBox="0 0 40 40" className="sp3-shield" aria-hidden><circle cx="20" cy="20" r="18" fill="#1b1f45" stroke="#a78bfa" strokeWidth="2" /><circle cx="20" cy="15" r="6" fill="#c4b5fd" /><path d="M7 33 C9 25 15 23 20 23 C25 23 31 25 33 33 C29 37 25 38 20 38 C15 38 11 37 7 33Z" fill="#c4b5fd" /></svg>;
+const HeadClan = () => <svg viewBox="0 0 64 64" className="sp3-hicon" aria-hidden><defs><linearGradient id="hc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#35508f" /><stop offset="1" stopColor="#0f1a3d" /></linearGradient></defs><path d="M32 4 L56 12 V34 C56 47 45 57 32 61 C19 57 8 47 8 34 V12 Z" fill="url(#hc)" stroke="#e8c76a" strokeWidth="3" /><g fill="#f4d37a"><circle cx="32" cy="24" r="6" /><circle cx="21" cy="28" r="4.5" /><circle cx="43" cy="28" r="4.5" /><path d="M20 44 C20 36 26 33 32 33 C38 33 44 36 44 44 Z" /></g></svg>;
+const HeadCup = () => <svg viewBox="0 0 64 64" className="sp3-hicon" aria-hidden><defs><linearGradient id="hcp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff0a8" /><stop offset=".5" stopColor="#f4b400" /><stop offset="1" stopColor="#a96300" /></linearGradient></defs><path d="M18 8 H46 V26 C46 36 40 42 32 42 C24 42 18 36 18 26 Z" fill="url(#hcp)" stroke="#7a4a00" strokeWidth="2" /><path d="M18 12 H8 C8 24 12 30 20 31 M46 12 H56 C56 24 52 30 44 31" fill="none" stroke="#e0a100" strokeWidth="3.5" /><rect x="28" y="42" width="8" height="8" fill="#c98500" /><rect x="20" y="50" width="24" height="7" rx="2" fill="url(#hcp)" stroke="#7a4a00" strokeWidth="1.5" /><path d="M32 14 l2.4 5.2 5.6.6-4.2 3.7 1.2 5.5-5-2.9-5 2.9 1.2-5.5-4.2-3.7 5.6-.6z" fill="#fff6c8" /></svg>;
+
+/* ---------- animasyon kıvılcımları: her biri kendi süre/gecikmesiyle (aynı ritimde değil) ---------- */
+const SPARK: Record<string, [number, number, number, number][]> = { // [x%, y%, süre sn, gecikme sn]
+  gold: [[8, 30, 3.1, 0], [24, 70, 4.3, 1.1], [47, 22, 3.7, 2.2], [66, 66, 4.9, .6], [82, 28, 3.3, 1.8], [93, 62, 4.1, 2.7]],
+  silver: [[12, 40, 4.6, .3], [38, 24, 5.4, 1.7], [61, 68, 4.9, 2.6], [88, 34, 5.8, 1]],
+  bronze: [[10, 78, 3.4, .2], [30, 82, 4.2, 1.4], [52, 80, 3.6, 2.3], [74, 84, 4.6, .8], [90, 76, 3.9, 1.9]],
+};
+const Sparks = ({ tier }: { tier: string }) => { const a = SPARK[tier]; if (!a) return null; return <>{a.map(([x, y, d, dl], i) => <i key={i} className="sp3-sp" style={{ left: `${x}%`, top: `${y}%`, animationDuration: `${d}s`, animationDelay: `${dl}s` }} />)}</>; };
+
+function Logo({ kind, id, name }: { kind: 'clan' | 'user'; id: string; name: string }) {
+  const ok = id !== ''; const src = ok ? asset(kind === 'clan' ? `clan-crests/${id}.png` : `avatars/${id}.png`) : '';
+  return <span className={`sp3-lg ${kind}`}>{ok ? <><img className="sp3-lgglow" src={src} alt="" aria-hidden loading="eager" decoding="async" /><img className="sp3-lgimg" src={src} alt="" loading="eager" decoding="async" /></> : kind === 'clan' ? <Shield /> : <span className="sp3-ini" aria-hidden>{(name || '?').trim().charAt(0).toUpperCase()}</span>}</span>;
+}
+function Delta({ d }: { d: number | null }) { const v = R.deltaView(d); if (!v) return null; return <span className={`sp3-d ${v.dir}`}>{v.dir === 'up' ? '▲' : v.dir === 'down' ? '▼' : ''}{v.text}</span>; }
+
+function Row({ tier, rank, kind, logo, tag, name, score, delta }: { tier: ReturnType<typeof R.tierOf>; rank: number; kind: 'clan' | 'user'; logo: string; tag: string; name: string; score: number; delta: number | null }) {
+  const t = R.tagText(tag); const top = tier !== 'plain';
+  return <li className={`sp3-row ${tier}`} data-rank={rank} data-tier={tier}>
+    {top && <span className="sp3-ring" aria-hidden />}<span className="sp3-in">
+      {top && <span className="sp3-aura" aria-hidden />}
+      {top && <span className="sp3-shine" aria-hidden />}
+      <Sparks tier={tier} />
+      <span className="sp3-rk">{top && <Laurel />}<b>{rank}</b></span>
+      <Logo kind={kind} id={logo} name={name} />
+      <span className="sp3-tx"><span className="sp3-nm">{t && <em className="sp3-tag">{t}</em>}<span className="sp3-nmt">{name}</span>{tier === 'gold' && <Crown />}</span>
+        <span className="sp3-sc"><Swords /><b>{R.fmtScore(score)}</b><Delta d={delta} /></span></span>
+    </span></li>;
+}
+
+function Panel({ side, children, head, sub, icon, foot }: { side: 'l' | 'r'; children: React.ReactNode; head: string; sub: string; icon: React.ReactNode; foot: React.ReactNode }) {
+  return <section className={`sp3-panel ${side}`} aria-label={head}><div className="sp3-fr"><div className="sp3-head">{icon}<h2>{head}</h2><p>{sub}</p></div><ol className="sp3-list">{children}</ol>{foot}</div></section>;
+}
+
+export function SplashRank() {
+  const [st, setSt] = useState<R.SplashState>(() => R.initialState()); const [tried, setTried] = useState(false); const [alt, setAlt] = useState(0);
+  const [lay, setLay] = useState(() => R.layoutFor(innerWidth, innerHeight)); const root = useRef<HTMLDivElement>(null);
+  const save = useStore((s) => s.save); const q = save?.settings?.quality; const fx = q === 'low' ? 'low' : q === 'medium' ? 'normal' : 'high';
+  useEffect(() => { // sıralamayı arka planda al; açılışı BEKLETMEZ
+    let dead = false; void R.fetchFresh().then((d) => { if (dead) return; setTried(true); if (d) setSt({ data: d, stale: false, staleAt: null }); });
+    return () => { dead = true; };
+  }, []);
+  useEffect(() => { // profil resmi sunucuda yoksa/farklıysa bir kez senkronla (yalnız oturum açıksa; sıralama puanını etkilemez)
+    const s = getSess(); const av = save?.avatar; const srv = st.data?.me?.user.avatar; if (!s || !av || srv === undefined || srv === av || st.stale) return;
+    void api('POST', '/api/me/avatar', { avatar: av });
+  }, [st.data, st.stale, save?.avatar]);
+  useEffect(() => { const f = () => setLay(R.layoutFor(innerWidth, innerHeight)); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
+  useEffect(() => { // arka plana geçince animasyonları durdur; dönünce sürdür
+    const f = () => root.current?.classList.toggle('paused', document.hidden); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
+  }, []);
+  useEffect(() => { if (lay !== 'alt') return; const t = setInterval(() => setAlt((x) => 1 - x), 4500); return () => clearInterval(t); }, [lay]);
+
+  const d = st.data; const sess = getSess(); const me = d?.me;
+  const staleTxt = st.stale ? R.staleLabel(st.staleAt, getLang()) : '';
+  const empty = (tried || !!d) && (!d || d.clans.length === 0);
+  const clanFoot = me?.clan ? <div className="sp3-me"><Logo kind="clan" id={crestId(me.clan.crest)} name={me.clan.name} /><span className="sp3-met"><span>{L('Senin Klanın', 'Your Clan')}: <b>{R.tagText(me.clan.tag)} {me.clan.name}</b></span><span className="sp3-mer">{me.clan.rank ? <><b>{me.clan.rank}.</b> {L('Sırada', 'Rank')}</> : L('Sıralamada henüz yok', 'Not ranked yet')}<Delta d={me.clan.delta} /></span></span></div>
+    : <div className="sp3-me plain"><span className="sp3-met"><span>{L('Henüz bir klana katılmadın', "You haven't joined a clan yet")}</span></span></div>;
+  const userFoot = me ? <div className="sp3-me u"><Logo kind="user" id={avatarId(me.user.avatar) || avatarId(save?.avatar)} name={me.user.name || save?.username || '?'} /><span className="sp3-met"><span>{L('Senin Sıralaman', 'Your Rank')}{me.user.rank ? <>: <b className="sp3-big">{me.user.rank}.</b></> : ''}</span><span className="sp3-mer">{me.user.rank ? <Delta d={me.user.delta} /> : L('Sıralamada henüz yoksun', 'Not ranked yet')}</span></span></div>
+    : <div className="sp3-me u plain"><span className="sp3-met"><span>{sess ? L('Sıralama bilgin alınamadı', 'Your rank is unavailable') : L('Sıralamaya girmek için çevrimiçi giriş yap', 'Sign in online to enter the rankings')}</span></span></div>;
+  const emptyMsg = <li className="sp3-empty">{tried && !d ? L('Sıralama verisi alınamadı. İnternet bağlantısı gelince burada görünecek.', 'Rankings could not be loaded. They will appear once you are online.') : L('Henüz sıralama kaydı yok.', 'No ranking records yet.')}</li>;
+  return <div ref={root} className={`sp3-rank fx-${fx} lay-${lay} alt-${alt}`} data-lay={lay} data-fx={fx}>
+    <Panel side="l" head={L('KLAN SIRALAMASI', 'CLAN RANKING')} sub={L('GLOBAL EN GÜÇLÜ KLANLAR', 'GLOBAL STRONGEST CLANS')} icon={<HeadClan />} foot={<>{staleTxt && <div className="sp3-stale">{staleTxt}</div>}{clanFoot}</>}>
+      {d && d.clans.length > 0 ? d.clans.map((c) => <Row key={c.id || c.rank} tier={R.tierOf(c.rank)} rank={c.rank} kind="clan" logo={crestId(c.crest)} tag={c.tag} name={c.name} score={c.score} delta={c.delta} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
+    </Panel>
+    <Panel side="r" head={L('BİREYSEL SIRALAMA', 'INDIVIDUAL RANKING')} sub={L('DÜNYANIN EN İYİ MENAJERLERİ', "THE WORLD'S BEST MANAGERS")} icon={<HeadCup />} foot={<>{staleTxt && <div className="sp3-stale">{staleTxt}</div>}{userFoot}</>}>
+      {d && d.users.length > 0 ? d.users.map((u) => <Row key={u.id || u.rank} tier={R.tierOf(u.rank)} rank={u.rank} kind="user" logo={avatarId(u.avatar)} tag={u.tag} name={u.name} score={u.score} delta={u.delta} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
+    </Panel>
+  </div>;
+}
+
+/** Orta bölüm altı: ipucu döngüsü (yalnız metin; açılış bitince bileşen kalkar ve zamanlayıcı temizlenir). */
+export function SplashTips() {
+  const tips = getLang() === 'tr' ? R.TIPS_TR : R.TIPS_EN; const [i, setI] = useState(0);
+  useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % tips.length), 2300); return () => clearInterval(t); }, [tips.length]);
+  return <div className="sp3-tip" aria-live="off"><span key={i}>{tips[i]}</span></div>;
+}
