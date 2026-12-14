@@ -30,10 +30,10 @@ describe('V3.7.1 akıcı animasyon', () => {
     const sig = recs.map((r) => { const c = RA.makeCtx(r, RP.timeline(r, 'full')); const f = RA.frameAt(c, 120); const g = RA.frameAt(RA.makeCtx(r, RP.timeline(r, 'full')), 120); expect(JSON.stringify(g)).toBe(JSON.stringify(f)); return f.dots.map((d) => `${d.x.toFixed(3)},${d.y.toFixed(3)}`).join('|'); });
     expect(new Set(sig).size).toBe(sig.length);
   });
-  it('şut çizgileri yalnız kayıtlı sonuçla biter; gol dışı şut skoru etkilemez', () => {
+  it('şut anahtarları yalnız kayıtlı sonuçla biter (çizgi yok); gol dışı şut skoru etkilemez', () => {
     let n = 0; const map: Record<string, string> = { goal: 'goal', penaltyScored: 'goal', save: 'save', post: 'post', block: 'block', miss: 'miss' };
     for (const r of recs) { const ctx = RA.makeCtx(r, RP.timeline(r, 'full')); const shots = ctx.kf.filter((k) => k.shot); const seen = new Set<number>(); const evs = r.ev.filter((e) => { if (!map[e.ty] || seen.has(e.t)) return false; seen.add(e.t); return true; }); expect(shots.length).toBe(evs.length); n += shots.length; shots.forEach((k, i) => expect(k.shot!.res).toBe(map[evs[i].ty]));
-      for (const e of evs) { const t = (e.t / ctx.total) * 300; const f = RA.frameAt(ctx, t + 0.25); expect(f.lines.some((l) => l.kind === 'shot')).toBe(true); expect(RP.viewAt(RP.timeline(r, 'full'), t - 0.01).score[0] + RP.viewAt(RP.timeline(r, 'full'), t - 0.01).score[1]).toBeLessThanOrEqual(r.score[0] + r.score[1]); } }
+      for (const e of evs) { const t = (e.t / ctx.total) * 300; const f = RA.frameAt(ctx, t + 0.25); expect(f.lines.length).toBe(0); /* V3.7.2: şut/pas çizgisi yok */ expect(RP.viewAt(RP.timeline(r, 'full'), t - 0.01).score[0] + RP.viewAt(RP.timeline(r, 'full'), t - 0.01).score[1]).toBeLessThanOrEqual(r.score[0] + r.score[1]); } }
     expect(n).toBeGreaterThan(100);
   });
   it('kırmızı kart/oyuncu değişikliği: atılan oyuncu çizilmez, giren kimlikle devam eder', () => {
@@ -62,4 +62,26 @@ describe('V3.7.1 akıcı animasyon', () => {
     const sh = recs.flatMap((r) => r.ev.filter((e) => e.ty === 'save').slice(0, 3).map((e) => RA.describe(r, e))); expect(new Set(sh).size).toBeGreaterThan(3);
   });
   it('tekrar izleme + animasyon kariyer kaydını değiştirmez', () => { const x = sv(); const snap = JSON.stringify(x); for (const r of recs.slice(0, 5)) { const c = RA.makeCtx(r, RP.timeline(r, 'full')); for (let t = 0; t < 300; t += 3) RA.frameAt(c, t); } expect(JSON.stringify(x)).toBe(snap); });
+});
+
+describe('V3.7.2 doğal top: kesik çizgi yok, kısa gerçek iz, determinizm', () => {
+  it('hiçbir karede kesik/uzun çizgi yok; iz yalnız topun geçtiği son ≤150 ms içinde, kısa ve hız eşiğiyle; aynı kayıt aynı kareleri üretir', () => {
+    mkRecs(8); let withTrail = 0, frames = 0;
+    for (const r of recs.slice(0, 8)) { const ctx = RA.makeCtx(r, RP.timeline(r, 'full')); const ctx2 = RA.makeCtx(r, RP.timeline(r, 'full'));
+      for (let t = 0; t < 299; t += 0.37) { const f = RA.frameAt(ctx, t); frames++; expect(f.lines.length).toBe(0); expect(f.ballZ).toBeGreaterThanOrEqual(0); expect(f.ballZ).toBeLessThanOrEqual(0.05);
+        if (f.trail.length) { withTrail++; const a = f.trail[0], b = f.trail[f.trail.length - 1]; expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(0.3); expect(Math.abs(b.x - f.ball.x) + Math.abs(b.y - f.ball.y)).toBeLessThan(1e-6); }
+        expect(JSON.stringify(RA.frameAt(ctx2, t))).toBe(JSON.stringify(f)); } }
+    expect(frames).toBeGreaterThan(500); expect(withTrail).toBeLessThan(frames * 0.5);
+  });
+  it('çizim kodunda setLineDash yalnız VAR ofsayt analizinde (normal akışta yok)', () => {
+    const src = require('node:fs').readFileSync('web-app/src/game/replayAnim.ts', 'utf8'); const draw = src.slice(src.indexOf('export function draw('));
+    const normal = draw.slice(draw.indexOf('if (!f) return;')); expect(normal).not.toContain('setLineDash'); expect(normal).not.toContain('arrow(');
+    expect(draw).toContain('fr.pass && sp.var');
+  });
+});
+describe('V3.7.2 oynatıcı güvenliği (kaynak)', () => {
+  it('bitişte kendiliğinden başa dönmez; arka plana geçince duraklar; tek rAF döngüsü temizlenir; delta sınırlı', () => {
+    const s = require('node:fs').readFileSync('web-app/src/screens/replay.tsx', 'utf8');
+    expect(s).toContain('np >= tl.duration) { np = tl.duration; setPlaying(false); }'); expect(s).toContain("visibilityState !== 'visible'"); expect(s).toContain('cancelAnimationFrame(raf)'); expect(s).toContain('Math.min(raw, 100)'); expect((s.match(/requestAnimationFrame\(loop\)/g) || []).length).toBe(2);
+  });
 });

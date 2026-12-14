@@ -14,7 +14,7 @@ export interface Slot { id: string; no: number; pos: string; bx: number; by: num
 export interface Ctx { path: Float32Array; pstep: number; rec: Rec; tl: Timeline; kf: KF[]; slots: [Slot[], Slot[]]; subs: { at: number; side: 0 | 1; inn: string; out: string }[]; reds: { at: number; side: 0 | 1; id: string }[]; total: number }
 export interface Dot { id: string; no: number; side: 0 | 1; x: number; y: number; k: number; carrier?: boolean; nm: string }
 export interface Seg { x1: number; y1: number; x2: number; y2: number; a: number; side: 0 | 1; kind: 'ball' | 'shot' | 'run'; res?: string }
-export interface Frame { ball: { x: number; y: number }; poss: number; dots: Dot[]; lines: Seg[]; minuteHint?: number }
+export interface Frame { ball: { x: number; y: number }; poss: number; dots: Dot[]; /** V3.7.2: eski alan; artık HİÇBİR kesik/uzun çizgi üretilmez (her zaman boş). */ lines: Seg[]; /** topun GERÇEKTEN geçtiği son konumlar (en eski → en yeni), yalnız hızlı vuruşlarda */ trail: { x: number; y: number; a: number }[]; /** görsel yükseklik (saha yüksekliğinin oranı): uzun pas/şutta topun havalanması için; hızdan türetilir (motor yükseklik kaydetmez) */ ballZ: number; minuteHint?: number }
 
 const GK = 0, DF = 1, MF = 2, FW = 3;
 const kOf = (pos: string): 0 | 1 | 2 | 3 => (pos === 'GK' ? GK : /^(CB|LB|RB|LWB|RWB)$/.test(pos) ? DF : /^(ST|CF|LW|RW|SS)$/.test(pos) ? FW : MF);
@@ -101,12 +101,11 @@ export function frameAt(ctx: Ctx, t: number): Frame {
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = dots[i], b = dots[j]; const dx = b.x - a.x, dy = (b.y - a.y) * 0.65; const d = Math.hypot(dx, dy); if (d < m && d > 1e-6) { const f = (m - d) / 2 / d * 0.8; ox[i] -= dx * f; oy[i] -= dy * f / 0.65; ox[j] += dx * f; oy[j] += dy * f / 0.65; } }
     for (let i = 0; i < n; i++) { dots[i].x = clamp(dots[i].x + ox[i], 0.015, 0.985); dots[i].y = clamp(dots[i].y + oy[i], 0.03, 0.97); } }
   let ci = -1, cd = 9; const ps = ball.s > 0.5 ? 0 : 1; dots.forEach((d, i) => { if (d.side !== ps || d.k === GK) return; const dd = Math.hypot(d.x - ball.x, (d.y - ball.y) * 0.65); if (dd < cd) { cd = dd; ci = i; } }); if (ci >= 0 && cd < 0.12) dots[ci].carrier = true;
-  const lines: Seg[] = []; const side: 0 | 1 = ps;
-  const i0 = findSeg(ctx.kf, t); for (const j of [i0 - 1, i0, i0 + 1]) { const a = ctx.kf[j]; const b = ctx.kf[j + 1]; if (!a?.shot || !b) continue; const end = b.at; if (t < a.at || t > end + 0.35) continue; const pr = clamp((t - a.at) / (end - a.at), 0, 1); const al = t > end ? 1 - (t - end) / 0.35 : 1;
-    lines.push({ x1: a.x, y1: a.y, x2: a.x + (b.x - a.x) * pr, y2: a.y + (b.y - a.y) * pr, a: al, side: a.shot.side, kind: 'shot', res: pr >= 1 ? a.shot.res : undefined }); }
-  if (!lines.length) { const b0 = ballAt(ctx, Math.max(0, t - 0.7)); const dist = Math.hypot(ball.x - b0.x, ball.y - b0.y); if (dist > 0.07) lines.push({ x1: b0.x, y1: b0.y, x2: ball.x, y2: ball.y, a: clamp(dist * 4, 0.25, 0.8), side, kind: 'ball' }); }
-  if (ci >= 0 && !lines.some((l) => l.kind === 'shot')) { const d0 = frameDot(ctx, t - 0.5, dots[ci].id, dots[ci].side); if (d0) { const dd = Math.hypot(dots[ci].x - d0.x, dots[ci].y - d0.y); if (dd > 0.012) { const nx = (dots[ci].x - d0.x) / dd, ny = (dots[ci].y - d0.y) / dd; lines.push({ x1: dots[ci].x, y1: dots[ci].y, x2: dots[ci].x + nx * 0.05, y2: dots[ci].y + ny * 0.05, a: 0.7, side, kind: 'run' }); } } }
-  return { ball: { x: ball.x, y: ball.y }, poss: ps, dots, lines };
+  // V3.7.2: kesik pas/koşu/şut çizgileri KALDIRILDI. Yalnız topun gerçekten geçtiği son ~150 ms'lik konumlardan kısa iz (hızlı vuruşlarda) ve hızdan türeyen görsel yükseklik.
+  const lines: Seg[] = []; const TR = 0.15, bp = ballAt(ctx, Math.max(0, t - 0.12)); const spd = Math.hypot(ball.x - bp.x, ball.y - bp.y) / 0.12; const trail: Frame['trail'] = [];
+  if (spd > 0.9) for (let k = 4; k >= 0; k--) { const q = ballAt(ctx, Math.max(0, t - (TR * k) / 4)); trail.push({ x: q.x, y: q.y, a: (1 - k / 5) * clamp((spd - 0.9) / 1.2, 0.25, 0.8) }); }
+  const ballZ = clamp((spd - 0.45) * 0.035, 0, 0.05);
+  return { ball: { x: ball.x, y: ball.y }, poss: ps, dots, lines, trail, ballZ };
 }
 function frameDot(ctx: Ctx, t: number, id: string, side: 0 | 1): { x: number; y: number } | null { const f = frameAtLite(ctx, Math.max(0, t), id, side); return f; }
 function frameAtLite(ctx: Ctx, t: number, id: string, side: 0 | 1) { const sl = ctx.slots[side].find((s) => s.id === id); if (!sl) return null; const ball = ballAt(ctx, t); const dir = side === 0 ? 1 : -1; const pw = side === 0 ? ball.s : 1 - ball.s; const k = sl.k; const bx = side === 0 ? sl.bx : 1 - sl.bx, by = side === 0 ? sl.by : 1 - sl.by; const tw = Math.PI * 2;
@@ -196,15 +195,16 @@ export function draw(g: CanvasRenderingContext2D, W: number, H: number, f: Frame
     if (fr.showLines) { const xa = fr.xa, xl = fr.xl; g.save(); g.globalAlpha = fr.verdict ? 0.28 : 0.14; g.fillStyle = verdictCol; g.fillRect(X(Math.min(xl, xa)), Y(0.03), Math.abs(X(xa) - X(xl)), Y(0.94)); g.restore();
       g.lineWidth = lw * 1.6; g.strokeStyle = '#6fa8ff'; g.beginPath(); g.moveTo(X(xl), Y(0.02)); g.lineTo(X(xl), Y(0.98)); g.stroke(); g.strokeStyle = fr.verdict ? verdictCol : '#f5c94a'; g.beginPath(); g.moveTo(X(xa), Y(0.02)); g.lineTo(X(xa), Y(0.98)); g.stroke(); }
     for (const d of fr.dots) dot(d.x, d.y, col(d.side), d.no, d.role === 'recv' ? (fr.verdict ? verdictCol : '#f5c94a') : d.role === 'pass' ? '#fff' : undefined);
-    if (fr.pass) { const p = fr.pass; const px = p.x1 + (p.x2 - p.x1) * p.p, py = p.y1 + (p.y2 - p.y1) * p.p; arrow(p.x1, p.y1, px, py, '#f5d97a', lw * 1.4, [8, 6]); }
+    if (fr.pass && sp.var) { const p = fr.pass; const px = p.x1 + (p.x2 - p.x1) * p.p, py = p.y1 + (p.y2 - p.y1) * p.p; arrow(p.x1, p.y1, px, py, '#f5d97a', lw * 1.4, [8, 6]); }
     g.beginPath(); g.arc(X(fr.ball.x), Y(fr.ball.y), R * 0.5, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1; g.strokeStyle = '#0b1220'; g.stroke();
     if (fr.phase === 'freeze') { const w = Math.min(W * 0.3, 170), h = Math.max(22, H * 0.075); g.fillStyle = 'rgba(10,20,38,.92)'; g.beginPath(); g.roundRect(W / 2 - w / 2, 8, w, h, 10); g.fill(); g.fillStyle = '#fff'; g.font = `800 ${Math.round(h * 0.55)}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PAS ANI', W / 2, 8 + h / 2); }
     g.fillStyle = 'rgba(255,255,255,.75)'; g.font = `600 ${Math.round(Math.max(9, H * 0.032))}px system-ui,sans-serif`; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(sp.label, 8, H - 6); return; }
   if (!f) return;
-  if (look.trails) for (const l of f.lines) { const c = l.kind === 'shot' ? (l.res === 'goal' ? '#6ee7a0' : l.res === 'post' ? '#ffd166' : '#f5d97a') : col(l.side); if (l.kind === 'run') arrow(l.x1, l.y1, l.x2, l.y2, 'rgba(255,255,255,.8)', Math.max(1.2, H / 300), [], l.a); else if (l.kind === 'shot') arrow(l.x1, l.y1, l.x2, l.y2, c, Math.max(2, H / 150), [], l.a); else { g.save(); g.globalAlpha = l.a; g.strokeStyle = '#f5d97a'; g.lineWidth = Math.max(1.4, H / 260); g.setLineDash([7, 6]); g.beginPath(); g.moveTo(X(l.x1), Y(l.y1)); g.lineTo(X(l.x2), Y(l.y2)); g.stroke(); g.restore(); } }
+  if (look.trails && f.trail.length > 1) { g.save(); g.lineCap = 'round'; for (let i = 1; i < f.trail.length; i++) { const p0 = f.trail[i - 1], p1 = f.trail[i]; g.globalAlpha = p1.a; g.strokeStyle = '#fff'; g.lineWidth = Math.max(1, R * 0.28 * (i / f.trail.length)); g.beginPath(); g.moveTo(X(p0.x), Y(p0.y) - Y(f.ballZ)); g.lineTo(X(p1.x), Y(p1.y) - Y(f.ballZ)); g.stroke(); } g.restore(); }
   for (const d of f.dots) dot(d.x, d.y, col(d.side), d.no, d.carrier ? '#ffd166' : undefined);
   const c = f.dots.find((d) => d.carrier); if (c) { g.fillStyle = '#ffd166'; g.beginPath(); const tx = X(c.x), ty = Y(c.y) - R * 2.05; g.moveTo(tx, ty + 5); g.lineTo(tx - 4, ty - 2); g.lineTo(tx + 4, ty - 2); g.fill(); }
-  g.beginPath(); g.arc(X(f.ball.x), Y(f.ball.y), R * 0.5, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = '#0b1220'; g.stroke();
+  if (f.ballZ > 0.002) { g.save(); g.globalAlpha = 0.3; g.fillStyle = '#000'; g.beginPath(); g.ellipse(X(f.ball.x), Y(f.ball.y), R * 0.5, R * 0.22, 0, 0, 7); g.fill(); g.restore(); }
+  g.beginPath(); g.arc(X(f.ball.x), Y(f.ball.y) - Y(f.ballZ), R * 0.42, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = '#0b1220'; g.stroke();
 }
 
 export const perf = { n: 0, sum: 0, max: 0, long: 0, s: [] as number[] };
