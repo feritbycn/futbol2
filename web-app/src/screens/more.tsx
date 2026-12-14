@@ -152,6 +152,7 @@ export function Online() {
   return <Page title={t('online.title')} back><div className="card"><p className="sm" style={{ color: 'var(--gold)' }}>{t('online.demoHonesty')}</p><label>{t('online.server')}</label><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://oyun.alanadiniz.com" /><button className="btn full" style={{ marginTop: 8 }} onClick={test} disabled={!url}>{t('online.test')}</button>{st && <p>{st}</p>}<p className="sm mut">{t('online.vpsHint')} {t('online.needServer')}</p></div></Page>;
 }
 
+import { WidgetCard } from './widgetCard';
 export function Settings() {
   const s = useSave(), mut = useStore((x) => x.mutate), reset = useStore((x) => x.reset), notify = useStore((x) => x.notify), go = useStore((x) => x.go);
   const [tab, setTab] = useState<'gen' | 'snd' | 'ntf' | 'acct'>('gen');
@@ -163,6 +164,7 @@ export function Settings() {
       <div className="set2-sep" />{([['saveSafety', 'Güvenlik / Gizlilik', 'Security / Privacy', 'shield'], ['community', 'Topluluk', 'Community', 'friends'], ['autotd', 'Teknik ekip', 'Staff', 'staff'], ['support', 'Destek', 'Support', 'chat'], ['account', 'Hesabım (Google / Facebook)', 'My account', 'shield'], ['contact', 'Destek talebi (iletişim)', 'Contact support', 'chat']] as const).map(([r, a, b, ic]) => <button key={r} className="lnk" onClick={() => go(r)}><Icon name={ic as any} size={18} /><span>{getLang() === 'tr' ? a : b}</span><i aria-hidden>›</i></button>)}</nav>
     <div className="set2-r">
     {tab === 'gen' && <>
+      <WidgetCard />
 
       <div className="card setc">    <label>{t('settings.language')}</label><Select value={s.lang} onChange={(e) => { setLang(e.target.value); mut((x: G.Save) => { x.lang = e.target.value; }); }}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</Select>
       <H>{getLang() === 'tr' ? 'Görünüm' : 'Appearance'}</H><label>{getLang() === 'tr' ? 'Yazı boyutu' : 'Text size'}</label><div className="seg">{(['small', 'normal', 'large'] as const).map((z) => <button key={z} className={(s.settings.textScale || 'normal') === z ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.textScale = z; })}>{getLang() === 'tr' ? { small: 'Küçük', normal: 'Normal', large: 'Büyük' }[z] : { small: 'Small', normal: 'Normal', large: 'Large' }[z]}</button>)}</div>

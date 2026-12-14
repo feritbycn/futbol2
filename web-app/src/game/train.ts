@@ -66,7 +66,7 @@ export function tick(s: Save, now = Date.now()): number {
     NL.addEntry(s, { id: `tr:${j.id}`, cat: 'training', icon: 'dumbbell', tone: 'neu', title: tr ? 'ANTRENMAN TAMAMLANDI' : 'TRAINING COMPLETE', body: `${p.name} · ${first ? `${t(`attr.${first.attr}`)} +1` : tr ? 'gelişim ilerledi' : 'progress made'}`, go: 'training', params: { pid: p.id } }, at);
     if (r.ovrTo > r.ovrFrom) { p.marketValue = Math.max(p.marketValue, Math.round(p.marketValue * (1 + 0.04 * (r.ovrTo - r.ovrFrom)))); NL.addEntry(s, { id: `gen:${j.id}`, cat: 'training', icon: 'star', tone: 'pos', title: tr ? 'GEN SEVİYESİ YÜKSELDİ' : 'OVR INCREASED', body: `${p.name} · GEN ${r.ovrFrom} → ${r.ovrTo}${g ? ` · ${g}` : ''}`, go: 'training', params: { pid: p.id } }, at); }
   }
-  syncFlags(s); return n;
+  syncFlags(s); try { runPlans(s, now); } catch { /* */ } return n;
 }
 /** Maç oynayan oyuncuların devam eden işleri maç süresi kadar duraklatılır (ertelenir) ve maçtan sonra kaldığı yerden sürer. */
 export function onMatchPlayed(s: Save, ids: Set<string>) { const ms = TC.cfg.matchPauseMin * 60_000; if (ms <= 0) return; for (const j of jobs(s)) if (ids.has(j.pid)) j.endAt += ms; }
@@ -114,3 +114,55 @@ export function cancel(s: Save, pid: string, now = Date.now()): { ok: boolean; e
 /** Antrenmandaki oyuncunun maç başlangıcına göre durumu: bitiş > maç başlangıcı ise çakışır. */
 export function conflicts(s: Save, nextStartMs: number | null, pids?: string[]): { pid: string; endAt: number }[] { if (nextStartMs == null) return []; return jobs(s).filter((j) => j.kind === 'train' && (!pids || pids.includes(j.pid)) && j.endAt > nextStartMs).map((j) => ({ pid: j.pid, endAt: j.endAt })); }
 export const busyIds = (s: Save) => new Set(jobs(s).filter((j) => j.kind === 'train').map((j) => j.pid));
+
+// ===== V4.0.2: Akıllı toplu antrenman (mevki ihtiyacına göre öneri, uygunluk, maç sonrası plan) =====
+export const ATTR_AREA: Record<string, TArea> = (() => { const o: Record<string, TArea> = {}; for (const a of T_AREAS) for (const k of AREA_ATTRS[a]) o[k] = a; return o; })();
+/** Mevkiye göre anahtar özellikler (yalnız motorda GERÇEKTEN var olanlar; orta açma/kafa vuruşu motorda yok → çıkarıldı, yakın karşılıklar düşük ağırlıkla). */
+const POS_W: Record<string, [AttrKey, number][]> = {
+  GK: [['reflexes', 1], ['handling', 1], ['diving', 0.95], ['gkPositioning', 0.95]],
+  CB: [['marking', 1], ['tackling', 1], ['positioning', 0.9], ['strength', 0.8]],
+  LB: [['pace', 1], ['stamina', 0.9], ['tackling', 0.9], ['longPass', 0.6]], RB: [['pace', 1], ['stamina', 0.9], ['tackling', 0.9], ['longPass', 0.6]],
+  LWB: [['pace', 1], ['stamina', 0.95], ['tackling', 0.8], ['longPass', 0.6]], RWB: [['pace', 1], ['stamina', 0.95], ['tackling', 0.8], ['longPass', 0.6]],
+  CDM: [['tackling', 1], ['shortPass', 0.95], ['positioning', 0.9], ['stamina', 0.85]],
+  CM: [['shortPass', 1], ['vision', 0.95], ['ballControl', 0.9], ['stamina', 0.7]], CAM: [['vision', 1], ['shortPass', 0.95], ['ballControl', 0.9], ['finishing', 0.6]],
+  LM: [['pace', 0.95], ['dribbling', 0.95], ['shortPass', 0.85], ['ballControl', 0.8]], RM: [['pace', 0.95], ['dribbling', 0.95], ['shortPass', 0.85], ['ballControl', 0.8]],
+  LW: [['pace', 1], ['dribbling', 1], ['ballControl', 0.9], ['longPass', 0.6]], RW: [['pace', 1], ['dribbling', 1], ['ballControl', 0.9], ['longPass', 0.6]],
+  CF: [['finishing', 1], ['shotPower', 0.9], ['ballControl', 0.8], ['acceleration', 0.7]], ST: [['finishing', 1], ['shotPower', 0.9], ['longShots', 0.55], ['acceleration', 0.7]],
+};
+export interface Rec { area: TArea; attr: AttrKey; why: string; capped: boolean }
+/** Oyuncunun mevkisine uygun, motorda desteklenen özellikler (manuel seçimde sunulur). */
+export const allowedAttrs = (p: Player): { area: TArea; attr: AttrKey }[] => (POS_W[p.position] || POS_W.CM).filter(([k]) => p.attrs[k] != null).map(([k]) => ({ area: ATTR_AREA[k], attr: k }));
+/** Gerçek veriden öneri: ağırlıklı ihtiyaç = ağırlık × (hedef − değer); hedef = potansiyel (genç) ya da GEN. Rastgelelik yok, aynı veriye aynı sonuç. */
+export function recommend(p: Player): Rec {
+  const list = allowedAttrs(p); const cap = p.ovr >= p.potential; const target = Math.max(p.potential, p.ovr, 60);
+  const scored = list.map((e) => ({ e, sc: (POS_W[p.position] || POS_W.CM).find(([k]) => k === e.attr)![1] * Math.max(1, target - p.attrs[e.attr]) + (p.age >= 31 && (e.attr === 'stamina' || e.attr === 'strength') ? 1.5 : 0) })).sort((a, b) => b.sc - a.sc || a.e.attr.localeCompare(b.e.attr));
+  const top = scored[0]?.e || { area: TR_FALLBACK(p), attr: AREA_ATTRS[TR_FALLBACK(p)][0] }; const lowest = [...list].sort((a, b) => p.attrs[a.attr] - p.attrs[b.attr])[0]; const v = p.attrs[top.attr];
+  const why = cap ? 'Potansiyel sınırında: yalnız özellik ilerlemesi sınırlı' : top.attr === lowest?.attr ? 'Mevkiye uygun en düşük özellik' : v < p.ovr - 8 ? `Mevki için kritik özellik, GEN'in ${p.ovr - v} puan altında` : p.age >= 31 ? 'Yaşa göre formu koruyan özellik' : 'Mevki ihtiyacına en uygun özellik';
+  return { area: top.area, attr: top.attr, why, capped: cap };
+}
+const TR_FALLBACK = (p: Player): TArea => (p.position === 'GK' ? 'keeper' : 'pass');
+export interface Elig { ok: boolean; why?: string; left?: number; blocked?: 'lock' | 'live' }
+/** Tek oyuncu için antrenman uygunluğu. Kilitli maç kadrosu + bitiş maçtan sonra ise ENGEL (uyarı geçersiz kılamaz). */
+export function eligibility(s: Save, p: Player, o: { now?: number; endAt?: number; kickoffAt?: number; locked?: boolean; live?: boolean; squad?: boolean } = {}): Elig {
+  const now = o.now ?? Date.now(), tr = lang(s) === 'tr'; const j = jobOf(s, p.id);
+  if (p.injury) return { ok: false, why: tr ? 'Sakat' : 'Injured' };
+  if (j) return { ok: false, why: j.kind === 'rest' ? (tr ? 'Dinlenmede' : 'Resting') : (tr ? 'Zaten antrenmanda' : 'Already training'), left: Math.max(0, j.endAt - clock(s, now)) };
+  if (o.live && o.squad) return { ok: false, why: tr ? 'Canlı maçta' : 'In live match', blocked: 'live' };
+  if (fatLevel(effFatigue(p)) === 'exhausted') return { ok: false, why: tr ? 'Aşırı yorgun: önce dinlendir' : 'Exhausted: rest first' };
+  if (o.locked && o.squad && o.kickoffAt && o.endAt && o.endAt > o.kickoffAt) return { ok: false, why: tr ? 'Kadro kilitli: antrenman maçtan sonra biter' : 'Lineup locked: ends after kickoff', blocked: 'lock' };
+  return { ok: true };
+}
+// ---- Maç sonrasına planlama (yerel; plan yalnız taslaktır, maç oynandığında uygunluk yeniden doğrulanır) ----
+export interface TPlan { id: string; fixtureId: string; pids: string[]; picks: Record<string, { area: TArea; attr: AttrKey }>; inten: Intensity; status: 'pending' | 'started' | 'partial' | 'cancelled' | 'invalid'; at: number; ran?: number; started?: number; skipped?: { pid: string; why: string }[] }
+export const plans = (s: Save): TPlan[] => ((s as any).tplans ||= []) as TPlan[];
+export function schedulePlan(s: Save, fixtureId: string, pids: string[], picks: TPlan['picks'], inten: Intensity, now = Date.now()): TPlan | null {
+  if (!pids.length || plans(s).some((x) => x.status === 'pending' && x.fixtureId === fixtureId && x.inten === inten && x.pids.join() === pids.join())) return null;
+  const pl: TPlan = { id: `pl_${fixtureId}_${now.toString(36)}`, fixtureId, pids: [...pids], picks, inten, status: 'pending', at: now }; plans(s).push(pl); return pl;
+}
+export function cancelPlan(s: Save, id: string): boolean { const x = plans(s).find((q) => q.id === id); if (!x || x.status !== 'pending') return false; x.status = 'cancelled'; return true; }
+export function runPlans(s: Save, now = Date.now()) {
+  for (const pl of plans(s)) { if (pl.status !== 'pending') continue; const f = (s.fixtures || []).find((q: any) => q.id === pl.fixtureId); if (!f) { pl.status = 'invalid'; continue; } if (!(f as any).played) continue;
+    const skipped: { pid: string; why: string }[] = []; let ok = 0;
+    for (const pid of pl.pids) { const p = s.players.find((x) => x.id === pid); if (!p) { skipped.push({ pid, why: 'Kulüpte değil' }); continue; } const e = eligibility(s, p, { now }); if (!e.ok) { skipped.push({ pid, why: e.why || '' }); continue; } const pk = pl.picks[pid] || { area: recommend(p).area, attr: recommend(p).attr }; const r = start(s, [pid], pk.area, pk.attr, pl.inten, now); if (r.started.length) ok++; else skipped.push({ pid, why: r.rejected[0]?.err || '' }); }
+    pl.ran = now; pl.started = ok; pl.skipped = skipped; pl.status = ok === 0 ? 'invalid' : skipped.length ? 'partial' : 'started'; }
+}

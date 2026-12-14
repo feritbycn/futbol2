@@ -4,5 +4,12 @@
     <string name="title_activity_main">Futbol İmparatorluğu</string>
     <string name="package_name">com.futbolimparatorlugu.app</string>
     <string name="custom_url_scheme">com.futbolimparatorlugu.app</string>
-    <string name="widget_desc">Sonraki maç: rakip, tarih ve geri sayım. Dokununca Maçlar açılır.</string>
+    <string name="widget_cd">Sonraki maç. Dokununca oyun açılır.</string>
+    <string name="widget_refresh">Yenile</string>
+    <string name="widget_name_2x2">Sonraki Maç (2x2)</string>
+    <string name="widget_name_4x2">Yaklaşan Maç (4x2)</string>
+    <string name="widget_name_4x3">Maç Merkezi (4x3)</string>
+    <string name="widget_desc_2x2">Küçük: iki armalı rakip kartı ve maça kalan süre.</string>
+    <string name="widget_desc_4x2">Yatay: takımlar, hafta, geri sayım ve Maça hazırlan.</string>
+    <string name="widget_desc_4x3">Büyük: karşılaşma, geri sayım, hazırlık, kondisyon ve antrenman.</string>
 </resources>

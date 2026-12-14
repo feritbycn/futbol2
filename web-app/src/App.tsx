@@ -134,7 +134,7 @@ export function App() {
   useEffect(() => { void installDeepLinks(); }, []);
   // V4.0.2: ana ekran widget'ı — veri eşitleme + tıklayınca Maçlar sekmesi (kayıt yüklüyse; değilse giriş sonrası)
   useEffect(() => installWidgetSync(), []);
-  useEffect(() => { const open = () => { const st = useStore.getState(); if (st.save && takeWidgetGo()) st.go('matches'); }; open(); window.addEventListener('fi-widget', open); const i = setTimeout(open, 1500); return () => { window.removeEventListener('fi-widget', open); clearTimeout(i); }; }, [!!save]);
+  useEffect(() => { const open = () => { const st = useStore.getState(); if (!st.save) return; const w = takeWidgetGo(); if (!w) return; void import('./game/widgetNav').then((m) => { const r = m.widgetRoute(st.save as any, w, (() => { try { return MS.isActive(); } catch { return false; } })()); st.go(r as any); }); }; open(); window.addEventListener('fi-widget', open); const i = setTimeout(open, 1500); return () => { window.removeEventListener('fi-widget', open); clearTimeout(i); }; }, [!!save]);
   useEffect(() => { const open = () => { if (!hasPending()) return; void import('./game/online').then((o) => { if (!o.getSess()) return; const t = takePending(); if (t) useStore.getState().go('clanView', { token: t }); }); }; open(); window.addEventListener('fi-invite', open); const i = setTimeout(open, 1500); return () => { window.removeEventListener('fi-invite', open); clearTimeout(i); }; }, [!!save]);
   useEffect(() => { if (save) MS.recover(); }, [!!save]); // kapanan uygulamada yarım kalan maç: geçen süre deterministik telafi edilir
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);

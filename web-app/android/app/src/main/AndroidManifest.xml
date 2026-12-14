@@ -74,11 +74,21 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
-        <!-- V4.0.2: Sonraki maç widget'ı -->
-        <receiver android:name=".NextMatchWidgetProvider" android:exported="false">
+
+        <!-- V4.0.2: Maç widget'ları (2x2 / 4x2 / 4x3) + sıfır anı/yenile alıcısı (dışa kapalı) -->
+        <receiver android:name=".Widget2x2Provider" android:label="@string/widget_name_2x2" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/next_match_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_2x2" />
         </receiver>
+        <receiver android:name=".Widget4x2Provider" android:label="@string/widget_name_4x2" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_4x2" />
+        </receiver>
+        <receiver android:name=".Widget4x3Provider" android:label="@string/widget_name_4x3" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_4x3" />
+        </receiver>
+        <receiver android:name=".WidgetTickReceiver" android:exported="false" />
     </application>
 
     <!-- Permissions -->

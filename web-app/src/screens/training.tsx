@@ -6,6 +6,7 @@ import * as G from '../game/state';
 import * as TR from '../game/train';
 import { Icon, PlayerCard, Modal, Bar, money } from '../ui/common';
 import { Page } from './main';
+import { TrainPlanner } from './trainPlanner';
 import { playAd, adMode } from '../game/ads';
 import { useWide } from '../ui/useWide';
 
@@ -135,6 +136,7 @@ export function Training() {
           {effFatigue(p) >= 40 && <small className="mut">{T('Toparlanma ≈', 'Recovery ≈')} {restEtaMin(p)} {T('dk', 'min')}</small>}</div></div>
       {pst && (pst.kind === 'training' || pst.kind === 'rest') && <div className={`trst ${pst.kind}`}>{stText(p)}</div>}
       {lt && !lt.seen && <div className="trres"><div className="gp">{lt.ovrTo > lt.ovrFrom ? <><b>GEN {lt.ovrFrom} → {lt.ovrTo}</b><span>+{lt.ovrTo - lt.ovrFrom} GEN</span></> : <b>{T('Gelişim ilerledi', 'Progress made')}</b>}</div>{lt.gains.map((g: any) => <div key={g.attr} className="sm">{t(`attr.${g.attr}`)}: {g.from} → {g.to}</div>)}</div>}
+      {(() => { const rc = TR.recommend(p); return <div className="tc-sug"><span>💡 {T('Akıllı öneri', 'Smart pick')}: <b>{t(`attr.${rc.attr}`)}</b> <small className="mut">— {rc.why}</small></span>{!(attr === rc.attr) && <button className="tc-link" onClick={() => { UI.area = rc.area; UI.attr = rc.attr; rerender(); }}>{T('Uygula', 'Apply')}</button>}</div>; })()}
       <div className="tc-lab">{T('Geliştirilecek özellik', 'Attribute to train')}</div>
       {p.position !== 'GK' && <div className="tc-chips">{T_AREAS.filter((a) => a !== 'keeper').map((a) => <button key={a} className={`tc-chip sm${area === a ? ' on' : ''}`} onClick={() => { UI.area = a; UI.attr = undefined; rerender(); }}><Icon name={AREA_IC[a]} size={13} />{AR[a]}</button>)}</div>}
       <div className="tc-attrs">{attrKeys.map((k) => <button key={k} className={`tc-attr${attr === k ? ' on' : ''}`} onClick={() => { UI.attr = k; rerender(); }}><span>{t(`attr.${k}`)}</span><b>{p.attrs[k]}</b></button>)}</div>
@@ -193,13 +195,13 @@ export function Training() {
       {risk.pids.slice(0, 4).map((id) => { const q = s.players.find((x) => x.id === id)!; return <p key={id} className="sm"><b>{q.name}</b> · {T('Kondisyon', 'Fitness')} %{Math.round(q.fitness)}</p>; })}
       <p className="sm mut">{T('Bu futbolcu son dönemde yoğun antrenman yaptı. Dinlendirilmesi öneriliyor.', 'This player trained hard recently. Rest is recommended.')}</p>
       <div className="row" style={{ gap: 8 }}><button className="btn" onClick={() => { if (!armed()) return; lock.current = 0; doRest(risk.pids); setRisk(null); }}>{T('Dinlendir', 'Rest')}</button><button className="btn sec" onClick={() => { if (!armed()) return; setIgnoreRisk(true); const r = risk; setRisk(null); r.run(); }}>{T('Yine de devam et', 'Continue anyway')}</button></div></Modal>}
-    {bulk && sc && <Modal onClose={() => setBulk(null)}><h3 style={{ marginTop: 0 }}>{bulk.title}</h3>
+    {bulk && bulk.kind === 'train' && <TrainPlanner title={bulk.title} pids={bulk.pids} inten={inten} onClose={() => setBulk(null)} onIntensity={(i) => { UI.inten = i; rerender(); }} />}
+    {bulk && bulk.kind === 'rest' && sc && <Modal onClose={() => setBulk(null)}><h3 style={{ marginTop: 0 }}>{bulk.title}</h3>
       <div className="tc-bm">
-        {bulk.kind === 'train' && <p className="sm">{T('Yoğunluk', 'Intensity')}: <b>{IN[inten]}</b> · {TC.cfg.mins[inten]} {T('dk', 'min')} · {T('Ücret', 'Cost')}: <b>{T('Ücretsiz', 'Free')}</b> · {T('Bitiş', 'Ends')}: <b>{clock(now + durMs)}</b></p>}
+        {false && <p className="sm">{T('Yoğunluk', 'Intensity')}: <b>{IN[inten]}</b> · {TC.cfg.mins[inten]} {T('dk', 'min')} · {T('Ücret', 'Cost')}: <b>{T('Ücretsiz', 'Free')}</b> · {T('Bitiş', 'Ends')}: <b>{clock(now + durMs)}</b></p>}
         <div className="tc-lab">{T('Uygun', 'Eligible')} ({sc.ok.length})</div>
         {sc.ok.length === 0 ? <p className="sm mut">{T('Uygun futbolcu yok.', 'None.')}</p> : <ul className="tc-ul">{sc.ok.slice(0, 40).map((e) => <li key={e.p.id}><b>{e.p.name}</b> <small className="mut">{t(`pos.${e.p.position}`)}{bulk.kind === 'train' ? ` · ${AR[e.area]} · ${t(`attr.${e.attr}`)} ${e.p.attrs[e.attr]}` : ` · ${T('Kondisyon', 'Fitness')} %${Math.round(e.p.fitness)}`}</small></li>)}</ul>}
         {sc.skip.length > 0 && <><div className="tc-lab">{T('Uygun olmayanlar', 'Skipped')} ({sc.skip.length})</div><ul className="tc-ul">{sc.skip.slice(0, 40).map((e) => <li key={e.p.id}><b>{e.p.name}</b> <small style={{ color: '#f59e0b' }}>{e.why}</small></li>)}</ul></>}
-        {bulk.kind === 'train' && bms != null && (() => { const late = sc.ok.filter((e) => (xi.has(e.p.id) || bench.has(e.p.id)) && now + durMs > bms); return late.length ? <p className="sm" style={{ color: '#f59e0b' }}><Icon name="warn" size={13} /> {T(`${late.length} maç kadrosu oyuncusunun antrenmanı ${clock(bms)} maçından sonra biter; bu oyuncular o maçta oynayamaz.`, `${late.length} squad player(s) finish after the match.`)}</p> : null; })()}
       </div>
       <div className="row" style={{ gap: 8, marginTop: 8 }}><button className="btn" disabled={sc.ok.length === 0} onClick={() => armed() && confirmBulk()}>{T(`Onayla (${sc.ok.length})`, `Confirm (${sc.ok.length})`)}</button><button className="btn sec" onClick={() => setBulk(null)}>{T('Vazgeç', 'Cancel')}</button></div></Modal>}
     {teamAsk && (() => { const x = TRAININGS.find((q) => q.id === teamAsk)!; return <Modal onClose={() => setTeamAsk(null)}><h3 style={{ marginTop: 0 }}>{t(`training.${x.id}`)}</h3><p className="sm">{T(`Ücret ${money(x.cost)} tahsil edilir ve etkiler tüm kadroya anında uygulanır.`, `Cost ${money(x.cost)} is charged; effects apply to the whole squad at once.`)}</p><div className="row" style={{ gap: 8 }}><button className="btn" onClick={() => { const r = mut((q: G.Save) => G.trainPlayer(q, s.players[0].id, x.id)); setTeamAsk(null); notify(r.ok ? t('training.done') : t(r.err || 'common.error')); }}>{T('Onayla', 'Confirm')}</button><button className="btn sec" onClick={() => setTeamAsk(null)}>{T('Vazgeç', 'Cancel')}</button></div></Modal>; })()}
