@@ -25,6 +25,7 @@ import { useStore } from '../game/store';
 import * as G from '../game/state';
 import { Bar, Emblem, Modal, Tag, TopBar, Nav, Jersey, HeatMap, Icon, PlayerCard, LargeCard, Stars, Flag, money, wrongPos, asset, UserName, Avatar, FormBadges } from '../ui/common';
 import { SkillBadge } from '../ui/icons';
+import { OnlineSellBtn } from '../ui/OnlineSellBtn';
 import * as V34 from '../game/v34';
 import * as Gl from '../game/goals';
 import * as C from '../game/club';
@@ -303,6 +304,7 @@ export function PlayerDetail({ p, onClose, ctx = 'squad', extra }: { p: Player; 
         <button className="btn sec" onClick={() => { onClose(); go('careerHist', { pid: p.id }); }}><Icon name="trend" size={16} /> {getLang() === 'tr' ? 'Kariyer' : 'Career'}</button>
         <button className="btn sec" onClick={() => mut((x: G.Save) => G.toggleWatch(x, p.id))}><Icon name={watched ? 'heartFill' : 'heart'} size={16} /> {t(watched ? 'detail.unwatch' : 'detail.watch')}</button>
         {isMine && !loan && <button className="btn danger" onClick={() => { const r = mut((x: G.Save) => G.sell(x, p.id)); if (r.ok) { useStore.getState().celebrate({ kind: 'sell', title: 'fx.sell', sub: `+${money(r.net)}` }); onClose(); } else notify(t(r.err || 'common.error')); }}><Icon name="coin" size={16} /> {t('transfer.sell')} · {money(G.salePrice(s, p))}</button>}
+        {isMine && !loan && <OnlineSellBtn p={p} onClose={onClose} />}
       </div>
       {p.stars < 7 && isMine && !star.ok && <p className="sm mut" style={{ marginTop: 6 }}>{t('detail.starReq')}: {star.missing.map((m) => t(`req.${m}`)).join(', ')}</p>}
       <button className="btn full" style={{ marginTop: 10 }} onClick={onClose}>{t('common.close')}</button>
