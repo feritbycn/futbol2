@@ -9,6 +9,7 @@ import { Page } from './main';
 import { StadiumArt } from './stadiumCatalog';
 import { Select } from '../ui/Select';
 import { AppsPanel, InvitesPanel } from './clanApplyUi';
+import { TransferDealsPanel } from '../ui/TransferDeals';
 import { Discover, OverviewV3, MembersV3, ChatV3, NewsV3, TabRow, ImgCard, clanImg, type CTab } from './clanCenter';
 
 /** Şampiyonluk efekt çerçevesi. kind 'none' ise çerçevesiz çizer. */
@@ -53,7 +54,7 @@ function Account({ onDone }: { onDone: () => void }) {
     <button className="btn sec sm full" style={{ marginTop: 6 }} onClick={() => go('online')}>{t('online.title')}</button></div>;
 }
 
-const TAB_NAMES: [CTab, string][] = [['overview', 'Genel Bakış'], ['members', 'Üyeler'], ['apps', 'Başvurular'], ['invite', 'Davet'], ['wars', 'Savaşlar'], ['tournaments', 'Turnuvalar'], ['chat', 'Sohbet'], ['news', 'Haberler'], ['finance', 'Finans'], ['manage', 'Yönetim']];
+const TAB_NAMES: [CTab, string][] = [['overview', 'Genel Bakış'], ['members', 'Üyeler'], ['apps', 'Başvurular'], ['invite', 'Davet'], ['wars', 'Savaşlar'], ['tournaments', 'Turnuvalar'], ['chat', 'Sohbet'], ['news', 'Haberler'], ['finance', 'Finans'], ['transfer', 'Transfer'], ['manage', 'Yönetim']];
 const tabState: { tab: CTab } = { tab: 'overview' }; // ekran bazlı sekme (geri dönüşte korunur)
 export function ClanHub() {
   const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [sess, setS] = useState(getSess()); const [tab, setTabS] = useState<CTab>(tabState.tab); const [tick, setTick] = useState(0);
@@ -81,6 +82,7 @@ export function ClanHub() {
         {tab === 'tournaments' && <Tournaments clan={clan} onChange={refresh} />}
         {tab === 'chat' && <ChatV3 effect={me.d.effect} />}
         {tab === 'news' && <NewsV3 clan={clan} onTab={setTab} />}
+        {tab === 'transfer' && <TransferDealsPanel scope="clan" />}
         {tab === 'finance' && <><div className="cl3-card"><h4>{t('v2.vault')}</h4><div className="gold" style={{ fontSize: 22, fontWeight: 700 }}>{money(clan.balance)}</div><div className="sm mut">{t('v2.myWallet')}: {money(me.d.wallet?.balance || 0)} · 💎 {me.d.wallet?.diamonds || 0}</div><div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}><button className="btn sm" onClick={() => go('clanLedger')}>{t('v2.ledger')}</button><button className="btn sec sm" onClick={() => go('clanTasks')}>{t('v2.tasksFinance')}</button></div></div><FinanceCenter /></>}
         {tab === 'manage' && <Manage clan={clan} onChange={refresh} go={go} notify={notify} />}
       </div></div>}

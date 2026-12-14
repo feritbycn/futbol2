@@ -40,12 +40,12 @@ export function MarketPicker() {
       <div className="mkp-grid">
         <div className="mkp-card blue" role="button" tabIndex={0} onClick={() => enter('online')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enter('online'); } }} aria-label={L('Online Pazar', 'Online Market')}>
           <div className="mkp-img" style={{ backgroundImage: `url(${asset('market/online_pazar.webp')})` }}><span className={`mkp-chip ${chip.c}`}><i />{chip.t}</span></div>
-          <div className="mkp-body"><b><Icon name="swap" size={16} /> {L('Online Pazar', 'Online Market')}</b><small>{L('Gerçek menajerlerle transfer yap', 'Trade with real managers')}</small>
+          <div className="mkp-body"><b><Icon name="swap" size={16} /> {L('Online Pazar', 'Online Market')}</b><small>{L('Gerçek menajerlerle transfer yap', 'Trade with real managers')}</small><small className="mkp-cal">{L('Sunucu takvimi • Pzt–Çar açık', 'Server calendar • Mon–Wed')}</small>
             <button className="mkp-go" onClick={(e) => { e.stopPropagation(); enter('online'); }}>{onlineBtn} ›</button></div>
         </div>
         <div className="mkp-card gold" role="button" tabIndex={0} onClick={() => enter('career')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enter('career'); } }} aria-label={L('Kariyer Pazarı', 'Career Market')}>
           <div className="mkp-img" style={{ backgroundImage: `url(${asset('market/kariyer_pazari.webp')})` }}><span className="mkp-chip solo"><Icon name="profile" size={12} />{L('Tek oyunculu', 'Single player')}</span></div>
-          <div className="mkp-body"><b><Icon name="building" size={16} /> {L('Kariyer Pazarı', 'Career Market')}</b><small>{L('Yapay zekâ kulüplerinden futbolcu al', 'Buy players from AI clubs')}</small>
+          <div className="mkp-body"><b><Icon name="building" size={16} /> {L('Kariyer Pazarı', 'Career Market')}</b><small>{L('Yapay zekâ kulüplerinden futbolcu al', 'Buy players from AI clubs')}</small><small className="mkp-cal">{L('Kariyer takvimine bağlı', 'Tied to the career calendar')}</small>
             <button className="mkp-go" onClick={(e) => { e.stopPropagation(); enter('career'); }}>{L('Pazara Gir', 'Enter market')} ›</button></div>
         </div>
       </div>

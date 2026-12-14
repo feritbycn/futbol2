@@ -1541,3 +1541,20 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .pl-card>:nth-child(2){flex:none}.pl-fb>span{display:block;min-width:30px}
 
 .cl3-ck{width:20px;height:20px;min-width:20px;padding:0;margin:0;flex:none;border-radius:6px;accent-color:#f2c14e;box-shadow:none}
+
+/* V4.0.3 transfer dönemi durum kartı (kompakt) */
+.tsc{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin:6px 0 8px;padding:8px 12px 10px;border-radius:14px;border:1px solid #2a56b8;background:linear-gradient(180deg,#0d1a40,#091431);overflow:hidden}
+.tsc-ic{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#122456;color:#e9c46a;border:1px solid #2a56b8}
+.tsc-m{min-width:0;display:flex;flex-direction:column;gap:1px}.tsc-m b{font-size:.92rem;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tsc-m small{opacity:.8;font-size:.76rem;line-height:1.25}.tsc-sub{opacity:.55!important;font-size:.7rem!important}
+.tsc-m em{font-style:normal;font-size:.68rem;font-weight:800;letter-spacing:.06em;padding:1px 7px;border-radius:99px}
+.tsc-st{font-style:normal;font-size:.66rem;color:#f5b94a;border:1px solid #f5b94a66;border-radius:99px;padding:0 6px}
+.tsc-r strong{font-variant-numeric:tabular-nums;font-size:1rem;color:#f3d27a;white-space:nowrap}
+.tsc-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff14}.tsc-bar i{display:block;height:100%;background:linear-gradient(90deg,#c9962e,#f3d27a)}
+.tsc.open{border-color:#2f8f5b}.tsc.open .tsc-m em{background:#14532d;color:#bbf7d0}
+.tsc.closed{border-color:#6b2a35}.tsc.closed .tsc-m em{background:#4c1d1d;color:#fecaca}.tsc.closed .tsc-r strong{color:#fca5a5}.tsc.closed .tsc-ic{color:#fca5a5}
+.tsc.last{border-color:#e8923a;box-shadow:0 0 0 1px #e8923a55 inset,0 0 14px #e8923a33;animation:tscGlow 3.2s ease-in-out infinite}.tsc.last .tsc-m em{background:#7c3a0a;color:#ffd9a8}.tsc.last .tsc-r strong{color:#ffb766}.tsc.last .tsc-bar i{background:linear-gradient(90deg,#e8923a,#ffd08a)}
+@keyframes tscGlow{0%,100%{box-shadow:0 0 0 1px #e8923a44 inset,0 0 8px #e8923a22}50%{box-shadow:0 0 0 1px #e8923a88 inset,0 0 16px #e8923a44}}
+@media(prefers-reduced-motion:reduce){.tsc.last{animation:none}}
+.tsc.cmp{padding:6px 10px 8px;margin:4px 0}.tsc.cmp .tsc-ic{width:26px;height:26px}
+.mkp-cal{display:block;margin-top:2px;font-size:.7rem;opacity:.65}

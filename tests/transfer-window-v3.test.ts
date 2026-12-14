@@ -30,7 +30,7 @@ describe('57/64 transfer dönemi son günü', () => {
     setDay(s, S.TRANSFER_WINDOWS[1].from); expect(TW.gate(s, 'buy').ok).toBe(true); const b = G.buy(s, cp.id); expect(b.err).not.toBe('transfer.windowClosed');
   });
   it('ZORUNLU: bekleyen gelen teklif ve karşı teklifler kapanışta kurala göre çözülür (bir kez, haber + kayıt)', () => {
-    const s = mkSave('M-TR-1'); s.money = 5e7; setDay(s, 20); TW.process(s); G.genOffers(s); const n = (s.offers || []).length; expect(n).toBeGreaterThan(0); const to = S.TRANSFER_WINDOWS[0].to; for (const o of s.offers!) expect(o.expires).toBe(to);
+    const s = mkSave('M-TR-1'); s.money = 5e7; setDay(s, 10); TW.process(s); G.genOffers(s); const n = (s.offers || []).length; expect(n).toBeGreaterThan(0); const to = S.TRANSFER_WINDOWS[0].to; for (const o of s.offers!) expect(o.expires).toBe(to);
     const cp = club(s); const c = TW.registerCounter(s, cp.id, 1, 9999)!; expect(c.expires).toBe(to); expect(TW.countersOf(s).length).toBe(1); expect(TW.registerCounter(s, cp.id, 2, 9999)!.id).toBe(c.id); expect(TW.twOf(s).counters.length).toBe(1);
     setDay(s, to); TW.process(s); expect(s.offers!.length).toBe(n); expect((s as any).eco.news.some((x: any) => x.key === 'news.tw.deadline')).toBe(true);
     setDay(s, to + 1); TW.process(s); expect(s.offers!.length).toBe(0); expect(TW.twOf(s).counters.length).toBe(0); const log = TW.twOf(s).log.filter((x) => x.key === 'closed'); expect(log.length).toBe(1); expect(log[0].n).toBe(n + 1);
@@ -38,7 +38,7 @@ describe('57/64 transfer dönemi son günü', () => {
     expect(TW.acceptCounter(s, c.id)).toEqual({ ok: false, err: 'common.error' }); expect(TW.registerCounter(s, cp.id, 1, 2)).toBeNull();
   });
   it('süresi geçen teklif kabul edilemez; kapalıyken yeni teklif üretilmez; atlanan günler sırayla işlenir', () => {
-    const s = mkSave('M-TR-1'); setDay(s, 30); G.genOffers(s); expect(s.offers!.length).toBeGreaterThan(0); const o = s.offers![0]; o.expires = 40; setDay(s, 41); const r = G.acceptOffer(s, o.id); expect(r.ok).toBe(false);
+    const s = mkSave('M-TR-1'); setDay(s, 10); G.genOffers(s); expect(s.offers!.length).toBeGreaterThan(0); const o = s.offers![0]; o.expires = 12; setDay(s, 13); const r = G.acceptOffer(s, o.id); expect(r.ok).toBe(false);
     setDay(s, 80); G.genOffers(s); expect(s.offers).toEqual([]); setDay(s, 5); const t = TW.twOf(s); t.last = 0; setDay(s, 200); TW.process(s); expect(t.last).toBe(200); expect(TW.twOf(s).log.filter((x) => x.key === 'deadline').length).toBe(2); expect(TW.twOf(s).log.filter((x) => x.key === 'closed').length).toBe(2);
   });
   it('son gün: rakip transferleri gerçek kayıttan gelir, tek sefer; sezon değişince kayıt sıfırlanır', () => {

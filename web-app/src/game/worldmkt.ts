@@ -7,7 +7,7 @@ import type { Save } from './state';
 import { MY_ID, world, clubDef, leagueOf } from './state';
 
 export const WORLD_SEED = 'world-v1';
-export interface Hist { season: number; round: number; from: string | null; to: string | null; fee: number; kind: 'buy' | 'sell' | 'free' | 'swap' | 'bot' | 'loan' | 'release' }
+export interface Hist { day?: number; season: number; round: number; from: string | null; to: string | null; fee: number; kind: 'buy' | 'sell' | 'free' | 'swap' | 'bot' | 'loan' | 'release' }
 export interface Move { club: string | null; salary: number; seasonsLeft: number; v: number; hist: Hist[] }
 export interface WState { seed: string; moves: Record<string, Move>; ver: number; extra?: Record<string, Player> }
 export const wmOf = (s: Pick<Save, never> | any): WState => { const a = s as any; return (a.wm ||= { seed: WORLD_SEED, moves: {}, ver: 0 } as WState); };
@@ -47,7 +47,7 @@ export const squadOf = (s: Save, clubId: string): Player[] => squadIds(s, clubId
 export function claim(s: Save, id: string, from: string | null, to: string | null, o: { fee?: number; kind?: Hist['kind']; salary?: number; seasonsLeft?: number } = {}): { ok: true } | { ok: false; err: 'player_moved' | 'unknown_player' } {
   const cur = ownerOf(s, id); if (cur === undefined) return { ok: false, err: 'unknown_player' }; if (cur !== from) return { ok: false, err: 'player_moved' };
   const w = wmOf(s), c = contractOf(s, id)!; const m = w.moves[id] || { club: cur, salary: c.salary, seasonsLeft: c.seasonsLeft, v: 0, hist: [] };
-  m.hist.push({ season: s.season, round: s.round, from: cur, to, fee: o.fee || 0, kind: o.kind || 'buy' }); if (m.hist.length > 20) m.hist.shift(); m.club = to; m.v++; if (o.salary != null) m.salary = o.salary; if (o.seasonsLeft != null) m.seasonsLeft = o.seasonsLeft; w.moves[id] = m; w.ver++; return { ok: true };
+  m.hist.push({ day: ((s as any).cal && (s as any).cal.season === s.season ? (s as any).cal.day : undefined), season: s.season, round: s.round, from: cur, to, fee: o.fee || 0, kind: o.kind || 'buy' }); if (m.hist.length > 20) m.hist.shift(); m.club = to; m.v++; if (o.salary != null) m.salary = o.salary; if (o.seasonsLeft != null) m.seasonsLeft = o.seasonsLeft; w.moves[id] = m; w.ver++; return { ok: true };
 }
 /** Pazar: ilgili kategorideki serbest + diğer kulüplerin listelenen oyuncuları (tohumlu seçim); YENİDEN ÜRETİLMEZ, aynı kayıttan aynı ID/portre. */
 export function marketFor(s: Pick<Save, 'club' | 'leagueId'> & Partial<Save>, seed: number, n = 48): Player[] {
@@ -72,9 +72,9 @@ export function negotiate(s: Save, id: string, bid: number): { status: 'accepted
 /** Satın alma (teklif/serbest): oyuncu ID'si DEĞİŞMEZ, para düşer, kadroya aynı kimlikle girer, kayıt tek kulüpte. */
 export function signFrom(s: Save, id: string, price: number, kind: 'buy' | 'free'): { ok: boolean; err?: string } {
   const p = playerOf(s, id); const own = ownerOf(s, id); if (!p || own === undefined) return { ok: false, err: 'transfer.unknown' }; if (own === MY_ID) return { ok: false, err: 'transfer.already' }; if (kind === 'free' && own !== null) return { ok: false, err: 'transfer.notFree' };
-  { const g = TW.gate(s, own === null ? 'free' : 'buy'); if (!g.ok) return g; } // 57/64: kulüpten alım dönem ister, serbest oyuncu istisna
+  { const g = TW.gate(s, own === null ? 'free' : 'buy', id); if (!g.ok) return g; } // 57/64 + V4.0.3: kulüpten alım dönem ister; serbest oyuncu yalnız istisna şartlarıyla
   if (s.money < price) return { ok: false, err: 'transfer.noMoney' }; if (s.players.length >= S.CARD_STORE_MAX) return { ok: false, err: 'transfer.squadFull' };
-  const c = claim(s, id, own, MY_ID, { fee: price, kind }); if (!c.ok) return { ok: false, err: c.err === 'player_moved' ? 'transfer.moved' : 'transfer.unknown' }; const ct = contractOf(s, id)!;
+  const c = claim(s, id, own, MY_ID, { fee: price, kind }); if (!c.ok) return { ok: false, err: c.err === 'player_moved' ? 'transfer.moved' : 'transfer.unknown' }; if (own === null) TW.noteFree(s); const ct = contractOf(s, id)!;
   s.money -= price; s.players.push({ ...p, contract: { salary: kind === 'free' ? Math.round(S.weeklySalary(value(s, p)) * 1.1) : ct.salary, seasonsLeft: Math.max(2, ct.seasonsLeft) }, fitness: 100 }); (s.purchases ||= {} as any)[p.id] = { cost: price, value: p.marketValue }; return { ok: true };
 }
 /** Takas: kendi oyuncu(lar)ım + nakit ↔ hedef oyuncu. Kabul: değerler toplamı ≥ hedef×1.05; iki geçiş de CAS ile (biri başarısızsa hiçbiri uygulanmaz). */

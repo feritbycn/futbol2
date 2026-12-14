@@ -28,7 +28,7 @@ export function ImgCard({ img, title, sub, onClick, badge }: { img: string; titl
 }
 
 /** Sekme çubuğu: normal akışta ayrı satır, dar ekranda yatay kaydırma; içerikle çakışmaz. */
-export type CTab = 'overview' | 'members' | 'apps' | 'invite' | 'wars' | 'tournaments' | 'chat' | 'news' | 'finance' | 'manage';
+export type CTab = 'overview' | 'members' | 'apps' | 'invite' | 'wars' | 'tournaments' | 'chat' | 'news' | 'finance' | 'transfer' | 'manage';
 export function TabRow({ tab, set, tabs, badge }: { tab: CTab; set: (t: CTab) => void; tabs: [CTab, string][]; badge?: Partial<Record<CTab, number>> }) {
   return <div className="cl3-tabs" role="tablist">{tabs.map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => set(k)}>{n}{badge?.[k] ? <i>{badge[k]}</i> : null}</button>)}</div>;
 }

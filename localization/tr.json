@@ -2137,7 +2137,7 @@
   "news.nt.qualified": "{country} turnuvaya katıldı; kupa gelmedi.",
   "news.nt.out": "{country} elemelerde elendi.",
   "menu.transferWindow": "Transfer son günü",
-  "transfer.windowClosed": "Transfer dönemi kapalı. Serbest oyuncu ve ön sözleşme açıktır.",
+  "transfer.windowClosed": "Transfer dönemi kapalı. Araştırma, takip, sözleşme yenileme ve ön anlaşma açıktır.",
   "transfer.offerExpired": "Teklifin süresi doldu.",
   "news.tw.deadline": "Transfer son günü: {n} rakip transferi daha tamamlandı.",
   "news.tw.closed": "Transfer dönemi kapandı: {offers} gelen teklif ve {counters} karşı teklif sona erdi.",
@@ -2258,5 +2258,7 @@
   "fin.bc.entry": "Katılım payı",
   "fin.bc.perf": "Performans payı",
   "fin.bc.pop": "Popülerlik payı",
-  "fin.bc.term": "Süre"
+  "fin.bc.term": "Süre",
+  "transfer.freeAfterClose": "Bu oyuncu dönem kapandıktan sonra serbest kaldı; sonraki dönem için ön anlaşma yapabilirsin.",
+  "transfer.freeQuota": "Kapalı dönemdeki serbest oyuncu kontenjanı doldu."
 }

@@ -8,9 +8,16 @@ export const seasonYear = (season: number) => CAL_START_YEAR + (season - 1);
 export const dateOf = (season: number, day: number) => new Date(Date.UTC(seasonYear(season), 8, 1 + day));
 export const dayOf = (season: number, y: number, m: number, d: number) => Math.round((Date.UTC(y, m, d) - Date.UTC(seasonYear(season), 8, 1)) / DAY_MS);
 export const seasonEndDay = (rounds: number) => matchDay(rounds) + 1;
-export interface TransferWindow { from: number; to: number }
-/** Transfer dönemleri (sezon günü): Eylül–Ekim ortası ve Ocak (kurgusal). */
-export const TRANSFER_WINDOWS: TransferWindow[] = [{ from: 0, to: 44 }, { from: 122, to: 152 }];
+export interface TransferWindow { from: number; to: number; kind: 'summer' | 'winter' }
+/** Kariyer transfer dönemleri (V4.0.3) — TEK merkezi kaynak; ekranlar tarih sabitlemez.
+ *  Yaz: 1 Temmuz 00:00 → 16 Eylül 00:00 (15 Eylül dahil). Sezon 1 Eylül'de başladığı için Temmuz–Ağustos kısmı sezon öncesine düşer;
+ *  sezon başında pencere 15 Eylül'e kadar (gün 0–14) açıktır. Kış: 1 Ocak 00:00 → 1 Şubat 00:00 (31 Ocak dahil).
+ *  `from/to` sezon günüdür (to dahil); hesap takvimden (dayOf) yapılır, yıl değişiminde (artık yıl dahil) kaymaz. */
+const WIN_Y = 2026;
+export const TRANSFER_WINDOWS: TransferWindow[] = [
+  { kind: 'summer', from: dayOf(1, WIN_Y, 6, 1), to: dayOf(1, WIN_Y, 8, 16) - 1 },
+  { kind: 'winter', from: dayOf(1, WIN_Y + 1, 0, 1), to: dayOf(1, WIN_Y + 1, 1, 1) - 1 },
+];
 export const windowOpen = (day: number) => TRANSFER_WINDOWS.some((w) => day >= w.from && day <= w.to);
 export interface MonthCell { day: number | null; y: number; m: number; d: number; inMonth: boolean }
 /** Pazartesi başlangıçlı 6x7 ay ızgarası. */

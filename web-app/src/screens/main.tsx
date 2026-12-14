@@ -26,6 +26,7 @@ import * as G from '../game/state';
 import { Bar, Emblem, Modal, Tag, TopBar, Nav, Jersey, HeatMap, Icon, PlayerCard, LargeCard, Stars, Flag, money, wrongPos, asset, UserName, Avatar, FormBadges } from '../ui/common';
 import { SkillBadge } from '../ui/icons';
 import { OnlineSellBtn } from '../ui/OnlineSellBtn';
+import { TransferStatusCard } from '../ui/TransferStatusCard';
 import * as V34 from '../game/v34';
 import * as Gl from '../game/goals';
 import * as C from '../game/club';
@@ -442,6 +443,7 @@ export function Transfer() {
   const inList = tab === 'market' || tab === 'mine' || tab === 'loans' || tab === 'watch';
   return (
     <Page title={t('transfer.title')} sub={t('transfer.subtitle')} nav>
+      <TransferStatusCard scope="career" />
       <div className="tp-tabs" role="tablist">{tabs.map(([id, k, n]) => <button key={id} role="tab" aria-selected={tab === id || (id === 'mine' && tab === 'loans')} className={tab === id || (id === 'mine' && tab === 'loans') ? 'on' : ''} onClick={() => { setTab(id); setLimit(30); }}>{t(k)}{n ? <i className="tp-n">{n > 99 ? '99+' : n}</i> : null}</button>)}</div>
       {tab === 'market' && <div className="tp-sub"><button className={flt.type === 'all' ? 'on' : ''} onClick={() => setFlt({ ...flt, type: 'all' })}>{t('team.all')}</button><button className={flt.type === 'sale' ? 'on' : ''} onClick={() => setFlt({ ...flt, type: 'sale' })}>{t('transfer.forSale')}</button><button className={flt.type === 'loan' ? 'on' : ''} onClick={() => setFlt({ ...flt, type: 'loan' })}>{t('transfer.forLoan')}</button><span className="tp-sp" /><button onClick={() => go('worldMarket')}>{trL ? 'Kulüp kadroları' : 'Club squads'} ›</button><button onClick={() => go('loans')}>{trL ? 'Kiralama pazarı' : 'Loan market'} ›</button><button onClick={() => go('scout')}>{trL ? 'Gözlemci' : 'Scout'} ›</button></div>}
       {(tab === 'mine' || tab === 'loans') && <div className="tp-sub"><button className={tab === 'mine' ? 'on' : ''} onClick={() => { setTab('mine'); setLimit(30); }}>{trL ? 'Tüm kadro' : 'Whole squad'}</button><button className={tab === 'loans' ? 'on' : ''} onClick={() => { setTab('loans'); setLimit(30); }}>{trL ? 'Kiralık oyuncular' : 'Loaned players'}</button></div>}

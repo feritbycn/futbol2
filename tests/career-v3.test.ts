@@ -21,7 +21,7 @@ describe('51/64 futbolcu kariyer geçmişi', () => {
   });
   it('ZORUNLU: transfer sonrası kariyer istatistikleri aynı ID ile kalır; transfer geçmişi ücretle yazılır', () => {
     const s = mkSave('M-TR-1'); playRounds(s, 5, POL); s.money += 1e7; const p = s.players.filter((x) => x.stats.apps > 0 && (x as any)._loanLeft == null)[0]; const id = p.id; const before = K.totals(s, id).all; expect(before.apps).toBeGreaterThan(0);
-    expect(K.transfers(s, id)).toEqual([]); const r = G.sell(s, id); expect(r.ok).toBe(true); expect(s.players.some((x) => x.id === id)).toBe(false);
+    expect(K.transfers(s, id)).toEqual([]); Cal.calOf(s).day = 130; /* V4.0.3: kış dönemi açık */ const r = G.sell(s, id); expect(r.ok).toBe(true); expect(s.players.some((x) => x.id === id)).toBe(false);
     const after = K.totals(s, id).all; expect(after).toEqual(before); expect(K.careerOf(s, id)!.id).toBe(id);
     const tr = K.transfers(s, id); expect(tr.length).toBe(1); expect(tr[0].kind).toBe('sell'); expect(tr[0].fee).toBeGreaterThan(0); expect(tr[0].from).toBe(s.club.name); expect(tr[0].season).toBe(s.season);
     const row = K.roster(s).find((x) => x.id === id)!; expect(row.active).toBe(false); expect(row.apps).toBe(before.apps);

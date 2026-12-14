@@ -37,8 +37,13 @@ import { registerPush } from './pushRoutes';
 import { FeedbackService } from './feedback';
 import { registerFeedback } from './feedbackRoutes';
 import { FlagService } from './flags';
+import { TransferWindows } from './transferWindows';
 import { PurchaseService, SKUS } from './purchases';
 import { GlobalMarket } from './gmarket';
+import { TransferDeals, uKey } from './transferDeals';
+import { UserWallet, RoutedWallet } from './transferWallets';
+import { ClanTransfer } from './clanTransfer';
+import { cKey } from './transferDeals';
 import { buildPdf } from './fdkPdf';
 import { EventLedger } from './events';
 import { AdminAuth, ROLES } from './adminAuth';
@@ -211,7 +216,61 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/purchases/restore', auth, async (q, r) => r.json({ purchases: (await purchases.restore((q as any).user.id)).map((p) => ({ sku: p.sku, state: p.state, test: p.test })) }));
   const central = new CentralLedger(store, cfg.now || Date.now);
   const risk = new RiskEngine(store, central, cfg.now || Date.now);
-  const gm = new GlobalMarket(store, cfg.now || Date.now, Math.random, async () => !!(await flags.all()).globalMarket, central);
+  const tw = new TransferWindows(store, cfg.now || Date.now);
+  const gm = new GlobalMarket(store, cfg.now || Date.now, Math.random, async () => !!(await flags.all()).globalMarket, central, async () => (await tw.gate('online')).ok);
+  // V4.0.3: transfer dönemleri (online/klan; sunucu saati). İstemci yalnız görüntüler; işlem anında sunucu yeniden kontrol eder.
+  const ct = new ClanTransfer(store, cfg.now || Date.now, clans);
+  const td = new TransferDeals(store, cfg.now || Date.now, tw, new RoutedWallet(new UserWallet(gm), ct));
+  // V4.0.3 — çevrimiçi işlemler (teklif/açık artırma/ön anlaşma/kiralık/takas). Para ve sahiplik yalnız sunucuda; istemci tutar iddia edemez.
+  const tdOn = async () => !!(await flags.all()).globalMarket;
+  /** İşlem sahibi: kullanıcı ya da (body.as==='clan') kullanıcının klanı — klan adına işlem yetkisi (lider/atanmış görevli) her istekte sunucuda denetlenir. Klan içeren işlemde klan VE çevrimiçi dönem birlikte açık olmalı. */
+  const tdR = (fn: (q: any, uid: string, P: string, sc: 'online' | 'clan') => Promise<any>, opts: { write?: boolean } = {}) => async (q: any, r: any) => {
+    if (!(await tdOn())) return r.status(403).json({ ok: false, err: 'disabled' }); const uid = String(q.user.id); const asClan = q.body?.as === 'clan'; let P = uKey(uid);
+    if (asClan) { const cl = await clans.clanOf(Number(uid)); if (!cl) return r.status(400).json({ ok: false, err: 'no_clan' }); if (!(await ct.canAct(cl.id, Number(uid)))) return r.status(403).json({ ok: false, err: 'unauthorized' }); P = cKey(cl.id); }
+    if ((asClan || q.body?.peerClan) && opts.write !== false) { if (!(await tw.gate('online')).ok) return r.status(400).json({ ok: false, err: 'window_closed' }); if (!(await tw.gate('clan')).ok) return r.status(400).json({ ok: false, err: 'window_closed' }); }
+    const o = await fn(q, uid, P, asClan || q.body?.peerClan ? 'clan' : 'online'); r.status(o && o.ok === false ? 400 : 200).json(o);
+  };
+  const B = (q: any) => q.body || {};
+  const tdUsers = async (party: string): Promise<number[]> => { if (!party.startsWith('c:')) return [Number(party.slice(2))]; const id = Number(party.slice(2)); const c: any = await store.kvGet(`clan:${id}`); if (!c) return []; return [...new Set([c.leaderId, ...((await ct.cfg(id)).agents)])]; };
+  const TD_TXT: Record<string, string> = { open: 'yeni işlem', countered: 'karşı teklif geldi', completed: 'tamamlandı', rejected: 'reddedildi', expired: 'süresi doldu', ended: 'sona erdi', accepted: 'kabul edildi', failed: 'başarısız oldu', needs_reconfirm: 'yeniden onay gerekiyor', returned: 'kiralık oyuncu döndü', withdrawn: 'geri çekildi' };
+  td.onEvent = (d, prev) => { void (async () => { const txt = TD_TXT[d.status]; if (!txt || !push) return; const name = `${d.snap?.name || (await td.asset(d.assetId))?.snap.name || 'Futbolcu'} — ${txt}`; const toParty = d.status === 'open' || d.status === 'countered' ? (d.status === 'countered' ? [d.counter] : [d.kind === 'offer' || d.kind === 'preagree' || d.kind === 'swap' || d.kind === 'loan' ? (d.initiator === d.owner ? d.counter : d.owner) : d.owner]) : [d.owner, d.counter]; if (prev === undefined && d.kind === 'auction') return; for (const p of new Set(toParty)) for (const u of await tdUsers(p)) await (push as any).notify(String(u), `td:${d.id}:${d.status}`, { tpl: 'transfer', go: d.scope === 'clan' ? 'clan' : 'gmarket', params: { name } }).catch(() => undefined); })(); };
+  const closeL = async (d: any, buyer: string, price: number) => !d.listingId || (await gm.externalSale(d.listingId, buyer, price)).ok;
+  const peerOf = (q: any, id: any) => (B(q).peerClan ? cKey(Number(id)) : uKey(String(id || '')));
+  app.get('/api/td/mine', auth, async (q, r) => { if (!(await tdOn())) return r.json({ enabled: false, deals: [] }); const uid = String((q as any).user.id); r.json({ enabled: true, deals: await td.dealsOf(uKey(uid)), squad: await td.squadOf(uKey(uid)) }); });
+  app.get('/api/td/history', auth, async (q, r) => r.json({ items: await td.history({ party: q.query.mine ? uKey(String((q as any).user.id)) : undefined, scope: 'online', limit: 100 }), top: await td.topTransfers({ scope: 'online', limit: 10 }) }));
+  app.post('/api/td/offer', auth, tdR(async (q, uid, P, sc) => { const l = await gm.listing(String(B(q).listingId || '')); if (!l || l.status !== 'active') return { ok: false, err: 'not_found' }; if (l.sellerId === uid && P === uKey(uid)) return { ok: false, err: 'own_asset' }; return td.placeOffer(sc, P, uid, { listingId: l.id, assetId: l.assetId, sellerParty: uKey(l.sellerId), snap: l.snap as any, listPrice: l.price, price: Number(B(q).price) }); })); // satıcı kimliği istemciye gitmez: ilandan sunucu çözer
+  app.post('/api/td/offer/respond', auth, tdR(async (q, uid, P, sc) => { if (P.startsWith('c:') && B(q).action === 'accept') { const d = await td.deal(String(B(q).id || '')); const cid = Number(P.slice(2)); if (d && (await ct.canAct(cid, Number(uid))) === 'agent' && d.price > (await ct.cfg(cid)).approvalAbove) return { ok: false, err: 'unauthorized' }; } return td.respondOffer(P, uid, String(B(q).id || ''), B(q).action, B(q).counter != null ? Number(B(q).counter) : undefined, { closeListing: closeL }); }));
+  app.post('/api/td/offer/counter', auth, tdR(async (q, uid, P, sc) => td.answerCounter(P, uid, String(B(q).id || ''), !!B(q).accept, { closeListing: closeL })));
+  app.post('/api/td/withdraw', auth, tdR(async (q, uid, P, sc) => td.withdraw(P, String(B(q).id || ''))));
+  app.post('/api/td/auction', auth, tdR(async (q, uid, P, sc) => td.createAuction(sc, P, uid, { assetId: String(B(q).assetId || ''), snap: B(q).snap, source: B(q).source, startPrice: Number(B(q).startPrice), endAt: Number(B(q).endAt), sellOnPct: B(q).sellOnPct != null ? Number(B(q).sellOnPct) : undefined })));
+  app.post('/api/td/auction/bid', auth, tdR(async (q, uid, P, sc) => td.bid(sc, P, uid, String(B(q).id || ''), Number(B(q).amount))));
+  app.post('/api/td/pre', auth, tdR(async (q, uid, P, sc) => td.preAgree(sc, P, uid, { assetId: String(B(q).assetId || ''), owner: peerOf(q, B(q).ownerId), snap: B(q).snap, price: Number(B(q).price), validDays: B(q).validDays, sellOnPct: B(q).sellOnPct, salary: B(q).salary, seasons: B(q).seasons })));
+  app.post('/api/td/pre/confirm', auth, tdR(async (q, uid, P, sc) => td.confirmPre(P, uid, String(B(q).id || ''), !!B(q).accept)));
+  app.post('/api/td/pre/amend', auth, tdR(async (q, uid, P, sc) => td.amendPre(P, uid, String(B(q).id || ''), { price: B(q).price, salary: B(q).salary, seasons: B(q).seasons })));
+  app.post('/api/td/loan', auth, tdR(async (q, uid, P, sc) => td.proposeLoan(sc, P, uid, { assetId: String(B(q).assetId || ''), snap: B(q).snap, borrower: peerOf(q, B(q).borrowerId), fee: Number(B(q).fee), wagePct: Number(B(q).wagePct), weeks: Number(B(q).weeks), optionPrice: B(q).optionPrice != null ? Number(B(q).optionPrice) : undefined })));
+  app.post('/api/td/loan/answer', auth, tdR(async (q, uid, P, sc) => td.answerLoan(P, uid, String(B(q).id || ''), !!B(q).accept)));
+  app.post('/api/td/loan/option', auth, tdR(async (q, uid, P, sc) => td.exerciseOption(P, uid, String(B(q).id || ''))));
+  app.post('/api/td/swap', auth, tdR(async (q, uid, P, sc) => td.proposeSwap(sc, P, uid, { assetA: String(B(q).assetA || ''), snapA: B(q).snapA, b: peerOf(q, B(q).partnerId), assetB: String(B(q).assetB || ''), snapB: B(q).snapB, cash: B(q).cash != null ? Number(B(q).cash) : 0 })));
+  app.post('/api/td/swap/answer', auth, tdR(async (q, uid, P, sc) => td.confirmSwap(P, uid, String(B(q).id || ''), !!B(q).accept)));
+  // yönetici: işlemler, şüpheli kayıtlar, günlük, işaretleme (gerekçe zorunlu; /admin/transfer RBAC kuralı kapsar, denetim otomatik)
+  // klan transfer merkezi (Klan Merkezi sekmeleri): bütçe, görevliler, onaylar, günlük, kadro
+  const myClan = async (q: any, r: any) => { const cl = await clans.clanOf(Number(q.user.id)); if (!cl) { r.status(400).json({ ok: false, err: 'no_clan' }); return null; } return cl; };
+  app.get('/api/ct/overview', auth, async (q, r) => { const cl = await myClan(q, r); if (!cl) return; const uid = Number((q as any).user.id); r.json({ ok: true, clanId: cl.id, ...(await ct.overview(cl.id, uid)), squad: await td.squadOf(cKey(cl.id)), deals: await td.dealsOf(cKey(cl.id)), logs: (await ct.canAct(cl.id, uid)) ? await ct.logs(cl.id, 50) : [], history: await td.history({ party: cKey(cl.id), limit: 50 }) }); });
+  app.post('/api/ct/agents', auth, async (q, r) => { const cl = await myClan(q, r); if (!cl) return; const o = await ct.setAgents(cl.id, Number((q as any).user.id), Array.isArray(q.body?.agents) ? q.body.agents : []); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/ct/limit', auth, async (q, r) => { const cl = await myClan(q, r); if (!cl) return; const o = await ct.setApprovalLimit(cl.id, Number((q as any).user.id), Number(q.body?.amount)); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/ct/fund', auth, async (q, r) => { const cl = await myClan(q, r); if (!cl) return; const o = await ct.fund(cl.id, Number((q as any).user.id), Number(q.body?.amount), String(q.body?.opKey || '')); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/ct/defund', auth, async (q, r) => { const cl = await myClan(q, r); if (!cl) return; const o = await ct.defund(cl.id, Number((q as any).user.id), Number(q.body?.amount), String(q.body?.opKey || '')); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/ct/approval', auth, async (q, r) => { const cl = await myClan(q, r); if (!cl) return; const o = await ct.requestApproval(cl.id, Number((q as any).user.id), Number(q.body?.amount)); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/ct/approval/decide', auth, async (q, r) => { const cl = await myClan(q, r); if (!cl) return; const o = await ct.decide(cl.id, Number((q as any).user.id), String(q.body?.id || ''), !!q.body?.accept); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/transfer/clan/:id', admin, async (q, r) => { const id = Number(q.params.id); r.json({ cfg: await ct.cfg(id), approvals: await ct.approvals(id), logs: await ct.logs(id, 200), squad: await td.squadOf(cKey(id)) }); });
+  app.get('/admin/transfer/deals', admin, async (q, r) => { await td.sweep(); const kind = q.query.kind as any, status = q.query.status as any; r.json({ deals: (await td.all()).filter((d) => (!kind || d.kind === kind) && (!status || d.status === status)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 300) }); });
+  app.get('/admin/transfer/suspicious', admin, async (_q, r) => r.json({ items: await td.suspicious(200) }));
+  app.get('/admin/transfer/tx', admin, async (q, r) => r.json({ items: await td.txs({ party: q.query.party ? String(q.query.party) : undefined, limit: 200 }) }));
+  app.post('/admin/transfer/flag', admin, async (q, r) => { const ok = await td.flagHist(String(q.body?.dealId || ''), String((q as any).admin?.id || 'admin'), String(q.body?.reason || '')); r.status(ok ? 200 : 400).json({ ok }); });
+  app.get('/api/transfer/status', auth, async (_q, r) => r.json(await tw.statusAll()));
+  app.get('/admin/transfer/windows', admin, async (_q, r) => r.json(await tw.overview()));
+  app.put('/admin/transfer/windows/:scope', admin, async (q, r) => { const sc = String(q.params.scope) as 'online' | 'clan'; if (sc !== 'online' && sc !== 'clan') return r.status(400).json({ ok: false, err: 'bad_scope' }); const b: any = q.body || {}; const who = String((q as any).admin?.name || 'admin'); const why = String(b.reason || '');
+    const o = b.action === 'weekly' ? await tw.setWeekly(sc, { openDow: Number(b.openDow), closeDow: Number(b.closeDow) }, who, why) : b.action === 'extra' || b.action === 'block' ? await tw.plan(sc, b.action, { id: b.id, from: Number(b.from), to: Number(b.to) }, who, why) : b.action === 'remove' ? await tw.remove(sc, String(b.id || ''), who, why) : b.action === 'extend' ? await tw.extend(sc, Number(b.closeAt), who, why) : { ok: false as const, err: 'bad_action' }; r.status((o as any).ok ? 200 : 400).json(o); });
   const gmUser = (q: any) => (q as any).user.id as string;
   app.get('/api/gm/browse', auth, async (q, r) => { if (!(await flags.all()).globalMarket) return r.json({ enabled: false, items: [], total: 0 }); const n = (v: any) => (v === undefined || v === '' ? undefined : Number(v)); const x = q.query as any; r.json({ enabled: true, ...(await gm.browse(gmUser(q), { pos: x.pos, minOvr: n(x.minOvr), maxOvr: n(x.maxOvr), minAge: n(x.minAge), maxAge: n(x.maxAge), country: x.country, gender: x.gender, minPrice: n(x.minPrice), maxPrice: n(x.maxPrice), sort: x.sort, page: n(x.page), size: n(x.size) })) }); });
   app.post('/api/gm/list', auth, async (q, r) => { const o = await gm.list(gmUser(q), { assetId: String(q.body?.assetId || ''), source: q.body?.source, snap: q.body?.snap, price: Number(q.body?.price), inMatch: !!q.body?.inMatch, accountCreatedAt: (q as any).user.createdAt }); r.status(o.ok ? 200 : 400).json(o); });
@@ -249,7 +308,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });
-  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket'])); registerPush(app, push, auth); pushRef = push;
+  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket'])); registerPush(app, push, auth); pushRef = push;
   clans.onEvent = async (e) => { // başvuru/karar/davet bildirimleri: idempotent anahtar; hata üyelik işlemini bozmaz; başvuru notu/kişisel veri taşımaz
     const c = await clans.clanOf(e.uid).catch(() => undefined); const cl = await store.kvGet(`clan:${e.clanId}`) as any;
     if (e.type === 'apply') { for (const m of Object.values(cl?.members || {}) as any[]) if (['leader', 'deputy', 'officer'].includes(m.role) && S.can(m.role, 'approve')) await push.notify(m.userId, e.key, { tpl: 'clanApply', go: 'clanApps', params: { name: cl?.name || '' } }); }
@@ -381,5 +440,5 @@ export function createApp(store: Store, cfg: Cfg) {
     });
     sock.on('disconnect', () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) queue.splice(i, 1); /* maç sunucuda devam eder; yeniden bağlanınca match:resume */ });
   });
-  return { app, server, io, lives, clans, war, tourney, disc, shop, push, contrib, events, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
+  return { app, server, io, td, ct, lives, clans, war, tourney, disc, shop, push, contrib, events, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
 }

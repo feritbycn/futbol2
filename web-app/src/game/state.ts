@@ -471,11 +471,12 @@ export function buyPrice(p: Player) { return p.marketValue; }
 export function buy(s: Save, id: string): { ok: boolean; err?: string } {
   const p = s.market.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
   const price = buyPrice(p);
-  { const own0 = (p as any)._seller !== undefined ? (p as any)._seller : WM.ownerOf(s, id); const g = TW.gate(s, own0 === null ? 'free' : 'buy'); if (!g.ok) return g; } // 57/64
+  { const own0 = (p as any)._seller !== undefined ? (p as any)._seller : WM.ownerOf(s, id); const g = TW.gate(s, own0 === null ? 'free' : 'buy', id); if (!g.ok) return g; } // 57/64
   if (s.money < price) return { ok: false, err: 'transfer.noMoney' };
   { const g = Bank.transferGate(s, price); if (!g.ok) return g; } // 55/64: aşırı borçta transfer kısıtı
   if (s.players.length >= CARD_STORE_MAX) return { ok: false, err: 'transfer.squadFull' };
   { const own = (p as any)._seller !== undefined ? (p as any)._seller : WM.ownerOf(s, id); const cl = WM.claim(s, id, own === undefined ? null : own, MY_ID, { fee: price, kind: 'buy' }); if (!cl.ok) { s.market = s.market.filter((x) => x.id !== id); return { ok: false, err: cl.err === 'player_moved' ? 'transfer.moved' : 'transfer.unknown' }; } } // CAS: tek kazanan
+  if ((p as any)._seller === null) TW.noteFree(s);
   s.money -= price; s.market = s.market.filter((x) => x.id !== id);
   C.onBuyPlayer(s, p, price);
   s.players.push({ ...p, fitness: 100, _src: 'normal_transfer', contract: { ...p.contract, salary: weeklySalary(p.marketValue) } } as Player);
@@ -499,7 +500,7 @@ export function sell(s: Save, id: string): { ok: boolean; err?: string; net?: nu
 }
 export function loanIn(s: Save, id: string, term: LoanTerm): { ok: boolean; err?: string } {
   const p = s.market.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
-  { const own0 = (p as any)._seller !== undefined ? (p as any)._seller : WM.ownerOf(s, id); const g = TW.gate(s, own0 === null ? 'free' : 'loan'); if (!g.ok) return g; } // 57/64
+  { const own0 = (p as any)._seller !== undefined ? (p as any)._seller : WM.ownerOf(s, id); const g = TW.gate(s, own0 === null ? 'free' : 'loan', id); if (!g.ok) return g; } // 57/64
   const fee = loanFee(p.marketValue, term); if (s.money < fee) return { ok: false, err: 'transfer.noMoney' };
   const own = (p as any)._seller !== undefined ? (p as any)._seller : (WM.ownerOf(s, id) ?? null); const cl = WM.claim(s, id, own, MY_ID, { fee, kind: 'loan' }); if (!cl.ok) { s.market = s.market.filter((x) => x.id !== id); return { ok: false, err: 'transfer.moved' }; }
   s.money -= fee; C.note(s, { cat: 'loans', amt: -fee }); s.market = s.market.filter((x) => x.id !== id);

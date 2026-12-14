@@ -2137,7 +2137,7 @@
   "news.nt.qualified": "{country} reached the tournament but missed the trophy.",
   "news.nt.out": "{country} were eliminated in qualifying.",
   "menu.transferWindow": "Transfer deadline",
-  "transfer.windowClosed": "The transfer window is closed. Free agents and pre-contracts stay open.",
+  "transfer.windowClosed": "The transfer window is closed. Scouting, watchlist, renewals and pre-agreements stay open.",
   "transfer.offerExpired": "The offer has expired.",
   "news.tw.deadline": "Deadline day: {n} more rival transfers completed.",
   "news.tw.closed": "The window closed: {offers} incoming and {counters} counter offers expired.",
@@ -2258,5 +2258,7 @@
   "fin.bc.entry": "Participation share",
   "fin.bc.perf": "Performance share",
   "fin.bc.pop": "Popularity share",
-  "fin.bc.term": "Term"
+  "fin.bc.term": "Term",
+  "transfer.freeAfterClose": "This player became free after the window closed; make a pre-agreement for the next window.",
+  "transfer.freeQuota": "The closed-window free-agent quota is full."
 }

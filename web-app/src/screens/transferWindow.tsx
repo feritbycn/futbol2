@@ -6,10 +6,11 @@ import * as TW from '../game/transferWindow';
 import * as WM from '../game/worldmkt';
 import { dateStr } from '../game/calendar';
 import { Page } from './main';
+import { TransferStatusCard } from '../ui/TransferStatusCard';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} ₺`;
-const ERR: Record<string, [string, string]> = { 'transfer.windowClosed': ['Transfer dönemi kapalı', 'Window is closed'], 'transfer.offerExpired': ['Teklif süresi doldu', 'Offer expired'], 'transfer.noMoney': ['Yetersiz bakiye', 'Not enough money'], 'transfer.squadFull': ['Kadro sınırı', 'Squad limit'], 'transfer.moved': ['Oyuncu başka kulübe geçti', 'Player moved'], 'common.error': ['İşlem yapılamadı', 'Action failed'] };
+const ERR: Record<string, [string, string]> = { 'transfer.windowClosed': ['Transfer dönemi kapalı', 'Window is closed'], 'transfer.offerExpired': ['Teklif süresi doldu', 'Offer expired'], 'transfer.noMoney': ['Yetersiz bakiye', 'Not enough money'], 'transfer.squadFull': ['Kadro sınırı', 'Squad limit'], 'transfer.moved': ['Oyuncu başka kulübe geçti', 'Player moved'], 'transfer.freeAfterClose': ['Dönem kapandıktan sonra serbest kaldı; sonraki dönem için ön anlaşma yap', 'Became free after close; use a pre-agreement'], 'transfer.freeQuota': ['Kapalı dönem serbest oyuncu kontenjanı doldu', 'Closed-window free-agent quota reached'], 'common.error': ['İşlem yapılamadı', 'Action failed'] };
 
 /** Transfer son günü: dönem durumu (oyun takvimi), gelen teklifler, bekleyen karşı teklifler, rakip transfer haberleri. */
 export function TransferWindowScreen() {
@@ -18,11 +19,8 @@ export function TransferWindowScreen() {
   const err = (e?: string) => L(...(ERR[e || 'common.error'] || ERR['common.error']));
   const nm = (id: string) => s.players.find((p) => p.id === id)?.name ?? id;
   return <Page title={L('Transfer son günü', 'Transfer deadline')} back>
-    <div className="card" role="status" style={{ borderColor: st.lastDay ? 'var(--red,#e5484d)' : undefined }}>
-      <div className="row" style={{ gap: 8 }}><b>{st.open ? L('Dönem açık', 'Window open') : L('Dönem kapalı', 'Window closed')}</b><span className="sp" />{st.lastDay && <span className="chip">{L('SON GÜN', 'LAST DAY')} {st.deadlineLabel}</span>}</div>
-      {st.open ? <div className="sm">{st.lastDay ? L(`Pencere bugün ${st.deadlineLabel}'de kapanır — son dakika onayları.`, `The window closes today at ${st.deadlineLabel}.`) : L(`${st.daysLeft} gün kaldı • kapanış ${dateStr(s, st.to, getLang() === 'tr' ? 'tr' : 'en')} ${st.deadlineLabel}`, `${st.daysLeft} days left • closes ${dateStr(s, st.to, getLang() === 'tr' ? 'tr' : 'en')} ${st.deadlineLabel}`)}</div>
-        : <div className="sm">{st.nextOpenIn != null ? L(`Sonraki dönem ${st.nextOpenIn} gün sonra (${dateStr(s, st.from, getLang() === 'tr' ? 'tr' : 'en')}).`, `Next window in ${st.nextOpenIn} days (${dateStr(s, st.from, getLang() === 'tr' ? 'tr' : 'en')}).`) : L('Bu sezon başka dönem yok.', 'No more windows this season.')}</div>}
-      <div className="sm mut" style={{ marginTop: 4 }}>{L('Süre oyun takvimine göredir; cihaz veya sunucu saatine bağlı değildir. Serbest oyuncu ve ön sözleşme her zaman açıktır.', 'Time follows the game calendar, not device or server clock. Free agents and pre-contracts are always open.')}</div></div>
+    <TransferStatusCard scope="career" />
+    <div className="card sm mut">{L('Süre oyun takvimine göredir; cihaz veya sunucu saatine bağlı değildir. Kapalı dönemde araştırma, takip, sözleşme yenileme ve ön anlaşma açıktır; yeni alım/satış/kiralama/takas kapalıdır.', 'Time follows the game calendar. While closed, scouting, watchlist, renewals and pre-agreements stay open; new buy/sell/loan/swap are closed.')}</div>
     <div className="card"><b>{L('Gelen teklifler', 'Incoming offers')}</b>{offers.length === 0 && <div className="sm mut">{L('Bekleyen teklif yok.', 'No pending offers.')}</div>}
       {offers.map((o) => <div key={o.id} className="row sm" style={{ marginTop: 6, gap: 6 }}><span><b>{nm(o.playerId)}</b> • {o.club}<br />{L('Son tarih', 'Deadline')}: {o.expires != null ? dateStr(s, o.expires, getLang() === 'tr' ? 'tr' : 'en') : '—'}</span><span className="sp" /><b>{money(o.price)}</b>
         <button className="btn green sm" disabled={!st.open} onClick={() => { const r = mut((x: G.Save) => G.acceptOffer(x, o.id)); notify(r.ok ? L('Teklif kabul edildi', 'Offer accepted') : err(r.err)); }}>{L('Kabul', 'Accept')}</button><button className="btn sec sm" onClick={() => mut((x: G.Save) => G.declineOffer(x, o.id))}>{L('Reddet', 'Decline')}</button></div>)}</div>
