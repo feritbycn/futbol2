@@ -7,8 +7,11 @@ export const setPending = (token: string) => { try { localStorage.setItem(KEY, J
 export const takePending = (): string | null => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); localStorage.removeItem(KEY); return v && validToken(v.token) && Date.now() - v.at < 7 * 86_400_000 ? v.token : null; } catch { return null; } };
 export const hasPending = () => { try { return !!localStorage.getItem(KEY); } catch { return false; } };
 /** Uygulama içi (web) yol ya da Capacitor appUrlOpen: bekleyen davet olarak kaydeder, adres çubuğunu temizler. */
-export function ingest(raw: string): boolean { const t = parseInviteUrl(raw); if (!t) return false; setPending(t); try { if (typeof history !== 'undefined' && /^\/davet\//.test(location.pathname)) history.replaceState(null, '', '/'); } catch { /* */ } window.dispatchEvent(new Event('fi-invite')); return true; }
+export function ingest(raw: string): boolean { if (/^futbolimp:\/\/match\/?$/.test(raw)) { try { sessionStorage.setItem('fi.widgetGo', String(Date.now())); window.dispatchEvent(new Event('fi-widget')); } catch { /* */ } return true; } const t = parseInviteUrl(raw); if (!t) return false; setPending(t); try { if (typeof history !== 'undefined' && /^\/davet\//.test(location.pathname)) history.replaceState(null, '', '/'); } catch { /* */ } window.dispatchEvent(new Event('fi-invite')); return true; }
 export async function installDeepLinks() {
   try { ingest(location.href); } catch { /* */ }
   try { const { Capacitor } = await import('@capacitor/core'); if (!Capacitor.isNativePlatform()) return; const { App } = await import('@capacitor/app'); await App.addListener('appUrlOpen', (e: { url: string }) => { ingest(e.url); }); const l = await App.getLaunchUrl(); if (l?.url) ingest(l.url); } catch { /* web */ }
 }
+
+/** Widget tıklaması bekliyorsa (30 sn içinde) bir kez tüketir. */
+export const takeWidgetGo = (): boolean => { try { const v = Number(sessionStorage.getItem('fi.widgetGo') || 0); sessionStorage.removeItem('fi.widgetGo'); return !!v && Date.now() - v < 30_000; } catch { return false; } };

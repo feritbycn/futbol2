@@ -4,4 +4,5 @@
     <string name="title_activity_main">Futbol İmparatorluğu</string>
     <string name="package_name">com.futbolimparatorlugu.app</string>
     <string name="custom_url_scheme">com.futbolimparatorlugu.app</string>
+    <string name="widget_desc">Sonraki maç: rakip, tarih ve geri sayım. Dokununca Maçlar açılır.</string>
 </resources>

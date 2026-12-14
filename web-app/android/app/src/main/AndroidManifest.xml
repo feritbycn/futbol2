@@ -46,6 +46,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- V4.0.2: widget tıklaması futbolimp://match → Maçlar sekmesi -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="futbolimp" android:host="match" />
+            </intent-filter>
+
             <!-- V3.9.1: Android App Links. https://futbol.turkuazads.com/davet/<token> doğrudan uygulamada açılır (autoVerify: sunucu /.well-known/assetlinks.json yayınlar; paket + release SHA-256 VPS ortamından gelir). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -65,6 +73,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- V4.0.2: Sonraki maç widget'ı -->
+        <receiver android:name=".NextMatchWidgetProvider" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/next_match_widget_info" />
+        </receiver>
     </application>
 
     <!-- Permissions -->

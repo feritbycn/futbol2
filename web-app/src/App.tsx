@@ -40,7 +40,8 @@ import { AccountScreen } from './screens/account';
 import { ConfirmHost } from './ui/confirmBox';
 import { DiscoverScreen } from './screens/clanDiscoverScreen';
 import { ClanViewScreen, InvitesScreen, AppsScreen } from './screens/clanApplyUi';
-import { installDeepLinks, takePending, hasPending } from './game/deepLink';
+import { installDeepLinks, takePending, hasPending, takeWidgetGo } from './game/deepLink';
+import { installWidgetSync } from './game/widget';
 import { getBan, subscribeBan } from './game/banState';
 import { GoalsScreen } from './screens/goals';
 import { CardsScreen } from './screens/cards';
@@ -131,6 +132,9 @@ export function App() {
   useEffect(() => { if (save) void import('./game/seasonCfg').then((m) => m.syncSeasonCfg()); if (save) void import('./game/train').then((m) => m.syncTrainCfg()); if (save) void import('./game/notifLog').then((m) => m.syncNotifCfg()); if (save) void import('./game/careerTime').then((m) => m.syncConfig()); if (save) void import('./game/stadiumTiers').then((m) => m.syncTierCfg()); if (save) void import('./game/varCfg').then((m) => m.syncVarCfg()); }, [!!save]); // yönetim paneli zaman ayarları + sunucu saati ofseti
   // V3.9.1: davet bağlantısı (web yolu / Android App Links). Giriş yoksa beklemeye alınır; giriş sonrası ilgili klan sayfası açılır (üyelik/başvuru kendiliğinden oluşmaz).
   useEffect(() => { void installDeepLinks(); }, []);
+  // V4.0.2: ana ekran widget'ı — veri eşitleme + tıklayınca Maçlar sekmesi (kayıt yüklüyse; değilse giriş sonrası)
+  useEffect(() => installWidgetSync(), []);
+  useEffect(() => { const open = () => { const st = useStore.getState(); if (st.save && takeWidgetGo()) st.go('matches'); }; open(); window.addEventListener('fi-widget', open); const i = setTimeout(open, 1500); return () => { window.removeEventListener('fi-widget', open); clearTimeout(i); }; }, [!!save]);
   useEffect(() => { const open = () => { if (!hasPending()) return; void import('./game/online').then((o) => { if (!o.getSess()) return; const t = takePending(); if (t) useStore.getState().go('clanView', { token: t }); }); }; open(); window.addEventListener('fi-invite', open); const i = setTimeout(open, 1500); return () => { window.removeEventListener('fi-invite', open); clearTimeout(i); }; }, [!!save]);
   useEffect(() => { if (save) MS.recover(); }, [!!save]); // kapanan uygulamada yarım kalan maç: geçen süre deterministik telafi edilir
   useEffect(() => { setLang(save?.lang || detectLanguage()); return onLangChange(force); }, []);

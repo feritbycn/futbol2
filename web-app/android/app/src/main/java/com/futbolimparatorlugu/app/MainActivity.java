@@ -14,6 +14,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(NextMatchWidgetPlugin.class); // V4.0.2: ana ekran widget köprüsü
         super.onCreate(savedInstanceState);
         Window w = getWindow();
         w.setBackgroundDrawableResource(R.color.gameNavy);
