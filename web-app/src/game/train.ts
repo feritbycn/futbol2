@@ -27,7 +27,7 @@ export function statusOf(s: Save, p: Player, now = Date.now()): PStatus {
 export type StartErr = 'notfound' | 'injured' | 'busy' | 'suspended' | 'badArea' | 'full';
 /** Eşzamanlı antrenman kapasitesi (0 = sınırsız; yönetim panelinden açılır). */
 export const capacity = (s: Save) => (TC.cfg.capBase > 0 ? TC.cfg.capBase + TC.cfg.capPerLevel * (s.facilities.training || 0) : Infinity);
-const trainingCount = (s: Save) => jobs(s).filter((j) => j.kind === 'train').length;
+export const trainingCount = (s: Save) => jobs(s).filter((j) => j.kind === 'train').length;
 export interface StartRes { started: string[]; rejected: { pid: string; err: StartErr }[]; risky: string[] }
 let seq = 0;
 const nid = (s: Save, now: number) => `T${now.toString(36)}${(seq++).toString(36)}${Math.floor(((s as any).tSeq = ((s as any).tSeq || 0) + 1))}`;
@@ -75,7 +75,7 @@ export const progressOf = (p: Player) => genProgress(p);
 export const restEta = (p: Player) => restEtaMin(p);
 
 // ---- otomatik teknik direktör antrenmanı (yetki verildiğinde) ----
-const AREA_BY_POS = (p: Player): TArea => { if (p.position === 'GK') return 'keeper'; if (['ST', 'CF', 'LW', 'RW', 'CAM'].includes(p.position)) return p.age <= 22 ? 'shoot' : 'shoot'; if (['CM', 'CDM', 'LM', 'RM'].includes(p.position)) return 'pass'; return 'defend'; };
+export const AREA_BY_POS = (p: Player): TArea => { if (p.position === 'GK') return 'keeper'; if (['ST', 'CF', 'LW', 'RW', 'CAM'].includes(p.position)) return p.age <= 22 ? 'shoot' : 'shoot'; if (['CM', 'CDM', 'LM', 'RM'].includes(p.position)) return 'pass'; return 'defend'; };
 /** Aşırı yormaz: yorgun → dinlendirir; sakat → dokunmaz; maçta oynama ihtimali yüksek (ilk 11) oyuncuya yalnız hafif; ücretli ürün/elmas HARCAMAZ. */
 export function autoManage(s: Save, now = Date.now()): { trained: number; rested: number } {
   const out = { trained: 0, rested: 0 }; const at = clock(s, now); const day = Math.floor(at / 86_400_000); const a = s as any; a.tAuto ||= {}; const xi = new Set(s.lineupIds);

@@ -45,7 +45,10 @@ export const Page = ({ title, back, children, nav, right, sub, banner }: { title
   return <><TopBar title={title} back={back} right={right} sub={sub} banner={banner} /><div className="content"><SectionTabs />{children}</div>{showNav && <Nav />}</>;
 };
 function SectionTabs() {
-  const sc = useStore((x) => x.screen), go = useStore((x) => x.go); const sec = sectionOf(sc); if (!sec || sc === 'transfer') return null; /* V3.2/4: Transfer'in kendi tek sekme satırı var */
+  const sc = useStore((x) => x.screen), go = useStore((x) => x.go); const sec = sc === 'camp' ? { name: 'Antrenman Merkezi', routes: ['training', 'development', 'fitness'] } : sectionOf(sc); if (!sec || sc === 'transfer') return null; /* V3.2/4: Transfer'in kendi tek sekme satırı var */
+  if (sec.name === 'Antrenman Merkezi') { /* V4.0.1: tek kompakt sekme satırı */ const prm = useStore.getState().params as any; const tm = sc === 'training' && prm?.tab === 'team'; const tr = getLang() !== 'en';
+    const tabs: [string, string, boolean, () => void][] = [[tr ? 'Futbolcu Antrenmanı' : 'Player Training', 'dumbbell', sc === 'training' && !tm, () => go('training')], [tr ? 'Takım Antrenmanı' : 'Team Training', 'friends', tm, () => go('training', { tab: 'team' })], [tr ? 'Kamp' : 'Camp', 'building', sc === 'camp', () => go('camp')], [tr ? 'Oyuncu Gelişimi' : 'Development', 'trend', sc === 'development', () => go('development')], [tr ? 'Kondisyon ve Motivasyon' : 'Fitness & Morale', 'heart', sc === 'fitness', () => go('fitness')]];
+    return <div className="sectabs tc-tabs" role="tablist" aria-label={sec.name}>{tabs.map(([lab, ic, on, fn]) => <button key={lab} role="tab" aria-selected={on} className={`chip${on ? ' on' : ''}`} onClick={() => !on && fn()}><Icon name={ic} size={14} /> <span>{lab}</span></button>)}</div>; }
   return <div className="sectabs" role="tablist" aria-label={sec.name}>{sec.routes.map((r) => <button key={r} role="tab" aria-selected={r === sc} className={`chip${r === sc ? ' on' : ''}`} onClick={() => r !== sc && (r === 'oppAnalysis' ? go(r, { opp: nextUserMatch(useStore.getState().save as G.Save)?.opp }) : go(r))}>{TAB_LABEL[r] ? TAB_LABEL[r][getLang() === 'tr' ? 0 : 1] : t(ROUTE_LABEL[r][1])}</button>)}</div>;
 }
 const useSave = () => useStore((s) => s.save as G.Save);
