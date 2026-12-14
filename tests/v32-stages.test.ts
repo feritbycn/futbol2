@@ -21,7 +21,7 @@ describe('V3.2 A8-9 Ana Sayfa', () => {
   it('küçük sekmeli panel', () => { expect(main).toContain('HomePanels'); });
 });
 describe('V3.2 A10 Takımım', () => { it('Sözleşmeler/Sağlık/Teknik Ekip', () => { for (const k of ["'contracts'", "'health'", "'autotd'"]) expect(main).toContain(k); }); });
-describe('V3.2 A12 Maçı Başlat', () => { it('tek görünüm: XI önizleme + sabit CTA', () => { expect(match).toContain('pm-xi'); expect(match).toContain('pm-cta'); expect(css).toContain('.pm-cta'); }); });
+describe('V3.2 A12 Maçı Başlat', () => { it('tek görünüm: XI önizleme + sabit CTA', () => { expect(match).toContain('pm2-xl'); expect(match).toContain('pm2-bar'); expect(css).toContain('.pm2-bar'); }); });
 describe('V3.2 A13 oyuncu değişikliği', () => {
   it('gerçek kartlar, pointer sürükle-bırak, eşik, klavye, onay çubuğu', () => { expect(sub).toContain('PlayerCard'); expect(sub).toContain('onPointerDown'); expect(sub).toContain('< 8'); expect(sub).toContain("e.key === 'Enter'"); expect(sub).toContain('Değişikliği Onayla'); });
   it('doğrulamalar: maç aktif/bitti, hak, sakat, cezalı, kaleci, çift istek', () => { for (const k of ['getActiveMatchId', 'P.finished', 'subsLeft <= 0', 'suspension', 'gkOf', 'busy']) expect(sub).toContain(k); });
