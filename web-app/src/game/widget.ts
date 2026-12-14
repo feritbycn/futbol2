@@ -46,19 +46,21 @@ async function emblemPng(club: { colors: [string, string]; emblem: { shape: numb
   } catch { return ''; } })(); eCache.set(key, p); return p;
 }
 type Bridge = { update(d: any): Promise<void>; clear(): Promise<void>; pin(o: { kind: string }): Promise<{ ok: boolean; reason?: string }>; status(): Promise<{ supported: boolean; pinSupported: boolean; counts: Record<string, number>; updatedAt: number }> };
-let bridge: Bridge | null | undefined;
-async function getBridge(): Promise<Bridge | null> { if (bridge !== undefined) return bridge; try { const { Capacitor, registerPlugin } = await import('@capacitor/core'); bridge = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android' ? registerPlugin<Bridge>('NextMatchWidget') : null; } catch { bridge = null; } return bridge; }
+// Capacitor eklenti nesnesi bir Proxy: bir Promise'ten doğrudan döndürülürse .then çağrılır ve hata verir. Bu yüzden kutuya sarılır.
+type Box = { p: Bridge };
+let bridge: Box | null | undefined;
+async function getBridge(): Promise<Box | null> { if (bridge !== undefined) return bridge; try { const { Capacitor, registerPlugin } = await import('@capacitor/core'); bridge = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android' ? { p: registerPlugin<Bridge>('NextMatchWidget') } : null; } catch { bridge = null; } return bridge; }
 export const widgetSupported = async () => !!(await getBridge());
-export const widgetStatus = async () => { const b = await getBridge(); try { return b ? await b.status() : null; } catch { return null; } };
-export const widgetPin = async (kind: '2x2' | '4x2' | '4x3') => { const b = await getBridge(); if (!b) return { ok: false, reason: 'unsupported' }; try { return await b.pin({ kind }); } catch { return { ok: false, reason: 'error' }; } };
+export const widgetStatus = async () => { const b = await getBridge(); try { return b ? await b.p.status() : null; } catch { return null; } };
+export const widgetPin = async (kind: '2x2' | '4x2' | '4x3') => { const b = await getBridge(); if (!b) return { ok: false, reason: 'unsupported' }; try { return await b.p.pin({ kind }); } catch { return { ok: false, reason: 'error' }; } };
 let last = '', t: any = null, lastOwner = '';
 async function push() {
   const b = await getBridge(); if (!b) return; const st = useStore.getState(); const s = st.save as G.Save | null;
   let live: any = null; try { const MS = await import('./matchservice'); const sv = MS.get(); if (sv && !sv.finished) { const sc = MS.visibleScore(); live = { fixtureId: sv.fixtureId, hScore: sc[0], aScore: sc[1], minute: Math.floor((sv as any).engine?.minute || 0), ht: !!(sv as any).holdKind }; } } catch { /* */ }
   const d = buildWidgetData(s, Date.now(), live); const j = JSON.stringify({ ...d, snapAt: 0, leftMs: Math.round(d.leftMs / 15_000) }); if (j === last) return; last = j;
-  if (lastOwner && d.owner !== lastOwner) { try { await b.clear(); } catch { /* */ } } lastOwner = d.owner;
+  if (lastOwner && d.owner !== lastOwner) { try { await b.p.clear(); } catch { /* */ } } lastOwner = d.owner;
   const out: any = { ...d }; if (s && d.state !== 'login' && d.fixtureId) { const f = G.myFixture(s)!; const h = G.clubDef(s, f.home), a = G.clubDef(s, f.away); out.hPng = await emblemPng(h as any, d.hKey); out.aPng = await emblemPng(a as any, d.aKey); }
-  try { await b.update(out); } catch { /* eklenti yok */ }
+  try { await b.p.update(out); } catch { /* eklenti yok */ }
 }
 /** Kayıt değişince (≤5 sn'de bir, yalnız içerik değişirse), uygulama arka plana geçince ve çıkış/hesap değişiminde snapshot yazar. */
 export function installWidgetSync() {

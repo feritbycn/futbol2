@@ -70,4 +70,9 @@ describe('V4.0.2 Akıllı toplu antrenman', () => {
   it('planlayıcı kaynağı: ortak bileşen, seçili açılır, uygun olmayanlar ayrı, onayda yeniden doğrulama, çift gönderim kilidi, geri tuşu/arka plan kilidi', () => {
     const src = readFileSync('web-app/src/screens/trainPlanner.tsx', 'utf8'), tsx = readFileSync('web-app/src/screens/training.tsx', 'utf8'); expect(tsx).toContain('<TrainPlanner'); expect(src).toContain('Uygun olmayanlar'); expect(src).toContain('Durum değişti'); expect(src).toContain('busyRef.current'); expect(src).toContain("document.body.style.overflow = 'hidden'"); expect(src).toContain("addEventListener('popstate'"); expect(src).toContain('Sadece uygun yedekleri seç'); expect(src).toContain('Maç sonrasına planla'); expect(src).toContain('Antrenmanı Başlat'); expect(src).toContain('Elle yapılan');
   });
+
+  it('Capacitor eklenti Proxy\'si Promise\'ten çıplak döndürülmez (.then hatası) ve klan onay kutusu kendi stilini kullanır', () => {
+    const w = readFileSync('web-app/src/game/widget.ts', 'utf8'); expect(w).toMatch(/\{ p: registerPlugin/); expect(w).not.toMatch(/\bb\.(update|clear|status|pin)\(/);
+    expect(readFileSync('web-app/src/screens/clanApplyUi.tsx', 'utf8')).toContain('cl3-ck'); expect(readFileSync('web-app/src/styles.css', 'utf8')).toContain('.cl3-ck{');
+  });
 });
