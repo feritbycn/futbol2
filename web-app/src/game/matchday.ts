@@ -62,8 +62,11 @@ export function gate(s: Save, now = Date.now()): { ok: boolean; reason?: 'not_re
 /** "Maç Tarihine Git" hakkı kullanıldığında: hazırlık/kickoff beklemesi atlanır (hak boşa gitmesin). Kadro bu anda açıklanıp kilitlenir; maç hemen başlatılabilir. Yalnız kişisel manuel kariyer; oynanmış/başlamış maça dokunmaz. */
 export function skipWait(s: Save, now = Date.now()): boolean {
   if (!on(s)) return false; const e = ensure(s, now); if (!e || e.status === 'IN_PROGRESS' || e.status === 'FINISHED' || e.status === 'READY_WAITING_USER') return false;
-  if (e.status === 'DRAFT') publish(s, e, now); catchUp(s); e.kickoffAt = Math.min(e.kickoffAt, now); e.publishAt = Math.min(e.publishAt, now); e.status = 'READY_WAITING_USER'; e.readyAt = now; return true;
+  if (e.status === 'DRAFT') publish(s, e, now); catchUp(s); e.kickoffAt = Math.min(e.kickoffAt, now); e.publishAt = Math.min(e.publishAt, now); e.status = 'READY_WAITING_USER'; e.readyAt = now;
+  NL.addEntry(s, { id: `mskip:${e.matchId}`, cat: 'match', icon: 'clock', tone: 'neu', key: 'match.skip', title: 'Maç Tarihine Git hakkı kullanıldı', body: 'Maç saati beklemesi atlandı; maç başlatılabilir. Kadro açıklandı ve kilitlendi.', go: 'prematch' }, now); return true;
 }
+/** Erken başlatma denemesi günlüğe yazılır (dakika başına bir kez). */
+export function logBlocked(s: Save, waitMs: number, now = Date.now()) { NL.addEntry(s, { id: `mblk:${Math.floor(now / 60000)}`, cat: 'match', icon: 'clock', tone: 'neu', key: 'match.blocked', title: 'Maç henüz başlatılamıyor', body: `Maç saatine ${Math.ceil(waitMs / 60000)} dk var. Kadro açıklandı ve kilitli; maç saatinde “Maçı Başlat” açılır. İstersen “Beklemeyi atla” ile günlük hakkını kullanabilirsin.`, go: 'prematch' }, now); }
 export function markStarted(s: Save, fid: string, now = Date.now()) { const e = st(s).md[keyOf(s, fid)]; if (e && e.status !== 'IN_PROGRESS' && e.status !== 'FINISHED') { e.status = 'IN_PROGRESS'; e.actualStartedAt = now; } }
 export function markFinished(s: Save, fid: string, now = Date.now()) { const S = st(s); const e = S.md[keyOf(s, fid)]; if (e && e.status !== 'FINISHED') { e.status = 'FINISHED'; e.actualFinishedAt = now; } if (on(s) || e) S.lastFinishAt = now; }
 export const isLocked = (s: Save) => { const v = view(s); return v.locked && (v.status === 'PUBLISHED_LOCKED' || v.status === 'READY_WAITING_USER'); };

@@ -9,6 +9,10 @@ describe('Maç Tarihine Git hakkı kickoff beklemesini atlar', () => {
     const s = mk(); s.nextMatchAt = T0 + 60 * MIN; MD.tick(s, T0); expect(MD.gate(s, T0).ok).toBe(false);
     expect(MD.skipWait(s, T0 + 1000)).toBe(true); expect(MD.gate(s, T0 + 1000).ok).toBe(true); expect(MD.view(s, T0 + 1000).canStart).toBe(true); expect(MD.skipWait(s, T0 + 2000)).toBe(false);
   });
+  it('günlüğe yansır: atlama ve engellenen erken başlatma Loglar\'a yazılır (dakikada bir)', () => {
+    const s = mk(); s.nextMatchAt = T0 + 60 * MIN; MD.tick(s, T0); MD.logBlocked(s, 30 * MIN, T0); MD.logBlocked(s, 30 * MIN, T0 + 1000); const L = () => (s as any).nlog as any[];
+    expect(L().filter((x) => x.key === 'match.blocked').length).toBe(1); MD.skipWait(s, T0 + 5000); expect(L().filter((x) => x.key === 'match.skip').length).toBe(1);
+  });
   it('kaynak: jumpToMatch skipWait kullanır; maç gününde bekleme varken buton açık', () => {
     const c = readFileSync('web-app/src/screens/matchTimeCard.tsx', 'utf8'); expect(c).toContain('MD.skipWait(x)'); expect(c).toContain('MD.view(s).canStart');
   });
