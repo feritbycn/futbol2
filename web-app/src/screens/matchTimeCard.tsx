@@ -5,6 +5,7 @@ import { useStore } from '../game/store';
 import * as G from '../game/state';
 import * as Cal from '../game/calendar';
 import * as S from '@fi/shared';
+import * as MD from '../game/matchday';
 import * as CTm from '../game/careerTime';
 import { playAd } from '../game/ads';
 import { Emblem } from '../ui/common';
@@ -14,10 +15,10 @@ export const fmtMs = (ms: number) => { const t = Math.max(0, Math.round(ms / 100
 /** Maç Tarihine Git: önce doğrula, sunucudan hak al (tek-kez anahtar), sonra takvimi maç gününe ilerlet. Başarısızsa hak iade edilir. Aradaki günler Cal.advanceDay ile TEK TEK işlenir. */
 export async function jumpToMatch(): Promise<{ ok: boolean; err?: string; resetMs?: number; days?: number }> {
   const st = useStore.getState(); const s = st.save as G.Save; const nm = Cal.nextMatch(s); const nd = Cal.nextUserDay(s); if (!nm || nd === undefined || s.seasonStarted === false) return { ok: false, err: 'none' };
-  const cal = Cal.calRead(s); if (nd <= cal.day) return { ok: false, err: 'already_today' };
+  const cal = Cal.calRead(s); const waiting = nd <= cal.day && !MD.gate(s).ok; /* maç günündeyiz ama kickoff bekleniyor: hak bu beklemeyi atlar */ if (nd <= cal.day && !waiting) return { ok: false, err: 'already_today' };
   const c = await CTm.claimJump(s); if (!c.ok) return { ok: false, err: c.err, resetMs: c.resetMs };
-  const r = st.mutate((x: G.Save) => { const res = Cal.goToNextMatch(x); if (res.days > 0) (x as any).calTick = { at: Date.now() }; return res; }) as any;
-  if (!r || !r.days) { await c.release(); return { ok: false, err: r?.reason || 'blocked' }; }
+  const r = st.mutate((x: G.Save) => { const res = nd > cal.day ? Cal.goToNextMatch(x) : ({ ok: true, days: 0 } as any); if (res.days > 0) (x as any).calTick = { at: Date.now() }; const skipped = MD.skipWait(x); return { ...res, skipped }; }) as any;
+  if (!r || (!r.days && !r.skipped)) { await c.release(); return { ok: false, err: r?.reason || 'blocked' }; }
   return { ok: true, days: r.days };
 }
 /** Reklamla süreyi azalt: reklam TAMAMLANMADAN ödül yok; yüklenmezse/kapatılırsa hak tüketilmez. */
@@ -44,7 +45,7 @@ export function MatchTimeCard() {
     <div className="mtc-stats"><span><small>{L('Kalan oyun günü', 'Game days left')}</small><b>{matchDay ? L('Maç günü', 'Match day') : left}</b></span><span><small>{L('Kalan gerçek süre', 'Real time left')}</small><b>{matchDay || !started ? '—' : fmtMs(eta?.realMs ?? 0)}</b></span><span><small>{L('Ücretsiz atlama', 'Free jumps')}</small><b>{js ? `${js.left}/${js.max}` : '…'}</b></span><span><small>{L('Reklamla hızlandırma', 'Ad speed-ups')}</small><b>{ad ? `${ad.left}/${ad.max}` : '…'}</b></span></div>
     <div className="mtc-bar" role="progressbar" aria-valuenow={Math.round(prog * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.round(prog * 100)}%` }} /></div>
     <div className="mtc-btns">
-      <button className="btn sm" disabled={busy || matchDay || !started || !js || js.left <= 0} onClick={() => run(async () => { const r = await jumpToMatch(); return r; }, L('Maç gününe gelindi.', 'Match day reached.'))}>{jumpLbl}</button>
+      <button className="btn sm" disabled={busy || (matchDay && MD.view(s).canStart) || !started || !js || js.left <= 0} onClick={() => run(async () => { const r = await jumpToMatch(); return r; }, L('Maç gününe gelindi.', 'Match day reached.'))}>{jumpLbl}</button>
       <button className="btn sm sec" disabled={busy || matchDay || !started || !ad || ad.left <= 0} onClick={() => run(adSpeedUp, L('Kalan süre yarıya indi.', 'Remaining time cut.'))}>{L('Reklamla Süreyi Azalt', 'Watch Ad to Cut Time')}</button>
       <button className="btn sm sec" onClick={() => go('home')}>{L('Normal İlerlemeyi Bekle', 'Wait Normally')}</button>
       <button className="btn sm sec" onClick={() => go('autotd')}>{L('Teknik Ekibe Devret', 'Hand to Staff')}</button>
