@@ -58,6 +58,7 @@ export const ROUTE_MAP: Record<string, { main: Main; tab: string }> = {
   liveScore: { main: 'center', tab: 'Taraftarlar' },
   staffTeam: { main: 'center', tab: 'Merkez' },
   giftCode: { main: 'settings', tab: 'Hesap ve destek' },
+  complaints: { main: 'settings', tab: 'Şikayetlerim' },
   autotd: { main: 'team', tab: 'Teknik Direktör Merkezi' },
   gmarket: { main: 'transfer', tab: 'Online Pazar' },
   vdwatch: { main: 'transfer', tab: 'Online Pazar' },
