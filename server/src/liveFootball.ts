@@ -4,10 +4,11 @@
 import type { Store } from './store';
 import { safeGet, validateUrl, type Fetched } from './ssrf';
 import { LF_SEED } from './liveSeed';
+import { LF_PROVIDERS } from './liveProviders';
 
 export type TStatus = 'taslak' | 'yayinda' | 'gizli' | 'arsiv';
 export type MStatus = 'planned' | 'live' | 'ht' | 'ft' | 'postponed' | 'cancelled' | 'abandoned' | 'unknown';
-export interface LfTeam { id: string; realName: string; alts: string[]; publicName: string; publicShort: string; country: string; league?: string; category: 'M' | 'F'; crest?: string; order: number; status: TStatus; nameApproved: boolean; rightsOk: boolean; providerIds: Record<string, string>; sourceId?: string; backupSourceId?: string; keepData: 'show' | 'pause'; version: number; createdAt: number; updatedAt: number }
+export interface LfTeam { id: string; realName: string; alts: string[]; publicName: string; publicShort: string; country: string; league?: string; category: 'M' | 'F'; crest?: string; order: number; status: TStatus; nameApproved: boolean; rightsOk: boolean; providerIds: Record<string, string>; sourceId?: string; backupSourceId?: string; refUrl?: string; touched?: boolean; keepData: 'show' | 'pause'; version: number; createdAt: number; updatedAt: number }
 export interface Mapping { matches?: string; id?: string; homeId?: string; homeName?: string; awayId?: string; awayName?: string; homeScore?: string; awayScore?: string; status?: string; minute?: string; extra?: string; startUtc?: string; league?: string; goals?: string; verifiedAt?: string; statusMap?: Record<string, MStatus>; goal?: { id?: string; side?: string; player?: string; playerId?: string; minute?: string; kind?: string; cancelled?: string }; selectors?: Record<string, string> }
 export interface LfSource { id: string; name: string; type: 'json' | 'html' | 'embed' | 'manual'; url: string; permission: { ok: boolean; note: string; playerNames?: boolean; commercial?: boolean }; mapping: Mapping; matchBy: 'providerTeamId' | 'name'; allowedParams: string[]; params: Record<string, string>; tz: string; intervalSec: 15 | 30 | 60 | 120; minIntervalSec: number; timeoutMs: number; enabled: boolean; priority: number; backupId?: string; version: number; history: { version: number; at: number; by: string; cfg: any }[]; lastTest?: TestResult; publishedVersion?: number; createdAt: number; updatedAt: number; paused?: boolean }
 export interface TestResult { at: number; ok: boolean; kind: 'ok' | 'access_error' | 'mapping_error' | 'invalid_score' | 'no_match' | 'stale' | 'unsupported'; http?: number; ms?: number; matched?: boolean; match?: Norm; missing: string[]; err?: string; sample?: string; verified: boolean }
@@ -54,6 +55,30 @@ export class LiveFootball {
         const now = this.now(); const id = await this.nextTeamId(); const t: LfTeam = { id, realName: real, alts: [], publicName: pub, publicShort: short, country, category: 'M', order: 1000 + added, status: 'taslak', nameApproved: false, rightsOk: false, providerIds: {}, keepData: 'show', version: 1, createdAt: now, updatedAt: now }; await this.store.kvPut(`lf:team:${id}`, t); await this.store.kvPut(key, id); teams.push(t); added++; }
       if (added) await this.audit('seed', actor, 'başlangıç kataloğu', null, { added }); return { added, skipped }; });
   }
+
+  /** 58 takımlık sağlayıcı listesi: idempotent. Mevcut kayıtlar silinmez; yalnız EKSİK alanlar (kaynak sayfa, sağlayıcı ID) doldurulur.
+   *  Durum, ad onayı, hak onayı, özgün ad ve kullanıcı tercihleri değişmez. Hiç düzenlenmemiş taslakta (sürüm 1) kısa ad farkı güncellenir; aksi halde çakışma olarak raporlanır.
+   *  Kaynak kaydı: izin bekliyor, kapalı, durdurulmuş; takımlar yayına ancak admin onayı + izin + doğrulama sonrası çıkar. */
+  async importProviders(rows: [string, string, string, string, string, number, string][] = LF_PROVIDERS, opts: { apply: boolean; actor: string } = { apply: true, actor: 'system' }) {
+    return this.lock(async () => {
+      const out = { rows: rows.length, add: 0, update: 0, same: 0, errors: [] as { line: number; err: string }[], conflicts: [] as { line: number; err: string }[] };
+      const CC: Record<string, string> = { TR: 'Türkiye', ES: 'İspanya', GB: 'İngiltere', DE: 'Almanya', FR: 'Fransa', IT: 'İtalya', PT: 'Portekiz', NL: 'Hollanda', SA: 'Suudi Arabistan', US: 'ABD' };
+      const HOST: Record<string, RegExp> = { sofascore: /(^|\.)sofascore\.com$/ };
+      const srcIds = new Map<string, string>(); const teams = await this.teams(); const now = this.now();
+      for (let i = 0; i < rows.length; i++) { const [real, pub, short, cc, prov, pid, url] = rows[i]; const line = i + 1;
+        if (!real || !pub || !/^[A-Z0-9]{2,5}$/.test(short) || !CC[cc] || !/^[a-z0-9_-]{2,30}$/.test(prov) || !Number.isInteger(pid) || pid <= 0) { out.errors.push({ line, err: 'bad_row' }); continue; }
+        let u: URL; try { u = new URL(url); } catch { out.errors.push({ line, err: 'bad_url' }); continue; } if (u.protocol !== 'https:' || u.username || u.password || !(HOST[prov] || /./).test(u.hostname)) { out.errors.push({ line, err: 'bad_url' }); continue; }
+        const sid = `src-${prov}`; if (!srcIds.has(prov)) { srcIds.set(prov, sid); if (opts.apply && !(await this.source(sid))) { const base = `https://${u.hostname.replace(/^www\./, 'www.')}`; await this.store.kvPut(`lf:src:${sid}`, { id: sid, name: `${prov} (referans — izin bekliyor)`, type: 'html', url: base, permission: { ok: false, note: 'Sağlayıcı izni bekleniyor' }, mapping: {}, matchBy: 'providerTeamId', allowedParams: [], params: {}, tz: 'UTC', intervalSec: 30, minIntervalSec: 30, timeoutMs: 8000, enabled: false, paused: true, priority: 100, version: 1, history: [], createdAt: now, updatedAt: now } satisfies LfSource); await this.audit('source_import', opts.actor, 'sağlayıcı kaynağı taslak', null, { id: sid }, sid); } }
+        const idStr = String(pid); const cur = teams.find((t) => t.providerIds[sid] === idStr) || teams.find((t) => norm(t.realName) === norm(real) && t.country === CC[cc]);
+        if (!cur) { out.add++; if (opts.apply) { if (teams.some((t) => t.publicShort === short || norm(t.publicName) === norm(pub))) { out.add--; out.conflicts.push({ line, err: 'short_or_name_taken' }); continue; } const id = await this.nextTeamId(); const t: LfTeam = { id, realName: real, alts: [], publicName: pub, publicShort: short, country: CC[cc], category: 'M', order: 1000 + i, status: 'taslak', nameApproved: false, rightsOk: false, providerIds: { [sid]: idStr }, sourceId: sid, refUrl: url, keepData: 'show', version: 1, createdAt: now, updatedAt: now }; await this.store.kvPut(`lf:team:${id}`, t); await this.store.kvPut(`lf:seedkey:${norm(real)}:${norm(CC[cc])}`, id); teams.push(t); } continue; }
+        const nx: LfTeam = { ...cur, providerIds: { ...cur.providerIds } }; let ch = false;
+        if (!nx.providerIds[sid]) { nx.providerIds[sid] = idStr; ch = true; } else if (nx.providerIds[sid] !== idStr) out.conflicts.push({ line, err: 'provider_id_differs' });
+        if (!nx.sourceId) { nx.sourceId = sid; ch = true; } if (!nx.refUrl) { nx.refUrl = url; ch = true; }
+        if (cur.publicShort !== short) { if (cur.status === 'taslak' && !cur.touched && !teams.some((t) => t.id !== cur.id && t.publicShort === short)) { nx.publicShort = short; ch = true; } else out.conflicts.push({ line, err: 'short_differs' }); }
+        if (ch) { out.update++; if (opts.apply) { nx.version = cur.version + 1; nx.updatedAt = now; await this.store.kvPut(`lf:team:${cur.id}`, nx); teams[teams.findIndex((t) => t.id === cur.id)] = nx; } } else out.same++; }
+      if (opts.apply && (out.add || out.update)) await this.audit('providers_import', opts.actor, 'sağlayıcı listesi', null, { add: out.add, update: out.update }, '');
+      return out; });
+  }
   /** CSV önizleme/içe aktarma: tekil kısa ad ve (gerçek ad+ülke) çakışması raporlanır. */
   async importCsv(csv: string, opts: { apply: boolean; actor: string }): Promise<{ rows: number; add: number; errors: { line: number; err: string }[]; conflicts: { line: number; err: string }[]; applied: number }> {
     const lines = csv.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim()); const out = { rows: Math.max(0, lines.length - 1), add: 0, errors: [] as any[], conflicts: [] as any[], applied: 0 }; const teams = await this.teams(); const shorts = new Set(teams.map((t) => t.publicShort)); const reals = new Set(teams.map((t) => `${norm(t.realName)}|${t.country}`)); const todo: string[][] = [];
@@ -65,10 +90,11 @@ export class LiveFootball {
   async saveTeam(t: Partial<LfTeam> & { id?: string }, actor: string): Promise<{ ok: true; team: LfTeam } | { ok: false; err: string }> {
     return this.lock(async () => { const cur = t.id ? await this.team(t.id) : undefined; if (t.id && !cur) return { ok: false as const, err: 'not_found' }; const m = { ...(cur || {}), ...t } as LfTeam;
       if (!m.realName || !m.publicName || !/^[A-Z0-9]{2,5}$/.test(m.publicShort || '') || !m.country) return { ok: false as const, err: 'bad_input' }; if (norm(m.realName) === norm(m.publicName)) return { ok: false as const, err: 'public_name_equals_real' };
+      if (m.refUrl) { const v = validateUrl(m.refUrl, ['*'], [443]); try { const u = new URL(m.refUrl); if (u.protocol !== 'https:' || u.username || u.password || (v.ok === false && v.err !== 'host_not_allowed')) return { ok: false as const, err: 'bad_ref_url' }; } catch { return { ok: false as const, err: 'bad_ref_url' }; } }
       const all = await this.teams(); if (all.some((x) => x.id !== m.id && x.publicShort === m.publicShort)) return { ok: false as const, err: 'short_taken' }; if (all.some((x) => x.id !== m.id && norm(x.publicName) === norm(m.publicName))) return { ok: false as const, err: 'public_name_taken' };
       if (all.some((x) => x.id !== m.id && norm(x.realName) === norm(m.realName) && x.country === m.country && x.category === (m.category || 'M') && JSON.stringify(x.providerIds) === JSON.stringify(m.providerIds || {}))) return { ok: false as const, err: 'duplicate_team' };
       if (cur && (t as any).status && (t as any).status !== cur.status) return { ok: false as const, err: 'use_status_action' }; // durum yalnız publish/hide/archive eylemleriyle
-      const now = this.now(); const dflt: any = { alts: [], category: 'M', order: 1000, nameApproved: false, rightsOk: false, providerIds: {}, keepData: 'show' }; const out: LfTeam = { ...dflt, ...m, id: cur?.id || (await this.nextTeamId()), version: (cur?.version ?? 0) + 1, createdAt: cur?.createdAt ?? now, updatedAt: now, status: cur?.status ?? 'taslak' };
+      const now = this.now(); const dflt: any = { alts: [], category: 'M', order: 1000, nameApproved: false, rightsOk: false, providerIds: {}, keepData: 'show' }; const out: LfTeam = { ...dflt, ...m, id: cur?.id || (await this.nextTeamId()), version: (cur?.version ?? 0) + 1, createdAt: cur?.createdAt ?? now, updatedAt: now, status: cur?.status ?? 'taslak', touched: true };
       if (!cur) out.status = 'taslak'; await this.store.kvPut(`lf:team:${out.id}`, out); await this.audit(cur ? 'team_edit' : 'team_add', actor, '', cur ? { ...cur, realName: '***' } : null, { ...out, realName: '***' }, out.id); return { ok: true as const, team: out }; });
   }
   /** Yayın koşulları: onaylı özgün ad, hak/marka incelemesi, kaynak seçili+yayınlı+izinli+testi başarılı ve takım eşlemesi doğrulanmış. */
@@ -132,6 +158,7 @@ export class LiveFootball {
   async testSource(id: string, teamId: string | undefined, actor: string): Promise<TestResult> {
     const s = await this.source(id); const base = (r: Partial<TestResult>): TestResult => ({ at: this.now(), ok: false, kind: 'access_error', missing: [], verified: false, ...r });
     if (!s) return base({ err: 'not_found' }); if (s.type === 'embed') return base({ kind: 'unsupported', err: 'embed_view_only' }); if (s.type === 'manual') return base({ kind: 'unsupported', err: 'manual_test_via_test_center' });
+    if (!s.permission.ok) return base({ kind: 'access_error', err: 'permission_required' }); // izin onaylanmadan dış siteye istek atılmaz
     const f = await this.fetchSource(s); let r: TestResult; if (!f.ok) r = base({ http: f.status, ms: f.ms, err: f.err, kind: 'access_error' }); else {
       const p = this.parse(f, s); const sample = f.body.slice(0, 600).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c] as string)); if (p.err) r = base({ http: f.status, ms: f.ms, kind: p.err === 'unsupported' ? 'unsupported' : 'mapping_error', err: p.err, sample });
       else { const t = teamId ? await this.team(teamId) : undefined; if (!t) r = base({ ok: true, http: f.status, ms: f.ms, kind: 'ok', matched: false, missing: ['team_for_match'], sample, err: 'team_not_selected' });

@@ -276,7 +276,7 @@ export function createApp(store: Store, cfg: Cfg) {
   // V4.0.4.1 — gerçek futbol favori takım canlı skoru. Üretimde bayrak/yapılandırma KAPALI; test merkezi yalnız yetkili test hesaplarına görünür.
   const lf = new LiveFootball(store, cfg.now || Date.now, (cfg as any).lfFetcher, (id) => process.env[`LF_SECRET_${id.replace(/[^A-Za-z0-9]/g, '_')}`]); const lm = new LiveMatches(lf, store, cfg.now || Date.now);
   const lfOn = async () => !!(await flags.all()).liveScore;
-  void lf.seed('system').catch(() => undefined);
+  void lf.seed('system').then(() => lf.importProviders(undefined, { apply: true, actor: 'system' })).catch(() => undefined);
   app.get('/api/lf/catalog', auth, async (q, r) => r.json({ teams: await lf.catalog({ q: q.query.q as string, country: q.query.country as string, league: q.query.league as string }) }));
   app.get('/api/lf/me', auth, async (q, r) => { const uid = Number((q as any).user.id); const pref = await lm.pref(uid); const t = pref.teamId ? await lf.team(pref.teamId) : undefined; r.json({ pref, team: t ? { ...lf.pubTeam(t), selectable: t.status === 'yayinda', unavailable: t.status !== 'yayinda' ? (t.status === 'gizli' ? 'hidden' : 'archived') : undefined } : null }); });
   app.put('/api/lf/pref', auth, async (q, r) => { const o = await lm.setPref(Number((q as any).user.id), q.body || {}); r.status(o.ok ? 200 : 400).json(o); });
@@ -295,6 +295,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/admin/lf/team/:id/check', admin, LFA(async (q) => lf.publishCheck(String(q.params.id))));
   app.post('/admin/lf/seed', admin, LFA(async (q) => ({ ok: true, ...(await lf.seed(who(q))) })));
   app.post('/admin/lf/csv', admin, LFA(async (q) => ({ ok: true, ...(await lf.importCsv(String(q.body?.csv || '').slice(0, 200_000), { apply: !!q.body?.apply, actor: who(q) })) })));
+  app.post('/admin/lf/providers', admin, LFA(async (q) => { const arr = Array.isArray(q.body?.items) ? q.body.items.slice(0, 500) : null; if (!arr) return { ok: false, err: 'bad_input' }; const rows = arr.map((x: any) => [String(x.realName || ''), String(x.displayName || ''), String(x.shortName || ''), String(x.countryCode || ''), String(x.provider || ''), Number(x.providerTeamId), String(x.sourceUrl || '')]) as any; return { ok: true, ...(await lf.importProviders(rows, { apply: !!q.body?.apply, actor: who(q) })) }; }));
   app.get('/admin/lf/sources', admin, LFA(async () => ({ sources: await lf.sources() })));
   app.post('/admin/lf/source', admin, LFA(async (q) => lf.saveSource(q.body || {}, who(q))));
   app.post('/admin/lf/source/:id/test', admin, LFA(async (q) => ({ ok: true, result: await lf.testSource(String(q.params.id), q.body?.teamId, who(q)) })));
