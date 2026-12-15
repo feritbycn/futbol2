@@ -6,9 +6,10 @@ import * as V34 from '../game/v34';
 import * as WM from '../game/worldmkt';
 import * as MS from '../game/matchservice';
 import { Page } from './main';
-import { PlayerCard } from '../ui/card';
+import { PlayerCard, CardBack } from '../ui/card';
+import { FlipBox } from '../ui/FlipBox';
 import { Select } from '../ui/Select';
-import { Flag, Icon } from '../ui/common';
+import { Flag, Icon, Modal } from '../ui/common';
 import { playAd, adMode } from '../game/ads';
 import { ECO } from '../game/ecoCfg';
 
@@ -17,12 +18,38 @@ const fmt = (n: number) => n.toLocaleString('tr-TR');
 /** Yalnız GÖSTERİM: saniyelik yeniden çizim; otoriter süre kayıttaki endAt'tan okunur. Ekran kapanınca temizlenir. */
 function useTick(ms = 1000) { const [, f] = useState(0); useEffect(() => { const i = setInterval(() => f((n) => n + 1), ms); return () => clearInterval(i); }, [ms]); }
 const mmss = (ms: number) => { const t = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`; };
-const ERR: Record<string, [string, string]> = { 'scout.busy': ['Zaten aktif bir araştırma var.', 'A search is already active.'], 'transfer.noMoney': ['Yetersiz bakiye.', 'Insufficient balance.'], 'common.error': ['İşlem yapılamadı.', 'Failed.'], 'camp.noMatch': ['Hedef maç yok.', 'No target match.'], 'camp.matchLive': ['Maç başladı; kamp başlatılamaz.', 'Match is live; no camp.'], 'camp.exists': ['Bu maç için kamp zaten var.', 'Camp already exists for this match.'], 'camp.busy': ['Başka bir kamp sürüyor.', 'Another camp is active.'] };
+const ERR: Record<string, [string, string]> = { 'transfer.windowClosed': ['Transfer dönemi kapalı.', 'Transfer window is closed.'], 'transfer.already': ['Oyuncu zaten sizin kadronuzda.', 'Already in your squad.'], 'transfer.squadFull': ['Kadro dolu.', 'Squad full.'], 'transfer.moved': ['Oyuncu başka kulübe geçti.', 'Player moved.'], 'transfer.unknown': ['Oyuncu bulunamadı.', 'Unknown player.'], 'transfer.freeAfterClose': ['Dönem kapalı: serbest oyuncu şartları uygun değil.', 'Closed window.'], 'transfer.freeQuota': ['Serbest oyuncu kontenjanı doldu.', 'Free quota full.'], 'scout.busy': ['Zaten aktif bir araştırma var.', 'A search is already active.'], 'transfer.noMoney': ['Yetersiz bakiye.', 'Insufficient balance.'], 'common.error': ['İşlem yapılamadı.', 'Failed.'], 'camp.noMatch': ['Hedef maç yok.', 'No target match.'], 'camp.matchLive': ['Maç başladı; kamp başlatılamaz.', 'Match is live; no camp.'], 'camp.exists': ['Bu maç için kamp zaten var.', 'Camp already exists for this match.'], 'camp.busy': ['Başka bir kamp sürüyor.', 'Another camp is active.'] };
 const AD_ERR: Record<string, [string, string]> = { ad_disabled: ['Reklamla hızlandırma şu an kapalı', 'Ad speed-up is off'], ad_used: ['Bu araştırma için reklam hakkı kullanıldı', 'Ad already used for this research'], too_short: ['Kalan süre çok kısa', 'Too little time left'], daily_limit: ['Günlük reklam sınırına ulaşıldı', 'Daily ad limit reached'], no_job: ['Aktif araştırma yok', 'No active research'], ads_unavailable: ['Bu cihazda ödüllü reklam kullanılamıyor', 'Rewarded ads unavailable on this device'], no_fill: ['Reklam gösterilemedi/kapatıldı; süre değişmedi', 'Ad not shown/closed; time unchanged'], offline: ['Sunucuya ulaşılamadı; süre değişmedi', 'Server unreachable; time unchanged'], guest_no_reward: ['Hesap girişi gerekli; süre değişmedi', 'Sign in required; time unchanged'] };
 const errT = (e?: string) => (e && ERR[e] ? L(...ERR[e]) : L('İşlem yapılamadı.', 'Failed.'));
 
+
+/** Gözlemci adayı detayı: kart ön/arka yüz, gerçek istatistikler, aynı ekranda onaylı satın alma ve teklif. */
+function CandDetail({ id, onClose }: { id: string; onClose: () => void }) {
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
+  const [step, setStep] = useState<'view' | 'confirm' | 'offer'>('view'); const [bid, setBid] = useState(''); const [msg, setMsg] = useState(''); const [done, setDone] = useState(false);
+  const cd = V34.candidate(s, id); const q = V34.scoutQuote(s, id); const mine = s.players.find((x) => x.id === id);
+  const p = mine || cd?.p; if (!p) return <Modal onClose={onClose}><div className="sm">{L('Futbolcu bulunamadı.', 'Player not found.')}</div><button className="btn sec full" onClick={onClose}>{L('Kapat', 'Close')}</button></Modal>;
+  const st = p.stats, m = st?.apps || 0, nd = (v: any) => (m > 0 ? v : '—');
+  const rows: [string, any][] = [[L('Maç', 'Apps'), m || '—'], [L('Gol', 'Goals'), nd(st?.goals)], [L('Asist', 'Assists'), nd(st?.assists)], [L('Ortalama puan', 'Avg rating'), m > 0 ? (st.ratingSum / m).toFixed(1) : '—'], [L('Sarı / Kırmızı', 'Yellow / Red'), nd(`${st?.yellow} / ${st?.red}`)]];
+  const buy = (bidv?: number) => { const r = mut((x: G.Save) => V34.scoutBuy(x, id, q.price, bidv)); if (r?.ok) { setDone(true); setMsg(L('Satın alındı', 'Purchased')); notify(L('Satın alındı', 'Purchased')); } else setMsg(r?.err === 'counter' ? L(`Teklif reddedildi. Karşı teklif: $${fmt(r.counter || 0)}`, `Rejected. Counter: $${fmt(r.counter || 0)}`) : r?.err === 'price_changed' ? L(`Fiyat değişti: $${fmt(r.counter || 0)}. Yeniden onaylayın.`, 'Price changed.') : errT(r?.err)); };
+  const own = WM.clubName(s, cd?.own ?? null);
+  return <Modal onClose={onClose}><div className="tdd"><div className="tdd-l"><FlipBox front={<div style={{ width: '100%' }}><PlayerCard p={p} variant="large" /></div>} back={<CardBack p={p} />} /></div><div className="tdd-r">
+    <div className="sm"><b>{p.name}</b> · {p.position} · GEN <b className="gold">{p.ovr}</b>/{p.potential} · {p.age} {L('yaş', 'y')}<br />{own} · {L('Ücret', 'Wage')} ${fmt(q.salary)}/{L('hf', 'wk')} · {L('Sözleşme', 'Contract')} {q.seasonsLeft || '—'} {L('sezon', 'seasons')}</div>
+    <div className="tdd-secs"><h4>{L('İstatistikler', 'Stats')}</h4>{rows.map(([k, v]) => <div className="r" key={k}><span>{k}</span><b>{v}</b></div>)}{m === 0 && <div className="sm mut">{L('Henüz maç verisi yok.', 'No match data yet.')}</div>}</div>
+    {done || mine ? <div className="sm" style={{ color: '#43e08a' }}><b>{L('Satın alındı', 'Purchased')}</b> {msg && '· '}{L('Kadronuza eklendi.', 'Added to your squad.')}</div> : step === 'view' ? <div className="row" style={{ gap: 6, marginTop: 8 }}>
+      <button className="btn" style={{ flex: 1, minHeight: 44 }} disabled={!q.ok} onClick={() => setStep('confirm')}>{L('Satın Al', 'Buy')} · ${fmt(q.price)}</button><button className="btn sec" style={{ flex: 1, minHeight: 44 }} disabled={!q.ok} onClick={() => { setBid(String(q.price)); setStep('offer'); }}>{L('Teklif Ver', 'Make offer')}</button>
+      {!q.ok && <div className="sm" style={{ color: '#ff9d9d', width: '100%' }}>{L('Bu aday artık uygun değil: ', 'Not available: ')}{errT(q.err)}</div>}</div>
+      : <div className="card" style={{ marginTop: 8 }}><b>{step === 'confirm' ? L('Satın alma onayı', 'Confirm purchase') : L('Teklif', 'Offer')}</b>
+        <div className="sm">{L('Oyuncu', 'Player')}: {p.name} · GEN {p.ovr}<br />{L('Fiyat', 'Price')}: ${fmt(q.price)}<br />{L('Maaş', 'Wage')}: ${fmt(q.salary)}/{L('hf', 'wk')} · {L('Sözleşme', 'Contract')}: {q.seasonsLeft} {L('sezon', 'seasons')}<br />{L('Ek maliyet', 'Extra costs')}: ${fmt(q.extra)}<br /><b>{L('Toplam', 'Total')}: ${fmt(q.total)}</b><br />{L('Mevcut bakiye', 'Balance')}: ${fmt(q.balance)} · {L('Kalan', 'After')}: <span style={{ color: q.after < 0 ? '#ff9d9d' : undefined }}>${fmt(q.after)}</span></div>
+        {step === 'offer' && <input className="inp" inputMode="numeric" style={{ width: '100%', minHeight: 42, marginTop: 6 }} value={bid} onChange={(e) => setBid(e.target.value.replace(/\D/g, ''))} />}
+        <div className="row" style={{ gap: 6, marginTop: 8 }}><button className="btn" style={{ flex: 1, minHeight: 44 }} disabled={q.after < 0 && step === 'confirm'} onClick={() => (step === 'confirm' ? buy() : buy(Number(bid) || 0))}>{step === 'confirm' ? L('Onayla ve satın al', 'Confirm') : L('Teklifi gönder', 'Send offer')}</button><button className="btn sec" style={{ flex: 1, minHeight: 44 }} onClick={() => { setStep('view'); setMsg(''); }}>{L('Vazgeç', 'Cancel')}</button></div>
+        {q.after < 0 && step === 'confirm' && <div className="sm" style={{ color: '#ff9d9d' }}>{L('Yetersiz bakiye: satın alma kapalı.', 'Insufficient balance.')}</div>}</div>}
+    {msg && !done && <div className="sm" style={{ color: '#ffd166', marginTop: 6 }}>{msg}</div>}
+    <button className="btn sec full" style={{ minHeight: 44, marginTop: 8 }} onClick={onClose}>{L('Kapat', 'Close')}</button></div></div></Modal>;
+}
+
 export function Scout() {
-  useTick(); const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go);
+  useTick(); const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go); const [detail, setDetail] = useState<string | null>(null);
   const [c, setC] = useState<V34.Crit>({ ...V34.DEFAULT_CRIT }); const [cf, setCf] = useState(false); const v = V34.v34(s); const j = v.scout; const t = V34.now(s); const left = j ? Math.max(0, j.endAt - t) : 0; const mins = V34.scoutMinutes(s);
   const countries = [...new Set(WM.search(s, { limit: 4000 }).map((r) => r.p.nationality))].sort();
   const start = () => { const r = mut((x: G.Save) => V34.scoutStart(x, c)); setCf(false); notify(r.ok ? L('Araştırma başladı', 'Search started') : errT(r.err)); };
@@ -53,10 +80,10 @@ export function Scout() {
           {(!adc.ok || adMode() === 'off') && <div className="sm mut">{!adc.ok ? L(...(AD_ERR[adc.err || ''] || ['', ''])) : L(...AD_ERR.ads_unavailable)}</div>}
           <button className="btn sm sec" style={{ marginTop: 6 }} onClick={cancel}>{L('İptal (iade yok)', 'Cancel (no refund)')}</button></div>}
         {j && j.state === 'done' && <div style={{ marginTop: 6 }}>{j.found.length === 0 && <div className="sm" style={{ color: '#ffd166' }}>{L('Kriterlere uygun aday bulunamadı. Ölçütleri gevşetip yeni araştırma başlatın.', 'No candidate matched. Loosen the criteria and search again.')}</div>}
-          <div className="v34-cands">{j.found.map((id) => { const cd = V34.candidate(s, id); if (!cd) return null; const p = cd.p; return <div key={id} className="trow"><PlayerCard p={p} variant="mini" /><div className="mid"><div className="nm"><Flag cc={p.nationality} /><span>{p.name}</span></div><div className="meta">{p.position} · {p.age} {L('yaş', 'y')} · {p.ovr}/{p.potential}</div><div className="sm">{WM.clubName(s, cd.own ?? null)} · ${fmt(cd.price)} · {fmt(WM.contractOf(s, id)?.salary || 0)}/{L('hf', 'wk')}</div><div className="sm" style={{ color: cd.available ? '#43e08a' : '#ff9d9d' }}>{cd.available ? L('Uygun', 'Available') : L('Artık uygun değil', 'No longer available')}</div></div>
-            <div className="rt"><button className="btn sm sec" onClick={() => mut((x: G.Save) => G.toggleWatch(x, id))}>{(s.watchlist || []).includes(id) ? L('Takipte', 'Watching') : L('Takip et', 'Watch')}</button><button className="btn sm" disabled={!cd.available} onClick={() => go('worldMarket')}>{L('Teklif / Satın al', 'Offer / Buy')}</button></div></div>; })}</div>
+          <div className="v34-cands">{j.found.map((id) => { const cd = V34.candidate(s, id); if (!cd) return null; const p = cd.p; return <div key={id} className="trow" onClick={() => setDetail(id)} style={{ cursor: 'pointer' }}><PlayerCard p={p} variant="mini" /><div className="mid"><div className="nm"><Flag cc={p.nationality} /><span>{p.name}</span></div><div className="meta">{p.position} · {p.age} {L('yaş', 'y')} · {p.ovr}/{p.potential}</div><div className="sm">{WM.clubName(s, cd.own ?? null)} · ${fmt(cd.price)} · {fmt(WM.contractOf(s, id)?.salary || 0)}/{L('hf', 'wk')}</div><div className="sm" style={{ color: cd.available ? '#43e08a' : '#ff9d9d' }}>{cd.available ? L('Uygun', 'Available') : L('Artık uygun değil', 'No longer available')}</div></div>
+            <div className="rt"><button className="btn sm sec" onClick={(e) => { e.stopPropagation(); mut((x: G.Save) => G.toggleWatch(x, id)); }}>{(s.watchlist || []).includes(id) ? L('Takipte', 'Watching') : L('Takip et', 'Watch')}</button><button className="btn sm" disabled={!cd.available} onClick={(e) => { e.stopPropagation(); setDetail(id); }}>{L('Detay / Satın al', 'Detail / Buy')}</button></div></div>; })}</div>
           <button className="btn sm sec" style={{ marginTop: 6 }} onClick={() => mut((x: G.Save) => { const vv = V34.v34(x); if (vv.scout) { vv.scoutHist.unshift(vv.scout); vv.scoutHist = vv.scoutHist.slice(0, 10); vv.scout = undefined; } })}>{L('Yeni araştırma', 'New search')}</button></div>}</div>
-    </div></Page>;
+    </div>{detail && <CandDetail id={detail} onClose={() => setDetail(null)} />}</Page>;
 }
 
 const LV: V34.CampLevel[] = ['light', 'pro', 'elite']; const LVN: Record<string, [string, string]> = { light: ['Hafif Kamp', 'Light Camp'], pro: ['Profesyonel Kamp', 'Pro Camp'], elite: ['Elit Kamp', 'Elite Camp'] };

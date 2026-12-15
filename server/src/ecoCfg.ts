@@ -6,13 +6,17 @@ export type Cur = 'money' | 'gold' | 'diamond';
 export interface PackCfg { bronze: Cur; silver: Cur; gold: Cur; premium: Cur; special: Cur }
 export interface ObsCfg { adEnabled: boolean; adReducePct: number; adsPerResearch: number; dailyAdLimit: number; minRemainingSec: number }
 export interface GenCfg { startBudget: number; incomeMult: number; transferMult: number; wageMult: number; rewardMult: number; packMult: number; saleFeeMult: number; obsFeeMult: number; upgradeMult: number }
-export interface EcoCfg { v: number; td: TdCfg; packs: PackCfg; obs: ObsCfg; gen: GenCfg; updatedAt?: number; by?: string }
+/** Futbolcu paketi açılış efektleri: 6 GEN kademesi (alt sınır = min), süre (sn), ışık ve parçacık yoğunluğu (0-100). Efekt yalnız GÖRSELDİR; olasılıkları/sonucu değiştirmez. */
+export interface FxTierCfg { min: number; secs: number; light: number; particles: number }
+export interface PackFxCfg { enabled: boolean; sound: boolean; stadium: boolean; fireworks: boolean; postFx: boolean; tiers: FxTierCfg[] }
+export interface EcoCfg { v: number; td: TdCfg; packs: PackCfg; obs: ObsCfg; gen: GenCfg; packFx: PackFxCfg; updatedAt?: number; by?: string }
 export const ECO_DEFAULTS: EcoCfg = {
   v: 1,
   td: { star: { '1': [10_000, 30_000], '2': [40_000, 100_000], '3': [150_000, 350_000], '4': [500_000, 1_500_000], '5': [2_500_000, 10_000_000] }, specCoef: 0.03, levelCoef: 0.01, expCoef: 0.1, salaryRate: 0.002, severanceMatches: 4, sellMinPct: 50, sellMaxPct: 70, sellFeePct: 5, sellPerSeason: 5 },
   packs: { bronze: 'money', silver: 'money', gold: 'money', premium: 'gold', special: 'gold' },
   obs: { adEnabled: true, adReducePct: 50, adsPerResearch: 1, dailyAdLimit: 5, minRemainingSec: 60 },
   gen: { startBudget: 250_000, incomeMult: 1, transferMult: 1, wageMult: 1, rewardMult: 1, packMult: 1, saleFeeMult: 1, obsFeeMult: 1, upgradeMult: 1 },
+  packFx: { enabled: true, sound: true, stadium: true, fireworks: true, postFx: true, tiers: [{ min: 0, secs: 2, light: 30, particles: 25 }, { min: 60, secs: 2.5, light: 40, particles: 40 }, { min: 70, secs: 3.5, light: 60, particles: 60 }, { min: 80, secs: 4.5, light: 75, particles: 70 }, { min: 85, secs: 5.5, light: 85, particles: 80 }, { min: 90, secs: 7, light: 100, particles: 100 }] },
 };
 const num = (v: any, lo: number, hi: number, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
 const int = (v: any, lo: number, hi: number, d: number) => Math.round(num(v, lo, hi, d));
@@ -26,6 +30,11 @@ export function mergeEco(base: EcoCfg, o: any): { ok: true; cfg: EcoCfg } | { ok
   if (x.packs) { const p = { ...b.packs } as PackCfg; for (const k of Object.keys(p) as (keyof PackCfg)[]) if (x.packs[k] != null) { if (!CUR.includes(x.packs[k])) return { ok: false, err: 'bad_currency' }; p[k] = x.packs[k]; } out.packs = p; }
   if (x.obs) { const t = { ...b.obs, ...x.obs }; out.obs = { adEnabled: typeof t.adEnabled === 'boolean' ? t.adEnabled : b.obs.adEnabled, adReducePct: int(t.adReducePct, 5, 90, b.obs.adReducePct), adsPerResearch: int(t.adsPerResearch, 0, 5, b.obs.adsPerResearch), dailyAdLimit: int(t.dailyAdLimit, 0, 50, b.obs.dailyAdLimit), minRemainingSec: int(t.minRemainingSec, 0, 3600, b.obs.minRemainingSec) }; }
   if (x.gen) { const t = { ...b.gen, ...x.gen }; const m = (k: keyof GenCfg) => num(t[k], 0.1, 10, b.gen[k]); out.gen = { startBudget: int(t.startBudget, 10_000, 100_000_000, b.gen.startBudget), incomeMult: m('incomeMult'), transferMult: m('transferMult'), wageMult: m('wageMult'), rewardMult: m('rewardMult'), packMult: m('packMult'), saleFeeMult: m('saleFeeMult'), obsFeeMult: m('obsFeeMult'), upgradeMult: m('upgradeMult') }; }
+  if (x.packFx) { const f = x.packFx, b0 = b.packFx; const bool = (v: any, d: boolean) => (typeof v === 'boolean' ? v : d);
+    let tiers = b0.tiers; if (f.tiers != null) { if (!Array.isArray(f.tiers) || f.tiers.length !== 6) return { ok: false, err: 'fx_tiers_count' }; tiers = f.tiers.map((r: any, i: number) => ({ min: i === 0 ? 0 : int(r?.min, 1, 99, b0.tiers[i].min), secs: num(r?.secs, 1, 12, b0.tiers[i].secs), light: int(r?.light, 0, 100, b0.tiers[i].light), particles: int(r?.particles, 0, 100, b0.tiers[i].particles) }));
+      for (let i = 1; i < 6; i++) if (tiers[i].min <= tiers[i - 1].min) return { ok: false, err: 'fx_range_order' }; // GEN aralıkları çakışamaz, artan olmalı
+    }
+    out.packFx = { enabled: bool(f.enabled, b0.enabled), sound: bool(f.sound, b0.sound), stadium: bool(f.stadium, b0.stadium), fireworks: bool(f.fireworks, b0.fireworks), postFx: bool(f.postFx, b0.postFx), tiers }; }
   return { ok: true, cfg: out };
 }
 /** İki ayar arasındaki farkı düz listeye çevirir (önce/sonra önizlemesi). */

@@ -421,7 +421,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/admin/rank/cfg', admin, async (_q, r) => r.json({ cfg: await grank.cfg(), cats: { user: USER_CATS, clan: CLAN_CATS } }));
   app.put('/admin/rank/cfg', admin, async (q, r) => { const o = await grank.setCfg(q.body || {}, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   const eco = new EcoCfgService(store, cfg.now || Date.now, (e) => adminAuth.audit(e));
-  app.get('/api/eco/cfg', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), async (_q, r) => { r.set('Cache-Control', 'public, max-age=30'); const c = await eco.cfg(); r.json({ cfg: { v: c.v, td: c.td, packs: c.packs, obs: c.obs, gen: c.gen } }); });
+  app.get('/api/eco/cfg', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), async (_q, r) => { r.set('Cache-Control', 'public, max-age=30'); const c = await eco.cfg(); r.json({ cfg: { v: c.v, td: c.td, packs: c.packs, obs: c.obs, gen: c.gen, packFx: c.packFx } }); });
   app.get('/admin/eco/cfg', admin, async (_q, r) => r.json({ cfg: await eco.cfg(), history: await eco.history() }));
   app.put('/admin/eco/cfg', admin, async (q, r) => { const o = await eco.set(q.body?.cfg || {}, who(q), String(q.body?.reason || ''), q.body?.preview === true); r.status(o.ok ? 200 : 400).json(o); });
   // TD satış kaydı (istemci yerel ekonomiyi yürütür; sunucu gerçek olayı idempotent kaydeder, aralık dışı tutarları işaretler)

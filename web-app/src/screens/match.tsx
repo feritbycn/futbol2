@@ -40,6 +40,7 @@ const EvIcon = ({ t }: { t: string }) => {
 import { Page, TacticsPanel } from './main';
 import { LIVE } from '../game/live';
 import * as MS from '../game/matchservice';
+import * as LR from '../game/liveRender';
 import { userMatches, kindName } from '../game/fixtureHub';
 const evIcon = (ty: string) => ({ goal: '⚽', penaltyScored: '⚽', yellow: '🟨', secondYellow: '🟨', red: '🟥', injury: '🩹', sub: '🔄', substitution: '🔄', varReview: '📺', varDecision: '📺', goalDisallowed: '📺', offside: '🚩' } as Record<string, string>)[ty] || '•';
 import * as D from '../game/discipline';
@@ -172,26 +173,12 @@ function LiveView({ sv }: { sv: MS.Svc }) {
   useEffect(() => { MS.setPanel(!!panel || exitOpen); }, [panel, exitOpen]);
   useEffect(() => () => MS.background(), []); // ekran kapanınca maç arka planda sürer (çizim durur, motor durmaz)
   useEffect(() => MS.onEvents((evs) => { if (!evs.length) return; setSfxEnabled(!!save.settings.sound); setCrowdEnabled(save.settings.crowd !== false); { const v = save.settings.vol; if (v) setVolumes(v); const fxs = save.fixtures.find((q) => q.id === MS.get()?.fixtureId); if (fxs) { const rec = C.ensureEco(save).tickets[fxs.id]; const opp = fxs.home === G.MY_ID ? fxs.away : fxs.home; if (evs.some((e) => e.type === 'kickoff')) playContext({ derby: C.isDerby(save, opp), cup: false, occupancy: rec?.cap ? rec.att / rec.cap : 0.7 }, 'kickoff'); } } const order = ['fulltime', 'halftime', 'red', 'secondYellow', 'goal', 'penaltyScored', 'penaltyAwarded', 'yellow', 'injury', 'offside', 'foul', 'kickoff', 'penaltySaved', 'penaltyMissed', 'post', 'bigChance']; const top = order.find((k) => evs.some((e) => e.type === k)); if (top) playEvent(top); }), []);
-  useEffect(() => { let raf = 0; const loop = () => { draw(Math.min(1, sv.acc)); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf); }, []);
-
-  function draw(a: number) {
-    const c = cv.current, w = wrap.current; if (!c || !w) return; const W = Math.floor(Math.min(w.clientWidth, w.clientHeight / 0.64)), H = Math.round(W * 0.64); if (W < 50 || H < 30) return; if (c.width !== W * 2 || c.height !== H * 2) { c.width = W * 2; c.height = H * 2; c.style.width = W + 'px'; c.style.height = H + 'px'; }
-    const g = c.getContext('2d')!; g.setTransform(2, 0, 0, 2, 0, 0);
-    g.fillStyle = '#0d4d26'; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#0f5a2c' : '#0d4d26'; g.fillRect((i * W) / 10, 0, W / 10, H); }
-    g.strokeStyle = '#ffffffaa'; g.lineWidth = 1.5; g.strokeRect(6, 6, W - 12, H - 12); g.beginPath(); g.moveTo(W / 2, 6); g.lineTo(W / 2, H - 6); g.stroke(); g.beginPath(); g.arc(W / 2, H / 2, H * 0.13, 0, 7); g.stroke();
-    g.strokeRect(6, H * 0.22, W * 0.14, H * 0.56); g.strokeRect(W - 6 - W * 0.14, H * 0.22, W * 0.14, H * 0.56); g.strokeRect(6, H * 0.36, W * 0.05, H * 0.28); g.strokeRect(W - 6 - W * 0.05, H * 0.36, W * 0.05, H * 0.28);
-    const px = (x: number) => 6 + x * (W - 12), py = (y: number) => 6 + y * (H - 12);
-    const L = (u: number, v: number) => u + (v - u) * a;
-    const pm = new Map(sv.prev.players.map((p) => [p.id, p]));
-    for (const p of sv.cur.players) {
-      const q = pm.get(p.id) || p; const x = px(L(q.x, p.x)), y = py(L(q.y, p.y));
-      const col = p.side === 'home' ? home.color : away.color; g.beginPath(); g.arc(x, y, p.hasBall ? 9 : 8, 0, 7); g.fillStyle = col; g.fill();
-      g.lineWidth = p.hasBall ? 3 : 1.5; g.strokeStyle = p.hasBall ? '#ffdf8a' : '#fff'; g.stroke();
-      g.fillStyle = luminance(col) > 0.6 ? '#000' : '#fff'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(p.num), x, y + 0.5);
-    }
-    const b = sv.cur.ball, pb = sv.prev.ball; g.beginPath(); g.arc(px(L(pb.x, b.x)), py(L(pb.y, b.y)), 4, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke();
-  }
+  const [rstat, setRstat] = useState<LR.RenderStatus>('ok'); const [, tickUi] = useState(0);
+  useEffect(() => { const i = setInterval(() => tickUi((n) => n + 1), 500); return () => clearInterval(i); }, []); // bekleme geri sayımı
+  useEffect(() => { // TEK döngü; her karede GÜNCEL servis/kare okunur (eski closure yok); hata döngüyü öldürmez
+    const stop = LR.startRenderLoop({ render: () => { const cur = MS.get(); const c = cv.current, w = wrap.current; if (!cur || !c || !w) return; LR.drawLive(c, w, Math.min(1, cur.acc), cur.prev as any, cur.cur as any, { home: cur.cfg.home.color, away: cur.cfg.away.color }); }, onStatus: setRstat });
+    return stop; }, []);
+  const waitTxt = (() => { const cur = MS.get(); if (!cur || cur.finished) return ''; if (cur.paused) return tr ? 'Duraklatıldı — devam etmek için oynat düğmesine basın' : 'Paused'; if (cur.panelPause) return tr ? 'Panel açık — maç panel kapanınca devam eder' : 'Panel open — match resumes when closed'; if (cur.holdUntil !== undefined) { const left = Math.max(0, Math.ceil((cur.holdUntil - Date.now()) / 1000)); if (left <= 0) return ''; const k = cur.holdKind === 'ht' ? (tr ? 'Devre arası' : 'Half-time') : cur.holdKind === 'var' ? 'VAR' : cur.holdKind === 'goal' ? (tr ? 'Gol sevinci' : 'Goal') : (tr ? 'Maç duraklaması' : 'Match break'); return `${k} — ${tr ? 'otomatik devam' : 'auto resume'}: ${left} ${tr ? 'sn' : 's'}`; } return ''; })();
   const st = snap.stats, tot = Math.max(1, st.home.possessionTicks + st.away.possessionTicks), poss = Math.round((st.home.possessionTicks / tot) * 100);
   const cmd = (c: any) => { MS.extendHalftime(10000); const r = engine.command(mySide, c); useStore.getState().notify(r.ok ? t('match.cmd.ok') : r.error === 'cooldown' ? t('match.cmd.cooldown') : r.error || t('common.error')); MS.touch(); };
   const myActive = snap.lineups.filter((l) => l.side === mySide && l.active && !l.sentOff); const bench = snap.lineups.filter((l) => l.side === mySide && !l.active && !l.sentOff);
@@ -215,7 +202,7 @@ function LiveView({ sv }: { sv: MS.Svc }) {
         <div className="lv-mid"><small className="lv-org">{org}</small><div className="lv-score"><Emblem club={clubOf(fx.home)} size={24} /><b className="sm">{home.short}</b><span className="big lv-sc">{MS.visibleScore(sv)[0]} - {MS.visibleScore(sv)[1]}</span><b className="sm">{away.short}</b><Emblem club={clubOf(fx.away)} size={24} /></div></div>
         <div className="lv-st"><span className="chip gold lv-min">⏱ {engine.displayMinute}'</span><span className="badge-demo">{paused ? 'II' : t('match.live')}</span></div></div>
       <div className="lv-main">
-        <div className="lv-pitch"><div ref={wrap} className="lv-pitchbox"><canvas ref={cv} className="pitch2d" /></div></div>
+        <div className="lv-pitch"><div ref={wrap} className="lv-pitchbox"><canvas ref={cv} className="pitch2d" />{rstat !== 'ok' && <div className="lv-rc" role="status">{rstat === 'error' ? (tr ? 'Saha görüntüsü çizilemiyor; maç arka planda sürüyor' : 'Pitch view cannot render; match continues') : (tr ? 'Maç görüntüsü yeniden bağlanıyor…' : 'Reconnecting match view…')}</div>}</div>{waitTxt && <div className="lv-wait sm" role="status">{waitTxt}</div>}</div>
         <div className="lv-side">
           <HalftimePanel side={mySide} save={save} />
           <div className="seg lv-tabs" role="tablist"><button role="tab" aria-selected={rtab === 'stats'} className={rtab === 'stats' ? 'on' : ''} onClick={() => setRtab('stats')}>{tr ? 'İstatistikler' : 'Stats'}</button><button role="tab" aria-selected={rtab === 'ev'} className={rtab === 'ev' ? 'on' : ''} onClick={() => setRtab('ev')}>{tr ? 'Olay Akışı' : 'Events'}</button></div>

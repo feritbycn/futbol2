@@ -3,7 +3,7 @@
 // HTTP 200 tek başına iş başarısı sayılmaz (sonuç = "İstek alındı"); yalnızca açık iş olayı (ekonomi hareketi vb.) iş sonucu taşır.
 import { createHash } from 'node:crypto';
 export type Tone = 'ok' | 'bad' | 'warn' | 'info';
-export interface Explained { eventId: string; type: string; actor: 'player' | 'admin' | 'legacy_admin' | 'system'; action: string; note: string; outcome: { label: string; tone: Tone }; tech: { method?: string; path?: string; status?: number; ip?: string }; reason?: string; before?: unknown; after?: unknown; correlationId?: string | null; searchText: string }
+export interface Explained { eventId: string; type: string; actor: 'player' | 'admin' | 'legacy_admin' | 'system'; action: string; note: string; outcome: { label: string; tone: Tone }; tech: { method?: string; path?: string; status?: number; ip?: string }; reason?: string; before?: unknown; after?: unknown; correlationId?: string | null; transactionId?: string | null; source?: string; currency?: string; actorRole?: string; istDate?: string; searchText: string }
 export const LEGACY_NOTE = 'Eski yönetim oturumu — işlem ayrıntısı/aktör kaydedilmemiş';
 const NOREC = 'Gerçek neden/iş sonucu bu kayıtta yok';
 type Rule = [RegExp, string, string, string?]; // [yöntem+yol, tür, açıklayıcı işlem, alt açıklama]
@@ -62,7 +62,7 @@ export function coverage(routes: { method: string; path: string }[]) { const un 
 /** CSV güvenliği: formül enjeksiyonu (=,+,-,@, sekme/CR) başına kesme işareti eklenir; tırnaklar kaçışlanır; gizli değerler maskelenir. */
 export const mask = (s: unknown): string => String(s ?? '').replace(/(Bearer\s+)[\w.\-]+/gi, '$1***').replace(/((?:password|parola|token|secret|authorization|api[_-]?key)["'\s:=]+)[^\s"',;&]+/gi, '$1***').replace(/\b(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}\b/g, '$1.***');
 export const csvCell = (v: unknown): string => { let s = mask(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-export const CSV_HEAD = ['Zaman (ISO)', 'Oyuncu', 'Oyuncu ID', 'Tür', 'Açıklayıcı işlem', 'Açıklama', 'Sonuç', 'Ayrıntı', 'Olay ID'];
+export const CSV_HEAD = ['Zaman (ISO)', 'Oyuncu', 'Oyuncu ID', 'Tür', 'Açıklayıcı işlem', 'Açıklama', 'Sonuç', 'Ayrıntı', 'Olay ID', 'İşlem ID', 'Korelasyon ID', 'Kaynak', 'Para birimi', 'Aktör rolü', 'Tarih (İstanbul)'];
 
 const AUTH: Record<string, [string, string, Tone, string]> = { register: ['auth.register', 'Hesap oluşturuldu', 'ok', 'Tamamlandı'], login: ['auth.login', 'Giriş yapıldı', 'ok', 'Tamamlandı'], login_failed: ['auth.login_failed', 'Hatalı giriş denemesi', 'bad', 'Reddedildi'], login_banned: ['auth.login_banned', 'Yasaklı hesap giriş denemesi', 'bad', 'Reddedildi'] };
 export function explainAuth(ev: string, at: number, uid: number, ip?: string): Explained {
@@ -71,3 +71,24 @@ export function explainAuth(ev: string, at: number, uid: number, ip?: string): E
 export function explainSuspect(kind: string, detail: string, at: number, uid: number): Explained {
   return { eventId: id('sus', uid, at, kind), type: 'security.suspect', actor: 'system', action: `Şüpheli hareket: ${kind}`, note: detail || 'Ayrıntı kaydedilmemiş', outcome: { label: 'İnceleme bekliyor', tone: 'warn' }, tech: {}, correlationId: null, searchText: `${kind} ${detail}`.toLowerCase() };
 }
+
+// ───────── V4.0.7 · Aşama 15: kimlik / kaynak / para birimi / aktör rolü / İstanbul tarihi zenginleştirmesi ─────────
+/** Europe/Istanbul takvim günü (YYYY-MM-DD). Türkiye kalıcı UTC+3 (DST yok). */
+export const istDate = (at: number): string => new Date(at + 3 * 3600_000).toISOString().slice(0, 10);
+/** "YYYY-MM-DD" (İstanbul) → [başlangıç, bitiş] ms (UTC). Geçersiz → null. */
+export function istRange(from?: string, to?: string): { from?: number; to?: number } {
+  const ok = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v + 'T00:00:00Z'));
+  return { from: ok(from) ? Date.parse(from + 'T00:00:00Z') - 3 * 3600_000 : undefined, to: ok(to) ? Date.parse(to + 'T23:59:59.999Z') - 3 * 3600_000 : undefined };
+}
+const SRC_OF: [RegExp, string][] = [[/gözlemci|scout/i, 'Gözlemci'], [/reklam|ad[_ ]|ads/i, 'Reklam'], [/paket|pack/i, 'Paket'], [/market|pazar|transfer|kiral/i, 'Pazar'], [/klan|clan/i, 'Klan'], [/antrenman|train/i, 'Antrenman'], [/maç|match|ödül|reward/i, 'Maç'], [/satın|purchase|iap|billing/i, 'Mağaza'], [/yönetici|admin/i, 'Yönetici']];
+/** Satır için kaynak (kullanıcıya anlamlı), para birimi, aktör rolü, işlem/korelasyon kimliği. correlationId: aynı oyuncu + aynı saniyedeki olaylar (türetilmiş; hizmet katmanı henüz kimlik üretmiyor). */
+export function enrichRow(r: { at: number; uid: number; cat: string; title: string; detail?: string; ex?: Explained }): void {
+  const ex = r.ex; if (!ex) return; const txt = `${ex.type} ${ex.action} ${ex.note} ${r.title} ${r.detail || ''}`;
+  ex.source = ex.source || SRC_OF.find(([re]) => re.test(txt))?.[1] || (ex.actor === 'admin' || ex.actor === 'legacy_admin' ? 'Yönetici' : ex.actor === 'system' ? 'Sistem' : 'Oyuncu');
+  ex.currency = ex.currency || (/^eco\.money/.test(ex.type) ? (/TL/.test(ex.action) ? 'TL' : '$') : /^eco\.diamond/.test(ex.type) ? 'Elmas' : /^eco\.gold/.test(ex.type) ? 'Altın' : '');
+  ex.actorRole = ex.actorRole || (ex.actor === 'player' ? 'Oyuncu' : ex.actor === 'system' ? 'Sistem' : ex.actor === 'legacy_admin' ? 'Eski yönetici' : 'Yönetici');
+  ex.istDate = istDate(r.at); ex.transactionId = ex.transactionId ?? (/^eco\./.test(ex.type) ? ex.eventId : null);
+  ex.correlationId = ex.correlationId ?? `c-${r.uid}-${Math.floor(r.at / 1000)}`;
+}
+/** Ham veri (IP, önce/sonra, teknik ayrıntı) yalnız ham-log iznine sahip yöneticiye; diğerlerine maskelenir. */
+export function stripRaw<T extends { ex?: Explained }>(r: T): T { if (!r.ex) return r; const { tech, before, after, ...rest } = r.ex as any; return { ...r, ex: { ...rest, tech: { method: tech?.method, path: tech?.path, status: tech?.status }, rawHidden: true } } as T; }

@@ -20,6 +20,7 @@ const RULES: [RegExp, Record<string, Perm>][] = [
   [/^\/admin\/roles\//, { '*': 'admins.manage' }],  [/^\/admin\/rankfx/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/eco\//, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/rank\/cfg/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/test-access\//, { GET: 'users.read', '*': 'admins.manage' }], [/^\/admin\/promo/, { GET: 'users.read', "*": 'admins.manage' }], [/^\/admin\/cases/, { GET: 'users.read', '*': 'admins.manage' }], [/^\/admin\/profile\//, { GET: 'config.read', '*': 'config.write' }],
   [/^\/admin\/lf\/tests?/, { GET: 'live.read', '*': 'live.test' }], [/^\/admin\/lf\/(team\/[^/]+\/status|source\/[^/]+\/publish)/, { '*': 'live.publish' }], [/^\/admin\/lf\/selection/, { '*': 'live.publish' }], [/^\/admin\/lf\//, { GET: 'live.read', '*': 'live.source' }],
   [/^\/admin\/ops\/purchases/, { GET: 'payments.read' }], [/^\/admin\/ops\/(words|chat)/, { GET: 'social.moderate', '*': 'social.moderate' }], [/^\/admin\/ops\/(cfg|srcmax)/, { GET: 'config.read', '*': 'config.write' }],
+  [/^\/admin\/ops\/logs\/raw/, { GET: 'audit.read' }],
   [/^\/admin\/ops\//, { GET: 'users.read', '*': 'users.ban' }],
   [/^\/admin\/ops\/purchases/, { GET: 'payments.read' }], [/^\/admin\/ops\/(words|chat)/, { GET: 'social.moderate', '*': 'social.moderate' }], [/^\/admin\/ops\/(cfg|srcmax)/, { GET: 'config.read', '*': 'config.write' }],
   [/^\/admin\/ops\//, { GET: 'users.read', '*': 'users.ban' }],

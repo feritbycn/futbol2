@@ -46,3 +46,21 @@ Bu belge, `GUNCEL_TAM_ASAMALI_PROMPT` içindeki 16 aşamanın durumunu dürüst�
 - İsim efektlerinin animasyonu gözle doğrulanmadı (yalnız kod/test).
 - Ekonomi simülasyonu tek bir bot politikasıyla yapıldı (1/7/30 tur); gerçek oyuncu davranışı farklı olabilir.
 - 18 temsili Süper Lig arması (ek talimat, ayrı ZIP) entegre edilmedi; varlıklar depoya eklenmedi.
+
+---
+## V4.0.7 – 2. tur (17 aşamalı yeni şartname + sinematik paket açılışı)
+
+**Önceki turda yapıldı (yeniden işlenmedi):** 1–15'in büyük bölümü (takım adı, oyuncu ID, üst menü, test kullanıcısı, antrenman kartları/bilgileri, taşma düzeltmeleri, sıralama + isim efekti, TD satışı/fiyatı, paketler, bakiye, gözlemci reklam, $ ekonomisi, açıklayıcı loglar).
+
+**Bu turda eklenenler**
+- **16 Canlı maç donması:** `liveRender.ts` (hata olsa da devam eden tek döngü, otomatik toparlanma, "yeniden bağlanıyor" bildirimi, NaN/boş kare koruması, ölü kare önbelleği), `matchservice.ts` abone/bildirim hataları motoru durdurmaz, tanılama sayaçları (`DIAG`, `RDIAG`), duraklama nedeni geri sayımı. Test: `live-render-v407` (7).
+- **9.2 TD detay:** Genel / Kariyer / Taktik / Sözleşme bölümleri, veri yoksa "Veri bulunmuyor", 0 maçta kazanma oranı "—". Test: `td-detail-v407`.
+- **13.2/13.3 Gözlemci adayı:** detay (kart ön/arka, gerçek istatistik), aynı ekranda onaylı Satın Al/Teklif Ver, fiyat yeniden doğrulama, çift basma korumalı, kayıt kaynağı "Gözlemci". Test: `scout-detail-v407`.
+- **15 Log eksikleri:** işlem/korelasyon ID, kaynak, para birimi, aktör rolü, İstanbul tarihi, filtreler, CSV kolonları, ham veri izni (`audit.read`, `/admin/ops/logs/raw`). Test: `log-ids-v407`.
+- **Sinematik paket açılışı (7 aşama):** tam ekran açılış (`screens/packOpen.tsx`, `game/packFx.ts`, `game/packSfx.ts`), GEN'e göre 6 kademe (efekt kartın gerçek kalite rengiyle uyumlu), kart çevresinde kalıcı aura + dokununca arka yüz (gerçek değerler), yeni sonuç ekranı (Kadroya Git / Futbolcu Detayları / Tekrar Paket Aç = yeni onay ister / Mağazaya Dön), yönetim paneli "Paketler ve Açılış Efektleri" (ücretsiz önizleme, kayıt oluşturmaz; sunucu doğrulamalı, gerekçeli, denetim kayıtlı), özgün WebAudio sesleri (ses ayarına uyar), azaltılmış efekt modu (hareket azaltma / düşük kalite: ≤2 sn, 30 FPS hedefi, az parçacık), Atla. Test: `pack-cinematic-v407` (10).
+
+**Dürüst eksikler / dış yapılandırma**
+- Gerçek Android WebView/APK'da cihaz üstü FPS ölçümü ve donma yeniden üretimi yapılmadı (yalnız masaüstü Chrome'da 60 FPS ölçüldü).
+- Paket açılışında ses sentezlenmiştir; profesyonel stüdyo kalitesinde ses paketi yoktur (özgün/lisanslı ses dosyası eklenirse `packSfx.ts` değiştirilebilir).
+- Korelasyon ID'si türetilmiştir (aynı oyuncu + aynı saniye); cihazda kalan yerel olaylar sunucuya ayrıca gönderilmez.
+- 18 Süper Lig arması (Aşama 3), test kullanıcısı klan/pazar izolasyonu ve Aşama 8'in bazı kategorileri hâlâ eksik.

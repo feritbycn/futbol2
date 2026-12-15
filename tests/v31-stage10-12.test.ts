@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 const m = readFileSync('web-app/src/screens/match.tsx', 'utf8'); const css = readFileSync('web-app/src/styles.css', 'utf8');
@@ -8,7 +9,7 @@ describe('V3.1/10-12 canlı maç ekranı', () => {
     expect(live).not.toContain('className="mctl"'); expect(css).toContain('grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)');
     expect(live.indexOf('lv-pitch')).toBeLessThan(live.indexOf('lv-bar')); expect(live).not.toMatch(/<canvas[^>]*position: 'absolute'/);
   });
-  it('saha canvas ölçüsü genişlik VE yükseklikle hesaplanır (clientHeight / 0.64)', () => { expect(live).toContain('w.clientHeight / 0.64'); });
+  it('saha canvas ölçüsü genişlik VE yükseklikle hesaplanır (clientHeight / 0.64)', () => { expect(live + readFileSync(new URL('../web-app/src/game/liveRender.ts', import.meta.url), 'utf8')).toContain('w.clientHeight / 0.64'); /* çizim V4.0.7'de liveRender.ts'e taşındı */ });
   it('sağ panel iki sekme: İstatistikler + Olay Akışı; sekme değişimi sahayı yeniden kurmaz (canvas sekmeye bağlı değil)', () => {
     expect(live).toContain("rtab === 'stats'"); expect(live).toContain('Olay Akışı'); expect(live.indexOf('<canvas')).toBeLessThan(live.indexOf('lv-tabs'));
   });

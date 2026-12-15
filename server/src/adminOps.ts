@@ -1,7 +1,7 @@
 // Yönetim operasyonları: oyuncu profili/telemetri, yedek-geri yükleme, yönerge (directive) kuyruğu, şüpheli kayıtlar, cihaz taşıma, yasaklı kelime.
 // DÜRÜST SINIR: oyun ilerlemesi (TL/elmas/seviye/eşya) cihazdadır. Sunucu, istemcinin gönderdiği özeti ve yedeği saklar; yönetici düzenlemesi "yönerge" olarak
 // kuyruğa girer ve oyun bir sonraki açılışta/girişte uygular (idempotent, id ile). Sunucu-otoriter değerler (seviye kaydı, defter, klan, satın alma) doğrudan değişir.
-import { explainApi, explainAdmin, explainAuth, explainSuspect, explainEco, explainPlayerApi, type Explained } from './logExplain';
+import { explainApi, explainAdmin, explainAuth, explainSuspect, explainEco, explainPlayerApi, type Explained, enrichRow, istRange, stripRaw } from './logExplain';
 import type { Store } from './store';
 import { setBannedWords } from './chatSafety';
 import * as S from '@fi/shared';
@@ -128,7 +128,7 @@ export class PlayerOps {
     return { total: users.length, registered: users.filter((u) => !isGuest(u)).length, guests: users.filter((u) => isGuest(u)).length, banned: users.filter((u) => u.banned).length, online5: within(5 * 60_000), active1h: within(3600_000), active24h: within(86400_000), active7d: within(7 * 86400_000), new24h: users.filter((u) => t - u.createdAt <= 86400_000).length, new7d: users.filter((u) => t - u.createdAt <= 7 * 86400_000).length, neverSynced: users.filter((u) => !profs.has(u.id)).length, at: t };
   }
   /** Birleşik olay günlüğü: giriş/API (ulog) + ekonomi değişimleri + şüpheler + yönerge/yönetici işlemleri. */
-  async logs(q: { uid?: number; q?: string; cat?: string; dir?: string; from?: number; to?: number; limit?: number }, ulogs: (uid: number) => Promise<{ at: number; ev: string; path?: string; m?: string; status?: number; ip?: string }[]>, audit: () => Promise<{ at: number; admin: string; method: string; path: string; status: number; legacy?: boolean; reason?: string; before?: unknown; after?: unknown }[]>) {
+  async logs(q: { uid?: number; q?: string; cat?: string; dir?: string; from?: number; to?: number; limit?: number; source?: string; currency?: string; actor?: string; dateFrom?: string; dateTo?: string; raw?: boolean }, ulogs: (uid: number) => Promise<{ at: number; ev: string; path?: string; m?: string; status?: number; ip?: string }[]>, audit: () => Promise<{ at: number; admin: string; method: string; path: string; status: number; legacy?: boolean; reason?: string; before?: unknown; after?: unknown }[]>) {
     const users = await this.store.listUsers(); const nm = new Map(users.map((u) => [u.id, u.username])); const rows: LogRow[] = []; const uids = q.uid ? [q.uid] : users.map((u) => u.id);
     const catOf = (p = ''): string => /\/clan/.test(p) ? 'klan' : /(purchase|billing|iap|gold)/.test(p) ? 'satin_alma' : /(market|loan|transfer)/.test(p) ? 'pazar' : /(chat|social|friend|msg)/.test(p) ? 'sosyal' : 'islem';
     const TR: Record<string, string> = { register: 'Kayıt oldu', login: 'Giriş yaptı', login_failed: 'Hatalı giriş denemesi' };
@@ -138,8 +138,11 @@ export class PlayerOps {
     }
     for (const s of await this.suspects({ limit: 500 })) if (!q.uid || s.uid === q.uid) rows.push({ at: s.at, uid: s.uid, username: nm.get(s.uid), cat: 'guvenlik', dir: '', title: `Şüpheli: ${s.kind}`, detail: s.detail, ex: explainSuspect(s.kind, s.detail, s.at, s.uid) });
     for (const a of await audit()) { const m = /\/(?:ban|punish|directive|snapshot|backup|profile|earnings)\/(\d+)/.exec(a.path); const uid = m ? Number(m[1]) : 0; if (q.uid ? uid !== q.uid : false) continue; if (!q.uid && !uid && !/\/admin\//.test(a.path)) continue; if (a.method === 'GET') continue; rows.push({ at: a.at, uid, username: nm.get(uid), cat: 'yonetici', dir: '', title: `${a.admin}: ${a.method} ${a.path}`, detail: `durum ${a.status}`, ex: explainAdmin(a) }); }
-    const term = String(q.q || '').toLowerCase().trim(); let out = rows.filter((r) => (!q.cat || r.cat === q.cat) && (!q.dir || r.dir === q.dir) && (!q.from || r.at >= q.from) && (!q.to || r.at <= q.to) && (!term || `${r.username || ''} #${r.uid} ${r.title} ${r.detail || ''} ${r.cat} ${r.ex?.action || ''} ${r.ex?.note || ''} ${r.ex?.eventId || ''}`.toLowerCase().includes(term)) && (!(q as any).type || String(r.ex?.type || '').startsWith(String((q as any).type))) && (!(q as any).outcome || r.ex?.outcome.tone === (q as any).outcome));
-    out.sort((a, b) => b.at - a.at); return { total: out.length, rows: out.slice(0, Math.min(1000, q.limit || 300)) };
+    for (const r of rows) enrichRow(r);
+    const term = String(q.q || '').toLowerCase().trim(); let out = rows.filter((r) => (!q.cat || r.cat === q.cat) && (!q.dir || r.dir === q.dir) && (!q.from || r.at >= q.from) && (!q.to || r.at <= q.to) && (!term || `${r.username || ''} #${r.uid} ${r.title} ${r.detail || ''} ${r.cat} ${r.ex?.action || ''} ${r.ex?.note || ''} ${r.ex?.eventId || ''} ${r.ex?.transactionId || ''} ${r.ex?.correlationId || ''} ${r.ex?.source || ''}`.toLowerCase().includes(term)) && (!(q as any).type || String(r.ex?.type || '').startsWith(String((q as any).type))) && (!(q as any).outcome || r.ex?.outcome.tone === (q as any).outcome));
+    const ir = istRange(q.dateFrom, q.dateTo); const sx = (q.source || '').toLowerCase(), cx = (q.currency || '').toLowerCase(), ax = (q.actor || '').toLowerCase();
+    out = out.filter((r) => (!sx || (r.ex?.source || '').toLowerCase() === sx) && (!cx || (r.ex?.currency || '').toLowerCase() === cx) && (!ax || (r.ex?.actorRole || '').toLowerCase() === ax) && (!ir.from || r.at >= ir.from) && (!ir.to || r.at <= ir.to));
+    out.sort((a, b) => b.at - a.at); const sl = out.slice(0, Math.min(1000, q.limit || 300)); return { total: out.length, rows: q.raw ? sl : sl.map(stripRaw), rawHidden: !q.raw };
   }
   /** Süreli/kalıcı yasak: minutes yoksa kalıcı. Süre dolunca sweepBans() yasağı kaldırır. */
   async setBan(uid: number, on: boolean, o: { minutes?: number; reason?: string; by?: string; caseNo?: string; category?: string } = {}): Promise<BanInfo | null> {

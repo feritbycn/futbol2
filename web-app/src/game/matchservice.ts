@@ -24,6 +24,9 @@ export interface Svc {
   id: string; fixtureId: string; cfg: MatchConfig; engine: MatchEngine; side: Side; events: MatchEvent[]; speed: number; paused: boolean; panelPause: boolean; tps: number; acc: number; lastWall: number; startedAt: number;
   prev: Frame; cur: Frame; finished: boolean; applied: boolean; result?: MatchResult; handedOff: boolean; handoffAt?: number; lastEventAt: number; holdUntil?: number; holdKind?: HoldKind; anomaly?: { kind: 'clock_back' | 'clock_forward'; deltaMs: number }; recovered?: boolean;
 }
+/** Geliştirici teşhisi (hassas veri yok): sınırlı, hız sınırlı hata sayacı. Motor hatası/abone hatası maçı durdurmaz. */
+export const DIAG = { errors: 0, lastErr: '', lastErrAt: 0, lastStepAt: 0, advances: 0 };
+function diagErr(kind: string, e: unknown) { DIAG.errors++; const now = Date.now(); DIAG.lastErr = `${kind}:${String((e as any)?.message || e).slice(0, 120)}`; if (now - DIAG.lastErrAt > 5000) { DIAG.lastErrAt = now; try { console.warn('[match]', DIAG.lastErr); } catch { /* */ } } }
 let svc: Svc | null = null; let timer: ReturnType<typeof setInterval> | null = null; let ver = 0;
 const subs = new Set<() => void>(); const evSubs = new Set<(evs: MatchEvent[]) => void>();
 /** Şu an aktif duraklama (ikon için). */
@@ -119,12 +122,13 @@ export const penLagMs = () => Math.max(0, VC.cfg.pause.penalty - 2000);
 /** Ekranda görünen skor: bekleyen penaltı golü henüz açıklanmadıysa düşülür. */
 export function visibleScore(s: Svc = svc as Svc): [number, number] { const sc = s.engine.score as [number, number]; const late = (s as any).late as { evs: MatchEvent[] } | undefined; if (!late) return [sc[0], sc[1]]; const d: [number, number] = [0, 0]; for (const e of late.evs) if (e.type === 'penaltyScored' || e.type === 'goal') d[e.side === 'home' ? 0 : 1]++; return [sc[0] - d[0], sc[1] - d[1]]; }
 function deliver(s: Svc, evs: MatchEvent[], now: number) {
-  if (!evs.length) return; s.events = [...evs.slice().reverse(), ...s.events].slice(0, 300); LIVE.events = s.events; s.lastEventAt = now; evSubs.forEach((f) => f(evs)); notifyBackground(s, evs);
+  if (!evs.length) return; s.events = [...evs.slice().reverse(), ...s.events].slice(0, 300); LIVE.events = s.events; s.lastEventAt = now; evSubs.forEach((f) => { try { f(evs); } catch (e) { diagErr('subscriber', e); } }); try { notifyBackground(s, evs); } catch (e) { diagErr('notify', e); } // abonelik/bildirim hatası motoru durdurmaz
   for (const e of evs) if (e.side === s.side && (e.type === 'injury' || e.type === 'red' || e.type === 'secondYellow')) void import('./push').then((m) => m.relayEvent(e.type === 'injury' ? 'injury' : 'suspension', `${s.id}:${e.tick}:${e.type}`, { name: e.playerName || '' }));
 }
 function flushLate(s: Svc, now: number, force = false) { const l = (s as any).late as { at: number; evs: MatchEvent[] } | undefined; if (l && (force || now >= l.at)) { (s as any).late = undefined; deliver(s, l.evs, now); bump(); } }
 /** Duvar saatine göre ilerlet. Ekran açık olmasa da timer çağırır; tarayıcı kısıtlamasından dönüşte (visibilitychange) çağrılır. */
-export function advance(now = Date.now()) {
+export function advance(now = Date.now()) { try { advance0(now); } catch (e) { diagErr('advance', e); } DIAG.advances++; }
+function advance0(now: number) {
   const s = svc; if (!s || s.finished) return; flushLate(s, now);
   if (s.holdUntil !== undefined) { if (now < s.holdUntil) return; /* duraklama: motor adımı ve yeni pozisyon üretimi yok; bitince kaldığı yerden */ s.lastWall = Math.max(s.lastWall, s.holdUntil); s.holdUntil = undefined; s.holdKind = undefined; bump(); }
   const wall = Math.max(0, now - s.lastWall); const fgMs = (s.cfg as any) && quiet ? wall : CK.fgCredit(s.lastWall, now, CT.matchOpenMin / CT.matchClosedMin); const dt = fgMs / 1000; CK.dev({ at: now, src: 'match', realMs: wall, fgMs, note: s.id }); s.lastWall = now;
@@ -138,7 +142,7 @@ export function advance(now = Date.now()) {
     else if (live) { const late = r.events.filter((e) => PEN_RESULT.has(e.type)); for (const e of r.events) if (!PEN_RESULT.has(e.type)) evs.push(e); const cur = (s as any).late; (s as any).late = { at: now + penLagMs(), evs: [...(cur?.evs || []), ...late] }; } else for (const e of r.events) evs.push(e);
     const h = quiet ? null : holdFor(r.events as any, dt > 5);
     if (h) { const need = (h.ms / 1000) * rate; /* gerçek saniye: geçen duvar süresi duraklamadan düşülür (telafide de aynı) */ if (s.acc >= need) s.acc -= need; else { const left = (need - s.acc) / rate; s.acc = 0; s.holdUntil = now + left * 1000; s.holdKind = h.kind; if (h.kind === 'ht') { (s as any).htStart = now; (s as any).htTotal = h.ms; } break; } } }
-  if (n) { deliver(s, evs, now); LIVE.speed = s.speed; persist(false, now); bump(); }
+  if (n) { DIAG.lastStepAt = now; deliver(s, evs, now); LIVE.speed = s.speed; persist(false, now); bump(); }
   if (s.engine.done) { flushLate(s, now, true); finalize(); }
 }
 /** Maç bildirimleri: gerçek motor olayları → MT kuyruğu (canlı maç ekranı kendi akışını gösterir; mod 'off'/'strip' ise yok). Maç motoru bildirimden bağımsız çalışır. */

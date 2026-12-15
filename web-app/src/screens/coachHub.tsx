@@ -33,11 +33,21 @@ function CoachBack({ c }: { c: K.Coach }) {
     <h4>{L('Gelişim', 'Development')}</h4><div className="r"><span>XP</span>{bar(Math.round((c.xp / need) * 100))}<b>{c.xp}</b></div><div className="r"><span>{L('Potansiyel', 'Potential')}</span>{bar(c.potential)}<b>{c.potential}</b></div>
     <div className="sm mut">{K.stageTxt(c.stars)} · {rarityText(c.stars)} · {L('Yıldız karar kalitesine sınırlı katkı verir; galibiyet garantisi yoktur.', 'Stars add limited decision quality; no win guarantee.')}</div></div>;
 }
+/** TD detay bölümleri: yalnız gerçek TD verisi; futbolcu yetenekleri (Yetenekler sekmesi) yok. Veri yoksa "Veri bulunmuyor". */
+export const NODATA = 'Veri bulunmuyor';
+function TdSections({ c }: { c: K.Coach }) {
+  const nd = L(NODATA, 'No data'), rec = c.rec, win = rec.m > 0 ? `%${K.winPct(rec)}` : '—';
+  const sec = (title: string, rows: [string, any][]) => <div className="tds" data-sec={title}><h4>{title}</h4>{rows.map(([k, v]) => <div className="r" key={k}><span>{k}</span><b>{v === undefined || v === null || v === '' ? nd : v}</b></div>)}</div>;
+  return <div className="tdd-secs">
+    {sec(L('Genel', 'General'), [[L('Ad', 'Name'), c.name], ['GEN', c.gen], [L('Seviye', 'Level'), c.level], [L('Nadirlik', 'Rarity'), rarityText(c.stars)], [L('Uzmanlık', 'Specialty'), (c.sp12 || []).map(specText).join(' · ') || L(...SPEC[c.spec])]])}
+    {sec(L('Kariyer', 'Career'), [[L('Yönettiği maç', 'Matches managed'), rec.m], [L('Galibiyet / Beraberlik / Mağlubiyet', 'W / D / L'), `${rec.w} / ${rec.d} / ${rec.l}`], [L('Kazanma oranı', 'Win rate'), win], [L('Kupa', 'Cups'), rec.cups], [L('Önceki kulüpler', 'Previous clubs'), c.clubs.length ? c.clubs.map((x) => `${x.club} S${x.season}: ${x.rec.m}m ${x.rec.w}G`).join(' · ') : '']])}
+    {sec(L('Taktik ve uzmanlık', 'Tactics & specialties'), K.ATTRS.map((a) => [a, c.attrs[a]] as [string, any]))}
+    {sec(L('Sözleşme ve ekonomi', 'Contract & economy'), [[L('Maç başı ücret', 'Wage per match'), `$${c.salary.toLocaleString()}`], [L('Kalan sözleşme', 'Contract left'), `${c.seasonsLeft} ${L('sezon', 'seasons')}`], [L('İşe alma maliyeti', 'Hire cost'), `$${K.hireFee(c).toLocaleString()}`]])}
+  </div>;
+}
 function Detail({ c, gender, onClose, children }: { c: K.Coach; gender: 'M' | 'F'; onClose: () => void; children?: any }) {
   return <Modal onClose={onClose}><div className="tdd"><div className="tdd-l"><FlipBox front={<div style={{ width: '100%' }}><CoachCard c={c} gender={gender} /></div>} back={<CoachBack c={c} />} /></div><div className="tdd-r">
-    <div className="sm" style={{ margin: '0 0 8px' }}><b>{L('Uzmanlık', 'Specialty')}</b>: {(c.sp12 || []).map(specText).join(' · ') || L(...SPEC[c.spec])}<br /><b>{L('Nadirlik', 'Rarity')}</b>: {rarityText(c.stars)} · <b>{L('Ücret', 'Wage')}</b> ${c.salary.toLocaleString()}/{L('maç', 'match')} · {L('Sözleşme', 'Contract')} {c.seasonsLeft} {L('sezon', 'seasons')}<br />
-      <b>{L('Kariyer', 'Career')}</b>: {c.rec.m} {L('maç', 'm')} · {c.rec.w}G {c.rec.d}B {c.rec.l}M · %{K.winPct(c.rec)} · {c.rec.cups} {L('kupa', 'cups')}<br />{c.clubs.length > 0 && <>{c.clubs.map((x, i) => <span key={i}>{x.club} S{x.season}: {x.rec.m}m {x.rec.w}G · </span>)}<br /></>}
-      <span className="mut">{K.ATTRS.map((a) => `${a} ${c.attrs[a]}`).join(' · ')}</span>{c.dev.length > 0 && <><br /><span className="mut">{c.dev.slice(0, 3).map((d) => `S${d.season}/${d.round}: ${d.text}`).join(' · ')}</span></>}</div>
+    <TdSections c={c} />
     {children}<button className="btn sec full" style={{ minHeight: 44, marginTop: 6 }} onClick={onClose}>{L('Kapat', 'Close')}</button></div></div></Modal>;
 }
 function Reveal({ c, gender, onClose }: { c: K.Coach; gender: 'M' | 'F'; onClose: () => void }) {

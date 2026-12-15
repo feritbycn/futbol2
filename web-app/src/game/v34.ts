@@ -6,6 +6,7 @@ import { MY_ID, myFixture } from './state';
 import * as G from './state';
 import * as C from './club';
 import * as WM from './worldmkt';
+import * as TW from './transferWindow';
 import * as TR from './train';
 import * as MS from './matchservice';
 import * as Cups from './cups';
@@ -149,4 +150,25 @@ export function friendlyPlay(s: Save, oppId: string, t = Date.now()): { ok: bool
   const a = r.stats.home, b = r.stats.away; const pt = a.possessionTicks + b.possessionTicks || 1; const mp = r.players.find((p) => p.id === r.motm);
   const rec: FriendRec = { id: fx.id, at: t, opp: oppId, oppName: G.clubDef(s, oppId).name, gf: r.score[0], ga: r.score[1], shots: [a.shots, b.shots], onTarget: [a.onTarget, b.onTarget], poss: [Math.round((a.possessionTicks / pt) * 100), Math.round((b.possessionTicks / pt) * 100)], xg: [Math.round(a.xg * 100) / 100, Math.round(b.xg * 100) / 100], motm: (mp as any)?.name };
   f.hist.unshift(rec); f.hist = f.hist.slice(0, 20); return { ok: true, rec };
+}
+
+// ───────── V4.0.7 · Aşama 13.2/13.3: gözlemci adayı aynı ekranda satın alma / teklif ─────────
+export interface ScoutQuote { ok: boolean; err?: string; id: string; price: number; salary: number; seasonsLeft: number; extra: number; total: number; balance: number; after: number; owner: string | null | undefined }
+/** Gerçek fiyat: kulübün kabul edeceği asgari bedel (negotiate'in karşı teklifi). Ek maliyet yok (komisyon alınmaz). */
+export function scoutQuote(s: Save, id: string): ScoutQuote {
+  const c = candidate(s, id); const ct = WM.contractOf(s, id); const base = { id, price: 0, salary: ct?.salary || 0, seasonsLeft: ct?.seasonsLeft || 0, extra: 0, total: 0, balance: Math.round(s.money), after: Math.round(s.money), owner: c?.own };
+  if (!c) return { ...base, ok: false, err: 'transfer.unknown' }; if (!c.available) return { ...base, ok: false, err: 'transfer.already' };
+  { const g = TW.gate(s, c.own === null ? 'free' : 'buy', id); if (!g.ok) return { ...base, ok: false, err: g.err }; }
+  const n = WM.negotiate(s, id, 0); if (n.status === 'unavailable' || !n.price) return { ...base, ok: false, err: 'transfer.unknown' };
+  const total = n.price; return { ...base, ok: true, price: n.price, total, after: Math.round(s.money - total) };
+}
+export interface ScoutBuyRec { id: string; at: number; price: number; before: number; after: number; source: 'Gözlemci'; kind: 'buy' | 'offer' }
+/** Satın alma: fiyat sunucu/istemci kuralıyla yeniden hesaplanır (gösterilen fiyatla eşleşmezse reddedilir), tekrar basma etkisiz (zaten kadroda). */
+export function scoutBuy(s: Save, id: string, shownPrice: number, bid?: number): { ok: boolean; err?: string; price?: number; counter?: number } {
+  if (s.players.some((p) => p.id === id)) return { ok: false, err: 'transfer.already' };
+  const q = scoutQuote(s, id); if (!q.ok) return { ok: false, err: q.err };
+  let price = q.price; if (bid === undefined) { if (Math.abs(shownPrice - q.price) > 0) return { ok: false, err: 'price_changed', counter: q.price }; } else { const n = WM.negotiate(s, id, bid); if (n.status !== 'accepted') return { ok: false, err: 'counter', counter: n.price }; price = bid; }
+  const before = s.money; const own = WM.ownerOf(s, id); const r = WM.signFrom(s, id, price, own === null ? 'free' : 'buy'); if (!r.ok) return r;
+  const v = v34(s) as any; (v.scoutBuys ||= [] as ScoutBuyRec[]).unshift({ id, at: Date.now(), price, before, after: s.money, source: 'Gözlemci', kind: bid === undefined ? 'buy' : 'offer' } as ScoutBuyRec); v.scoutBuys = v.scoutBuys.slice(0, 50);
+  return { ok: true, price };
 }
