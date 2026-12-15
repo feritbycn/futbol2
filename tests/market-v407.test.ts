@@ -14,7 +14,7 @@ describe('Aşama 39: market', () => {
   });
   it('görseller: 5 kategori + 3 ikon ayrı dosya olarak var; kullanılmayanlar kopyalanmadı; ekran bu dosyaları kullanır; sabit TL ödeme fiyatı arayüzde yok', () => {
     const d = join(root, 'web-app/public/assets/market'); for (const f of ['altin', 'elmas', 'para', 'paketler', 'takviyeler']) expect(existsSync(join(d, f + '.webp')), f).toBe(true); for (const f of ['ic-gold', 'ic-dollar', 'ic-diamond']) expect(existsSync(join(d, f + '.webp')), f).toBe(true);
-    expect(readdirSync(d).filter((f) => /\.(png|jpg)$/i.test(f))).toEqual([]); const src = readFileSync(join(root, 'web-app/src/screens/market.tsx'), 'utf8'); expect(src).toMatch(/assets\/market\/\$\{k\}\.webp/); expect(src).not.toMatch(/refTL|₺|TL\b/); const cm = readFileSync(join(root, 'web-app/src/ui/common.tsx'), 'utf8'); expect(cm).toMatch(/ic-dollar\.webp/); expect(cm).toMatch(/market', \{ tab: 'altin' \}/);
+    expect(readdirSync(d).filter((f) => /\.(png|jpg)$/i.test(f))).toEqual([]); const src = readFileSync(join(root, 'web-app/src/screens/market.tsx'), 'utf8'); expect(src).toMatch(/MK_IMG\[k\]/); expect(src).not.toMatch(/mk-bal/); expect(src).not.toMatch(/refTL|₺|TL\b/); const cm = readFileSync(join(root, 'web-app/src/ui/common.tsx'), 'utf8'); expect(cm).toMatch(/BAL_ICON\.dollar/); expect(cm).toMatch(/market', \{ tab: 'altin' \}/);
   });
   it('kulüp parası: altınla, seviye kapısı, haftalık sınır, atomik; yetersiz altında değişmez', () => {
     const s: any = mk(); s.gold = 3000; const m0 = s.money; expect(CM.buyClubMoney(s, 10_000)).toEqual({ ok: true }); expect(s.money).toBe(m0 + 10_000); expect(s.gold).toBe(2975);
