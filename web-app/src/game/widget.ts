@@ -7,6 +7,7 @@ import * as MD from './matchday';
 import * as V34 from './v34';
 import * as TR from './train';
 import * as Cal from './calendar';
+import { nextMatchInfo } from './nextMatch';
 export type WState = 'login' | 'none' | 'upcoming' | 'lineups' | 'ready' | 'live' | 'finished';
 export type WidgetData = {
   v: 2; state: WState; owner: string; demo: boolean; fixtureId: string; home: string; away: string; hs: string; as: string; mine: 'home' | 'away'; comp: string; round: number; gameDate: string; venue: 'home' | 'away' | '';
@@ -21,10 +22,10 @@ export function buildWidgetData(s: G.Save | null | undefined, now = Date.now(), 
   try {
     if (!s || !(s as any).club || (s as any).pendingClub) return d; d.state = 'none'; d.owner = hash(`${(s as any).username || ''}|${(s as any).club?.name || ''}|${(s as any).id || ''}`); d.demo = !!((s as any).demo || (s as any).guest && !(s as any).online);
     const me = G.clubDef(s, G.MY_ID); const xi = s.lineupIds.map((x) => s.players.find((p) => p.id === x)).filter(Boolean) as G.Save['players']; d.fit = xi.length ? Math.round(xi.reduce((a, p) => a + p.fitness, 0) / xi.length) : -1; d.training = TR.jobs(s).filter((j) => j.kind === 'train').length;
-    const f = G.myFixture(s); if (!f) return d; const h = G.clubDef(s, f.home), a = G.clubDef(s, f.away); const isHome = f.home === G.MY_ID;
-    Object.assign(d, { fixtureId: f.id, home: h.name, away: a.name, hs: h.short || h.name.slice(0, 3).toUpperCase(), as: a.short || a.name.slice(0, 3).toUpperCase(), mine: isHome ? 'home' : 'away', venue: isHome ? 'home' : 'away', comp: lang === 'en' ? 'League' : 'Lig', round: f.round, hKey: hash(`${h.id}|${h.colors?.join()}|${JSON.stringify(h.emblem)}|${h.logo || ''}`), aKey: hash(`${a.id}|${a.colors?.join()}|${JSON.stringify(a.emblem)}|${a.logo || ''}`) });
+    const lf = G.myFixture(s); const nm0 = nextMatchInfo(s, now); const nm = nm0 && !(lf && lf.played && nm0.comp === 'league') ? nm0 : null; /* oynanan lig maçı sonucu, sıradaki maç belirene kadar 'finished' gösterilir */ const f = nm ? ({ id: nm.fixtureId, home: nm.home, away: nm.away, round: nm.round, played: false } as any) : lf; if (!f) return d; /* Aşama 60: lig + tüm kupalar — uygulamanın tek ortak sıradaki-maç kaynağı */ const h = G.clubDef(s, f.home), a = G.clubDef(s, f.away); const isHome = f.home === G.MY_ID;
+    Object.assign(d, { fixtureId: f.id, home: h.name, away: a.name, hs: h.short || h.name.slice(0, 3).toUpperCase(), as: a.short || a.name.slice(0, 3).toUpperCase(), mine: isHome ? 'home' : 'away', venue: isHome ? 'home' : 'away', comp: nm ? (nm.comp === 'league' ? (lang === 'en' ? 'League' : 'Lig') : `${nm.compName} · ${nm.stage}`) : (lang === 'en' ? 'League' : 'Lig'), round: nm && nm.comp === 'cup' ? 0 : f.round, hKey: hash(`${h.id}|${h.colors?.join()}|${JSON.stringify(h.emblem)}|${h.logo || ''}`), aKey: hash(`${a.id}|${a.colors?.join()}|${JSON.stringify(a.emblem)}|${a.logo || ''}`) });
     const avg = xi.length ? Math.round((xi.reduce((q, p) => q + p.ovr, 0) / xi.length) * 10) / 10 : 0; d.hGen = isHome ? avg : (a as any).baseOvr || 0; d.aGen = isHome ? (a as any).baseOvr || 0 : avg;
-    try { const md = Cal.calRead(s); const dayNo = S_matchDay(f.round); d.gameDate = G_dateShort(s, dayNo, lang); void md; } catch { /* */ }
+    try { const md = Cal.calRead(s); const dayNo = nm ? nm.day : S_matchDay(f.round); d.gameDate = G_dateShort(s, dayNo, lang); void md; } catch { /* */ }
     try { const pl = V34.prepList(s, f.id, f as any); d.prep = `${pl.done}/${pl.applicable}`; } catch { /* */ }
     if (f.played) { d.state = 'finished'; d.hScore = f.hg ?? 0; d.aScore = f.ag ?? 0; return d; }
     if (live && live.fixtureId === f.id) { d.state = 'live'; d.hScore = live.hScore; d.aScore = live.aScore; d.minute = live.minute; d.ht = live.ht; d.snapAt = now; return d; }
@@ -59,7 +60,7 @@ async function push() {
   let live: any = null; try { const MS = await import('./matchservice'); const sv = MS.get(); if (sv && !sv.finished) { const sc = MS.visibleScore(); live = { fixtureId: sv.fixtureId, hScore: sc[0], aScore: sc[1], minute: Math.floor((sv as any).engine?.minute || 0), ht: !!(sv as any).holdKind }; } } catch { /* */ }
   const d = buildWidgetData(s, Date.now(), live); const j = JSON.stringify({ ...d, snapAt: 0, leftMs: Math.round(d.leftMs / 15_000) }); if (j === last) return; last = j;
   if (lastOwner && d.owner !== lastOwner) { try { await b.p.clear(); } catch { /* */ } } lastOwner = d.owner;
-  const out: any = { ...d }; if (s && d.state !== 'login' && d.fixtureId) { const f = G.myFixture(s)!; const h = G.clubDef(s, f.home), a = G.clubDef(s, f.away); out.hPng = await emblemPng(h as any, d.hKey); out.aPng = await emblemPng(a as any, d.aKey); }
+  const out: any = { ...d }; if (s && d.state !== 'login' && d.fixtureId) { const nm = nextMatchInfo(s, Date.now()); const f = nm ? { home: nm.home, away: nm.away } : G.myFixture(s)!; const h = G.clubDef(s, f.home), a = G.clubDef(s, f.away); out.hPng = await emblemPng(h as any, d.hKey); out.aPng = await emblemPng(a as any, d.aKey); }
   try { await b.p.update(out); } catch { /* eklenti yok */ }
 }
 /** Kayıt değişince (≤5 sn'de bir, yalnız içerik değişirse), uygulama arka plana geçince ve çıkış/hesap değişiminde snapshot yazar. */

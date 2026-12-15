@@ -95,10 +95,10 @@ public final class WidgetRenderer {
             v.setTextViewText(R.id.w_home, has ? d.optString("home") : ""); v.setTextViewText(R.id.w_away, has ? d.optString("away") : ""); v.setTextColor(R.id.w_home, mineHome ? GOLD : TXT); v.setTextColor(R.id.w_away, mineHome ? TXT : GOLD);
             double hg = has ? d.optDouble("hGen", 0) : 0, ag = has ? d.optDouble("aGen", 0) : 0;
             v.setTextViewText(R.id.w_hg, hg > 0 ? String.format(Locale.getDefault(), "%.1f GEN", hg) : ""); v.setTextViewText(R.id.w_ag, ag > 0 ? String.format(Locale.getDefault(), "%.1f GEN", ag) : "");
-            if (kind == K4) v.setTextViewText(R.id.w_comp, has ? d.optString("comp") + " · " + (en ? "Wk " : "") + d.optInt("round") + (en ? "" : ". Hafta") : "");
+            if (kind == K4) v.setTextViewText(R.id.w_comp, has ? d.optString("comp") + (d.optInt("round") > 0 ? " · " + (en ? "Wk " : "") + d.optInt("round") + (en ? "" : ". Hafta") : "") : "");
             else {
                 v.setTextViewText(R.id.w_title, (en ? "FOOTBALL EMPIRE" : "FUTBOL İMPARATORLUĞU") + (d != null && d.optBoolean("demo") ? (en ? " · Local demo" : " · Yerel demo") : ""));
-                v.setTextViewText(R.id.w_info, has ? d.optString("comp") + " · " + d.optInt("round") + (en ? "" : ". Hafta") + " | " + ("home".equals(d.optString("venue")) ? (en ? "Home" : "İç Saha") : (en ? "Away" : "Deplasman")) : "");
+                v.setTextViewText(R.id.w_info, has ? d.optString("comp") + (d.optInt("round") > 0 ? " · " + d.optInt("round") + (en ? "" : ". Hafta") : "") + " | " + ("home".equals(d.optString("venue")) ? (en ? "Home" : "İç Saha") : (en ? "Away" : "Deplasman")) : "");
                 long ko = snapW + (d == null ? 0 : d.optLong("leftMs")); boolean showKo = has && (st.equals("upcoming") || st.equals("lineups")) && d.optLong("leftMs") > 0;
                 v.setTextViewText(R.id.w_date, showKo ? new SimpleDateFormat(en ? "EEE d MMM HH:mm" : "EEE d MMM · HH:mm", Locale.getDefault()).format(new Date(ko)) + (d.optString("gameDate").length() > 0 ? (en ? "  ·  in-game " : "  ·  oyun içi ") + d.optString("gameDate") : "") : "");
                 v.setTextViewText(R.id.w_prep_l, en ? "Preparation" : "Hazırlık"); v.setTextViewText(R.id.w_prep, has && d.optString("prep").length() > 0 ? d.optString("prep") : "—");
