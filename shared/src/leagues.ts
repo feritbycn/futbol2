@@ -95,7 +95,10 @@ export function shortOf(name: string): string {
   return (parts[0][0] + parts[1].slice(0, 2)).toUpperCase();
 }
 export const countryName = (cc: string, lang: string) => { const c = COUNTRIES.find((x) => x.cc === cc); return c ? (lang === 'tr' ? c.tr : c.en) : cc; };
-export const leagueName = (l: { names: LeagueNames }, lang: string) => (lang === 'tr' ? l.names.tr : l.names.en);
+/** V4.0.8 Aşama 47.4: sponsorlu GÖRÜNEN ad (orijinal lig kimliği/adı değişmez). Sponsorluk bitince override temizlenir ve eski ad geri gelir. */
+let LEAGUE_OVR: { tpl: string; sponsor: string; league?: string } | null = null;
+export const setLeagueOverride = (o: { tpl: string; sponsor: string; league?: string } | null) => { LEAGUE_OVR = o; };
+export const leagueName = (l: { id?: string; names: LeagueNames }, lang: string) => { const base = lang === 'tr' ? l.names.tr : l.names.en; if (!LEAGUE_OVR || (LEAGUE_OVR.league && LEAGUE_OVR.league !== l.id && LEAGUE_OVR.league !== base)) return base; return LEAGUE_OVR.tpl.replace(/\{sponsor\}/g, LEAGUE_OVR.sponsor).replace(/\{league\}/g, base).replace(/\s+/g, ' ').trim(); };
 
 /** Botların kadrosunu kulüp tohumundan deterministik üretmek için bakınız generateBotSquad (web-app/server). */
 export function botSquadSeed(club: ClubDef, season: number) { return `${club.id}:s${season}`; }

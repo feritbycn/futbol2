@@ -4,6 +4,7 @@ import { useStore } from '../game/store';
 import { cardClass, type Player, type PackType } from '@fi/shared';
 import { asset, PlayerCard, Flag } from '../ui/card';
 import { CardBack } from '../ui/card';
+import { SponsorIntro } from '../ui/SponsorIntro';
 import * as FX from '../game/packFx';
 import * as SFX from '../game/packSfx';
 
@@ -16,7 +17,8 @@ function Parts({ n, kind }: { n: number; kind: 'spark' | 'confetti' | 'fw' }) {
 }
 export interface CineProps { player: Player; packType: PackType | 'preview'; onDone: () => void; preview?: boolean; env?: FX.FxEnv }
 /** Tam ekran sinematik açılış. Oyuncu animasyondan ÖNCE belirlenmiştir; bu bileşen yalnız gösterir (sonuç/olasılık değiştirmez). */
-export function PackCinematic({ player, packType, onDone, preview, env }: CineProps) {
+export function PackCinematic(props: CineProps) { const [ok, setOk] = useState(!!props.preview); if (!ok) return <SponsorIntro onDone={() => setOk(true)} />; return <PackCinematicInner {...props} />; }
+function PackCinematicInner({ player, packType, onDone, preview, env }: CineProps) {
   const settings = useStore((x) => x.save?.settings) as any;
   const e0: FX.FxEnv = env || { reduceMotion: !!settings?.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), lowQuality: settings?.quality === 'low', soundOn: settings?.sound !== false, lowPerf: false };
   const plan = useMemo(() => FX.planFor(player.ovr, e0), [player.ovr, e0.reduceMotion, e0.lowQuality, e0.soundOn]);

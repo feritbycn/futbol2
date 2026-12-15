@@ -1,3 +1,4 @@
+import { SponsorStrip } from '../ui/SponsorStrip';
 import * as MD from '../game/matchday';
 import * as V36A from '../game/v36';
 import * as RP from '../game/replay';
@@ -58,6 +59,7 @@ export function PreMatch() {
   const doStart = () => { { const g = MD.gate(useStore.getState().save as G.Save); if (!g.ok) { useStore.getState().mutate((x: G.Save) => { MD.logBlocked(x, g.waitMs || 0); }); } if (!g.ok) return useStore.getState().notify(getLang() === 'tr' ? `Maç saatine ${Math.ceil((g.waitMs || 0) / 60000)} dk var. ${g.published ? 'Kadro açıklandı ve kilitli; ' : 'Kadro maçtan 5 dk önce açıklanır; '}maç saatinde “Maçı Başlat” açılır.` : `Kickoff in ${Math.ceil((g.waitMs || 0) / 60000)} min. ${g.published ? 'Lineups are locked; ' : 'Lineups are announced 5 min before; '}Start unlocks at kickoff.`); } if (MS.isActive() && MS.get()!.fixtureId !== f.id) return useStore.getState().notify(getLang() === 'tr' ? 'Başka bir maç sürüyor; aynı anda tek maç.' : 'Another match is running; one match at a time.'); unlockSfx(); mut((x: G.Save) => { const ff = x.fixtures.find((q) => q.id === f.id) || (cupSel ? f : undefined); if (ff) C.beginMatch(x, ff); }); go('live', { fixtureId: f.id }); };
   return (
     <Page title={t('match.start')} back>
+      <SponsorStrip slot="prematch" compact />
       {fix && <LineupFix onClose={() => setFix(false)} onStart={doStart} />}
       {bm && <Modal onClose={() => setBm(false)}><h3 style={{ marginTop: 0 }}>{tr ? 'Cezalı oyuncu kadroda' : 'Suspended player in XI'}</h3><p className="sm">{banned.map((p) => p.name).join(', ')} {tr ? 'cezalı olduğu için oynayamaz.' : 'cannot play (suspended).'}</p><button className="btn full" onClick={() => { setBm(false); go('discipline'); }}>{tr ? 'Disiplin Merkezine Git' : 'Go to Discipline Center'}</button><button className="btn full" style={{ marginTop: 6 }} onClick={() => { mut((x: G.Save) => G.autoPick(x)); setBm(false); }}>{tr ? 'Uygun Yedek Seç' : 'Pick eligible replacement'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setBm(false)}>{tr ? 'İptal' : 'Cancel'}</button></Modal>}
       {(() => {
@@ -258,6 +260,7 @@ function ReportBody() {
   const goals = r.events.filter((e) => e.type === 'goal' || e.type === 'penaltyScored');
   return (
     <Page title={t('match.report')}>
+      <SponsorStrip slot="result" compact />
       <div className="card center"><div className="row" style={{ justifyContent: 'space-around' }}><b>{cfg.home.name}</b><span className="big">{r.score[0]} - {r.score[1]}</span><b>{cfg.away.name}</b></div>
         {r.penalties && <div className="sm gold">{t('match.penalties')}: {r.penalties[0]}-{r.penalties[1]}</div>}
         <Tag c={gf > ga ? 'g' : gf < ga ? 'r' : 'y'}>{t(gf > ga ? 'result.win' : gf < ga ? 'result.loss' : 'result.draw')}</Tag>

@@ -94,3 +94,9 @@ Yapılmadı (dürüst durum): 32 (hafta sonu turnuvaları), 33 (klan savaşları
 Dış yapılandırma/cihaz gerektiren, test EDİLMEMİŞ: Play Faturalandırma (market IAP düğmeleri "yakında"), AdMob, FCM, Android paylaşım, gerçek cihaz.
 
 Yeni testler: new-player-v407, new-player-s26-v407, ad-scopes-v407, rental-v407, starter-v407, gm-free-price-v407, market-ops-v407, market-v407, academy-cfg-v407, career-events-v407.
+
+## V4.0.8 — Aşama 41–54 (kısmi teslim)
+
+Yapıldı: 41 (profil sadeleştirme), 42 (dolar ücret onayı), 43.1 (kompakt teknik direktör), 44 (yedek büyük kart + çevirme), 45.1 (stadyum bakım bildirimi), 46 (koyu tema seçim renkleri), 47 (gerçek sponsorluk sunucu + admin sayfası + RBAC: sponsor.manage / sponsor.finance, gizli veri ayrımı, parçalı ödeme, çoklu para birimi, CSV), 47.4 (lig görünen adı şablonu), 47.5 (ana sayfa, Market/Paketler, sıralama, maç öncesi, maç sonucu şeritleri), 49 (paket açılışı öncesi sunum: atlanabilir, günlük sınır sunucuda, ilk 10 maçta gösterilmez), 50 (fiyat listesi, hazır paketler, hesaplayıcı, teklifler, PDF), 51 (Market paket kartları), 53 (haftalık sıralama ekranı + ana sayfa kartı).
+
+Yapılmadı / kısmi: 43.2 (saha ve saha kartı büyütme/yüzde oranlı yerleşim), 45.2–45.3 (tüm olayların bildirime bağlanması, gruplama, cihaz bildirimi), 47.4 sezon adı (yalnız yardımcı işlev; ekranlara bağlı değil), 47.5 stadyum panoları / canlı skor tabelası / diğer alanlar (şerit eklenmedi), 49 diğer animasyonlar (yalnız paket açılışı), 49.1 ayrı sunum yönetim menüsü (sunum alanları sponsorluk formundadır), 52 saha logoları (HİÇ yapılmadı), 53.5 haftalık derece ödülleri (önceki dönemden kalan boşluk), 54 cihaz/APK testi.

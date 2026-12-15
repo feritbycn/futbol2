@@ -62,7 +62,8 @@ import { LiveMatches } from './liveMatches';
 import { cKey } from './transferDeals';
 import { buildPdf } from './fdkPdf';
 import { EventLedger } from './events';
-import { AdminAuth, ROLES } from './adminAuth';
+import { AdminAuth, ROLES, can as adminCan } from './adminAuth';
+import { RealSponsors } from './realSponsors';
 import { PlayerOps } from './adminOps';
 import { readFileSync as fsRead, existsSync as fsHas } from 'node:fs';
 import { resolve as pathRes } from 'node:path';
@@ -118,7 +119,7 @@ interface Live { home: TeamSetup; away: TeamSetup; id: string; engine: MatchEngi
 
 export function createApp(store: Store, cfg: Cfg) {
   const app = express();
-  app.use(helmet()); app.use(cors()); app.use((q, r, n) => (q.path.startsWith('/api/cloudsave') || (q.method === 'POST' && q.path === '/api/feedback') ? n() : express.json({ limit: /^\/admin\/lf\/team\/[^/]+\/crest$/.test(q.path) ? '420kb' : '50kb' })(q, r, n)));
+  app.use(helmet()); app.use(cors()); app.use((q, r, n) => (q.path.startsWith('/api/cloudsave') || (q.method === 'POST' && q.path === '/api/feedback') ? n() : express.json({ limit: /^\/admin\/lf\/team\/[^/]+\/crest$/.test(q.path) || q.path === '/admin/sponsor/image' ? '600kb' : '50kb' })(q, r, n)));
   app.use('/api', rateLimit({ windowMs: 60_000, limit: cfg.apiLimit ?? 1200, standardHeaders: true, legacyHeaders: false })); // genel API hız sınırı (IP başına)
   const server = http.createServer(app);
   const io = new IO(server, { cors: { origin: '*' } });
@@ -515,6 +516,27 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/rankfx', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), async (_q, r) => { r.set('Cache-Control', 'public, max-age=15'); r.json(await rankFx.view()); });
   const np = new NewPlayer(store, cfg.now || Date.now, (e) => adminAuth.audit(e), async (u) => !!(await tacc.status(u)).active);
   const npLim = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false });
+  // V4.0.8 Aşama 47–50: gerçek sponsorluk (varsayılan yalnız owner; sponsor.manage / sponsor.finance rolleri ayrı)
+  const rsp = new RealSponsors(store, cfg.now || Date.now, (e) => adminAuth.audit(e)); const fin = (q: any) => adminCan(q.admin?.roles || [], 'sponsor.finance');
+  const hideFin = (d: any) => { const { amount, payments, secret, contact, payDue, paid, remaining, pay, currency, ...rest } = d; void amount; void payments; void secret; void contact; void payDue; void paid; void remaining; void pay; void currency; return rest; };
+  app.get('/admin/sponsor/deals', admin, async (q, r) => { const l = await rsp.list(); r.json({ deals: fin(q) ? l : l.map(hideFin), finance: fin(q), expiring: await rsp.expiring() }); });
+  app.post('/admin/sponsor/deals', admin, async (q, r) => { const b = { ...(q.body || {}) }; if (!fin(q)) for (const k of ['amount', 'currency', 'payDue', 'contact', 'secret']) delete b[k]; const o = await rsp.save(b, who(q)); r.status(o.ok ? 200 : 400).json(o.ok ? { ...o, deal: fin(q) ? o.deal : hideFin(o.deal) } : o); });
+  app.post('/admin/sponsor/deal/payment', admin, async (q, r) => { const o = await rsp.addPayment(String(q.body?.id || ''), Number(q.body?.amount), String(q.body?.note || ''), q.body?.at ? Number(q.body.at) : undefined, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/admin/sponsor/image', admin, async (q, r) => { const o = await rsp.putImage(String(q.body?.data || ''), who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/sponsor/stats', admin, async (_q, r) => r.json({ rows: await rsp.stats(), note: 'Yalnız gerçek kayıtlar; önizleme ve test gösterimi sayılmaz.' }));
+  app.get('/admin/sponsor/stats.csv', admin, async (_q, r) => { r.setHeader('content-type', 'text/csv; charset=utf-8'); r.send(await rsp.statsCsv()); });
+  app.get('/admin/sponsor/revenue', admin, async (_q, r) => r.json(await rsp.revenue()));
+  app.get('/admin/sponsor/prices', admin, async (_q, r) => r.json({ prices: await rsp.prices(), packages: await rsp.packages() }));
+  app.put('/admin/sponsor/prices', admin, async (q, r) => { const o = await rsp.setPrices(q.body || {}, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.put('/admin/sponsor/packages', admin, async (q, r) => { const o = await rsp.setPackages(q.body?.packages, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/admin/sponsor/calc', admin, async (q, r) => r.json(rsp.calc(q.body || {})));
+  app.get('/admin/sponsor/offers', admin, async (_q, r) => r.json({ offers: await rsp.offers() }));
+  app.post('/admin/sponsor/offers', admin, async (q, r) => { const o = await rsp.saveOffer(q.body || {}, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/admin/sponsor/offer/accept', admin, async (q, r) => { const o = await rsp.acceptToDeal(String(q.body?.id || ''), who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/sponsor/offer/pdf', admin, async (q, r) => { const b = await rsp.offerPdf(String(q.query.id || '')); if (!b) return r.status(404).json({ ok: false, err: 'not_found' }); r.setHeader('content-type', 'application/pdf'); r.setHeader('content-disposition', 'attachment; filename="sponsorluk-teklifi.pdf"'); r.send(b); });
+  app.get('/api/sponsors/public', async (_q, r) => { r.setHeader('cache-control', 'public, max-age=30'); r.json(await rsp.publicView()); });
+  app.get('/api/sponsors/img/:id', async (q, r) => { const i = await rsp.image(String(q.params.id)); if (!i) return r.status(404).end(); r.setHeader('content-type', i.mime); r.setHeader('cache-control', 'public, max-age=3600'); r.send(i.buf); });
+  app.post('/api/sponsors/event', auth, async (q, r) => { const b = z.object({ deal: z.string().max(40), slot: z.string().max(30), kind: z.enum(['show', 'click', 'skip', 'complete']), ms: z.number().int().min(0).max(60_000).optional() }).safeParse(q.body); if (!b.success) return r.status(400).json({ ok: false, err: 'bad_input' }); const o = await rsp.record((q as any).user.id, b.data.deal, b.data.slot, b.data.kind, b.data.ms || 0); r.status(o.ok ? 200 : 400).json(o); });
   const cev = new CareerEvents(store, cfg.now || Date.now, (e) => adminAuth.audit(e));
   app.post('/api/events/today', auth, npLim, async (q, r) => { const b = z.object({ level: z.number().int().min(1).max(100), bench: z.object({ id: z.string().max(60), name: z.string().max(60) }).nullable().optional(), youthOk: z.boolean().optional() }).safeParse(q.body); if (!b.success) return r.status(400).json({ ok: false, err: 'bad_input' }); r.json(await cev.today((q as any).user.id, b.data as any)); });
   app.post('/api/events/choose', auth, npLim, async (q, r) => { const b = z.object({ id: z.string().min(3).max(60), option: z.string().min(1).max(20) }).safeParse(q.body); if (!b.success) return r.status(400).json({ ok: false, err: 'bad_input' }); const o = await cev.choose((q as any).user.id, b.data.id, b.data.option); r.status(o.ok ? 200 : 400).json(o); });

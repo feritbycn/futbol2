@@ -5,6 +5,7 @@ import { getLang } from '../i18n';
 import { api } from '../game/online';
 import { Page } from './main';
 import { useStore } from '../game/store';
+import { SponsorStrip } from '../ui/SponsorStrip';
 import { FxName } from '../ui/FxName';
 import { Emblem, Crest } from '../ui/common';
 
@@ -29,6 +30,7 @@ export function GlobalRankScreen() {
   return <Page title={L('Haftalık Sıralama', 'Weekly Ranking')} back>
     <div className="seg" style={{ marginBottom: 8 }} role="tablist">{(['user', 'clan'] as const).map((s) => <button key={s} role="tab" aria-selected={scope === s} className={scope === s ? 'on' : ''} style={{ minHeight: 44 }} onClick={() => { setScope(s); setPage(1); setD(null); }}>{s === 'clan' ? L('Klanlar', 'Clans') : L('Bireysel', 'Individual')}</button>)}</div>
     <div className="card" role="timer" style={{ padding: '6px 10px', marginBottom: 6 }}><small className="mut" style={{ display: 'block' }}>{L('Sıralamanın yenilenmesine kalan süre', 'Time until the ranking refreshes')}</small><b className="gold" style={{ fontVariantNumeric: 'tabular-nums' }}>{remain != null ? countdownText(remain) : '—'}</b></div>
+    <SponsorStrip slot={scope === 'clan' ? 'weeklyRankClan' : 'weeklyRankUser'} compact />
     {d && <MyRank d={d} scope={scope} remain={remain} />}
     {err && <div className="card center mut">{err}</div>}
     {d && <>{d.rows.map((r: any) => <div key={r.id} className={`grk-row${d.me.id === r.id ? ' me' : ''}`}><b className="grk-n" style={r.rank <= 3 ? { color: ['#f6c647', '#cfd6e4', '#cd8b4a'][r.rank - 1] } : undefined} title={r.rank <= 3 ? L('Haftanın ilk üçü', 'Top 3 this week') : undefined}>{r.rank}{r.rank <= 3 ? <i className="grk-dot" aria-hidden style={{ display: 'inline-block', width: 6, height: 6, borderRadius: 3, marginLeft: 3, background: ['#f6c647', '#cfd6e4', '#cd8b4a'][r.rank - 1] }} /> : null}</b>

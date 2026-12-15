@@ -5,7 +5,7 @@ import jwt from 'jsonwebtoken';
 import type express from 'express';
 import type { Store } from './store';
 
-export const PERMS = ['users.read', 'users.ban', 'payments.read', 'payments.write', 'config.read', 'config.write', 'tournaments.write', 'social.moderate', 'ops.read', 'audit.read', 'admins.manage', 'live.read', 'live.source', 'live.publish', 'live.test'] as const;
+export const PERMS = ['users.read', 'users.ban', 'payments.read', 'payments.write', 'config.read', 'config.write', 'tournaments.write', 'social.moderate', 'ops.read', 'audit.read', 'admins.manage', 'live.read', 'live.source', 'live.publish', 'live.test', 'sponsor.manage', 'sponsor.finance'] as const;
 export type Perm = (typeof PERMS)[number];
 export const ROLES: Record<string, Perm[] | ['*']> = {
   owner: ['*'],
@@ -13,10 +13,13 @@ export const ROLES: Record<string, Perm[] | ['*']> = {
   economy: ['config.read', 'config.write', 'tournaments.write', 'ops.read', 'live.read', 'live.source', 'live.publish'],
   ops: ['ops.read', 'users.read', 'users.ban', 'config.read', 'tournaments.write', 'live.read', 'live.test'],
   support: ['users.read', 'social.moderate', 'ops.read'],
+  sponsor: ['sponsor.manage', 'config.read'],
+  sponsor_finance: ['sponsor.manage', 'sponsor.finance', 'config.read'],
   auditor: ['audit.read', 'users.read', 'payments.read', 'config.read', 'ops.read', 'live.read'],
 };
 /** Yol → gereken izin. İlk eşleşen kazanır; eşleşmeyen yol yalnız owner'a açıktır (varsayılan ret). */
 const RULES: [RegExp, Record<string, Perm>][] = [
+  [/^\/admin\/sponsor\/(deal\/payment|revenue|prices|packages|calc|offers?|offer\/.*)$/, { '*': 'sponsor.finance' }], [/^\/admin\/sponsor\//, { '*': 'sponsor.manage' }],
   [/^\/admin\/roles\//, { '*': 'admins.manage' }],  [/^\/admin\/market\/(signals|ledger|retention)$/, { GET: 'config.read' }], [/^\/admin\/market\/review$/, { '*': 'config.write' }], [/^\/admin\/events$/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/academy$/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/gm\/cfg$/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/starter$/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/rental$/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/np$/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/rankfx/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/eco\//, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/rank\/(cfg|weeks)/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/test-access\//, { GET: 'users.read', '*': 'admins.manage' }], [/^\/admin\/promo/, { GET: 'users.read', "*": 'admins.manage' }], [/^\/admin\/cases/, { GET: 'users.read', '*': 'admins.manage' }], [/^\/admin\/profile\//, { GET: 'config.read', '*': 'config.write' }],
   [/^\/admin\/lf\/tests?/, { GET: 'live.read', '*': 'live.test' }], [/^\/admin\/lf\/(team\/[^/]+\/status|source\/[^/]+\/publish)/, { '*': 'live.publish' }], [/^\/admin\/lf\/selection/, { '*': 'live.publish' }], [/^\/admin\/lf\//, { GET: 'live.read', '*': 'live.source' }],
   [/^\/admin\/ops\/purchases/, { GET: 'payments.read' }], [/^\/admin\/ops\/(words|chat)/, { GET: 'social.moderate', '*': 'social.moderate' }], [/^\/admin\/ops\/(cfg|srcmax)/, { GET: 'config.read', '*': 'config.write' }],

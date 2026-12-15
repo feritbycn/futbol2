@@ -45,3 +45,4 @@ export * from './priceLadder';
 export * from './marketCatalog';
 export * from './academyCfg';
 export * from './careerEvents';
+export * from './sponsor';

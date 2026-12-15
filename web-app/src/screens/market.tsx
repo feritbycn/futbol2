@@ -9,6 +9,7 @@ import { Page } from './main';
 import { ProductPanel } from './productPanel';
 import { askConfirm } from '../ui/confirmBox';
 import { Modal } from '../ui/common';
+import { SponsorStrip } from '../ui/SponsorStrip';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const PACK_TR: Record<string, string> = { bronze: 'Bronz Paket', silver: 'Gümüş Paket', gold: 'Altın Paket', premium: 'Premium Paket', gk: 'Kaleci Paketi', def: 'Defans Paketi', mid: 'Orta Saha Paketi', fwd: 'Forvet Paketi', wing: 'Kanat Paketi', youth: 'Genç Yetenek Paketi', veteran: 'Tecrübeli Paket' };
 const priceTxt = (cur: string, price: number) => (cur === 'money' ? `$${price.toLocaleString('tr-TR')}` : cur === 'gold' ? `${price.toLocaleString('tr-TR')} ${getLang() === 'tr' ? 'altın' : 'gold'}` : `${price.toLocaleString('tr-TR')} ${getLang() === 'tr' ? 'elmas' : 'diamonds'}`);
@@ -38,6 +39,7 @@ export function MarketHub() {
   return <Page title={L('Market', 'Market')} back><div className="span2 mk-wrap">
     <div className="mk-bals" aria-label={L('Bakiyeler', 'Balances')}>{bal('ic-dollar', L('Dolar', 'Dollars'), s.money, 'para')}{bal('ic-gold', L('Altın', 'Gold'), gold, 'altin')}{bal('ic-diamond', L('Elmas', 'Diamonds'), s.diamonds, 'elmas')}</div>
     <div className="mk-tabs" role="tablist" ref={bar}>{TABS.map(([k, a, b]) => <button key={k} role="tab" aria-selected={tab === k} className={`mk-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}><img src={`/assets/market/${k}.webp`} alt="" loading="lazy" /><span>{L(a, b)}</span></button>)}</div>
+    <SponsorStrip slot={tab === 'paketler' ? 'packs' : 'market'} compact />
     {tab === 'altin' && <><div className="card sm mut">{L('Altın: paketler ve özel ürünler içindir. Miktarlar bonus DAHİL toplamdır. Görev, sezon başarısı ve takvimle ücretsiz de kazanılır.', 'Gold is for packs and special items. Amounts include bonuses. Also earned free via tasks, seasons and calendar.')}</div><div className="mk-grid">{GOLD_IAP.map((p) => iap(p, L('Altın', 'Gold')))}</div></>}
     {tab === 'elmas' && <><div className="card sm mut">{L('Elmas: takviye ve hızlandırma içindir.', 'Diamonds are for boosts and speed-ups.')}</div><div className="mk-grid">{DIAMOND_IAP.map((p) => iap(p, L('Elmas', 'Diamonds')))}</div></>}
     {tab === 'para' && <><div className="card sm mut">{L(`Kulüp Parası altınla alınır (gerçek para değil). Nakde çevrilemez, başkasına gönderilemez. Haftalık sınır: $${num(CLUB_MONEY_WEEKLY_CAP)} · bu hafta kalan: $${num(CM.cmLeft(s))}. Seçenekler menajer seviyene göre açılır.`, `Club money is bought with gold (not real money). It cannot be cashed out or sent. Weekly limit: $${num(CLUB_MONEY_WEEKLY_CAP)} · left this week: $${num(CM.cmLeft(s))}. Options unlock by manager level.`)}</div>
