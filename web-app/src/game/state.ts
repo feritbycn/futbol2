@@ -328,7 +328,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   if (protI != null) { const np = ((s as any).np ||= { done: 0, ids: [] as string[] }); np.done = Math.max(np.done, protI) + 1; (np.ids ||= []).push(`s${s.season}:${f.id}`); if (np.ids.length > 12) np.ids.shift(); void reportNp(`s${s.season}:${f.id}`, protI); }
   { /* Aşama 28: kiralık oyuncu yalnız fiilen oynadıysa 1 maç düşer; bitince eski oyuncu geri (kayıt silinir) ve oyun içi bildirim */
     const rp = countPlayed(s, res.players.filter((x) => x.side === mySide && x.minutes > 0).map((x) => x.id), f.id);
-    if (rp.counted) { void reportPlayed(rp.id!, f.id); if (rp.ended) pushNews(C.ensureEco(s), { tone: 'neu', icon: 'trophy', key: 'news.rental.end', p: {} }, s.season, s.round, false); } }
+    if (rp.counted) { void reportPlayed(rp.id!, f.id); if (rp.ended) (s as any).rentEnd = { id: rp.id, at: Date.now() }; if (rp.ended) pushNews(C.ensureEco(s), { tone: 'neu', icon: 'trophy', key: 'news.rental.end', p: {} }, s.season, s.round, false); } }
   s.round++; s.nextMatchAt = Date.now() + nextWaitMs(s); WN.nextOpponentNews(s, (() => { const nf = myFixture(s); return nf ? (nf.home === MY_ID ? nf.away : nf.home) : undefined; })());
   // 56/70: NPC kiralama hakları (yalnız resmî maçta fiilen oynayan; fixture başına bir kez) + iade
   Loans.onMatchFinal(s, f.id, new Set(res.players.filter((x) => x.side === mySide && (x.started || x.minutes > 0)).map((x) => x.id)), !(f as any).friendly);
