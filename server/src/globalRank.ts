@@ -14,17 +14,18 @@ export const USER_CATS = ['sport', 'manager', 'xp', 'power', 'wins', 'cup', 'pre
 export const PERIODIC: Record<Scope, string[]> = { clan: ['sport'], user: ['sport', 'predict', 'support', 'wins'] };
 export const SPORT_FRAMES = ['gold', 'silver', 'bronze'] as const;
 export interface RowClan { id: number; name: string; tag: string; crest: string }
-export interface Row { rank: number; id: number; name: string; score: number; sub?: number; tag?: string; crest?: string; frame?: 'gold' | 'silver' | 'bronze' | null; lvl?: number; pid?: string; members?: number; clan?: RowClan; club?: { colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; short: string } }
+export interface Row { sim?: boolean; logo?: string; simId?: string; clubName?: string; rank: number; id: number; name: string; score: number; sub?: number; tag?: string; crest?: string; frame?: 'gold' | 'silver' | 'bronze' | null; lvl?: number; pid?: string; members?: number; clan?: RowClan; club?: { colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; short: string } }
 export const PAGE_MAX = 50;
 export interface SplashClan { rank: number; id: number; name: string; tag: string; crest: string; score: number; delta: number | null }
 export interface SplashUser { rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null }
 export interface SplashData { at: number; clans: SplashClan[]; users: SplashUser[]; me: { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null } } | null }
-type Raw = { id: number; name: string; score: number; sub: number; tag?: string; crest?: string; lvl?: number; members?: number; clan?: RowClan; club?: Row['club'] };
+type Raw = { sim?: boolean; logo?: string; simId?: string; clubName?: string; id: number; name: string; score: number; sub: number; tag?: string; crest?: string; lvl?: number; members?: number; clan?: RowClan; club?: Row['club'] };
 export interface Sources { stadium?: (clanId: number) => Promise<{ level: number; capacity: number; value: number } | null>; power?: (uid: number) => Promise<number> }
 
 export interface RankCfg { disabled: { user: string[]; clan: string[] }; defaultCat: { user: string; clan: string }; pageSize: number; refreshSec: number; updatedAt?: number; by?: string }
 export class GlobalRank {
   private cache = new Map<string, { at: number; rows: Raw[] }>();
+  ai?: import('./aiRivals').AiRivals;
   pids?: { ensure(uid: number): Promise<string>; byCode(c: string): Promise<number | undefined> };
   constructor(private store: Store, private clans: ClanService, private contrib: ClanContrib, private src: Sources = {}, private now: () => number = Date.now, private ttlMs = 15_000) {}
   // --- Yönetilebilir sıralama ayarları (kategori aç/kapa, varsayılan kategori, liste sayısı, yenileme aralığı). Puan formülü sunucu sabitleridir (sportPts) ve burada DEĞİŞTİRİLEMEZ.
@@ -75,7 +76,9 @@ export class GlobalRank {
     } return null;
   }
   /** Sayfalı tablo + benim sıram. İstemci puan gönderemez: bu sınıfta yazma yolu yoktur. */
-  async board(uid: number, q: { scope: Scope; cat: string; period?: Period; page?: number; size?: number; search?: string; filter?: 'global' | 'country' | 'friends' }): Promise<{ scope: Scope; cat: string; period: string; total: number; page: number; size: number; rows: Row[]; me: { rank: number | null; id: number | null; score: number; name?: string; gap?: number | null; lvl?: number; club?: any; crest?: string; clan?: any }; sportFrames: boolean } | { error: string }> {
+  /** Gerçek (simülasyon HARİÇ) hafta etkinliği: o haftada sportif puanı > 0 olan gerçek oyuncu/klan sayısı. */
+  async realCount(scope: Scope, wk: number): Promise<number> { return (await this.collect(scope, 'sport', 'wk', String(wk))).length; }
+  async board(uid: number, q: { scope: Scope; cat: string; period?: Period; page?: number; size?: number; search?: string; filter?: 'global' | 'country' | 'friends'; ai?: boolean }): Promise<{ scope: Scope; cat: string; period: string; total: number; page: number; size: number; rows: Row[]; realTotal?: number; aiCount?: number; me: { generalRank?: number | null; rank: number | null; id: number | null; score: number; name?: string; gap?: number | null; lvl?: number; club?: any; crest?: string; clan?: any }; sportFrames: boolean } | { error: string }> {
     const cats: readonly string[] = q.scope === 'clan' ? CLAN_CATS : USER_CATS; if (!cats.includes(q.cat)) return { error: 'invalid_category' }; const rc = await this.cfg(); if (rc.disabled[q.scope].includes(q.cat)) return { error: 'category_disabled' };
     const per: Period = PERIODIC[q.scope].includes(q.cat) ? (q.period && ['wk', 'mo', 'se', 'all'].includes(q.period) ? q.period : 'wk') : 'all'; const size = Math.max(1, Math.min(PAGE_MAX, Math.floor(q.size || rc.pageSize || 20))), page = Math.max(1, Math.floor(q.page || 1));
     const ck = `${q.scope}:${q.cat}:${per}`; let ent = this.cache.get(ck); const ttl = rc.updatedAt ? rc.refreshSec * 1000 : this.ttlMs; if (!ent || this.now() - ent.at >= ttl) { ent = { at: this.now(), rows: await this.collect(q.scope, q.cat, per) }; this.cache.set(ck, ent); }
@@ -84,11 +87,14 @@ export class GlobalRank {
     const term = String(q.search || '').trim().toLocaleLowerCase('tr-TR').slice(0, 40); const pq = normPid(term); const pu = pq && this.pids ? await this.pids.byCode(pq) : undefined;
     // Filtreler (Arkadaşlar / Ülke) gerçek global sırayı KORUR; yalnız görünen kümeyi daraltır. Yalnız kullanıcı sıralamasında; veri yoksa süzgeç boş küme döner (sahte sonuç yok).
     let allow: Set<number> | null = null; if (q.scope === 'user' && q.filter === 'friends') allow = new Set([...(this.friendIds ? await this.friendIds(uid) : []), uid]); else if (q.scope === 'user' && q.filter === 'country') { const my = (await this.store.clubOf(uid))?.country; allow = new Set(); if (my) for (const r of all) if ((await this.store.clubOf(r.id))?.country === my) allow.add(r.id); }
-    const base = allow ? all.map((r, i) => ({ r, rank: i + 1 })).filter(({ r }) => allow!.has(r.id)) : all.map((r, i) => ({ r, rank: i + 1 }));
+    // Aşama 63: simülasyon rakipler YALNIZ haftalık sportif genel görünümde ve süzgeçsiz listelenir. Gerçek sıra/ödül sırası (`all`, `idx`) yalnız gerçek oyunculardan hesaplanır.
+    const aiRows = this.ai && q.ai !== false && per === 'wk' && q.cat === 'sport' && !allow ? await this.ai.rows(q.scope).catch(() => []) : [];
+    const gen: Raw[] = aiRows.length ? [...all, ...aiRows.map((a) => ({ id: a.id, name: a.name, score: a.score, sub: 0, tag: a.tag, lvl: a.lvl, logo: a.logo, simId: a.simId, clubName: a.club, sim: true } as Raw))].sort((a, b) => b.score - a.score || (a.sim ? 1 : 0) - (b.sim ? 1 : 0) || b.sub - a.sub || a.id - b.id) : all; const gIdx = myId == null ? -1 : gen.findIndex((r) => r.id === myId);
+    const base = allow ? all.map((r, i) => ({ r, rank: i + 1 })).filter(({ r }) => allow!.has(r.id)) : gen.map((r, i) => ({ r, rank: i + 1 }));
     const view = term ? base.filter(({ r }) => r.id === pu || r.name.toLocaleLowerCase('tr-TR').includes(term) || (r.tag || '').toLocaleLowerCase('tr-TR') === term || (r.clan?.name || '').toLocaleLowerCase('tr-TR').includes(term)) : base;
-    const rows: Row[] = []; for (const { r, rank } of view.slice((page - 1) * size, page * size)) rows.push({ rank, id: r.id, name: r.name, score: r.score, sub: r.sub, tag: r.tag, crest: r.crest, lvl: r.lvl, members: r.members, clan: r.clan, club: r.club, pid: q.scope === 'user' ? await this.pids?.ensure(r.id) : undefined, frame: sportFrames && rank <= 3 ? SPORT_FRAMES[rank - 1] : null });
+    const rows: Row[] = []; for (const { r, rank } of view.slice((page - 1) * size, page * size)) rows.push({ rank, id: r.id, name: r.name, score: r.score, sub: r.sub, tag: r.tag, crest: r.crest, lvl: r.lvl, members: r.members, clan: r.clan, club: r.club, pid: q.scope === 'user' && !r.sim ? await this.pids?.ensure(r.id) : undefined, sim: r.sim ? true : undefined, logo: r.logo, simId: r.simId, clubName: r.clubName, frame: sportFrames && rank <= 3 ? SPORT_FRAMES[rank - 1] : null });
     const mine = idx >= 0 ? all[idx] : undefined;
-    return { scope: q.scope, cat: q.cat, period: per === 'all' && !PERIODIC[q.scope].includes(q.cat) ? 'now' : per, total: view.length, page, size, rows, me: { rank: idx >= 0 ? idx + 1 : null, id: myId, score: mine ? mine.score : 0, name: mine?.name, gap: idx > 0 ? all[idx - 1].score - all[idx].score : null, lvl: mine?.lvl, club: mine?.club, crest: mine?.crest, clan: mine?.clan }, sportFrames };
+    return { scope: q.scope, cat: q.cat, period: per === 'all' && !PERIODIC[q.scope].includes(q.cat) ? 'now' : per, total: view.length, page, size, rows, realTotal: all.length, aiCount: aiRows.length, me: { generalRank: gIdx >= 0 ? gIdx + 1 : null, rank: idx >= 0 ? idx + 1 : null, id: myId, score: mine ? mine.score : 0, name: mine?.name, gap: idx > 0 ? all[idx - 1].score - all[idx].score : null, lvl: mine?.lvl, club: mine?.club, crest: mine?.crest, clan: mine?.clan }, sportFrames };
   }
 
   /** Açılış ekranı (V3.11): herkese açık, girişsiz. İlk 5 klan + ilk 5 menajer (sportif, tüm zamanlar), önceki sıra anlık görüntüsü (günlük) ve — oturum varsa — kendi sıram.

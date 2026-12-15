@@ -25,6 +25,7 @@ import { ClanContrib } from './clanContrib';
 import { registerContrib } from './clanContribRoutes';
 import { GlobalRank, USER_CATS, CLAN_CATS } from './globalRank';
 import { registerGlobalRank } from './globalRankRoutes';
+import { AiRivals } from './aiRivals';
 import { RankFx } from './rankFx';
 import { PublicIds, normPid } from './publicId';
 import { TestAccess } from './testAccess';
@@ -471,6 +472,20 @@ export function createApp(store: Store, cfg: Cfg) {
   contrib.attach(); registerContrib(app, contrib, auth);
   const grank = new GlobalRank(store, clans, contrib, { stadium: async (id) => cstad.summary(id), power: async (u) => war.official.rating(await war.official.get(u)) }, cfg.now || Date.now); registerGlobalRank(app, grank, auth, { optUid: async (q) => { try { const tk = (q.headers.authorization || '').replace('Bearer ', ''); if (!tk) return null; const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); return u && !u.banned && (p.tv ?? 0) === (await tvOf(p.id)) ? u.id : null; } catch { return null; } }, setAvatar: async (u, id) => { if (id) await store.kvPut(`avatar:${u}`, id); else await store.kvDel(`avatar:${u}`); } });
   grank.pids = pids; grank.friendIds = (u) => (socialSvc ? socialSvc.friendIds(u) : Promise.resolve([])); grank.audit = (e) => adminAuth.audit(e);
+  // V4.0.9 Aşama 63: simülasyon (AI) rakipler — gerçek hesap değildir; ayrı anahtar uzayı (airv:*)
+  const airv = new AiRivals(store, cfg.now || Date.now); airv.audit = (e) => adminAuth.audit(e); grank.ai = airv;
+  airv.ctx = {
+    realActive: (s, wk) => grank.realCount(s, wk),
+    realNames: async () => { const names = new Set<string>(), clubs = new Set<string>(), cl = new Set<string>(); for (const u of await store.listUsers()) { names.add(String(u.username || '')); const c = await store.clubOf(u.id); if (c?.name) clubs.add(c.name); } for (const c of await clans.listClans()) cl.add(c.name); return { names, clubs, clans: cl }; },
+    counts: async () => { const us = await store.listUsers(); const t = (cfg.now || Date.now)(); let dau = 0, wau = 0; for (const u of us) { const l = ((await store.kvGet(`ulog:${u.id}`)) as { at: number }[] | undefined) || []; const last = l.length ? l[l.length - 1].at : 0; if (t - last < 86_400_000) dau++; if (t - last < 7 * 86_400_000) wau++; } return { registered: us.filter((u) => !u.guest).length, dau, wau, realRanked: await grank.realCount('user', S.weekKey(t)), realClans: (await clans.listClans()).filter((c) => c.members && Object.keys(c.members).length).length }; },
+  };
+  app.get('/admin/airivals/cfg', admin, async (_q, r) => r.json({ cfg: await airv.cfg(), stats: await airv.stats() }));
+  app.put('/admin/airivals/cfg', admin, async (q, r) => { const o = await airv.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/airivals/list', admin, async (q, r) => r.json(await airv.list(q.query.scope === 'clan' ? 'clan' : 'user')));
+  app.get('/admin/airivals/preview', admin, async (q, r) => { const sc = q.query.scope === 'clan' ? 'clan' : 'user'; const ai = await airv.rows(sc); const real = (await grank.board(0, { scope: sc, cat: 'sport', period: 'wk', size: 50, ai: false }) as any).rows || []; r.json({ preview: true, merged: [...real.map((x: any) => ({ name: x.name, score: x.score, sim: false })), ...ai.map((x) => ({ name: x.name, score: x.score, sim: true, logo: x.logo, simId: x.simId, club: x.club, lvl: x.lvl }))].sort((a, b) => b.score - a.score).slice(0, 60) }); });
+  app.put('/admin/airivals/:scope/:sid', admin, async (q, r) => { const o = await airv.edit(q.params.scope === 'clan' ? 'clan' : 'user', String(q.params.sid), q.body || {}, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/admin/airivals/:scope', admin, async (q, r) => { const o = await airv.create(q.params.scope === 'clan' ? 'clan' : 'user', q.body || {}, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/admin/airivals/:scope/regenerate', admin, async (q, r) => { const o = await airv.regenerate(q.params.scope === 'clan' ? 'clan' : 'user', who(q), String(q.body?.reason || '')); r.status(o.ok ? 200 : 400).json(o); });
   app.get('/admin/rank/cfg', admin, async (_q, r) => r.json({ cfg: await grank.cfg(), cats: { user: USER_CATS, clan: CLAN_CATS } }));
   app.put('/admin/rank/cfg', admin, async (q, r) => { const o = await grank.setCfg(q.body || {}, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   const eco = new EcoCfgService(store, cfg.now || Date.now, (e) => adminAuth.audit(e));
