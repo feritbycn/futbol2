@@ -9,6 +9,6 @@ export function registerGlobalRank(app: express.Express, g: GlobalRank, auth: ex
   // V3.11: girişsiz herkese açık açılış sıralaması (hız sınırlı). Oturum jetonu varsa `me` de döner.
   R.get('/rank/splash', lim, async (q, r) => { try { const uid = opt?.optUid ? await opt.optUid(q) : null; r.json(await g.splash(uid)); } catch { r.status(500).json({ error: 'splash_failed' }); } });
   // Profil resmi yalnız doğrulanmış (katalogdaki) kimliklerle saklanır; sıralama gösterimi içindir, puanı etkilemez.
-  R.post('/me/avatar', auth, lim, async (q, r) => { const id = String((q.body || {}).avatar || ''); if (id && !AVATAR_IDS.includes(id)) return r.status(400).json({ error: 'invalid_avatar' }); await opt?.setAvatar?.(uid(q), id); r.json({ ok: true }); });
+  R.post('/me/avatar', auth, lim, async (q, r) => { const id = String((q.body || {}).avatar || ''); if (id && !AVATAR_IDS.includes(id) && !/^L:[A-Za-z0-9_-]{1,40}$/.test(id)) return r.status(400).json({ error: 'invalid_avatar' }); await opt?.setAvatar?.(uid(q), id); r.json({ ok: true }); });
   app.use('/api', R);
 }

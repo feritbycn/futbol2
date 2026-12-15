@@ -10,5 +10,5 @@ export function LiveScoreScreen() {
   const tr = getLang() === 'tr'; const live = useLive(); const go = useStore((x) => x.go); useEffect(() => { void refreshLive(); }, []);
   return <Page title={tr ? 'Gerçek Maç' : 'Real Match'} back><div className="card" style={{ maxWidth: 520 }}>
     {live.visible && live.match ? <LiveDetail m={live.match} /> : <p className="sm mut">{tr ? 'Şu an gösterilecek canlı maç yok.' : 'No live match to show right now.'}</p>}
-    <button className="btn sec sm" style={{ marginTop: 8 }} onClick={() => go('favTeam')}>{tr ? 'Tuttuğum Takım ayarları' : 'My Team settings'}</button></div></Page>;
+  </div></Page>;
 }

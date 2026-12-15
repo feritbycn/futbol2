@@ -1757,3 +1757,17 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
 .mk-prod{margin:0}.mk-prod b{display:block}
 @media (prefers-reduced-motion:reduce){.mk-tab,.mk-bal{transition:none}}
+
+/* V4.0.8 Aşama 46: koyu zeminde siyah yazı kalmasın — açılır liste, filtre, tarih ve metin girişleri */
+select,input,textarea{color:#F1F5FF;caret-color:#EAC34E}
+select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea{background-color:#101D34;border:1px solid #2A3C58}
+select option,select optgroup{background:#101D34;color:#F1F5FF}
+select option:checked{background:#1b2c4a;color:#EAC34E}
+select option:disabled{color:#6E809B}
+input::placeholder,textarea::placeholder{color:#A9B9D0;opacity:1}
+input[type=date],input[type=time],input[type=datetime-local]{color-scheme:dark}
+input[type=radio],input[type=checkbox]{accent-color:#EAC34E}
+:root[data-theme=light] select,:root[data-theme=light] input,:root[data-theme=light] textarea{color:#0f1b30;background-color:#fff;border-color:#c5cfdf}
+:root[data-theme=light] select option{background:#fff;color:#0f1b30}
+.tc-sel,.tc-sel option{color:#F1F5FF!important;background-color:#101D34!important}
+.tc-sel option:checked{color:#EAC34E!important}

@@ -1,3 +1,4 @@
+import { teamLogoPath } from '@fi/shared';
 // V3.11 premium açılış: sol = global klan sıralaması, sağ = global menajer sıralaması. Panel içeriği DİNAMİKTİR (sunucu verisi/önbellek); isim/puan/sıra arka plan görseline gömülü değildir.
 import React, { useEffect, useRef, useState } from 'react';
 import { getLang } from '../i18n';
@@ -9,7 +10,7 @@ import * as R from '../game/splashRank';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const crestId = (id?: string) => { const k = (id || '').replace(/^c/i, ''); return CLAN_CRESTS.some(([x]) => x === k) ? k : ''; };
-const avatarId = (id?: string) => (id && AVATARS.some(([x]) => x === id) ? id : '');
+const avatarId = (id?: string) => (id && (AVATARS.some(([x]) => x === id) || /^L:[A-Za-z0-9_-]{1,40}$/.test(id)) ? id : '');
 
 /* ---------- küçük SVG parçaları (ağır görsel yok; hepsi vektör) ---------- */
 const LAUREL = [0, 1, 2, 3, 4, 5, 6].map((i) => { const a = (18 + i * 24) * Math.PI / 180, deg = 18 + i * 24; return { x: 32 - 23 * Math.sin(a), y: 33 + 23 * Math.cos(a), r: 90 + deg + 18 }; });
@@ -29,7 +30,7 @@ const SPARK: Record<string, [number, number, number, number][]> = { // [x%, y%, 
 const Sparks = ({ tier }: { tier: string }) => { const a = SPARK[tier]; if (!a) return null; return <>{a.map(([x, y, d, dl], i) => <i key={i} className="sp3-sp" style={{ left: `${x}%`, top: `${y}%`, animationDuration: `${d}s`, animationDelay: `${dl}s` }} />)}</>; };
 
 function Logo({ kind, id, name }: { kind: 'clan' | 'user'; id: string; name: string }) {
-  const ok = id !== ''; const src = ok ? asset(kind === 'clan' ? `clan-crests/${id}.png` : `avatars/${id}.png`) : '';
+  const ok = id !== ''; const src = ok ? (kind === 'clan' ? asset(`clan-crests/${id}.png`) : id.startsWith('L:') ? asset(teamLogoPath(id.slice(2))) : asset(`avatars/${id}.png`)) : '';
   return <span className={`sp3-lg ${kind}`}>{ok ? <><img className="sp3-lgglow" src={src} alt="" aria-hidden loading="eager" decoding="async" /><img className="sp3-lgimg" src={src} alt="" loading="eager" decoding="async" /></> : kind === 'clan' ? <Shield /> : <span className="sp3-ini" aria-hidden>{(name || '?').trim().charAt(0).toUpperCase()}</span>}</span>;
 }
 function Delta({ d }: { d: number | null }) { const v = R.deltaView(d); if (!v) return null; return <span className={`sp3-d ${v.dir}`}>{v.dir === 'up' ? '▲' : v.dir === 'down' ? '▼' : ''}{v.text}</span>; }
@@ -61,9 +62,9 @@ export function SplashRank() {
     return () => { dead = true; };
   }, []);
   useEffect(() => { // profil resmi sunucuda yoksa/farklıysa bir kez senkronla (yalnız oturum açıksa; sıralama puanını etkilemez)
-    const s = getSess(); const av = save?.avatar; const srv = st.data?.me?.user.avatar; if (!s || !av || srv === undefined || srv === av || st.stale) return;
+    const s = getSess(); const av = save?.club?.logo ? `L:${save.club.logo}` : undefined; const srv = st.data?.me?.user.avatar; if (!s || !av || srv === undefined || srv === av || st.stale) return;
     void api('POST', '/api/me/avatar', { avatar: av });
-  }, [st.data, st.stale, save?.avatar]);
+  }, [st.data, st.stale, save?.club?.logo]);
   useEffect(() => { const f = () => setLay(R.layoutFor(innerWidth, innerHeight)); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
   useEffect(() => { // arka plana geçince animasyonları durdur; dönünce sürdür
     const f = () => root.current?.classList.toggle('paused', document.hidden); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
@@ -75,7 +76,7 @@ export function SplashRank() {
   const empty = (tried || !!d) && (!d || d.clans.length === 0);
   const clanFoot = me?.clan ? <div className="sp3-me"><Logo kind="clan" id={crestId(me.clan.crest)} name={me.clan.name} /><span className="sp3-met"><span>{L('Senin Klanın', 'Your Clan')}: <b>{R.tagText(me.clan.tag)} {me.clan.name}</b></span><span className="sp3-mer">{me.clan.rank ? <><b>{me.clan.rank}.</b> {L('Sırada', 'Rank')}</> : L('Sıralamada henüz yok', 'Not ranked yet')}<Delta d={me.clan.delta} /></span></span></div>
     : <div className="sp3-me plain"><span className="sp3-met"><span>{L('Henüz bir klana katılmadın', "You haven't joined a clan yet")}</span></span></div>;
-  const userFoot = me ? <div className="sp3-me u"><Logo kind="user" id={avatarId(me.user.avatar) || avatarId(save?.avatar)} name={me.user.name || save?.username || '?'} /><span className="sp3-met"><span>{L('Senin Sıralaman', 'Your Rank')}{me.user.rank ? <>: <b className="sp3-big">{me.user.rank}.</b></> : ''}</span><span className="sp3-mer">{me.user.rank ? <Delta d={me.user.delta} /> : L('Sıralamada henüz yoksun', 'Not ranked yet')}</span></span></div>
+  const userFoot = me ? <div className="sp3-me u"><Logo kind="user" id={avatarId(me.user.avatar) || avatarId(save?.club?.logo ? `L:${save.club.logo}` : '')} name={me.user.name || save?.username || '?'} /><span className="sp3-met"><span>{L('Senin Sıralaman', 'Your Rank')}{me.user.rank ? <>: <b className="sp3-big">{me.user.rank}.</b></> : ''}</span><span className="sp3-mer">{me.user.rank ? <Delta d={me.user.delta} /> : L('Sıralamada henüz yoksun', 'Not ranked yet')}</span></span></div>
     : <div className="sp3-me u plain"><span className="sp3-met"><span>{sess ? L('Sıralama bilgin alınamadı', 'Your rank is unavailable') : L('Sıralamaya girmek için çevrimiçi giriş yap', 'Sign in online to enter the rankings')}</span></span></div>;
   const emptyMsg = <li className="sp3-empty">{tried && !d ? L('Sıralama verisi alınamadı. İnternet bağlantısı gelince burada görünecek.', 'Rankings could not be loaded. They will appear once you are online.') : L('Henüz sıralama kaydı yok.', 'No ranking records yet.')}</li>;
   return <div ref={root} className={`sp3-rank fx-${fx} lay-${lay} alt-${alt}`} data-lay={lay} data-fx={fx}>
