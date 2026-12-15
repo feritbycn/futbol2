@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
@@ -26,6 +26,8 @@ export function PacksScreen() {
   const rec = P.pOf(s); const reduce = !!(s.settings as any).reduceMotion || s.settings.quality === 'low';
   const [again, setAgain] = useState<PackType | null>(null); const [det, setDet] = useState<string | null>(null);
   const open = (id: string) => { const r = mut((x: G.Save) => P.open(x, id)); if (!r.ok) { notify(L(...(ERR[r.err || ''] || ['Açılamadı', 'Cannot open']))); return; } setRes({ rec: r.rec!, player: r.player }); setAnim(!reduce && !r.again && !!r.player); }; // sonuç (r) animasyondan ÖNCE belirlendi ve kaydedildi
+  const pOpen = useStore((x) => (x.params as any)?.open) as string | undefined; const doneOpen = useRef('');
+  useEffect(() => { if (pOpen && doneOpen.current !== pOpen) { doneOpen.current = pOpen; open(pOpen); } }, [pOpen]); // eslint-disable-line
   const pc = P.compareTo(s, res?.player || ({} as any)); const curTxt = (c: P.Cur, n: number) => (c === 'money' ? `${money(n)} Altın` : c === 'gold' ? `${money(n)} ${L('altın', 'gold')}` : `${money(n)} ${L('elmas', 'diamonds')}`);
   const buyPack = (ty: PackType, openNow: boolean) => { const cur = P.packCur(ty), price = P.packPrice(ty, cur); const r = mut((x: G.Save) => P.buy(x, ty, 'store', price, cur)); if (!r.ok) { notify(L(...(ERR[r.err || ''] || ['Başarısız', 'Failed']))); return; } if (openNow) open(r.pack!.id); else notify(L('Envantere eklendi', 'Added to inventory')); };
   return <Page title={L('Futbolcu paketleri', 'Player packs')} back>

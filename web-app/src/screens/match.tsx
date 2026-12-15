@@ -73,7 +73,7 @@ export function PreMatch() {
         return <div className="pm2">
           <div className="pm2-main">
             <div className="pm2-col">
-              <div className="pm2-match" style={{ backgroundImage: 'linear-gradient(180deg,#071230cc,#0a1a40ee),url(/assets/clan/stadium.webp)' }}>
+              <div className="pm2-match" style={{ backgroundImage: 'linear-gradient(180deg,#071230cc,#0a1a40ee),url(./assets/clan/stadium.webp)' }}>
                 <div className="pm2-teams"><div className="pm2-t"><Emblem club={home ? s.club : opp} size={54} /><b className="cl3-nm">{home ? s.club.name : opp.name}</b></div><b className="pm2-vs">VS</b><div className="pm2-t"><Emblem club={home ? opp : s.club} size={54} /><b className="cl3-nm">{home ? opp.name : s.club.name}</b></div></div>
                 <div className="pm2-meta">{comp} · {lg ? 'Sezon' : 'Season'} {s.season} · {lg ? 'Hafta' : 'Week'} {f.round} · {home ? (lg ? 'İç saha' : 'Home') : (lg ? 'Deplasman' : 'Away')} · <span className="pm2-form">{s.formationId}</span></div>
                 <div className="pm2-time"><span>{view.published ? '🔒 ' : '⏱ '}<b className="gold">{wait > 0 ? (lg ? `Maça ${wait} gün kaldı` : `${wait} day(s) to match day`) : view.canStart ? (lg ? 'Maç saati geldi' : 'Kickoff time') : (lg ? `Maça ${fmtMs(view.waitMs)} kaldı` : `Kickoff in ${fmtMs(view.waitMs)}`)}</b></span><span className="mut">📅 {Cal.dateStr(s, md, lg ? 'tr' : 'en')} · {home ? (lg ? 'İç saha' : 'Home') : (lg ? 'Deplasman' : 'Away')}</span></div></div>

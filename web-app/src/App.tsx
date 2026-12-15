@@ -4,6 +4,8 @@ import { setSndFlags } from './ui/sfx';
 import { MatchToast } from './ui/MatchToast';
 import { TierBanner } from './screens/stadiumTier';
 import React, { useEffect } from 'react';
+import { getSess } from './game/online';
+import { useStaff, refreshMe, clearTags } from './game/staffRoles';
 import { useStore } from './game/store';
 import { setLang, detectLanguage, onLangChange } from './i18n';
 import { CardDefs } from './ui/card';
@@ -132,6 +134,7 @@ export function App() {
   useEffect(() => { const t = setInterval(() => { try { if (AS.blocked()) setGuardHit(true); } catch { /* */ } }, 15000); return () => clearInterval(t); }, []);
   const ban = React.useSyncExternalStore(subscribeBan, getBan);
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
+  useEffect(() => { const run = () => { if (document.hidden || !getSess()) return; void refreshMe().then(() => { const m = useStaff.getState().me; const key = `${m?.role || ''}|${(m?.perms || []).length}`; if ((window as any).__staffKey !== key) { (window as any).__staffKey = key; clearTags(); } }); }; run(); const iv = setInterval(run, 45_000); document.addEventListener('visibilitychange', run); return () => { clearInterval(iv); document.removeEventListener('visibilitychange', run); }; }, []);
   const [, force] = React.useReducer((x) => x + 1, 0);
   useEffect(() => { if (save) AS.start(); }, [!!save]); // profil eşitleme/yedek köprüsü (oturum yoksa sessiz misafir hesabı açılır)
   useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => m.setupPush(save.lang || 'tr')); }); }, [!!save]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)
@@ -154,5 +157,5 @@ export function App() {
   const C = screen === 'team' && save?.pendingClub ? ClubCreate : needsTeam(save, screen) ? NeedTeam : screen === 'home' && save?.pendingClub ? ManagerHome : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı
   if (ban.banned) return <BanScreen />;
   if (guardHit) return <div className="app" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24, background: '#081326', color: '#fff', minHeight: '100vh' }}><div><h2 className="gold">{(save?.lang || 'tr') === 'en' ? 'Security violation detected' : 'Güvenlik ihlali tespit edildi'}</h2><p className="sm mut">{(save?.lang || 'tr') === 'en' ? 'A tool that modifies the game (patcher, memory editor or hook) or a modified app was detected on this device. Remove it and reinstall the official app from the store.' : 'Bu cihazda oyunu değiştiren bir araç (yama, bellek düzenleyici, hook) ya da değiştirilmiş uygulama tespit edildi. Aracı kaldırıp uygulamayı resmî mağazadan yeniden yükleyin.'}</p></div></div>;
-  return <div className="app"><RotateGate /><ConfirmHost /><AlertHost /><LiveBubble /><AwayDigest /><MarketPicker /><NewSeasonSplash /><CardDefs /><ScreenBoundary screenKey={screen}><C /></ScreenBoundary><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay />{toast && <div className="toast">{toast}</div>}</div>;
+  return <div className="app"><RotateGate /><ConfirmHost /><AlertHost /><LiveBubble /><AwayDigest /><MarketPicker /><NewSeasonSplash /><CardDefs /><ScreenBoundary screenKey={screen}><C /></ScreenBoundary><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay />{toast && <div className="toast" role="status" aria-live="polite"><span className="toast-ic" aria-hidden>🔔</span><span className="toast-tx">{toast}</span></div>}</div>;
 }

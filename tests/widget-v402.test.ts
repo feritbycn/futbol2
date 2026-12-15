@@ -73,6 +73,6 @@ describe('V4.0.2 Akıllı toplu antrenman', () => {
 
   it('Capacitor eklenti Proxy\'si Promise\'ten çıplak döndürülmez (.then hatası) ve klan onay kutusu kendi stilini kullanır', () => {
     const w = readFileSync('web-app/src/game/widget.ts', 'utf8'); expect(w).toMatch(/\{ p: registerPlugin/); expect(w).not.toMatch(/\bb\.(update|clear|status|pin)\(/);
-    expect(readFileSync('web-app/src/screens/clanApplyUi.tsx', 'utf8')).toContain('cl3-ck'); expect(readFileSync('web-app/src/styles.css', 'utf8')).toContain('.cl3-ck{');
+    expect(readFileSync('web-app/src/screens/clanApplyUi.tsx', 'utf8')).not.toContain('cl3-ck'); /* V4.1.1: onay kutusu kaldırıldı */
   });
 });

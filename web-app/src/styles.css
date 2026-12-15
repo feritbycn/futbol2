@@ -1825,3 +1825,6 @@ input[type=radio],input[type=checkbox]{accent-color:#EAC34E}
 .sp3-list.many{gap:.5cqh;overflow:hidden}.sp3-list.many .sp3-row{flex:1 1 0;max-height:9.2cqh;min-height:0}
 .sp3-sim{font-style:normal;font-size:.62em;font-weight:800;letter-spacing:.04em;margin-left:.4em;padding:.05em .4em;border-radius:.6em;border:1px solid #8fa2d6;color:#b9c6ee;vertical-align:middle;opacity:.9}
 .sp3-wk{font-size:max(9px,1.8cqh);text-align:center;color:#cdd8ff;padding:.3cqh 2cqw 0}.sp3-wk b{color:#f2d479}
+
+/* V4.1.2: bildirim kartı biçiminde ekran mesajı */
+.toast{bottom:auto;top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;min-width:220px;max-width:min(92%,420px);padding:12px 16px;border-radius:16px;border:1px solid #f3cf6a88;border-left:4px solid var(--gold);background:linear-gradient(180deg,#14337a,#0a1a44);font-size:14px;font-weight:600;animation:toastIn .22s ease-out}.toast-ic{font-size:18px}.toast-tx{overflow-wrap:anywhere}@keyframes toastIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}@media (prefers-reduced-motion:reduce){.toast{animation:none}}
