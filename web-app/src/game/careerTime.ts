@@ -17,7 +17,8 @@ export async function syncConfig() { const { api } = await on(); const r = await
 export interface JumpState { left: number; max: number; resetMs: number; source: 'server' | 'local' }
 /** Yerel yedek hak durumu (sunucu yokken): gün anahtarı güvenilir zamandan türer. */
 const loc = (s: Save) => { const a = s as any; const d = istDayKey(trustedNow()); if (!a.cj || a.cj.day !== d) a.cj = { day: d, used: 0 }; return a.cj as { day: string; used: number }; };
-const localLeft = (s: Save) => { const c = (s as any).cj; const d = istDayKey(trustedNow()); return Math.max(0, CT.freeJumps - (c && c.day === d ? c.used : 0)); };
+let exhaustedDay = ''; /* sunucu 'hak yok' dediyse yerel yedek de 0 gösterir */
+const localLeft = (s: Save) => { if (exhaustedDay === istDayKey(trustedNow())) return 0; const c = (s as any).cj; const d = istDayKey(trustedNow()); return Math.max(0, CT.freeJumps - (c && c.day === d ? c.used : 0)); };
 export async function jumpState(s: Save): Promise<JumpState> {
   const { api, getSess } = await on(); if (getSess()) { const r = await api('GET', '/api/career/state'); if (r.ok) { applyCfg(r.data.cfg); offset = r.data.now - Date.now(); return { left: r.data.jumps.left, max: r.data.jumps.max, resetMs: r.data.resetInMs, source: 'server' }; } }
   return { left: localLeft(s), max: CT.freeJumps, resetMs: resetInMs(trustedNow()), source: 'local' };
@@ -26,8 +27,8 @@ let seq = 0; const newKey = () => `j${trustedNow().toString(36)}${(++seq).toStri
 /** Bir hak alır (sunucuda tek-kez anahtarlı). Dönen release() atlama başarısız olursa hakkı iade eder. */
 export async function claimJump(s: Save): Promise<{ ok: true; left: number; release: () => Promise<void> } | { ok: false; err: string; resetMs: number }> {
   const { api, getSess } = await on(); const key = newKey();
-  if (getSess()) { const r = await api('POST', '/api/career/jump', { key }); if (r.ok) return { ok: true, left: r.data.left, release: async () => { await api('POST', '/api/career/jump/release', { key }); } }; if (r.status === 409) return { ok: false, err: 'no_jumps_left', resetMs: r.data?.resetInMs ?? resetInMs(trustedNow()) }; /* sunucuya ulaşılamadı → yerel yedek */ }
-  const c = loc(s); if (c.used >= CT.freeJumps) return { ok: false, err: 'no_jumps_left', resetMs: resetInMs(trustedNow()) }; c.used++; return { ok: true, left: CT.freeJumps - c.used, release: async () => { c.used = Math.max(0, c.used - 1); } };
+  if (getSess()) { const r = await api('POST', '/api/career/jump', { key }); if (r.ok) return { ok: true, left: r.data.left, release: async () => { await api('POST', '/api/career/jump/release', { key }); } }; if (r.status === 409) { exhaustedDay = istDayKey(trustedNow()); return { ok: false, err: 'no_jumps_left', resetMs: r.data?.resetInMs ?? resetInMs(trustedNow()) }; } /* sunucuya ulaşılamadı → yerel yedek */ }
+  const c = loc(s); if (exhaustedDay === istDayKey(trustedNow()) || c.used >= CT.freeJumps) return { ok: false, err: 'no_jumps_left', resetMs: resetInMs(trustedNow()) }; c.used++; return { ok: true, left: CT.freeJumps - c.used, release: async () => { c.used = Math.max(0, c.used - 1); } };
 }
 /** Reklamla süre azaltma: maça kalan GERÇEK süre mevcut değerin (100-pct)% 'ine iner. Sonuç yeni kalan ms. */
 export function reduceRemaining(s: Save, now: number, pct = CT.adReducePct): { before: number; after: number } {
