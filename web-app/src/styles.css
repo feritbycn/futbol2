@@ -1821,3 +1821,7 @@ input[type=radio],input[type=checkbox]{accent-color:#EAC34E}
 .pd2-acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.pd2-why{grid-column:1/-1;color:#ffb3ad}
 @media (max-width:640px){.pd2-b{flex-direction:column}.pd2-l{flex:0 0 auto;max-width:none;flex-direction:row;align-items:flex-start}.pd2-l .flip-wrap{transform:scale(.55);transform-origin:top left;width:150px;height:200px}}
 @media (max-height:480px) and (orientation:landscape){.pd2{height:100%}.pd2-l .flip-wrap{transform:scale(.62);transform-origin:top center;height:210px}}
+/* V4.0.10 Aşama 77: giriş sıralaması ilk 10 + simülasyon etiketi + geri sayım */
+.sp3-list.many{gap:.5cqh;overflow:hidden}.sp3-list.many .sp3-row{flex:1 1 0;max-height:9.2cqh;min-height:0}
+.sp3-sim{font-style:normal;font-size:.62em;font-weight:800;letter-spacing:.04em;margin-left:.4em;padding:.05em .4em;border-radius:.6em;border:1px solid #8fa2d6;color:#b9c6ee;vertical-align:middle;opacity:.9}
+.sp3-wk{font-size:max(9px,1.8cqh);text-align:center;color:#cdd8ff;padding:.3cqh 2cqw 0}.sp3-wk b{color:#f2d479}

@@ -122,3 +122,6 @@ Yapılmadı / kısmi: 43.2 (saha ve saha kartı büyütme/yüzde oranlı yerleş
 - 66: rozet PNG'leri `yetkili_logolari` ile değiştirildi (mevcut rol sistemi korundu).
 **Dürüst eksikler**: gerçek mağaza SKU/ödeme kaydı denetimi; eski sürüm zorlaması; ELMAS ürünleri Play Billing'e bağlı değil ("yakında"); klan Gelişim/Başvuru sekmeleri salt okunur, kurucu onaylı seviye/XP düzeltmesi yok; üye bildirimleri yok; 66'daki tekil yetki seçimi ve "Yetkilendirme" sekmesi yapılmadı (mevcut rol sistemi kullanılıyor); cihaz/APK testi yok; bazı JSX "$" metinleri kalmış olabilir.
 **Geri alma**: `PUT /admin/eco2 {live:false}` yeni geçişleri durdurur; geçmiş cihazlarda `save.eco2.before` ile elle geri yüklenir.
+
+## Aşama 77 – Giriş ekranı canlı sıralama
+Giriş sıralaması (`GlobalRank.splash`) oyundaki haftalık sıralamayla AYNI `board` çağrısını kullanır (ayrı puan yok). İlk 10, tekrarsız, sıfır puanlılar elenir (önizleme doldurma kaldırıldı). Bot satırları etiketli ("SİM") ve `ai-crests/arma_NN` logolu; yalnız admin ayarı açıksa. Admin → AI Rakipleri: "Bot takımları/klanları sıralamaya dahil et", "Giriş ekranında simülasyon katılımcılarını göster", "Gösterilecek sıra sayısı (1-10)", "Gerçek oyuncu arttıkça azalt" (mevcut). Kalan süre sunucudan (`weekEndsAt`). Botlar gerçek ödüllere dahil değildir (Aşama 63).

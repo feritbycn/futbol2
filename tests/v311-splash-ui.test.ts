@@ -8,8 +8,8 @@ const clan = (i: number, o: any = {}) => ({ rank: i, id: i, name: `Klan${i}`, ta
 const mk = (extra: any = {}) => ({ at: Date.now(), clans: [1, 2, 3, 4, 5, 6].map((i) => clan(i)), users: [1, 2, 3].map((i) => ({ rank: i, id: i, name: `U${i}`, tag: '', avatar: '', score: 50 - i, delta: 1 })), me: null, ...extra });
 beforeEach(() => { for (const k of Object.keys(store)) delete store[k]; });
 describe('V3.11 açılış istemci mantığı', () => {
-  it('normalize: yalnız ilk 5, bozuk veri elenir, boş TAG için parantez yok', () => {
-    const d = R.normalize(mk())!; expect(d.clans).toHaveLength(5); expect(R.normalize({ clans: 'x' })).toBeNull(); expect(R.normalize(null)).toBeNull();
+  it('normalize: yalnız ilk 10, bozuk veri elenir, boş TAG için parantez yok', () => {
+    const d = R.normalize(mk())!; expect(d.clans).toHaveLength(6); expect(R.normalize({ ...mk(), clans: Array.from({ length: 14 }, (_, i) => clan(i + 1)) })!.clans).toHaveLength(10); expect(R.normalize({ clans: 'x' })).toBeNull(); expect(R.normalize(null)).toBeNull();
     expect(R.tagText('')).toBe(''); expect(R.tagText(undefined)).toBe(''); expect(R.tagText('imp')).toBe('[IMP]');
   });
   it('delta: önceki sıra yoksa gösterim yok; + yükseliş, − düşüş, 0 değişmedi (puanla karışmaz)', () => {
@@ -18,7 +18,7 @@ describe('V3.11 açılış istemci mantığı', () => {
   it('tier: 1 altın, 2 gümüş, 3 bronz, 4-5 sade', () => { expect([1, 2, 3, 4, 5].map(R.tierOf)).toEqual(['gold', 'silver', 'bronze', 'plain', 'plain']); });
   it('önbellek: yazılır/okunur, süresi dolunca okunmaz, kendi sıram yalnız aynı kullanıcıda', () => {
     const d = R.normalize(mk({ me: { clan: null, user: { rank: 7, name: 'Ben', avatar: '', delta: 2 } } }))!; R.writeCache(d, 5);
-    expect(R.readCache(Date.now(), 5)!.me!.user.rank).toBe(7); expect(R.readCache(Date.now(), 6)!.me).toBeNull(); expect(R.readCache(Date.now(), null)!.clans).toHaveLength(5);
+    expect(R.readCache(Date.now(), 5)!.me!.user.rank).toBe(7); expect(R.readCache(Date.now(), 6)!.me).toBeNull(); expect(R.readCache(Date.now(), null)!.clans).toHaveLength(6);
     expect(R.readCache(Date.now() + 40 * 86400_000, 5)).toBeNull();
   });
   it('önbellek yoksa sahte sıralama üretilmez', () => { expect(R.readCache()).toBeNull(); expect(R.initialState()).toEqual({ data: null, stale: false, staleAt: null }); });

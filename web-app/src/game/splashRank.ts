@@ -2,10 +2,10 @@
 // Veri YALNIZ sunucudan gelir (/api/rank/splash). Sahte/yerel demo sıralaması üretilmez; veri yoksa panel boş durum gösterir.
 import { api, getSess } from './online';
 
-export interface SplashClan { rank: number; id: number; name: string; tag: string; crest: string; score: number; delta: number | null }
-export interface SplashUser { rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null }
+export interface SplashClan { rank: number; id: number; name: string; tag: string; crest: string; score: number; delta: number | null; sim?: boolean; logo?: string }
+export interface SplashUser { rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export interface SplashMe { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null } }
-export interface SplashData { at: number; clans: SplashClan[]; users: SplashUser[]; me: SplashMe | null }
+export interface SplashData { at: number; weekEndsAt?: number; serverAt?: number; clans: SplashClan[]; users: SplashUser[]; me: SplashMe | null }
 
 export const CACHE_KEY = 'fi.splashrank.v1';
 const CACHE_MAX_AGE = 30 * 24 * 3600_000; // bir aydan eski kayıt gösterilmez
@@ -14,14 +14,15 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 const dlt = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : null);
 
+const simOf = (r: any): { sim?: true; logo?: string } => (r.sim === true ? { sim: true, logo: /^arma_\d{2}$/.test(String(r.logo)) ? String(r.logo) : '' } : {});
 /** Sunucu yanıtını güvenli biçime çevirir (bozuk/eksik alanlar elenir). Geçersizse null. */
 export function normalize(raw: any): SplashData | null {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.clans) || !Array.isArray(raw.users)) return null;
-  const clans: SplashClan[] = raw.clans.slice(0, 5).filter((r: any) => r && typeof r.name === 'string').map((r: any, i: number) => ({ rank: num(r.rank) || i + 1, id: num(r.id), name: str(r.name, 40), tag: str(r.tag, 5), crest: str(r.crest, 8), score: num(r.score), delta: dlt(r.delta) }));
-  const users: SplashUser[] = raw.users.slice(0, 5).filter((r: any) => r && typeof r.name === 'string').map((r: any, i: number) => ({ rank: num(r.rank) || i + 1, id: num(r.id), name: str(r.name, 40), tag: str(r.tag, 5), avatar: str(r.avatar, 4), score: num(r.score), delta: dlt(r.delta) }));
+  const clans: SplashClan[] = raw.clans.slice(0, 10).filter((r: any) => r && typeof r.name === 'string').map((r: any, i: number) => ({ rank: num(r.rank) || i + 1, id: num(r.id), name: str(r.name, 40), tag: str(r.tag, 5), crest: str(r.crest, 8), score: num(r.score), delta: dlt(r.delta), ...simOf(r) }));
+  const users: SplashUser[] = raw.users.slice(0, 10).filter((r: any) => r && typeof r.name === 'string').map((r: any, i: number) => ({ rank: num(r.rank) || i + 1, id: num(r.id), name: str(r.name, 40), tag: str(r.tag, 5), avatar: str(r.avatar, 4), score: num(r.score), delta: dlt(r.delta), ...simOf(r) }));
   let me: SplashMe | null = null;
   if (raw.me && typeof raw.me === 'object') { const c = raw.me.clan, u = raw.me.user || {}; me = { clan: c && typeof c.name === 'string' ? { id: num(c.id), name: str(c.name, 40), tag: str(c.tag, 5), crest: str(c.crest, 8), rank: c.rank == null ? null : num(c.rank), delta: dlt(c.delta) } : null, user: { rank: u.rank == null ? null : num(u.rank), name: str(u.name, 40), avatar: str(u.avatar, 4), delta: dlt(u.delta) } }; }
-  return { at: num(raw.at) || Date.now(), clans, users, me };
+  return { at: num(raw.at) || Date.now(), weekEndsAt: num(raw.weekEndsAt) || undefined, clans, users, me };
 }
 
 const ME_KEY = 'fi.splashrank.me.v1';
@@ -59,3 +60,8 @@ export function layoutFor(w: number, h: number): 'wide' | 'compact' | 'alt' {
 export const TIPS_TR = ['Takımını kur, klanınla zirveye hükmet!', 'Doğru taktik, büyük zaferlerin başlangıcıdır.', 'Klanınla birlikte dünyanın en iyisi ol!', 'Kadronu maçtan önce kontrol etmeyi unutma.', 'Genç yetenekleri akademiden yetiştir.'];
 export const TIPS_EN = ['Build your team and rule the top with your clan!', 'The right tactic is where big victories begin.', 'Be the best in the world together with your clan!', 'Check your squad before kickoff.', 'Raise young talents in the academy.'];
 export const staleLabel = (at: number | null, lang: string) => { if (!at) return ''; const d = new Date(at); const s = d.toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-GB', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString(lang === 'tr' ? 'tr-TR' : 'en-GB', { hour: '2-digit', minute: '2-digit' }); return lang === 'tr' ? `Son kayıt: ${s} · güncel değil` : `Last saved: ${s} · not up to date`; };
+
+/** Haftalık sıralamanın yenilenmesine kalan süre (gün/saat/dakika). Cihaz saati yerine sunucu zamanından türetilen fark kullanılır. */
+export function countdown(endsAt: number | undefined, now: number): { d: number; h: number; m: number } | null {
+  if (!endsAt || !Number.isFinite(endsAt)) return null; const ms = Math.max(0, endsAt - now); const m = Math.floor(ms / 60_000); return { d: Math.floor(m / 1440), h: Math.floor((m % 1440) / 60), m: m % 60 };
+}
