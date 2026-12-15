@@ -1,7 +1,7 @@
 // V4.0.9 Aşama 63: simülasyon (AI) rakipler — saf kurallar. GERÇEK hesap değildir; ödül/ekonomi/istatistik/rapor sistemlerine GİRMEZ.
 import { hashString } from './rng';
 export interface AiCfg {
-  showIndividual: boolean; showClan: boolean; showOnSplash: boolean; splashCount: number; individualCount: number; clanCount: number; rotation: boolean; rotatePct: number; autoReduce: boolean;
+  aiActive: boolean; aiLabels: boolean; showIndividual: boolean; showClan: boolean; showOnSplash: boolean; splashCount: number; individualCount: number; clanCount: number; rotation: boolean; rotatePct: number; autoReduce: boolean;
   indTiers: [number, number][]; clanTiers: [number, number][]; minLevel: number; maxLevel: number; scoreRanges: Record<AiProfile, [number, number]>;
   pools: { first: string[]; last: string[]; tags: string[]; clubPre: string[]; clubSuf: string[]; clanA: string[]; clanB: string[] }; disabledLogos: string[]; autoGen: boolean; version: number; updatedAt: number; by: string;
 }
@@ -16,7 +16,7 @@ const CSUF = 'United City Spor FK SK Athletic Yıldızları Kartalları Aslanlar
 const CLANA = 'Kuzey Güney Doğu Batı Anadolu Boğaz Marmara Ege Kızıl Mavi Altın Gümüş Demir Çelik Efsane Gölge Fırtına Yıldırım Kartal Kurt Aslan Bozkurt Ejder Anka Titan Spartan Gladyatör Fatih Akıncı Yeniçeri Kaptan Şampiyon Zafer Onur Vatan Sancak Hilal Yıldız Phoenix Viking Samuray Legion Alfa Omega'.split(' ');
 const CLANB = 'Kurtları Aslanları Kartalları Yıldızları Muhafızları Akıncıları Savaşçıları Ordusu Birliği Takımı Ekibi Gücü Lejyonu Kulübü Topluluğu Elitleri Efsaneleri Fedaileri Nöbetçileri Kaplanları Şahinleri'.split(' ');
 export const AI_DEFAULTS: AiCfg = {
-  showIndividual: true, showClan: true, showOnSplash: true, splashCount: 10, individualCount: 100, clanCount: 20, rotation: true, rotatePct: 60, autoReduce: true,
+  aiActive: true, aiLabels: false, showIndividual: true, showClan: true, showOnSplash: true, splashCount: 10, individualCount: 100, clanCount: 20, rotation: true, rotatePct: 60, autoReduce: true,
   indTiers: [[20, 100], [50, 75], [100, 40], [200, 15]], clanTiers: [[5, 20], [10, 15], [20, 10], [30, 5]], minLevel: 3, maxLevel: 40,
   scoreRanges: { slow: [200, 1200], balanced: [800, 2500], competitive: [2000, 4500], weekend: [600, 3000], irregular: [300, 3500] },
   pools: { first: FIRST, last: LAST, tags: TAGS, clubPre: CPRE, clubSuf: CSUF, clanA: CLANA, clanB: CLANB }, disabledLogos: [], autoGen: true, version: 1, updatedAt: 0, by: '',
@@ -27,7 +27,7 @@ export function validateAi(c: Partial<AiCfg>): string[] {
   if (c.minLevel !== undefined && !n(c.minLevel, 1, 100)) e.push('minLevel'); if (c.maxLevel !== undefined && !n(c.maxLevel, 1, 100)) e.push('maxLevel'); if (c.minLevel !== undefined && c.maxLevel !== undefined && c.minLevel > c.maxLevel) e.push('level_range');
   for (const k of ['indTiers', 'clanTiers'] as const) if (c[k] !== undefined) { const t = c[k]!; if (!Array.isArray(t) || t.length > 8 || t.some((x) => !Array.isArray(x) || !n(x[0], 0, 1_000_000) || !n(x[1], 0, 300)) || t.some((x, i) => i > 0 && x[0] <= t[i - 1][0])) e.push(k); }
   if (c.scoreRanges !== undefined) { for (const p of AI_PROFILES) { const r = c.scoreRanges[p]; if (!r || !Number.isFinite(r[0]) || !Number.isFinite(r[1]) || r[0] < 0 || r[1] < r[0] || r[1] > 1_000_000) e.push('scoreRanges.' + p); } }
-  for (const k of ['showIndividual', 'showClan', 'showOnSplash', 'rotation', 'autoReduce', 'autoGen'] as const) if (c[k] !== undefined && typeof c[k] !== 'boolean') e.push(k);
+  for (const k of ['aiActive', 'aiLabels', 'showIndividual', 'showClan', 'showOnSplash', 'rotation', 'autoReduce', 'autoGen'] as const) if (c[k] !== undefined && typeof c[k] !== 'boolean') e.push(k);
   if (c.pools !== undefined) for (const k of ['first', 'last', 'tags', 'clubPre', 'clubSuf', 'clanA', 'clanB'] as const) { const a = c.pools[k]; if (!Array.isArray(a) || a.length < 5 || a.length > 600 || a.some((x) => typeof x !== 'string' || !x.trim() || x.length > 24)) e.push('pools.' + k); }
   return e;
 }

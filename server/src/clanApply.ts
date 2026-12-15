@@ -11,7 +11,7 @@ export interface InvRec { id: string; clanId: number; kind: 'general' | 'persona
 export interface Attr { id: string; clanId: number; inviterId: number; inviterName: string; applicantId: number; applicantName: string; kind: SourceType; invId: string; appliedAt: number; joinedAt?: number; first: boolean }
 
 export const CHIPS = ['daily', 'tournaments', 'chat'] as const;
-export const NOTE_MAX = 300;
+export const NOTE_MAX = 250;
 export const APP_TTL = 7 * 24 * 3600_000; // yapılandırılabilir: kv cfg:apply.ttlDays
 export const REAPPLY_WAIT = 24 * 3600_000; // ret sonrası aynı klana tekrar başvuru beklemesi
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

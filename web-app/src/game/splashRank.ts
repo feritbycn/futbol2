@@ -5,7 +5,7 @@ import { api, getSess } from './online';
 export interface SplashClan { rank: number; id: number; name: string; tag: string; crest: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export interface SplashUser { rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export interface SplashMe { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null } }
-export interface SplashData { at: number; weekEndsAt?: number; serverAt?: number; clans: SplashClan[]; users: SplashUser[]; me: SplashMe | null }
+export interface SplashData { at: number; weekEndsAt?: number; aiLabels?: boolean; serverAt?: number; clans: SplashClan[]; users: SplashUser[]; me: SplashMe | null }
 
 export const CACHE_KEY = 'fi.splashrank.v1';
 const CACHE_MAX_AGE = 30 * 24 * 3600_000; // bir aydan eski kayıt gösterilmez
@@ -22,7 +22,7 @@ export function normalize(raw: any): SplashData | null {
   const users: SplashUser[] = raw.users.slice(0, 10).filter((r: any) => r && typeof r.name === 'string').map((r: any, i: number) => ({ rank: num(r.rank) || i + 1, id: num(r.id), name: str(r.name, 40), tag: str(r.tag, 5), avatar: str(r.avatar, 4), score: num(r.score), delta: dlt(r.delta), ...simOf(r) }));
   let me: SplashMe | null = null;
   if (raw.me && typeof raw.me === 'object') { const c = raw.me.clan, u = raw.me.user || {}; me = { clan: c && typeof c.name === 'string' ? { id: num(c.id), name: str(c.name, 40), tag: str(c.tag, 5), crest: str(c.crest, 8), rank: c.rank == null ? null : num(c.rank), delta: dlt(c.delta) } : null, user: { rank: u.rank == null ? null : num(u.rank), name: str(u.name, 40), avatar: str(u.avatar, 4), delta: dlt(u.delta) } }; }
-  return { at: num(raw.at) || Date.now(), weekEndsAt: num(raw.weekEndsAt) || undefined, clans, users, me };
+  return { at: num(raw.at) || Date.now(), weekEndsAt: num(raw.weekEndsAt) || undefined, aiLabels: raw.aiLabels === true, clans, users, me };
 }
 
 const ME_KEY = 'fi.splashrank.me.v1';

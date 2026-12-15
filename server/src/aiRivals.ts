@@ -58,7 +58,7 @@ export class AiRivals {
   }
   /** Sıralamada gösterilecek simülasyon satırları (kapalıysa boş). Puan: belirli işlev (tohum+hafta+ilerleme) — her açılışta aynı. */
   async rows(scope: AiScope): Promise<{ id: number; name: string; score: number; sub: number; tag?: string; lvl: number; logo: string; simId: string; club?: string; sim: true }[]> {
-    const cfg = await this.cfg(); if (scope === 'user' ? !cfg.showIndividual : !cfg.showClan) return []; const g = await this.group(scope); const t = this.now(); const frac = (t - weekStartMs(g.wk)) / WEEK;
+    const cfg = await this.cfg(); if (cfg.aiActive === false || (scope === 'user' ? !cfg.showIndividual : !cfg.showClan)) return []; const g = await this.group(scope); const t = this.now(); const frac = (t - weekStartMs(g.wk)) / WEEK;
     return g.rivals.filter((r) => !r.off).map((r) => ({ id: -r.n - (scope === 'clan' ? 1_000_000 : 0), name: scope === 'clan' ? r.name : r.name, score: aiScore(`${r.sid}:${g.wk}`, r.profile, cfg.scoreRanges[r.profile], frac), sub: 0, tag: r.tag, lvl: r.level, logo: r.logo, simId: r.sid, club: r.club, sim: true as const }));
   }
   async list(scope: AiScope) { const g = await this.group(scope); const cfg = await this.cfg(); const frac = (this.now() - weekStartMs(g.wk)) / WEEK; return { wk: g.wk, effective: g.effective, realActive: g.realActive, rivals: g.rivals.map((r) => ({ ...r, score: aiScore(`${r.sid}:${g.wk}`, r.profile, cfg.scoreRanges[r.profile], frac) })) }; }

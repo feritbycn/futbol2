@@ -10,7 +10,7 @@ import { cpLen, type AppRec } from './clanApply';
 const esc = (x: unknown) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const status = (e: string) => (e === 'forbidden' || e === 'level_too_low' ? 403 : e === 'not_found' || e === 'no_clan' || e === 'no_application' ? 404 : e === 'rate_limit' || e === 'reapply_wait' ? 429 : e === 'already_in_clan' || e === 'clan_full' || e === 'too_many_pending' || e === 'switch_cooldown' ? 409 : 400);
 
-export function registerClanApply(app: express.Express, svc: ClanService, store: Store, auth: express.RequestHandler, opts: { publicUrl: string; playUrl?: string; androidPkg?: string; sha256?: string[] }) {
+export function registerClanApply(app: express.Express, svc: ClanService, store: Store, auth: express.RequestHandler, opts: { power?: (uid: number) => Promise<number>; publicUrl: string; playUrl?: string; androidPkg?: string; sha256?: string[] }) {
   const base = opts.publicUrl.replace(/\/+$/, '');
   const urlOf = (token: string) => `${base}/davet/${token}`;
   const send = (res: express.Response, r: any) => (r && r.error ? res.status(status(r.error)).json(r) : res.json(r));
@@ -92,7 +92,7 @@ export function registerClanApply(app: express.Express, svc: ClanService, store:
     const x = await memberOf(req); if (!x) return void res.status(404).json({ error: 'no_clan' }); if (!S.can(x.m.role, 'approve')) return void res.status(403).json({ error: 'forbidden' });
     const ex = await svc.ap.expire(x.c.id); if (ex.length) { /* süresi dolanlar kapatıldı */ }
     const st = String(req.query.status || 'all'); const list = (await svc.ap.list(x.c.id)).filter((r) => st === 'all' || r.status === st);
-    const items = await Promise.all(list.slice(0, 100).map(async (r: AppRec) => { const m = await svc.memberMeta(r.uid); const club = await store.clubOf(r.uid); return { id: r.id, uid: r.uid, name: r.name, level: m.level, team: club?.name || '', lastActive: m.seen, online: m.online, note: r.note, chips: r.chips, source: r.source.type === 'personal' ? { type: 'personal', inviterName: r.source.inviterName } : { type: r.source.type }, status: r.status, createdAt: r.createdAt, expiresAt: r.expiresAt, decidedAt: r.decidedAt || 0, decidedByName: r.decidedByName || '', reason: r.reason || '' }; }));
+    const items = await Promise.all(list.slice(0, 100).map(async (r: AppRec) => { const m = await svc.memberMeta(r.uid); const club = await store.clubOf(r.uid); const av = ((await store.kvGet(`avatar:${r.uid}`)) as string | undefined) || ''; const pw = opts.power ? await opts.power(r.uid) : 0; return { id: r.id, uid: r.uid, name: r.name, level: m.level, team: club?.name || '', logo: av, power: pw, lastActive: m.seen, online: m.online, note: r.note, chips: r.chips, source: r.source.type === 'personal' ? { type: 'personal', inviterName: r.source.inviterName } : { type: r.source.type }, status: r.status, createdAt: r.createdAt, expiresAt: r.expiresAt, decidedAt: r.decidedAt || 0, decidedByName: r.decidedByName || '', reason: r.reason || '' }; }));
     const all = await svc.ap.list(x.c.id); const counts = { pending: 0, accepted: 0, rejected: 0, withdrawn: 0, expired: 0, closed: 0 } as Record<string, number>; for (const r of all) counts[r.status]++;
     res.json({ counts, items, full: Object.keys(x.c.members).length >= S.memberCap(x.c.centerLevel), minLevel: x.c.minLevel || 0 });
   });

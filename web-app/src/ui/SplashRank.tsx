@@ -35,7 +35,7 @@ function Logo({ kind, id, name, sim }: { kind: 'clan' | 'user'; id: string; name
 }
 function Delta({ d }: { d: number | null }) { const v = R.deltaView(d); if (!v) return null; return <span className={`sp3-d ${v.dir}`}>{v.dir === 'up' ? '▲' : v.dir === 'down' ? '▼' : ''}{v.text}</span>; }
 
-function Row({ tier, rank, kind, logo, tag, name, score, delta, sim }: { tier: ReturnType<typeof R.tierOf>; rank: number; kind: 'clan' | 'user'; logo: string; tag: string; name: string; score: number; delta: number | null; sim?: string | null }) {
+function Row({ tier, rank, kind, logo, tag, name, score, delta, sim, labels }: { labels?: boolean; tier: ReturnType<typeof R.tierOf>; rank: number; kind: 'clan' | 'user'; logo: string; tag: string; name: string; score: number; delta: number | null; sim?: string | null }) {
   const t = R.tagText(tag); const top = tier !== 'plain';
   return <li className={`sp3-row ${tier}`} data-rank={rank} data-tier={tier}>
     {top && <span className="sp3-ring" aria-hidden />}<span className="sp3-in">
@@ -44,7 +44,7 @@ function Row({ tier, rank, kind, logo, tag, name, score, delta, sim }: { tier: R
       <Sparks tier={tier} />
       <span className="sp3-rk">{top && <Laurel />}<b>{rank}</b></span>
       <Logo kind={kind} id={logo} name={name} sim={sim || undefined} />
-      <span className="sp3-tx"><span className="sp3-nm">{t && <em className="sp3-tag">{t}</em>}<span className="sp3-nmt">{name}</span>{sim != null && <i className="sp3-sim" title={L('Simülasyon katılımcısı', 'Simulated participant')}>{L('SİM', 'SIM')}</i>}</span>
+      <span className="sp3-tx"><span className="sp3-nm">{t && <em className="sp3-tag">{t}</em>}<span className="sp3-nmt">{name}</span>{sim != null && labels && <i className="sp3-sim" title={L('Simülasyon katılımcısı', 'Simulated participant')}>{L('SİM', 'SIM')}</i>}</span>
         <span className="sp3-sc"><Swords /><b>{R.fmtScore(score)}</b><Delta d={delta} /></span></span>
     </span></li>;
 }
@@ -87,10 +87,10 @@ export function SplashRank() {
   const emptyMsg = <li className="sp3-empty">{tried && !d ? L('Sıralama verisi alınamadı. İnternet bağlantısı gelince burada görünecek.', 'Rankings could not be loaded. They will appear once you are online.') : L('Henüz sıralama kaydı yok.', 'No ranking records yet.')}</li>;
   return <div ref={root} className={`sp3-rank fx-${fx} lay-${lay} alt-${alt}`} data-lay={lay} data-fx={fx}>
     <Panel side="l" head={L('KLAN SIRALAMASI', 'CLAN RANKING')} sub={L('HAFTALIK EN GÜÇLÜ KLANLAR', 'WEEKLY STRONGEST CLANS')} icon={<HeadClan />} foot={<>{staleTxt && <div className="sp3-stale">{staleTxt}</div>}{d?.weekEndsAt && <WeekLeft endsAt={d.weekEndsAt} at={d.at} />}{clanFoot}</>}>
-      {d && d.clans.length > 0 ? d.clans.map((c) => <Row key={c.id || c.rank} tier={R.tierOf(c.rank)} rank={c.rank} kind="clan" logo={crestId(c.crest)} tag={c.tag} name={c.name} score={c.score} delta={c.delta} sim={c.sim ? (c.logo || '') : null} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
+      {d && d.clans.length > 0 ? d.clans.map((c) => <Row labels={!!d?.aiLabels} key={c.id || c.rank} tier={R.tierOf(c.rank)} rank={c.rank} kind="clan" logo={crestId(c.crest)} tag={c.tag} name={c.name} score={c.score} delta={c.delta} sim={c.sim ? (c.logo || '') : null} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
     </Panel>
     <Panel side="r" head={L('BİREYSEL SIRALAMA', 'INDIVIDUAL RANKING')} sub={L('HAFTANIN EN İYİ MENAJERLERİ', "THIS WEEK'S BEST MANAGERS")} icon={<HeadCup />} foot={<>{staleTxt && <div className="sp3-stale">{staleTxt}</div>}{userFoot}</>}>
-      {d && d.users.length > 0 ? d.users.map((u) => <Row key={u.id || u.rank} tier={R.tierOf(u.rank)} rank={u.rank} kind="user" logo={avatarId(u.avatar)} tag={u.tag} name={u.name} score={u.score} delta={u.delta} sim={u.sim ? (u.logo || '') : null} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
+      {d && d.users.length > 0 ? d.users.map((u) => <Row labels={!!d?.aiLabels} key={u.id || u.rank} tier={R.tierOf(u.rank)} rank={u.rank} kind="user" logo={avatarId(u.avatar)} tag={u.tag} name={u.name} score={u.score} delta={u.delta} sim={u.sim ? (u.logo || '') : null} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
     </Panel>
   </div>;
 }

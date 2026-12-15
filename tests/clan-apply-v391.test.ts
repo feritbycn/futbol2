@@ -12,9 +12,9 @@ async function world() {
   events.length = 0; return { st, svc, clock, events, lead, off, mem, a, b, c, cid: cl.id as number, mk };
 }
 describe('V3.9.1 notlu başvuru', () => {
-  it('not doğrulaması: boş geçerli, 300 sınırı (Unicode), HTML/script ve link/tekrar spamı reddedilir', () => {
+  it('not doğrulaması: boş geçerli, 250 sınırı (Unicode), HTML/script ve link/tekrar spamı reddedilir', () => {
     expect(cleanNote('')).toEqual({ ok: true, text: '' }); expect(cleanNote(undefined)).toEqual({ ok: true, text: '' }); expect(cleanNote('Merhaba, aktif bir menajerim.').ok).toBe(true);
-    expect(cleanNote('ğa'.repeat(150)).ok).toBe(true); expect(cleanNote('😀a'.repeat(150)).ok).toBe(true); expect(cleanNote('ab'.repeat(150) + 'c')).toEqual({ ok: false, error: 'note_too_long' });
+    expect(cleanNote('ğa'.repeat(125)).ok).toBe(true); expect(cleanNote('😀a'.repeat(125)).ok).toBe(true); expect(cleanNote('ab'.repeat(125) + 'c')).toEqual({ ok: false, error: 'note_too_long' });
     expect(cleanNote('<script>alert(1)</script>').ok).toBe(false); expect(cleanNote('<img src=x onerror=alert(1)>').ok).toBe(false); expect(cleanNote('javascript:alert(1)').ok).toBe(false);
     expect(cleanNote('http://a.com http://b.com').ok).toBe(false); expect(cleanNote('a'.repeat(20)).ok).toBe(false);
   });
@@ -23,7 +23,7 @@ describe('V3.9.1 notlu başvuru', () => {
     expect(await w.svc.join(w.a, 'aday1', w.cid, { note: 'tekrar' })).toMatchObject({ status: 'applied', already: true });
     const l = (await w.svc.ap.list(w.cid)).filter((r) => r.status === 'pending'); expect(l).toHaveLength(1); expect(l[0]).toMatchObject({ uid: w.a, note: 'Merhaba, klan savaşlarına katılmak istiyorum.', chips: ['daily', 'chat'], status: 'pending', source: { type: 'search' } }); expect(l[0].expiresAt - l[0].createdAt).toBe(7 * DAY);
     expect(w.events.filter((e) => e.type === 'apply')).toHaveLength(1);
-    expect(await w.svc.join(w.b, 'aday2', w.cid, { note: '<b>x</b>' })).toEqual({ error: 'note_html' }); expect(await w.svc.join(w.b, 'aday2', w.cid, { note: 'ab'.repeat(150) + 'c' })).toEqual({ error: 'note_too_long' });
+    expect(await w.svc.join(w.b, 'aday2', w.cid, { note: '<b>x</b>' })).toEqual({ error: 'note_html' }); expect(await w.svc.join(w.b, 'aday2', w.cid, { note: 'ab'.repeat(125) + 'c' })).toEqual({ error: 'note_too_long' });
     expect(await w.svc.join(w.b, 'aday2', w.cid)).toMatchObject({ status: 'applied' }); expect((await w.svc.ap.rec(w.cid, w.b))!.note).toBe('');
     expect(await w.svc.withdraw(w.a, w.cid)).toEqual({ ok: true }); const my = await w.svc.myApplications(w.a); expect(my[0]).toMatchObject({ status: 'withdrawn', note: expect.stringContaining('Merhaba') });
   });

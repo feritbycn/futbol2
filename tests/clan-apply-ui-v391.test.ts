@@ -8,7 +8,7 @@ describe('V3.9.1 istemci', () => {
     for (const bad of ['https://x.com/davet/<script>', '/davet/short', `/davet/${t}/x`, '/davet/javascript:alert(1)', `/other/${t}`, '/davet/' + 'a'.repeat(65)]) expect(parseInviteUrl(bad)).toBeNull(); expect(validToken('a b')).toBe(false);
   });
   it('başvuru penceresi: isteğe bağlı not (300), sayaç, çipler, kural onayı, çift tıklama kilidi, ön dolu değil', () => {
-    const s = f('web-app/src/screens/clanApplyUi.tsx'); expect(s).toContain('/300'); expect(s).toContain('lock.current'); expect(s).toContain('Not yazmak zorunlu değildir. Yetkililer başvurunu bu notla birlikte görür.'); expect(s).toContain('placeholder={L(\'Merhaba, aktif bir menajerim.'); expect(s).toContain("useState('')"); expect(s).toContain('doğrulanmaz');
+    const s = f('web-app/src/screens/clanApplyUi.tsx'); expect(s).toContain('/250'); expect(s).not.toContain('cl3-ck'); expect(s).toContain('Başvuru Notu (İsteğe Bağlı)'); expect(s).toContain('lock.current'); expect(s).toContain('Not yazmak zorunlu değildir. Yetkililer başvurunu bu notla birlikte görür.'); expect(s).toContain('placeholder={L(\'Merhaba, aktif bir menajerim.'); expect(s).toContain("useState('')"); expect(s).toContain('doğrulanmaz');
     expect(s).not.toMatch(/dangerouslySetInnerHTML/);
   });
   it('rotalar kayıtlı: clanView/clanInvites/clanApps; App Links manifestte; push go rotaları var', () => {

@@ -465,7 +465,7 @@ export function createApp(store: Store, cfg: Cfg) {
     else if (e.type === 'inviteJoin' && e.inviterId) await push.notify(e.inviterId, e.key, { tpl: 'clanInviteJoin', go: 'clanInvites' });
     void c;
   };
-  registerClanApply(app, clans, store, auth, { publicUrl: process.env.PUBLIC_URL || 'https://futbol.turkuazads.com', playUrl: process.env.PLAY_URL || undefined, androidPkg: process.env.ANDROID_PKG || 'com.futbolimparatorlugu.app', sha256: (process.env.ANDROID_SHA256 || '').split(',').map((x) => x.trim()).filter(Boolean) });
+  registerClanApply(app, clans, store, auth, { power: async (u: number) => { try { return Math.round(war.official.rating(await war.official.get(u)) * 10) / 10; } catch { return 0; } }, publicUrl: process.env.PUBLIC_URL || 'https://futbol.turkuazads.com', playUrl: process.env.PLAY_URL || undefined, androidPkg: process.env.ANDROID_PKG || 'com.futbolimparatorlugu.app', sha256: (process.env.ANDROID_SHA256 || '').split(',').map((x) => x.trim()).filter(Boolean) });
   war.onPair = async (w, n) => { for (const [ros, opp] of [[w.rosterA, n.b], [w.rosterB, n.a]] as [number[], string][]) for (const u of ros) await push.notify(u, `pair:${w.id}`, { tpl: 'clanPair', go: 'clan', params: { name: opp } }); };
   // 63/64 kalıcı olay defteri: ödül olayı → uygulama içi kutu + FCM (olay kimliği anahtarıyla kullanıcı başına tek kez)
   const events = new EventLedger(store, cfg.now || Date.now); clans.events = events;
