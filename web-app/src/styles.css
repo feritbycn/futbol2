@@ -1623,3 +1623,12 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .tsc-r{flex:0 0 auto}.tsc-r strong{font-size:.86rem!important}
 @media (max-width:560px){.tsc-m{flex-direction:column!important;align-items:flex-start;gap:0!important}}
 .tp-sub,.tp-ctl{flex-wrap:wrap}
+
+/* V4.0.6 — yönetim etiketleri / Yönetim Ekibi */
+.rtag{display:inline-block;font-size:9px;letter-spacing:.05em;padding:0 5px;margin-right:4px;border:1px solid;border-radius:6px;line-height:15px;vertical-align:middle;background:#0a1330}
+.stf{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.stf-tabs{display:flex;gap:6px;overflow-x:auto}.stf-tabs button{flex:0 0 auto;min-height:36px;padding:0 12px;border-radius:12px;border:1px solid #2a56b8;background:#0b1c48;color:#cfe0ff;font-weight:700}.stf-tabs button.on{background:linear-gradient(180deg,#ffe27a,#e8a817);color:#2a1a00;border-color:#fff3b0}
+.stf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.stf-c{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #2a56b8;border-radius:12px;background:linear-gradient(180deg,#10285e,#08173c);min-width:0}.stf-c b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stf-c .sp{min-width:0}
+.stf-c.susp{opacity:.6}
+.stf-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}

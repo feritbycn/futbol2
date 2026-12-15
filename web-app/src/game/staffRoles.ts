@@ -1,0 +1,15 @@
+// V4.0.6 — Yönetim rolleri istemci deposu. Rol/etiket SUNUCUDAN gelir; istemci iddiası hiçbir yetki vermez (menü gizleme yalnız kolaylıktır).
+import { create } from 'zustand';
+import { api, getSess } from './online';
+export interface Tag { role: string; label: string; color: string }
+interface St { me: { role: string | null; label: string | null; perms: string[]; founder: boolean } | null; tags: Record<number, Tag | null>; loadedAt: number }
+export const useStaff = create<St>(() => ({ me: null, tags: {}, loadedAt: 0 }));
+let seq = 0, pending = new Set<number>(), tm: any = null;
+export async function refreshMe(): Promise<void> {
+  if (!getSess()) { useStaff.setState({ me: null }); return; } const my = ++seq; const r = await api('GET', '/api/roles/me'); if (my !== seq) return;
+  if (r.ok) useStaff.setState({ me: r.data, loadedAt: Date.now() }); else if (r.status === 401) useStaff.setState({ me: null });
+}
+/** Etiket toplu sorgu: aynı tick'teki id'ler tek istekte. */
+export function wantTags(ids: number[]) { for (const i of ids) if (!(i in useStaff.getState().tags)) pending.add(i); if (!pending.size || tm) return; tm = setTimeout(async () => { tm = null; const ids2 = [...pending].slice(0, 200); pending = new Set([...pending].slice(200)); const r = await api('POST', '/api/roles/tags', { ids: ids2 }); if (r.ok) { const t = { ...useStaff.getState().tags }; for (const i of ids2) t[i] = r.data.tags?.[i] || null; useStaff.setState({ tags: t }); } }, 60); }
+export const clearTags = () => useStaff.setState({ tags: {} });
+export const hasPerm = (p: string) => !!useStaff.getState().me?.perms.includes(p);

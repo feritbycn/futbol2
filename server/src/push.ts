@@ -20,6 +20,7 @@ export const TPL = {
   clanAppNo: { cat: 'message', tr: ['Başvurun sonuçlandı', '{name} klan başvurun kabul edilmedi'], en: ['Application result', 'Your application to {name} was not accepted'] },
   clanInviteJoin: { cat: 'message', tr: ['Davetin kabul edildi', 'Bir oyuncu davetinle klana katıldı'], en: ['Your invite worked', 'A player joined via your invite'] },
   clanPair: { cat: 'tournament', tr: ['Takımlar eşleşti!', '{name} ile klan karşılaşması belirlendi'], en: ['Teams matched!', 'Clan match vs {name} is set'] },
+  roleChange: { cat: 'system', tr: ['Yönetim görevin güncellendi', '{name}'], en: ['Your staff role changed', '{name}'] }, penaltyReq: { cat: 'system', tr: ['Yeni ceza talebi', '{name}'], en: ['New penalty request', '{name}'] }, penaltyDecision: { cat: 'system', tr: ['Ceza talebi sonuçlandı', '{name}'], en: ['Penalty request decided', '{name}'] }, sanction: { cat: 'system', tr: ['Hesabına yaptırım uygulandı', '{name}'], en: ['A sanction was applied', '{name}'] },
   sponsor: { cat: 'sponsor', tr: ['Sponsor güncellemesi', '{name}'], en: ['Sponsor update', '{name}'] }, dm: { cat: 'message', tr: ['Yeni özel mesaj', 'Yeni bir mesajın var'], en: ['New private message', 'You have a new message'] }, liveMatch: { cat: 'match', tr: ['Gerçek maç', '{t}'], en: ['Real match', '{t}'] }, transferWin: { cat: 'transfer', tr: ['Transfer dönemi uyarısı', '{t}'], en: ['Transfer window alert', '{t}'] }, system: { cat: 'system', tr: ['Bildirim', '{name}'], en: ['Notification', '{name}'] },
 } as const;
 export type Tpl = keyof typeof TPL;

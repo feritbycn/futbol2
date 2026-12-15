@@ -15,6 +15,8 @@ import { AwayService } from './away';
 import { registerAway } from './awayRoutes';
 import { SocialService } from './social';
 import { registerSocial } from './socialRoutes';
+import { Roles } from './roles';
+import { registerRoles } from './rolesRoutes';
 import { ClanContrib } from './clanContrib';
 import { registerContrib } from './clanContribRoutes';
 import { GlobalRank } from './globalRank';
@@ -81,7 +83,7 @@ import { registerClanApply } from './clanApplyRoutes';
 import { registerClan } from './clanRoutes';
 import { GoogleKeys, KeyProvider } from './ssv';
 
-export interface Cfg { oauth?: import('./oauth').OAuthCfg; adminLegacy?: boolean; fcmSender?: FcmSender; playVerifier?: PlayVerifier; jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number; botWaitMs?: number; workerId?: string; leaseMs?: number; tickMs?: number }
+export interface Cfg { founderIds?: number[]; oauth?: import('./oauth').OAuthCfg; adminLegacy?: boolean; fcmSender?: FcmSender; playVerifier?: PlayVerifier; jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number; botWaitMs?: number; workerId?: string; leaseMs?: number; tickMs?: number }
 const NAME_RE = /^[\p{L}\p{N}_.]{3,16}$/u;
 
 /** Sunucu, kulüp kadrosunu KENDİ üretir (istemci kadro gönderemez) → hile engeli. */
@@ -209,6 +211,8 @@ export function createApp(store: Store, cfg: Cfg) {
   // 38/64 arkadaşlar/mesajlar: dostluk/rövanş maçı GERÇEK motorla sunucuda koşulur (iki kulüp de kayıtlı olmalı); ödül/lig etkisi yok.
   socialSvc = new SocialService(store, clans, cfg.now || Date.now, (uids, ev, p) => { for (const u of uids) io.to(`u:${u}`).emit(ev, p); if (ev === 'dm' && p?.to && pushRef) void pushRef.notify(p.to, `dm:${p.from}:${p.to}:${p.id}`, { tpl: 'dm', go: 'friends' }).catch(() => undefined); /* yalnız ilgili alıcıya */ }, async (a, b, seed) => { const cA = await store.clubOf(a), cB = await store.clubOf(b); if (!cA || !cB) return null; const r = new MatchEngine({ id: seed, seed, home: setupFor(cA), away: setupFor(cB) }).runToEnd(); return { score: [r.score[0], r.score[1]] as [number, number] }; });
   registerSocial(app, socialSvc, auth, admin);
+  const roles = new Roles(store, cfg.now || Date.now, cfg.founderIds || [], (e) => adminAuth.audit(e), async (uid, key, role, text) => { await (pushRef as any)?.notify(uid, key, { tpl: 'roleChange', go: 'staffTeam', params: { name: text }, ack: true }).catch(() => undefined); }, (uid) => { io.to(`u:${uid}`).emit('role:changed', { at: Date.now() }); });
+  registerRoles(app, roles, auth, admin);
   registerFeedback(app, new FeedbackService(store, cfg.now || Date.now), auth, admin); // 62/64
   const flags = new FlagService(store, process.env, cfg.now || Date.now); // 56/68: merkezi bayraklar (kiralama, canlı skor, VAR…)
   // 05/06: kalıcı sunucu zamanı — istemci saatine güvenilmez; ayarlar admin panelinden
@@ -361,7 +365,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });
-  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam'])); registerPush(app, push, auth); pushRef = push;
+  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam'])); registerPush(app, push, auth); pushRef = push;
   clans.onEvent = async (e) => { // başvuru/karar/davet bildirimleri: idempotent anahtar; hata üyelik işlemini bozmaz; başvuru notu/kişisel veri taşımaz
     const c = await clans.clanOf(e.uid).catch(() => undefined); const cl = await store.kvGet(`clan:${e.clanId}`) as any;
     if (e.type === 'apply') { for (const m of Object.values(cl?.members || {}) as any[]) if (['leader', 'deputy', 'officer'].includes(m.role) && S.can(m.role, 'approve')) await push.notify(m.userId, e.key, { tpl: 'clanApply', go: 'clanApps', params: { name: cl?.name || '' } }); }
@@ -487,11 +491,11 @@ export function createApp(store: Store, cfg: Cfg) {
     sock.on('chat', async (m: { scope?: string; to?: number; body?: string }) => {
       const body = String(m?.body || '').slice(0, 200).trim(); if (!body || !chatRate.allow() || !(await stillValid())) return;
       const myClan = await clans.clanOf(uid); if (!myClan) return sock.emit('chat:error', 'no_clan');
-      const msg = { scope: m?.scope === 'dm' ? 'dm' : 'clan', from: uid, user: u.username, body, at: Date.now() };
+      const msg = { scope: m?.scope === 'dm' ? 'dm' : 'clan', from: uid, user: u.username, body, at: Date.now(), rt: await roles.tagOf(uid) };
       if (m?.scope === 'dm') { const to = Number(m.to); if (!Number.isInteger(to) || to === uid) return; const c2 = await clans.clanOf(to); if (!c2 || c2.id !== myClan.id) return sock.emit('chat:error', 'not_allowed'); io.to(`u:${to}`).to(`u:${uid}`).emit('chat', { ...msg, to }); return; }
       const cache = new Map<number, boolean>(); for (const [, s2] of io.sockets.sockets) { const rid = s2.data?.user?.id as number | undefined; if (!rid) continue; if (!cache.has(rid)) { const c = await clans.clanOf(rid); cache.set(rid, !!c && c.id === myClan.id); } if (cache.get(rid)) s2.emit('chat', { ...msg, clan: myClan.id }); }
     });
     sock.on('disconnect', () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) queue.splice(i, 1); /* maç sunucuda devam eder; yeniden bağlanınca match:resume */ });
   });
-  return { app, server, io, td, ct, talerts, lf, lm, lives, clans, war, tourney, disc, shop, push, contrib, events, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
+  return { app, server, io, roles, td, ct, talerts, lf, lm, lives, clans, war, tourney, disc, shop, push, contrib, events, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
 }
