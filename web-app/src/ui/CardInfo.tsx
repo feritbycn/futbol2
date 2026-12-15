@@ -7,7 +7,7 @@ export function cardInfo(p: Player, v: CardView): { label: string; value: string
   const tr = getLang() === 'tr';
   if (v === 'age') return { label: tr ? 'Yaş' : 'Age', value: `${p.age}` };
   if (v === 'fit') return { label: tr ? 'Kond.' : 'Fit.', value: `%${Math.round(p.fitness)}` };
-  if (v === 'value') return { label: tr ? 'Değer' : 'Value', value: `${Math.round(p.marketValue).toLocaleString('tr-TR')} TL` };
+  if (v === 'value') return { label: tr ? 'Değer' : 'Value', value: `$${Math.round(p.marketValue).toLocaleString('tr-TR')}` };
   if (v === 'goals') { const st: any = (p as any).stats; const has = st && typeof st.goals === 'number' && st.apps > 0; return { label: tr ? 'Gol (kariyer, lig)' : 'Goals (career, league)', value: p.position === 'GK' || !has ? '—' : `${st.goals}` }; }
   return { label: 'GEN', value: `${p.ovr}` };
 }

@@ -88,21 +88,22 @@ export function contOvr(p: Player): number {
 export function genProgress(p: Player): { pct: number; next: number } {
   const c = contOvr(p); const base = p.ovr; const pct = clamp(Math.round(((c - (base - 0.5)) / 1) * 100), 0, 99); return { pct, next: Math.min(99, base + 1) };
 }
-export interface SessionResult { gains: { attr: AttrKey; from: number; to: number }[]; ovrFrom: number; ovrTo: number; points: number }
+export interface SessionResult { gains: { attr: AttrKey; from: number; to: number }[]; ovrFrom: number; ovrTo: number; points: number; /** Gelişim görünmüyorsa GERÇEK neden: potansiyel sınırı, özellik 99, ya da puan birikti (henüz +1 değil). */ reason?: 'potential_cap' | 'attr_max' | 'accumulating'; main?: AttrKey; progress?: number }
 /** Antrenman tamamlanınca bir kez uygulanır: ilerleme birikir, eşik aşılınca özellik +1; GEN, kart tavanı (potansiyel) korunur. */
 export function applySession(p: Player, area: TArea, attr: AttrKey | undefined, intensity: Intensity, x: TrainCtx = {}): SessionResult {
   const cfg = x.cfg || TC.cfg; const pts = sessionPower(p, intensity, x); const keys = AREA_ATTRS[area].filter((k) => p.attrs[k] != null); const main = attr && keys.includes(attr) ? attr : keys[0];
-  const ovrFrom = p.ovr; const gains: SessionResult['gains'] = []; p.tp ||= {};
+  const ovrFrom = p.ovr; const gains: SessionResult['gains'] = []; p.tp ||= {}; let capped = false;
   for (const k of keys) {
     const w = k === main ? 1 : 0.55; p.tp[k] = (p.tp[k] || 0) + pts * w;
     while ((p.tp[k] || 0) >= needFor(p.attrs[k]) && p.attrs[k] < 99) {
       const need = needFor(p.attrs[k]); const from = p.attrs[k]; p.attrs[k] = from + 1; const before = p.ovr; refreshOvr(p);
-      if (p.ovr > p.potential && p.ovr > before) { p.attrs[k] = from; refreshOvr(p); p.tp[k] = Math.min(p.tp[k] || 0, need * 0.99); break; }
+      if (p.ovr > p.potential && p.ovr > before) { p.attrs[k] = from; refreshOvr(p); p.tp[k] = Math.min(p.tp[k] || 0, need * 0.99); if (k === main) capped = true; break; }
       p.tp[k] = (p.tp[k] || 0) - need; const g = gains.find((q) => q.attr === k); if (g) g.to = p.attrs[k]; else gains.push({ attr: k, from, to: p.attrs[k] });
     }
   }
   p.fitness = clamp(p.fitness - cfg.fitLoss[intensity], 0, 100); p.fatigue = clamp((p.fatigue ?? 0) + cfg.fatigueUp[intensity], 0, 100); p.xp += Math.round(6 * cfg.gain[intensity]);
-  void cfg; return { gains, ovrFrom, ovrTo: p.ovr, points: pts };
+  void cfg; const mainGain = gains.some((g) => g.attr === main); const reason: SessionResult['reason'] = mainGain ? undefined : capped ? 'potential_cap' : p.attrs[main] >= 99 ? 'attr_max' : 'accumulating';
+  return { gains, ovrFrom, ovrTo: p.ovr, points: pts, reason, main, progress: Math.round(Math.min(1, (p.tp[main] || 0) / needFor(p.attrs[main])) * 100) };
 }
 /** Dinlenme tamamlanınca: kondisyon ve yorgunluk toparlanır (yaş/tesis etkisi). */
 export function applyRest(p: Player, x: TrainCtx = {}): { fitGain: number; fatGain: number } {

@@ -1,5 +1,6 @@
 // 40/64 global sıralamalar: YALNIZ sunucu olaylarından beslenen gerçek çevrimiçi klan/menajer tabloları. Bot, yerel (doğrulanmamış) kayıt ve istemci beyanı sıralamaya girmez.
 // Sportif çerçeve (altın/gümüş/bronz) yalnız SPORTİF tablodan gelir; ekonomi/stadyum/taraftar liderliği sportif çerçeve vermez. Eşitlik: skor → ikincil ölçüt → kimlik (küçük önce).
+import { normPid } from './publicId';
 import * as S from '@fi/shared';
 import type { Store } from './store';
 import type { ClanService, Clan } from './clan';
@@ -7,13 +8,13 @@ import { ClanContrib, sportPts, supportPts, periodKey } from './clanContrib';
 
 export type Scope = 'clan' | 'user';
 export type Period = 'wk' | 'mo' | 'se' | 'all';
-export const CLAN_CATS = ['sport', 'power', 'prestige', 'fans', 'cup', 'stadiumCap', 'stadiumValue', 'stadiumLevel', 'economy', 'streak'] as const;
-export const USER_CATS = ['sport', 'manager', 'power', 'cup', 'predict', 'support'] as const; // 'support' = destekçi puanı: doğrulanmış görev/klan katkısı/gönüllü etkinlik; GERÇEK PARA harcaması ile ilgisi yok, sportif puanla karışmaz
+export const CLAN_CATS = ['sport', 'level', 'xp', 'power', 'prestige', 'fans', 'cup', 'stadiumCap', 'stadiumValue', 'stadiumLevel', 'economy', 'streak'] as const;
+export const USER_CATS = ['sport', 'manager', 'xp', 'power', 'wins', 'cup', 'predict', 'support'] as const; // 'support' = destekçi puanı: doğrulanmış görev/klan katkısı/gönüllü etkinlik; GERÇEK PARA harcaması ile ilgisi yok, sportif puanla karışmaz
 /** Bu kategoriler dönemle değişmez (anlık durum): 'now'. Sportif/tahmin dönemlidir. */
-export const PERIODIC: Record<Scope, string[]> = { clan: ['sport'], user: ['sport', 'predict', 'support'] };
+export const PERIODIC: Record<Scope, string[]> = { clan: ['sport'], user: ['sport', 'predict', 'support', 'wins'] };
 export const SPORT_FRAMES = ['gold', 'silver', 'bronze'] as const;
 export interface RowClan { id: number; name: string; tag: string; crest: string }
-export interface Row { rank: number; id: number; name: string; score: number; sub?: number; tag?: string; crest?: string; frame?: 'gold' | 'silver' | 'bronze' | null; lvl?: number; members?: number; clan?: RowClan; club?: { colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; short: string } }
+export interface Row { rank: number; id: number; name: string; score: number; sub?: number; tag?: string; crest?: string; frame?: 'gold' | 'silver' | 'bronze' | null; lvl?: number; pid?: string; members?: number; clan?: RowClan; club?: { colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; short: string } }
 export const PAGE_MAX = 50;
 export interface SplashClan { rank: number; id: number; name: string; tag: string; crest: string; score: number; delta: number | null }
 export interface SplashUser { rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null }
@@ -21,17 +22,29 @@ export interface SplashData { at: number; clans: SplashClan[]; users: SplashUser
 type Raw = { id: number; name: string; score: number; sub: number; tag?: string; crest?: string; lvl?: number; members?: number; clan?: RowClan; club?: Row['club'] };
 export interface Sources { stadium?: (clanId: number) => Promise<{ level: number; capacity: number; value: number } | null>; power?: (uid: number) => Promise<number> }
 
+export interface RankCfg { disabled: { user: string[]; clan: string[] }; defaultCat: { user: string; clan: string }; pageSize: number; refreshSec: number; updatedAt?: number; by?: string }
 export class GlobalRank {
   private cache = new Map<string, { at: number; rows: Raw[] }>();
+  pids?: { ensure(uid: number): Promise<string>; byCode(c: string): Promise<number | undefined> };
   constructor(private store: Store, private clans: ClanService, private contrib: ClanContrib, private src: Sources = {}, private now: () => number = Date.now, private ttlMs = 15_000) {}
-  private async userOk(uid: number) { const u = await this.store.byId(uid); return u && !u.banned && !u.guest ? u : null; }
+  // --- Yönetilebilir sıralama ayarları (kategori aç/kapa, varsayılan kategori, liste sayısı, yenileme aralığı). Puan formülü sunucu sabitleridir (sportPts) ve burada DEĞİŞTİRİLEMEZ.
+  friendIds?: (uid: number) => Promise<number[]>; audit?: (e: any) => void;
+  async cfg(): Promise<RankCfg> { const c = ((await this.store.kvGet('rank:cfg')) as Partial<RankCfg> | undefined) || {}; return { disabled: { user: c.disabled?.user || [], clan: c.disabled?.clan || [] }, defaultCat: { user: c.defaultCat?.user || 'sport', clan: c.defaultCat?.clan || 'sport' }, pageSize: c.pageSize || 20, refreshSec: c.refreshSec || 15, updatedAt: c.updatedAt, by: c.by }; }
+  async setCfg(p: { disabled?: { user?: string[]; clan?: string[] }; defaultCat?: { user?: string; clan?: string }; pageSize?: number; refreshSec?: number; reason?: string }, actor: string): Promise<{ ok: true; cfg: RankCfg } | { ok: false; err: string }> {
+    if (!p.reason || String(p.reason).trim().length < 3) return { ok: false, err: 'reason_required' }; const b = await this.cfg(); const n: RankCfg = { ...b, disabled: { ...b.disabled }, defaultCat: { ...b.defaultCat } };
+    for (const sc of ['user', 'clan'] as const) { const all: readonly string[] = sc === 'clan' ? CLAN_CATS : USER_CATS; const d = p.disabled?.[sc]; if (d) { if (!Array.isArray(d) || d.some((x) => !all.includes(x))) return { ok: false, err: 'bad_category' }; n.disabled[sc] = [...new Set(d)]; } const dc = p.defaultCat?.[sc]; if (dc) { if (!all.includes(dc)) return { ok: false, err: 'bad_category' }; n.defaultCat[sc] = dc; } if (!all.some((c) => !n.disabled[sc].includes(c))) return { ok: false, err: 'all_disabled' }; if (n.disabled[sc].includes(n.defaultCat[sc])) n.defaultCat[sc] = all.find((c) => !n.disabled[sc].includes(c))!; }
+    if (p.pageSize != null) { if (!Number.isInteger(p.pageSize) || p.pageSize < 5 || p.pageSize > PAGE_MAX) return { ok: false, err: 'bad_page_size' }; n.pageSize = p.pageSize; } if (p.refreshSec != null) { if (!Number.isInteger(p.refreshSec) || p.refreshSec < 5 || p.refreshSec > 3600) return { ok: false, err: 'bad_refresh' }; n.refreshSec = p.refreshSec; }
+    n.updatedAt = this.now(); n.by = actor; await this.store.kvPut('rank:cfg', n); this.cache.clear(); this.audit?.({ method: 'GAME', path: 'rank.cfg', admin: actor, before: { disabled: b.disabled, defaultCat: b.defaultCat, pageSize: b.pageSize, refreshSec: b.refreshSec }, after: { disabled: n.disabled, defaultCat: n.defaultCat, pageSize: n.pageSize, refreshSec: n.refreshSec }, reason: String(p.reason).slice(0, 200), status: 200 }); return { ok: true, cfg: n };
+  }
+  isolate?: (uid: number) => Promise<boolean>; // test kariyeri sıralamadan ayrı tutulur
+  private async userOk(uid: number) { const u = await this.store.byId(uid); if (!u || u.banned || u.guest) return null; if (this.isolate && (await this.isolate(uid))) return null; return u; }
   private async userSport(uid: number, per: Period) { const { sp } = await this.contrib.stats(uid, per); return { pts: sportPts(sp), win: sp.win }; }
   private async collect(scope: Scope, cat: string, per: Period): Promise<Raw[]> {
     const out: Raw[] = [];
     if (scope === 'clan') {
       for (const c of await this.clans.listClans()) { if (!c.members || !Object.keys(c.members).length) continue; const r = await this.clanScore(c, cat, per); if (r && r.score > 0) out.push({ id: c.id, name: c.name, tag: c.tag, crest: c.crest, lvl: c.centerLevel, members: Object.keys(c.members).length, ...r }); }
     } else {
-      for (const u of await this.store.listUsers()) { if (!(await this.userOk(u.id))) continue; const r = await this.userScore(u.id, cat, per); if (r && r.score > 0) { const club = await this.store.clubOf(u.id); const cl = await this.clans.clanOf(u.id); const lvl = ((await this.store.kvGet(`level:${u.id}`)) as number | undefined) ?? u.managerLevel ?? 1; out.push({ id: u.id, name: club?.name || u.username, lvl, clan: cl ? { id: cl.id, name: cl.name, tag: cl.tag, crest: cl.crest } : undefined, club: club ? { colors: club.colors, emblem: club.emblem, short: club.short } : undefined, ...r }); } }
+      for (const u of await this.store.listUsers()) { if (!(await this.userOk(u.id))) continue; const r = await this.userScore(u.id, cat, per); if (r && r.score > 0) { const club = await this.store.clubOf(u.id); const cl = await this.clans.clanOf(u.id); const lvl = ((await this.store.kvGet(`level:${u.id}`)) as number | undefined) ?? u.managerLevel ?? 1; out.push({ id: u.id, name: this.clans.names ? await this.clans.names.name(u.id, u.username) : club?.name || u.username, lvl, clan: cl ? { id: cl.id, name: cl.name, tag: cl.tag, crest: cl.crest } : undefined, club: club ? { colors: club.colors, emblem: club.emblem, short: club.short } : undefined, ...r }); } }
     }
     return out.sort((a, b) => b.score - a.score || b.sub - a.sub || a.id - b.id);
   }
@@ -39,6 +52,8 @@ export class GlobalRank {
     switch (cat) {
       case 'sport': { let pts = 0, win = 0; for (const m of Object.values(c.members)) { const s = await this.userSport(m.userId, per); pts += s.pts; win += s.win; } return { score: pts, sub: win }; }
       case 'power': { if (!this.src.power) return null; const v: number[] = []; for (const m of Object.values(c.members)) v.push(await this.src.power(m.userId)); v.sort((a, b) => b - a); const top = v.slice(0, 11); return { score: top.length ? Math.round(top.reduce((a, b) => a + b, 0) / top.length) : 0, sub: v.length }; }
+      case 'level': return { score: c.centerLevel || 0, sub: c.xp || 0 };
+      case 'xp': return { score: Math.round(c.xp || 0), sub: c.centerLevel || 0 };
       case 'prestige': return { score: Math.round(c.prestige || 0), sub: c.xp || 0 };
       case 'fans': return { score: Math.round(c.fans || 0), sub: c.prestige || 0 };
       case 'cup': return { score: ((await this.store.kvGet(`trophies:${c.id}`)) as number | undefined) || 0, sub: c.prestige || 0 };
@@ -51,6 +66,8 @@ export class GlobalRank {
     switch (cat) {
       case 'sport': { const s = await this.userSport(uid, per); return { score: s.pts, sub: s.win }; }
       case 'manager': { const lv = ((await this.store.kvGet(`level:${uid}`)) as number | undefined) ?? 1; const xp = ((await this.store.kvGet(`mxp:${uid}`)) as any)?.accepted || 0; return { score: lv > 1 || xp > 0 ? lv : 0, sub: xp }; } // yalnız sunucunun kabul ettiği XP
+      case 'xp': { const xp = ((await this.store.kvGet(`mxp:${uid}`)) as any)?.accepted || 0; return { score: Math.round(xp), sub: 0 }; } // yalnız sunucunun kabul ettiği XP
+      case 'wins': { const s = await this.userSport(uid, per); return { score: s.win, sub: s.pts }; }
       case 'support': { const { su } = await this.contrib.stats(uid, per); return { score: supportPts(su), sub: su.checkin + su.practice }; }
       case 'power': { if (!this.src.power) return null; return { score: await this.src.power(uid), sub: 0 }; }
       case 'cup': { const h = ((await this.store.kvGet(`prizehist:${uid}`)) as { rank: number }[] | undefined) || []; return { score: h.filter((x) => x.rank === 1).length, sub: h.length }; }
@@ -58,13 +75,20 @@ export class GlobalRank {
     } return null;
   }
   /** Sayfalı tablo + benim sıram. İstemci puan gönderemez: bu sınıfta yazma yolu yoktur. */
-  async board(uid: number, q: { scope: Scope; cat: string; period?: Period; page?: number; size?: number }): Promise<{ scope: Scope; cat: string; period: string; total: number; page: number; size: number; rows: Row[]; me: { rank: number | null; id: number | null; score: number; name?: string }; sportFrames: boolean } | { error: string }> {
-    const cats: readonly string[] = q.scope === 'clan' ? CLAN_CATS : USER_CATS; if (!cats.includes(q.cat)) return { error: 'invalid_category' };
-    const per: Period = PERIODIC[q.scope].includes(q.cat) ? (q.period && ['wk', 'mo', 'se', 'all'].includes(q.period) ? q.period : 'wk') : 'all'; const size = Math.max(1, Math.min(PAGE_MAX, Math.floor(q.size || 20))), page = Math.max(1, Math.floor(q.page || 1));
-    const ck = `${q.scope}:${q.cat}:${per}`; let ent = this.cache.get(ck); if (!ent || this.now() - ent.at >= this.ttlMs) { ent = { at: this.now(), rows: await this.collect(q.scope, q.cat, per) }; this.cache.set(ck, ent); }
+  async board(uid: number, q: { scope: Scope; cat: string; period?: Period; page?: number; size?: number; search?: string; filter?: 'global' | 'country' | 'friends' }): Promise<{ scope: Scope; cat: string; period: string; total: number; page: number; size: number; rows: Row[]; me: { rank: number | null; id: number | null; score: number; name?: string; gap?: number | null; lvl?: number; club?: any; crest?: string; clan?: any }; sportFrames: boolean } | { error: string }> {
+    const cats: readonly string[] = q.scope === 'clan' ? CLAN_CATS : USER_CATS; if (!cats.includes(q.cat)) return { error: 'invalid_category' }; const rc = await this.cfg(); if (rc.disabled[q.scope].includes(q.cat)) return { error: 'category_disabled' };
+    const per: Period = PERIODIC[q.scope].includes(q.cat) ? (q.period && ['wk', 'mo', 'se', 'all'].includes(q.period) ? q.period : 'wk') : 'all'; const size = Math.max(1, Math.min(PAGE_MAX, Math.floor(q.size || rc.pageSize || 20))), page = Math.max(1, Math.floor(q.page || 1));
+    const ck = `${q.scope}:${q.cat}:${per}`; let ent = this.cache.get(ck); const ttl = rc.updatedAt ? rc.refreshSec * 1000 : this.ttlMs; if (!ent || this.now() - ent.at >= ttl) { ent = { at: this.now(), rows: await this.collect(q.scope, q.cat, per) }; this.cache.set(ck, ent); }
     const all = ent.rows; const myId = q.scope === 'clan' ? (await this.clans.clanIdOf(uid)) ?? null : uid; const idx = myId == null ? -1 : all.findIndex((r) => r.id === myId); const sportFrames = q.cat === 'sport';
-    const rows: Row[] = all.slice((page - 1) * size, page * size).map((r, i) => { const rank = (page - 1) * size + i + 1; return { rank, id: r.id, name: r.name, score: r.score, sub: r.sub, tag: r.tag, crest: r.crest, lvl: r.lvl, members: r.members, clan: r.clan, club: r.club, frame: sportFrames && rank <= 3 ? SPORT_FRAMES[rank - 1] : null }; });
-    return { scope: q.scope, cat: q.cat, period: per === 'all' && !PERIODIC[q.scope].includes(q.cat) ? 'now' : per, total: all.length, page, size, rows, me: { rank: idx >= 0 ? idx + 1 : null, id: myId, score: idx >= 0 ? all[idx].score : 0, name: idx >= 0 ? all[idx].name : undefined }, sportFrames };
+    // Arama gerçek sırayı bozmaz: eşleşenlerin sırası tüm listedeki GERÇEK sırasıdır.
+    const term = String(q.search || '').trim().toLocaleLowerCase('tr-TR').slice(0, 40); const pq = normPid(term); const pu = pq && this.pids ? await this.pids.byCode(pq) : undefined;
+    // Filtreler (Arkadaşlar / Ülke) gerçek global sırayı KORUR; yalnız görünen kümeyi daraltır. Yalnız kullanıcı sıralamasında; veri yoksa süzgeç boş küme döner (sahte sonuç yok).
+    let allow: Set<number> | null = null; if (q.scope === 'user' && q.filter === 'friends') allow = new Set([...(this.friendIds ? await this.friendIds(uid) : []), uid]); else if (q.scope === 'user' && q.filter === 'country') { const my = (await this.store.clubOf(uid))?.country; allow = new Set(); if (my) for (const r of all) if ((await this.store.clubOf(r.id))?.country === my) allow.add(r.id); }
+    const base = allow ? all.map((r, i) => ({ r, rank: i + 1 })).filter(({ r }) => allow!.has(r.id)) : all.map((r, i) => ({ r, rank: i + 1 }));
+    const view = term ? base.filter(({ r }) => r.id === pu || r.name.toLocaleLowerCase('tr-TR').includes(term) || (r.tag || '').toLocaleLowerCase('tr-TR') === term || (r.clan?.name || '').toLocaleLowerCase('tr-TR').includes(term)) : base;
+    const rows: Row[] = []; for (const { r, rank } of view.slice((page - 1) * size, page * size)) rows.push({ rank, id: r.id, name: r.name, score: r.score, sub: r.sub, tag: r.tag, crest: r.crest, lvl: r.lvl, members: r.members, clan: r.clan, club: r.club, pid: q.scope === 'user' ? await this.pids?.ensure(r.id) : undefined, frame: sportFrames && rank <= 3 ? SPORT_FRAMES[rank - 1] : null });
+    const mine = idx >= 0 ? all[idx] : undefined;
+    return { scope: q.scope, cat: q.cat, period: per === 'all' && !PERIODIC[q.scope].includes(q.cat) ? 'now' : per, total: view.length, page, size, rows, me: { rank: idx >= 0 ? idx + 1 : null, id: myId, score: mine ? mine.score : 0, name: mine?.name, gap: idx > 0 ? all[idx - 1].score - all[idx].score : null, lvl: mine?.lvl, club: mine?.club, crest: mine?.crest, clan: mine?.clan }, sportFrames };
   }
 
   /** Açılış ekranı (V3.11): herkese açık, girişsiz. İlk 5 klan + ilk 5 menajer (sportif, tüm zamanlar), önceki sıra anlık görüntüsü (günlük) ve — oturum varsa — kendi sıram.
@@ -88,7 +112,7 @@ export class GlobalRank {
       const haveU = new Set(users.map((x) => x.id)); const all = (await this.store.listUsers()).filter((u) => !u.banned && !haveU.has(u.id));
       const lv = new Map<number, number>(); for (const u of all) lv.set(u.id, Number(await this.store.kvGet(`level:${u.id}`)) || u.managerLevel || 1);
       all.sort((a, b) => (lv.get(b.id)! - lv.get(a.id)!) || a.id - b.id);
-      for (const u of all) { if (users.length >= 5) break; const cl = await this.clans.clanOf(u.id); users.push({ rank: users.length + 1, id: u.id, name: u.username, tag: cl?.tag || '', avatar: ((await this.store.kvGet(`avatar:${u.id}`)) as string | undefined) || '', score: 0, delta: null }); }
+      for (const u of all) { if (users.length >= 5) break; const cl = await this.clans.clanOf(u.id); users.push({ rank: users.length + 1, id: u.id, name: this.clans.names ? await this.clans.names.name(u.id, u.username) : u.username, tag: cl?.tag || '', avatar: ((await this.store.kvGet(`avatar:${u.id}`)) as string | undefined) || '', score: 0, delta: null }); }
     }
     let me: SplashData['me'] = null;
     if (uid != null) { const cl = await this.clans.clanOf(uid); const cr = cl ? (cb.rows as Row[]).find((r) => r.id === cl.id) : undefined; const ur = (ub.rows as Row[]).find((r) => r.id === uid); const u = await this.store.byId(uid);

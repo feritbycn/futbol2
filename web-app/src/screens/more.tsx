@@ -40,7 +40,7 @@ export function Stadium() {
   return (
     <Page title={t('stadium.title')} back>
       <TierPanel />
-      <div className="card"><h3 style={{ margin: '0 0 6px' }}>{L('Altyapı (TL) ve model', 'Infrastructure (TL) and model')}</h3>
+      <div className="card"><h3 style={{ margin: '0 0 6px' }}>{L('Altyapı ($) ve model', 'Infrastructure ($) and model')}</h3>
         <div className="row" style={{ marginTop: 8 }}><b>{s.club.stadiumName}</b><span className="sp" /><Tag>{lvl > 0 ? `${t('stadium.level')} ${lvl}` : `${t('stadium.stage')} ${st + 1}/${STADIUM_STAGES.length}`}</Tag><Tag c="y">{'★'.repeat(stars)}{'☆'.repeat(5 - stars)} {q}</Tag></div>
         <div className="grid2 sm" style={{ margin: '8px 0' }}><div>{t('stadium.capacity')}<br /><b className="gold">{cap.toLocaleString()}</b></div><div>{t('stadium.attendance')}<br /><b>{s.lastAttendance.toLocaleString()}</b></div></div>
         <button className="btn full" style={{ marginTop: 10 }} disabled={s.money < cost} onClick={() => { const r = mut((x: G.Save) => G.upgradeStadium(x)); notify(r.ok ? t('common.success') : t(r.err || 'common.error')); }}>{`${t('stadium.upgrade')} → ${nextCap.toLocaleString()}${nextCap === cap ? '' : ` (+${(nextCap - cap).toLocaleString()})`} · ${fmt(cost)}`}</button>
@@ -61,7 +61,7 @@ export function Finance() {
   const row = (k: string, v: number) => <div className="row sm plist" key={k}><span className="sp">{t(k)}</span><b style={{ color: v >= 0 ? 'var(--green)' : 'var(--red)' }}>{v >= 0 ? '+' : ''}{v.toLocaleString()}</b></div>;
   return (
     <Page title={t('finance.title')} back>
-      <div className="card center"><div className="sm mut">{t('finance.balance')}</div><div className="big gold">{I_COIN} {s.money.toLocaleString()}</div>{wages * 8 > s.money && <p style={{ color: 'var(--red)' }} className="sm"><Icon name="warn" size={13} /> {t('finance.warn')}</p>}</div>
+      <div className="card center"><div className="sm mut">{t('finance.balance')}</div><div className="big gold">${s.money.toLocaleString()}</div>{wages * 8 > s.money && <p style={{ color: 'var(--red)' }} className="sm"><Icon name="warn" size={13} /> {t('finance.warn')}</p>}</div>
       <div className="card"><h3>{t('finance.weekly')} ({t('finance.matchday')})</h3>{row('finance.tv', tv)}{row('finance.sponsors', sponsor)}{row('finance.tickets', Math.round(STADIUM_STAGES[s.stadiumStage] * 0.4 * s.ticketPrice))}{row('finance.wages', -wages)}{row('finance.staffWages', -staff)}{row('finance.upkeep', -upkeep)}</div>
       <p className="sm mut">{t('finance.safeguard')}</p>
     </Page>

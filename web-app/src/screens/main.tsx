@@ -434,16 +434,17 @@ function TransferRow({ p, s, mode, onOpen, onBuy, onLoan, onSell }: { p: Player;
       <div className="mid">
         <div className="nm"><Flag cc={p.nationality} /><span>{p.name}</span></div>
         <Stars n={p.stars} />
-        <div className="meta">{t('player.age')} {p.age} <span className="mut">|</span> {t('player.potential')} {p.potential}</div>
+        <div className="meta"><span className="mi">{t('player.age')} {p.age}</span><span className="mut">|</span><span className="mi">{t('player.potential')} {p.potential}</span></div>
         <div className="skrow">{p.skills.slice(0, 3).map((k) => <SkillBadge key={k.id} id={k.id} tier={k.tier} size={24} />)}{!p.skills.length && <span className="sm mut">{t(cardClass(p.ovr, p.gender).nameKey)}</span>}</div>
       </div>
       <div className="rt" onClick={(e) => e.stopPropagation()}>
         <button className={`heart ${watched ? 'on' : ''}`} onClick={() => mut((x: G.Save) => G.toggleWatch(x, p.id))} aria-label="watch"><Icon name={watched ? 'heartFill' : 'heart'} size={22} /></button>
-        <div className="price"><Icon name="coin" size={16} />{money(price)}</div>
+        <div className="price">${money(price)}</div>
         {mode === 'mine' ? <button className="btn danger sm" disabled={closed} title={why} onClick={onSell}>{closed && <Icon name="lock" size={13} />} {t('transfer.sell')}</button>
           : loanL ? <div className="col" style={{ gap: 4, alignItems: 'flex-end' }}><button className="btn green sm" disabled={closed} title={why} onClick={onLoan}>{closed && <Icon name="lock" size={13} />} {t('transfer.loan')}</button><span className="sm mut">{LOAN_MATCHES['5']} {t('common.matches')} · {fmt(loanFee(p.marketValue, 5))}</span></div>
             : <button className="btn green sm" disabled={closed} title={why} onClick={onBuy}><Icon name={closed ? 'lock' : 'cart'} size={14} /> {t('common.buy')}</button>}
-      {closed && <span className="sm mut tr-why">{why}</span>}</div>
+</div>
+      {closed && <span className="sm mut tr-why" role="status">{why}</span>}
     </div>
   );
 }
@@ -500,7 +501,7 @@ export function Transfer() {
         <div className="grid2" style={{ marginTop: 12 }}><button className="btn sec" onClick={() => setFlt(FLT0)}>{t('common.reset')}</button><button className="btn" onClick={() => setShowF(false)}>{t('common.ok')}</button></div></Modal>}
       {confirm && <Modal onClose={() => setConfirm(null)}><h3 className="gold center">{t(confirm.kind === 'buy' ? 'transfer.confirmBuy' : confirm.kind === 'loan' ? 'transfer.confirmLoan' : 'transfer.confirmSell')}</h3>
         <div className="row" style={{ justifyContent: 'center' }}><PlayerCard p={confirm.p} variant="medium" /><div><b>{confirm.p.name}</b><div className="price"><Icon name="coin" size={16} />{money(confirm.kind === 'sell' ? G.salePrice(s, confirm.p) : confirm.kind === 'loan' ? loanFee(confirm.p.marketValue, confirm.term as LoanTerm) : confirm.p.marketValue)}</div>
-          <div className="sm mut">{t('finance.balance')}: {money(s.money)}</div>{confirm.kind === 'sell' && <div className="sm mut">{t('transfer.tax')}: {money(transferTax(G.salePrice(s, confirm.p)))}</div>}</div></div>
+          <div className="sm mut">{t('finance.balance')}: ${money(s.money)}</div>{confirm.kind === 'sell' && <div className="sm mut">{t('transfer.tax')}: {money(transferTax(G.salePrice(s, confirm.p)))}</div>}</div></div>
         {confirm.kind === 'loan' && <><label>{t('transfer.loanTerm')}</label><div className="seg">{([1, 3, 5, 10, 'halfSeason'] as LoanTerm[]).map((term) => <button key={String(term)} className={confirm.term === term ? 'on' : ''} onClick={() => setConfirm({ ...confirm, term })}>{LOAN_MATCHES[String(term)]} {t('common.matches')}<br />{fmt(loanFee(confirm.p.marketValue, term))}</button>)}</div></>}
         {confirm.kind !== 'sell' && s.money < (confirm.kind === 'buy' ? confirm.p.marketValue : loanFee(confirm.p.marketValue, confirm.term as LoanTerm)) && <p style={{ color: 'var(--red)' }} className="center"><Icon name="warn" size={14} /> {t('transfer.noMoney')} ({t('transfer.missing')}: {money((confirm.kind === 'buy' ? confirm.p.marketValue : loanFee(confirm.p.marketValue, confirm.term as LoanTerm)) - s.money)})</p>}
         <div className="grid2" style={{ marginTop: 12 }}><button className="btn sec" onClick={() => setConfirm(null)}>{t('common.cancel')}</button>

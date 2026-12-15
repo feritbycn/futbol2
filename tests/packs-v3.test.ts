@@ -4,6 +4,9 @@ import * as K from '../web-app/src/game/cards';
 import * as G from '../web-app/src/game/state';
 import { PACKS, PACK_TYPES, probSum, rollOvr, rarityOf, createRng } from '@fi/shared';
 import { mkSave } from './simlib';
+import { applyEcoCfg } from '../web-app/src/game/ecoCfg';
+// Bu dosya ALTIN ile ödeme modunu sınar (yönetimden para birimi 'gold' seçilmiş); $ modu tests/packs-eco-v407.test.ts içinde.
+applyEcoCfg({ packs: { bronze: 'gold', silver: 'gold', gold: 'gold' } });
 
 describe('futbolcu paketleri', () => {
   it('her paketin olasılıkları %100; aralıklar GEN sınırları içinde; premium 90 GEN %3', () => {

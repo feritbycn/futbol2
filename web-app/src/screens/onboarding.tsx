@@ -86,7 +86,7 @@ export function Auth() {
     if (a.json) { setSave(JSON.parse(a.json)); root('home'); return; } next(false, r.user.username);
   };
   const next = (guest: boolean, forced?: string) => {
-    const name = forced ?? (guest && !u ? `Misafir${Math.floor(Math.random() * 9000 + 1000)}` : u.trim());
+    const name = forced ?? (guest && !u ? `Misafir${Math.floor(Math.random() * 9000 + 1000)}` : u.trim() || `fi${Math.floor(Math.random() * 90_000_000 + 10_000_000)}`);
     if (!/^[\p{L}\p{N}_.]{3,16}$/u.test(name)) return setErr(t('auth.usernameInvalid'));
     // Yerel demoda benzersizlik yalnızca bu cihazda kontrol edilebilir; gerçek benzersizlik sunucuda (bkz. server/ users: UNIQUE LOWER(username)).
     const taken = JSON.parse(localStorage.getItem('fi-usernames') || '[]') as string[];
@@ -100,7 +100,7 @@ export function Auth() {
     <div className="content onb-auth">
       <img className="logo" src={asset('branding/logo-512.webp')} alt="" />
       <div className="card" style={{ marginTop: 12 }}>
-        <label>{t('auth.username')}</label><input value={u} onChange={(e) => { setU(e.target.value); setErr(''); }} maxLength={16} />
+        <p className="sm mut">{getLang() === 'tr' ? 'Takım adını bir sonraki adımda seçeceksin; ayrı kullanıcı adı yoktur.' : 'You will pick your team name next; there is no separate username.'}</p>
         <label>{t('auth.email')}</label><input value={em} onChange={(e) => setEm(e.target.value)} type="email" />
         <label>{t('auth.password')}</label><input value={pw} onChange={(e) => setPw(e.target.value)} type="password" />
         {err && <p style={{ color: 'var(--red)' }} className="sm">{err}</p>}

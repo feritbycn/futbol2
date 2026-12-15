@@ -29,6 +29,19 @@ const Flame = ({ size = 18 }: { size?: number }) => <svg width={size} height={si
 const UI = { pid: '', sel: new Set<string>(), q: '', filt: 'all' as 'all' | 'xi' | 'bench' | 'pos', posG: 'ATT' as 'GK' | 'DEF' | 'MID' | 'ATT', st: 'all' as 'all' | 'ready' | 'tired' | 'busy' | 'injured', area: 'shoot' as TArea, attr: undefined as AttrKey | undefined, inten: 'normal' as Intensity, view: 'plan' as 'list' | 'plan' | 'act', listTop: 0 };
 type Plan = { p: Player; area: TArea; attr: AttrKey };
 
+/** Antrenmanda çevrilebilir kart: ön yüz mevcut kart bileşeni; arka yüz modeldeki GERÇEK özellikler (saha/kaleci). Animasyon ~300 ms; azaltılmış harekette anında. Kart boyutu/seçili oyuncu/kaydırma değişmez. */
+function TrainFlip({ p, keys, sel }: { p: any; keys: readonly string[]; sel: string }) {
+  const [on, setOn] = React.useState(false); const tr = getLang() === 'tr';
+  return <div className={`tcf${on ? ' on' : ''}`}>
+    <div className="tcf-in">
+      <div className="tcf-f" aria-hidden={on}><PlayerCard p={p} variant="medium" width={78} /></div>
+      <div className="tcf-b" aria-hidden={!on}><b className="tcf-h">{tr ? 'KART ARKA YÜZÜ' : 'CARD BACK'}</b>
+        <div className="tcf-l">{keys.map((k) => { const v = Math.round(p.attrs[k] ?? 0); return <div key={k} className={`tcf-r${sel === k ? ' sel' : ''}`}><span>{t(`attr.${k}`)}</span><b>{v}</b><i style={{ width: `${Math.max(3, Math.min(100, v))}%` }} /></div>; })}</div></div>
+    </div>
+    <button type="button" className="tcf-btn" aria-pressed={on} onClick={() => setOn(!on)}>{on ? (tr ? 'Ön yüze çevir' : 'Flip to front') : (tr ? '↻ Arka yüz' : '↻ Back')}</button>
+  </div>;
+}
+
 export function Training() {
   const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const params = useStore((x) => x.params) as any;
   const tr = getLang() !== 'en'; const T = (a: string, b: string) => (tr ? a : b); const AR = tr ? AREA_TR : AREA_EN, IN = tr ? INT_TR : INT_EN, INN = tr ? INT_NOTE_TR : INT_NOTE_EN, FT = tr ? FAT_TR : FAT_EN;
@@ -127,7 +140,7 @@ export function Training() {
   const Mid = <section className="tc-col tc-mid" aria-label={T('Antrenman programı', 'Training program')}>
     <header className="tc-ch"><h3>{T('Antrenman programı', 'Training program')}</h3>{mode === 2 && <button className="tc-link" onClick={() => { UI.view = 'act'; rerender(); }}>{T('Aktif işlemler', 'Active')} ({jobsL.length}) ›</button>}</header>
     {!p ? <p className="sm mut tc-empty">{T('Antrenman için futbolcu yok.', 'No player.')}</p> : <><div className="tc-scroll">
-      <div className="tc-hero"><PlayerCard p={p} variant="medium" width={78} />
+      <div className="tc-hero"><TrainFlip key={p.id} p={p} keys={attrKeys} sel={attr || ''} />
         <div className="tc-hi"><b className="tc-nm">{p.name}</b><div className="sm mut">{p.age} {T('yaş', 'y')} · {t(`pos.${p.position}`)} · GEN {p.ovr} · {T('Potansiyel', 'Potential')} {p.potential}</div>
           <div className="tc-gen">{hasNext ? <span>GEN <b>{p.ovr}</b> → <b>{gp!.next}</b></span> : <span>GEN <b>{p.ovr}</b></span>}<span className="mut"> · {T('Gelişim', 'Progress')}: <b>%{gp!.pct}</b></span></div>
           <div className="trbar" title={T('Gerçekleşmiş ilerleme', 'Realised progress')}><i style={{ width: `${gp!.pct}%` }} /></div>
@@ -135,13 +148,14 @@ export function Training() {
           <div className="tc-two"><div><small>{T('Kondisyon', 'Fitness')} %{Math.round(p.fitness)}</small><Bar v={p.fitness} kind={p.fitness < 40 ? 'r' : 'g'} /></div><div><small style={{ color: FAT_COLOR[fatLevel(effFatigue(p))] }}>{T('Yorgunluk', 'Fatigue')} %{Math.round(effFatigue(p))} · {FT[fatLevel(effFatigue(p))]}</small><Bar v={effFatigue(p)} kind={effFatigue(p) >= 60 ? 'r' : 'g'} /></div></div>
           {effFatigue(p) >= 40 && <small className="mut">{T('Toparlanma ≈', 'Recovery ≈')} {restEtaMin(p)} {T('dk', 'min')}</small>}</div></div>
       {pst && (pst.kind === 'training' || pst.kind === 'rest') && <div className={`trst ${pst.kind}`}>{stText(p)}</div>}
-      {lt && !lt.seen && <div className="trres"><div className="gp">{lt.ovrTo > lt.ovrFrom ? <><b>GEN {lt.ovrFrom} → {lt.ovrTo}</b><span>+{lt.ovrTo - lt.ovrFrom} GEN</span></> : <b>{T('Gelişim ilerledi', 'Progress made')}</b>}</div>{lt.gains.map((g: any) => <div key={g.attr} className="sm">{t(`attr.${g.attr}`)}: {g.from} → {g.to}</div>)}</div>}
+      {lt && !lt.seen && <div className="trres"><div className="gp">{lt.ovrTo > lt.ovrFrom ? <><b>GEN {lt.ovrFrom} → {lt.ovrTo}</b><span>+{lt.ovrTo - lt.ovrFrom} GEN</span></> : <b>{lt.gains.length ? T('Özellik gelişti; GEN değişmedi', 'Attribute improved; GEN unchanged') : T('Bu seansta özellik artmadı', 'No attribute gain this session')}</b>}</div>{lt.gains.map((g: any) => <div key={g.attr} className="sm">{t(`attr.${g.attr}`)}: {g.from} → {g.to}</div>)}{!lt.gains.some((g: any) => g.attr === lt.main) && lt.reason && <div className="sm mut">{lt.reason === 'potential_cap' ? T('Neden: oyuncu potansiyel sınırında; GEN bu sınırı aşamaz.', 'Reason: player is at the potential cap.') : lt.reason === 'attr_max' ? T('Neden: özellik zaten en üst değerde (99).', 'Reason: attribute is already 99.') : T(`Neden: ilerleme birikti (bir sonraki +1 için %${lt.progress ?? 0}); henüz tam bir puan değil.`, `Reason: progress accumulated (${lt.progress ?? 0}% to next +1).`)}</div>}</div>}
       {(() => { const rc = TR.recommend(p); return <div className="tc-sug"><span>💡 {T('Akıllı öneri', 'Smart pick')}: <b>{t(`attr.${rc.attr}`)}</b> <small className="mut">— {rc.why}</small></span>{!(attr === rc.attr) && <button className="tc-link" onClick={() => { UI.area = rc.area; UI.attr = rc.attr; rerender(); }}>{T('Uygula', 'Apply')}</button>}</div>; })()}
       <div className="tc-lab">{T('Geliştirilecek özellik', 'Attribute to train')}</div>
       {p.position !== 'GK' && <div className="tc-chips">{T_AREAS.filter((a) => a !== 'keeper').map((a) => <button key={a} className={`tc-chip sm${area === a ? ' on' : ''}`} onClick={() => { UI.area = a; UI.attr = undefined; rerender(); }}><Icon name={AREA_IC[a]} size={13} />{AR[a]}</button>)}</div>}
       <div className="tc-attrs">{attrKeys.map((k) => <button key={k} className={`tc-attr${attr === k ? ' on' : ''}`} onClick={() => { UI.attr = k; rerender(); }}><span>{t(`attr.${k}`)}</span><b>{p.attrs[k]}</b></button>)}</div>
       <div className="tc-lab">{T('Antrenman yoğunluğu', 'Intensity')}</div>
       <div className="tc-int">{INTENSITIES.map((i) => <button key={i} className={`tc-ic ${i}${inten === i ? ' on' : ''}`} onClick={() => { UI.inten = i; rerender(); }}>{inten === i && <i className="tc-tick"><Icon name="check" size={12} /></i>}<span className="tc-ico">{i === 'light' ? <Icon name="run" size={20} /> : i === 'normal' ? <Icon name="dumbbell" size={20} /> : <Flame size={20} />}</span><b>{IN[i]}</b><em>{TC.cfg.mins[i]} {T('dk', 'min')}</em><small>{INN[i]}</small></button>)}</div>
+      {attr && <div className="tc-sel"><b>{t(`attr.${attr}`)}</b><span>{T('Mevcut güç', 'Current')} <b>{p.attrs[attr as keyof typeof p.attrs]}</b></span><span>{T('Süre', 'Duration')} <b>{TC.cfg.mins[inten]} {T('dk', 'min')}</b></span><span>{T('Maliyet', 'Cost')} <b>{T('Ücretsiz', 'Free')}</b></span><span>GEN <b>{p.ovr}</b> / {T('Potansiyel', 'Pot.')} <b>{p.potential}</b></span><span>{T('Kalan gelişim kapasitesi', 'Growth room left')} <b>{Math.max(0, p.potential - p.ovr)} GEN</b></span></div>}
       <div className="tc-est"><div className="tc-lab" style={{ margin: 0 }}>{T('Tahmini etkiler', 'Estimated effects')}</div>
         {E ? <div className="tc-est3"><div><small>{T('Gelişim', 'Growth')}</small><b className="up">{capped ? T('sınırlı', 'limited') : `≈ %${E.pct}`}</b><em>{T('özellik ilerlemesi', 'attr. progress')}</em></div><div><small>{T('Kondisyon', 'Fitness')}</small><b className="dn">−{E.fit}</b><em>{T('puan', 'pts')}</em></div><div><small>{T('Yorgunluk', 'Fatigue')}</small><b className="wn">+{E.fat}</b><em>{T('puan', 'pts')}</em></div><div><small>{T('Sakatlık riski', 'Injury risk')}</small><b className="rk">%{pctFmt(E.inj)}</b><em>{T('seans başına', 'per session')}</em></div></div> : <p className="sm mut">{T('Tahmin mevcut değil.', 'Estimate unavailable.')}</p>}
         <small className="mut">{T('Tahmini değerler kesin sonuç değildir; yaş, potansiyel, tesis ve teknik ekip etkileri hesaba katılır.', 'Estimates are not guaranteed; age, potential, facility and staff are included.')}</small></div>

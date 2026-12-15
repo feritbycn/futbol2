@@ -20,6 +20,7 @@ export const ecoOf = (s: Save): Eco => ensureEco(s);
 
 /** Eski kayıtlar için göç: mevcut veriler korunur, eksik alanlar eklenir. */
 export function ensureEco(s: Save): Eco {
+  { const a = s as any; if (!a.curMig) a.curMig = { id: 'MIG-TL-USD-1', at: Date.now(), season: s.season, round: s.round, balance: s.money, factor: 1 }; } // Aşama 14: geçiş işareti (bakiye 1:1; önceki defter satırları TL etiketli kalır)
   let e = s.eco as Eco | undefined;
   if (!e || e.v !== 1) {
     const lg = S.leagueOf(s.leagueId);

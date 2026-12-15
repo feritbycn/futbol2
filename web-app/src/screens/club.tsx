@@ -18,7 +18,9 @@ import { Page } from './main';
 
 const useSave = () => useStore((s) => s.save as G.Save);
 const Kpi = ({ l, v, c }: { l: string; v: React.ReactNode; c?: 'up' | 'dn' }) => <div className={`kpi ${c || ''}`}><small>{l}</small><b>{v}</b></div>;
-const sgn = (n: number) => (n > 0 ? '+' : '') + money(n);
+/** Geçiş öncesi (TL) kayıtlar eski etiketiyle kalır; $ olarak yeniden etiketlenmez. */
+const isLegacy = (s: any, x: { season: number; round: number }) => { const m = s.curMig; return !!m && (x.season < m.season || (x.season === m.season && x.round < m.round)); };
+const sgn = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + '$' + money(Math.abs(n));
 const errMsg = (e?: string) => t(e || 'common.error');
 
 /** Yeni turu hesaba katmak için ekran açılırken satışları güncel tut. */
@@ -291,7 +293,7 @@ export function FinanceCenter() {
   const expected = (() => { const nh = C.nextHome(s); return nh ? C.ticketForecast(s, nh).revenue : 0; })();
   return (
     <Page title={t('menu.finance')} back>
-      <div className="card center"><div className="sm mut">{t('finance.balance')}</div><div className="big gold"><Icon name="coin" size={22} /> {money(s.money)}</div></div>
+      <div className="card center"><div className="sm mut">{t('finance.balance')}</div><div className="big gold">${money(s.money)}</div></div>
       {(() => { const b = V36.summary(s); return <div className="card"><div className="row" style={{ gap: 8 }}><b className="sp"><Icon name="tv" size={15} /> {t('fin.bc.title')}</b><span className="sm mut">{b.deal.broadcaster} · {t('fin.bc.term')}: {b.deal.fromSeason}–{b.deal.toSeason}</span></div>
         <div className="kgrid" style={{ margin: '6px 0' }}><Kpi l={t('fin.bc.received')} v={money(b.received)} c="up" /><Kpi l={t('fin.bc.expected')} v={money(b.expected)} c="up" /><Kpi l={t('fin.bc.total')} v={money(b.total)} c="up" /></div>
         <div className="sm mut">{t('fin.bc.pool')}: {money(b.deal.poolPerSeason)} · {t('fin.bc.entry')}: {money(b.entry)} · {t('fin.bc.perf')}: {money(b.expectedPerf)}* · {t('fin.bc.pop')}: {money(b.expectedPop)}*</div>
@@ -309,7 +311,7 @@ export function FinanceCenter() {
       <div className="card"><h3>{t('fin.income')}</h3>{inc.map(([c, v]) => <div key={c} style={{ marginBottom: 5 }}><div className="row sm"><span>{t(`ledger.${c}`)}</span><span className="sp" /><b style={{ color: 'var(--green)' }}>+{money(v)}</b></div><Bar v={v} max={incMax} kind="g" /></div>)}</div>
       <div className="card"><h3>{t('fin.expense')}</h3>{exp.map(([c, v]) => <div key={c} style={{ marginBottom: 5 }}><div className="row sm"><span>{t(`ledger.${c}`)}</span><span className="sp" /><b style={{ color: 'var(--red)' }}>-{money(v)}</b></div><Bar v={v} max={expMax} kind="r" /></div>)}</div>
       <div className="card"><h3>{t('fin.upcoming')}</h3>{upcoming.map(([k, v]) => <div key={k} className="row sm plist"><span className="sp">{k}</span><b style={{ color: v >= 0 ? 'var(--green)' : 'var(--red)' }}>{sgn(v)}</b></div>)}{e.debt && <div className="row sm plist"><span className="sp">{t('fin.up.debt')}</span><b style={{ color: 'var(--red)' }}>-{money(Math.min(e.debt.per, e.debt.left))}</b></div>}</div>
-      <div className="card"><h3>{t('fin.history')}</h3>{[...e.ledger].reverse().slice(0, 40).map((x) => <div key={x.id} className="row sm plist"><span className="sp">{t(`ledger.${x.cat}`)} <small className="mut">· {t('tix.week', { n: x.round })}</small></span><b style={{ color: x.amt >= 0 ? 'var(--green)' : 'var(--red)' }}>{sgn(x.amt)}</b></div>)}</div>
+      <div className="card"><h3>{t('fin.history')}</h3>{[...e.ledger].reverse().slice(0, 40).map((x) => <div key={x.id} className="row sm plist"><span className="sp">{t(`ledger.${x.cat}`)} <small className="mut">· {t('tix.week', { n: x.round })}</small></span><b style={{ color: x.amt >= 0 ? 'var(--green)' : 'var(--red)' }}>{isLegacy(s, x) ? `${x.amt > 0 ? '+' : x.amt < 0 ? '−' : ''}${money(Math.abs(x.amt))} TL` : sgn(x.amt)}</b></div>)}</div>
       <p className="sm mut">{t('finance.safeguard')}</p>
     </Page>
   );

@@ -21,6 +21,16 @@ export async function jumpToMatch(): Promise<{ ok: boolean; err?: string; resetM
   if (!r || (!r.days && !r.skipped)) { await c.release(); return { ok: false, err: r?.reason || 'blocked' }; }
   return { ok: true, days: r.days };
 }
+/** Test yetkisi (yönetici verir): sunucu her kullanımda doğrular. Devam eden maça dokunmaz; yalnız bekleme/sonraki maç gününe geçişi atlar. */
+export interface TAccess { active: boolean; to: number | null }
+export async function testAccess(): Promise<TAccess> { try { const { api, getSess } = await import('../game/online'); if (!getSess()) return { active: false, to: null }; const r = await api<any>('GET', '/api/me/test-access'); return r.ok ? { active: !!r.data?.active, to: r.data?.to ?? null } : { active: false, to: null }; } catch { return { active: false, to: null }; } }
+export async function testSkip(): Promise<{ ok: boolean; err?: string }> {
+  const st = useStore.getState(); const s = st.save as G.Save; const nm = Cal.nextMatch(s); const nd = Cal.nextUserDay(s); if (!nm || nd === undefined || s.seasonStarted === false) return { ok: false, err: 'none' };
+  const cal = Cal.calRead(s); const waiting = nd <= cal.day && !MD.gate(s).ok; if (nd <= cal.day && !waiting) return { ok: false, err: 'already_today' };
+  const { api } = await import('../game/online'); const r = await api<any>('POST', '/api/me/test-access/use', { key: `${s.season}:${nm.round}:${nm.home}-${nm.away}` }); if (!r.ok) return { ok: false, err: 'not_authorized' };
+  const out = st.mutate((x: G.Save) => { const res = nd > cal.day ? Cal.goToNextMatch(x) : ({ ok: true, days: 0 } as any); if (res.days > 0) (x as any).calTick = { at: Date.now() }; const skipped = MD.skipWait(x); return { ...res, skipped }; }) as any;
+  return out && (out.days || out.skipped) ? { ok: true } : { ok: false, err: 'blocked' };
+}
 /** Reklamla süreyi azalt: reklam TAMAMLANMADAN ödül yok; yüklenmezse/kapatılırsa hak tüketilmez. */
 export async function adSpeedUp(): Promise<{ ok: boolean; err?: string; before?: number; after?: number }> {
   const st = useStore.getState(); const s0 = st.save as G.Save; const a = await CTm.adState(s0); if (a.left <= 0) return { ok: false, err: 'no_ads_left' };
@@ -28,11 +38,11 @@ export async function adSpeedUp(): Promise<{ ok: boolean; err?: string; before?:
   if (a.source === 'local') CTm.noteLocalAd(st.save as G.Save);
   const out = st.mutate((x: G.Save) => G.speedUpMatch(x, Date.now())) as any; return { ok: true, before: out?.before, after: out?.after };
 }
-const errTxt = (e?: string) => ({ no_jumps_left: L('Bugünkü ücretsiz hakların bitti.', 'No free jumps left today.'), no_ads_left: L('Bugünkü reklam hakkın bitti.', 'No ad speed-ups left today.'), ads_unavailable: L('Reklam şu an kullanılamıyor.', 'Ads are unavailable right now.'), already_today: L('Zaten maç günündesin.', 'It is already match day.'), no_fill: L('Reklam yüklenemedi; hak harcanmadı.', 'Ad did not load; nothing spent.') } as Record<string, string>)[e || ''] || L('İşlem yapılamadı; hak harcanmadı.', 'Could not complete; nothing was spent.');
+const errTxt = (e?: string) => ({ not_authorized: L('Test yetkin yok veya süresi doldu.', 'No active test access.'), no_jumps_left: L('Bugünkü ücretsiz hakların bitti.', 'No free jumps left today.'), no_ads_left: L('Bugünkü reklam hakkın bitti.', 'No ad speed-ups left today.'), ads_unavailable: L('Reklam şu an kullanılamıyor.', 'Ads are unavailable right now.'), already_today: L('Zaten maç günündesin.', 'It is already match day.'), no_fill: L('Reklam yüklenemedi; hak harcanmadı.', 'Ad did not load; nothing spent.') } as Record<string, string>)[e || ''] || L('İşlem yapılamadı; hak harcanmadı.', 'Could not complete; nothing was spent.');
 /** Yaklaşan karşılaşma kartı (Maçlar ekranı): rakip, armalar, tür, tarih, kalan oyun günü, kalan gerçek süre, ilerleme çubuğu, haklar ve altı eylem. */
 export function MatchTimeCard() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [, tick] = useState(0); const [js, setJs] = useState<CTm.JumpState | null>(null), [ad, setAd] = useState<CTm.AdState | null>(null), [busy, setBusy] = useState(false);
-  const refresh = () => { void CTm.jumpState(s).then(setJs); void CTm.adState(s).then(setAd); };
+  const [ta, setTa] = useState<TAccess>({ active: false, to: null }); const refresh = () => { void CTm.jumpState(s).then(setJs); void CTm.adState(s).then(setAd); void testAccess().then(setTa); };
   useEffect(() => { refresh(); const id = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(id); }, []);
   if (nextIsCup(s)) return null; const nm = Cal.nextMatch(s); if (!nm || G.seasonOver(s)) return null; const tr = getLang() === 'tr';
   const home = nm.home === G.MY_ID, oppId = home ? nm.away : nm.home, opp = G.clubDef(s, oppId), md = S.matchDay(nm.round), today = Cal.calRead(s).day, left = Math.max(0, md - today); const eta = G.nextMatchEta(s, Date.now());
@@ -47,6 +57,7 @@ export function MatchTimeCard() {
     <div className="mtc-btns">
       <button className="btn sm" disabled={busy || (matchDay && MD.view(s).canStart) || !started || !js || js.left <= 0} onClick={() => run(async () => { const r = await jumpToMatch(); return r; }, L('Maç gününe gelindi.', 'Match day reached.'))}>{jumpLbl}</button>
       <button className="btn sm sec" disabled={busy || matchDay || !started || !ad || ad.left <= 0} onClick={() => run(adSpeedUp, L('Kalan süre yarıya indi.', 'Remaining time cut.'))}>{L('Reklamla Süreyi Azalt', 'Watch Ad to Cut Time')}</button>
+      {ta.active && <button className="btn sm" style={{ borderColor: '#34d399' }} disabled={busy || !started || MD.view(s).status === 'IN_PROGRESS' || (matchDay && MD.gate(s).ok)} title={MD.view(s).status === 'IN_PROGRESS' ? L('Devam eden maç bitmeden kullanılamaz', 'Not available during a live match') : (matchDay && MD.gate(s).ok) ? L('Maç zaten başlatılabilir', 'Match can already be started') : ''} onClick={() => run(testSkip, L('Sonraki maça geçildi (test yetkisi).', 'Advanced to next match (test access).'))}>{L('Sonraki Maça Geç (Test)', 'Skip to Next Match (Test)')}</button>}
       <button className="btn sm sec" onClick={() => go('home')}>{L('Normal İlerlemeyi Bekle', 'Wait Normally')}</button>
       <button className="btn sm sec" onClick={() => go('autotd')}>{L('Teknik Ekibe Devret', 'Hand to Staff')}</button>
       <button className="btn sm sec" onClick={() => go('oppAnalysis', { opp: oppId })}>{L('Rakibi İncele', 'Scout Opponent')}</button>

@@ -3,7 +3,7 @@ import { setBanned } from './banState';
 // Çevrimiçi hesap oturumu ve sunucu istemcisi. Yerel (çevrimdışı) kayıt ile sunucu kayıtları AYRIDIR; sunucu verisi asla yerel kayda yazılmaz.
 import { useStore } from './store';
 const K = 'fi.online.session';
-export interface Sess { url: string; token: string; username: string; id: number }
+export interface Sess { url: string; token: string; username: string; id: number; pid?: string }
 export const getSess = (): Sess | null => { try { return JSON.parse(localStorage.getItem(K) || 'null'); } catch { return null; } };
 /** Çıkışta (oturum silinirken) bu cihazın bildirim jetonu sunucudan silinir. */
 export const pushTokenRef: { token?: string } = {};
@@ -25,8 +25,8 @@ export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', pa
   } catch { return { ok: false, status: 0, data: { error: 'offline' } as any }; }
 }
 export async function login(url: string, username: string, password: string, register: boolean, country?: string) {
-  const base = url.replace(/\/$/, ''); const r = await api<any>('POST', register ? '/api/register' : '/api/login', register ? { username, password, country } : { username, password }, base);
+  const base = url.replace(/\/$/, ''); const r = await api<any>('POST', register ? '/api/register' : '/api/login', register ? { ...(username ? { username } : {}), password, country } : { username, password }, base);
   if (r.status === 403 && r.data?.error === 'banned' && r.data.token) setSess({ url: base, token: r.data.token, username: r.data.user.username, id: r.data.user.id }); // yasaklı: jeton yalnız destek uçlarında geçerli
   if (r.ok) { setSess({ url: base, token: r.data.token, username: r.data.user.username, id: r.data.user.id }); void import('./adminSync').then((m) => m.start()).catch(() => undefined); } return r;
 }
-export const money = (n: number) => `${Math.round(n).toLocaleString('tr-TR')} TL`;
+export const money = (n: number) => `$${Math.round(n).toLocaleString('tr-TR')}`;

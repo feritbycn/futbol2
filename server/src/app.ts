@@ -23,9 +23,14 @@ import { Promo } from './promo';
 import { registerPromo } from './promoRoutes';
 import { ClanContrib } from './clanContrib';
 import { registerContrib } from './clanContribRoutes';
-import { GlobalRank } from './globalRank';
+import { GlobalRank, USER_CATS, CLAN_CATS } from './globalRank';
 import { registerGlobalRank } from './globalRankRoutes';
 import { RankFx } from './rankFx';
+import { PublicIds, normPid } from './publicId';
+import { TestAccess } from './testAccess';
+import { CurrencyMig } from './currency';
+import { EcoCfgService } from './ecoCfg';
+import { DisplayNames } from './displayName';
 import { registerClanFacilities } from './clanFacilitiesRoutes';
 import { registerClanStadium } from './clanStadiumRoutes';
 import { registerWar } from './warRoutes';
@@ -132,20 +137,26 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0' }));
 
   // --- Hesap ---
-  const Reg = z.object({ username: z.string().regex(NAME_RE), email: z.string().email().optional().or(z.literal('')), password: z.string().min(6).max(100), country: z.string().length(2).optional(), guest: z.boolean().optional() });
+  const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
+  // Giriş tanımlayıcısı: giriş adı VEYA oyuncu kimliği (FI-########). Takım adı doğrulama için kullanılmaz.
+  const byLogin = async (raw: unknown) => { const t = String(raw || '').trim(); const p = normPid(t); if (p) { const id = await pids.byCode(p); return id ? await store.byId(id) : undefined; } return store.byName(t); };
+  const Reg = z.object({ username: z.string().regex(NAME_RE).optional(), teamName: z.string().min(2).max(28).optional(), email: z.string().email().optional().or(z.literal('')), password: z.string().min(6).max(100), country: z.string().length(2).optional(), guest: z.boolean().optional() });
   app.post('/api/register', authLimit, async (req, res) => {
     const p = Reg.safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' });
-    const r = await store.createUser({ username: p.data.username, email: p.data.email || undefined, passHash: await bcrypt.hash(p.data.password, 10), country: p.data.country, guest: !!p.data.guest });
+    let r: any = 'taken'; let digits = '';
+    if (p.data.username) r = await store.createUser({ username: p.data.username, email: p.data.email || undefined, passHash: await bcrypt.hash(p.data.password, 10), country: p.data.country, guest: !!p.data.guest });
+    else for (let i = 0; i < 12 && r === 'taken'; i++) { digits = String(Math.floor(Math.random() * 90_000_000) + 10_000_000); if (await pids.byCode(`FI-${digits}`)) continue; r = await store.createUser({ username: `fi${digits}`, email: p.data.email || undefined, passHash: await bcrypt.hash(p.data.password, 10), country: p.data.country, guest: !!p.data.guest }); }
     if (r === 'taken') return res.status(409).json({ error: 'username_taken' });
+    const playerId = await pids.ensure(r.id, digits || undefined);
     void ulog.add(r.id, { ev: 'register', ip: req.ip });
-    res.json({ token: await sign(r.id), user: { id: r.id, username: r.username }, recoveryCode: await newRecovery(r.id) }); // kurtarma kodu yalnız burada bir kez gösterilir; sunucuda yalnız özeti saklanır
+    res.json({ token: await sign(r.id), user: { id: r.id, username: r.username, playerId }, playerId, recoveryCode: await newRecovery(r.id) }); // kurtarma kodu yalnız burada bir kez gösterilir; sunucuda yalnız özeti saklanır
   });
   app.post('/api/login', authLimit, async (req, res) => {
-    const u = await store.byName(String(req.body?.username || '')); if (!u || !(await bcrypt.compare(String(req.body?.password || ''), u.passHash))) { if (u) void ulog.add(u.id, { ev: 'login_failed', ip: req.ip }); return res.status(401).json({ error: 'bad_credentials' }); }
+    const u = await byLogin(req.body?.username); if (!u || !(await bcrypt.compare(String(req.body?.password || ''), u.passHash))) { if (u) void ulog.add(u.id, { ev: 'login_failed', ip: req.ip }); return res.status(401).json({ error: 'bad_credentials' }); }
     if (u.banned) { void ulog.add(u.id, { ev: 'login_banned', ip: req.ip }); return res.status(403).json({ error: 'banned', token: await sign(u.id), user: { id: u.id, username: u.username }, ban: (await banInfoOf?.(u.id)) || null, sid: (await sidOf?.(u.id)) || null }); } // doğru parola + yasaklı: yalnız destek uçlarında geçerli jeton
     void ulog.add(u.id, { ev: 'login', ip: req.ip });
     clans.checkin(u.id).catch(() => undefined); // gerçek çevrimiçi giriş: klan günlük ortak giriş görevi
-    res.json({ token: await sign(u.id), user: { id: u.id, username: u.username } });
+    res.json({ token: await sign(u.id), user: { id: u.id, username: u.username, playerId: await pids.ensure(u.id) } });
   });
   // --- oturum yenileme/iptal, parola, kurtarma, hesap silme ---
   app.post('/api/refresh', auth, async (req, res) => res.json({ token: await sign((req as any).user.id) }));
@@ -153,7 +164,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/password', auth, authLimit, async (req, res) => { const u = (req as any).user; const p = z.object({ oldPassword: z.string(), newPassword: z.string().min(6).max(100) }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' }); if (!(await bcrypt.compare(p.data.oldPassword, u.passHash))) return res.status(401).json({ error: 'bad_credentials' }); await store.setPass(u.id, await bcrypt.hash(p.data.newPassword, 10)); await store.kvPut(`tv:${u.id}`, (await tvOf(u.id)) + 1); res.json({ ok: true, token: await sign(u.id) }); });
   app.post('/api/recover', recLimit, async (req, res) => {
     const p = z.object({ username: z.string(), recoveryCode: z.string().min(10).max(40), newPassword: z.string().min(6).max(100) }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' });
-    const u = await store.byName(p.data.username); const h = u ? ((await store.kvGet(`rec:${u.id}`)) as string | undefined) : undefined; const given = sha(p.data.recoveryCode.trim().toUpperCase());
+    const u = await byLogin(p.data.username); const h = u ? ((await store.kvGet(`rec:${u.id}`)) as string | undefined) : undefined; const given = sha(p.data.recoveryCode.trim().toUpperCase());
     if (!u || !h || u.banned || h.length !== given.length || !timingSafeEqual(Buffer.from(h), Buffer.from(given))) return res.status(401).json({ error: 'bad_recovery' });
     await store.setPass(u.id, await bcrypt.hash(p.data.newPassword, 10)); await store.kvPut(`tv:${u.id}`, (await tvOf(u.id)) + 1); kick(u.id); res.json({ ok: true, token: await sign(u.id), recoveryCode: await newRecovery(u.id) }); // kod tek kullanımlık, yenisi verilir
   });
@@ -166,11 +177,11 @@ export function createApp(store: Store, cfg: Cfg) {
   const assistRules = async (uid: number) => ({ ...DEFAULT_AUTO_RULES, ...(((await store.kvGet(`asst:${uid}`)) as any) || {}) });
   app.get('/api/assistant/rules', auth, async (req, res) => res.json(await assistRules((req as any).user.id)));
   app.put('/api/assistant/rules', auth, async (req, res) => { const p = RuleBody.safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' }); const uid = (req as any).user.id; await store.kvPut(`asst:${uid}`, { ...(await assistRules(uid)), ...p.data }); res.json(await assistRules(uid)); });
-  app.get('/api/me', auth, async (req, res) => { const u = (req as any).user; clans.checkin(u.id).catch(() => undefined); res.json({ id: u.id, username: u.username, club: (await store.clubOf(u.id)) || null }); });
+  app.get('/api/me', auth, async (req, res) => { const u = (req as any).user; clans.checkin(u.id).catch(() => undefined); res.json({ id: u.id, username: u.username, playerId: await pids.ensure(u.id), displayName: await dnames.name(u.id, u.username), club: (await store.clubOf(u.id)) || null }); });
   const Club = z.object({ name: z.string().min(2).max(28), short: z.string().min(2).max(4), country: z.string().length(2), gender: z.enum(['M', 'F']), colors: z.tuple([z.string(), z.string()]), emblem: z.object({ shape: z.number(), icon: z.number(), pattern: z.number() }) });
   app.post('/api/club', auth, async (req, res) => {
     const p = Club.safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' });
-    const u = (req as any).user; await store.saveClub({ ...p.data, userId: u.id, seed: createRng(`${u.id}:${Date.now()}`).next().toString(36) }); res.json({ ok: true }); // Kulüp adı benzersiz olmak zorunda değil
+    const u = (req as any).user; await store.saveClub({ ...p.data, userId: u.id, seed: createRng(`${u.id}:${Date.now()}`).next().toString(36) }); dnames.forget(u.id); res.json({ ok: true }); // Kulüp adı benzersiz olmak zorunda değil
   });
 
   // --- Admin ---
@@ -206,7 +217,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/admin/release-status', admin, async (_q, r) => { const dc = await disc.cfg(); r.json({ fcm: !!cfg.fcmSender, admobUnit: !!(cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID), ssvKeys: true, billing: !!cfg.playVerifier, testAds: !!(cfg.discTest || process.env.DISC_ADS_TEST === '1'), adsEnabled: dc.adsEnabled, legacyAdminToken: cfg.adminLegacy !== false }); });
 
   registerSkorx(app, store, auth, admin, cfg.now || Date.now);
-  const clans = new ClanService(store, cfg.now || Date.now);
+  const clans = new ClanService(store, cfg.now || Date.now); clans.names = dnames;
   const contrib = new ClanContrib(store, clans, cfg.now || Date.now);
   const war = new WarService(clans, store, cfg.now || Date.now); clans.setEligibility(async (cid, tour) => qualification(tour.kind, (await war.leagueOf(cid)).tier, ((await store.kvGet(`qual:${cid}`)) as string[] | undefined) || [])); registerWar(app, war, auth); const tourney = new TourneyService(clans, war, cfg.now || Date.now);
   const disc = new DiscService(store, cfg.now || Date.now, async (uid) => { const c = await clans.clanOf(uid); if (!c) return false; return (await war.listWars(c.id)).some((w: any) => w.status !== 'done' && ((w.rosterA || []).includes(uid) || (w.rosterB || []).includes(uid))); }, (f) => clans.run(f)); registerCloud(app, new CloudSave(store, cfg.now || Date.now), auth);
@@ -221,6 +232,7 @@ export function createApp(store: Store, cfg: Cfg) {
   registerAway(app, new AwayService(clans, store), auth);
   // 38/64 arkadaşlar/mesajlar: dostluk/rövanş maçı GERÇEK motorla sunucuda koşulur (iki kulüp de kayıtlı olmalı); ödül/lig etkisi yok.
   socialSvc = new SocialService(store, clans, cfg.now || Date.now, (uids, ev, p) => { for (const u of uids) io.to(`u:${u}`).emit(ev, p); if (ev === 'dm' && p?.to && pushRef) void pushRef.notify(p.to, `dm:${p.from}:${p.to}:${p.id}`, { tpl: 'dm', go: 'friends' }).catch(() => undefined); /* yalnız ilgili alıcıya */ }, async (a, b, seed) => { const cA = await store.clubOf(a), cB = await store.clubOf(b); if (!cA || !cB) return null; const r = new MatchEngine({ id: seed, seed, home: setupFor(cA), away: setupFor(cB) }).runToEnd(); return { score: [r.score[0], r.score[1]] as [number, number] }; });
+  socialSvc.pids = pids; socialSvc.names = dnames;
   registerSocial(app, socialSvc, auth, admin);
   const roles = new Roles(store, cfg.now || Date.now, cfg.founderIds || [], (e) => adminAuth.audit(e), async (uid, key, role, text) => { await (pushRef as any)?.notify(uid, key, { tpl: 'roleChange', go: 'staffTeam', params: { name: text }, ack: true }).catch(() => undefined); }, (uid) => { io.to(`u:${uid}`).emit('role:changed', { at: Date.now() }); });
   registerRoles(app, roles, auth, admin);
@@ -405,6 +417,47 @@ export function createApp(store: Store, cfg: Cfg) {
   events.consumer('push', ['reward'], async (ev) => { for (const u of (ev.data?.uids || []) as number[]) { const r: any = await push.notify(u, `ev:${ev.id}`, { tpl: 'prize', go: 'prizes', params: { name: String(ev.data?.name || '') } }); if (r?.error && r.error !== 'invalid') throw new Error(r.error); } });
   contrib.attach(); registerContrib(app, contrib, auth);
   const grank = new GlobalRank(store, clans, contrib, { stadium: async (id) => cstad.summary(id), power: async (u) => war.official.rating(await war.official.get(u)) }, cfg.now || Date.now); registerGlobalRank(app, grank, auth, { optUid: async (q) => { try { const tk = (q.headers.authorization || '').replace('Bearer ', ''); if (!tk) return null; const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); return u && !u.banned && (p.tv ?? 0) === (await tvOf(p.id)) ? u.id : null; } catch { return null; } }, setAvatar: async (u, id) => { if (id) await store.kvPut(`avatar:${u}`, id); else await store.kvDel(`avatar:${u}`); } });
+  grank.pids = pids; grank.friendIds = (u) => (socialSvc ? socialSvc.friendIds(u) : Promise.resolve([])); grank.audit = (e) => adminAuth.audit(e);
+  app.get('/admin/rank/cfg', admin, async (_q, r) => r.json({ cfg: await grank.cfg(), cats: { user: USER_CATS, clan: CLAN_CATS } }));
+  app.put('/admin/rank/cfg', admin, async (q, r) => { const o = await grank.setCfg(q.body || {}, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  const eco = new EcoCfgService(store, cfg.now || Date.now, (e) => adminAuth.audit(e));
+  app.get('/api/eco/cfg', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), async (_q, r) => { r.set('Cache-Control', 'public, max-age=30'); const c = await eco.cfg(); r.json({ cfg: { v: c.v, td: c.td, packs: c.packs, obs: c.obs, gen: c.gen } }); });
+  app.get('/admin/eco/cfg', admin, async (_q, r) => r.json({ cfg: await eco.cfg(), history: await eco.history() }));
+  app.put('/admin/eco/cfg', admin, async (q, r) => { const o = await eco.set(q.body?.cfg || {}, who(q), String(q.body?.reason || ''), q.body?.preview === true); r.status(o.ok ? 200 : 400).json(o); });
+  // TD satış kaydı (istemci yerel ekonomiyi yürütür; sunucu gerçek olayı idempotent kaydeder, aralık dışı tutarları işaretler)
+  app.post('/api/me/td/sale', auth, rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), async (q, r) => {
+    const u = (q as any).user; const b = q.body || {}; const opId = String(b.opId || ''); if (!/^[\w:.-]{6,80}$/.test(opId)) return r.status(400).json({ error: 'bad_op' });
+    const n = (v: any) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : undefined); const stars = n(b.stars) as number; const c = await eco.cfg(); const rng = c.td.star[String(stars) as '1'];
+    if (!rng || n(b.gross) == null || n(b.net) == null) return r.status(400).json({ error: 'bad_input' });
+    const flagged = (n(b.gross) as number) > rng[1] * (c.td.sellMaxPct / 100) * 1.01 || (n(b.net) as number) > (n(b.gross) as number) || (n(b.gross) as number) < 0;
+    const rec = { opId, uid: u.id, at: (cfg.now || Date.now)(), coachId: String(b.coachId || '').slice(0, 40), name: String(b.name || '').slice(0, 40), gen: n(b.gen), stars, gross: n(b.gross), deduction: n(b.deduction), severance: n(b.severance), net: n(b.net), active: !!b.active, balBefore: n(b.balBefore), balAfter: n(b.balAfter), flagged };
+    if (!(await store.kvPutIfAbsent(`tdsale:${u.id}:${opId}`, rec))) return r.json({ ok: true, dup: true });
+    await store.kvUpdate<any[]>(`tdsales:${u.id}`, (l) => [rec, ...(l || [])].slice(0, 200)); if (flagged) adminAuth.audit({ method: 'GAME', path: 'td.sale.flagged', admin: `player:${u.id}`, target: u.id, reason: `TD satış tutarı aralık dışı (${rec.gross} / ${stars}★)`, status: 200 }); r.json({ ok: true, dup: false, flagged });
+  });
+  // Gözlemci araştırması reklam hızlandırma: kalan süre sunucuda hesaplanır; araştırma başına hak sayısı + günlük sınır; aynı olay tek kez (opId).
+  app.post('/api/me/scout/ad', auth, rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }), async (q, r) => {
+    const u = (q as any).user; const b = q.body || {}; const rid = String(b.researchId || ''); const opId = String(b.opId || ''); const left = Number(b.leftMs);
+    if (!/^[\w:.-]{3,80}$/.test(rid) || !/^[\w:.-]{6,80}$/.test(opId) || !Number.isFinite(left) || left < 0 || left > 6 * 3600_000) return r.status(400).json({ error: 'bad_input' });
+    const o = (await eco.cfg()).obs; const now = (cfg.now || Date.now)(); const day = new Date(now).toISOString().slice(0, 10);
+    if (!o.adEnabled) return r.status(403).json({ error: 'ad_disabled' }); const prev = await store.kvGet(`scoutadop:${u.id}:${opId}`); if (prev) return r.json({ ...prev, dup: true });
+    if (left < o.minRemainingSec * 1000) return r.status(409).json({ error: 'too_short' });
+    const used = (await store.kvGet(`scoutad:${u.id}:${rid}`)) || 0; if (used >= o.adsPerResearch) return r.status(409).json({ error: 'ad_used' });
+    const dk = `scoutadday:${u.id}:${day}`; const dn = (await store.kvGet(dk)) || 0; if (dn >= o.dailyAdLimit) return r.status(409).json({ error: 'daily_limit' });
+    const newLeft = Math.round(left * (1 - o.adReducePct / 100)); const rec = { ok: true, dup: false, researchId: rid, pct: o.adReducePct, leftMs: Math.round(left), newLeftMs: newLeft, cutMs: Math.round(left) - newLeft, endAt: now + newLeft, at: now };
+    if (!(await store.kvPutIfAbsent(`scoutadop:${u.id}:${opId}`, rec))) return r.json({ ...rec, dup: true });
+    await store.kvPut(`scoutad:${u.id}:${rid}`, used + 1); await store.kvPut(dk, dn + 1); r.json(rec);
+  });
+  const curMig = new CurrencyMig(store, cfg.now || Date.now, (e) => adminAuth.audit(e));
+  app.get('/api/eco/currency', async (_q, r) => { const m = await curMig.view(); r.json({ symbol: m ? '$' : 'TL', since: m?.since ?? null }); });
+  app.get('/admin/eco/currency', admin, async (_q, r) => r.json({ mig: await curMig.view() }));
+  app.post('/admin/eco/currency/migrate', admin, async (q, r) => { const o = await curMig.migrate(who(q), String(q.body?.reason || '')); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/admin/eco/currency/rollback', admin, async (q, r) => { const o = await curMig.rollback(who(q), String(q.body?.reason || '')); r.status(o.ok ? 200 : 400).json(o); });
+  const tacc = new TestAccess(store, cfg.now || Date.now, (e) => adminAuth.audit(e)); grank.isolate = (uid) => tacc.isolated(uid);
+  app.get('/api/me/test-access', auth, async (q, r) => r.json(await tacc.status((q as any).user.id)));
+  app.post('/api/me/test-access/use', auth, rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), async (q, r) => { const o = await tacc.use((q as any).user.id, String(q.body?.key || '')); r.status(o.ok ? 200 : o.err === 'bad_key' ? 400 : 403).json(o); });
+  app.get('/admin/test-access/:uid', admin, async (q, r) => r.json(await tacc.view(Number(q.params.uid))));
+  app.put('/admin/test-access/:uid', admin, async (q, r) => { const o = await tacc.grant(Number(q.params.uid), q.body || {}, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.delete('/admin/test-access/:uid', admin, async (q, r) => { const o = await tacc.revoke(Number(q.params.uid), String(q.body?.reason || q.query.reason || ''), who(q)); r.status(o.ok ? 200 : 400).json(o); });
   // İsim efektleri: herkese açık (girişsiz) küçük görünüm; yazma yolu yalnız yönetici ayarı (gerekçe + denetim).
   const rankFx = new RankFx(store, grank, cfg.now || Date.now, (e) => adminAuth.audit(e));
   app.get('/api/rankfx', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), async (_q, r) => { r.set('Cache-Control', 'public, max-age=15'); r.json(await rankFx.view()); });
@@ -418,7 +471,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/yonetim/klasik', (_q, r) => { const c = [pathRes(process.cwd(), '../admin-panel/index.html'), pathRes(process.cwd(), 'admin-panel/index.html'), pathRes(process.cwd(), '../../admin-panel/index.html')].find((x) => fsHas(x)); if (!c) return r.status(404).type('text/plain').send('klasik panel dosyası bulunamadı');
     r.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"); r.setHeader('Cache-Control', 'no-store'); r.setHeader('X-Robots-Tag', 'noindex'); r.type('html').send(fsRead(c, 'utf8')); }); // yönetim konsoluna gömülü ayar sekmeleri (ekonomi, VAR, sezon, bildirim, yöneticiler…)
   // Yönetim operasyonları: oyuncu profili/yedek/yönerge/şüpheli/taşıma + klan kurma seviye kapısı (yönetici kilidi açabilir)
-  const ops = new PlayerOps(store, cfg.now || Date.now); opsRef = ops; opsSeen = (id) => ops.seen(id).catch(() => undefined); void ops.loadWords().catch(() => undefined); const banTimer = setInterval(() => { void ops.sweepBans().catch(() => undefined); }, 30000); (banTimer as any).unref?.(); const caseTimer = setInterval(() => { void casesRef?.expireDue().catch(() => undefined); }, 30000); (caseTimer as any).unref?.();
+  const ops = new PlayerOps(store, cfg.now || Date.now); opsRef = ops; ops.curSince = () => curMig.since(); opsSeen = (id) => ops.seen(id).catch(() => undefined); void ops.loadWords().catch(() => undefined); const banTimer = setInterval(() => { void ops.sweepBans().catch(() => undefined); }, 30000); (banTimer as any).unref?.(); const caseTimer = setInterval(() => { void casesRef?.expireDue().catch(() => undefined); }, 30000); (caseTimer as any).unref?.();
   app.post('/api/clan', auth, async (q, _r, n) => { (q as any).clanUnlocked = await ops.clanUnlocked((q as any).user.id); n(); }); // yönetici kilidi açtıysa route'taki seviye şartı atlanır
   const support = new Support(store, cfg.now || Date.now); banInfoOf = (id) => ops.banInfo(id); sidOf = (id) => support.sid(id);
   registerSupport(app, support, authB, admin, ops, { store, who: (q) => (q as any).admin?.name || 'admin' });

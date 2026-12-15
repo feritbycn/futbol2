@@ -1,3 +1,4 @@
+import { normPid } from './publicId';
 import { screen as screenMsg } from './chatSafety';
 // 38/64 arkadaşlar ve mesajlar: istek/kabul/red/engel, yalnız iki alıcılı DM, klan duyurusu (yalnız GÜNCEL üyeler), davet, şikayet + moderasyon, son aktif (gizlilik), ezeli rakip/dostluk/rövanş, haftalık rapor.
 // Sunucu otoriterdir: yetkisiz alıcıya mesaj gitmez, klan üyeliği bitince klan duyurularına erişim kapanır. Hiçbir ödül/ekonomi etkisi yoktur.
@@ -26,6 +27,7 @@ export function checkShot(s: { type: string; size: number; data: string }) {
 }
 export class SocialService {
   private chain: Promise<unknown> = Promise.resolve(); private touched = new Map<number, number>();
+  pids?: { of(uid: number): Promise<string | undefined>; ensure(uid: number): Promise<string>; byCode(c: string): Promise<number | undefined> }; names?: { name(uid: number, fb?: string): Promise<string> };
   constructor(private store: Store, private clans: ClanService, private now: () => number = Date.now, private emit: (uids: number[], ev: string, p: any) => void = () => undefined, private simulate?: (a: number, b: number, seed: string) => Promise<{ score: [number, number] } | null>) {}
   private lock<T>(fn: () => Promise<T>): Promise<T> { const r = this.chain.then(fn, fn); this.chain = r.catch(() => undefined); return r; }
   private soc = async (uid: number): Promise<SocUser> => { const v = (await this.store.kvGet(`soc:${uid}`)) as SocUser | undefined; return { ...newSoc(), ...(v || {}), privacy: { ...newSoc().privacy, ...(v?.privacy || {}) } }; };
@@ -43,25 +45,30 @@ export class SocialService {
     if (viewer !== target) { const p = tu.privacy.lastSeen; if (p === 'nobody' || (p === 'friends' && !friends)) return { state: 'hidden' }; }
     if (!tu.seen) return { state: 'offline' }; const d = this.now() - tu.seen; if (d < ONLINE_MS && (viewer === target || tu.privacy.showOnline)) return { state: 'online' }; return { state: 'recent', minutes: Math.max(1, Math.round(d / 60_000)) };
   }
+  /** Arkadaş kimlikleri (sıralama "Arkadaşlar" filtresi için). */
+  async friendIds(uid: number): Promise<number[]> { return (await this.soc(uid)).friends.map((f) => f.id); }
   async list(uid: number) {
     const me = await this.soc(uid); const bl = await this.blocks(uid); const out: any[] = [];
-    for (const f of me.friends) { const u = await this.store.byId(f.id); if (!u || u.banned) continue; const tu = await this.soc(f.id); out.push({ id: f.id, name: u.username, since: f.since, rival: me.rivals.includes(f.id), presence: this.presenceOf(uid, f.id, tu, true), unread: await this.unread(uid, f.id) }); }
-    const nm = async (id: number) => (await this.store.byId(id))?.username || '?';
+    for (const f of me.friends) { const u = await this.store.byId(f.id); if (!u || u.banned) continue; const tu = await this.soc(f.id); out.push({ id: f.id, name: this.names ? await this.names.name(f.id, u.username) : u.username, pid: await this.pids?.of(f.id), since: f.since, rival: me.rivals.includes(f.id), presence: this.presenceOf(uid, f.id, tu, true), unread: await this.unread(uid, f.id) }); }
+    const nm = async (id: number) => { const u = await this.store.byId(id); return u ? (this.names ? await this.names.name(id, u.username) : u.username) : '?'; };
     return { friends: out, requests: await Promise.all(me.reqIn.map(async (r) => ({ from: r.from, name: await nm(r.from), at: r.at }))), sent: await Promise.all(me.reqOut.map(async (r) => ({ to: r.to, name: await nm(r.to), at: r.at }))), blocked: bl, privacy: me.privacy };
   }
   /** Arkadaş isteği: kullanıcı adı ile. Karşı taraf zaten istek göndermişse otomatik kabul. */
   /** V4.0.6: güvenli oyuncu arama (ad parçası veya sayısal ID); yalnız herkese açık alanlar; engelli/yasaklı/misafir/kendisi hariç; sayfalı. */
   async find(viewer: number, q: string, page = 0): Promise<{ items: { id: number; name: string; rel: 'none' | 'friend' | 'sent' | 'incoming' }[]; more: boolean } | Err> {
-    const t = String(q || '').trim().slice(0, 30); const idn = /^\d{1,9}$/.test(t) ? Number(t) : 0; if (t.length < 2 && !idn) return { error: 'query_short' }; const lo = t.toLowerCase().replace(/İ/g, 'i');
-    const all = await this.store.listUsers(); const hit = all.filter((u) => u.id !== viewer && !u.banned && !u.guest && (u.id === idn || u.username.toLowerCase().includes(lo))); const ex = idn ? await this.store.byId(idn) : undefined; if (ex && ex.id !== viewer && !ex.banned && !ex.guest && !hit.some((h) => h.id === ex.id)) hit.unshift(ex);
-    hit.sort((a, b) => Number(b.id === idn) - Number(a.id === idn) || Number(b.username.toLowerCase() === lo) - Number(a.username.toLowerCase() === lo) || Number(b.username.toLowerCase().startsWith(lo)) - Number(a.username.toLowerCase().startsWith(lo)) || a.username.localeCompare(b.username));
-    const me = await this.soc(viewer); const pg = Math.max(0, Math.min(50, Math.floor(page))); const out: { id: number; name: string; rel: 'none' | 'friend' | 'sent' | 'incoming' }[] = [];
-    for (const u of hit.slice(pg * 10, pg * 10 + 25)) { if (out.length >= 10) break; if (await this.blockedEither(viewer, u.id)) continue; out.push({ id: u.id, name: u.username, rel: me.friends.some((f) => f.id === u.id) ? 'friend' : me.reqOut.some((r) => r.to === u.id) ? 'sent' : me.reqIn.some((r) => r.from === u.id) ? 'incoming' : 'none' }); }
+    const t = String(q || '').trim().slice(0, 30); const pq = /^FI-?\d{8}$/i.test(t) ? t : ''; const idn = /^\d{1,9}$/.test(t) ? Number(t) : 0; if (t.length < 2 && !idn) return { error: 'query_short' }; const lo = t.toLocaleLowerCase('tr-TR');
+    const all = (await this.store.listUsers()).filter((u) => u.id !== viewer && !u.banned && !u.guest); const dn = new Map<number, string>(); for (const u of all) dn.set(u.id, this.names ? await this.names.name(u.id, u.username) : u.username);
+    const pidU = pq && this.pids ? await this.pids.byCode(pq) : undefined; const low = (x: string) => x.toLocaleLowerCase('tr-TR');
+    const hit = all.filter((u) => u.id === pidU || u.id === idn || low(dn.get(u.id) || '').includes(lo) || low(u.username).includes(lo)); const ex = idn ? await this.store.byId(idn) : undefined; if (ex && ex.id !== viewer && !ex.banned && !ex.guest && !hit.some((h) => h.id === ex.id)) { hit.unshift(ex); dn.set(ex.id, this.names ? await this.names.name(ex.id, ex.username) : ex.username); }
+    const nm = (u: { id: number; username: string }) => low(dn.get(u.id) || u.username);
+    hit.sort((a, b) => Number(b.id === pidU) - Number(a.id === pidU) || Number(b.id === idn) - Number(a.id === idn) || Number(nm(b) === lo) - Number(nm(a) === lo) || Number(nm(b).startsWith(lo)) - Number(nm(a).startsWith(lo)) || nm(a).localeCompare(nm(b), 'tr'));
+    const me = await this.soc(viewer); const pg = Math.max(0, Math.min(50, Math.floor(page))); const out: { id: number; name: string; pid?: string; club?: { colors: [string, string]; emblem: any; short: string }; rel: 'none' | 'friend' | 'sent' | 'incoming' }[] = [];
+    for (const u of hit.slice(pg * 10, pg * 10 + 25)) { if (out.length >= 10) break; if (await this.blockedEither(viewer, u.id)) continue; const cb = await this.store.clubOf(u.id); out.push({ id: u.id, name: dn.get(u.id) || u.username, pid: await this.pids?.of(u.id), club: cb ? { colors: cb.colors, emblem: cb.emblem, short: cb.short } : undefined, rel: me.friends.some((f) => f.id === u.id) ? 'friend' : me.reqOut.some((r) => r.to === u.id) ? 'sent' : me.reqIn.some((r) => r.from === u.id) ? 'incoming' : 'none' }); }
     return { items: out, more: hit.length > pg * 10 + 10 };
   }
-  async request(uid: number, name: string): Promise<{ ok: true; status: 'sent' | 'friends' } | Err> {
+  async request(uid: number, name: string, id?: number): Promise<{ ok: true; status: 'sent' | 'friends' } | Err> {
     return this.lock(async () => {
-      const t = await this.store.byName(String(name || '').trim()); if ((await this.store.byId(uid))?.guest) return { error: 'guest_blocked' }; if (!t || t.banned || t.guest) return { error: 'not_found' }; if (t.id === uid) return { error: 'self' }; if (await this.blockedEither(uid, t.id)) return { error: 'blocked' };
+      const pq = normPid(name); const t = id ? await this.store.byId(id) : pq && this.pids ? await this.store.byId((await this.pids.byCode(pq)) || 0) : await this.store.byName(String(name || '').trim()); if ((await this.store.byId(uid))?.guest) return { error: 'guest_blocked' }; if (!t || t.banned || t.guest) return { error: 'not_found' }; if (t.id === uid) return { error: 'self' }; if (await this.blockedEither(uid, t.id)) return { error: 'blocked' };
       const me = await this.soc(uid), them = await this.soc(t.id); if (me.friends.some((f) => f.id === t.id)) return { error: 'already_friends' }; if (me.reqOut.some((r) => r.to === t.id)) return { error: 'pending' };
       if (me.reqIn.some((r) => r.from === t.id)) { this.makeFriends(me, them, uid, t.id); await this.put(uid, me); await this.put(t.id, them); return { ok: true as const, status: 'friends' as const }; }
       if (me.reqOut.length >= PENDING_MAX) return { error: 'too_many_requests' }; if (me.friends.length >= FRIEND_MAX || them.friends.length >= FRIEND_MAX) return { error: 'friend_limit' };

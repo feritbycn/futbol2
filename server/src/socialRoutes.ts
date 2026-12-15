@@ -11,7 +11,7 @@ export function registerSocial(app: express.Express, svc: SocialService, auth: e
   R.post('/social/ping', auth, lim, async (q, r) => { await svc.touch(uid(q)).catch(() => undefined); r.json({ ok: true, ttl: 120 }); });
   R.get('/social/find', auth, lim, async (q, r) => { const x = await svc.find(uid(q), String(q.query.q || ''), Number(q.query.page) || 0); 'error' in x ? r.status(400).json(x) : r.json(x); });
   R.get('/social/friends', auth, lim, async (q, r) => r.json(await svc.list(uid(q))));
-  R.post('/social/request', auth, lim, async (q, r) => { const b = P(z.object({ name: z.string().min(1).max(40) }), q, r); if (b) out(r, await svc.request(uid(q), b.name)); });
+  R.post('/social/request', auth, lim, async (q, r) => { const b = P(z.object({ name: z.string().max(40).default(''), id: z.number().int().positive().optional() }).refine((x) => x.name.length > 0 || !!x.id), q, r); if (b) out(r, await svc.request(uid(q), b.name, b.id)); });
   R.post('/social/respond', auth, lim, async (q, r) => { const b = P(z.object({ userId: z.number().int(), accept: z.boolean() }), q, r); if (b) out(r, await svc.respond(uid(q), b.userId, b.accept)); });
   R.post('/social/cancel', auth, lim, async (q, r) => { const b = P(id, q, r); if (b) out(r, await svc.cancel(uid(q), b.userId)); });
   R.post('/social/unfriend', auth, lim, async (q, r) => { const b = P(id, q, r); if (b) out(r, await svc.unfriend(uid(q), b.userId)); });

@@ -4,6 +4,8 @@ import * as C from './club';
 import * as P from './packs';
 import { liveMatchId } from './live';
 import { TD_CHARS, type TdChar } from './coachCatalog';
+import { ECO } from './ecoCfg';
+import { tdSalary, tdValue } from './tdEco';
 
 /** 30–31: Teknik direktör kartları, paketler, işe alma, gelişim. Yalnız serbest kariyer; resmî klan gücüne etkisi YOK (COACH_OFFICIAL_EFFECT=0). */
 export const COACH_OFFICIAL_EFFECT = 0;
@@ -19,7 +21,7 @@ export interface Coach { id: string; name: string; age: number; gen: number; lev
 export interface CoachPack { id: string; type: CoachPackType; cost: number; version: string; opened?: string }
 export interface CoachState { cur: Coach | null; owned: Coach[]; inv: CoachPack[]; seq: number; hist: Coach[]; awards: { season: number; round: number }[]; offerDone?: string }
 export const coachSt = (s: Save): CoachState => ((s as any).coachSt ||= { cur: null, owned: [], inv: [], seq: 0, hist: [], awards: [] } as CoachState);
-export const coachSalary = (gen: number, stars: number) => Math.round(60 * Math.pow(Math.max(40, gen) / 50, 3) * (0.8 + stars * 0.1));
+export const coachSalary = (gen: number, stars: number) => tdSalary(gen, stars);
 export const FORMS = ['4-4-2', '4-3-3', '4-2-3-1', '3-5-2', '5-3-2', '4-1-4-1'];
 export function makeCoach(seed: string, gender: 'M' | 'F', min: number, max: number, src: string): Coach {
   const r = S.createRng(`coach:${seed}`); const p: any = S.generatePlayer(r.fork('n'), { gender, ovr: 60 }); const gen = Math.round(min + r.next() * (max - min));
@@ -57,7 +59,7 @@ export function drawChar(s: Save, type: CoachPackType, seed: string): TdChar {
   const g = s.club.gender, r = S.createRng(`coachdraw:${seed}`), odds = oddsFor(type, g); let x = r.next() * 100, stars = odds[odds.length - 1].stars; for (const o of odds) { if (x < o.pct) { stars = o.stars; break; } x -= o.pct; }
   const have = ownedCids(s); const pool = poolOf(g).filter((c) => c.stars === stars && (c.grp !== 'premium' || type === 'premium')); const fresh = pool.filter((c) => !have.has(c.id)); const use = fresh.length ? fresh : pool; return use[Math.floor(r.next() * use.length)];
 }
-export const hireFee = (c: Coach) => c.salary * 4;
+export const hireFee = (c: Coach) => tdValue(c);
 /** Arama/işe alma pazarı: sahip olunmayan, 5★ olmayan, takım cinsiyetindeki sabit karakterler. 5★ yalnız paket/başarı ile. */
 export function market(s: Save): Cand[] { const have = ownedCids(s); return poolOf(s.club.gender).filter((c) => c.stars < 5 && !have.has(c.id)).map((ch) => { const c = makeCatalogCoach(`mkt:${ch.id}`, ch, 'market'); return { ...c, fee: hireFee(c) }; }); }
 /** Ücretsiz başarı ödülü: şampiyonlukta 3★/4★ standart karakter; 3. kupada premium havuzdan (erkek) / 5★ (kadın). Sezon başına bir kez. */
@@ -84,7 +86,7 @@ export function hireCandidate(s: Save, candId: string): { ok: boolean; err?: str
   const c = market(s).find((x) => x.id === candId); if (!c) return { ok: false, err: 'unknown' }; if (liveMatchId()) return { ok: false, err: 'in_match' }; const st = coachSt(s); if (st.owned.some((o) => o.id === c.id) || st.cur?.id === c.id) return { ok: false, err: 'owned' };
   if (s.money < c.fee) return { ok: false, err: 'no_money' }; if (!C.book(s, { cat: 'staff', amt: -c.fee, key: `coachhire:${c.id}:${s.season}`, note: 'coach' } as any)) return { ok: false, err: 'duplicate' }; const { fee, ...card } = c; st.owned.push(card as Coach); return assign(s, c.id, true);
 }
-export const severance = (c: Coach) => c.salary * 4;
+export const severance = (c: Coach) => c.salary * ECO.td.severanceMatches;
 /** Atama: aktif maçta yapılmaz, sonraki maçtan geçerli; mevcut TD'nin tazminatı gerçek finans kaydıyla ödenir (ücretsiz bırakmak için charge=false yalnız ilk atamada). */
 export function assign(s: Save, coachId: string, skipPay = false): { ok: boolean; err?: string; paid?: number } {
   if (liveMatchId()) return { ok: false, err: 'in_match' }; const st = coachSt(s); const i = st.owned.findIndex((x) => x.id === coachId); if (i < 0) return { ok: false, err: 'unknown' };

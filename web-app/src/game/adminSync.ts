@@ -25,7 +25,7 @@ export function applyPatch(s: Save, p: any): string[] {
   const done: string[] = []; const a: any = s; const set = p?.set || {}, add = p?.add || {};
   for (const k of ['money', 'diamonds', 'gold', 'xp'] as const) { if (typeof set[k] === 'number') { a[k] = Math.max(0, Math.trunc(set[k])); done.push(`${k}=${a[k]}`); } if (typeof add[k] === 'number') { a[k] = Math.max(0, Math.trunc((a[k] || 0) + add[k])); done.push(`${k}${add[k] >= 0 ? '+' : ''}${add[k]}`); } }
   if (typeof set.managerLevel === 'number') { a.managerLevel = Math.max(1, Math.min(200, Math.trunc(set.managerLevel))); a.xp = typeof set.xp === 'number' ? Math.max(0, Math.trunc(set.xp)) : 0; done.push(`seviye=${a.managerLevel}`); }
-  if (typeof p?.capMoney === 'number' && a.money > p.capMoney) { a.money = Math.trunc(p.capMoney); done.push(`TL sınır ${a.money}`); }
+  if (typeof p?.capMoney === 'number' && a.money > p.capMoney) { a.money = Math.trunc(p.capMoney); done.push(`Para sınırı ${a.money}`); }
   for (const c of (p?.clear || []) as string[]) { if (!(CLEARABLE as readonly string[]).includes(c)) continue; if (c === 'cards') delete a.cards; else if (c === 'packs') delete a.packs; else if (c === 'goldItems') { a.gold = 0; } else if (c === 'inventory') { if (a.disc?.inv) a.disc.inv = {}; } done.push(`temizlendi:${c}`); }
   if (typeof p?.clanUnlock === 'boolean') { a.clanUnlock = p.clanUnlock; done.push(p.clanUnlock ? 'klan açıldı' : 'klan kilidi geri'); }
   return done;
@@ -50,10 +50,20 @@ export async function applyDirectives(list: any[]) {
 }
 let busy = false;
 function summary(s: Save) { const a: any = s; const sc = scan(); return { deviceId: deviceId(), appVersion: String((import.meta as any).env?.VITE_APP_VERSION || '').slice(0, 20), platform: (globalThis as any).Capacitor?.getPlatform?.() || 'web', username: s.username, club: s.club?.name, money: Math.max(0, Math.trunc(s.money || 0)), diamonds: Math.max(0, Math.trunc(s.diamonds || 0)), gold: Math.max(0, Math.trunc(a.gold || 0)), level: s.managerLevel, xp: s.xp, seasonDay: s.season, players: s.players?.length, flags: [...sc.flags, ...(sc.sig ? [`sig:${sc.sig}`] : [])].slice(0, 8), earn: takeEarn(), ...(isSynced() ? { skewMs: skewMs(), clockJumps: takeJumps() } : {}) }; }
+/** Takım adı/arma/renk değişince sunucudaki kulüp kaydını güncelle: sıralama, arkadaş, klan ve sohbette görünen ad bu kayıttan gelir. */
+let lastClubSig = '';
+async function pushClub(api: any, s: Save) {
+  try {
+    const c: any = s.club; if (!c || (s as any).pendingClub || !c.name || !c.colors || !c.emblem) return;
+    const body = { name: String(c.name).slice(0, 28), short: String(c.short || c.name).slice(0, 4).padEnd(2, 'X'), country: String(c.country || 'TR').slice(0, 2), gender: c.gender === 'F' ? 'F' : 'M', colors: [c.colors[0], c.colors[1]], emblem: { shape: +c.emblem.shape || 0, icon: +c.emblem.icon || 0, pattern: +c.emblem.pattern || 0 } };
+    const sig = JSON.stringify(body); if (sig === lastClubSig) return; const r = await api('POST', '/api/club', body); if (r.ok) lastClubSig = sig;
+  } catch { /* sessiz: bir sonraki eşitlemede yeniden denenir */ }
+}
 export async function syncNow(): Promise<boolean> {
   if (busy) return false; busy = true;
   try {
     const { api, getSess } = await on(); if (!getSess()) return false; const { useStore } = await store(); const s = useStore.getState().save; if (!s) return false;
+    await pushClub(api, s);
     const r = await api<any>('POST', '/api/me/ops/sync', summary(s)); if (r.ok && Array.isArray(r.data?.directives)) await applyDirectives(r.data.directives); return r.ok;
   } catch { return false; } finally { busy = false; }
 }

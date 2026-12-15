@@ -1,6 +1,7 @@
 /** V3.4: Maç hazırlık kontrol listesi, gözlemci araştırması, takım antrenman kampı ve merkezi işlem listesi.
  *  Tek veri kaynağı: kayıttaki `v34` alanı (eski kayıtlarda yoksa güvenli varsayılan). Yeni zamanlayıcı yok: süreler gerçek duvar saatine (tClock ile geri alınmaya karşı korunmuş) bağlı; ekran yalnız gösterir. */
 import type { Save } from './state';
+import { ECO } from './ecoCfg';
 import { MY_ID, myFixture } from './state';
 import * as G from './state';
 import * as C from './club';
@@ -19,7 +20,7 @@ export const CFG = {
 };
 export type CampLevel = 'light' | 'pro' | 'elite';
 export interface Crit { pos: string; minAge: number; maxAge: number; minOvr: number; maxOvr: number; minPot: number; maxBudget: number; country: string }
-export interface ScoutJob { id: string; startAt: number; endAt: number; crit: Crit; fee: number; state: 'active' | 'done' | 'cancelled'; found: string[]; notified?: boolean; note?: string }
+export interface ScoutJob { id: string; startAt: number; endAt: number; crit: Crit; fee: number; state: 'active' | 'done' | 'cancelled'; found: string[]; notified?: boolean; note?: string; ad?: { used: number; at: number; before: number; after: number; pct: number; src: 'server' | 'local'; tx: string } }
 export interface Camp { id: string; level: CampLevel; fid: string; startAt: number; endAt: number; fee: number; state: 'active' | 'done' | 'applied' | 'void'; notified?: boolean; reason?: string }
 export interface V34 { oppSeen: Record<string, boolean>; scout?: ScoutJob; scoutHist: ScoutJob[]; camps: Camp[]; seq: number; cardView?: 'ovr' | 'age' | 'fit' | 'goals' | 'value' }
 export const v34 = (s: Save): V34 => { const a = s as any; return (a.v34 ||= { oppSeen: {}, scoutHist: [], camps: [], seq: 0 }) as V34; };
@@ -61,6 +62,19 @@ export function scoutStart(s: Save, crit: Crit, t = Date.now()): { ok: boolean; 
   if (s.money < CFG.scout.fee) return { ok: false, err: 'transfer.noMoney' };
   const at = now(s, t); const id = nid(s, 'sc'); if (!C.book(s, { cat: 'other', amt: -CFG.scout.fee, key: `scout:${id}`, note: 'scout' })) return { ok: false, err: 'common.error' };
   const job: ScoutJob = { id, startAt: at, endAt: at + scoutMinutes(s) * 60_000, crit, fee: CFG.scout.fee, state: 'active', found: [] }; v.scout = job; return { ok: true };
+}
+/** Gözlemci reklam hızlandırma: reklam DOĞRULANDIKTAN sonra çağrılır. Kalan sürenin %X'i kısalır; araştırma başına hak sayısı ve günlük sınır uygulanır. */
+export function scoutAdCheck(s: Save, t = Date.now()): { ok: boolean; err?: string; left?: number; after?: number; pct?: number } {
+  const j = v34(s).scout; if (!j || j.state !== 'active') return { ok: false, err: 'no_job' }; if (!ECO.obs.adEnabled) return { ok: false, err: 'ad_disabled' };
+  if ((j.ad?.used || 0) >= ECO.obs.adsPerResearch) return { ok: false, err: 'ad_used' }; const at = now(s, t); const left = Math.max(0, j.endAt - at); if (left < ECO.obs.minRemainingSec * 1000) return { ok: false, err: 'too_short', left };
+  const d: any = v34(s); const key = new Date(at).toISOString().slice(0, 10); if (d.adDay?.key === key && d.adDay.n >= ECO.obs.dailyAdLimit) return { ok: false, err: 'daily_limit' };
+  const pct = ECO.obs.adReducePct; return { ok: true, left, pct, after: Math.round(left * (1 - pct / 100)) };
+}
+export function scoutAdApply(s: Save, tx: string, t = Date.now(), serverLeftMs?: number): { ok: boolean; err?: string; before?: number; after?: number; replay?: boolean } {
+  const j = v34(s).scout; if (j?.ad?.tx === tx) return { ok: true, replay: true, before: j.ad.before, after: j.ad.after }; // aynı reklam olayı ikinci kez uygulanmaz
+  const c = scoutAdCheck(s, t); if (!c.ok || !j) return { ok: false, err: c.err }; const at = now(s, t); const after = serverLeftMs != null ? Math.min(serverLeftMs, c.after!) : c.after!;
+  j.endAt = at + after; j.ad = { used: (j.ad?.used || 0) + 1, at, before: c.left!, after, pct: c.pct!, src: serverLeftMs != null ? 'server' : 'local', tx };
+  const d: any = v34(s); const key = new Date(at).toISOString().slice(0, 10); d.adDay = { key, n: (d.adDay?.key === key ? d.adDay.n : 0) + 1 }; return { ok: true, before: c.left, after };
 }
 export function scoutCancel(s: Save): { ok: boolean } { const v = v34(s); const j = v.scout; if (!j || j.state !== 'active') return { ok: false }; j.state = 'cancelled'; j.note = 'Ücret iade edilmez'; v.scoutHist.unshift(j); v.scoutHist = v.scoutHist.slice(0, 10); v.scout = undefined; return { ok: true }; }
 function rng(seed: string) { let h = 2166136261 >>> 0; for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return (h >>> 0) / 4294967296; }; }

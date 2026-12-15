@@ -18,7 +18,7 @@ const PI: Record<O.Provider, string> = { google: 'G', facebook: 'f' };
 export function AccountCard({ title, sub, d }: { title: string; sub: string; d: { name: string; level?: number; money?: number; diamonds?: number; gold?: number; club?: string; clan?: string; backup?: number; seen?: number } }) {
   return <div className="card" style={{ flex: '1 1 150px', minWidth: 0 }}><div className="sm mut">{title}</div><b style={{ overflowWrap: 'anywhere' }}>{d.name}</b><div className="sm mut" style={{ marginBottom: 6 }}>{sub}</div>
     <div className="kv2" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '3px 10px', fontSize: 13 }}>
-      <span className="mut">{L('Seviye', 'Level')}</span><b>{N(d.level)}</b><span className="mut">{L('Altın', 'Gold')}</span><b>{N(d.gold)}</b><span className="mut">{L('Elmas', 'Diamonds')}</span><b>{N(d.diamonds)}</b><span className="mut">TL</span><b>{N(d.money)}</b>
+      <span className="mut">{L('Seviye', 'Level')}</span><b>{N(d.level)}</b><span className="mut">{L('Altın', 'Gold')}</span><b>{N(d.gold)}</b><span className="mut">{L('Elmas', 'Diamonds')}</span><b>{N(d.diamonds)}</b><span className="mut">$</span><b>{N(d.money)}</b>
       <span className="mut">{L('Takım', 'Team')}</span><b style={{ overflowWrap: 'anywhere' }}>{d.club || '—'}</b><span className="mut">{L('Klan', 'Clan')}</span><b style={{ overflowWrap: 'anywhere' }}>{d.clan || '—'}</b>
       <span className="mut">{L('Son yedek', 'Last backup')}</span><b>{T(d.backup)}</b><span className="mut">{L('Son giriş', 'Last seen')}</span><b>{T(d.seen)}</b></div></div>;
 }

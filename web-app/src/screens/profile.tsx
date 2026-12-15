@@ -2,6 +2,7 @@
 // Logo katalogları ana sayfada AÇIK DURMAZ; "Değiştir" ile kompakt, kaydırılabilir seçim penceresi açılır. Fiyatlar sunucudan (admin) gelir.
 import { getSess } from '../game/online';
 import { FxName } from '../ui/FxName';
+import { usePlayerId, copyText } from '../game/playerId';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { COUNTRIES, leagueName, xpForNextLevel } from '@fi/shared';
 import { getLang } from '../i18n';
@@ -63,7 +64,7 @@ function History({ onClose }: { onClose: () => void }) {
     <button className="btn sec" onClick={onClose}>{L('Kapat', 'Close')}</button></div></Modal>;
 }
 
-export function ProfileScreen() {
+export function ProfileScreen() { const pid = usePlayerId();
   const s = useStore((x) => x.save)!; const go = useStore((x) => x.go); const prices = usePrices((x) => x.p); const [kind, setKind] = useState<Kind | null>(null); const [hist, setHist] = useState(false);
   useEffect(() => { void loadPrices(); }, []);
   const st = s.stats; const lg = G.leagueOf(s.leagueId); const need = useMemo(() => { try { return xpForNextLevel(s.managerLevel); } catch { return 0; } }, [s.managerLevel]);
@@ -71,15 +72,15 @@ export function ProfileScreen() {
   const Row = ({ k, label, value, icon }: { k: Kind; label: string; value: string; icon: React.ReactNode }) => { const p = priceOf(s, k, prices); return <button className="pf-row" onClick={() => setKind(k)}><span className="pf-ic">{icon}</span><span className="sp"><b>{label}</b><small className="mut" style={{ display: 'block' }}>{value}</small></span><span className="pf-pr">{p === 0 ? L('Ücretsiz', 'Free') : num(p)}</span><span aria-hidden>›</span></button>; };
   return <Page title={L('Menajer Profili', 'Manager Profile')} back><div className="pf">
     <section className="pf-c pf-id" aria-label={L('Kimlik', 'Identity')}>
-      <div className="pf-who">{s.avatar ? <Avatar id={s.avatar} size={72} /> : <Emblem club={s.club} size={64} />}<div className="sp"><b className="pf-nm"><FxName kind="user" id={getSess()?.id}>{s.club.name}</FxName>{s.clan && <small style={{ display: 'block', fontWeight: 400 }}><FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></small>}<small className="mut" style={{ display: 'block', fontWeight: 400 }}><UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={14} /></small></b> {s.guest && <Tag>{L('Misafir', 'Guest')}</Tag>}
+      <div className="pf-who">{s.avatar ? <Avatar id={s.avatar} size={72} /> : <Emblem club={s.club} size={64} />}<div className="sp"><b className="pf-nm"><FxName kind="user" id={getSess()?.id}>{s.club.name}</FxName>{s.clan && <small style={{ display: 'block', fontWeight: 400 }}><FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></small>}</b> {s.guest && <Tag>{L('Misafir', 'Guest')}</Tag>}
         <div className="sm" style={{ color: '#f6c647' }}>{s.club.name}</div><div className="sm mut">{L('Menajer seviyesi', 'Manager level')} {s.managerLevel}</div><div className="sm mut">{country(s.club.country)} • {leagueName(lg, getLang())}</div></div></div>
       {need > 0 && <div className="pf-xp" title={`${num(s.xp)} / ${num(need)} XP`}><i style={{ width: `${Math.min(100, Math.round((s.xp / need) * 100))}%` }} /><small>{num(s.xp)} / {num(need)} XP</small></div>}
       <div className="pf-st"><div><b>{noData ? '—' : st.played}</b><small>{L('Toplam maç', 'Matches')}</small></div><div><b>{noData ? '—' : `${st.won}-${st.drawn}-${st.lost}`}</b><small>{L('G-B-M', 'W-D-L')}</small></div><div><b>{noData ? '—' : `%${rate}`}</b><small>{L('Kazanma oranı', 'Win rate')}</small></div><div><b>{s.trophies}</b><small>{L('Kupa', 'Trophies')}</small></div></div>
-      <div className="sm mut">{L('Klan', 'Clan')}: {s.clan ? `${s.clan.name} [${s.clan.tag}]` : L('Klan yok', 'No clan')} • {L('Hesap tarihi', 'Joined')}: {new Date(s.createdAt).toLocaleDateString(getLang() === 'tr' ? 'tr-TR' : undefined)} • ID: {s.club.id}</div>
+      <div className="sm mut">{L('Klan', 'Clan')}: {s.clan ? `${s.clan.name} [${s.clan.tag}]` : L('Klan yok', 'No clan')} • {L('Hesap tarihi', 'Joined')}: {new Date(s.createdAt).toLocaleDateString(getLang() === 'tr' ? 'tr-TR' : undefined)} </div>
+      <div className="pf-pid" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><span className="sm mut">{L('Oyuncu ID', 'Player ID')}:</span><b className="gold" style={{ letterSpacing: 1, userSelect: 'all' }}>{pid || '…'}</b><button className="btn sec sm" style={{ minHeight: 36 }} disabled={!pid} title={pid ? '' : L('Kimlik sunucudan alınıyor; çevrimiçi hesap gerekir', 'Fetching from server; online account required')} onClick={async () => { const ok = await copyText(pid); useStore.getState().notify(ok ? L('Oyuncu ID kopyalandı', 'Player ID copied') : L('Kopyalanamadı', 'Copy failed')); }}>{L('Kopyala', 'Copy')}</button></div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><button className="btn sec sm" onClick={() => go('careerHist')}>{L('Kariyer geçmişi', 'Career history')}</button><button className="btn sec sm" onClick={() => go('achievements')}>{L('Başarımlar', 'Achievements')}</button><button className="btn sec sm" onClick={() => setHist(true)}>{L('Özelleştirme geçmişi', 'Change history')}</button></div>
     </section>
     <section className="pf-c pf-cu" aria-label={L('Özelleştirme', 'Customization')}><h3 className="pf-h">{L('Profil Özelleştirme', 'Customization')}</h3>
-      <Row k="managerName" label={L('Menajer adı', 'Manager name')} value={s.username} icon={<Icon name="profile" size={18} />} />
       <Row k="avatar" label={L('Profil logosu', 'Profile logo')} value={AVATARS.find(([k]) => k === s.avatar)?.[1] || L('Seçilmedi', 'Not chosen')} icon={s.avatar ? <Avatar id={s.avatar} size={26} /> : <Icon name="shield" size={18} />} />
       <Row k="clubName" label={L('Kulüp adı', 'Club name')} value={s.club.name} icon={<Icon name="pen" size={18} />} />
       <Row k="teamLogo" label={L('Takım simgesi', 'Team crest')} value={TEAM_LOGOS.find(([k]) => k === s.club.logo)?.[1] || L('Varsayılan', 'Default')} icon={<Emblem club={s.club} size={26} />} />

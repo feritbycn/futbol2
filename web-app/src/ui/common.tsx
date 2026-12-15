@@ -94,10 +94,11 @@ export function ProfileBar() {
   if (!s) return null;
   return (
     <div className="hdr">
-      <button className="hdr-club" onClick={() => go('profile')}><Emblem club={s.club} size={36} />
-        <span className="pb-id"><FxName kind="user" id={getSess()?.id}><b>{s.club.name}</b></FxName><small>{s.avatar && <Avatar id={s.avatar} size={12} />} {s.clan ? <><Crest id={s.clan.crest} size={12} /> <FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></> : <span>{tr0(s) ? 'Klan yok' : 'No clan'}</span>} · Lv. {s.managerLevel}</small></span></button>
+      <div className="hdr-club"><button className="hc-team" onClick={() => go('profile')} aria-label={tr0(s) ? 'Profili aç' : 'Open profile'} title={s.club.name}><Emblem club={s.club} size={36} /></button>
+        <span className="pb-id"><button className="hc-l1" onClick={() => go('profile')} title={s.club.name}><FxName kind="user" id={getSess()?.id}><b>{s.club.name}</b></FxName><i className="hc-lv">Lv.{s.managerLevel}</i></button>
+          <button className="hc-l2" onClick={() => go('clan')} title={s.clan ? s.clan.name : (tr0(s) ? 'Klan yok' : 'No clan')}>{s.clan ? <><Crest id={s.clan.crest} size={13} /><FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></> : <span className="mut">{tr0(s) ? 'Klan yok' : 'No clan'}</span>}</button></span></div>
       <HeaderCaps />
-      <div className="hdr-bal"><Capsule kind="gold" icon="coin" value={money(s.money)} full={fullNum(s.money)} onPlus={() => go('store')} /><Capsule kind="gem" icon="gem" value={compactGem(s.diamonds)} full={fullNum(s.diamonds)} onPlus={() => go('store')} /></div>
+      <div className="hdr-bal"><Capsule kind="gold" icon="coin" value={`$${money(s.money)}`} full={fullNum(s.money)} onPlus={() => go('store')} /><Capsule kind="gem" icon="gem" value={compactGem(s.diamonds)} full={fullNum(s.diamonds)} onPlus={() => go('store')} /></div>
       {(() => { const pn = V34.activeCount(s); return <button className="rbtn hdr-proc" onClick={() => go('processes')} aria-label={tr0(s) ? `İşlemler (${pn})` : `Processes (${pn})`}><Icon name="clock" size={18} />{pn > 0 && <i className="dot dot-b">{pn > 99 ? '99+' : pn}</i>}</button>; })()}
       <ErrLogButton />
       <button className="rbtn hdr-bell" onClick={() => go('notifications')} aria-label={tr0(s) ? 'Bildirimler' : 'Notifications'}><Icon name="bell" size={18} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`} aria-label={`${n}`}>{n > 99 ? '99+' : n}</i>}</button>
@@ -118,10 +119,10 @@ export function TopBar({ title, back, right, sub, banner }: { title: string; bac
     </>
   );
 }
-export const TABS: [string, string, string][] = [['home', 'home', 'nav.home'], ['team', 'team', 'nav.team'], ['matches', 'ball', 'nav.matches'], ['clan', 'shield', 'nav.clan']];
+export const TABS: [string, string, string][] = [['home', 'home', 'nav.home'], ['team', 'team', 'nav.team'], ['matches', 'ball', 'nav.matches'], ['globalRank', 'trophy', 'nav.rank'], ['clan', 'shield', 'nav.clan']];
 /** V4.0.6: Arkadaşlarım menü öğesi (Klan ile Kulüp Merkezi arasında). */
 const FRIENDS_ITEM: [string, string, string] = ['friends', 'friends', 'nav.friends'];
-/** Sol menü sırası (kesin): Ana Sayfa, Takımım, Maçlar, Klan, Kulüp Merkezi, Transfer Pazarı; Ayarlar ayrı, en altta. */
+/** Sol menü sırası: Ana Sayfa, Takımım, Maçlar, Sıralamalar, Klan, Arkadaşlarım, Kulüp Merkezi, Transfer Pazarı; Ayarlar ayrı, en altta. */
 export const NAV_ITEMS: [string, string, string][] = [...TABS, FRIENDS_ITEM, ['center', 'grid', 'nav.center'], ['transfer', 'swap', 'nav.market']];
 /** Transfer Pazarı rozeti: kayıttaki bekleyen (işlem bekleyen) transfer bildirimleri. */
 export const transferBadge = (s: any): number => (s ? NL.pending(s).filter((x) => x.cat === 'transfer').length : 0);

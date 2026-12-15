@@ -12,10 +12,10 @@ export function rewardAt(level: number, premium: boolean): Reward {
   if (!premium) {
     if (level % 10 === 0) return { kind: 'pack_silver', id: 'silver', label: 'Gümüş paket' }; if (level % 5 === 0) return { kind: 'dev_card', amount: 1, label: 'Gelişim kartı' };
     if (level % 7 === 0) return { kind: 'badge', id: `badge${level}`, label: `Rozet ${level}` }; if (level % 4 === 0) return { kind: 'gold', amount: 2, label: '2 altın' }; if (level % 3 === 0) return { kind: 'pack_bronze', id: 'bronze', label: 'Bronz paket' };
-    return { kind: 'money', amount: 5000 * level, label: `${(5000 * level).toLocaleString('tr-TR')} TL (kişisel kariyer)` };
+    return { kind: 'money', amount: 5000 * level, label: `$${(5000 * level).toLocaleString('tr-TR')} (kişisel kariyer)` };
   }
   if (level % 10 === 0) return { kind: 'pack_silver', id: 'silver', label: 'Gümüş paket (premium)' }; if (level % 5 === 0) return { kind: 'cosmetic', id: `kit${level}`, label: 'Özel forma/stadyum/profil kozmetiği' };
-  if (level % 2 === 0) return { kind: 'gold', amount: 3, label: '3 altın' }; return { kind: 'money', amount: 8000 * level, label: `${(8000 * level).toLocaleString('tr-TR')} TL (kişisel kariyer)` };
+  if (level % 2 === 0) return { kind: 'gold', amount: 3, label: '3 altın' }; return { kind: 'money', amount: 8000 * level, label: `$${(8000 * level).toLocaleString('tr-TR')} (kişisel kariyer)` };
 }
 export const levelOf = (xp: number) => Math.min(PASS_LEVELS, Math.floor(xp / XP_PER_LEVEL));
 const dayKey = (now: number) => new Date(now + 3 * 3600_000).toISOString().slice(0, 10); // Türkiye günü

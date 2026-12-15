@@ -1,6 +1,7 @@
 // Yönetim operasyonları: oyuncu profili/telemetri, yedek-geri yükleme, yönerge (directive) kuyruğu, şüpheli kayıtlar, cihaz taşıma, yasaklı kelime.
 // DÜRÜST SINIR: oyun ilerlemesi (TL/elmas/seviye/eşya) cihazdadır. Sunucu, istemcinin gönderdiği özeti ve yedeği saklar; yönetici düzenlemesi "yönerge" olarak
 // kuyruğa girer ve oyun bir sonraki açılışta/girişte uygular (idempotent, id ile). Sunucu-otoriter değerler (seviye kaydı, defter, klan, satın alma) doğrudan değişir.
+import { explainApi, explainAdmin, explainAuth, explainSuspect, explainEco, explainPlayerApi, type Explained } from './logExplain';
 import type { Store } from './store';
 import { setBannedWords } from './chatSafety';
 import * as S from '@fi/shared';
@@ -13,7 +14,7 @@ export const DEFAULT_OPS: OpsCfg = { maxGainMoney: 5_000_000, maxGainDiamond: 5_
 export interface SyncIn { deviceId?: string; appVersion?: string; platform?: string; username?: string; club?: string; money?: number; diamonds?: number; gold?: number; level?: number; xp?: number; seasonDay?: number; players?: number; flags?: string[]; earn?: Record<string, number>; skewMs?: number; clockJumps?: number }
 export interface Profile extends SyncIn { uid: number; at: number; firstSeen: number }
 export interface EconEv { at: number; k: 'money' | 'diamond' | 'gold' | 'level'; d: number; from: number; to: number; src?: string }
-export interface LogRow { at: number; uid: number; username?: string; cat: string; dir: '' | 'in' | 'out'; title: string; detail?: string; amount?: number }
+export interface LogRow { at: number; uid: number; username?: string; cat: string; dir: '' | 'in' | 'out'; title: string; detail?: string; amount?: number; ex?: Explained }
 export interface Suspect { id: string; uid: number; kind: string; detail: string; delta?: number; at: number; status: 'open' | 'clean' | 'confirmed'; note?: string; by?: string }
 export interface BanInfo { until: number | null; reason: string; by: string; at: number; note?: string; caseNo?: string; category?: string }
 export type DirType = 'patch' | 'restore' | 'message';
@@ -25,6 +26,8 @@ export const DEFAULT_WORDS: string[] = [];
 
 export class PlayerOps {
   private chain: Promise<unknown> = Promise.resolve();
+  /** Aşama 14: para birimi geçişi zamanı; öncesindeki olaylar eski etiketiyle (TL) kalır. */
+  curSince?: () => Promise<number>;
   constructor(private store: Store, private now: () => number = Date.now) {}
   private lock<T>(f: () => Promise<T>): Promise<T> { const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; }
   async cfg(): Promise<OpsCfg> { return { ...DEFAULT_OPS, ...(((await this.store.kvGet('ops:cfg')) as Partial<OpsCfg>) || {}) }; }
@@ -41,7 +44,7 @@ export class PlayerOps {
       let flagged = 0; const sus = async (kind: string, detail: string, delta?: number) => { flagged++; await this.addSuspect({ uid, kind, detail, delta }); };
       if (prev) {
         const dm = (money ?? 0) - (prev.money ?? 0), dd = (diamonds ?? 0) - (prev.diamonds ?? 0), dg = (gold ?? 0) - (prev.gold ?? 0), dl = (level ?? 0) - (prev.level ?? 0);
-        if (prev.money !== undefined && money !== undefined && dm > cfg.maxGainMoney) await sus('money_jump', `TL ${prev.money} → ${money} (son eşitlemeden bu yana +${dm}; üst sınır ${cfg.maxGainMoney})`, dm);
+        if (prev.money !== undefined && money !== undefined && dm > cfg.maxGainMoney) await sus('money_jump', `Para ${prev.money} → ${money} (son eşitlemeden bu yana +${dm}; üst sınır ${cfg.maxGainMoney})`, dm);
         if (prev.diamonds !== undefined && diamonds !== undefined && dd > cfg.maxGainDiamond) await sus('diamond_jump', `Elmas ${prev.diamonds} → ${diamonds} (+${dd}; üst sınır ${cfg.maxGainDiamond})`, dd);
         if (prev.gold !== undefined && gold !== undefined && dg > cfg.maxGainGold) await sus('gold_jump', `Altın ${prev.gold} → ${gold} (+${dg}; üst sınır ${cfg.maxGainGold})`, dg);
         if (prev.level !== undefined && level !== undefined && dl > cfg.maxLevelJump) await sus('level_jump', `Seviye ${prev.level} → ${level} (+${dl}; üst sınır ${cfg.maxLevelJump})`, dl);
@@ -51,7 +54,7 @@ export class PlayerOps {
         if (ev.length) await this.store.kvUpdate<EconEv[]>(`elog:${uid}`, (c) => [...(c || []), ...ev].slice(-400)); }
       const sk = Number(p.skewMs); if (Number.isFinite(sk) && Math.abs(sk) > cfg.maxClockSkewMs) await sus('clock_skew', `Telefon saati sunucudan ${Math.round(Math.abs(sk) / 60000)} dk ${sk > 0 ? 'İLERİ' : 'geri'} (sınır ${Math.round(cfg.maxClockSkewMs / 60000)} dk)`, sk);
       if (Number(p.clockJumps) > 0) await sus('clock_jump', `Oyun sırasında telefon saati ${Number(p.clockJumps)} kez ani değiştirildi (saat oynama şüphesi)`, Number(p.clockJumps));
-      if (money !== undefined && money > cfg.maxMoneyAbs) await sus('money_abs', `TL ${money} mutlak üst sınırı (${cfg.maxMoneyAbs}) aşıyor`, money);
+      if (money !== undefined && money > cfg.maxMoneyAbs) await sus('money_abs', `Para ${money} mutlak üst sınırı (${cfg.maxMoneyAbs}) aşıyor`, money);
       if (diamonds !== undefined && diamonds > cfg.maxDiamondAbs) await sus('diamond_abs', `Elmas ${diamonds} mutlak üst sınırı (${cfg.maxDiamondAbs}) aşıyor`, diamonds);
       for (const f of cur.flags || []) if (/^(root|hook|patcher|guardian|tamper|emulator|debug)/.test(f)) await sus('integrity', `İstemci bütünlük işareti: ${f}`);
       const sg = (cur.flags || []).find((f) => f.startsWith('sig:'))?.slice(4); if (sg) { await this.store.kvUpdate<string[]>('ops:sigsseen', (c) => (c?.includes(sg) ? undefined : [...(c || []), sg].slice(-20))); if (cfg.allowedSigs.length && !cfg.allowedSigs.includes(sg)) await sus('apk_signature', `APK imzası beklenenden farklı (${sg}); değiştirilmiş/yeniden imzalanmış uygulama olabilir`); }
@@ -125,17 +128,17 @@ export class PlayerOps {
     return { total: users.length, registered: users.filter((u) => !isGuest(u)).length, guests: users.filter((u) => isGuest(u)).length, banned: users.filter((u) => u.banned).length, online5: within(5 * 60_000), active1h: within(3600_000), active24h: within(86400_000), active7d: within(7 * 86400_000), new24h: users.filter((u) => t - u.createdAt <= 86400_000).length, new7d: users.filter((u) => t - u.createdAt <= 7 * 86400_000).length, neverSynced: users.filter((u) => !profs.has(u.id)).length, at: t };
   }
   /** Birleşik olay günlüğü: giriş/API (ulog) + ekonomi değişimleri + şüpheler + yönerge/yönetici işlemleri. */
-  async logs(q: { uid?: number; q?: string; cat?: string; dir?: string; from?: number; to?: number; limit?: number }, ulogs: (uid: number) => Promise<{ at: number; ev: string; path?: string; m?: string; status?: number; ip?: string }[]>, audit: () => Promise<{ at: number; admin: string; method: string; path: string; status: number }[]>) {
+  async logs(q: { uid?: number; q?: string; cat?: string; dir?: string; from?: number; to?: number; limit?: number }, ulogs: (uid: number) => Promise<{ at: number; ev: string; path?: string; m?: string; status?: number; ip?: string }[]>, audit: () => Promise<{ at: number; admin: string; method: string; path: string; status: number; legacy?: boolean; reason?: string; before?: unknown; after?: unknown }[]>) {
     const users = await this.store.listUsers(); const nm = new Map(users.map((u) => [u.id, u.username])); const rows: LogRow[] = []; const uids = q.uid ? [q.uid] : users.map((u) => u.id);
     const catOf = (p = ''): string => /\/clan/.test(p) ? 'klan' : /(purchase|billing|iap|gold)/.test(p) ? 'satin_alma' : /(market|loan|transfer)/.test(p) ? 'pazar' : /(chat|social|friend|msg)/.test(p) ? 'sosyal' : 'islem';
     const TR: Record<string, string> = { register: 'Kayıt oldu', login: 'Giriş yaptı', login_failed: 'Hatalı giriş denemesi' };
     for (const uid of uids) {
-      for (const e of await ulogs(uid)) if (!/^\/api\/me\/ops\//.test(e.path || '')) rows.push(e.ev === 'api' ? { at: e.at, uid, cat: catOf(e.path), dir: '', title: `${e.m || ''} ${e.path || ''}`.trim(), detail: `durum ${e.status ?? ''}${e.ip ? ' · IP ' + e.ip : ''}`, username: nm.get(uid) } : { at: e.at, uid, cat: e.ev === 'login_failed' ? 'guvenlik' : 'giris', dir: '', title: TR[e.ev] || e.ev, detail: e.ip ? 'IP ' + e.ip : undefined, username: nm.get(uid) });
-      for (const e of ((await this.store.kvGet(`elog:${uid}`)) as EconEv[] | undefined) || []) { const L = { money: ['para', 'TL'], diamond: ['elmas', 'Elmas'], gold: ['altin', 'Altın'], level: ['seviye', 'Seviye'] }[e.k]; rows.push({ at: e.at, uid, username: nm.get(uid), cat: L[0], dir: e.d > 0 ? 'in' : 'out', title: `${L[1]} ${e.d > 0 ? 'eklendi' : 'çıktı'} ${e.d > 0 ? '+' : ''}${e.d}`, detail: `${e.from} → ${e.to}${e.src ? ' · kaynak: ' + e.src : ''}`, amount: e.d }); }
+      for (const e of await ulogs(uid)) if (!/^\/api\/me\/ops\//.test(e.path || '')) rows.push(e.ev === 'api' ? { at: e.at, uid, cat: catOf(e.path), dir: '', title: `${e.m || ''} ${e.path || ''}`.trim(), detail: `durum ${e.status ?? ''}${e.ip ? ' · IP ' + e.ip : ''}`, username: nm.get(uid), ex: explainPlayerApi(e, uid) } : { at: e.at, uid, cat: e.ev === 'login_failed' ? 'guvenlik' : 'giris', dir: '', title: TR[e.ev] || e.ev, detail: e.ip ? 'IP ' + e.ip : undefined, username: nm.get(uid), ex: explainAuth(e.ev, e.at, uid, e.ip) });
+      const curSince = this.curSince ? await this.curSince() : Number.MAX_SAFE_INTEGER; for (const e of ((await this.store.kvGet(`elog:${uid}`)) as EconEv[] | undefined) || []) { const L = { money: ['para', e.at >= curSince ? '$' : 'TL'], diamond: ['elmas', 'Elmas'], gold: ['altin', 'Altın'], level: ['seviye', 'Seviye'] }[e.k]; const x = explainEco(e, curSince); rows.push({ at: e.at, uid, username: nm.get(uid), cat: L[0], dir: e.d > 0 ? 'in' : 'out', title: `${L[1]} ${e.d > 0 ? 'eklendi' : 'çıktı'} ${e.d > 0 ? '+' : ''}${e.d}`, detail: `${e.from} → ${e.to}${e.src ? ' · kaynak: ' + e.src : ''}`, amount: e.d, ex: { eventId: `eco:${uid}:${e.at}:${e.k}:${e.d}`, type: x.type, actor: 'system', action: x.action, note: x.note, outcome: x.outcome, tech: {}, before: e.from, after: e.to, correlationId: null, searchText: `${x.action} ${x.note}`.toLowerCase() } }); }
     }
-    for (const s of await this.suspects({ limit: 500 })) if (!q.uid || s.uid === q.uid) rows.push({ at: s.at, uid: s.uid, username: nm.get(s.uid), cat: 'guvenlik', dir: '', title: `Şüpheli: ${s.kind}`, detail: s.detail });
-    for (const a of await audit()) { const m = /\/(?:ban|punish|directive|snapshot|backup|profile|earnings)\/(\d+)/.exec(a.path); const uid = m ? Number(m[1]) : 0; if (q.uid ? uid !== q.uid : false) continue; if (!q.uid && !uid && !/\/admin\//.test(a.path)) continue; if (a.method === 'GET') continue; rows.push({ at: a.at, uid, username: nm.get(uid), cat: 'yonetici', dir: '', title: `${a.admin}: ${a.method} ${a.path}`, detail: `durum ${a.status}` }); }
-    const term = String(q.q || '').toLowerCase().trim(); let out = rows.filter((r) => (!q.cat || r.cat === q.cat) && (!q.dir || r.dir === q.dir) && (!q.from || r.at >= q.from) && (!q.to || r.at <= q.to) && (!term || `${r.username || ''} #${r.uid} ${r.title} ${r.detail || ''} ${r.cat}`.toLowerCase().includes(term)));
+    for (const s of await this.suspects({ limit: 500 })) if (!q.uid || s.uid === q.uid) rows.push({ at: s.at, uid: s.uid, username: nm.get(s.uid), cat: 'guvenlik', dir: '', title: `Şüpheli: ${s.kind}`, detail: s.detail, ex: explainSuspect(s.kind, s.detail, s.at, s.uid) });
+    for (const a of await audit()) { const m = /\/(?:ban|punish|directive|snapshot|backup|profile|earnings)\/(\d+)/.exec(a.path); const uid = m ? Number(m[1]) : 0; if (q.uid ? uid !== q.uid : false) continue; if (!q.uid && !uid && !/\/admin\//.test(a.path)) continue; if (a.method === 'GET') continue; rows.push({ at: a.at, uid, username: nm.get(uid), cat: 'yonetici', dir: '', title: `${a.admin}: ${a.method} ${a.path}`, detail: `durum ${a.status}`, ex: explainAdmin(a) }); }
+    const term = String(q.q || '').toLowerCase().trim(); let out = rows.filter((r) => (!q.cat || r.cat === q.cat) && (!q.dir || r.dir === q.dir) && (!q.from || r.at >= q.from) && (!q.to || r.at <= q.to) && (!term || `${r.username || ''} #${r.uid} ${r.title} ${r.detail || ''} ${r.cat} ${r.ex?.action || ''} ${r.ex?.note || ''} ${r.ex?.eventId || ''}`.toLowerCase().includes(term)) && (!(q as any).type || String(r.ex?.type || '').startsWith(String((q as any).type))) && (!(q as any).outcome || r.ex?.outcome.tone === (q as any).outcome));
     out.sort((a, b) => b.at - a.at); return { total: out.length, rows: out.slice(0, Math.min(1000, q.limit || 300)) };
   }
   /** Süreli/kalıcı yasak: minutes yoksa kalıcı. Süre dolunca sweepBans() yasağı kaldırır. */
@@ -153,7 +156,8 @@ export class PlayerOps {
     const devIp = new Map<number, string | undefined>(); for (const x of await this.store.kvList('devh:')) { const uid = Number(String(x.key ?? '').split(':')[1]); const l = x.value as { ip?: string; last: number }[]; if (uid && Array.isArray(l) && l.length) devIp.set(uid, [...l].sort((a, b) => b.last - a.last)[0].ip); }
     const sn = new Map<number, number>((await this.store.kvList('seen:')).map((x) => [Number(String(x.key).split(':')[1]), x.value as number])); const nowT = this.now(); const lk = await this.linkedSet();
     const term = String(q.search || '').toLowerCase().trim(); let rows = users.map((u) => { const p = profs.get(u.id); return { id: u.id, username: u.username, guest: u.guest && !lk.has(u.id), banned: u.banned, createdAt: u.createdAt, lastSeen: p?.at, level: p?.level ?? u.managerLevel, money: p?.money, diamonds: p?.diamonds, gold: p?.gold, club: p?.club, deviceId: p?.deviceId, appVersion: p?.appVersion, platform: p?.platform, ip: devIp.get(u.id), ban: u.banned ? bx.get(u.id) || null : null, lastActive: Math.max(p?.at ?? 0, sn.get(u.id) ?? 0) || undefined, skewMs: p?.skewMs, clan: undefined as string | undefined, flags: p?.flags || [], suspects: open.get(u.id) || 0 }; });
-    if (term) rows = rows.filter((r) => String(r.id) === term || r.username.toLowerCase().includes(term) || (r.club || '').toLowerCase().includes(term) || (r.deviceId || '').toLowerCase().includes(term));
+    const pm = /^fi-?\d{8}$/i.test(term) ? await this.store.kvGet(`pidx:FI-${term.replace(/\D/g, '')}`) : undefined; const pidOf = new Map<number, string>((await this.store.kvList('pid:')).map((x) => [Number(String(x.key).split(':')[1]), String(x.value)])); for (const r of rows as any[]) r.playerId = pidOf.get(r.id);
+    if (term) rows = rows.filter((r) => r.id === pm || String(r.id) === term || r.username.toLowerCase().includes(term) || (r.club || '').toLowerCase().includes(term) || (r.deviceId || '').toLowerCase().includes(term));
     if (q.banned) rows = rows.filter((r) => r.banned);
     if (q.activeMin) rows = rows.filter((r) => r.lastActive && nowT - r.lastActive <= q.activeMin! * 60000);
     if (q.kind === 'guest') rows = rows.filter((r) => r.guest); if (q.kind === 'registered') rows = rows.filter((r) => !r.guest); if (q.newDays) rows = rows.filter((r) => nowT - r.createdAt <= q.newDays! * 86400000);
@@ -163,7 +167,7 @@ export class PlayerOps {
   async history(uid: number, days = 30) { const l = (await this.store.kvList(`profh:${uid}:`)).map((x) => x.value).sort((a, b) => (a.day < b.day ? 1 : -1)); return l.slice(0, days).map((h) => ({ day: h.day, first: pick(h.first), last: pick(h.last), min: h.min, max: h.max })); }
   async profile(uid: number) {
     const u = await this.store.byId(uid); if (!u) return null; const { passHash, ...user } = u as any;
-    await this.sweepBans(); return { ban: await this.banInfo(uid), user, club: (await this.store.clubOf(uid)) || null, profile: (await this.store.kvGet(`prof:${uid}`)) || null, devices: (await this.store.kvGet(`devh:${uid}`)) || [], names: (await this.store.kvGet(`nameh:${uid}`)) || [], history: await this.history(uid), snapshots: await this.snapshots(uid), directives: await this.directives(uid), suspects: await this.suspects({ uid, limit: 50 }), clanUnlock: await this.clanUnlocked(uid), serverLevel: (await this.store.kvGet(`level:${uid}`)) ?? null, goldBal: (await this.store.kvGet(`gold:${uid}`)) || null, linkedAccounts: await this.sameDevice(uid) };
+    await this.sweepBans(); return { playerId: (await this.store.kvGet(`pid:${uid}`)) || null, ban: await this.banInfo(uid), user, club: (await this.store.clubOf(uid)) || null, profile: (await this.store.kvGet(`prof:${uid}`)) || null, devices: (await this.store.kvGet(`devh:${uid}`)) || [], names: (await this.store.kvGet(`nameh:${uid}`)) || [], history: await this.history(uid), snapshots: await this.snapshots(uid), directives: await this.directives(uid), suspects: await this.suspects({ uid, limit: 50 }), clanUnlock: await this.clanUnlocked(uid), serverLevel: (await this.store.kvGet(`level:${uid}`)) ?? null, goldBal: (await this.store.kvGet(`gold:${uid}`)) || null, linkedAccounts: await this.sameDevice(uid) };
   }
   async sameDevice(uid: number) { const devs = ((await this.store.kvGet(`devh:${uid}`)) as { deviceId: string }[] | undefined) || []; const out = new Set<number>(); for (const d of devs) for (const o of ((await this.store.kvGet(`devidx:${d.deviceId}`)) as number[] | undefined) || []) if (o !== uid) out.add(o); return [...out]; }
 

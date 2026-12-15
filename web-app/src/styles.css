@@ -1656,3 +1656,47 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 
 /* Sıralama satırı: tüm satırlar aynı yükseklikte (kompakt); ilk üç için ayrı kart/podyum YOK, efekt yalnız isimde */
 .grk-row{display:flex;align-items:center;gap:8px;height:52px;padding:0 10px;margin-bottom:4px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);box-sizing:border-box}.grk-row.me{background:rgba(251,191,36,.09);border-color:rgba(251,191,36,.35)}.grk-n{width:30px;text-align:center;flex:none;font-variant-numeric:tabular-nums}.grk-ic{width:28px;height:28px;flex:none;display:inline-flex;align-items:center;justify-content:center}.grk-nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.15}.grk-nm>small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.grk-v{flex:none;font-variant-numeric:tabular-nums}
+
+/* Üst menü: takım arması + takım adı + küçük seviye; alt satır klan arması + adı (uzun adlar kısaltılır, tam ad title ile) */
+.hdr-club{display:flex;align-items:center;gap:8px;min-width:0}.hdr-club button{background:none;border:0;padding:0;color:inherit;text-align:start;cursor:pointer}.hc-team{flex:none;display:inline-flex}.hdr-club .pb-id{display:flex;flex-direction:column;gap:1px;min-width:0}.hc-l1,.hc-l2{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;overflow:hidden}.hc-l1 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.hc-lv{font-style:normal;font-size:10px;color:var(--h-mut,#9fb0d0);flex:none;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:0 4px}.hc-l2{font-size:11px;color:var(--h-mut,#9fb0d0);white-space:nowrap}.hc-l2 .fxw,.hc-l2>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* Antrenman kartı çevirme (≈300 ms) */
+.tcf{position:relative;flex:none;width:78px;perspective:900px}.tcf.on{width:min(220px,100%)}.tcf-in{display:grid;transform-style:preserve-3d;transition:transform .3s cubic-bezier(.4,.05,.2,1)}.tcf.on .tcf-in{transform:rotateY(180deg)}
+.tcf-f,.tcf-b{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden}.tcf-b{transform:rotateY(180deg);background:#0e1a3a;border:2px solid #f6c647;border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tcf-h{color:#f6c647;font-size:11px;text-align:center;letter-spacing:.5px}.tcf-l{display:flex;flex-direction:column;gap:3px;max-height:230px;overflow:auto;overscroll-behavior:contain}.tcf-r{position:relative;display:flex;justify-content:space-between;gap:6px;font-size:12px;padding:2px 0 5px}.tcf-r b{font-variant-numeric:tabular-nums}.tcf-r i{position:absolute;left:0;bottom:0;height:3px;border-radius:2px;background:#f6c647;opacity:.85}.tcf-r.sel span,.tcf-r.sel b{color:#f6c647}
+.tcf-btn{margin-top:4px;width:100%;min-height:32px;font-size:11px;border-radius:10px;border:1px solid rgba(246,198,71,.5);background:rgba(246,198,71,.08);color:#f6c647;padding:0 4px;cursor:pointer}
+.tc-hero:has(.tcf.on){flex-wrap:wrap}.tc-hero:has(.tcf.on) .tc-hi{flex:1 1 150px}
+@media (prefers-reduced-motion:reduce){.tcf-in{transition:none}}
+
+.tc-sel{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;padding:6px 8px;border:1px solid rgba(246,198,71,.3);border-radius:10px;background:rgba(246,198,71,.06)}.tc-sel>b{color:#f6c647;flex:1 0 100%}.tc-sel span b{color:#fff}
+
+/* V4.0.7 Aşama 7: transfer kartı taşmaları — isim harf harf bölünmez, uyarı kendi satırında, yaş/potansiyel düzgün hizalı */
+.trow{flex-wrap:wrap}.trow>.pc,.trow>*:first-child{flex:none}.trow .mid{flex:1 1 80px;min-width:80px}.trow .rt{flex:0 0 auto}
+.trow .tr-why{flex:1 0 100%;order:9;margin:2px 0 0;padding-top:6px;border-top:1px dashed rgba(255,255,255,.12);font-size:11.5px;line-height:1.25;white-space:normal;overflow-wrap:normal;word-break:normal;text-align:start}
+.tgrid .trow .nm span{overflow-wrap:break-word;word-break:normal;hyphens:auto}
+.trow .meta{display:flex;flex-wrap:wrap;gap:1px 6px;align-items:center}.trow .meta .mi{white-space:nowrap}
+.trow .rt .price{white-space:nowrap}.trow .rt .btn{white-space:nowrap}
+.tgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+
+/* Aşama 11: modern paket mağazası */
+.pk-wallet{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:15px}.pk-wallet span{opacity:.4}
+.pk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.pk-card{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;padding:12px;border-radius:16px;background:linear-gradient(180deg,#14224a,#0c1736);border:1px solid #2a3c75}
+.pk-card .btn{width:100%}.pk-img{object-fit:contain;filter:drop-shadow(0 8px 10px #0008);transition:transform .2s}.pk-card:hover .pk-img{transform:translateY(-3px) rotate(-1.5deg)}
+.pk-name{font-size:16px}.pk-price{font-size:20px;font-weight:800;color:#f4c542}.pk-miss{color:#ff8a7a}
+.pk-premium{border-color:#8b5cf6}.pk-gold{border-color:#d9a21b}.pk-silver{border-color:#8fa0b8}.pk-bronze{border-color:#b0703a}
+.pk-open{text-align:center;padding:24px;position:relative;overflow:hidden}
+.pk-open-img{filter:drop-shadow(0 0 18px var(--pkc));animation:pk-shake .5s ease-in-out infinite alternate,pk-burst var(--pkd) ease-in forwards}
+.pk-flash{position:absolute;inset:0;background:radial-gradient(circle,var(--pkc),transparent 65%);opacity:0;animation:pk-fl var(--pkd) ease-in forwards;pointer-events:none}
+@keyframes pk-shake{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes pk-burst{0%,70%{scale:1}100%{scale:1.35}}
+@keyframes pk-fl{0%,70%{opacity:0}100%{opacity:.8}}
+@media (prefers-reduced-motion:reduce){.pk-open-img,.pk-flash{animation:none}.pk-card:hover .pk-img{transform:none}}
+
+/* Aşama 13: okunabilir kaydırıcılar */
+.v34-f label{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.v34-rg{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
+.v34-rg::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#f4c542,#3a4f8f)}
+.v34-rg::-moz-range-track{height:8px;border-radius:4px;background:#3a4f8f}
+.v34-rg::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:#f4c542;border:3px solid #0b1430;box-shadow:0 1px 4px #000a}
+.v34-rg::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#f4c542;border:3px solid #0b1430}

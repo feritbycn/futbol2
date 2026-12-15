@@ -3,9 +3,12 @@
 import * as S from '@fi/shared';
 import { CARD_STORE_MAX, PACKS, PACK_TYPES, PACK_PROB_VERSION, rarityOf, rollOvr, generatePlayer, createRng, type PackType, type Rarity, type Player } from '@fi/shared';
 import type { Save } from './state';
+import * as C from './club';
+import { ECO } from './ecoCfg';
 
-export interface Pack { id: string; type: PackType; probVersion: number; source: string; boughtAt: number; cost: number; opened?: boolean }
-export interface OpenRec { txId: string; packId: string; type: PackType; at: number; cost: number; source: string; playerId: string; name: string; position: string; nation: string; ovr0: number; rarity: Rarity; probVersion: number }
+export type Cur = 'money' | 'gold' | 'diamond';
+export interface Pack { id: string; type: PackType; probVersion: number; source: string; boughtAt: number; cost: number; cur?: Cur; bal0?: number; bal1?: number; opened?: boolean }
+export interface OpenRec { txId: string; packId: string; type: PackType; at: number; cost: number; source: string; cur?: Cur; playerId: string; name: string; position: string; nation: string; ovr0: number; rarity: Rarity; probVersion: number }
 export interface PackRec { inv: Pack[]; hist: OpenRec[]; seq: number; results: Record<string, OpenRec> }
 export const pOf = (s: Save): PackRec => { const a = s as any; return (a.packs ||= { inv: [], hist: [], seq: 0, results: {} } as PackRec); };
 export const goldOf = (s: Save) => (s as any).gold ?? 0;
@@ -13,11 +16,19 @@ export const goldOf = (s: Save) => (s as any).gold ?? 0;
 export function addGold(s: Save, n: number) { (s as any).gold = Math.max(0, ((s as any).gold ?? 0) + n); }
 export function spend(s: Save, n: number): boolean { const g = (s as any).gold ?? 0; if (g < n) return false; (s as any).gold = g - n; return true; }
 export function info(type: PackType) { const d = PACKS[type]; return { ...d, count: 1, version: PACK_PROB_VERSION, tableTxt: d.table.map(([a, b, p]) => `${a === b ? a : `${a}–${b}`}: %${p}`) }; }
-/** Satın alma: bakiye düşer, pakete olasılık sürümü bağlanır; envantere girer (hemen açmak zorunda değil). */
-export function buy(s: Save, type: PackType, source = 'store', quotedCost?: number): { ok: boolean; err?: string; pack?: Pack } {
-  const d = PACKS[type]; if (!d) return { ok: false, err: 'unknown' }; if (quotedCost != null && quotedCost !== d.cost) return { ok: false, err: 'price_changed' };
-  const p = pOf(s); if (!spend(s, d.cost)) return { ok: false, err: 'no_gold' };
-  const pk: Pack = { id: `PK-${s.username}-${++p.seq}`, type, probVersion: PACK_PROB_VERSION, source, boughtAt: Date.now(), cost: d.cost }; p.inv.push(pk); return { ok: true, pack: pk };
+/** Para birimi ve fiyat: yönetim ayarından (ECO.packs); fiyat ve düşülen bakiye AYNI birimdedir. $ fiyatları ayrı tablodadır (altın karşılığı ≠ dolar çevirisi yok). */
+const PRICE_MONEY: Record<PackType, number> = { bronze: 10_000, silver: 25_000, gold: 75_000, premium: 150_000, gk: 30_000, def: 30_000, mid: 30_000, fwd: 30_000, wing: 30_000, youth: 25_000, veteran: 35_000 };
+export const packCur = (t: PackType): Cur => (ECO.packs[t] ?? ECO.packs.special ?? 'gold') as Cur;
+export const packPrice = (t: PackType, cur: Cur = packCur(t)) => (cur === 'money' ? PRICE_MONEY[t] : PACKS[t].cost);
+export const balanceOf = (s: Save, cur: Cur) => (cur === 'money' ? s.money : cur === 'diamond' ? s.diamonds : goldOf(s));
+/** Satın alma: tek işlemde bakiye düşer + envantere girer; aynı paket kimliği ikinci kez ödeme yapmaz. Eksikse hiçbir şey değişmez. */
+export function buy(s: Save, type: PackType, source = 'store', quotedCost?: number, quotedCur?: Cur): { ok: boolean; err?: string; pack?: Pack; missing?: number } {
+  const d = PACKS[type]; if (!d) return { ok: false, err: 'unknown' }; const cur = packCur(type), cost = packPrice(type, cur);
+  if ((quotedCost != null && quotedCost !== cost) || (quotedCur != null && quotedCur !== cur)) return { ok: false, err: 'price_changed' };
+  const have = balanceOf(s, cur); if (have < cost) return { ok: false, err: cur === 'money' ? 'no_money' : cur === 'diamond' ? 'no_diamond' : 'no_gold', missing: cost - have };
+  const p = pOf(s); const id = `PK-${s.username}-${p.seq + 1}`;
+  if (cur === 'money') { if (!C.book(s, { cat: 'shop', amt: -cost, key: `packbuy:${id}`, note: `pack:${type}` } as any)) return { ok: false, err: 'duplicate' }; } else if (cur === 'gold') spend(s, cost); else s.diamonds -= cost;
+  p.seq++; const pk: Pack = { id, type, probVersion: PACK_PROB_VERSION, source, boughtAt: Date.now(), cost, cur, bal0: have, bal1: balanceOf(s, cur) }; p.inv.push(pk); return { ok: true, pack: pk };
 }
 /** Ücretsiz kaynaktan paket (görev ödülü vb.). */
 export function grantPack(s: Save, type: PackType, source: string) { const p = pOf(s); const pk: Pack = { id: `PK-${s.username}-${++p.seq}`, type, probVersion: PACK_PROB_VERSION, source, boughtAt: Date.now(), cost: 0 }; p.inv.push(pk); return pk; }
@@ -36,7 +47,7 @@ export function open(s: Save, packId: string): { ok: boolean; err?: string; rec?
   if (pk.type === 'youth') pl.potential = Math.max(pl.potential, Math.min(95, pv.ovr + 12));
   pl.contract = { ...pl.contract, seasonsLeft: Math.max(2, pl.contract.seasonsLeft) };
   s.players.push(pl); pk.opened = true; p.inv = p.inv.filter((x) => x.id !== packId);
-  const rec: OpenRec = { txId: `open:${pk.id}`, packId: pk.id, type: pk.type, at: Date.now(), cost: pk.cost, source: pk.source, playerId: pl.id, name: pl.name, position: pl.position, nation: pl.nationality, ovr0: pl.ovr, rarity: rarityOf(pl.ovr), probVersion: pk.probVersion };
+  const rec: OpenRec = { txId: `open:${pk.id}`, packId: pk.id, type: pk.type, at: Date.now(), cost: pk.cost, source: pk.source, cur: pk.cur, playerId: pl.id, name: pl.name, position: pl.position, nation: pl.nationality, ovr0: pl.ovr, rarity: rarityOf(pl.ovr), probVersion: pk.probVersion };
   p.results[packId] = rec; p.hist.unshift(rec); if (p.hist.length > 200) p.hist.pop(); return { ok: true, rec, player: pl };
 }
 /** Sonuç ekranı eylemleri. */
