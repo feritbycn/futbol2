@@ -1828,3 +1828,18 @@ input[type=radio],input[type=checkbox]{accent-color:#EAC34E}
 
 /* V4.1.2: bildirim kartı biçiminde ekran mesajı */
 .toast{bottom:auto;top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;min-width:220px;max-width:min(92%,420px);padding:12px 16px;border-radius:16px;border:1px solid #f3cf6a88;border-left:4px solid var(--gold);background:linear-gradient(180deg,#14337a,#0a1a44);font-size:14px;font-weight:600;animation:toastIn .22s ease-out}.toast-ic{font-size:18px}.toast-tx{overflow-wrap:anywhere}@keyframes toastIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+
+/* V4.1.5 Aşama 84: modern yetki rozeti (küçük, yatay, neon kenarlıklı hap) */
+.rtp{display:inline-flex;align-items:center;gap:3px;flex:none;vertical-align:middle;margin-inline:4px;padding:1px 6px;border:1px solid;border-radius:999px;background:#0a1230cc;font-size:9.5px;font-weight:800;letter-spacing:.4px;line-height:14px;white-space:nowrap}
+.rtp-lg{font-size:12px;padding:2px 9px;line-height:18px}.rtp-f{background:linear-gradient(180deg,#3a2a08cc,#0a1230cc)}
+
+/* V4.1.5 Aşama 85: sohbet paneli */
+.cp-ov{position:fixed;inset:0;z-index:120;background:#0006;display:flex;justify-content:flex-end}.cp{position:relative;width:min(420px,100%);height:100%;background:linear-gradient(180deg,#0e1f4e,#07112c);border-inline-start:1px solid #2c4a8f;display:flex;flex-direction:column;animation:cpIn .2s ease-out}
+@keyframes cpIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}.cp-h{display:flex;justify-content:space-between;align-items:center;padding:10px 12px}.cp-list{flex:1;overflow:auto;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
+.cp-row{display:flex;gap:8px;align-items:flex-start}.cp-av{flex:none;width:30px;height:30px;border-radius:50%;background:#1b3a7a;display:grid;place-items:center;font-weight:800}.cp-bd{min-width:0;flex:1;background:#0b1740;border-radius:12px;padding:6px 10px}.cp-hd{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.cp-nm{overflow-wrap:anywhere}.cp-tag{font-style:normal;color:#9db3de;font-size:12px}.cp-tx{overflow-wrap:anywhere;font-size:14px;margin-top:2px}.cp-sim{font-size:9px;font-style:normal;color:#9db3de;border:1px solid #3b5aa0;border-radius:6px;padding:0 4px}
+.cp-dots{margin-inline-start:auto;background:none;border:0;color:#9db3de;font-size:18px;cursor:pointer}.cp-in{display:flex;gap:8px;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}.cp-in input{flex:1;min-width:0}.cp-note{padding:12px;color:#f3cf6a}
+.cp-warn{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:8px;align-items:center;max-width:92%;padding:8px 14px;border-radius:14px;background:#0a1230f2;border:1px solid #f59e0b99;color:#fde7c0;font-size:13px;font-weight:600;pointer-events:none;animation:cpWarn 3s ease both}
+@keyframes cpWarn{0%{opacity:0;transform:translate(-50%,-8px)}8%{opacity:1;transform:translate(-50%,0)}88%{opacity:1}100%{opacity:0}}
+.cp-menu{position:absolute;inset:0;background:#0007;display:flex;align-items:flex-end}.cp-mi{width:100%;display:flex;flex-direction:column;gap:6px;padding:14px;background:#0e1f4e;border-radius:16px 16px 0 0}@media (prefers-reduced-motion:reduce){.cp,.cp-warn{animation:none}}
+.chat-btn{position:relative}
+.hdr-chat{position:relative;flex:none;margin-left:2px}@media (max-width:760px){.hdr-chat{order:4}}

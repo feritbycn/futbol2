@@ -16,10 +16,10 @@ describe('sunucu', () => {
     expect((await post('/api/register', { username: 'AHMET_1', password: 'secret2' })).status).toBe(409);
     expect((await post('/api/register', { username: 'x', password: 'secret2' })).status).toBe(400);
   });
-  it('kulüp adları benzersiz olmak zorunda değil; giriş çalışır', async () => {
+  it('kulüp adları benzersizdir (Aşama 86); giriş çalışır', async () => {
     const mk = async (u: string) => (await (await post('/api/register', { username: u, password: 'secret1' })).json()).token as string;
     const t1 = await mk('Oyuncu1'), t2 = await mk('Oyuncu2'); const club = { name: 'Aynı Ad FK', short: 'AAF', country: 'TR', gender: 'M', colors: ['#111111', '#eeeeee'], emblem: { shape: 0, icon: 0, pattern: 0 } };
-    expect((await post('/api/club', club, { authorization: `Bearer ${t1}` })).status).toBe(200); expect((await post('/api/club', club, { authorization: `Bearer ${t2}` })).status).toBe(200);
+    expect((await post('/api/club', club, { authorization: `Bearer ${t1}` })).status).toBe(200); expect((await post('/api/club', club, { authorization: `Bearer ${t2}` })).status).toBe(409); /* Aşama 86: takım adı benzersiz */
     expect((await post('/api/login', { username: 'oyuncu1', password: 'secret1' })).status).toBe(200); expect((await post('/api/login', { username: 'oyuncu1', password: 'yanlis' })).status).toBe(401);
     expect((await fetch(base + '/api/me')).status).toBe(401);
   });

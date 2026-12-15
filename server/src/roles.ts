@@ -6,8 +6,8 @@ import type { Store } from './store';
 export type GameRole = 'founder' | 'manager' | 'admin' | 'mod' | 'support';
 export const ROLE_ORDER: GameRole[] = ['founder', 'manager', 'admin', 'mod', 'support'];
 export const ROLE_META: Record<GameRole, { tr: string; en: string; label: string; color: string }> = {
-  founder: { tr: 'Kurucu', en: 'Founder', label: 'KURUCU', color: '#e8b923' }, manager: { tr: 'Yönetici', en: 'Manager', label: 'YÖNETİCİ', color: '#ef4444' },
-  admin: { tr: 'Admin', en: 'Admin', label: 'ADMİN', color: '#a855f7' }, mod: { tr: 'Moderatör', en: 'Moderator', label: 'MOD', color: '#3b82f6' }, support: { tr: 'Destek', en: 'Support', label: 'DESTEK', color: '#22c55e' },
+  founder: { tr: 'Kurucu', en: 'Founder', label: 'KURUCU', color: '#FFD15C' }, manager: { tr: 'Yönetici', en: 'Manager', label: 'YÖNETİCİ', color: '#FF7272' },
+  admin: { tr: 'Admin', en: 'Admin', label: 'ADMİN', color: '#C595FF' }, mod: { tr: 'Moderatör', en: 'Moderator', label: 'MODERATÖR', color: '#60BFFF' }, support: { tr: 'Destek', en: 'Support', label: 'DESTEK', color: '#5DDC92' },
 };
 export const GPERMS = ['player.search', 'profile.inspect', 'chat.reports', 'penalty.warn.request', 'penalty.mute.request', 'penalty.ban.request', 'evidence.add', 'case.prereview', 'logs.read', 'stats.read', 'support.manage', 'case.decide', 'roles.manage', 'promo.manage'] as const;
 export type GPerm = (typeof GPERMS)[number];
@@ -24,8 +24,9 @@ export interface RoleHist { n: number; at: number; uid: number; action: 'assign'
 type Err = { error: string };
 const snap = (r?: RoleRec | null) => (r ? { role: r.role, until: r.until, suspended: !!r.suspended, deny: r.deny || [], duty: r.duty } : null);
 
-export interface BadgeCfg { sizeSm: number; sizeLg: number; glow: 'off' | 'low' | 'normal' | 'high'; hidden: string[]; updatedAt?: number; by?: string }
-export const BADGE_DEF: BadgeCfg = { sizeSm: 22, sizeLg: 64, glow: 'off', hidden: [] };
+export interface RoleLook { color?: string; chatColor?: string; icon?: 'crown' | 'shield' | 'star' | 'bolt' | 'heart' }
+export interface BadgeCfg { sizeSm: number; sizeLg: number; glow: 'off' | 'low' | 'normal' | 'high'; hidden: string[]; chatColors: boolean; glowOn: boolean; roles: Partial<Record<GameRole, RoleLook>>; updatedAt?: number; by?: string }
+export const BADGE_DEF: BadgeCfg = { sizeSm: 22, sizeLg: 64, glow: 'normal', hidden: [], chatColors: true, glowOn: true, roles: {} };
 export class Roles {
   private chain: Promise<unknown> = Promise.resolve();
   private founders = new Set<number>();
@@ -33,13 +34,15 @@ export class Roles {
   private lock<T>(f: () => Promise<T>): Promise<T> { const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; }
   /** Kurucu kimlikleri: ortam + konsolda owner'ın tanımladığı kalıcı kayıtlar. Oyun içi rol atama yolu bunları değiştiremez. */
   /** V4.0.7 Aşama 19: rozet görünüm ayarı (yalnız yönetici ayarı; istemci yazamaz). */
-  async badgeCfg(): Promise<BadgeCfg> { const c = ((await this.store.kvGet('role:badgecfg')) as Partial<BadgeCfg> | undefined) || {}; return { ...BADGE_DEF, ...c, hidden: Array.isArray(c.hidden) ? c.hidden : [] }; }
+  async badgeCfg(): Promise<BadgeCfg> { const c = ((await this.store.kvGet('role:badgecfg')) as Partial<BadgeCfg> | undefined) || {}; return { ...BADGE_DEF, ...c, hidden: Array.isArray(c.hidden) ? c.hidden : [], roles: { ...(c.roles || {}) } }; }
   async setBadgeCfg(p: Partial<BadgeCfg> & { reason?: string }, by: string): Promise<{ ok: true; cfg: BadgeCfg } | Err> {
     if (!p.reason || String(p.reason).trim().length < 3) return { error: 'reason_required' }; const b = await this.badgeCfg(); const n: BadgeCfg = { ...b };
     if (p.sizeSm !== undefined) { if (!Number.isInteger(p.sizeSm) || p.sizeSm < 14 || p.sizeSm > 32) return { error: 'bad_size_sm' }; n.sizeSm = p.sizeSm; }
     if (p.sizeLg !== undefined) { if (!Number.isInteger(p.sizeLg) || p.sizeLg < 40 || p.sizeLg > 96) return { error: 'bad_size_lg' }; n.sizeLg = p.sizeLg; }
     if (p.glow !== undefined) { if (!['off', 'low', 'normal', 'high'].includes(p.glow)) return { error: 'bad_glow' }; n.glow = p.glow; }
     if (p.hidden !== undefined) { if (!Array.isArray(p.hidden) || p.hidden.some((x) => !['manager', 'admin', 'mod', 'support'].includes(x))) return { error: 'bad_hidden' }; n.hidden = [...new Set(p.hidden)]; }
+    for (const k of ['chatColors', 'glowOn'] as const) if (p[k] !== undefined) { if (typeof p[k] !== 'boolean') return { error: `bad_${k}` }; n[k] = p[k] as boolean; }
+    if (p.roles !== undefined) { const hex = /^#[0-9a-fA-F]{6}$/; const nr: BadgeCfg['roles'] = {}; for (const [r, v] of Object.entries(p.roles || {})) { if (!(r in ROLE_META) || !v || typeof v !== 'object') return { error: 'bad_roles' }; const lk = v as RoleLook; if ((lk.color && !hex.test(lk.color)) || (lk.chatColor && !hex.test(lk.chatColor)) || (lk.icon && !['crown', 'shield', 'star', 'bolt', 'heart'].includes(lk.icon))) return { error: 'bad_roles' }; nr[r as GameRole] = { ...(lk.color ? { color: lk.color } : {}), ...(lk.chatColor ? { chatColor: lk.chatColor } : {}), ...(lk.icon ? { icon: lk.icon } : {}) }; } n.roles = nr; }
     n.updatedAt = this.now(); n.by = by; await this.store.kvPut('role:badgecfg', n);
     await this.audit?.({ method: 'GAME', path: 'role.badge.cfg', admin: by, actorUi: by, before: b, after: n, reason: String(p.reason).trim().slice(0, 300) } as any); return { ok: true, cfg: n };
   }
@@ -62,10 +65,10 @@ export class Roles {
     const r = await this.rec(uid); const t = (await this.tpl())[role] || []; return t.filter((p) => !FOUNDER_ONLY.includes(p) && !(r?.deny || []).includes(p));
   }
   async can(uid: number, perm: GPerm) { return (await this.permsOf(uid)).includes(perm); }
-  async me(uid: number) { const role = await this.roleOf(uid); return { role, label: role ? ROLE_META[role].label : null, perms: role ? await this.permsOf(uid) : [], founder: role === 'founder' }; }
+  async me(uid: number) { const role = await this.roleOf(uid); const tg = role ? await this.tagOf(uid) : null; return { role, label: role ? ROLE_META[role].label : null, color: tg?.color || null, chatColor: tg?.chatColor || null, icon: tg?.icon || null, perms: role ? await this.permsOf(uid) : [], founder: role === 'founder' }; }
   /** Sunucu üretimli etiket (kullanıcı adı/TAG/profil metni ile taklit edilemez). */
-  async tagOf(uid: number): Promise<{ role: GameRole; label: string; color: string } | null> { const r = await this.roleOf(uid); return r ? { role: r, label: ROLE_META[r].label, color: ROLE_META[r].color } : null; }
-  async tagsOf(uids: number[]): Promise<Record<number, { role: GameRole; label: string; color: string }>> { const o: Record<number, any> = {}; for (const u of [...new Set(uids)].slice(0, 500)) { const t = await this.tagOf(u); if (t) o[u] = t; } return o; }
+  async tagOf(uid: number): Promise<{ role: GameRole; label: string; color: string; chatColor: string; icon?: string } | null> { const r = await this.roleOf(uid); if (!r) return null; const lk = (await this.badgeCfg()).roles[r] || {}; const color = lk.color || ROLE_META[r].color; return { role: r, label: ROLE_META[r].label, color, chatColor: lk.chatColor || color, icon: lk.icon || (r === 'founder' ? 'crown' : 'shield') }; }
+  async tagsOf(uids: number[]): Promise<Record<number, { role: GameRole; label: string; color: string; chatColor: string; icon?: string }>> { const o: Record<number, any> = {}; for (const u of [...new Set(uids)].slice(0, 500)) { const t = await this.tagOf(u); if (t) o[u] = t; } return o; }
   /** Halka açık yetkili listesi: yalnız aktif kullanıcı adı, rol ve görev tanımı. */
   async publicTeam() { const out: any[] = []; for (const f of await this.founderIds()) { const u = await this.store.byId(f); if (u && !u.banned) out.push({ id: f, username: u.username, role: 'founder', label: ROLE_META.founder.label, color: ROLE_META.founder.color }); }
     for (const x of await this.store.kvList('role:u:')) { const uid = Number(String(x.key).split(':').pop()); const r = await this.rec(uid); if (!r || r.suspended || out.some((o) => o.id === uid)) continue; const u = await this.store.byId(uid); if (u && !u.banned) out.push({ id: uid, username: u.username, role: r.role, label: ROLE_META[r.role].label, color: ROLE_META[r.role].color, duty: r.duty }); }

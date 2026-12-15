@@ -17,6 +17,8 @@ import { SocialService } from './social';
 import { registerSocial } from './socialRoutes';
 import { Roles } from './roles';
 import { ClubNames } from './clubNames';
+import { ChatGate } from './chatGate';
+import { ChatAi } from './chatAi';
 import { registerRoles } from './rolesRoutes';
 import { Cases } from './cases';
 import { registerCases } from './casesRoutes';
@@ -244,6 +246,14 @@ export function createApp(store: Store, cfg: Cfg) {
   // 38/64 arkadaşlar/mesajlar: dostluk/rövanş maçı GERÇEK motorla sunucuda koşulur (iki kulüp de kayıtlı olmalı); ödül/lig etkisi yok.
   socialSvc = new SocialService(store, clans, cfg.now || Date.now, (uids, ev, p) => { for (const u of uids) io.to(`u:${u}`).emit(ev, p); if (ev === 'dm' && p?.to && pushRef) void pushRef.notify(p.to, `dm:${p.from}:${p.to}:${p.id}`, { tpl: 'dm', go: 'friends' }).catch(() => undefined); /* yalnız ilgili alıcıya */ }, async (a, b, seed) => { const cA = await store.clubOf(a), cB = await store.clubOf(b); if (!cA || !cB) return null; const r = new MatchEngine({ id: seed, seed, home: setupFor(cA), away: setupFor(cB) }).runToEnd(); return { score: [r.score[0], r.score[1]] as [number, number] }; });
   socialSvc.pids = pids; socialSvc.names = dnames;
+  const cgate = new ChatGate(store, cfg.now || Date.now); cgate.audit = (e) => adminAuth.audit(e);
+  /* Sohbet kapısı: global, klan ve özel mesaj gönderimi ortak sunucu sınırlarından geçer; başarısız gönderim bekleme başlatmaz. */
+  const gateMw = (ch: 'global' | 'clan' | 'dm') => async (q: any, r: any, next: any) => { const u = q.user; if (!u) return next(); const g = await cgate.reserve(u.id, ch, q.body?.body); if (!g.ok) return r.status(g.error === 'cooldown' ? 429 : 403).json(g); r.on('finish', () => { if (r.statusCode >= 400) void cgate.release(u.id, g.prev); }); next(); };
+  app.post('/api/chat/global', auth, gateMw('global')); app.post('/api/clan/chat', auth, gateMw('clan')); app.post('/api/social/dm', auth, gateMw('dm'));
+  app.get('/api/chat/config', auth, async (_q, r) => { const c = await cgate.cfg(); r.json({ enabled: c.enabled, readOnly: c.readOnly, channels: c.channels, minLevel: c.minLevel, maxLen: c.maxLen, cooldownSec: c.cooldownSec, ai: c.ai.enabled }); });
+  app.get('/admin/chat/cfg', admin, async (_q, r) => r.json({ cfg: await cgate.cfg(), mutes: await cgate.mutes() }));
+  app.put('/admin/chat/cfg', admin, async (q, r) => { const o = await cgate.setCfg(q.body || {}, 'console'); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/admin/chat/mute', admin, async (q, r) => { const uid = Number(q.body?.uid); const reason = String(q.body?.reason || ''); if (!Number.isInteger(uid) || reason.trim().length < 3) return r.status(400).json({ error: 'invalid' }); const min = Number(q.body?.minutes); await cgate.setMute(uid, q.body?.unmute ? null : (Number.isFinite(min) && min > 0 ? Date.now() + min * 60000 : 0), reason, 'console'); r.json({ ok: true }); });
   registerSocial(app, socialSvc, auth, admin);
   const roles = new Roles(store, cfg.now || Date.now, cfg.founderIds || [], (e) => adminAuth.audit(e), async (uid, key, role, text) => { await (pushRef as any)?.notify(uid, key, { tpl: 'roleChange', go: 'staffTeam', params: { name: text }, ack: true }).catch(() => undefined); }, (uid) => { io.to(`u:${uid}`).emit('role:changed', { at: Date.now() }); });
   registerRoles(app, roles, auth, admin);
@@ -453,6 +463,15 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/real-teams', async (_q, r) => { const on = (await flags.all()).favRealTeams; const dis = ((await store.kvGet('realteams:disabled')) as string[] | undefined) || []; r.json(on ? { enabled: true, disabled: dis } : { enabled: false, disabled: [] }); });
   app.put('/admin/real-teams', admin, async (q, r) => { const ids = Array.isArray(q.body?.disabled) ? q.body.disabled.map(String).slice(0, 500) : []; await store.kvPut('realteams:disabled', ids); r.json({ disabled: ids }); });
   const gchat = new GlobalChat(store, cfg.now || Date.now);
+  const chatAi = new ChatAi(store, cgate, cfg.now || Date.now, async () => (await airv.rows('user').catch(() => [])).sort((a: any, b: any) => b.score - a.score), async () => (await airv.rows('clan').catch(() => [])).sort((a: any, b: any) => b.score - a.score), async () => (await airv.cfg()).aiActive !== false);
+  const enrich = async (list: any[]) => { const cfgA = await airv.cfg(); if (cfgA.aiActive === false) list = list.filter((m) => !m.sim); const tags = await roles.tagsOf(list.filter((m) => !m.sim && m.uid > 0).map((m) => m.uid)); const out: any[] = []; for (const m of list) { const cl = !m.sim && m.uid > 0 ? await clans.clanOf(m.uid).catch(() => undefined) : undefined; out.push({ id: m.id, ts: m.ts, uid: m.uid, name: m.sim ? m.name : await dnames.name(m.uid, m.name), body: m.body, rt: m.sim ? null : tags[m.uid] || null, clan: cl ? { tag: (cl as any).tag, id: (cl as any).id } : m.tag ? { tag: m.tag } : null, sim: m.sim ? (cfgA.aiLabels === true) : false }); } return out; };
+  app.get('/api/chat/feed', auth, async (q, r) => { const u = (q as any).user; const ch = String(q.query.channel || 'global'); const c = await cgate.cfg(); if (!c.enabled) return r.json({ off: true, msgs: [], cfg: { enabled: false } });
+    if (ch === 'global') { const all = (await store.kvList('gchat:m:')).map((x: any) => x.value); const lastReal = Math.max(0, ...all.filter((m: any) => !m.sim).slice(-5).map((m: any) => m.ts)); await chatAi.tick(lastReal).catch(() => false); const l = await gchat.list(u.id, Math.max(0, Number(q.query.after) || 0)); return r.json({ msgs: await enrich(l) }); }
+    if (ch === 'clan') { const l = await clans.chatList(u.id); if (!Array.isArray(l)) return r.json({ msgs: [], error: (l as any).error }); return r.json({ msgs: await enrich(l.map((m: any, i: number) => ({ id: m.id ?? m.ts ?? i, ts: m.ts, uid: m.uid, name: m.name || m.user || `#${m.uid}`, body: m.body }))) }); }
+    r.json({ msgs: [] }); });
+  app.get('/api/chat/unread', auth, async (q, r) => { const u = (q as any).user; const c = await cgate.cfg(); if (!c.enabled) return r.json({ global: 0, clan: 0, total: 0, off: true }); const rs = await cgate.readState(u.id); const blocked = ((await store.kvGet(`blocks:${u.id}`)) as number[] | undefined) || [];
+    const g = (await store.kvList('gchat:m:')).map((x: any) => x.value).filter((m: any) => m.id > (rs.global || 0) && m.uid !== u.id && !blocked.includes(m.uid)).length; const cl = await clans.chatList(u.id); const cn = Array.isArray(cl) ? cl.filter((m: any) => (m.ts || 0) > (rs.clan || 0) && m.uid !== u.id).length : 0; r.json({ global: g, clan: cn, total: g + cn }); });
+  app.post('/api/chat/read', auth, async (q, r) => { const u = (q as any).user; const ch = q.body?.channel === 'clan' ? 'clan' : 'global'; const upTo = Number(q.body?.upTo); if (!Number.isFinite(upTo)) return r.status(400).json({ error: 'invalid' }); await cgate.markRead(u.id, ch, upTo); r.json({ ok: true }); });
   app.get('/api/chat/global', auth, async (q, r) => r.json({ msgs: await gchat.list((q as any).user.id, Math.max(0, Number(q.query.after) || 0)) }));
   app.post('/api/chat/global', auth, async (q, r) => { const u = (q as any).user; const o: any = await gchat.post(u.id, u.name || u.username || `#${u.id}`, q.body?.body, (m) => { try { (io as any).emit?.('gchat', m); } catch { /* bağlı değil */ } }); r.status(o.error ? 400 : 200).json(o); });
   app.get('/admin/user-log/:uid', admin, async (q, r) => r.json({ uid: Number(q.params.uid), log: await ulog.list(Number(q.params.uid), Number(q.query.limit) || 100) }));

@@ -4,10 +4,10 @@ import { MemoryStore } from '../server/src/store';
 import { createApp } from '../server/src/app';
 
 const boot = async () => {
-  const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const st = new MemoryStore(); const { server } = createApp(st, { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const j = (m: string, p: string, b?: any, h: any = {}) => fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined });
   const reg = async (n: string) => { const r: any = await (await j('POST', '/api/register', { username: n, password: 'secret1' })).json(); return { id: r.user.id as number, h: { authorization: `Bearer ${r.token}` } }; };
-  return { j, reg, L: { 'x-admin-token': 'bootstrap-token' }, close: () => server.close() };
+  return { st, j, reg, L: { 'x-admin-token': 'bootstrap-token' }, close: () => server.close() };
 };
 describe('admin ops HTTP', () => {
   it('istemci eşitleme + yedek → yönetici profili görür, yönerge verir, oyuncu çeker ve onaylar; yetkisiz erişim yok', async () => {
@@ -38,7 +38,7 @@ describe('admin ops HTTP', () => {
     await w.j('POST', `/admin/ops/directive/${a.id}`, { type: 'patch', params: { clanUnlock: true }, reason: 'destek' }, w.L); const r2 = await w.j('POST', '/api/clan', body, a.h); expect(r2.status).toBe(200); w.close();
   });
   it('yasaklı kelime + klan adı değiştirme + satın alım/şüpheli uçları çalışır', async () => {
-    const w = await boot(); const a = await w.reg('Sohbetci'); await w.j('PUT', '/admin/ops/words', { words: ['yasakli'] }, w.L);
+    const w = await boot(); const a = await w.reg('Sohbetci'); await w.st.kvPut(`level:${a.id}`, 10); await w.j('PUT', '/admin/ops/words', { words: ['yasakli'] }, w.L);
     const m = await w.j('POST', '/api/chat/global', { body: 'bu YASAKLI kelime' }, a.h); expect(m.status).toBeGreaterThanOrEqual(400); expect(JSON.stringify(await m.json())).toContain('banned_word'); await w.j('PUT', '/admin/ops/words', { words: [] }, w.L);
     await w.j('POST', `/admin/ops/directive/${a.id}`, { type: 'patch', params: { set: { managerLevel: 6 } }, reason: 'test' }, w.L); const c: any = await (await w.j('POST', '/api/clan', { name: 'Eski Ad', tag: 'ESK', crest: '01' }, a.h)).json(); expect(c.id).toBeTruthy();
     expect((await w.j('POST', `/admin/ops/clans/${c.id}/rename`, { name: 'Yeni Ad', reason: 'uygunsuz isim' }, w.L)).status).toBe(200); expect(((await (await w.j('GET', '/admin/ops/clans', undefined, w.L)).json()) as any).clans[0].name).toBe('Yeni Ad');

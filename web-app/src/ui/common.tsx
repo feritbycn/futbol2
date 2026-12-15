@@ -1,6 +1,7 @@
 import { nextUserMatch } from '../game/fixtureHub';
 import { ROUTE_MAP } from '../game/routeMap';
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useChat, openChat, pollChat, unreadLabel } from '../game/chat';
 import * as MS from '../game/matchservice';
 import * as AB from '../game/autoBanner';
 import { headerVM } from '../game/headerState';
@@ -96,6 +97,12 @@ export function ErrLogButton() {
       <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => EL.clear()}>{tr ? 'Temizle' : 'Clear'}</button></Modal>}
   </>;
 }
+function ChatButton() {
+  const cfg = useChat((x) => x.cfg), un = useChat((x) => x.unread);
+  useEffect(() => { void pollChat(); const i = setInterval(() => void pollChat(), 30_000); return () => clearInterval(i); }, []);
+  if (!cfg || !cfg.enabled) return null;
+  return <button className="rbtn hdr-chat chat-btn" onClick={() => openChat()} aria-label={un > 0 ? `Sohbet (${un})` : 'Sohbet'}><Icon name="chat" size={18} />{un > 0 && <i className={`dot${un > 99 ? ' dot3' : un > 9 ? ' dot2' : ''}`}>{unreadLabel(un)}</i>}</button>;
+}
 export function ProfileBar() {
   const s = useStore((x) => x.save), go = useStore((x) => x.go), n = useStore((x) => x.notifCount);
   if (!s) return null;
@@ -108,6 +115,7 @@ export function ProfileBar() {
       <div className="hdr-bal"><Capsule kind="gold" icon="coin" img={BAL_ICON.gold} label="Altın" value={compactGem(s.money)} full={`${fullNum(s.money)} Altın`} onOpen={() => go('market', { tab: 'altin' })} /><Capsule kind="gem" icon="gem" img={BAL_ICON.diamond} label="Elmas" value={compactGem(s.diamonds)} full={`${fullNum(s.diamonds)} Elmas`} onOpen={() => go('market', { tab: 'elmas' })} /></div>
       {(() => { const pn = V34.activeCount(s); return <button className="rbtn hdr-proc" onClick={() => go('processes')} aria-label={tr0(s) ? `İşlemler (${pn})` : `Processes (${pn})`}><Icon name="clock" size={18} />{pn > 0 && <i className="dot dot-b">{pn > 99 ? '99+' : pn}</i>}</button>; })()}
       <ErrLogButton />
+      <ChatButton />
       <button className="rbtn hdr-bell" onClick={() => go('notifications')} aria-label={tr0(s) ? 'Bildirimler' : 'Notifications'}><Icon name="bell" size={18} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`} aria-label={`${n}`}>{n > 99 ? '99+' : n}</i>}</button>
     </div>
   );

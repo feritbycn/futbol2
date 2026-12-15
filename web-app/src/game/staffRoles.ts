@@ -1,9 +1,9 @@
 // V4.0.6 — Yönetim rolleri istemci deposu. Rol/etiket SUNUCUDAN gelir; istemci iddiası hiçbir yetki vermez (menü gizleme yalnız kolaylıktır).
 import { create } from 'zustand';
 import { api, getSess } from './online';
-export interface Tag { role: string; label: string; color: string }
-interface St { me: { role: string | null; label: string | null; perms: string[]; founder: boolean } | null; tags: Record<number, Tag | null>; loadedAt: number }
-export interface BadgeCfg { sizeSm: number; sizeLg: number; glow: 'off' | 'low' | 'normal' | 'high'; hidden: string[] }
+export interface Tag { role: string; label: string; color: string; chatColor?: string; icon?: string }
+interface St { me: { role: string | null; label: string | null; color?: string | null; chatColor?: string | null; icon?: string | null; perms: string[]; founder: boolean } | null; tags: Record<number, Tag | null>; loadedAt: number }
+export interface BadgeCfg { sizeSm: number; sizeLg: number; glow: 'off' | 'low' | 'normal' | 'high'; hidden: string[]; chatColors?: boolean; glowOn?: boolean }
 export const useStaff = create<St & { badge: BadgeCfg }>(() => ({ me: null, tags: {}, loadedAt: 0, badge: { sizeSm: 22, sizeLg: 64, glow: 'off', hidden: [] } }));
 let seq = 0, pending = new Set<number>(), tm: any = null;
 export async function refreshMe(): Promise<void> {
