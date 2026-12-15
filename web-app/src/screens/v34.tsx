@@ -27,14 +27,14 @@ const errT = (e?: string) => (e && ERR[e] ? L(...ERR[e]) : L('İşlem yapılamad
 
 /** Gözlemci adayı detayı: kart ön/arka yüz, gerçek istatistikler, aynı ekranda onaylı satın alma ve teklif. */
 function CandDetail({ id, onClose }: { id: string; onClose: () => void }) {
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go);
   const [step, setStep] = useState<'view' | 'confirm' | 'offer'>('view'); const [bid, setBid] = useState(''); const [msg, setMsg] = useState(''); const [done, setDone] = useState(false);
   const cd = V34.candidate(s, id); const q = V34.scoutQuote(s, id); const mine = s.players.find((x) => x.id === id);
   const p = mine || cd?.p; if (!p) return <Modal onClose={onClose}><div className="sm">{L('Futbolcu bulunamadı.', 'Player not found.')}</div><button className="btn sec full" onClick={onClose}>{L('Kapat', 'Close')}</button></Modal>;
   const st = p.stats, m = st?.apps || 0, nd = (v: any) => (m > 0 ? v : '—');
   const rows: [string, any][] = [[L('Maç', 'Apps'), m || '—'], [L('Gol', 'Goals'), nd(st?.goals)], [L('Asist', 'Assists'), nd(st?.assists)], [L('Ortalama puan', 'Avg rating'), m > 0 ? (st.ratingSum / m).toFixed(1) : '—'], [L('Sarı / Kırmızı', 'Yellow / Red'), nd(`${st?.yellow} / ${st?.red}`)]];
   const buy = (bidv?: number) => { const r = mut((x: G.Save) => V34.scoutBuy(x, id, q.price, bidv)); if (r?.ok) { setDone(true); setMsg(L('Satın alındı', 'Purchased')); notify(L('Satın alındı', 'Purchased')); } else setMsg(r?.err === 'counter' ? L(`Teklif reddedildi. Karşı teklif: ${fmt(r.counter || 0)} Altın`, `Rejected. Counter: ${fmt(r.counter || 0)} Altın`) : r?.err === 'price_changed' ? L(`Fiyat değişti: ${fmt(r.counter || 0)} Altın. Yeniden onaylayın.`, 'Price changed.') : errT(r?.err)); };
-  const own = WM.clubName(s, cd?.own ?? null); const go = useStore((x) => x.go); const closed = !q.ok && q.err === 'transfer.windowClosed'; const online = !!getSess();
+  const own = WM.clubName(s, cd?.own ?? null); const closed = !q.ok && q.err === 'transfer.windowClosed'; const online = !!getSess();
   const pre = async () => { const n = WM.negotiate(s, id, 0); const r = await VC.open({ playerId: id, playerName: p.name, fromClub: own, offer: { fee: n.price || q.price || Math.round(p.marketValue), salary: q.salary, seasons: Math.max(2, q.seasonsLeft || 2), signing: 0 } }); if (r.ok) { onClose(); go('vdDeal', { id: r.data.deal.id, p: id }); } else setMsg(L(...(VC.ERR[(r.data as any)?.error || 'offline'] || ['İşlem yapılamadı.', 'Failed.']))); };
   return <Modal onClose={onClose}><div className="tdd"><div className="tdd-l"><FlipBox front={<div style={{ width: '100%' }}><PlayerCard p={p} variant="large" /></div>} back={<CardBack p={p} />} /></div><div className="tdd-r">
     <div className="sm"><b>{p.name}</b> · {p.position} · GEN <b className="gold">{p.ovr}</b>/{p.potential} · {p.age} {L('yaş', 'y')}<br />{own} · {L('Ücret', 'Wage')} ${fmt(q.salary)}/{L('hf', 'wk')} · {L('Sözleşme', 'Contract')} {q.seasonsLeft || '—'} {L('sezon', 'seasons')}</div>
