@@ -1810,7 +1810,7 @@ input[type=radio],input[type=checkbox]{accent-color:#EAC34E}
 .rb-ck{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;background:#EAC34E;color:#1a1200;font-style:normal;font-weight:900;display:grid;place-items:center;font-size:14px}
 .rb-sum{background:#071334;border:1px solid #2a4590;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
 /* V4.0.10 Aşama 67: futbolcu detayı — yatay yerleşim: solda sabit kart, sağda sekmeler; başlık/kapat her zaman erişilebilir */
-.pd2-ov{position:fixed;inset:0;z-index:60;background:#02081aD9;display:flex;align-items:center;justify-content:center;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+.pd2-ov{position:fixed;inset:0;z-index:60;background:#02081aD9;display:flex;align-items:center;justify-content:center;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
 .pd2{width:min(980px,100%);height:min(560px,100%);display:flex;flex-direction:column;background:linear-gradient(180deg,#0e2150,#050d26);border:1px solid #2a56b8;border-radius:16px;overflow:hidden}
 .pd2-h{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #1d3d86;flex:0 0 auto}.pd2-h h2{margin:0;flex:1;font-size:16px;color:#f2d479}
 .pd2-b{flex:1;min-height:0;display:flex;gap:10px;padding:10px}.pd2-l{flex:0 0 33%;max-width:300px;display:flex;flex-direction:column;align-items:center;gap:6px;overflow:auto}

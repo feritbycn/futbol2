@@ -18,11 +18,11 @@ describe('50 teknik direktör kartı', () => {
   it('paket oranları: her pakette toplam %100; erkek 5★ premium yalnız Premium pakette; oranlar önceden hesaplanır', () => {
     for (const g of ['M', 'F'] as const) for (const t of ['bronze', 'silver', 'gold', 'premium'] as const) { const o = K.oddsFor(t, g); expect(Math.round(o.reduce((a, x) => a + x.pct, 0) * 10) / 10).toBe(100); }
     expect(K.oddsFor('gold', 'M').some((o) => o.stars === 5)).toBe(false); expect(K.oddsFor('premium', 'M').some((o) => o.stars === 5)).toBe(true); expect(K.oddsFor('gold', 'F').some((o) => o.stars === 5)).toBe(true);
-    const s = mkSave('M-TR-4') as any; s.gold = 1e6; const seen = new Set<string>(); for (const t of ['bronze', 'silver', 'gold'] as const) for (let i = 0; i < 40; i++) { const pk = K.buyPack(s, t).pack!; const c = K.openPack(s, pk.id).coach!; seen.add(c.cid!); expect(K.charOf(c.cid)!.grp).not.toBe('premium'); }
+    const s = mkSave('M-TR-4') as any; s.diamonds = 1e6; const seen = new Set<string>(); for (const t of ['bronze', 'silver', 'gold'] as const) for (let i = 0; i < 40; i++) { const pk = K.buyPack(s, t).pack!; const c = K.openPack(s, pk.id).coach!; seen.add(c.cid!); expect(K.charOf(c.cid)!.grp).not.toBe('premium'); }
     expect(seen.size).toBeGreaterThan(5);
   });
   it('premium pakette premium karakterler çıkabilir; yıldız veri kaydından (cid), seviye yıldızdan bağımsız; açılış idempotent', () => {
-    const s = mkSave('M-TR-4') as any; s.gold = 1e6; let prem = 0; for (let i = 0; i < 60; i++) { const pk = K.buyPack(s, 'premium').pack!; const c = K.openPack(s, pk.id).coach!; expect(K.openPack(s, pk.id).err).toBe('already_opened'); expect(c.stars).toBe(K.charOf(c.cid)!.stars); if (K.charOf(c.cid)!.grp === 'premium') prem++; }
+    const s = mkSave('M-TR-4') as any; s.diamonds = 1e6; let prem = 0; for (let i = 0; i < 60; i++) { const pk = K.buyPack(s, 'premium').pack!; const c = K.openPack(s, pk.id).coach!; expect(K.openPack(s, pk.id).err).toBe('already_opened'); expect(c.stars).toBe(K.charOf(c.cid)!.stars); if (K.charOf(c.cid)!.grp === 'premium') prem++; }
     expect(prem).toBeGreaterThan(0); const lv = new Set(K.coachSt(s).owned.map((c) => c.level)); expect(lv.size).toBeGreaterThan(1);
   });
   it('kadın ve erkek aynı yıldızda aynı GEN aralığı/ücret kuralı; takım cinsiyetine uygun havuz', () => {

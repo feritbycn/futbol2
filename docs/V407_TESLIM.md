@@ -113,3 +113,12 @@ Yapılmadı / kısmi: 43.2 (saha ve saha kartı büyütme/yüzde oranlı yerleş
 - **63:** AI (simülasyon) rakipler: ayrı veri (`airv:*`, `isSimulation`), 20 özel arma, haftalık rotasyon (%60), belirli (deterministik) haftalık puan, otomatik azaltma eşikleri, gerçek sıra ile genel görünüm sırası ayrı, admin "AI Rakipleri Yönetimi".
 
 **Yapılmadı / doğrulanmadı (dürüst liste):** gerçek cihaz/APK testi yok; Android widget'ta sponsor organizasyon adı/ikonu ve "son güncelleme" yok; widget'ta yenile düğmesi eskiden vardı (değiştirilmedi); kiralık için sahada "KİRALIK" etiketi yok (kiralık oyuncu yalnız maç kurulumunda yerine geçer; kompakt kartta etiket var); push (FCM) ile şikayet sonucu bildirimi yok (yalnız oyun içi); ayarlar kaydırma/klan taşma düzeltmeleri tarayıcıda görsel doğrulanmadı; AI puan ölçeği başlangıç varsayımıdır (admin'den ayarlanır); AI rakip logoları "ilk 20'de benzersiz" için hedef puana göre dağıtılır (tam garanti değil); Aşama 32–34, 43.2, 45.2–45.3, 52, 53.5 hâlâ eksik.
+
+## V4.0.10 (Aşama 65–72)
+**Tamamlanan**
+- 70/71 Ekonomi: ALTIN (normal, eski $ 1:1) + ELMAS (premium). `shared/src/economy2.ts` (dönüşüm, dry-run), `server/src/eco2.ts` (+ `/admin/eco2`, `/api/eco2/config|report`), istemci `game/eco2.ts` + AlertHost. Varsayılan KAPALI; canlıya alma yalnız sahip hesabı (kurucu) + sebep + dry-run onayı ile. Eski değerler `save.eco2.before` arşivinde. Üst bar: yalnız ALTIN/ELMAS; Market: ALTIN | ELMAS | PAKETLER | TAKVİYELER. Premium fiyatlı ürünler (paket, stadyum, mağaza, TD paketi, sezon bileti) elmasa çevrildi (oran 4:1, aşağı yuvarlama, ≥1).
+- 67/68 Futbolcu detayı: sol sabit kart, sağ sekmeler (Genel/Yetenekler/Kariyer/İşlemler), tek dokunuş + "Kartı Çevir", Altın adıyla onaylı satış/uzatma. Aynı bileşen (PlayerDetail) kullanılan her yerde yeni düzen geçerli.
+- 65 Klan yönetimi: konsol Klanlar → "Klanı Yönet" (6 sekme), arama/filtre/sayfalama, kasa önizleme, sebep zorunlu.
+- 66: rozet PNG'leri `yetkili_logolari` ile değiştirildi (mevcut rol sistemi korundu).
+**Dürüst eksikler**: gerçek mağaza SKU/ödeme kaydı denetimi; eski sürüm zorlaması; ELMAS ürünleri Play Billing'e bağlı değil ("yakında"); klan Gelişim/Başvuru sekmeleri salt okunur, kurucu onaylı seviye/XP düzeltmesi yok; üye bildirimleri yok; 66'daki tekil yetki seçimi ve "Yetkilendirme" sekmesi yapılmadı (mevcut rol sistemi kullanılıyor); cihaz/APK testi yok; bazı JSX "$" metinleri kalmış olabilir.
+**Geri alma**: `PUT /admin/eco2 {live:false}` yeni geçişleri durdurur; geçmiş cihazlarda `save.eco2.before` ile elle geri yüklenir.

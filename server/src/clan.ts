@@ -111,8 +111,10 @@ export class ClanService {
   /** Yönetici: klan adı/etiketi değiştirme (benzersizlik korunur). */
   // ───────── V4.0.7 Aşama 17: Admin oyuncu detayından klan yönetimi (hepsi gerekçeli, denetim kayıtlı; klan içi roller global yetki DEĞİLDİR) ─────────
   /** Oyuncunun klanı: yalnız KAYITLI alanlar (olmayan alan uydurulmaz → null). */
-  async adminClanView(uid: number) {
-    const c = await this.clanOf(uid); if (!c) return null; const doc = await this.ledgerDoc(c.id);
+  async adminClanView(uid: number) { const c = await this.clanOf(uid); return c ? this.adminClanViewC(c) : null; }
+  async adminClanViewById(id: number) { const c = await this.getClan(id); return c ? this.adminClanViewC(c) : null; }
+  async adminClanViewC(c: Clan) {
+    const doc = await this.ledgerDoc(c.id);
     return { id: c.id, name: c.name, tag: c.tag, crest: c.crest, desc: c.desc, createdAt: c.createdAt, leaderId: c.leaderId, centerLevel: c.centerLevel, capacity: (await this.centerInfo(c)).cap, xp: c.xp, prestige: c.prestige, balance: c.balance, joinMode: c.joinMode, minLevel: c.minLevel, applications: c.applications.length, memberCount: Object.keys(c.members).length, stats: c.stats,
       members: Object.values(c.members).map((m) => ({ userId: m.userId, name: m.name, role: m.role, joinedAt: m.joinedAt, lastActive: m.lastActive })).sort((a, b) => S.ROLE_RANK[b.role] - S.ROLE_RANK[a.role] || a.joinedAt - b.joinedAt),
       ledger: doc.entries.slice(-20).reverse().map((e) => ({ id: e.id, ts: e.ts, dir: e.dir, source: e.source, amount: e.amount, prev: e.prev, next: e.next, actor: e.actor, note: e.note })) };
