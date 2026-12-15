@@ -2,7 +2,7 @@
 import { FxName } from '../ui/FxName';
 import React, { useCallback, useEffect, useState } from 'react';
 import { getLang } from '../i18n';
-import { api } from '../game/online';
+import { api, getSess } from '../game/online';
 import { useStore } from '../game/store';
 import { Page } from './main';
 import { Modal } from '../ui/common';
@@ -10,7 +10,7 @@ import { Select } from '../ui/Select';
 import { refreshBadge } from '../game/friendsLive';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
-const ERR: Record<string, [string, string]> = { not_found: ['Kullanıcı bulunamadı', 'User not found'], self: ['Kendinize istek gönderemezsiniz', 'Cannot target yourself'], pending: ['İstek zaten bekliyor', 'Already pending'], already_friends: ['Zaten arkadaşsınız', 'Already friends'], blocked: ['Engel nedeniyle yapılamaz', 'Blocked'], not_friends: ['Önce arkadaş olmalısınız', 'Not friends'], dm_closed: ['Kullanıcı mesajları kapattı', 'User closed DMs'], muted: ['Susturuldunuz', 'You are muted'], rate_limit: ['Çok hızlı', 'Too fast'], no_clan: ['Klan üyeliğiniz yok', 'Not in a clan'], forbidden: ['Yetkiniz yok', 'No permission'], friend_limit: ['Arkadaş sınırı', 'Friend limit'], no_server: ['Çevrimiçi hesap gerekli', 'Online account required'], rival_limit: ['En fazla 3 ezeli rakip', 'Max 3 rivals'], no_previous_match: ['Önce bir maç oynanmalı', 'Play a match first'], no_club: ['İki tarafın da kulübü olmalı', 'Both need a club'] };
+const ERR: Record<string, [string, string]> = { chal_daily: ['Bugünkü dostluk maçı daveti sınırına ulaştın.', 'Daily friendly-invite limit reached.'], chal_peer: ['Bu kişiye bugün çok davet gönderdin.', 'Too many invites to this player today.'], chal_expired: ['Davetin süresi doldu.', 'Invite expired.'], not_found: ['Kullanıcı bulunamadı', 'User not found'], self: ['Kendinize istek gönderemezsiniz', 'Cannot target yourself'], pending: ['İstek zaten bekliyor', 'Already pending'], already_friends: ['Zaten arkadaşsınız', 'Already friends'], blocked: ['Engel nedeniyle yapılamaz', 'Blocked'], not_friends: ['Önce arkadaş olmalısınız', 'Not friends'], dm_closed: ['Kullanıcı mesajları kapattı', 'User closed DMs'], muted: ['Susturuldunuz', 'You are muted'], rate_limit: ['Çok hızlı', 'Too fast'], no_clan: ['Klan üyeliğiniz yok', 'Not in a clan'], forbidden: ['Yetkiniz yok', 'No permission'], friend_limit: ['Arkadaş sınırı', 'Friend limit'], no_server: ['Çevrimiçi hesap gerekli', 'Online account required'], rival_limit: ['En fazla 3 ezeli rakip', 'Max 3 rivals'], no_previous_match: ['Önce bir maç oynanmalı', 'Play a match first'], no_club: ['İki tarafın da kulübü olmalı', 'Both need a club'] };
 const msg = (e?: string) => (e && ERR[e] ? ERR[e][getLang() === 'tr' ? 0 : 1] : e || 'err');
 const pres = (p: any) => (p?.state === 'online' ? L('Çevrimiçi', 'Online') : p?.state === 'recent' ? L(`Son aktif ${p.minutes} dk`, `Active ${p.minutes} min ago`) : p?.state === 'hidden' ? L('Gizli', 'Hidden') : L('Çevrimdışı', 'Offline'));
 export function FriendsScreen() {
@@ -27,7 +27,7 @@ export function FriendsScreen() {
   if (guest) return <Page title={L('Arkadaşlarım', 'Friends')} back><div className="card"><b>{L('Arkadaşlar için çevrimiçi hesap gerekir', 'An online account is required for friends')}</b><p className="sm mut">{L('Misafir hesaplar arkadaş ekleyemez ve mesajlaşamaz. Ayarlar > Hesabım bölümünden giriş yapabilirsin.', 'Guest accounts cannot add friends or message. Sign in from Settings > My account.')}</p></div></Page>;
   return <Page title={L('Arkadaşlar ve mesajlar', 'Friends & messages')} back>
     <div className="seg scroll" style={{ marginBottom: 8 }}>{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} style={{ minHeight: 44 }} onClick={() => setTab(k)}>{l}</button>)}</div>
-    {tab === 'friends' && <><div className="card"><b>{L('Arkadaş ekle', 'Add friend')}</b><FindBox act={act} count={d?.friends?.length || 0} pending={d?.sent?.length || 0} /></div>
+    {tab === 'friends' && <><FriendCode notify={notify} /><div className="card"><b>{L('Arkadaş ekle', 'Add friend')}</b><FindBox act={act} count={d?.friends?.length || 0} pending={d?.sent?.length || 0} /></div>
       {(d?.friends || []).map((f: any) => <button key={f.id} className="card row2 sm" style={{ width: '100%', minHeight: 44, textAlign: 'left' }} onClick={() => open(f)}><span style={{ flex: 1 }}><FxName kind="user" id={f.id}><b>{f.name}</b></FxName>{f.rival && ' ⚔'}<br /><span className="mut">{pres(f.presence)}</span></span>{f.unread > 0 && <b className="gold">{f.unread}</b>}<b className="gold">{L('Mesaj', 'Message')}</b></button>)}
       {d && d.friends.length === 0 && <div className="card sm mut">{L('Henüz arkadaş yok.', 'No friends yet.')}</div>}</>}
     {tab === 'req' && <>{(d?.requests || []).map((r: any) => <div key={r.from} className="card row2 sm"><span style={{ flex: 1 }}><b>{r.name}</b><br /><span className="mut">{L('Arkadaşlık isteği', 'Friend request')}</span></span><button className="btn sm" style={{ minHeight: 44 }} onClick={() => act('/api/social/respond', { userId: r.from, accept: true }, L('Kabul edildi', 'Accepted'))}>{L('Kabul', 'Accept')}</button><button className="btn sm sec" style={{ minHeight: 44 }} onClick={() => act('/api/social/respond', { userId: r.from, accept: false }, L('Reddedildi', 'Declined'))}>{L('Red', 'Decline')}</button><button className="btn sm sec" style={{ minHeight: 44 }} onClick={() => act('/api/social/block', { userId: r.from }, L('Engellendi', 'Blocked'))}>{L('Engelle', 'Block')}</button></div>)}
@@ -48,6 +48,7 @@ export function FriendsScreen() {
         <button className="btn sm sec" style={{ minHeight: 44 }} onClick={() => act('/api/social/rival', { userId: peer.id, on: !(d?.friends || []).find((f: any) => f.id === peer.id)?.rival }, L('Güncellendi', 'Updated'))}>⚔ {L('Ezeli rakip', 'Rival')}</button>
         <button className="btn sm sec" style={{ minHeight: 44 }} onClick={() => act('/api/social/challenge', { userId: peer.id, kind: 'friendly' }, L('Dostluk maçı daveti gönderildi', 'Friendly invited'))}>{L('Dostluk maçı', 'Friendly')}</button>
         <button className="btn sm sec" style={{ minHeight: 44 }} disabled={!h2h?.h2h?.log?.length} onClick={() => act('/api/social/challenge', { userId: peer.id, kind: 'rematch' }, L('Rövanş daveti gönderildi', 'Rematch invited'))}>{L('Rövanş', 'Rematch')}</button>
+        {h2h?.open && h2h.open.from === (getSess()?.id ?? -1) && <button className="btn sm sec" style={{ minHeight: 44 }} onClick={() => act('/api/social/challenge/cancel', { userId: peer.id }, L('Davet iptal edildi', 'Invite cancelled'), () => open(peer))}>{L('Daveti iptal et', 'Cancel invite')}</button>}
         {h2h?.open && h2h.open.to !== peer.id && <button className="btn sm" style={{ minHeight: 44 }} onClick={() => act('/api/social/challenge/accept', { userId: peer.id }, L('Maç oynandı', 'Match played'), () => open(peer))}>{L('Daveti kabul et', 'Accept')}</button>}
         <button className="btn sm sec" style={{ minHeight: 44 }} onClick={() => act('/api/social/report', { target: peer.id, kind: 'dm', reason: 'DM' }, L('Şikayet iletildi', 'Reported'))}>{L('Şikayet', 'Report')}</button>
         <button className="btn sm sec" style={{ minHeight: 44 }} onClick={() => act('/api/social/block', { userId: peer.id }, L('Engellendi', 'Blocked'), () => setPeer(null))}>{L('Engelle', 'Block')}</button>
@@ -56,6 +57,14 @@ export function FriendsScreen() {
       {h2h?.h2h && <div className="sm mut" style={{ marginTop: 6 }}>{L('Baş başa', 'Head to head')}: {h2h.h2h.aw}-{h2h.h2h.d}-{h2h.h2h.bw}</div>}
     </Modal>}
   </Page>;
+}
+/** Aşama 29: arkadaşlık kodum = mevcut Oyuncu ID (FI-…); kopyala / paylaş (Android paylaşım sayfası, Web Share, yoksa kopyala). */
+function FriendCode({ notify }: { notify: (m: string) => void }) {
+  const code = getSess()?.pid || ''; if (!code) return <div className="card sm mut">{L('Arkadaşlık kodun yükleniyor… (çevrimiçi hesap gerekir)', 'Loading your friend code… (online account required)')}</div>;
+  const text = L(`Futbol İmparatorluğu'nda beni arkadaş olarak ekle! Arkadaşlık kodum: ${code}`, `Add me as a friend in Football Empire! My friend code: ${code}`);
+  const copy = async () => { try { await navigator.clipboard.writeText(code); notify(L('Kod kopyalandı', 'Code copied')); } catch { notify(L('Kopyalanamadı; kodu elle yaz: ', 'Could not copy; type it: ') + code); } };
+  const share = async () => { try { const cap: any = (window as any).Capacitor?.Plugins?.Share; if (cap?.share) { await cap.share({ title: 'Futbol İmparatorluğu', text }); return; } if (navigator.share) { await navigator.share({ title: 'Futbol İmparatorluğu', text }); return; } } catch (e: any) { if (e?.name === 'AbortError') return; } await copy(); };
+  return <div className="card"><b>{L('Arkadaşlık kodum', 'My friend code')}</b><div className="row2" style={{ gap: 8, marginTop: 6, flexWrap: 'wrap' }}><code style={{ fontSize: 18, letterSpacing: 1 }}>{code}</code><button className="btn sm sec" style={{ minHeight: 44 }} onClick={copy}>{L('Kopyala', 'Copy')}</button><button className="btn sm" style={{ minHeight: 44 }} onClick={share}>{L('Paylaş', 'Share')}</button></div><div className="sm mut" style={{ marginTop: 4 }}>{L('Arkadaşın bu kodu "Arkadaş ekle" kutusuna yazar; istek senin onayınla kabul edilir.', 'Your friend types this code into "Add friend"; the request needs your approval.')}</div></div>;
 }
 function AnnounceForm({ onDone, notify }: { onDone: () => void; notify: (m: string) => void }) {
   const [title, setTitle] = useState(''), [body, setBody] = useState(''), [aud, setAud] = useState<'all' | 'officers'>('all');

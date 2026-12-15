@@ -5,7 +5,7 @@ import * as S from '@fi/shared';
 import type { Store } from './store';
 
 type Err = { error: string };
-export type AdCat = 'penalty' | 'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'clan' | 'analysis' | 'time';
+export type AdCat = 'penalty' | 'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'clan' | 'analysis' | 'time' | 'rental' | 'daily' | 'lowpack';
 interface Pend { cat: AdCat; pid: string; pen?: string; kind?: S.PenaltyKind; exp: number }
 interface UState { day: number; total: number; cats: Record<string, number>; players: string[]; byTarget: Record<string, number>; pen: Record<string, number>; penDay: Record<string, number>; pend: Record<string, Pend>; done: string[]; log: any[] }
 const CAT_LIMIT = (cat: AdCat, c: S.DiscCfg) => (cat === 'penalty' ? c.catAdsPerDay : c.limits[cat]);
@@ -80,9 +80,12 @@ export class DiscService {
       if (p.cat === 'penalty') { need = S.adsNeeded(p.kind!, c); progress = (u.pen[p.pen!] || 0) + 1; if (!u.players.includes(p.pid)) u.players.push(p.pid);
         if (progress >= need) { delete u.pen[p.pen!]; u.penDay[p.pen!] = 1; } else { u.pen[p.pen!] = progress; reduced = false; } }
       else if (p.cat === 'fitness' || p.cat === 'morale') u.byTarget[`${p.cat}:${p.pid}`] = 1;
+      else if (p.cat === 'rental' || p.cat === 'daily' || p.cat === 'lowpack') u.byTarget[`ok:${p.cat}:${p.pid}`] = 1; // Aşama 28/30: doğrulanmış reklamın tek kullanımlık jetonu (ilgili servis tüketir)
       u.log.unshift({ t, id: nonce.slice(0, 8), cat: p.cat, pid: p.pid, pen: p.pen, progress, need, reduced, verified: !!tx || 'test' }); await this.save(uid, u); await this.bump((d) => { d.commits++; d.cats[p.cat] = (d.cats[p.cat] || 0) + 1; if (p.cat === 'penalty' && reduced) d.reduced++; }); return { ok: true, reduced, progress, need, cat: p.cat };
     });
   }
+  /** Doğrulanmış (SSV/test commit) reklam jetonunu tek seferlik tüketir; yoksa false. Başka servis (kiralama, günlük bonus) ödülü yalnız bununla verir. */
+  async consumeAd(uid: number, cat: 'rental' | 'daily' | 'lowpack', pid: string): Promise<boolean> { return this.lock(async () => { const u = await this.load(uid); const k = `ok:${cat}:${pid}`; if (!u.byTarget[k]) return false; delete u.byTarget[k]; await this.save(uid, u); return true; }); }
   /** Ceza doğal yoldan bitince ilerleme kapatılır. */
   async closePenalty(uid: number, pen: string) { return this.lock(async () => { const u = await this.load(uid); delete u.pen[pen]; await this.save(uid, u); return { ok: true }; }); }
 }

@@ -1,0 +1,9 @@
+// V4.0.7 Aşama 30: yeni menajer 7 günlük ödül takvimi + küçük günlük ücretsiz hediye. Saf kurallar (sunucu + istemci).
+export type StarterKind = 'money' | 'diamonds' | 'pack' | 'player';
+export interface StarterDay { kind: StarterKind; amount?: number; pack?: 'bronze' | 'silver' | 'gold'; minOvr?: number; maxOvr?: number }
+export interface StarterCfg { enabled: boolean; days: StarterDay[]; gift: { enabled: boolean; money: number }; version: number; updatedAt: number; by: string }
+export const STARTER_DEFAULTS: StarterCfg = { enabled: true, days: [{ kind: 'money', amount: 25_000 }, { kind: 'diamonds', amount: 10 }, { kind: 'pack', pack: 'silver' }, { kind: 'money', amount: 50_000 }, { kind: 'diamonds', amount: 20 }, { kind: 'pack', pack: 'gold' }, { kind: 'player', minOvr: 70, maxOvr: 75 }], gift: { enabled: true, money: 3_000 }, version: 1, updatedAt: 0, by: '' };
+export function validateStarter(c: Partial<StarterCfg>): string[] {
+  const e: string[] = []; if (c.days !== undefined) { const d = c.days; if (!Array.isArray(d) || d.length !== 7) e.push('days'); else d.forEach((x, i) => { const ok = x && (x.kind === 'money' ? Number.isInteger(x.amount) && x.amount! > 0 && x.amount! <= 1_000_000 : x.kind === 'diamonds' ? Number.isInteger(x.amount) && x.amount! > 0 && x.amount! <= 500 : x.kind === 'pack' ? ['bronze', 'silver', 'gold'].includes(x.pack as string) : x.kind === 'player' ? Number.isInteger(x.minOvr) && Number.isInteger(x.maxOvr) && x.minOvr! >= 50 && x.maxOvr! >= x.minOvr! && x.maxOvr! <= 85 : false); if (!ok) e.push(`day${i + 1}`); }); }
+  if (c.gift !== undefined && (!c.gift || typeof c.gift.enabled !== 'boolean' || !Number.isInteger(c.gift.money) || c.gift.money < 0 || c.gift.money > 50_000)) e.push('gift'); if (c.enabled !== undefined && typeof c.enabled !== 'boolean') e.push('enabled'); return e;
+}

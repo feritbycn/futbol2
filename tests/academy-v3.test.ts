@@ -11,7 +11,7 @@ const rich = () => { const s = mkSave('M-TR-1'); s.money = 5e6; s.staff.scout = 
 const nextSeason = (s: G.Save) => { const lg = G.leagueOf(s.leagueId); playRounds(s, lg.teams * 2 - 2 - (s.round - 1), pol); G.startNextSeason(s, G.endSeason(s)); };
 describe('35/64 akademi ve gözlemciler', () => {
   it('sezon girişi gençler üretir (sezonda bir kez), kapasite ve potansiyel/özel yetenek; sezon sonu gelişir, ovr potansiyeli aşmaz', () => {
-    const s = rich(); expect(A.intake(s)).toBeGreaterThan(0); expect(A.intake(s)).toBe(0); const a = A.aOf(s); expect(a.youth.length).toBeLessThanOrEqual(A.capacity(s)); expect(a.youth.every((y) => y.age <= 16 && y.potential >= y.ovr)).toBe(true);
+    const s = rich(); expect(A.intake(s)).toBeGreaterThan(0); expect(A.intake(s)).toBe(0); const a = A.aOf(s); expect(a.youth.length).toBeLessThanOrEqual(A.capacity(s)); expect(a.youth.every((y) => y.age >= 16 && y.age <= 17 && y.potential >= y.ovr && y.potential >= A.potRange(s)[0] && y.potential <= A.potRange(s)[1])).toBe(true);
     const y0 = a.youth[0], ovr0 = y0.ovr, id = y0.id; nextSeason(s); const y1 = A.aOf(s).youth.find((y) => y.id === id)!; expect(y1.age).toBe(y0.age); expect(y1.ovr).toBeGreaterThan(ovr0); expect(y1.ovr).toBeLessThanOrEqual(y1.potential); expect(A.aOf(s).youth.length).toBeGreaterThan(0);
   });
   it('profesyonel geçiş: 18 yaş şartı, indirimli sözleşme, tek kayıt, dünya kaydı; kadro dolu ise reddedilir', () => {

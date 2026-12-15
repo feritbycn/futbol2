@@ -2224,6 +2224,7 @@
   "news.fdk.final": "{no}: Decision is final and executed ({n} match(es)).",
   "menu.stock": "Card storage (400)",
   "menu.celebrate": "Celebration & Derby",
+  "news.rental.end": "Your rental player finished his matches; your original player is back in the XI.",
   "news.celebration": "Celebration held: {name}",
   "menu.coachHub": "Head Coach & Bonus",
   "notif.autoNext": "Auto: next match {opp} (round {round}) – {date} · {left} left",

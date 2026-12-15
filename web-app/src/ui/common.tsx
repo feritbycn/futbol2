@@ -38,8 +38,10 @@ export function Modal({ onClose, children }: { onClose: () => void; children: Re
 export const money = (n: number) => (Math.abs(n) >= 10_000_000 ? fmt(n) : Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : undefined));
 
 /** Bakiye kapsülü: uzun değer kompakt gösterilir (örn. 3,00B); değere dokununca TAM tutar açılır/kapanır. Değer kaybı yok. */
-export function Capsule({ icon, value, onPlus, kind, full }: { icon: string; value: string; onPlus?: () => void; kind: 'gold' | 'gem'; full?: string }) {
+export function Capsule({ icon, value, onPlus, kind, full, img, onOpen, label }: { icon: string; value: string; onPlus?: () => void; kind: 'gold' | 'gem'; full?: string; img?: string; onOpen?: () => void; label?: string }) {
   const [open, setOpen] = React.useState(false); const can = !!full && full !== value;
+  /* Aşama 39: tüm kapsül dokunulabilir → Market; ikon küçük görsel; tam tutar Market'te ve erişilebilir etikette */
+  if (onOpen) return <button className={`cap ${kind} cap-open`} onClick={onOpen} aria-label={`${label || ''} ${full || value}`.trim()} title={full || value}><img src={img} alt="" width={18} height={18} /><b>{value}</b><span className="cap-plus" aria-hidden>+</span></button>;
   return <div className={`cap ${kind}`}><Icon name={icon} size={18} />{can ? <button className="capv" aria-label={full} aria-expanded={open} onClick={() => setOpen((o) => !o)}><b>{open ? full : value}</b></button> : <b>{value}</b>}{onPlus && <button aria-label="+" onClick={onPlus}><Icon name="plus" size={13} /></button>}</div>;
 }
 const fullNum = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : undefined);
@@ -102,7 +104,7 @@ export function ProfileBar() {
         <span className="pb-id"><button className="hc-l1" onClick={() => go('profile')} title={s.club.name}><FxName kind="user" id={getSess()?.id}><b>{s.club.name}</b></FxName><i className="hc-lv">Lv.{s.managerLevel}</i></button>
           <button className="hc-l2" onClick={() => go('clan')} title={s.clan ? s.clan.name : (tr0(s) ? 'Klan yok' : 'No clan')}>{s.clan ? <><Crest id={s.clan.crest} size={13} /><FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></> : <span className="mut">{tr0(s) ? 'Klan yok' : 'No clan'}</span>}</button></span></div>
       <HeaderCaps />
-      <div className="hdr-bal"><Capsule kind="gold" icon="coin" value={`$${money(s.money)}`} full={fullNum(s.money)} onPlus={() => go('store')} /><Capsule kind="gem" icon="gem" value={compactGem(s.diamonds)} full={fullNum(s.diamonds)} onPlus={() => go('store')} /></div>
+      <div className="hdr-bal"><Capsule kind="gold" icon="coin" img="/assets/market/ic-dollar.webp" label={tr0(s) ? 'Dolar' : 'Dollars'} value={`$${money(s.money)}`} full={`$${fullNum(s.money)}`} onOpen={() => go('market', { tab: 'para' })} /><Capsule kind="gold" icon="coin" img="/assets/market/ic-gold.webp" label={tr0(s) ? 'Altın' : 'Gold'} value={compactGem((s as any).gold ?? 0)} full={fullNum((s as any).gold ?? 0)} onOpen={() => go('market', { tab: 'altin' })} /><Capsule kind="gem" icon="gem" img="/assets/market/ic-diamond.webp" label={tr0(s) ? 'Elmas' : 'Diamonds'} value={compactGem(s.diamonds)} full={fullNum(s.diamonds)} onOpen={() => go('market', { tab: 'elmas' })} /></div>
       {(() => { const pn = V34.activeCount(s); return <button className="rbtn hdr-proc" onClick={() => go('processes')} aria-label={tr0(s) ? `İşlemler (${pn})` : `Processes (${pn})`}><Icon name="clock" size={18} />{pn > 0 && <i className="dot dot-b">{pn > 99 ? '99+' : pn}</i>}</button>; })()}
       <ErrLogButton />
       <button className="rbtn hdr-bell" onClick={() => go('notifications')} aria-label={tr0(s) ? 'Bildirimler' : 'Notifications'}><Icon name="bell" size={18} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`} aria-label={`${n}`}>{n > 99 ? '99+' : n}</i>}</button>

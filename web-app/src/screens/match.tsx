@@ -83,6 +83,7 @@ export function PreMatch() {
             <div className="pm2-col">
               <div className="pm2-card pm2-chk" aria-label={tr ? 'Maç hazırlığı' : 'Match preparation'}><div className="row" style={{ gap: 8 }}><b className="sp">{tr ? 'Maç Hazırlığı' : 'Match prep'}</b><span className="gold" title={tr ? 'Tamamlanan uygulanabilir adım / toplam' : 'Done / applicable steps'}>%{pl.pct} · {pl.done}/{pl.applicable}</span></div><div className="bar y" role="progressbar" aria-valuenow={pl.pct} style={{ margin: '4px 0' }}><i style={{ width: `${pl.pct}%` }} /></div>
                 <div className="pm2-cl">{pl.items.filter((i) => i.applicable).map((i) => <button key={i.id} className={`pm2-ci${i.done ? ' ok' : ''}`} onClick={() => go(i.go, i.params)}><i>{i.done ? '✓' : i.mandatory ? '!' : '○'}</i><span><b>{tr ? i.tr : i.en}</b><small>{i.detail}</small></span></button>)}</div></div>
+              {!cupSel && <RentalBox fid={f.id} />}
               <div className="pm2-card pm2-plan"><b className="sm">📋 {lg ? 'Oyun Planı' : 'Game plan'}</b><div className="pm2-seg">{(['auto', 'mixed', 'manual'] as const).map((m) => <button key={m} className={s.mode === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.mode = m; })}>{t(`match.${m}`)}</button>)}</div><small className="mut">{t(`match.${s.mode}Desc`)}</small>
                 <b className="sm">⚡ {lg ? 'Maç Türü / Hız' : 'Match type / speed'}</b><div className="pm2-seg">{watch.map((m) => <button key={m} className={s.watch === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.watch = m; })}>{t(`match.watch.${m}`)}</button>)}</div></div>
             </div>
@@ -96,6 +97,7 @@ export function PreMatch() {
 }
 
 import { autoLine } from '../game/assistant';
+import { RentalBox } from '../ui/RentalBox';
 import { SubView } from '../ui/SubView';
 import * as V34 from '../game/v34';
 import * as O from '../game/oppAnalysis';

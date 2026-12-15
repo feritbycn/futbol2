@@ -281,18 +281,20 @@ export class ClanService {
   async invite(actor: number, target: number): Promise<{ ok: true } | Err> {
     return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[actor].role, 'invite')) return { error: 'forbidden' }; if (!c.invites.includes(target)) c.invites.push(target); await this.putClan(c); return { ok: true as const }; });
   }
+  /** Aşama 37: klan bağı bitince eski üyelerle pazar engeli süresi başlar (gm:brk). */
+  private async markBreak(uid: number, others: string[]) { const at = this.now(); for (const o of others.slice(0, 60)) { const b = Number(o); if (!b || b === uid) continue; await this.store.kvPut(`gm:brk:${uid < b ? `${uid}|${b}` : `${b}|${uid}`}`, { at }); } }
   async leave(uid: number): Promise<{ ok: true } | Err> {
     return this.lock(async () => {
       const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' };
       if (c.leaderId === uid && Object.keys(c.members).length > 1) return { error: 'transfer_leadership_first' };
-      delete c.members[uid]; await this.store.kvDel(`userclan:${uid}`); await this.store.kvPut(`leftat:${uid}`, this.now()); await this.ap.revokeIssuer(c.id, uid, uid);
+      await this.markBreak(uid, Object.keys(c.members)); delete c.members[uid]; await this.store.kvDel(`userclan:${uid}`); await this.store.kvPut(`leftat:${uid}`, this.now()); await this.ap.revokeIssuer(c.id, uid, uid);
       if (!Object.keys(c.members).length) { c.balance = c.balance; await this.putClan({ ...c, members: {} }); } else await this.putClan(c);
       await this.news(c.id, 'member_leave', { uid }); return { ok: true as const };
     });
   }
   async kick(actor: number, target: number): Promise<{ ok: true } | Err> {
     return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!S.can(c.members[actor].role, 'kick') || S.ROLE_RANK[c.members[actor].role] <= S.ROLE_RANK[c.members[target].role]) return { error: 'forbidden' };
-      delete c.members[target]; await this.store.kvDel(`userclan:${target}`); await this.store.kvPut(`leftat:${target}`, this.now()); await this.ap.revokeIssuer(c.id, target, actor); await this.putClan(c); await this.news(c.id, 'member_kick', { uid: target }); return { ok: true as const }; });
+      await this.markBreak(target, Object.keys(c.members)); delete c.members[target]; await this.store.kvDel(`userclan:${target}`); await this.store.kvPut(`leftat:${target}`, this.now()); await this.ap.revokeIssuer(c.id, target, actor); await this.putClan(c); await this.news(c.id, 'member_kick', { uid: target }); return { ok: true as const }; });
   }
   async setRole(actor: number, target: number, role: S.Role): Promise<{ ok: true } | Err> {
     return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!S.can(c.members[actor].role, 'setRoles') || target === actor) return { error: 'forbidden' };

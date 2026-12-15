@@ -2224,6 +2224,7 @@
   "news.fdk.final": "{no}: Karar kesinleşti ve uygulandı ({n} maç).",
   "menu.stock": "Kart deposu (400)",
   "menu.celebrate": "Kutlama ve Derbi",
+  "news.rental.end": "Kiralık oyuncunun maçları tamamlandı; eski oyuncun ilk 11'e geri döndü.",
   "news.celebration": "Kutlama yapıldı: {name}",
   "menu.coachHub": "Teknik Direktör ve Prim",
   "notif.autoNext": "Otomatik: sıradaki maç {opp} ({round}. hafta) – {date} · kalan {left}",

@@ -72,6 +72,12 @@ import { Support } from './support';
 import { registerSupport } from './supportRoutes';
 import { CentralLedger, CURRENCIES } from './ledger';
 import { RiskEngine } from './risk';
+import { Rental } from './rental';
+import { CareerEvents } from './careerEvents';
+import { AcademyCfgSvc } from './academyCfg';
+import { MarketOps } from './marketOps';
+import { StarterCal } from './starterCal';
+import { NewPlayer } from './newPlayer';
 import { VerbalDeals } from './verbalDeals';
 import { CloudSave, registerCloud } from './cloudsave';
 import { Bucket } from './boot';
@@ -393,6 +399,12 @@ export function createApp(store: Store, cfg: Cfg) {
   app.put('/admin/transfer/windows/:scope', admin, async (q, r) => { const sc = String(q.params.scope) as 'online' | 'clan'; if (sc !== 'online' && sc !== 'clan') return r.status(400).json({ ok: false, err: 'bad_scope' }); const b: any = q.body || {}; const who = String((q as any).admin?.name || 'admin'); const why = String(b.reason || '');
     const o = b.action === 'weekly' ? await tw.setWeekly(sc, { openDow: Number(b.openDow), closeDow: Number(b.closeDow) }, who, why) : b.action === 'extra' || b.action === 'block' ? await tw.plan(sc, b.action, { id: b.id, from: Number(b.from), to: Number(b.to) }, who, why) : b.action === 'remove' ? await tw.remove(sc, String(b.id || ''), who, why) : b.action === 'extend' ? await tw.extend(sc, Number(b.closeAt), who, why) : { ok: false as const, err: 'bad_action' }; r.status((o as any).ok ? 200 : 400).json(o); });
   const gmUser = (q: any) => (q as any).user.id as string;
+  gm.audit = (e) => adminAuth.audit(e);
+  gm.blocked = async (a: string, b: string) => { const A = Number(a), B = Number(b); if (!A || !B || A === B) return false; const c = await gm.cfg(); const now = (cfg.now || Date.now)();
+    const fr = await socialSvc?.list(A).then((x: any) => (x.friends || []).some((f: any) => Number(f.id) === B)).catch(() => false); if (fr) return true;
+    const ca = await clans.clanOf(A), cb = await clans.clanOf(B); if (ca && cb && ca.id === cb.id) return true;
+    const brk = (await store.kvGet(`gm:brk:${A < B ? A + '|' + B : B + '|' + A}`)) as { at: number } | undefined; if (brk && now - brk.at < c.relationBlockDays * 86400_000) return true;
+    const dev = await (opsRef as any)?.sameDevice(A).catch(() => [] as number[]) || []; return dev.includes(B); /* bağlı (aynı cihaz) hesap; yalnız IP eşleşmesi engellemez */ };
   app.get('/api/gm/browse', auth, async (q, r) => { if (!(await flags.all()).globalMarket) return r.json({ enabled: false, items: [], total: 0 }); const n = (v: any) => (v === undefined || v === '' ? undefined : Number(v)); const x = q.query as any; r.json({ enabled: true, ...(await gm.browse(gmUser(q), { pos: x.pos, minOvr: n(x.minOvr), maxOvr: n(x.maxOvr), minAge: n(x.minAge), maxAge: n(x.maxAge), country: x.country, gender: x.gender, minPrice: n(x.minPrice), maxPrice: n(x.maxPrice), sort: x.sort, page: n(x.page), size: n(x.size) })) }); });
   app.post('/api/gm/list', auth, async (q, r) => { const o = await gm.list(gmUser(q), { assetId: String(q.body?.assetId || ''), source: q.body?.source, snap: q.body?.snap, price: Number(q.body?.price), inMatch: !!q.body?.inMatch, accountCreatedAt: (q as any).user.createdAt }); r.status(o.ok ? 200 : 400).json(o); });
   app.post('/api/gm/buy', auth, async (q, r) => { const o = await gm.buy(gmUser(q), String(q.body?.id || ''), q.body?.price != null ? Number(q.body.price) : undefined); r.status(o.ok ? 200 : 400).json(o); });
@@ -401,6 +413,19 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/gm/balance', auth, async (q, r) => r.json({ balance: await gm.balance(gmUser(q)) }));
   app.get('/api/gm/ledger', auth, async (q, r) => r.json({ items: (await gm.ledger(gmUser(q))).slice(0, 100) }));
   app.get('/api/gm/stats', auth, async (q, r) => { const pos = String(q.query.pos || ''); r.json({ d7: await gm.priceStats(pos, 7), d30: await gm.priceStats(pos, 30) }); });
+  app.get('/api/gm/value', auth, async (q, r) => { const x = q.query as any; const ovr = Number(x.ovr), age = Number(x.age), pos = String(x.pos || ''); if (!pos || !Number.isFinite(ovr) || !Number.isFinite(age)) return r.status(400).json({ ok: false, err: 'bad_input' }); r.json({ ok: true, ...(await gm.valueAnalysis({ pos, ovr, age })), cfg: { commissionPct: (await gm.cfg()).commissionPct, hold24h: (await gm.cfg()).hold24h, holdHours: (await gm.cfg()).holdHours, bandEnabled: (await gm.cfg()).bandEnabled } }); });
+  app.get('/api/gm/pending', auth, async (q, r) => r.json({ items: await gm.pending(gmUser(q)) }));
+  const mops = new MarketOps(store, cfg.now || Date.now, central, (e) => adminAuth.audit(e));
+  const acfg = new AcademyCfgSvc(store, cfg.now || Date.now, (e) => adminAuth.audit(e));
+  app.get('/api/academy/cfg', auth, async (_q, r) => r.json(await acfg.cfg()));
+  app.get('/admin/academy', admin, async (_q, r) => r.json({ cfg: await acfg.cfg() }));
+  app.put('/admin/academy', admin, async (q, r) => { const o = await acfg.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/market/signals', admin, async (_q, r) => r.json({ signals: await mops.signals(), note: 'Otomatik kalıcı ban yok; karar gerekçeyle verilir.' }));
+  app.post('/admin/market/review', admin, async (q, r) => { const o = await mops.review(String(q.body?.id || ''), q.body?.status, String(q.body?.reason || ''), who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/market/ledger', admin, async (_q, r) => r.json({ currencies: await mops.currencyLedger() }));
+  app.get('/admin/market/retention', admin, async (_q, r) => r.json(await mops.retention()));
+  app.get('/admin/gm/cfg', admin, async (_q, r) => r.json({ cfg: await gm.cfg() }));
+  app.put('/admin/gm/cfg', admin, async (q, r) => { const o = await gm.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   app.post('/api/gm/fav', auth, async (q, r) => { await gm.fav(gmUser(q), String(q.body?.id || ''), !!q.body?.on); r.json({ ok: true }); });
   app.post('/api/gm/test-credit', auth, async (q, r) => { if (process.env.GM_TEST_MODE !== '1') return r.status(403).json({ ok: false, err: 'test_mode_off' }); r.json({ ok: await gm.earn(gmUser(q), 1_000_000, `test:${gmUser(q)}:${Math.floor((cfg.now || Date.now)() / 86400_000)}`) }); });
   // 27: kurgusal karar PDF'i (kimlik doğrulamalı, sunucuda üretilir; girdi sınırlandırılır)
@@ -429,7 +454,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });
-  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam', 'cases', 'vdDeal', 'vdwatch'])); registerPush(app, push, auth); pushRef = push;
+  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam', 'cases', 'vdDeal', 'vdwatch', 'prematch'])); registerPush(app, push, auth); pushRef = push;
   clans.onEvent = async (e) => { // başvuru/karar/davet bildirimleri: idempotent anahtar; hata üyelik işlemini bozmaz; başvuru notu/kişisel veri taşımaz
     const c = await clans.clanOf(e.uid).catch(() => undefined); const cl = await store.kvGet(`clan:${e.clanId}`) as any;
     if (e.type === 'apply') { for (const m of Object.values(cl?.members || {}) as any[]) if (['leader', 'deputy', 'officer'].includes(m.role) && S.can(m.role, 'approve')) await push.notify(m.userId, e.key, { tpl: 'clanApply', go: 'clanApps', params: { name: cl?.name || '' } }); }
@@ -488,6 +513,33 @@ export function createApp(store: Store, cfg: Cfg) {
   // İsim efektleri: herkese açık (girişsiz) küçük görünüm; yazma yolu yalnız yönetici ayarı (gerekçe + denetim).
   const rankFx = new RankFx(store, grank, cfg.now || Date.now, (e) => adminAuth.audit(e));
   app.get('/api/rankfx', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), async (_q, r) => { r.set('Cache-Control', 'public, max-age=15'); r.json(await rankFx.view()); });
+  const np = new NewPlayer(store, cfg.now || Date.now, (e) => adminAuth.audit(e), async (u) => !!(await tacc.status(u)).active);
+  const npLim = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false });
+  const cev = new CareerEvents(store, cfg.now || Date.now, (e) => adminAuth.audit(e));
+  app.post('/api/events/today', auth, npLim, async (q, r) => { const b = z.object({ level: z.number().int().min(1).max(100), bench: z.object({ id: z.string().max(60), name: z.string().max(60) }).nullable().optional(), youthOk: z.boolean().optional() }).safeParse(q.body); if (!b.success) return r.status(400).json({ ok: false, err: 'bad_input' }); r.json(await cev.today((q as any).user.id, b.data as any)); });
+  app.post('/api/events/choose', auth, npLim, async (q, r) => { const b = z.object({ id: z.string().min(3).max(60), option: z.string().min(1).max(20) }).safeParse(q.body); if (!b.success) return r.status(400).json({ ok: false, err: 'bad_input' }); const o = await cev.choose((q as any).user.id, b.data.id, b.data.option); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/events/claim', auth, npLim, async (q, r) => { const b = z.object({ id: z.string().min(3).max(60), won: z.number().int().min(0).max(10), played: z.number().int().min(0).max(10) }).safeParse(q.body); if (!b.success) return r.status(400).json({ ok: false, err: 'bad_input' }); const o = await cev.claim((q as any).user.id, b.data.id, { won: b.data.won, played: b.data.played }); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/events', admin, async (_q, r) => r.json({ cfg: await cev.cfg() }));
+  app.put('/admin/events', admin, async (q, r) => { const o = await cev.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/api/np/state', auth, npLim, async (q, r) => r.json(await np.state((q as any).user.id)));
+  app.post('/api/np/complete', auth, npLim, async (q, r) => { const o = await np.complete((q as any).user.id, String(q.body?.matchId || ''), Number(q.body?.idx) || 0); r.status(o.ok ? 200 : 400).json(o); });
+  const rental = new Rental(store, cfg.now || Date.now, (e) => adminAuth.audit(e), (uid, pid) => disc.consumeAd(uid, 'rental', pid));
+  rental.onEnd = (uid, rec) => { void (pushRef as any)?.notify(String(uid), `rental:${rec.id}`, { tpl: 'rentalEnd', go: 'prematch', params: {} })?.catch?.(() => undefined); };
+  app.get('/api/rental/state', auth, npLim, async (q, r) => r.json(await rental.state((q as any).user.id)));
+  app.post('/api/rental/start', auth, npLim, async (q, r) => { const b = z.object({ offerId: z.string().min(3).max(60), via: z.enum(['free', 'ad']) }).safeParse(q.body); if (!b.success) return r.status(400).json({ ok: false, err: 'bad_input' }); const o = await rental.start((q as any).user.id, b.data.offerId, b.data.via); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/rental/played', auth, npLim, async (q, r) => { const b = z.object({ id: z.string().min(3).max(60), matchId: z.string().min(1).max(80) }).safeParse(q.body); if (!b.success) return r.status(400).json({ ok: false, err: 'bad_input' }); const o = await rental.played((q as any).user.id, b.data.id, b.data.matchId); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/rental/end', auth, npLim, async (q, r) => { const b = z.object({ id: z.string().min(3).max(60) }).safeParse(q.body); if (!b.success) return r.status(400).json({ ok: false, err: 'bad_input' }); r.json(await rental.end((q as any).user.id, b.data.id)); });
+  app.get('/admin/rental', admin, async (_q, r) => r.json({ cfg: await rental.cfg(), stats: await rental.stats() }));
+  app.put('/admin/rental', admin, async (q, r) => { const o = await rental.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  const starter = new StarterCal(store, cfg.now || Date.now, (e) => adminAuth.audit(e));
+  app.get('/api/starter/state', auth, npLim, async (q, r) => r.json(await starter.state((q as any).user.id)));
+  app.post('/api/starter/claim', auth, npLim, async (q, r) => { const o = await starter.claim((q as any).user.id); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/starter/gift', auth, npLim, async (q, r) => { const o = await starter.gift((q as any).user.id); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/starter/ack', auth, npLim, async (q, r) => { const rid = String(q.body?.rid || '').slice(0, 60); if (!rid.includes(`-${(q as any).user.id}-`)) return r.status(400).json({ ok: false, err: 'bad_input' }); r.json(await starter.ack((q as any).user.id, rid)); });
+  app.get('/admin/starter', admin, async (_q, r) => r.json({ cfg: await starter.cfg(), stats: await starter.stats() }));
+  app.put('/admin/starter', admin, async (q, r) => { const o = await starter.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/np', admin, async (_q, r) => r.json({ cfg: await np.cfg(), funnel: await np.funnel() }));
+  app.put('/admin/np', admin, async (q, r) => { const o = await np.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   app.get('/api/rank/week', auth, rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), async (_q, r) => { const w = await grank.lastWeek(); r.json({ ...grank.weekInfo(), tz: 'Europe/Istanbul', last: w ? { week: w.week, closedAt: w.closedAt } : null }); });
   app.get('/admin/rank/weeks', admin, async (_q, r) => r.json({ ...grank.weekInfo(), weeks: await grank.weekHistory(12) }));
   app.get('/admin/rankfx', admin, async (_q, r) => r.json({ cfg: await rankFx.cfg(), view: await rankFx.view() }));

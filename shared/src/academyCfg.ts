@@ -1,0 +1,8 @@
+// V4.0.7 Aşama 31: Altyapı Akademisi yönetilebilir parametreler (mevcut akademi üzerine). Yüksek potansiyel garanti gelişim DEĞİLDİR.
+export interface AcadCfg { enabled: boolean; potRanges: [number, number][]; ageMin: number; ageMax: number; capacityBase: number; capacityPerLevel: number; intakeBase: number; boostCost: number; saleFactor: number; proMinAge: number; version: number; updatedAt: number; by: string }
+export const ACAD_DEFAULTS: AcadCfg = { enabled: true, potRanges: [[50, 65], [55, 70], [60, 75], [65, 85], [70, 90]], ageMin: 16, ageMax: 17, capacityBase: 6, capacityPerLevel: 2, intakeBase: 2, boostCost: 2000, saleFactor: 0.8, proMinAge: 18, version: 1, updatedAt: 0, by: '' };
+export function validateAcad(c: Partial<AcadCfg>): string[] {
+  const e: string[] = []; if (c.potRanges !== undefined) { const r = c.potRanges; if (!Array.isArray(r) || r.length !== 5 || r.some((x) => !Array.isArray(x) || !Number.isInteger(x[0]) || !Number.isInteger(x[1]) || x[0] < 30 || x[1] > 99 || x[1] < x[0])) e.push('potRanges'); }
+  const i = (k: keyof AcadCfg, lo: number, hi: number) => { const v = c[k] as any; if (v !== undefined && !(Number.isInteger(v) && v >= lo && v <= hi)) e.push(String(k)); }; i('ageMin', 14, 21); i('ageMax', 14, 21); i('capacityBase', 1, 50); i('capacityPerLevel', 0, 10); i('intakeBase', 0, 10); i('boostCost', 0, 1_000_000); i('proMinAge', 16, 21);
+  if (c.ageMin !== undefined && c.ageMax !== undefined && c.ageMax < c.ageMin) e.push('ageMax'); if (c.saleFactor !== undefined && !(typeof c.saleFactor === 'number' && c.saleFactor >= 0.1 && c.saleFactor <= 2)) e.push('saleFactor'); if (c.enabled !== undefined && typeof c.enabled !== 'boolean') e.push('enabled'); return e;
+}

@@ -79,3 +79,12 @@ describe('38/64 arkadaşlar ve mesajlar (HTTP + gerçek motor)', () => {
     expect((await (await call('GET', '/api/social/weekly', a.tk)).json()).dmSent).toBe(1);
   });
 });
+
+describe('Aşama 29: dostluk maçı daveti — süre, spam, iptal', () => {
+  it('davet 30 dk sonra süresi dolar (kabul edilemez, yeni davet açılabilir); gönderen iptal edebilir; günlük/kişi sınırı', async () => {
+    const w = await world(); await befriend(w, w.A, w.B, 'Burak'); const c1 = await w.soc.challenge(w.A, w.B, 'friendly') as any; expect(c1.ok).toBe(true); expect(await w.soc.challenge(w.A, w.B, 'friendly')).toEqual({ error: 'pending' });
+    expect((await w.soc.challengeOf(w.B, w.A))!.expiresAt).toBeGreaterThan(w.clock.t); w.clock.t += 31 * 60_000; expect(await w.soc.challengeOf(w.B, w.A)).toBeNull(); expect(await w.soc.accept(w.B, w.A)).toEqual({ error: 'chal_expired' });
+    expect(await w.soc.challenge(w.A, w.B, 'friendly')).toMatchObject({ ok: true }); expect(await w.soc.cancelChallenge(w.B, w.A)).toEqual({ error: 'no_challenge' }); expect(await w.soc.cancelChallenge(w.A, w.B)).toEqual({ ok: true }); expect(await w.soc.accept(w.B, w.A)).toEqual({ error: 'no_challenge' });
+    expect(await w.soc.challenge(w.A, w.B, 'friendly')).toMatchObject({ ok: true }); await w.soc.decline(w.B, w.A); expect(await w.soc.challenge(w.A, w.B, 'friendly')).toEqual({ error: 'chal_peer' });
+  });
+});

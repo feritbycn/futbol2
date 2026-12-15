@@ -1,3 +1,4 @@
+import { nearestValid } from '@fi/shared';
 import { describe, it, expect, vi } from 'vitest';
 import { GlobalMarket } from '../server/src/gmarket';
 import { MemoryStore } from '../server/src/store';
@@ -10,7 +11,7 @@ const mkG = () => { let t = 1_700_000_000_000; const st = new MemoryStore() as a
 const mk = () => G.newSave({ lang: 'tr', username: 'u', guest: true, club: { name: 'T', short: 'T', country: 'TR', leagueId: 'M-TR-4', gender: 'M', colors: ['#f00', '#fff'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: 'A', slogan: '' } } as any);
 describe('V3 Aşama 03: üretim/test ayrımı ve sunucu otoritesi', () => {
   it('sunucu: negatif, NaN, sonsuz, taşan ve sıfır fiyat ilanı reddedilir', async () => {
-    const g = mkG(); const ref = refValue(snap);
+    const g = mkG(); const ref = nearestValid(refValue(snap)).down;
     for (const [i, price] of [-5, 0, NaN, Infinity, 1e18, Number.MAX_SAFE_INTEGER + 10].entries()) { const r = await g.list('s1', { assetId: `a${i}`, source: 'academy', snap, price: price as number }); expect(r.ok).toBe(false); }
     expect((await g.list('s1', { assetId: 'ok', source: 'academy', snap, price: ref })).ok).toBe(true);
   });

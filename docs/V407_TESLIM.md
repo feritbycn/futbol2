@@ -84,3 +84,13 @@ Bu belge, `GUNCEL_TAM_ASAMALI_PROMPT` içindeki 16 aşamanın durumunu dürüst�
 - **Düzeltme:** sözlü anlaşma bildirimleri sunucu izinli ekran listesinde olmadığı için gelen kutusuna düşmüyordu; eklendi ve testle doğrulandı. Bildirim merkezi kaydı da anlaşma ekranını açar.
 
 **Hâlâ yapılmayan/doğrulanamayan:** derece ödülleri (varsayılan kapalı olması gereken ödül dağıtımı) UYGULANMADI; haftalık kapanış gün/saati admin'den değiştirilemez (sabit pzt 00:00 İstanbul); bakiye rezervasyonu ayarı var ama para istemci yerel olduğu için etkisizdir; 18 px'te arma motifleri ayırt edilmek yerine renk/biçimle tanınır; AdMob/FCM/gerçek cihaz testi yok.
+
+## Aşama 25–40 (devam turu)
+
+Tamamlanan: 25 (yeni oyuncu koruması, ilk 10 maç; koruma yalnız rakibi zayıflatır), 26 (koç/hazırlık önerileri, bağlamsal ipuçları), 27 (reklam kapsamları rental/daily/lowpack), 28 (3/2/1 maçlık kiralama), 29 (arkadaş daveti 30 dk, kod paylaşımı), 30 (yeni menajer takvimi), 31 (akademi admin ayarı, 5 seviye potansiyel aralığı), 35 (günlük kariyer olayları), 36–37 (serbest fiyat merdiveni, ilişki engeli, değer analizi), 38 (pazar denetimi), 39 (Market ekranı + görseller).
+
+Yapılmadı (dürüst durum): 32 (hafta sonu turnuvaları), 33 (klan savaşları ek alanı), 34 (canlı maç çeşitliliği). Mevcut klan düzeyi `tourney.ts`/`war.ts` değişmedi.
+
+Dış yapılandırma/cihaz gerektiren, test EDİLMEMİŞ: Play Faturalandırma (market IAP düğmeleri "yakında"), AdMob, FCM, Android paylaşım, gerçek cihaz.
+
+Yeni testler: new-player-v407, new-player-s26-v407, ad-scopes-v407, rental-v407, starter-v407, gm-free-price-v407, market-ops-v407, market-v407, academy-cfg-v407, career-events-v407.

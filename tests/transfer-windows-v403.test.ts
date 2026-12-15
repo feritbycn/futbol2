@@ -1,3 +1,4 @@
+import { nearestValid } from '@fi/shared';
 import { describe, it, expect } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import * as S from '@fi/shared';
@@ -46,7 +47,7 @@ describe('V4.0.3 sunucu transfer dönemi yönetimi', () => {
 describe('V4.0.3 online pazar kapalı dönemde sunucuda reddeder', () => {
   it('ilan ve satın alma kapalı dönemde window_closed; iptal ve görüntüleme açık; açılınca çalışır', async () => {
     let t = ist(2026, 12, 16, 22); const st = new MemoryStore() as any; const tw = new TransferWindows(st, () => t); const g = new GlobalMarket(st, () => t, () => 0.5, async () => true, undefined, async () => (await tw.gate('online')).ok);
-    const ref = S.refValue(snap); const r = await g.list('s1', { assetId: 'a1', source: 'academy', snap, price: ref }); expect(r.ok).toBe(true);
+    const ref = nearestValid(S.refValue(snap)).down; const r = await g.list('s1', { assetId: 'a1', source: 'academy', snap, price: ref }); expect(r.ok).toBe(true);
     t = ist(2026, 12, 17, 1); // Perşembe 00:00 sonrası: kapalı
     expect((await g.list('s1', { assetId: 'a2', source: 'academy', snap, price: ref })).err).toBe('window_closed'); expect((await g.buy('b1', r.listing!.id)).err).toBe('window_closed');
     expect((await g.browse('b1', {})).total).toBeGreaterThanOrEqual(0); expect((await g.cancel('s1', r.listing!.id)).ok).toBe(true);

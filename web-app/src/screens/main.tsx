@@ -42,13 +42,15 @@ import { headerVM } from '../game/headerState';
 import * as Guide from '../game/guide';
 import * as Watch from '../game/watch';
 import { GuideCard } from './guide';
+import { StarterCard } from './starter';
+import { EventsCard } from './events';
 import { Select } from '../ui/Select';
 
 /** V3.1/3: normal alt sayfalar (Taraftarlar, Finans, Stadyum, Antrenman…) ana sayfalarla AYNI navigasyonu kullanır; tam ekran/akış istisnaları NO_NAV. */
 const NO_NAV = new Set(['splash', 'onboarding', 'live', 'report', 'prematch', 'matchsummary', 'seasonEnd', 'login', 'register', 'celebrate']);
 export const Page = ({ title, back, children, nav, right, sub, banner }: { title: string; back?: boolean; children: React.ReactNode; nav?: boolean; right?: React.ReactNode; sub?: string; banner?: string }) => {
   const sc = useStore((x) => x.screen); const showNav = nav ?? !NO_NAV.has(sc);
-  return <><TopBar title={title} back={back} right={right} sub={sub} banner={banner} /><div className="content"><SectionTabs />{children}</div>{showNav && <Nav />}</>;
+  return <><TopBar title={title} back={back} right={right} sub={sub} banner={banner} /><div className="content"><SectionTabs /><CtxTip sc={sc} />{children}</div>{showNav && <Nav />}</>;
 };
 function SectionTabs() {
   const sc = useStore((x) => x.screen), go = useStore((x) => x.go); const sec = sc === 'camp' ? { name: 'Antrenman Merkezi', routes: ['training', 'development', 'fitness'] } : sectionOf(sc); if (!sec || sc === 'transfer') return null; /* V3.2/4: Transfer'in kendi tek sekme satırı var */
@@ -57,6 +59,7 @@ function SectionTabs() {
     return <div className="sectabs tc-tabs" role="tablist" aria-label={sec.name}>{tabs.map(([lab, ic, on, fn]) => <button key={lab} role="tab" aria-selected={on} className={`chip${on ? ' on' : ''}`} onClick={() => !on && fn()}><Icon name={ic} size={14} /> <span>{lab}</span></button>)}</div>; }
   return <div className="sectabs" role="tablist" aria-label={sec.name}>{sec.routes.map((r) => <button key={r} role="tab" aria-selected={r === sc} className={`chip${r === sc ? ' on' : ''}`} onClick={() => r !== sc && (r === 'oppAnalysis' ? go(r, { opp: nextUserMatch(useStore.getState().save as G.Save)?.opp }) : go(r))}>{TAB_LABEL[r] ? TAB_LABEL[r][getLang() === 'tr' ? 0 : 1] : t(ROUTE_LABEL[r][1])}</button>)}</div>;
 }
+import { CtxTip } from '../ui/CtxTip';
 const useSave = () => useStore((s) => s.save as G.Save);
 function usePulse(v: number) { const prev = useRef(v); const [k, setK] = useState(0); useEffect(() => { if (v > prev.current) setK((x) => x + 1); prev.current = v; }, [v]); return k; }
 
@@ -77,7 +80,7 @@ export function Home() {
     <Page title={s.club.name} nav right={<span className="badge-demo">{t('home.demoBadge')}</span>}>
       <div className="home2">
         <div className="hcol hcol-l">
-      <GuideCard />
+      <GuideCard /><StarterCard /><EventsCard />
       {s.pendingClub && <div className="card" style={{ borderColor: 'var(--gold)' }}><b>{t('club.pendingTitle')}</b><p className="sm mut">{t('club.pendingBody')}</p><button className="btn full" onClick={() => go('team')}>{t('club.pendingBtn')}</button></div>}
       <div className="card mgr"><Emblem club={s.club} size={44} /><div className="sp"><b><UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={24} /></b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>
       {lvm ? <div className="hero hero-live" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.78) 0%,rgba(5,11,34,.42) 38%,rgba(5,11,34,.6) 64%,#050b22 100%),url(${asset('branding/stadyum-son-seviye-532.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center 60%' }}>

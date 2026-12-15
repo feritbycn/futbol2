@@ -7,6 +7,10 @@ import {
   LoanTerm, LOAN_MATCHES, STADIUM_STAGES, stadiumUpgradeCost, attendance, getFormation, autoLineup, autoBench, teamStrength, TRAININGS, TrainingId, TC,
   getTraining, applyTraining, canStarUp, ovrAt, isAvailable, posGroup, FORMATIONS, clamp, refreshOvr, emptyStats, COUNTRIES, SkillId, SKILL_FOR_GK, SKILL_FOR_FIELD,
 } from '@fi/shared';
+import { shiftPlayers } from '@fi/shared';
+import { activeRental, countPlayed, reportPlayed } from './rental';
+import { pushNews } from '@fi/shared';
+import { NPC, protIndex, solveShift, npGap, waitFor, reportNp } from './newPlayer';
 import type { Eco } from '@fi/shared';
 import { classify, CARD_STORE_MAX } from '@fi/shared';
 import * as C from './club';
@@ -167,7 +171,7 @@ export function startSeason(s: Save) {
   s.table = Object.fromEntries(ids.map((id) => [id, emptyRow(id)]));
   (s as any).seasonStart = { season: s.season, lvl: s.managerLevel, fans: s.fans, power: lineupPower(s) };
   (s as any).ovrStart = { season: s.season, v: Object.fromEntries(s.players.map((p) => [p.id, p.ovr])) };
-  s.round = 1; s.seasonStarted = true; Cups.onSeasonStart(s); s.nextMatchAt = Date.now() + 4 * C.MATCH_INTERVAL_MS; // ilk maç 12 saat sonra: bilet satışı o süreye yayılır
+  s.round = 1; s.seasonStarted = true; Cups.onSeasonStart(s); s.nextMatchAt = Date.now() + firstWaitMs(s); // ilk maç 12 saat sonra: bilet satışı o süreye yayılır
 }
 
 export const myFixture = (s: Save): Fixture | undefined => s.fixtures.find((f) => f.round === s.round && (f.home === MY_ID || f.away === MY_ID));
@@ -196,10 +200,11 @@ function mySetupBase(s: Save, over: Partial<{ mode: Save['mode']; tactics: Tacti
   let players = s.players.filter((p) => !(p as any)._loanedOut && !(p as any).trainBusy); const sg = squadGuard(s);
   /* V3.8: antrenmandaki oyuncular çıkarılınca 11 kişi kalmıyorsa (toplu antrenman) maç engellenmez: meşgul oyuncular da havuza girer */
   if (players.length < 14) players = s.players.filter((p) => !(p as any)._loanedOut);
-  const b = s.boosts;
+  const b = s.boosts; let lineIds = sg.lineupIds.length === 11 ? sg.lineupIds : undefined;
+  { const ar = activeRental(s, sg.lineupIds); if (ar) { players = [...players, ar.r.player]; lineIds = sg.lineupIds.slice(); lineIds[ar.idx] = ar.r.player.id; } } /* Aşama 28: kiralık oyuncu yalnız kurulumda asıl oyuncunun yerinde */
   return buildSetup({
     clubId: MY_ID, name: s.club.name, short: s.club.short, color: s.kits?.home.c1 || s.club.colors[0], gender: s.club.gender, players, formationId: s.formationId,
-    tactics: over.tactics || s.tactics, lineupIds: sg.lineupIds.length === 11 ? sg.lineupIds : undefined, benchIds: sg.benchIds, roles: s.roles,
+    tactics: over.tactics || s.tactics, lineupIds: lineIds, benchIds: sg.benchIds, roles: s.roles,
     chemistry: clamp(s.chemistry + (b.chemistry > 0 ? 4 : 0), 0, 100), morale: clamp(s.morale + (b.morale > 0 ? 5 : 0), 0, 100), tactical: s.tactical, staffBonus: staffBonus(s), mode: over.mode || s.mode, setPieces: validSetPieces(s),
   });
 }
@@ -210,9 +215,16 @@ function validSetPieces(s: Save): Partial<SetPieceTakers> | undefined {
   for (const k of Object.keys(sp) as (keyof SetPieceTakers)[]) { const pick = [sp[k] as string, ...(prio[k as string] || [])].find(ok); if (pick) out[k] = pick; }
   return out;
 }
-export function botSetup(s: Save, id: string): TeamSetup {
-  const c = clubDef(s, id);
-  const players = WM.overlayBotSquad(s, c, botSquad(c, s.season));
+/** V4.0.7 Aşama 25: korumalı ilk maçlarda SIRADAKİ lig rakibinin kurulumuna uygulanacak kaydırma (rakip gücü = benim etkin gücüm − hedef fark). Skor/zar değişmez; yalnız rakip kadro gücü. Ekranlar (rakip analizi, güç kartı) aynı değeri gösterir. */
+const protCache = new Map<string, { at: number; v: number }>();
+function protShift(s: Save, id: string): number {
+  if (id === MY_ID) return 0; const i = protIndex(s as any); if (i == null) return 0; const f = myFixture(s); if (!f || (f.home !== id && f.away !== id) || !s.fixtures.some((x) => x.id === f.id)) return 0;
+  const key = `${s.season}:${f.id}:${s.lineupIds.join(',')}:${s.formationId}:${s.morale}:${s.chemistry}:${i}`; const hit = protCache.get(key); const now = Date.now(); if (hit && now - hit.at < 5000) return hit.v;
+  const my = setupPower(mySetup(s)).effective; const v = Math.min(0, solveShift((x) => setupPower(botSetup(s, id, x)).effective, my, npGap(i))); /* koruma yalnız rakibi zayıflatır; çok güçlü kadroya rakip güçlendirilmez */ protCache.set(key, { at: now, v }); if (protCache.size > 40) protCache.clear(); return v;
+}
+export function botSetup(s: Save, id: string, shift?: number): TeamSetup {
+  const c = clubDef(s, id); const sh = shift === undefined ? protShift(s, id) : shift;
+  const players = shiftPlayers(WM.overlayBotSquad(s, c, botSquad(c, s.season)), sh); // V4.0.7 Aşama 25: yalnız korumalı maçta rakip kurulumu
   const forms = ['4-4-2', '4-3-3', '4-2-3-1', '4-5-1', '3-5-2'];
   const f = forms[hashString(id + s.season) % forms.length];
   const rng = createRng(`bt:${id}:${s.season}`);
@@ -237,6 +249,9 @@ export function addXp(s: Save, gain: number) {
 }
 
 /** Oynanan maçtan sonra tüm durumu günceller ve ligin diğer maçlarını simüle eder. */
+/** Aşama 26: sonraki maça kadar bekleme. İlk maç (sezon başı) ve her maç sonrası; korumalı dönemde ayarlı (ör. 0/0/1/3/5/10 dk), sonrası mevcut normal süre. */
+export const nextWaitMs = (s: Save) => waitFor(protIndex(s as any), C.MATCH_INTERVAL_MS);
+export const firstWaitMs = (s: Save) => waitFor(protIndex(s as any), 4 * C.MATCH_INTERVAL_MS);
 export const YELLOW_LIMIT = 3;
 /** İşlem anahtarı: matchId + tür için yalnız İLK çağrıda true (kalıcı, kayıtla saklanır; son 600 anahtar). */
 export function once(s: Save, id: string, kind: string): boolean { const m = ((s as any).ops ||= {}) as Record<string, 1>; const k = `${id}:${kind}`; if (m[k]) return false; m[k] = 1; const ks = Object.keys(m); if (ks.length > 600) for (const x of ks.slice(0, ks.length - 600)) delete m[x]; return true; }
@@ -245,11 +260,13 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   /* fikstür kimliği (r13_A_B) sezonlar arasında tekrar edebilir: anahtar sezonlu olmalı; yoksa eski sezonla çakışan maç hiç uygulanmaz ve canlı maç döngüye girer */
   if (!once(s, `s${s.season}:${f.id}`, 'finish')) { CK.dev({ at: Date.now(), src: 'dup-blocked', realMs: 0, fgMs: 0, note: f.id }); return; }
   const wnSnap = WN.snapshot(s);
+  const protI = s.fixtures.some((x) => x.id === f.id) ? protIndex(s as any) : null; // Aşama 25: bu maç korumalı mıydı (sayaç artmadan önce)
   const myHome = f.home === MY_ID, mySide = myHome ? 'home' : 'away';
   const gf = res.score[myHome ? 0 : 1], ga = res.score[myHome ? 1 : 0];
   f.played = true; f.hg = res.score[0]; f.ag = res.score[1];
   applyResult(s.table, f.home, f.away, f.hg, f.ag, { home: res.stats.home.yellow + res.stats.home.red * 2, away: res.stats.away.yellow + res.stats.away.red * 2 });
   const won = gf > ga, drew = gf === ga;
+  { const a = s as any; (a.evRes ||= []).push({ at: Date.now(), won }); if (a.evRes.length > 30) a.evRes.splice(0, a.evRes.length - 30); } // Aşama 35: hedef olayı ilerlemesi (yalnız gerçek maç sonucu)
   // Oyuncu istatistikleri / sakatlık / ceza
   const byId = new Map(s.players.map((p) => [p.id, p]));
   for (const ps of res.players.filter((x) => x.side === mySide)) {
@@ -290,7 +307,8 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   // Takım durumu
   s.morale = clamp(s.morale + (won ? 3 : drew ? 0 : -3), 15, 100);
   s.stats.played++; s.stats.gf += gf; s.stats.ga += ga; if (won) s.stats.won++; else if (drew) s.stats.drawn++; else s.stats.lost++; if (ga === 0) s.stats.cleanSheets++;
-  const xp = DEFAULT_ECONOMY.xpMatch + (won ? DEFAULT_ECONOMY.xpWin : drew ? DEFAULT_ECONOMY.xpDraw : 0);
+  let xp = DEFAULT_ECONOMY.xpMatch + (won ? DEFAULT_ECONOMY.xpWin : drew ? DEFAULT_ECONOMY.xpDraw : 0);
+  if (protI != null && NPC.rewardEnabled) xp = Math.max(1, Math.round((DEFAULT_ECONOMY.xpMatch + DEFAULT_ECONOMY.xpWin) * (won ? NPC.rewardPct.win : drew ? NPC.rewardPct.draw : NPC.rewardPct.loss) / 100)); /* Aşama 26: ilk 10 maç ödül oranı (yönetici açarsa; katlama yok) */
   addXp(s, xp);
   const KEEP = new Set(['goal', 'penaltyScored', 'penaltyMissed', 'penaltySaved', 'yellow', 'secondYellow', 'red', 'injury', 'sub']);
   const ev: HistEv[] = res.events.filter((e) => KEEP.has(e.type)).slice(0, 60).map((e) => ({ m: e.minute, ty: e.type, side: e.side, n: e.playerName || '', a: e.assistName || e.otherName }));
@@ -307,7 +325,11 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
     C.skxSettle(s, o.id, summarize(r));
   }
   WN.afterMatch(s, f, res, wnSnap); Press.onMatch(s, res.players.filter((x) => x.side === mySide && x.started).map((x) => x.id)); if (myHome) Press.afterHomeMatch(s);
-  s.round++; s.nextMatchAt = Date.now() + C.MATCH_INTERVAL_MS; WN.nextOpponentNews(s, (() => { const nf = myFixture(s); return nf ? (nf.home === MY_ID ? nf.away : nf.home) : undefined; })());
+  if (protI != null) { const np = ((s as any).np ||= { done: 0, ids: [] as string[] }); np.done = Math.max(np.done, protI) + 1; (np.ids ||= []).push(`s${s.season}:${f.id}`); if (np.ids.length > 12) np.ids.shift(); void reportNp(`s${s.season}:${f.id}`, protI); }
+  { /* Aşama 28: kiralık oyuncu yalnız fiilen oynadıysa 1 maç düşer; bitince eski oyuncu geri (kayıt silinir) ve oyun içi bildirim */
+    const rp = countPlayed(s, res.players.filter((x) => x.side === mySide && x.minutes > 0).map((x) => x.id), f.id);
+    if (rp.counted) { void reportPlayed(rp.id!, f.id); if (rp.ended) pushNews(C.ensureEco(s), { tone: 'neu', icon: 'trophy', key: 'news.rental.end', p: {} }, s.season, s.round, false); } }
+  s.round++; s.nextMatchAt = Date.now() + nextWaitMs(s); WN.nextOpponentNews(s, (() => { const nf = myFixture(s); return nf ? (nf.home === MY_ID ? nf.away : nf.home) : undefined; })());
   // 56/70: NPC kiralama hakları (yalnız resmî maçta fiilen oynayan; fixture başına bir kez) + iade
   Loans.onMatchFinal(s, f.id, new Set(res.players.filter((x) => x.side === mySide && (x.started || x.minutes > 0)).map((x) => x.id)), !(f as any).friendly);
   IC.afterMatch(s, new Set(res.players.filter((x) => x.side === mySide && x.minutes > 0).map((x) => x.id)), `${s.username}:${s.season}:${f.id}`); // 24: erken dönenin nüksü

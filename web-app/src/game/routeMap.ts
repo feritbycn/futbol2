@@ -38,6 +38,8 @@ export const ROUTE_MAP: Record<string, { main: Main; tab: string }> = {
   transfer: { main: 'transfer', tab: 'Kariyer Pazarı' },
   transferWindow: { main: 'transfer', tab: 'Kariyer Pazarı' },
   guide: { main: 'settings', tab: 'Hesap ve destek' },
+  starter: { main: 'center', tab: '' },
+  market: { main: 'center', tab: '' },
   watchlist: { main: 'transfer', tab: 'Kariyer Pazarı' },
   templates: { main: 'team', tab: 'Taktikler' },
   fanClub: { main: 'center', tab: 'Taraftarlar' },

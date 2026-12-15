@@ -30,6 +30,7 @@ export function registerSocial(app: express.Express, svc: SocialService, auth: e
   R.get('/social/h2h/:id', auth, lim, async (q, r) => r.json({ h2h: await svc.h2h(uid(q), Number(q.params.id)), open: await svc.challengeOf(uid(q), Number(q.params.id)) }));
   R.post('/social/challenge', auth, lim, async (q, r) => { const b = P(z.object({ userId: z.number().int(), kind: z.enum(['friendly', 'rematch']) }), q, r); if (b) out(r, await svc.challenge(uid(q), b.userId, b.kind)); });
   R.post('/social/challenge/accept', auth, lim, async (q, r) => { const b = P(id, q, r); if (b) out(r, await svc.accept(uid(q), b.userId)); });
+  R.post('/social/challenge/cancel', auth, lim, async (q, r) => { const b = P(id, q, r); if (b) out(r, await svc.cancelChallenge(uid(q), b.userId)); });
   R.post('/social/challenge/decline', auth, lim, async (q, r) => { const b = P(id, q, r); if (b) out(r, await svc.decline(uid(q), b.userId)); });
   R.get('/social/weekly', auth, lim, async (q, r) => r.json(await svc.weekly(uid(q))));
   R.get('/admin/social/reports/:id/shot', admin, async (q, r) => { const x = (await svc.shot(Number(q.params.id))); if (!x) { r.status(404).json({ error: 'not_found' }); return; } r.setHeader('Content-Type', x.type); r.setHeader('X-Content-Type-Options', 'nosniff'); r.setHeader('Cache-Control', 'private, no-store'); r.send(Buffer.from(x.data, 'base64')); });
