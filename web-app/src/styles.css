@@ -1632,3 +1632,4 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .stf-c{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #2a56b8;border-radius:12px;background:linear-gradient(180deg,#10285e,#08173c);min-width:0}.stf-c b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stf-c .sp{min-width:0}
 .stf-c.susp{opacity:.6}
 .stf-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.gc-won{text-align:center;border:1px solid #f5c542}.gc-rw{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}.gc-chip{background:#1e3a5f;border:1px solid #f5c542;border-radius:999px;padding:6px 12px;font-weight:700;animation:gcpop .45s both}@keyframes gcpop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}.gc-h{padding:8px 0;border-top:1px solid #ffffff14}@media (prefers-reduced-motion:reduce){.gc-chip{animation:none}}

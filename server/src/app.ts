@@ -19,6 +19,8 @@ import { Roles } from './roles';
 import { registerRoles } from './rolesRoutes';
 import { Cases } from './cases';
 import { registerCases } from './casesRoutes';
+import { Promo } from './promo';
+import { registerPromo } from './promoRoutes';
 import { ClanContrib } from './clanContrib';
 import { registerContrib } from './clanContribRoutes';
 import { GlobalRank } from './globalRank';
@@ -121,7 +123,7 @@ export function createApp(store: Store, cfg: Cfg) {
     try { const tk = (req.headers.authorization || '').replace('Bearer ', ''); const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || (p.tv ?? 0) !== (await tvOf(p.id))) return res.status(401).json({ error: 'unauthorized' });
       if (u.banned) { const bi0 = await banInfoOf?.(u.id); if (bi0?.until && bi0.until <= (cfg.now || Date.now)()) { await casesRef?.expireDue().catch(() => undefined); await opsRef?.setBan(u.id, false).catch(() => undefined); u.banned = false; } } // süre dolumu: her kontrolde sunucu saatine bakılır
       if (u.banned && !allowBanned) return res.status(403).json({ error: 'banned', ban: (await banInfoOf?.(u.id)) || null, sid: (await sidOf?.(u.id)) || null }); // yasaklı: istemci yasak ekranını gösterir
-      (req as any).user = u; if (!u.banned && req.method !== 'GET') res.on('finish', () => { void ulog.add(u.id, { ev: 'api', m: req.method, path: req.originalUrl, status: res.statusCode, ip: req.ip }); }); if (!u.banned) { socialSvc?.touch(u.id).catch(() => undefined); void opsSeen?.(u.id); } next(); }
+      (req as any).user = u; if (!u.banned && req.method !== 'GET') res.on('finish', () => { void ulog.add(u.id, { ev: 'api', m: req.method, path: req.originalUrl, status: res.statusCode, ip: req.ip }); }); if (!u.banned) { void opsSeen?.(u.id); } next(); }
     catch { res.status(401).json({ error: 'unauthorized' }); }
   };
   const auth = authCore(false); const authB = authCore(true);
@@ -229,7 +231,7 @@ export function createApp(store: Store, cfg: Cfg) {
     notify: async (uid: number, key: string, tpl: 'penaltyReq' | 'penaltyDecision' | 'sanction', text: string, ack?: boolean) => { await (pushRef as any)?.notify(uid, key, { tpl, go: tpl === 'penaltyReq' ? 'staffTeam' : 'staffTeam', params: { name: text }, ack }).catch(() => undefined); },
     kick: (uid: number) => kick(uid),
   };
-  casesRef = new Cases(store, roles, caseAp, cfg.now || Date.now, (e) => adminAuth.audit(e)); registerCases(app, casesRef, auth, authB, admin); if (socialSvc) (socialSvc as any).enforceCases = !cfg.legacyDirectBan;
+  casesRef = new Cases(store, roles, caseAp, cfg.now || Date.now, (e) => adminAuth.audit(e)); registerCases(app, casesRef, auth, authB, admin); const promoRef = new Promo(store, cfg.now || Date.now); registerPromo(app, promoRef, store, roles, (u) => clans.clanOf(u), auth, admin, (e) => adminAuth.audit(e)); if (socialSvc) (socialSvc as any).enforceCases = !cfg.legacyDirectBan;
   registerFeedback(app, new FeedbackService(store, cfg.now || Date.now), auth, admin); // 62/64
   const flags = new FlagService(store, process.env, cfg.now || Date.now); // 56/68: merkezi bayraklar (kiralama, canlı skor, VAR…)
   // 05/06: kalıcı sunucu zamanı — istemci saatine güvenilmez; ayarlar admin panelinden
