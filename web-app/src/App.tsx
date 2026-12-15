@@ -49,6 +49,7 @@ import { LoansScreen } from './screens/loans';
 import { PacksScreen } from './screens/packs';
 import { AutoTD } from './screens/autotd';
 import { GlobalMarketScreen } from './screens/gmarket';
+import { VdWatch, VdDeal } from './screens/vdScreens';
 import { FdkScreen } from './screens/fdk';
 import { StockScreen } from './screens/stock';
 import { CelebrateScreen } from './screens/celebrate';
@@ -103,6 +104,7 @@ import * as AS from './game/adminSync';
 import { Replays, ReplayView } from './screens/replay';
 import { ClanHub, ClanTasks, ClanLedger, ClanTest, ClanStadiumScreen, ClanFacilitiesScreen, ClanStaffScreen, ClanSponsorsScreen } from './screens/clanv2';
 const SCREENS: Record<string, React.ComponentType> = {
+  vdwatch: VdWatch, vdDeal: VdDeal,
   splash: Splash, lang: LangSelect, auth: Auth, club: ClubCreate, home: Home, team: Team, tactics: Tactics_, league: League, transfer: Transfer, training: Training,
   clanView: ClanViewScreen, clanInvites: InvitesScreen, clanApps: AppsScreen,
   prematch: PreMatch, lineups: Lineups, live: Live, report: Report, matchsummary: MatchSummary, replays: Replays, replay: ReplayView, seasonEnd: SeasonEnd, matches: Matches, more: Center, center: Center, centerHub: CenterHub, fixtures: FixtureList, teamProfile: TeamProfileScreen, discipline: Discipline, saveSafety: SaveCenter, calendar: CareerCalendar, stadiumCatalog: StadiumCatalog, stadiumSystems: StadiumSystems, clanStadium: ClanStadiumScreen, clanFacilities: ClanFacilitiesScreen, clanStaff: ClanStaffScreen, clanSponsors: ClanSponsorsScreen, clanCalendar: ClanCalendar, myTeams: MyTeams, officialSquad: OfficialSquad, assistant: AssistantRules, prizes: PrizeHistory, health: HealthCenter, fitness: FitnessCenter, board: BoardScreen, careerHist: CareerHist, oppAnalysis: OppAnalysis, awards: AwardsScreen, legends: Legends, bank: BankScreen, national: NationalScreen, guide: GuideScreen, watchlist: WatchScreen, templates: TemplatesScreen, fanClub: FanClubScreen, support: SupportScreen, contact: ContactScreen, account: AccountScreen, clanDiscover: DiscoverScreen, goals: GoalsScreen, cards: CardsScreen, loans: LoansScreen, packs: PacksScreen, autotd: AutoTD, gmarket: GlobalMarketScreen, fdk: FdkScreen, stock: StockScreen, celebrate: CelebrateScreen, coachHub: CoachHubScreen, wageReq: WageReqScreen, emergency: EmergencyScreen, community: CommunityScreen, seasonPass: SeasonPassScreen, favTeam: FavTeamScreen, liveScore: LiveScoreScreen, staffTeam: StaffTeamScreen, giftCode: GiftCodeScreen, transferWindow: TransferWindowScreen, jobs: Jobs, stadium: Stadium, finance: FinanceCenter, staff: StaffMarket, cups: CupsScreen, cupMuseum: CupMuseum, facilities: Facilities,

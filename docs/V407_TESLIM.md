@@ -64,3 +64,14 @@ Bu belge, `GUNCEL_TAM_ASAMALI_PROMPT` içindeki 16 aşamanın durumunu dürüst�
 - Paket açılışında ses sentezlenmiştir; profesyonel stüdyo kalitesinde ses paketi yoktur (özgün/lisanslı ses dosyası eklenirse `packSfx.ts` değiştirilebilir).
 - Korelasyon ID'si türetilmiştir (aynı oyuncu + aynı saniye); cihazda kalan yerel olaylar sunucuya ayrıca gönderilmez.
 - 18 Süper Lig arması (Aşama 3), test kullanıcısı klan/pazar izolasyonu ve Aşama 8'in bazı kategorileri hâlâ eksik.
+
+## Tur 3 – 24 Aşamalı Paket (yeni olanlar)
+Önceki turlarda yapılanlar (Aşama 1–16) tekrarlanmadı. Bu turda:
+
+- **Aşama 21 – Risk sistemi:** `server/src/verbalDeals.ts`. Başlangıç riski 5–15 (bir kez çekilir, yeniden çekilmez); geçerli rakip teklif +5, reklam −5 (alt sınır 5, üst sınır 50); kapanış değerlendirme penceresinde tek rastgele karar, değişmez. Ayarlar admin "Sözlü Anlaşma ve Risk" ekranında, sürümlü ve gerekçeli.
+- **Aşama 20 – Kapalı pencere sözlü ön anlaşma:** `/api/vd/*`, `vdScreens.tsx`; pencere açılınca kesinleştirme. Rakip teklif tutarları gizli (yalnız kulüp adı/durum).
+- **Aşama 22 – Takip listesi/bildirim:** filtreler, okunmamış olaylar, bildirimde doğrudan `vdDeal` ekranı.
+- **Aşama 19 – Rol rozetleri:** `RoleTag` görsel rozet (KURUCU/YÖNETİCİ/ADMİN/MOD/DESTEK); OYUNCU rozeti kullanılmaz.
+- **Aşama 17/18 – Admin klan yönetimi + yetkilendirme:** oyuncu detayında "Klan Yönetimi" ve "Yetkilendirme" sekmeleri; `/admin/ops/players/:id/clan|role`, `/admin/ops/clans/:id/{leader,role,kick,balance,info}`. Hepsi gerekçeli, denetim kayıtlı; kasa negatife düşmez, aynı anahtar iki kez işlenmez, tek lider kuralı.
+
+**Dürüst notlar / yapılmayanlar:** AdMob SSV, Android push ve gerçek cihaz görsel kontrolü gerçek ortamda test EDİLMEDİ. Sözlü anlaşma kesinleştirmede para/kadro istemci yerelidir (sunucu yalnız kaydeder). Haftalık klan/üye puanı kayıtlı olmadığından admin ekranında gösterilmez. Rol rozeti renk/boyut yönetim ekranı ve Aşama 8 yeniden doğrulaması bu turda yapılmadı. Süper Lig armaları (Aşama 3) ayrı turda.

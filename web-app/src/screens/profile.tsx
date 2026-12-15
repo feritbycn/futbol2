@@ -2,6 +2,7 @@
 // Logo katalogları ana sayfada AÇIK DURMAZ; "Değiştir" ile kompakt, kaydırılabilir seçim penceresi açılır. Fiyatlar sunucudan (admin) gelir.
 import { getSess } from '../game/online';
 import { FxName } from '../ui/FxName';
+import { RoleTag } from '../ui/RoleTag';
 import { usePlayerId, copyText } from '../game/playerId';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { COUNTRIES, leagueName, xpForNextLevel } from '@fi/shared';
@@ -72,7 +73,7 @@ export function ProfileScreen() { const pid = usePlayerId();
   const Row = ({ k, label, value, icon }: { k: Kind; label: string; value: string; icon: React.ReactNode }) => { const p = priceOf(s, k, prices); return <button className="pf-row" onClick={() => setKind(k)}><span className="pf-ic">{icon}</span><span className="sp"><b>{label}</b><small className="mut" style={{ display: 'block' }}>{value}</small></span><span className="pf-pr">{p === 0 ? L('Ücretsiz', 'Free') : num(p)}</span><span aria-hidden>›</span></button>; };
   return <Page title={L('Menajer Profili', 'Manager Profile')} back><div className="pf">
     <section className="pf-c pf-id" aria-label={L('Kimlik', 'Identity')}>
-      <div className="pf-who">{s.avatar ? <Avatar id={s.avatar} size={72} /> : <Emblem club={s.club} size={64} />}<div className="sp"><b className="pf-nm"><FxName kind="user" id={getSess()?.id}>{s.club.name}</FxName>{s.clan && <small style={{ display: 'block', fontWeight: 400 }}><FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></small>}</b> {s.guest && <Tag>{L('Misafir', 'Guest')}</Tag>}
+      <div className="pf-who">{s.avatar ? <Avatar id={s.avatar} size={72} /> : <Emblem club={s.club} size={64} />}<div className="sp"><div className="pf-role"><RoleTag uid={getSess()?.id} size="lg" /></div><b className="pf-nm"><FxName kind="user" id={getSess()?.id} badge={false}>{s.club.name}</FxName>{s.clan && <small style={{ display: 'block', fontWeight: 400 }}><FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></small>}</b> {s.guest && <Tag>{L('Misafir', 'Guest')}</Tag>}
         <div className="sm" style={{ color: '#f6c647' }}>{s.club.name}</div><div className="sm mut">{L('Menajer seviyesi', 'Manager level')} {s.managerLevel}</div><div className="sm mut">{country(s.club.country)} • {leagueName(lg, getLang())}</div></div></div>
       {need > 0 && <div className="pf-xp" title={`${num(s.xp)} / ${num(need)} XP`}><i style={{ width: `${Math.min(100, Math.round((s.xp / need) * 100))}%` }} /><small>{num(s.xp)} / {num(need)} XP</small></div>}
       <div className="pf-st"><div><b>{noData ? '—' : st.played}</b><small>{L('Toplam maç', 'Matches')}</small></div><div><b>{noData ? '—' : `${st.won}-${st.drawn}-${st.lost}`}</b><small>{L('G-B-M', 'W-D-L')}</small></div><div><b>{noData ? '—' : `%${rate}`}</b><small>{L('Kazanma oranı', 'Win rate')}</small></div><div><b>{s.trophies}</b><small>{L('Kupa', 'Trophies')}</small></div></div>

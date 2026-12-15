@@ -72,6 +72,7 @@ import { Support } from './support';
 import { registerSupport } from './supportRoutes';
 import { CentralLedger, CURRENCIES } from './ledger';
 import { RiskEngine } from './risk';
+import { VerbalDeals } from './verbalDeals';
 import { CloudSave, registerCloud } from './cloudsave';
 import { Bucket } from './boot';
 import { ClanCalendar, registerClanCal } from './clanCal';
@@ -260,6 +261,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const gm = new GlobalMarket(store, cfg.now || Date.now, Math.random, async () => !!(await flags.all()).globalMarket, central, async () => (await tw.gate('online')).ok);
   // V4.0.3: transfer dönemleri (online/klan; sunucu saati). İstemci yalnız görüntüler; işlem anında sunucu yeniden kontrol eder.
   const ct = new ClanTransfer(store, cfg.now || Date.now, clans);
+  const vd = new VerbalDeals(store, cfg.now || Date.now);
   const td = new TransferDeals(store, cfg.now || Date.now, tw, new RoutedWallet(new UserWallet(gm), ct));
   // V4.0.3 — çevrimiçi işlemler (teklif/açık artırma/ön anlaşma/kiralık/takas). Para ve sahiplik yalnız sunucuda; istemci tutar iddia edemez.
   const tdOn = async () => !!(await flags.all()).globalMarket;
@@ -306,6 +308,31 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/ct/approval', auth, async (q, r) => { const cl = await myClan(q, r); if (!cl) return; const o = await ct.requestApproval(cl.id, Number((q as any).user.id), Number(q.body?.amount)); r.status(o.ok ? 200 : 400).json(o); });
   app.post('/api/ct/approval/decide', auth, async (q, r) => { const cl = await myClan(q, r); if (!cl) return; const o = await ct.decide(cl.id, Number((q as any).user.id), String(q.body?.id || ''), !!q.body?.accept); r.status(o.ok ? 200 : 400).json(o); });
   app.get('/admin/transfer/clan/:id', admin, async (q, r) => { const id = Number(q.params.id); r.json({ cfg: await ct.cfg(id), approvals: await ct.approvals(id), logs: await ct.logs(id, 200), squad: await td.squadOf(cKey(id)) }); });
+
+  // ---- V4.0.7 Aşama 20-22: sözlü ön anlaşma + risk + takip listesi (sunucu otoritesi) ----
+  const vdSt = async () => { const s = await tw.status('online'); return { open: !!(s as any).open, periodId: String((s as any).periodId ?? (s as any).idx ?? 'p'), closeAt: (s as any).closeAt }; };
+  const VdOffer = z.object({ fee: z.number().min(0).max(1e10), salary: z.number().min(0).max(1e9), seasons: z.number().int().min(1).max(6), signing: z.number().min(0).max(1e10).default(0) });
+  const vdUid = (q: any) => Number((q as any).user.id);
+  const vdOut = (d: any, uid: number) => ({ ...d, rivals: d.rivals.map((r: any) => ({ id: r.id, club: r.club, status: r.status, at: r.at, own: r.uid === uid })), rivalPeak: undefined }); // rakip sözleşme değerleri gizli: yalnız kulüp adı/durum
+  app.get('/api/vd/cfg', auth, async (_q, r) => { const c = await vd.cfg(); r.json({ cfg: { enabled: c.enabled, adsEnabled: c.adsEnabled, rivalStep: c.rivalStep, adStep: c.adStep, floor: c.floor, cap: c.cap, evalWindowMin: c.evalWindowMin, maxActive: c.maxActive, startMin: c.startMin, startMax: c.startMax }, window: await vdSt() }); });
+  app.get('/api/vd/mine', auth, async (q, r) => { await vd.sweep(); const w = await vdSt(); if (w.open) await vd.onWindowOpen(w.periodId); const f = String(q.query.f || 'all') as any; const uid = vdUid(q); r.json({ rows: (await vd.list(uid, f)).map((x) => ({ ...x, deal: x.deal ? vdOut(x.deal, uid) : undefined })), unread: await vd.unread(uid), window: w }); });
+  app.get('/api/vd/events', auth, async (q, r) => r.json({ events: (await vd.events(vdUid(q))).slice(0, 100), unread: await vd.unread(vdUid(q)) }));
+  app.post('/api/vd/events/:id/read', auth, async (q, r) => r.json({ ok: await vd.markRead(vdUid(q), String(q.params.id)) }));
+  app.get('/api/vd/deal/:id', auth, async (q, r) => { await vd.sweep(); const d = await vd.deal(String(q.params.id)); if (!d || d.uid !== vdUid(q)) return r.status(404).json({ error: 'not_found' }); r.json({ deal: vdOut(d, d.uid), window: await vdSt(), cfg: await vd.cfg() }); });
+  app.post('/api/vd/open', auth, async (q, r) => { const b = z.object({ playerId: z.string().min(1).max(60), playerName: z.string().max(80).optional(), fromClub: z.string().max(80), offer: VdOffer }).safeParse(q.body); if (!b.success) return r.status(400).json({ error: 'bad_input' }); const w = await vdSt(); const o = await vd.open(vdUid(q), { ...b.data, periodId: w.periodId, windowOpen: w.open }); r.status(o.ok ? 200 : 400).json(o.ok ? { ok: true, deal: vdOut(o.deal, vdUid(q)) } : { ok: false, error: (o as any).err, err: (o as any).err }); });
+  app.put('/api/vd/deal/:id/offer', auth, async (q, r) => { const b = VdOffer.safeParse(q.body?.offer); if (!b.success) return r.status(400).json({ error: 'bad_input' }); const o = await vd.updateOffer(vdUid(q), String(q.params.id), b.data); r.status(o.ok ? 200 : 400).json(o.ok ? { ok: true, deal: vdOut(o.deal, vdUid(q)) } : { ok: false, error: (o as any).err, err: (o as any).err }); });
+  app.post('/api/vd/deal/:id/withdraw', auth, async (q, r) => { const o = await vd.withdraw(vdUid(q), String(q.params.id)); r.status(o.ok ? 200 : 400).json(o.ok ? o : { ok: false, error: (o as any).err, err: (o as any).err }); });
+  app.post('/api/vd/deal/:id/rival', auth, async (q, r) => { const b = z.object({ club: z.string().min(1).max(80), offer: VdOffer }).safeParse(q.body); if (!b.success) return r.status(400).json({ error: 'bad_input' }); const o = await vd.rivalOffer(vdUid(q), b.data.club, String(q.params.id), b.data.offer); r.status(o.ok ? 200 : 400).json(o.ok ? { ok: true, counted: o.counted } : { ok: false, error: (o as any).err, err: (o as any).err }); });
+  app.post('/api/vd/deal/:id/rival/withdraw', auth, async (q, r) => { const o = await vd.rivalWithdraw(vdUid(q), String(q.params.id)); r.status(o.ok ? 200 : 400).json(o.ok ? o : { ok: false, error: (o as any).err, err: (o as any).err }); });
+  app.post('/api/vd/deal/:id/ad/start', auth, async (q, r) => { const o = await vd.adStart(vdUid(q), String(q.params.id)); r.status(o.ok ? 200 : 400).json(o.ok ? o : { ok: false, error: (o as any).err, err: (o as any).err }); });
+  // Kesinleştirme: yerel oyunda para/kadro işlemi istemcide yapılır (oyun ilerlemesi istemci-yerel); sunucu dönem kapısını, durumu ve tek-sefer tamamlanmayı doğrular, diğer geçersiz anlaşmaları kapatır.
+  app.post('/api/vd/deal/:id/finalize', auth, async (q, r) => { const w = await vdSt(); const o = await vd.finalize(vdUid(q), String(q.params.id), w.open, async () => ({ ok: true as const })); r.status(o.ok ? 200 : 400).json(o.ok ? { ok: true, deal: vdOut(o.deal, vdUid(q)) } : { ok: false, error: (o as any).err, err: (o as any).err }); });
+  app.post('/api/vd/watch', auth, async (q, r) => { const b = z.object({ playerId: z.string().min(1).max(60), on: z.boolean() }).safeParse(q.body); if (!b.success) return r.status(400).json({ error: 'bad_input' }); r.json({ ok: true, watch: await vd.watch(vdUid(q), b.data.playerId, b.data.on) }); });
+  app.get('/admin/vd/cfg', admin, async (_q, r) => r.json({ cfg: await vd.cfg(), history: ((await store.kvGet('vd:cfg:hist')) as any[]) || [] }));
+  app.put('/admin/vd/cfg', admin, async (q, r) => { const o = await vd.setCfg(q.body?.cfg || {}, who(q), String(q.body?.reason || '')); r.status(o.ok ? 200 : 400).json(o.ok ? o : { ok: false, error: (o as any).err, err: (o as any).err }); });
+  app.get('/admin/vd/deals', admin, async (_q, r) => r.json({ deals: (await store.kvList('vd:deal:')).map((x) => x.value).slice(0, 500) }));
+  vd.onEvent = (e) => { void (pushRef as any)?.notify(String(e.uid), `vd:${e.id}`, { tpl: 'transfer', go: 'vdDeal', params: { name: e.text, deal: e.dealId, p: e.playerId, e: e.id } })?.catch?.(() => undefined); };
+  { const tm = setInterval(() => { void vd.sweep().catch(() => undefined); }, 30_000); (tm as any).unref?.(); } // süresi dolan değerlendirmeler oturum gerekmeden karara bağlanır
   app.get('/admin/transfer/deals', admin, async (q, r) => { await td.sweep(); const kind = q.query.kind as any, status = q.query.status as any; r.json({ deals: (await td.all()).filter((d) => (!kind || d.kind === kind) && (!status || d.status === status)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 300) }); });
   app.get('/admin/transfer/suspicious', admin, async (_q, r) => r.json({ items: await td.suspicious(200) }));
   app.get('/admin/transfer/tx', admin, async (q, r) => r.json({ items: await td.txs({ party: q.query.party ? String(q.query.party) : undefined, limit: 200 }) }));
@@ -490,8 +517,8 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/oauth/poll', async (q, r) => r.json(await oauth.poll(String(q.body?.poll || ''))));
   app.post('/api/oauth/resolve', auth, async (q, r) => { const c = q.body?.choice === 'keep_server' ? 'keep_server' : q.body?.choice === 'keep_device' ? 'keep_device' : null; if (!c) return r.status(400).json({ error: 'bad_choice' }); const o = await oauth.resolve((q as any).user.id, String(q.body?.poll || ''), c); r.status('error' in o ? 400 : 200).json(o); });
   app.get('/api/me/identities', auth, async (q, r) => r.json({ identities: (await oauth.identitiesOf((q as any).user.id)).map((i) => ({ provider: i.provider, email: i.email, name: i.name, at: i.at })), summary: await summaryOf((q as any).user.id) }));
-  registerAdminOps(app, ops, auth, admin, { directBan: !!cfg.legacyDirectBan, oauth, support, clans, central, store, kick, ulog, audit: async (n) => (await adminAuth.auditList(undefined, n)).items });
-  registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '', disc });
+  registerAdminOps(app, ops, auth, admin, { roles, directBan: !!cfg.legacyDirectBan, oauth, support, clans, central, store, kick, ulog, audit: async (n) => (await adminAuth.auditList(undefined, n)).items });
+  registerClan(app, clans, auth, admin, { vd, keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '', disc });
 
   // --- Canlı maç (sunucu otoriter) ---
   const queue: { sock: Socket; uid: number; at: number }[] = [];

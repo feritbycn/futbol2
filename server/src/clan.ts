@@ -109,6 +109,43 @@ export class ClanService {
   async clanOf(uid: number) { const id = await this.clanIdOf(uid); return id ? this.getClan(id) : undefined; }
   async getPublic(id: number) { return this.getClan(id); }
   /** Yönetici: klan adı/etiketi değiştirme (benzersizlik korunur). */
+  // ───────── V4.0.7 Aşama 17: Admin oyuncu detayından klan yönetimi (hepsi gerekçeli, denetim kayıtlı; klan içi roller global yetki DEĞİLDİR) ─────────
+  /** Oyuncunun klanı: yalnız KAYITLI alanlar (olmayan alan uydurulmaz → null). */
+  async adminClanView(uid: number) {
+    const c = await this.clanOf(uid); if (!c) return null; const doc = await this.ledgerDoc(c.id);
+    return { id: c.id, name: c.name, tag: c.tag, crest: c.crest, desc: c.desc, createdAt: c.createdAt, leaderId: c.leaderId, centerLevel: c.centerLevel, capacity: (await this.centerInfo(c)).cap, xp: c.xp, prestige: c.prestige, balance: c.balance, joinMode: c.joinMode, minLevel: c.minLevel, applications: c.applications.length, memberCount: Object.keys(c.members).length, stats: c.stats,
+      members: Object.values(c.members).map((m) => ({ userId: m.userId, name: m.name, role: m.role, joinedAt: m.joinedAt, lastActive: m.lastActive })).sort((a, b) => S.ROLE_RANK[b.role] - S.ROLE_RANK[a.role] || a.joinedAt - b.joinedAt),
+      ledger: doc.entries.slice(-20).reverse().map((e) => ({ id: e.id, ts: e.ts, dir: e.dir, source: e.source, amount: e.amount, prev: e.prev, next: e.next, actor: e.actor, note: e.note })) };
+  }
+  async adminClanAudit(clanId: number): Promise<any[]> { return (await this.auditLog()).filter((a: any) => a?.detail?.clanId === clanId || a?.clanId === clanId).slice(-50).reverse(); }
+  /** Lider devri: yeni lider MEVCUT üye olmalı; eski lider yardımcı olur; tek lider kuralı korunur. */
+  async adminSetLeader(by: string, clanId: number, target: number, reason: string): Promise<{ ok: true; before: number; after: number } | Err> {
+    if (!reason || reason.trim().length < 3) return { error: 'reason_required' };
+    return this.lock(async () => { const c = await this.getClan(clanId); if (!c) return { error: 'not_found' }; if (!c.members[target]) return { error: 'not_member' }; if (c.leaderId === target) return { error: 'already_leader' };
+      const before = c.leaderId; if (c.members[before]) c.members[before].role = 'deputy'; c.members[target].role = 'leader'; c.leaderId = target; await this.putClan(c); await this.audit(by, 'admin_clan_leader', { clanId, before, after: target, reason: reason.slice(0, 200) }); await this.news(c.id, 'leader_changed', { uid: target }); return { ok: true as const, before, after: target }; });
+  }
+  async adminSetRole(by: string, clanId: number, target: number, role: S.Role, reason: string): Promise<{ ok: true; before: string; after: string } | Err> {
+    if (!reason || reason.trim().length < 3) return { error: 'reason_required' }; if (role === 'leader') return { error: 'use_set_leader' };
+    return this.lock(async () => { const c = await this.getClan(clanId); if (!c) return { error: 'not_found' }; const m = c.members[target]; if (!m) return { error: 'not_member' }; if (c.leaderId === target) return { error: 'leader_role_fixed' }; const before = m.role; if (before === role) return { error: 'no_change' }; m.role = role; if (!S.can(role, 'invite')) await this.ap.revokeIssuer(c.id, target, 0); await this.putClan(c); await this.audit(by, 'admin_clan_role', { clanId, target, before, after: role, reason: reason.slice(0, 200) }); return { ok: true as const, before, after: role }; });
+  }
+  async adminKick(by: string, clanId: number, target: number, reason: string): Promise<{ ok: true } | Err> {
+    if (!reason || reason.trim().length < 3) return { error: 'reason_required' };
+    return this.lock(async () => { const c = await this.getClan(clanId); if (!c || !c.members[target]) return { error: 'not_found' }; if (c.leaderId === target) return { error: 'cannot_kick_leader' }; delete c.members[target]; await this.store.kvDel(`userclan:${target}`); await this.store.kvPut(`leftat:${target}`, this.now()); await this.ap.revokeIssuer(c.id, target, 0); await this.putClan(c); await this.news(c.id, 'member_kick', { uid: target }); await this.audit(by, 'admin_clan_kick', { clanId, target, reason: reason.slice(0, 200) }); return { ok: true as const }; });
+  }
+  /** Kasa düzeltmesi: delta ≠ 0; negatif bakiyeye düşemez; değişmez defterde 'admin' kaynağıyla; aynı key tekrar işlenmez. Önceki/sonraki değer döner. */
+  async adminAdjustBalance(by: string, clanId: number, delta: number, reason: string, key: string): Promise<{ ok: true; before: number; after: number } | Err> {
+    if (!reason || reason.trim().length < 3) return { error: 'reason_required' }; if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 1e12) return { error: 'invalid' }; if (!/^[\w.:-]{6,80}$/.test(key || '')) return { error: 'invalid_key' };
+    return this.lock(async () => { const c = await this.getClan(clanId); if (!c) return { error: 'not_found' }; const before = c.balance; if (before + delta < 0) return { error: 'would_go_negative' };
+      const r = await this.post(c, { dir: delta > 0 ? 'in' : 'out', source: 'admin', amount: Math.abs(delta), actor: null, ref: `admin:${by}`, key: `adm:${key}`, note: reason.slice(0, 200) }); if (r === 'dup') return { error: 'duplicate' }; if (typeof r === 'string') return { error: r };
+      await this.audit(by, 'admin_clan_balance', { clanId, before, after: c.balance, delta, reason: reason.slice(0, 200) }); return { ok: true as const, before, after: c.balance }; });
+  }
+  async adminSetInfo(by: string, clanId: number, p: { desc?: string; minLevel?: number; joinMode?: 'open' | 'approval' | 'invite' }, reason: string): Promise<{ ok: true; diff: Record<string, [unknown, unknown]> } | Err> {
+    if (!reason || reason.trim().length < 3) return { error: 'reason_required' };
+    return this.lock(async () => { const c = await this.getClan(clanId); if (!c) return { error: 'not_found' }; const diff: Record<string, [unknown, unknown]> = {};
+      if (p.desc !== undefined) { const v = String(p.desc).slice(0, 200); if (v !== c.desc) { diff.desc = [c.desc, v]; c.desc = v; } } if (p.minLevel !== undefined) { const v = Math.max(0, Math.min(100, Math.round(Number(p.minLevel) || 0))); if (v !== c.minLevel) { diff.minLevel = [c.minLevel, v]; c.minLevel = v; } }
+      if (p.joinMode !== undefined) { if (!['open', 'approval', 'invite'].includes(p.joinMode)) return { error: 'invalid' }; if (p.joinMode !== c.joinMode) { diff.joinMode = [c.joinMode, p.joinMode]; c.joinMode = p.joinMode; } }
+      if (!Object.keys(diff).length) return { error: 'no_change' }; await this.putClan(c); await this.audit(by, 'admin_clan_info', { clanId, diff, reason: reason.slice(0, 200) }); return { ok: true as const, diff }; });
+  }
   async adminRename(id: number, name: string | undefined, tag: string | undefined, by: string, reason: string): Promise<{ ok: true } | Err> {
     return this.lock(async () => { const c = await this.getClan(id); if (!c) return { error: 'not_found' }; const all = await this.listClans();
       if (name !== undefined) { const n = name.trim(); if (!/^[\p{L}\p{N} _.-]{3,24}$/u.test(n)) return { error: 'invalid' }; if (all.some((x) => x.id !== id && x.name.toLowerCase() === n.toLowerCase())) return { error: 'name_taken' }; c.name = n; }

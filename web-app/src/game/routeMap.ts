@@ -59,6 +59,8 @@ export const ROUTE_MAP: Record<string, { main: Main; tab: string }> = {
   giftCode: { main: 'settings', tab: 'Hesap ve destek' },
   autotd: { main: 'team', tab: 'Teknik Direktör Merkezi' },
   gmarket: { main: 'transfer', tab: 'Online Pazar' },
+  vdwatch: { main: 'transfer', tab: 'Online Pazar' },
+  vdDeal: { main: 'transfer', tab: 'Online Pazar' },
   tactics: { main: 'team', tab: 'Taktikler' },
   formations: { main: 'team', tab: 'Taktikler' },
   league: { main: 'matches', tab: 'Puan Durumu' },

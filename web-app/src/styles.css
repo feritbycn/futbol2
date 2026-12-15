@@ -1734,3 +1734,5 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .pk-aura-2::before,.pk-aura-3::before,.pk-aura-4::before,.pk-aura-5::before{opacity:.45;animation:pkAura 3.2s ease-in-out infinite alternate}.pk-aura-5::before{opacity:.7;box-shadow:0 0 40px var(--fxc)}@keyframes pkAura{from{transform:scale(.96);opacity:.3}to{transform:scale(1.04);opacity:.6}}
 @media (prefers-reduced-motion:reduce){.pk-aura::before{animation:none!important}}
 .pk-result .pk-info{margin-top:8px;display:grid;gap:3px}.pk-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+/* V4.0.7 yetkili rozetleri (sağlanan PNG varlıkları): sohbet/liste küçük, profil büyük; uzun adı taşırmaz */
+.rbadge{display:inline-block;vertical-align:middle;object-fit:contain;flex:0 0 auto;margin:0 4px 0 0}.rbadge-sm{height:22px;width:auto;max-width:56px}.rbadge-lg{height:64px;width:auto;max-width:190px}

@@ -21,6 +21,7 @@ const RULES: [RegExp, Record<string, Perm>][] = [
   [/^\/admin\/lf\/tests?/, { GET: 'live.read', '*': 'live.test' }], [/^\/admin\/lf\/(team\/[^/]+\/status|source\/[^/]+\/publish)/, { '*': 'live.publish' }], [/^\/admin\/lf\/selection/, { '*': 'live.publish' }], [/^\/admin\/lf\//, { GET: 'live.read', '*': 'live.source' }],
   [/^\/admin\/ops\/purchases/, { GET: 'payments.read' }], [/^\/admin\/ops\/(words|chat)/, { GET: 'social.moderate', '*': 'social.moderate' }], [/^\/admin\/ops\/(cfg|srcmax)/, { GET: 'config.read', '*': 'config.write' }],
   [/^\/admin\/ops\/logs\/raw/, { GET: 'audit.read' }],
+  [/^\/admin\/ops\/players\/\d+\/role/, { GET: 'users.read', '*': 'admins.manage' }], [/^\/admin\/ops\/clans\/\d+\/balance/, { '*': 'payments.write' }],
   [/^\/admin\/ops\//, { GET: 'users.read', '*': 'users.ban' }],
   [/^\/admin\/ops\/purchases/, { GET: 'payments.read' }], [/^\/admin\/ops\/(words|chat)/, { GET: 'social.moderate', '*': 'social.moderate' }], [/^\/admin\/ops\/(cfg|srcmax)/, { GET: 'config.read', '*': 'config.write' }],
   [/^\/admin\/ops\//, { GET: 'users.read', '*': 'users.ban' }],

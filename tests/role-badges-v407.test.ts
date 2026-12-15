@@ -1,0 +1,16 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+const rd = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const ex = (p: string) => existsSync(new URL(`../${p}`, import.meta.url));
+describe('Aşama 19: yetkili rozetleri (sağlanan PNG varlıkları)', () => {
+  it('5 yetkili rozeti büyük+küçük boyutta var; OYUNCU rozeti uygulamada kullanılmaz; dosyalar hafif', () => {
+    for (const r of ['founder', 'manager', 'admin', 'mod', 'support']) for (const s of ['', '-s']) { const p = `web-app/public/assets/roles/${r}${s}.webp`; expect(ex(p)).toBe(true); expect(statSync(new URL(`../${p}`, import.meta.url)).size).toBeLessThan(40_000); }
+    expect(ex('web-app/public/assets/roles/player.webp')).toBe(false); expect(rd('web-app/src/ui/RoleTag.tsx')).not.toMatch(/player/);
+  });
+  it('rozet yalnız sunucu etiketinden; normal oyuncuda null (boş alan yok); metin alternatifi; ortak FxName bileşeniyle her ekranda', () => {
+    const r = rd('web-app/src/ui/RoleTag.tsx'); expect(r).toContain('if (!x) return null'); expect(r).toContain('alt={x.label}'); expect(r).toContain('useStaff'); expect(r).not.toMatch(/username|club\.name/);
+    const f = rd('web-app/src/ui/FxName.tsx'); expect(f).toContain('<RoleTag uid={id} />'); expect(f).toContain("kind === 'user'"); for (const s of ['web-app/src/ui/common.tsx', 'web-app/src/screens/globalRank.tsx', 'web-app/src/screens/clanCenter.tsx', 'web-app/src/screens/friends.tsx']) expect(rd(s)).toContain('FxName'); expect(rd('web-app/src/screens/profile.tsx')).toContain('size="lg"');
+    expect(rd('web-app/src/styles.css')).toContain('.rbadge-sm');
+  });
+  it('rozet etiketi sunucuda doğrulanır: rol askıya/süre dolunca etiket yok (roles.tagOf roleOf kullanır)', () => { const s = rd('server/src/roles.ts'); expect(s).toContain('async tagOf'); expect(s).toMatch(/tagOf[^\n]*roleOf/); expect(s).toContain('r.until <= this.now()'); });
+});
