@@ -18,7 +18,7 @@ describe('V4.0.2 Maç widget (veri, yönlendirme, native yapı)', () => {
   it('takım yok → login, oynanmış maç → finished (skor), gerçek canlı yalnız verilen otoriter canlı durumdan', () => {
     expect(buildWidgetData(null).state).toBe('login'); const s = mk(); const f = G.myFixture(s)!; const live = { fixtureId: f.id, hScore: 2, aScore: 1, minute: 63, ht: false };
     const dl = buildWidgetData(s, Date.now(), live); expect(dl.state).toBe('live'); expect([dl.hScore, dl.aScore, dl.minute]).toEqual([2, 1, 63]); expect(buildWidgetData(s, Date.now(), { ...live, fixtureId: 'baska' }).state).not.toBe('live');
-    (f as any).played = true; (f as any).hg = 3; (f as any).ag = 0; const df = buildWidgetData(s); expect(df.state).toBe('finished'); expect([df.hScore, df.aScore]).toEqual([3, 0]);
+    (s as any).cups = { rights: [], eds: [], archive: [] }; /* Aşama 60: yakın kupa maçı varsa o gösterilir; bu test yalnız lig sonucunu sınar */ (f as any).played = true; (f as any).hg = 3; (f as any).ag = 0; const df = buildWidgetData(s); expect(df.state).toBe('finished'); expect([df.hScore, df.aScore]).toEqual([3, 0]);
   });
   it('snapshot gizli veri içermez', () => { const s: any = mk(); s.email = 'a@b.c'; s.token = 'SECRET'; s.deviceId = 'dev'; const j = JSON.stringify(buildWidgetData(s)); expect(j).not.toMatch(/SECRET|a@b\.c|dev|token|email|money|gems/i); });
   it('hesap kimliği (owner) farklı kulüp/kullanıcıda değişir', () => { const a = buildWidgetData(mk()).owner; const s2: any = mk(); s2.username = 'Baska'; expect(buildWidgetData(s2).owner).not.toBe(a); });
