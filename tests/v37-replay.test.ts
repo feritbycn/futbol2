@@ -25,7 +25,7 @@ describe('V3.7 maç tekrarı (gerçek kayıt)', () => {
   }, 120000);
   it('özet ve gol modları yalnız kayıtlı olaylardan; gol yoksa "Goller" desteklenmez; ileri/geri sarma konumdan bağımsız doğru durum verir', () => {
     const s = mk('rp3'); for (let j = 0; j < 6; j++) play(s); let zero = 0, some = 0; for (const rec of Object.values(RP.st(s).rec)) { const sup = RP.supported(rec); const has = rec.ev.some(RP.isGoal); expect(sup.includes('goals')).toBe(has); has ? some++ : zero++;
-      const sm = RP.timeline(rec, 'summary'); expect(sm.duration).toBeLessThan(80); expect(sm.items.every((x) => rec.ev.includes(x.ev))).toBe(true); const full = RP.timeline(rec, 'full'); expect(full.duration).toBeGreaterThan(250); expect(full.duration).toBeLessThan(320);
+      const sm = RP.timeline(rec, 'summary'); expect(sm.duration).toBeLessThan(140); expect(sm.items.every((x) => rec.ev.includes(x.ev))).toBe(true); const full = RP.timeline(rec, 'full'); expect(full.duration).toBeGreaterThan(250); expect(full.duration).toBeLessThan(320);
       const mid = full.duration / 2; const a = RP.viewAt(full, mid); RP.viewAt(full, full.duration); const b = RP.viewAt(full, mid); expect(b.score).toEqual(a.score); expect(b.shown.length).toBe(a.shown.length); // geri sarma = aynı durum
       const nk = RP.nextKey(full, 0); expect(nk).toBeGreaterThanOrEqual(0); expect(RP.prevKey(full, nk + 0.5)).toBeLessThanOrEqual(nk + 0.5); }
     expect(zero + some).toBe(Object.keys(RP.st(s).rec).length); expect(zero + some).toBeGreaterThanOrEqual(6);

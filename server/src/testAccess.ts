@@ -23,7 +23,8 @@ export class TestAccess {
   }
   /** Oyuncu "Sonraki Maça Geç" kullanır. Aynı anahtar (maç) için tekrar çağrı idempotenttir; yetkisiz çağrı reddedilir ve denetime yazılır. */
   async use(uid: number, matchKey: string): Promise<{ ok: true; dup: boolean } | { ok: false; err: 'not_authorized' | 'bad_key' }> {
-    if (!/^[\w:.-]{1,80}$/.test(matchKey)) return { ok: false, err: 'bad_key' };
+    matchKey = String(matchKey || '').normalize('NFKD').replace(/[^\w:.-]/g, '_').slice(0, 80); /* takım adı/kimliğinde boşluk, Türkçe harf vb. olsa da anahtar geçerli olur */
+    if (!matchKey) return { ok: false, err: 'bad_key' };
     const a = await this.get(uid); if (!this.active(a)) { this.audit({ method: 'GAME', path: 'testaccess.reject', admin: `player:${uid}`, target: uid, reason: a ? (a.enabled ? 'süresi dolmuş veya henüz başlamamış' : 'yetki kaldırılmış') : 'yetki yok', status: 403 }); return { ok: false, err: 'not_authorized' }; }
     const first = await this.store.kvPutIfAbsent(`taccuse:${uid}:${matchKey}`, this.now()); if (!first) return { ok: true, dup: true };
     await this.store.kvUpdate<TAcc>(key(uid), (c) => (c ? { ...c, uses: (c.uses || 0) + 1, lastUse: this.now() } : c)); this.audit({ method: 'GAME', path: 'testaccess.use', admin: `player:${uid}`, target: uid, reason: `maç beklemesi atlandı (${matchKey})`, status: 200 }); return { ok: true, dup: false };

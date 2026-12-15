@@ -34,7 +34,7 @@ describe('Aşama 17/18: admin klan yönetimi + yetkilendirme', () => {
   it('Yetkilendirme: kurucu olmadan atama yok; ata/askıya al/kaldır, gerekçe zorunlu, kurucu korunur', async () => {
     const x = await boot(); const { j, reg, st } = x; const s = Date.now() % 1e6; const F = await reg('rf' + s), U = await reg('ru' + s);
     const P = (b: any, id = U.id) => j('POST', `/admin/ops/players/${id}/role`, b, AT);
-    expect((await P({ action: 'assign', role: 'mod', reason: 'deneme' })).body.error).toBe('no_founder');
+    expect((await P({ action: 'assign', role: 'mod', reason: 'deneme' })).status).toBe(200); /* V4.0.10: kurucu tanımsızken konsol sahibi atayabilir */ expect((await P({ action: 'remove', reason: 'deneme geri al' })).status).toBe(200);
     await st.kvPut('role:founders', [F.id]);
     const lst = (await j('GET', '/admin/ops/players?sort=created', undefined, AT)).body.players; expect(lst.find((p: any) => p.id === F.id).gameRole).toBe('founder'); expect(lst.find((p: any) => p.id === U.id)).toMatchObject({ gameRole: null, testActive: false });
     expect((await P({ action: 'assign', role: 'mod', reason: '' })).status).toBe(400);
