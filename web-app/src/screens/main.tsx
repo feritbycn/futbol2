@@ -17,6 +17,8 @@ import { sectionOf, TAB_LABEL } from '../game/sectionTabs';
 import { ROUTE_LABEL } from '../game/centerMap';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { FlipBox } from '../ui/FlipBox';
+import * as CHist from '../game/careerHist';
+import { askConfirm } from '../ui/confirmBox';
 import { CardBack } from '../ui/card';
 import { CoachPanel } from '../ui/CoachPanel';
 import * as KC from '../game/coach';
@@ -321,27 +323,46 @@ export function PlayerDetail({ p, onClose, ctx = 'squad', extra }: { p: Player; 
   const loan = (p as any)._loanLeft != null;
   const info: [string, string][] = [[t('player.ovr'), String(p.ovr)], [t('player.level'), String(p.level)], [t('player.potential'), String(p.potential)], [t('player.age'), String(p.age)], [t('player.position'), t(`pos.${p.position}`)], [t('player.nation'), countryName(p.nationality, getLang())],
     [t('player.value'), money(p.marketValue)], [t('player.salary'), money(p.contract.salary)], [t('player.contract'), `${p.contract.seasonsLeft} ${t('player.seasons')}`], [t('player.fitness'), `${Math.round(p.fitness)}%`], [t('player.morale'), String(Math.round(p.morale))], [t('player.form'), String(Math.round(p.form))]];
+  const [tab, setTab] = useState<'gen' | 'skill' | 'career' | 'act'>('gen'); const tr = getLang() === 'tr';
+  const ATR_TR: Record<string, string> = { pace: 'Hız', acceleration: 'İvmelenme', shotPower: 'Şut Gücü', finishing: 'Bitiricilik', longShots: 'Uzaktan Şut', shortPass: 'Kısa Pas', longPass: 'Uzun Pas', crossing: 'Orta', dribbling: 'Dribling', ballControl: 'Top Kontrolü', agility: 'Çeviklik', balance: 'Denge', defending: 'Savunma', marking: 'Markaj', tackling: 'Top Kapma', strength: 'Güç', stamina: 'Dayanıklılık', heading: 'Kafa', positioning: 'Pozisyon Alma', penalties: 'Penaltı', freeKick: 'Serbest Vuruş', vision: 'Oyun Vizyonu', leadership: 'Liderlik', decisions: 'Karar', reflexes: 'Refleks', diving: 'Uçuş', handling: 'Top Tutma', gkPositioning: 'Kaleci Pozisyonu', aerial: 'Hava Hakimiyeti', penaltySaving: 'Penaltı Kurtarma', distribution: 'Oyun Kurma' };
+  const keys = (p.position === 'GK' ? GK_ATTRS : OUTFIELD_ATTRS) as readonly string[]; const at = (k: string) => Math.round((p.attrs as any)[k] ?? 0);
+  const six: [string, number][] = [[tr ? 'Hız' : 'Pace', at('pace')], [tr ? 'Şut' : 'Shot', Math.round((at('finishing') + at('shotPower')) / 2)], [tr ? 'Pas' : 'Pass', Math.round((at('shortPass') + at('longPass')) / 2)], [tr ? 'Dribling' : 'Dribble', Math.round((at('dribbling') + at('ballControl')) / 2)], [tr ? 'Defans' : 'Defence', Math.round((at('defending') + at('tackling')) / 2)], [tr ? 'Fizik' : 'Physical', Math.round((at('strength') + at('stamina')) / 2)]];
+  const car = CHist.careerOf(s, p.id); const hasCareer = !!car && car.rows.length > 0; const ct = CHist.totals(s, p.id).all as any; const clubs = car ? [...new Set(car.rows.map((r) => r.clubName).filter(Boolean))] : [];
+  const gearOnly = (e: React.MouseEvent) => e.stopPropagation(); void gearOnly;
+  const sellIt = async () => { const price = G.salePrice(s, p); if (!(await askConfirm(tr ? `${p.name} sistemce ${money(price)} Altın karşılığında satılsın mı? Bu işlem geri alınamaz.` : `Sell ${p.name} to the system for ${money(price)} Altın? This cannot be undone.`))) return; const r = mut((x: G.Save) => G.sell(x, p.id)); if (r.ok) { useStore.getState().celebrate({ kind: 'sell', title: 'fx.sell', sub: `+${money(r.net)} Altın` }); onClose(); } else notify(t(r.err || 'common.error')); };
+  const extendIt = async () => { const price = p.contract.salary * 10; if (!(await askConfirm(tr ? `Sözleşme uzatma ücreti ${money(price)} Altın. Onaylıyor musun?` : `Contract extension costs ${money(price)} Altın. Confirm?`))) return; const r = mut((x: G.Save) => G.extendContract(x, p.id)); notify(r.ok ? t('common.success') : t(r.err || 'common.error')); };
+  const reason = (ok: boolean, why: string) => (ok ? null : <small className="pd2-why">{why}</small>);
   return (
-    <Modal onClose={onClose}>
-      <FlipBox front={<PlayerCard p={p} variant="large" />} back={<CardBack p={p} />} />
-      <div className="row" style={{ justifyContent: 'center', margin: '8px 0' }}><span className="chip" style={{ borderColor: cls.accent, color: cls.accent }}>{t(cls.nameKey)}</span><span className="chip">{t('player.foot')}: {p.foot === 'L' ? t('player.left') : t('player.right')}</span><span className="chip">{p.heightCm} cm</span></div>
-      <div className="card" style={{ marginTop: 8 }}><div className="grid3">{info.map(([k, v]) => <div key={k}><div className="sm mut">{k}</div><b>{v}</b></div>)}</div></div>
-      <div className="card"><h3>{t('player.stats')}</h3><div className="grid3 sm center"><span>{t('player.apps')}<br /><b>{p.stats.apps}</b></span><span>{t('player.goals')}<br /><b>{p.stats.goals}</b></span><span>{t('player.assists')}<br /><b>{p.stats.assists}</b></span><span>{t('player.avgRating')}<br /><b>{avg}</b></span><span>{t('player.yellow')}<br /><b>{p.stats.yellow}</b></span><span>{t('player.red')}<br /><b>{p.stats.red}</b></span></div></div>
-      {extra}
-      <div className="grid2" style={{ marginTop: 8 }}>
-        {isMine && !loan && <button className="btn sec" onClick={() => { onClose(); go('training', { pid: p.id }); }}><Icon name="dumbbell" size={16} /> {t('detail.train')}</button>}
-        {isMine && <button className="btn sec" disabled={!star.ok} onClick={() => { const ok = mut((x: G.Save) => G.starUp(x, p.id)); if (ok) celebrate({ kind: 'star', title: 'fx.star', sub: p.name }); }}><Icon name="trend" size={16} /> {t('detail.develop')}</button>}
-        {isMine && <button className="btn sec" onClick={() => { onClose(); go('skills', { pid: p.id }); }}><Icon name="skill" size={16} /> {t('detail.teachSkill')}</button>}
-        {isMine && !loan && <button className="btn sec" onClick={() => { const r = mut((x: G.Save) => G.extendContract(x, p.id)); notify(r.ok ? t('common.success') : t(r.err || 'common.error')); }}><Icon name="clipboard" size={16} /> {t('detail.extend')} · {money(p.contract.salary * 10)}</button>}
-        {isMine && !inXI && <button className="btn sec" onClick={() => { mut((x: G.Save) => G.addToXI(x, p.id)); onClose(); }}><Icon name="kadro" size={16} /> {t('detail.addXI')}</button>}
-        <button className="btn sec" onClick={() => { onClose(); go('careerHist', { pid: p.id }); }}><Icon name="trend" size={16} /> {getLang() === 'tr' ? 'Kariyer' : 'Career'}</button>
-        <button className="btn sec" onClick={() => mut((x: G.Save) => G.toggleWatch(x, p.id))}><Icon name={watched ? 'heartFill' : 'heart'} size={16} /> {t(watched ? 'detail.unwatch' : 'detail.watch')}</button>
-        {isMine && !loan && <button className="btn danger" onClick={() => { const r = mut((x: G.Save) => G.sell(x, p.id)); if (r.ok) { useStore.getState().celebrate({ kind: 'sell', title: 'fx.sell', sub: `+${money(r.net)}` }); onClose(); } else notify(t(r.err || 'common.error')); }}><Icon name="coin" size={16} /> {t('transfer.sell')} · {money(G.salePrice(s, p))}</button>}
-        {isMine && !loan && <OnlineSellBtn p={p} onClose={onClose} />}
-      </div>
-      {p.stars < 7 && isMine && !star.ok && <p className="sm mut" style={{ marginTop: 6 }}>{t('detail.starReq')}: {star.missing.map((m) => t(`req.${m}`)).join(', ')}</p>}
-      <button className="btn full" style={{ marginTop: 10 }} onClick={onClose}>{t('common.close')}</button>
-    </Modal>
+    <div className="pd2-ov" role="dialog" aria-modal="true" onClick={onClose}>
+      <div className="pd2" onClick={(e) => e.stopPropagation()}>
+        <div className="pd2-h"><button className="rbtn" onClick={onClose} aria-label={tr ? 'Geri' : 'Back'}><Icon name="back" size={18} /></button><h2>{tr ? 'Futbolcu Detayı' : 'Player detail'}</h2>
+          <button className="btn sm sec" onClick={() => mut((x: G.Save) => G.toggleWatch(x, p.id))}><Icon name={watched ? 'heartFill' : 'heart'} size={14} /> {tr ? (watched ? 'Takibi Bırak' : 'Takip Et') : (watched ? 'Unwatch' : 'Watch')}</button>
+          <button className="rbtn" onClick={onClose} aria-label={t('common.close')}>✕</button></div>
+        <div className="pd2-b">
+          <div className="pd2-l"><FlipBox single front={<PlayerCard p={p} variant="large" />} back={<CardBack p={p} />} />
+            <div className="pd2-mini"><span className="chip" style={{ borderColor: cls.accent, color: cls.accent }}>{t(cls.nameKey)}</span><span className="chip">{t('player.foot')}: {p.foot === 'L' ? t('player.left') : t('player.right')}</span><span className="chip">{p.heightCm} cm</span></div></div>
+          <div className="pd2-r"><div className="pd2-tabs" role="tablist">{([['gen', tr ? 'Genel' : 'General'], ['skill', tr ? 'Yetenekler' : 'Skills'], ['career', tr ? 'Kariyer' : 'Career'], ['act', tr ? 'İşlemler' : 'Actions']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={`pd2-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
+            <div className="pd2-pane">
+              {tab === 'gen' && <><div className="grid3">{[...info.slice(0, 6), [t('player.value'), `${money(p.marketValue)} Altın`], [t('player.salary'), `${money(p.contract.salary)} Altın/${tr ? 'hf' : 'wk'}`], ...info.slice(8)].map(([k, v]) => <div key={k as string}><div className="sm mut">{k}</div><b>{v}</b></div>)}</div></>}
+              {tab === 'skill' && <><div className="grid3 sm center">{six.map(([k, v]) => <span key={k}>{k}<br /><b>{v}</b></span>)}</div><div className="pd2-attrs">{keys.map((k) => <div key={k} className="sm"><span>{tr ? ATR_TR[k] || k : k}</span><b>{at(k)}</b></div>)}</div>
+                <div className="sm" style={{ marginTop: 6 }}><b>{tr ? 'Öğrenilen yetenekler' : 'Learned skills'}:</b> {p.skills.length ? p.skills.map((k) => `${k.id} (${k.tier})`).join(', ') : (tr ? 'Henüz yok' : 'None yet')}</div></>}
+              {tab === 'career' && (hasCareer || p.stats.apps > 0 ? <><div className="grid3 sm center"><span>{t('player.apps')}<br /><b>{p.stats.apps}</b></span><span>{t('player.goals')}<br /><b>{p.stats.goals}</b></span><span>{t('player.assists')}<br /><b>{p.stats.assists}</b></span><span>{t('player.avgRating')}<br /><b>{avg}</b></span><span>{t('player.yellow')}<br /><b>{p.stats.yellow}</b></span><span>{t('player.red')}<br /><b>{p.stats.red}</b></span></div>
+                {hasCareer && <div className="sm" style={{ marginTop: 6 }}><b>{tr ? 'Toplam (kariyer)' : 'Career total'}:</b> {ct.apps ?? 0} {tr ? 'maç' : 'apps'} · {ct.goals ?? 0} {tr ? 'gol' : 'goals'} · {ct.assists ?? 0} {tr ? 'asist' : 'assists'}{clubs.length ? <><br /><b>{tr ? 'Kulüpler' : 'Clubs'}:</b> {clubs.join(', ')}</> : null}</div>}
+                <button className="btn sm sec" style={{ marginTop: 8 }} onClick={() => { onClose(); go('careerHist', { pid: p.id }); }}>{tr ? 'Tam kariyer geçmişi' : 'Full career history'}</button></> : <div className="sm mut">{tr ? 'Henüz kariyer verisi yok (oynanmış maç kaydı bulunmuyor).' : 'No career data yet (no recorded matches).'}</div>)}
+              {tab === 'act' && <div className="pd2-acts">
+                {isMine && !loan && <button className="btn sec" onClick={() => { onClose(); go('training', { pid: p.id }); }}><Icon name="dumbbell" size={16} /> {t('detail.train')}</button>}
+                {isMine && <button className="btn sec" disabled={!star.ok} onClick={() => { const ok = mut((x: G.Save) => G.starUp(x, p.id)); if (ok) celebrate({ kind: 'star', title: 'fx.star', sub: p.name }); }}><Icon name="trend" size={16} /> {t('detail.develop')}</button>}
+                {isMine && <button className="btn sec" onClick={() => { onClose(); go('skills', { pid: p.id }); }}><Icon name="skill" size={16} /> {t('detail.teachSkill')}</button>}
+                {isMine && !loan && <button className="btn sec" onClick={extendIt}><Icon name="clipboard" size={16} /> {t('detail.extend')} · {money(p.contract.salary * 10)} Altın</button>}
+                {isMine && !inXI && <button className="btn sec" onClick={() => { mut((x: G.Save) => G.addToXI(x, p.id)); onClose(); }}><Icon name="kadro" size={16} /> {t('detail.addXI')}</button>}
+                <button className="btn sec" onClick={() => mut((x: G.Save) => G.toggleWatch(x, p.id))}><Icon name={watched ? 'heartFill' : 'heart'} size={16} /> {t(watched ? 'detail.unwatch' : 'detail.watch')}</button>
+                {isMine && !loan && <OnlineSellBtn p={p} onClose={onClose} />}
+                {isMine && !loan && <button className="btn danger" onClick={sellIt}><Icon name="coin" size={16} /> {t('transfer.sell')} · {money(G.salePrice(s, p))} Altın</button>}
+                {isMine && loan && <small className="pd2-why">{tr ? 'Kiralık oyuncu satılamaz, uzatılamaz veya pazara konamaz.' : 'Rental players cannot be sold, extended or listed.'}</small>}
+                {!isMine && <small className="pd2-why">{tr ? 'Bu oyuncu kadronda değil; yalnızca inceleme ve takip işlemleri yapılabilir.' : 'Not in your squad; only viewing and watching are available.'}</small>}
+                {isMine && reason(star.ok, `${t('detail.starReq')}: ${star.missing.map((m) => t(`req.${m}`)).join(', ')}`)}
+                {extra}</div>}
+            </div></div></div></div></div>
   );
 }
 
