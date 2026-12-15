@@ -3,11 +3,18 @@
 // Oyun içi kurgusal maç verisiyle (maç motoru, widget) HİÇBİR bağı yoktur.
 import type { Store } from './store';
 import { safeGet, validateUrl, type Fetched } from './ssrf';
+import { slCrestByRef } from '@fi/shared';
 import { LF_SEED } from './liveSeed';
 import { LF_PROVIDERS } from './liveProviders';
 
 export type TStatus = 'taslak' | 'yayinda' | 'gizli' | 'arsiv';
 export type MStatus = 'planned' | 'live' | 'ht' | 'ft' | 'postponed' | 'cancelled' | 'abandoned' | 'unknown';
+/** V4.0.7: onaylı takım paket içindeki temsili armayla eşleşirse sabit varlık kimliği döner ('asset:<id>'; dış URL yok); aksi halde yüklenen arma. */
+export function teamVisual(t: { realName?: string; nameApproved?: boolean; crest?: string; primaryColor?: string; secondaryColor?: string }): { crest: string | null; primaryColor: string | null; secondaryColor: string | null } {
+  const c = t.nameApproved ? slCrestByRef(t.realName) : undefined;
+  if (c) return { crest: `asset:${c.id}`, primaryColor: t.primaryColor || c.colors[0] || null, secondaryColor: t.secondaryColor || c.colors[1] || null };
+  return { crest: t.crest ? `/api/lf/crest/${t.crest}` : null, primaryColor: t.primaryColor || null, secondaryColor: t.secondaryColor || null };
+}
 export interface LfTeam { id: string; realName: string; alts: string[]; publicName: string; publicShort: string; country: string; league?: string; category: 'M' | 'F'; crest?: string; primaryColor?: string; secondaryColor?: string; selectionEnabled?: boolean; order: number; status: TStatus; nameApproved: boolean; rightsOk: boolean; providerIds: Record<string, string>; sourceId?: string; backupSourceId?: string; refUrl?: string; touched?: boolean; keepData: 'show' | 'pause'; version: number; createdAt: number; updatedAt: number }
 export interface Mapping { matches?: string; id?: string; homeId?: string; homeName?: string; awayId?: string; awayName?: string; homeScore?: string; awayScore?: string; status?: string; minute?: string; extra?: string; startUtc?: string; league?: string; goals?: string; verifiedAt?: string; statusMap?: Record<string, MStatus>; goal?: { id?: string; side?: string; player?: string; playerId?: string; minute?: string; kind?: string; cancelled?: string }; selectors?: Record<string, string> }
 export interface LfSource { id: string; name: string; type: 'json' | 'html' | 'embed' | 'manual'; url: string; permission: { ok: boolean; note: string; playerNames?: boolean; commercial?: boolean }; mapping: Mapping; matchBy: 'providerTeamId' | 'name'; allowedParams: string[]; params: Record<string, string>; tz: string; intervalSec: 15 | 30 | 60 | 120; minIntervalSec: number; timeoutMs: number; enabled: boolean; priority: number; backupId?: string; version: number; history: { version: number; at: number; by: string; cfg: any }[]; lastTest?: TestResult; publishedVersion?: number; createdAt: number; updatedAt: number; paused?: boolean }
@@ -126,7 +133,7 @@ export class LiveFootball {
   /** Genel (public) model: YALNIZ onaylı görünen alanlar. Gerçek ad, alternatifler, sağlayıcı kimlikleri, kaynak ve logo URL'si asla çıkmaz. */
   /** V4.0.6: takım seçimi, canlı skor yayınından BAĞIMSIZDIR. Seçilebilir = yönetim seçimi açtı ve arşivlenmedi. Katalog, /lf/me ve setPref bu tek fonksiyonu kullanır. */
   isSelectable(t: LfTeam) { return (t.selectionEnabled ?? t.status === 'yayinda') && t.status !== 'arsiv'; } // alan hiç ayarlanmamışsa (V4.0.5 öncesi) yayındaki takımlar seçilebilir kalır; açık false/true her zaman önceliklidir
-  pubTeam(t: LfTeam) { return { id: t.id, name: t.publicName, short: t.publicShort, country: t.country, league: t.league, category: t.category, crest: t.crest ? `/api/lf/crest/${t.crest}` : null, primaryColor: t.primaryColor || null, secondaryColor: t.secondaryColor || null, order: t.order, live: t.status === 'yayinda' }; }
+  pubTeam(t: LfTeam) { const v = teamVisual(t); return { id: t.id, name: t.publicName, short: t.publicShort, country: t.country, league: t.league, category: t.category, crest: v.crest, primaryColor: v.primaryColor, secondaryColor: v.secondaryColor, order: t.order, live: t.status === 'yayinda' }; }
   async catalog(q: { q?: string; country?: string; league?: string } = {}) { const n = q.q ? norm(q.q) : ''; return (await this.teams()).filter((t) => this.isSelectable(t) && (!n || norm(t.publicName).includes(n) || norm(t.publicShort).includes(n)) && (!q.country || t.country === q.country) && (!q.league || t.league === q.league)).map((t) => this.pubTeam(t)); }
 
   // ================= KAYNAKLAR

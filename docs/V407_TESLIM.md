@@ -75,3 +75,12 @@ Bu belge, `GUNCEL_TAM_ASAMALI_PROMPT` içindeki 16 aşamanın durumunu dürüst�
 - **Aşama 17/18 – Admin klan yönetimi + yetkilendirme:** oyuncu detayında "Klan Yönetimi" ve "Yetkilendirme" sekmeleri; `/admin/ops/players/:id/clan|role`, `/admin/ops/clans/:id/{leader,role,kick,balance,info}`. Hepsi gerekçeli, denetim kayıtlı; kasa negatife düşmez, aynı anahtar iki kez işlenmez, tek lider kuralı.
 
 **Dürüst notlar / yapılmayanlar:** AdMob SSV, Android push ve gerçek cihaz görsel kontrolü gerçek ortamda test EDİLMEDİ. Sözlü anlaşma kesinleştirmede para/kadro istemci yerelidir (sunucu yalnız kaydeder). Haftalık klan/üye puanı kayıtlı olmadığından admin ekranında gösterilmez. Rol rozeti renk/boyut yönetim ekranı ve Aşama 8 yeniden doğrulaması bu turda yapılmadı. Süper Lig armaları (Aşama 3) ayrı turda.
+
+## Tur 4 – kalan aşamaların kapatılması
+- **Aşama 3 – 18 temsili Süper Lig arması:** `web-app/public/assets/super-lig-crests/` (18 × 512×512 RGBA PNG), katalog `shared/src/slCrests.ts` (sabit `sl_*` kimlik; dış URL yok), ortak çözücü `teamLogoPath`. Kulüp kurulumunda ve Profil > Takım simgesinde "Takım renklerinden ilham alan armalar" kategorisi; eski 01–20 simgeler korunur. Sunucu allowlist'i (`bad_logo`), aynı arma tekrar seçilince değişiklik/ücret yok, ilk seçim ücretsiz. Favori takım/canlı maç: onaylı takım paket armasına `asset:<id>` ile eşlenir (yayın izni kapısından bağımsız). Armalar RESMÎ DEĞİLDİR; `LICENSES.md`'e not düşüldü.
+- **Aşama 8 – sade haftalık sıralama:** iki sekme (Bireysel/Klan), yalnız haftalık sportif puan, sunucu saatine bağlı kalan süre; pazartesi 00:00 İstanbul kapanışında ilk 100 arşivlenir (tek sefer); isim efekti son tamamlanan haftanın ilk 3'üne bir hafta; admin "Sıralama Ayarları"nda geçmiş haftalar.
+- **Aşama 19 – rozet yönetimi:** boyut, parlama, rol bazlı gizleme (KURUCU gizlenemez), önizleme; sürümlü/gerekçeli.
+- **Aşama 17 – oyuncu listesi:** Takım adı önde, ID, Klan, Rol, Test, son aktif.
+- **Düzeltme:** sözlü anlaşma bildirimleri sunucu izinli ekran listesinde olmadığı için gelen kutusuna düşmüyordu; eklendi ve testle doğrulandı. Bildirim merkezi kaydı da anlaşma ekranını açar.
+
+**Hâlâ yapılmayan/doğrulanamayan:** derece ödülleri (varsayılan kapalı olması gereken ödül dağıtımı) UYGULANMADI; haftalık kapanış gün/saati admin'den değiştirilemez (sabit pzt 00:00 İstanbul); bakiye rezervasyonu ayarı var ama para istemci yerel olduğu için etkisizdir; 18 px'te arma motifleri ayırt edilmek yerine renk/biçimle tanınır; AdMob/FCM/gerçek cihaz testi yok.

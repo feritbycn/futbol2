@@ -1,3 +1,4 @@
+import React from 'react';
 // V4.0.5 — Premium menajer profili: kimlik/kariyer özeti • ücretli özelleştirme • tuttuğum takım + canlı skor tercihleri.
 // Logo katalogları ana sayfada AÇIK DURMAZ; "Değiştir" ile kompakt, kaydırılabilir seçim penceresi açılır. Fiyatlar sunucudan (admin) gelir.
 import { getSess } from '../game/online';
@@ -5,13 +6,13 @@ import { FxName } from '../ui/FxName';
 import { RoleTag } from '../ui/RoleTag';
 import { usePlayerId, copyText } from '../game/playerId';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { COUNTRIES, leagueName, xpForNextLevel } from '@fi/shared';
+import { teamLogoPath, COUNTRIES, leagueName, xpForNextLevel } from '@fi/shared';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
 import { raise } from '../game/alerts';
 import { Page } from './main';
-import { Modal, Emblem, Avatar, AVATARS, TEAM_LOGOS, asset, Icon, UserName, Tag } from '../ui/common';
+import { Modal, Emblem, Avatar, AVATARS, TEAM_LOGOS, SL_LOGOS, ALL_LOGOS, asset, Icon, UserName, Tag } from '../ui/common';
 import { FavCard } from './favTeam';
 import { usePrices, loadPrices, priceOf, isFirst, validateName, checkNameOnline, commitServer, applyLocal, newOpId, type Kind, type Prices } from '../game/profileFees';
 
@@ -43,14 +44,14 @@ function ChangeModal({ kind, onClose }: { kind: Kind; onClose: () => void }) {
       else raise({ key: 'pf:bal2', sev: 'blocking', cat: 'balance', title: L('Yetersiz bakiye', 'Insufficient balance'), msg: L('Bakiyeniz yetersiz; değişiklik uygulanmadı.', 'Insufficient balance; nothing applied.') });
     } finally { setBusy(false); }
   };
-  const list = kind === 'avatar' ? AVATARS : TEAM_LOGOS; const dir = kind === 'avatar' ? 'avatars' : 'team-logos';
+  const list = kind === 'avatar' ? AVATARS : ALL_LOGOS; const imgOf = (id: string) => kind === 'avatar' ? `avatars/${id}.png` : teamLogoPath(id);
   const prev = () => kind === 'avatar' ? <Avatar id={val || cur} size={64} /> : kind === 'teamLogo' ? <Emblem club={{ ...s.club, logo: val || cur }} size={64} /> : null;
   return <Modal onClose={busy ? () => undefined : onClose}><div className="pf-mod">
     <h3 style={{ margin: 0 }}>{L(KIND_TXT[kind][0], KIND_TXT[kind][1])} {L('Değiştir', 'Change')}</h3>
     {isName ? <><div className="pf-ab"><div><small className="mut">{L('Eski ad', 'Old name')}</small><b>{cur}</b></div><span>→</span><div><small className="mut">{L('Yeni ad', 'New name')}</small><b>{val.trim() || '—'}</b></div></div>
       <input className="inp" value={val} onChange={(e) => setVal(e.target.value)} maxLength={kind === 'managerName' ? 16 : 24} autoFocus aria-label={L('Yeni ad', 'New name')} style={{ minHeight: 44 }} /><div className="sm" style={{ minHeight: 18, color: local === 'ok' && srv.ok ? '#4cc38a' : '#ff8b84' }}>{msg}</div></>
       : <><div className="row" style={{ gap: 10, alignItems: 'center' }}>{prev()}<div className="sp"><small className="mut">{L('Seçili', 'Selected')}</small><div><b>{list.find(([k]) => k === (val || cur))?.[1]}</b></div>{kind === 'avatar' || kind === 'teamLogo' ? <small className="mut">{L('Seçmek ücret düşürmez; yalnız onayda uygulanır.', 'Picking is free; the charge applies on confirm.')}</small> : null}</div></div>
-        <div className="pf-lg" role="listbox" aria-label={L('Logo seç', 'Choose logo')}>{list.map(([id, nm]) => <button key={id} role="option" aria-selected={val === id} className={`${id === cur ? 'cur' : ''}${val === id ? ' sel' : ''}`} onClick={() => setVal(id)} title={nm}><img src={asset(`${dir}/${id}.png`)} alt={nm} loading="lazy" /><small>{nm}</small>{id === cur && <i className="pf-cur"><Icon name="check" size={10} /></i>}</button>)}</div>
+        <div className="pf-lg" role="listbox" aria-label={L('Logo seç', 'Choose logo')}>{list.map(([id, nm], ix) => <React.Fragment key={id}>{kind === 'teamLogo' && ix === TEAM_LOGOS.length && <div className="pf-cat" style={{ gridColumn: '1 / -1' }}><small className="mut">{L('Takım renklerinden ilham alan armalar', 'Crests inspired by team colors')}</small></div>} <button role="option" aria-selected={val === id} className={`${id === cur ? 'cur' : ''}${val === id ? ' sel' : ''}`} onClick={() => setVal(id)} title={nm}><img src={asset(imgOf(id))} alt={nm} loading="lazy" /><small>{nm}</small>{id === cur && <i className="pf-cur"><Icon name="check" size={10} /></i>}</button></React.Fragment>)}</div>
         {val === cur && val && <div className="sm mut">{L('Mevcut logo seçili; farklı bir logo seçin.', 'Current logo selected; pick a different one.')}</div>}</>}
     <div className="pf-bal"><div><small className="mut">{L('Mevcut bakiye', 'Balance')}</small><b>{num(s.money)}</b></div><div><small className="mut">{L('Ücret', 'Price')}</small><b style={{ color: '#f6c647' }}>{first ? L('Ücretsiz (ilk seçim)', 'Free (first pick)') : price ? num(price) : L('Ücretsiz', 'Free')}</b></div><div><small className="mut">{L('İşlem sonrası', 'After')}</small><b style={{ color: enough ? undefined : '#ff8b84' }}>{num(after)}</b></div></div>
     {note && <div className="sm" style={{ color: '#f59e0b' }}>{note}</div>}{!enough && <div className="sm" style={{ color: '#ff8b84' }}>{L('Bakiyeniz yetersiz.', 'Your balance is insufficient.')}</div>}
@@ -84,7 +85,7 @@ export function ProfileScreen() { const pid = usePlayerId();
     <section className="pf-c pf-cu" aria-label={L('Özelleştirme', 'Customization')}><h3 className="pf-h">{L('Profil Özelleştirme', 'Customization')}</h3>
       <Row k="avatar" label={L('Profil logosu', 'Profile logo')} value={AVATARS.find(([k]) => k === s.avatar)?.[1] || L('Seçilmedi', 'Not chosen')} icon={s.avatar ? <Avatar id={s.avatar} size={26} /> : <Icon name="shield" size={18} />} />
       <Row k="clubName" label={L('Kulüp adı', 'Club name')} value={s.club.name} icon={<Icon name="pen" size={18} />} />
-      <Row k="teamLogo" label={L('Takım simgesi', 'Team crest')} value={TEAM_LOGOS.find(([k]) => k === s.club.logo)?.[1] || L('Varsayılan', 'Default')} icon={<Emblem club={s.club} size={26} />} />
+      <Row k="teamLogo" label={L('Takım simgesi', 'Team crest')} value={ALL_LOGOS.find(([k]) => k === s.club.logo)?.[1] || L('Varsayılan', 'Default')} icon={<Emblem club={s.club} size={26} />} />
       <p className="sm mut" style={{ margin: '6px 2px 0' }}>{L('Ücretler oyun içi altındır (gerçek para değil). İlk logo seçimi ücretsizdir. Aynı değeri seçmek ücret doğurmaz.', 'Prices are in-game gold (not real money). The first logo pick is free. Re-picking the same value costs nothing.')}</p>
       <div className="pf-money">{L('Bakiye', 'Balance')}: <b>{num(s.money)}</b></div>
     </section>

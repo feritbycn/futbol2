@@ -1182,7 +1182,7 @@
   "avatar.done": "Profile logo updated",
   "avatar.same": "You already use this logo",
   "ledger.other": "Other",
-  "logo.title": "Team emblem",
+  "logo.title": "Team emblem",  "logo.inspired": "Crests inspired by team colors",
   "clan.lockedLevel": "Clan section is locked. Manager level {n} is required (you are {me}).",
   "clan.locked": "Clan locked",
   "clan.needLevel": "Menager level {n} is required to create a clan (you are {me}).",

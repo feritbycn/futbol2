@@ -13,3 +13,10 @@ describe('Aşama 22: takip listesi ve deep link (istemci)', () => {
     expect(s).not.toMatch(/Math\.random/);
   });
 });
+
+describe('bildirim merkezi entegrasyonu', () => {
+  it('vdDeal hem anlık bildirim (id) hem bildirim merkezi kaydı (deal) parametresini açar; sunucu izinli ekran listesinde', () => {
+    const rdf = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+    expect(rdf('web-app/src/screens/vdScreens.tsx')).toContain('params?.id || params?.deal'); expect(rdf('server/src/app.ts')).toContain("'vdDeal', 'vdwatch'"); expect(rdf('web-app/src/screens/notifcenter.tsx')).toContain('params: n.params');
+  });
+});

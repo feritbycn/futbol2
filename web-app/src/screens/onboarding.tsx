@@ -3,7 +3,8 @@ import { COUNTRIES, buildWorld, countryName, leagueName, shortOf, Gender } from 
 import { t, LANGS, detectLanguage, setLang, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import { newSave, world } from '../game/state';
-import { Emblem, Jersey, Modal, asset, AVATARS, TEAM_LOGOS } from '../ui/common';
+import { teamLogoPath } from '@fi/shared';
+import { Emblem, Jersey, Modal, asset, AVATARS, TEAM_LOGOS, SL_LOGOS } from '../ui/common';
 
 /** var(--x) içindeki url() stil dosyasına göre çözülür; mutlak adres ver. */
 const abs = (u: string) => { try { return new URL(u, document.baseURI).href; } catch { return u; } };
@@ -151,7 +152,8 @@ export function ClubCreate() {
       <h2 className="gold center">{t('club.create.title')}</h2>
       <div className="row" style={{ justifyContent: 'center', gap: 20 }}><Emblem club={{ colors, emblem, logo: logo || undefined }} size={96} /><Jersey c1={c1} c2={c2} pattern={kp} size={96} /></div>
       <div className="card"><h3>{t('logo.title')}</h3>
-        <div className="crestgrid"><button className={logo === '' ? 'on' : ''} onClick={() => setLogo('')} aria-label={t('club.design')}><Emblem club={{ colors, emblem }} size={52} /></button>{TEAM_LOGOS.map(([id, nm]) => <button key={id} className={logo === id ? 'on' : ''} onClick={() => setLogo(id)} aria-label={nm}><img src={asset(`team-logos/${id}.png`)} alt={nm} /></button>)}</div></div>
+        <div className="crestgrid"><button className={logo === '' ? 'on' : ''} onClick={() => setLogo('')} aria-label={t('club.design')}><Emblem club={{ colors, emblem }} size={52} /></button>{TEAM_LOGOS.map(([id, nm]) => <button key={id} className={logo === id ? 'on' : ''} onClick={() => setLogo(id)} aria-label={nm}><img src={asset(`team-logos/${id}.png`)} alt={nm} /></button>)}</div>
+        <h4 style={{ margin: '12px 0 6px' }}>{t('logo.inspired')}</h4><div className="crestgrid">{SL_LOGOS.map(([id, nm]) => <button key={id} className={logo === id ? 'on' : ''} onClick={() => setLogo(id)} aria-label={nm} title={nm}><img src={asset(teamLogoPath(id))} alt={nm} /></button>)}</div></div>
       <div className="card">
         <label>{t('club.name')}</label><input value={name} onChange={(e) => setName(e.target.value)} maxLength={28} />
         <label>{t('club.tag')}</label><input value={tag} onChange={(e) => setTag(e.target.value.toUpperCase().replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3))} placeholder={shortOf(name.trim() || 'Yeni FK').slice(0, 3)} maxLength={3} style={{ textTransform: 'uppercase', letterSpacing: 3, width: 110 }} />

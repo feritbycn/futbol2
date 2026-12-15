@@ -34,9 +34,9 @@ export function VdWatch() {
 }
 /** Anlaşma ekranı: kart, güç, mevcut teklif, rakip durumu, GERÇEK risk, reklam hakkı, değerlendirme süresi, işlemler. */
 export function VdDeal() {
-  const s = useStore((x) => x.save as G.Save), params = useStore((x) => x.params) as { id: string; p?: string; e?: string } | null; const notify = useStore((x) => x.notify);
+  const s = useStore((x) => x.save as G.Save), params = useStore((x) => x.params) as { id?: string; deal?: string; p?: string; e?: string } | null; const notify = useStore((x) => x.notify);
   const [d, setD] = useState<V.VdDeal | null>(null); const [win, setWin] = useState<V.VdWin | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [fee, setFee] = useState(''); const [sal, setSal] = useState(''); const [yrs, setYrs] = useState('3'); const [gone, setGone] = useState('');
-  const id = params?.id || '';
+  const id = params?.id || params?.deal || ''; // bildirim merkezi kaydı 'deal', anlık bildirim 'id' gönderir
   const load = async () => { if (!id) return; const r = await V.deal(id); if (!r.ok) { setGone(r.status === 404 ? L('Bu anlaşma artık erişilebilir değil (kapanmış veya sana ait değil).', 'Deal not available.') : errT('offline')); return; } setGone(''); setD(r.data.deal); setWin(r.data.window); if (!fee) { setFee(String(r.data.deal.offer.fee)); setSal(String(r.data.deal.offer.salary)); setYrs(String(r.data.deal.offer.seasons)); } if (params?.e) void V.readEvent(params.e); };
   useEffect(() => { void load(); const i = setInterval(() => { void load(); }, 10000); return () => clearInterval(i); /* eslint-disable-next-line */ }, [id]);
   const pid = d?.playerId || params?.p || ''; const p = pid ? WM.playerOf(s, pid) : undefined; const live = d && !['chosen_other', 'completed', 'cancelled', 'expired'].includes(d.state);

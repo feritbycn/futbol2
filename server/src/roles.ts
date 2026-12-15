@@ -24,12 +24,25 @@ export interface RoleHist { n: number; at: number; uid: number; action: 'assign'
 type Err = { error: string };
 const snap = (r?: RoleRec | null) => (r ? { role: r.role, until: r.until, suspended: !!r.suspended, deny: r.deny || [], duty: r.duty } : null);
 
+export interface BadgeCfg { sizeSm: number; sizeLg: number; glow: 'off' | 'low' | 'normal' | 'high'; hidden: string[]; updatedAt?: number; by?: string }
+export const BADGE_DEF: BadgeCfg = { sizeSm: 22, sizeLg: 64, glow: 'off', hidden: [] };
 export class Roles {
   private chain: Promise<unknown> = Promise.resolve();
   private founders = new Set<number>();
   constructor(private store: Store, private now: () => number = Date.now, founderIds: number[] = [], private audit?: (e: Record<string, any>) => Promise<void>, private notify?: (uid: number, key: string, role: string, text: string) => Promise<void>, private onChange?: (uid: number) => void) { founderIds.forEach((i) => this.founders.add(i)); }
   private lock<T>(f: () => Promise<T>): Promise<T> { const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; }
   /** Kurucu kimlikleri: ortam + konsolda owner'ın tanımladığı kalıcı kayıtlar. Oyun içi rol atama yolu bunları değiştiremez. */
+  /** V4.0.7 Aşama 19: rozet görünüm ayarı (yalnız yönetici ayarı; istemci yazamaz). */
+  async badgeCfg(): Promise<BadgeCfg> { const c = ((await this.store.kvGet('role:badgecfg')) as Partial<BadgeCfg> | undefined) || {}; return { ...BADGE_DEF, ...c, hidden: Array.isArray(c.hidden) ? c.hidden : [] }; }
+  async setBadgeCfg(p: Partial<BadgeCfg> & { reason?: string }, by: string): Promise<{ ok: true; cfg: BadgeCfg } | Err> {
+    if (!p.reason || String(p.reason).trim().length < 3) return { error: 'reason_required' }; const b = await this.badgeCfg(); const n: BadgeCfg = { ...b };
+    if (p.sizeSm !== undefined) { if (!Number.isInteger(p.sizeSm) || p.sizeSm < 14 || p.sizeSm > 32) return { error: 'bad_size_sm' }; n.sizeSm = p.sizeSm; }
+    if (p.sizeLg !== undefined) { if (!Number.isInteger(p.sizeLg) || p.sizeLg < 40 || p.sizeLg > 96) return { error: 'bad_size_lg' }; n.sizeLg = p.sizeLg; }
+    if (p.glow !== undefined) { if (!['off', 'low', 'normal', 'high'].includes(p.glow)) return { error: 'bad_glow' }; n.glow = p.glow; }
+    if (p.hidden !== undefined) { if (!Array.isArray(p.hidden) || p.hidden.some((x) => !['manager', 'admin', 'mod', 'support'].includes(x))) return { error: 'bad_hidden' }; n.hidden = [...new Set(p.hidden)]; }
+    n.updatedAt = this.now(); n.by = by; await this.store.kvPut('role:badgecfg', n);
+    await this.audit?.({ method: 'GAME', path: 'role.badge.cfg', admin: by, actorUi: by, before: b, after: n, reason: String(p.reason).trim().slice(0, 300) } as any); return { ok: true, cfg: n };
+  }
   async founderIds(): Promise<number[]> { const k = ((await this.store.kvGet('role:founders')) as number[] | undefined) || []; return [...new Set([...this.founders, ...k])]; }
   async isFounder(uid: number) { return (await this.founderIds()).includes(uid); }
   async setFounder(uid: number, on: boolean, byConsole: string, reason: string): Promise<{ ok: true } | Err> {

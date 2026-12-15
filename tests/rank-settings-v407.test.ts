@@ -30,9 +30,9 @@ describe('Aşama 8: sıralama kalanı', () => {
     for (const f of ['friends', 'country', 'global', 'saçma']) { const r = await j('GET', `/api/rank/global?scope=user&cat=sport&period=all&filter=${encodeURIComponent(f)}`, undefined, bearer(a.token)); expect(r.s).toBe(200); expect(Array.isArray(r.d.rows)).toBe(true); }
     const src = rd('server/src/globalRank.ts'); expect(src).toContain('gerçek global sırayı KORUR'); expect(rd('server/src/globalRank.ts')).toMatch(/sportPts|userSport/);
   });
-  it('istemci: Sıralamalar menü düğmesi Maçlar ile Klan arasında; sekme başına filtre; filtre çubuğu; yönetim paneli görünümü', () => {
+  it('istemci: Sıralamalar menü düğmesi Maçlar ile Klan arasında; sade iki sekme (kategori/dönem/kapsam düğmesi yok); yönetim paneli görünümü', () => {
     const c = rd('web-app/src/ui/common.tsx'); const m = c.match(/export const TABS[^\n]*\n/)![0]; expect(m.indexOf("'matches'")).toBeLessThan(m.indexOf("'globalRank'")); expect(m.indexOf("'globalRank'")).toBeLessThan(m.indexOf("'clan'"));
-    const g = rd('web-app/src/screens/globalRank.tsx'); expect(g).toContain('her sekme kendi filtrelerini korur'); expect(g).toContain("'friends'"); expect(g).toContain("'country'"); expect(rd('admin-panel/index.html')).toContain('async rankcfg(el)'); expect(rd('admin-panel/console.html')).toContain('c:rankcfg');
+    const g = rd('web-app/src/screens/globalRank.tsx'); expect(g).toContain('Bireysel Sıralama'); expect(g).toContain('Klan Sıralaması'); expect(g).toContain('period=wk'); for (const x of ["'friends'", "'country'", 'CAT[', 'PER.map', 'prestige']) expect(g).not.toContain(x); expect(rd('admin-panel/index.html')).toContain('async rankcfg(el)'); expect(rd('admin-panel/console.html')).toContain('c:rankcfg');
     for (const l of ['tr', 'en', 'de', 'ja']) expect(JSON.parse(rd(`localization/${l}.json`))['nav.rank']).toBeTruthy();
   });
 });

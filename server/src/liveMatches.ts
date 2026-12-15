@@ -1,7 +1,7 @@
 // V4.0.4.1 — canlı maç önbelleği, olay (gol) tespiti, kullanıcı tercihleri, genel görünüm ve admin Test Merkezi.
 import type { Store } from './store';
 import type { LiveFootball, LfTeam, LfSource, Norm, MStatus, Goal, Pref } from './liveFootball';
-import { DEFAULT_PREF } from './liveFootball';
+import { DEFAULT_PREF, teamVisual } from './liveFootball';
 
 export interface LfEvent { id: string; kind: 'goal' | 'goal_cancel' | 'score_fix' | 'start' | 'ht' | 'ft'; side?: 'home' | 'away'; at: number; minute?: number; score: [number, number]; player?: string }
 export interface View { teamId: string; match: Norm; events: LfEvent[]; firstSeenAt: number; ftAt?: number; updatedAt: number; sourceId: string; test?: boolean; testId?: string; awayTeamId?: string }
@@ -63,7 +63,7 @@ export class LiveMatches {
 
   // ---------- genel görünüm (public): gerçek ad/sağlayıcı alanı yok
   private async side(t: LfTeam | undefined, srcId: string, id?: string, name?: string) {
-    if (t) return { id: t.id, name: t.publicName, short: t.publicShort, crest: t.crest ? `/api/lf/crest/${t.crest}` : null, primaryColor: t.primaryColor || null, secondaryColor: t.secondaryColor || null, neutral: false };
+    if (t) return { id: t.id, name: t.publicName, short: t.publicShort, ...teamVisual(t), neutral: false };
     const key = `lf:rival:${srcId}:${id || norm(name || '')}`; if (srcId !== 'test' && !(await this.store.kvGet(key))) await this.store.kvPut(key, { srcId, id, name, at: this.now() }); return { ...NEUTRAL }; // bilinmeyen rakip: nötr etiket + admin eşleme kuyruğu
   }
   private async publicTeamFor(srcId: string, id?: string, name?: string): Promise<LfTeam | undefined> { const all = (await this.lf.teams()).filter((t) => t.status === 'yayinda' || t.status === 'gizli'); if (id) { const t = all.find((x) => x.providerIds[srcId] === id); if (t) return t; } if (name) return all.find((x) => [x.realName, ...x.alts].map(norm).includes(norm(name))); return undefined; }

@@ -1,3 +1,4 @@
+import { isTeamLogoId } from '@fi/shared';
 // V4.0.5 — Profil özelleştirme ücretleri (admin yönetimli, sunucuda otoriter) ve değişiklik kayıtları.
 // Oyun parası (altın) istemcide tutulduğundan düşüm istemcide yapılır; ücreti SUNUCU belirler (fiyat sürümü eşleşmezse işlem reddedilir ve yeni fiyat döner),
 // ad değişimi sunucuda atomik/idempotenttir (opId) ve her işlem değiştirilemez kayıt olarak saklanır. Gerçek para değildir.
@@ -41,7 +42,7 @@ export class ProfileCfg {
     const key = `pf:op:${uid}:${b.opId}`; const prev = (await this.store.kvGet(key)) as any; if (prev) return { ...prev, replay: true };
     const pr = await this.prices(); if (Number(b.priceVersion) !== pr.version) return { ok: false, err: 'price_changed', prices: pr };
     let to = String(b.to ?? '').trim(); if (!to || to.length > 40) return { ok: false, err: 'bad_input' }; if (b.from !== undefined && String(b.from) === to) return { ok: false, err: 'same_value' };
-    if (b.kind === 'managerName' || b.kind === 'clubName') { const c = await this.checkName(uid, b.kind, to); if (!c.ok) return c; to = c.value; } else if (!/^[A-Za-z0-9_-]{1,40}$/.test(to)) return { ok: false, err: 'bad_input' };
+    if (b.kind === 'managerName' || b.kind === 'clubName') { const c = await this.checkName(uid, b.kind, to); if (!c.ok) return c; to = c.value; } else if (!/^[A-Za-z0-9_-]{1,40}$/.test(to)) return { ok: false, err: 'bad_input' }; else if (b.kind === 'teamLogo' && !isTeamLogoId(to)) return { ok: false, err: 'bad_logo' };
     const free = !!b.first && ((b.kind === 'avatar' && pr.firstAvatarFree) || (b.kind === 'teamLogo' && pr.firstLogoFree)); const price = free ? 0 : pr[b.kind];
     if (b.kind === 'managerName') { const r = await this.store.rename(uid, to); if (r !== true) return { ok: false, err: r === 'taken' ? 'username_taken' : 'not_found' }; }
     const at = this.now(); const id = `PC-${at.toString(36)}-${Math.random().toString(36).slice(2, 6)}`; const res = { ok: true as const, price, free, id, value: to };

@@ -38,19 +38,19 @@ export class GlobalRank {
   }
   isolate?: (uid: number) => Promise<boolean>; // test kariyeri sıralamadan ayrı tutulur
   private async userOk(uid: number) { const u = await this.store.byId(uid); if (!u || u.banned || u.guest) return null; if (this.isolate && (await this.isolate(uid))) return null; return u; }
-  private async userSport(uid: number, per: Period) { const { sp } = await this.contrib.stats(uid, per); return { pts: sportPts(sp), win: sp.win }; }
-  private async collect(scope: Scope, cat: string, per: Period): Promise<Raw[]> {
+  private async userSport(uid: number, per: Period, key?: string) { const { sp } = await this.contrib.stats(uid, per, key); return { pts: sportPts(sp), win: sp.win }; }
+  private async collect(scope: Scope, cat: string, per: Period, key?: string): Promise<Raw[]> {
     const out: Raw[] = [];
     if (scope === 'clan') {
-      for (const c of await this.clans.listClans()) { if (!c.members || !Object.keys(c.members).length) continue; const r = await this.clanScore(c, cat, per); if (r && r.score > 0) out.push({ id: c.id, name: c.name, tag: c.tag, crest: c.crest, lvl: c.centerLevel, members: Object.keys(c.members).length, ...r }); }
+      for (const c of await this.clans.listClans()) { if (!c.members || !Object.keys(c.members).length) continue; const r = await this.clanScore(c, cat, per, key); if (r && r.score > 0) out.push({ id: c.id, name: c.name, tag: c.tag, crest: c.crest, lvl: c.centerLevel, members: Object.keys(c.members).length, ...r }); }
     } else {
-      for (const u of await this.store.listUsers()) { if (!(await this.userOk(u.id))) continue; const r = await this.userScore(u.id, cat, per); if (r && r.score > 0) { const club = await this.store.clubOf(u.id); const cl = await this.clans.clanOf(u.id); const lvl = ((await this.store.kvGet(`level:${u.id}`)) as number | undefined) ?? u.managerLevel ?? 1; out.push({ id: u.id, name: this.clans.names ? await this.clans.names.name(u.id, u.username) : club?.name || u.username, lvl, clan: cl ? { id: cl.id, name: cl.name, tag: cl.tag, crest: cl.crest } : undefined, club: club ? { colors: club.colors, emblem: club.emblem, short: club.short } : undefined, ...r }); } }
+      for (const u of await this.store.listUsers()) { if (!(await this.userOk(u.id))) continue; const r = await this.userScore(u.id, cat, per, key); if (r && r.score > 0) { const club = await this.store.clubOf(u.id); const cl = await this.clans.clanOf(u.id); const lvl = ((await this.store.kvGet(`level:${u.id}`)) as number | undefined) ?? u.managerLevel ?? 1; out.push({ id: u.id, name: this.clans.names ? await this.clans.names.name(u.id, u.username) : club?.name || u.username, lvl, clan: cl ? { id: cl.id, name: cl.name, tag: cl.tag, crest: cl.crest } : undefined, club: club ? { colors: club.colors, emblem: club.emblem, short: club.short } : undefined, ...r }); } }
     }
     return out.sort((a, b) => b.score - a.score || b.sub - a.sub || a.id - b.id);
   }
-  private async clanScore(c: Clan, cat: string, per: Period): Promise<{ score: number; sub: number } | null> {
+  private async clanScore(c: Clan, cat: string, per: Period, key?: string): Promise<{ score: number; sub: number } | null> {
     switch (cat) {
-      case 'sport': { let pts = 0, win = 0; for (const m of Object.values(c.members)) { const s = await this.userSport(m.userId, per); pts += s.pts; win += s.win; } return { score: pts, sub: win }; }
+      case 'sport': { let pts = 0, win = 0; for (const m of Object.values(c.members)) { const s = await this.userSport(m.userId, per, key); pts += s.pts; win += s.win; } return { score: pts, sub: win }; }
       case 'power': { if (!this.src.power) return null; const v: number[] = []; for (const m of Object.values(c.members)) v.push(await this.src.power(m.userId)); v.sort((a, b) => b - a); const top = v.slice(0, 11); return { score: top.length ? Math.round(top.reduce((a, b) => a + b, 0) / top.length) : 0, sub: v.length }; }
       case 'level': return { score: c.centerLevel || 0, sub: c.xp || 0 };
       case 'xp': return { score: Math.round(c.xp || 0), sub: c.centerLevel || 0 };
@@ -62,9 +62,9 @@ export class GlobalRank {
       case 'streak': return { score: c.stats?.streak || 0, sub: c.stats?.wins || 0 };
     } return null;
   }
-  private async userScore(uid: number, cat: string, per: Period): Promise<{ score: number; sub: number } | null> {
+  private async userScore(uid: number, cat: string, per: Period, key?: string): Promise<{ score: number; sub: number } | null> {
     switch (cat) {
-      case 'sport': { const s = await this.userSport(uid, per); return { score: s.pts, sub: s.win }; }
+      case 'sport': { const s = await this.userSport(uid, per, key); return { score: s.pts, sub: s.win }; }
       case 'manager': { const lv = ((await this.store.kvGet(`level:${uid}`)) as number | undefined) ?? 1; const xp = ((await this.store.kvGet(`mxp:${uid}`)) as any)?.accepted || 0; return { score: lv > 1 || xp > 0 ? lv : 0, sub: xp }; } // yalnız sunucunun kabul ettiği XP
       case 'xp': { const xp = ((await this.store.kvGet(`mxp:${uid}`)) as any)?.accepted || 0; return { score: Math.round(xp), sub: 0 }; } // yalnız sunucunun kabul ettiği XP
       case 'wins': { const s = await this.userSport(uid, per); return { score: s.win, sub: s.pts }; }
@@ -119,6 +119,20 @@ export class GlobalRank {
       me = { clan: cl ? { id: cl.id, name: cl.name, tag: cl.tag, crest: cl.crest || '', rank: cr ? cr.rank : null, delta: cr ? delta('clan', cl.id, cr.rank) : null } : null, user: { rank: ur ? ur.rank : null, name: u?.username || '', avatar: ((await this.store.kvGet(`avatar:${uid}`)) as string | undefined) || '', delta: ur ? delta('user', uid, ur.rank) : null } }; }
     return { at: t, clans, users, me };
   }
+  // ───────── V4.0.7 Aşama 8: sade haftalık sıralama (yalnız doğrulanmış sunucu olaylarından gelen haftalık sportif puan) ─────────
+  /** Haftanın sınırı: Europe/Istanbul pazartesi 00:00 (depolama UTC ms). Sınır S.weekKey ile aynı kaynaktan bulunur; ayrı saat kuralı yoktur. */
+  weekInfo() { const t = this.now(); const k = S.weekKey(t); let lo = t, hi = t + 8 * 86_400_000; while (hi - lo > 1) { const m = Math.floor((lo + hi) / 2); S.weekKey(m) > k ? (hi = m) : (lo = m); } return { key: k, endsAt: hi, serverNow: t }; }
+  /** Geçen haftayı kesin sıralamayla arşivler (ilk 100; tek kez, tekrar çağrı etkisiz). Yalnız haftalık puan arşivlenir; bakiye/EXP/seviye vb. dokunulmaz. */
+  async closeWeek(): Promise<{ week: number; users: number; clans: number } | null> {
+    const prev = S.weekKey(this.now()) - 1; const key = `rank:wkarch:${prev}`; if (await this.store.kvGet(key)) return null;
+    const mk = async (scope: Scope) => (await this.collect(scope, 'sport', 'wk', String(prev))).slice(0, 100).map((r, i) => ({ rank: i + 1, id: r.id, name: r.name, tag: r.tag || '', crest: r.crest || '', score: r.score }));
+    const doc = { week: prev, closedAt: this.now(), users: await mk('user'), clans: await mk('clan') };
+    if (!(await this.store.kvPutIfAbsent(key, doc))) return null; await this.store.kvPut('rank:wkarch:last', prev); this.audit?.({ method: 'GAME', path: 'rank.week.close', admin: 'system', after: { week: prev, users: doc.users.length, clans: doc.clans.length } });
+    return { week: prev, users: doc.users.length, clans: doc.clans.length };
+  }
+  async lastWeek(): Promise<{ week: number; closedAt: number; users: any[]; clans: any[] } | null> { await this.closeWeek(); const k = await this.store.kvGet('rank:wkarch:last') as number | undefined; return k ? ((await this.store.kvGet(`rank:wkarch:${k}`)) as any) || null : null; }
+  /** Geçmiş haftalar (admin): hafta no, kapanış zamanı, ilk 3. */
+  async weekHistory(n = 12) { await this.closeWeek(); const last = ((await this.store.kvGet('rank:wkarch:last')) as number | undefined) || 0; const out: any[] = []; for (let w = last; w > 0 && out.length < n && w > last - 60; w--) { const d: any = await this.store.kvGet(`rank:wkarch:${w}`); if (d) out.push({ week: d.week, closedAt: d.closedAt, users: d.users.slice(0, 3), clans: d.clans.slice(0, 3) }); } return out; }
   invalidate() { this.cache.clear(); }
 }
 const weekKey = (t: number) => { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); }; // SkorX'in hafta anahtarıyla aynı

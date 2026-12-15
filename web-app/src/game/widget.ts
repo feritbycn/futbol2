@@ -1,6 +1,6 @@
 // V4.0.2: Android ana ekran widget'ı (2x2 / 4x2 / 4x3). Native taraf YALNIZ okur: bu dosya yerel kayıttan (otoriter maç takvimi/MD/MS) snapshot üretir.
 // Widget maç başlatmaz, takvimi ilerletmez, ödül/XP vermez. Gizli veri (token, e-posta, bakiye, cihaz kimliği) snapshot'a girmez.
-import { emblemSvg } from '@fi/shared';
+import { emblemSvg, teamLogoPath } from '@fi/shared';
 import { useStore } from './store';
 import * as G from './state';
 import * as MD from './matchday';
@@ -41,7 +41,7 @@ const eCache = new Map<string, Promise<string>>();
 async function emblemPng(club: { colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; logo?: string }, key: string): Promise<string> {
   if (eCache.has(key)) return eCache.get(key)!;
   const p = (async () => { try {
-    const url = club.logo ? `./assets/team-logos/${club.logo}.png` : URL.createObjectURL(new Blob([emblemSvg({ ...club.emblem, c1: club.colors[0], c2: club.colors[1], size: 96 })], { type: 'image/svg+xml' }));
+    const url = club.logo ? `./assets/${teamLogoPath(club.logo)}` : URL.createObjectURL(new Blob([emblemSvg({ ...club.emblem, c1: club.colors[0], c2: club.colors[1], size: 96 })], { type: 'image/svg+xml' }));
     const img = await new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }); const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d')!; const r = Math.min(96 / img.width, 96 / img.height); g.drawImage(img, (96 - img.width * r) / 2, (96 - img.height * r) / 2, img.width * r, img.height * r); return c.toDataURL('image/png').split(',')[1] || '';
   } catch { return ''; } })(); eCache.set(key, p); return p;
 }

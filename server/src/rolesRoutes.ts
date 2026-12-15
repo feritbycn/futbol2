@@ -21,6 +21,9 @@ export function registerRoles(app: express.Express, roles: Roles, auth: express.
   R.post('/roles/edit', auth, F, lim, async (q, r) => { const b = P(z.object({ userId: z.number().int(), deny: z.array(z.enum(GPERMS)).optional(), duty: z.string().max(60).optional(), ...base }), q, r); if (b) out(r, await roles.editMember(uid(q), b.userId, { ...b, deny: b.deny as GPerm[] | undefined })); });
   R.post('/roles/template', auth, F, lim, async (q, r) => { const b = P(z.object({ role: z.enum(['manager', 'admin', 'mod', 'support']), perms: z.array(z.enum(GPERMS)), ...base }), q, r); if (b) out(r, await roles.setTemplates(uid(q), b.role, b.perms as GPerm[], b)); });
   // Konsol (owner) — kurucu hesabı tanımı: oyun arayüzünden yapılamaz, yalnız kişisel/owner yönetim oturumundan.
+  R.get('/roles/badge-cfg', auth, lim, async (_q, r) => r.json({ cfg: await roles.badgeCfg() }));
+  R.get('/admin/roles/badge-cfg', admin, async (_q, r) => r.json({ cfg: await roles.badgeCfg() }));
+  R.put('/admin/roles/badge-cfg', admin, async (q, r) => { const x: any = await roles.setBadgeCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, 'console'); r.status(x.error ? 400 : 200).json(x); });
   R.get('/admin/roles/founders', admin, async (_q, r) => r.json({ founders: await roles.founderIds() }));
   R.post('/admin/roles/founder', admin, async (q, r) => { const b = P(z.object({ userId: z.number().int(), on: z.boolean(), reason: z.string().min(3).max(300) }), q, r); if (b) out(r, await roles.setFounder(b.userId, b.on, String((q as any).admin?.name || 'admin'), b.reason)); });
   app.use('/api', R); app.use('/', R);

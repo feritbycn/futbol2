@@ -7,16 +7,16 @@ const rd = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf
 function mk(ttl = 20000) {
   const calls: any[] = []; let t = 1000; const audits: any[] = [];
   let users = [{ id: 7, rank: 1 }, { id: 3, rank: 2 }, { id: 9, rank: 3 }]; let clans = [{ id: 2, rank: 1 }];
-  const gr: any = { board: async (_u: number, o: any) => { calls.push(o); return { rows: (o.scope === 'clan' ? clans : users) }; } };
+  const gr: any = { lastWeek: async () => { calls.push({ cat: 'sport', period: 'wk', page: 1 }); return { week: 1, closedAt: 1000, users, clans }; } };
   const fx = new RankFx(new MemoryStore() as any, gr, () => t, (e) => audits.push(e), ttl);
   return { fx, calls, audits, tick: (n: number) => { t += n; }, setUsers: (u: any[]) => { users = u; }, setClans: (c: any[]) => { clans = c; } };
 }
 
 describe('Sıralama isim efektleri (sunucu)', () => {
-  it('yalnız genel (sport/all) sıralamadan ilk 3 → tier; bireysel ve klan ayrı', async () => {
+  it('son tamamlanan haftanın (sport/wk) ilk üçü → tier; bireysel ve klan ayrı', async () => {
     const { fx, calls } = mk(); const v = await fx.view();
     expect(v.user).toEqual({ 7: 1, 3: 2, 9: 3 }); expect(v.clan).toEqual({ 2: 1 });
-    expect(calls.every((c) => c.cat === 'sport' && c.period === 'all' && c.page === 1)).toBe(true);
+    expect(calls.every((c) => c.cat === 'sport' && c.period === 'wk')).toBe(true);
   });
   it('4. ve sonrası efekt almaz; sıralama değişince ttl sonrası güncellenir, ilk 3’ten düşen efekti kaybeder', async () => {
     const m = mk(); await m.fx.view();

@@ -14,3 +14,16 @@ describe('Aşama 19: yetkili rozetleri (sağlanan PNG varlıkları)', () => {
   });
   it('rozet etiketi sunucuda doğrulanır: rol askıya/süre dolunca etiket yok (roles.tagOf roleOf kullanır)', () => { const s = rd('server/src/roles.ts'); expect(s).toContain('async tagOf'); expect(s).toMatch(/tagOf[^\n]*roleOf/); expect(s).toContain('r.until <= this.now()'); });
 });
+
+import { MemoryStore as MS2 } from '../server/src/store';
+import { Roles } from '../server/src/roles';
+describe('Aşama 19: rozet yönetimi', () => {
+  it('rozet ayarı gerekçe ister, sınırları doğrular, rol bazlı gizleme ve audit', async () => {
+    const aud: any[] = []; const r = new Roles(new MS2() as any, () => 5, [], async (e) => { aud.push(e); });
+    expect((await r.badgeCfg())).toMatchObject({ sizeSm: 22, sizeLg: 64, glow: 'off', hidden: [] });
+    expect(((await r.setBadgeCfg({ sizeSm: 20 }, 'c')) as any).error).toBe('reason_required'); expect(((await r.setBadgeCfg({ sizeSm: 99, reason: 'deneme' }, 'c')) as any).error).toBe('bad_size_sm');
+    expect(((await r.setBadgeCfg({ glow: 'neon' as any, reason: 'deneme' }, 'c')) as any).error).toBe('bad_glow'); expect(((await r.setBadgeCfg({ hidden: ['founder'], reason: 'deneme' }, 'c')) as any).error).toBe('bad_hidden');
+    const ok: any = await r.setBadgeCfg({ sizeSm: 26, sizeLg: 80, glow: 'high', hidden: ['mod'], reason: 'görünürlük' }, 'c'); expect(ok.ok).toBe(true); expect(await r.badgeCfg()).toMatchObject({ sizeSm: 26, glow: 'high', hidden: ['mod'] }); expect(aud.length).toBe(1);
+    const src = readFileSync(new URL('../web-app/src/ui/RoleTag.tsx', import.meta.url), 'utf8'); expect(src).toContain('bc.hidden.includes'); expect(src).toContain('drop-shadow');
+  });
+});

@@ -36,6 +36,7 @@ describe('Aşama 17/18: admin klan yönetimi + yetkilendirme', () => {
     const P = (b: any, id = U.id) => j('POST', `/admin/ops/players/${id}/role`, b, AT);
     expect((await P({ action: 'assign', role: 'mod', reason: 'deneme' })).body.error).toBe('no_founder');
     await st.kvPut('role:founders', [F.id]);
+    const lst = (await j('GET', '/admin/ops/players?sort=created', undefined, AT)).body.players; expect(lst.find((p: any) => p.id === F.id).gameRole).toBe('founder'); expect(lst.find((p: any) => p.id === U.id)).toMatchObject({ gameRole: null, testActive: false });
     expect((await P({ action: 'assign', role: 'mod', reason: '' })).status).toBe(400);
     expect((await P({ action: 'assign', role: 'founder', reason: 'deneme' } as any)).status).toBe(400);
     expect((await P({ action: 'assign', role: 'mod', reason: 'ekip alımı' })).body.ok).toBe(true);

@@ -1,4 +1,5 @@
 // V4.0.4.1 — gerçek maç favori takım canlı skor istemcisi. Oyun maç motoru/ekonomi/zamanlayıcılarıyla ilişkisi YOK; yalnız sunucu önbelleğinden okur.
+import { slCrest } from '@fi/shared';
 import { create } from 'zustand';
 import { api, getSess, serverUrl } from './online';
 
@@ -67,7 +68,7 @@ export async function setLivePref(p: any) { const before = useLive.getState().pr
 export async function hideThisMatch(id: string) { await api('POST', '/api/lf/hide', { matchId: id, on: true }); await refreshLive(); }
 
 /** V4.0.6: logo URL'si sunucu adresiyle çözülür (Capacitor/başka kaynakta göreli /api/... çalışmaz). Yalnız kendi sunucumuzun /api/lf/crest yolu kabul edilir. */
-export const crestUrl = (u: string | null | undefined): string | null => { if (!u) return null; if (/^https?:\/\//i.test(u)) return null; if (!/^\/api\/lf\/crest\/[A-Za-z0-9_.-]{3,80}$/.test(u)) return null; const b = serverUrl(); return b ? b + u : u; };
+export const crestUrl = (u: string | null | undefined): string | null => { if (!u) return null; if (/^https?:\/\//i.test(u)) return null; const a = /^asset:(sl_[a-z0-9_]{2,40})$/.exec(u); if (a) { const c = slCrest(a[1]); return c ? `./assets/super-lig-crests/${c.file}` : null; } if (!/^\/api\/lf\/crest\/[A-Za-z0-9_.-]{3,80}$/.test(u)) return null; const b = serverUrl(); return b ? b + u : u; };
 export const safeColor = (c: string | null | undefined, d: string) => (c && /^#[0-9a-fA-F]{6}$/.test(c) ? c : d);
 /** V4.0.6: kompakt (varsayılan) / normal balon ölçüsü; cihaz bazlı saklanır. */
 export type LiveSize = 'compact' | 'normal';
