@@ -52,6 +52,8 @@ const Crest18 = ({ id }: { id: string }) => { const s = useStore((x) => x.save)!
 import { VarIcon, LiveIcon } from './VarIcon';
 import * as NL from '../game/notifLog';
 import * as EL from '../game/errlog';
+import { FxName } from './FxName';
+import { getSess } from '../game/online';
 import { useFriendsBadge, badgeText } from '../game/friendsLive';
 function HeaderCaps() {
   const s = useStore((x) => x.save)!, go = useStore((x) => x.go); useSyncExternalStore(MS.subscribe, MS.version); useSyncExternalStore(AB.subscribe, AB.version);
@@ -93,7 +95,7 @@ export function ProfileBar() {
   return (
     <div className="hdr">
       <button className="hdr-club" onClick={() => go('profile')}><Emblem club={s.club} size={36} />
-        <span className="pb-id"><b>{s.club.name}</b><small>{s.avatar && <Avatar id={s.avatar} size={12} />} <UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={12} /> · Lv. {s.managerLevel}</small></span></button>
+        <span className="pb-id"><FxName kind="user" id={getSess()?.id}><b>{s.club.name}</b></FxName><small>{s.avatar && <Avatar id={s.avatar} size={12} />} {s.clan ? <><Crest id={s.clan.crest} size={12} /> <FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></> : <span>{tr0(s) ? 'Klan yok' : 'No clan'}</span>} · Lv. {s.managerLevel}</small></span></button>
       <HeaderCaps />
       <div className="hdr-bal"><Capsule kind="gold" icon="coin" value={money(s.money)} full={fullNum(s.money)} onPlus={() => go('store')} /><Capsule kind="gem" icon="gem" value={compactGem(s.diamonds)} full={fullNum(s.diamonds)} onPlus={() => go('store')} /></div>
       {(() => { const pn = V34.activeCount(s); return <button className="rbtn hdr-proc" onClick={() => go('processes')} aria-label={tr0(s) ? `İşlemler (${pn})` : `Processes (${pn})`}><Icon name="clock" size={18} />{pn > 0 && <i className="dot dot-b">{pn > 99 ? '99+' : pn}</i>}</button>; })()}

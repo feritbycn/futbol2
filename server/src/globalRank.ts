@@ -12,12 +12,13 @@ export const USER_CATS = ['sport', 'manager', 'power', 'cup', 'predict', 'suppor
 /** Bu kategoriler dönemle değişmez (anlık durum): 'now'. Sportif/tahmin dönemlidir. */
 export const PERIODIC: Record<Scope, string[]> = { clan: ['sport'], user: ['sport', 'predict', 'support'] };
 export const SPORT_FRAMES = ['gold', 'silver', 'bronze'] as const;
-export interface Row { rank: number; id: number; name: string; score: number; sub?: number; tag?: string; crest?: string; frame?: 'gold' | 'silver' | 'bronze' | null }
+export interface RowClan { id: number; name: string; tag: string; crest: string }
+export interface Row { rank: number; id: number; name: string; score: number; sub?: number; tag?: string; crest?: string; frame?: 'gold' | 'silver' | 'bronze' | null; lvl?: number; members?: number; clan?: RowClan; club?: { colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; short: string } }
 export const PAGE_MAX = 50;
 export interface SplashClan { rank: number; id: number; name: string; tag: string; crest: string; score: number; delta: number | null }
 export interface SplashUser { rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null }
 export interface SplashData { at: number; clans: SplashClan[]; users: SplashUser[]; me: { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null } } | null }
-type Raw = { id: number; name: string; score: number; sub: number; tag?: string; crest?: string };
+type Raw = { id: number; name: string; score: number; sub: number; tag?: string; crest?: string; lvl?: number; members?: number; clan?: RowClan; club?: Row['club'] };
 export interface Sources { stadium?: (clanId: number) => Promise<{ level: number; capacity: number; value: number } | null>; power?: (uid: number) => Promise<number> }
 
 export class GlobalRank {
@@ -28,9 +29,9 @@ export class GlobalRank {
   private async collect(scope: Scope, cat: string, per: Period): Promise<Raw[]> {
     const out: Raw[] = [];
     if (scope === 'clan') {
-      for (const c of await this.clans.listClans()) { if (!c.members || !Object.keys(c.members).length) continue; const r = await this.clanScore(c, cat, per); if (r && r.score > 0) out.push({ id: c.id, name: c.name, tag: c.tag, crest: c.crest, ...r }); }
+      for (const c of await this.clans.listClans()) { if (!c.members || !Object.keys(c.members).length) continue; const r = await this.clanScore(c, cat, per); if (r && r.score > 0) out.push({ id: c.id, name: c.name, tag: c.tag, crest: c.crest, lvl: c.centerLevel, members: Object.keys(c.members).length, ...r }); }
     } else {
-      for (const u of await this.store.listUsers()) { if (!(await this.userOk(u.id))) continue; const r = await this.userScore(u.id, cat, per); if (r && r.score > 0) { const club = await this.store.clubOf(u.id); out.push({ id: u.id, name: club?.name || u.username, ...r }); } }
+      for (const u of await this.store.listUsers()) { if (!(await this.userOk(u.id))) continue; const r = await this.userScore(u.id, cat, per); if (r && r.score > 0) { const club = await this.store.clubOf(u.id); const cl = await this.clans.clanOf(u.id); const lvl = ((await this.store.kvGet(`level:${u.id}`)) as number | undefined) ?? u.managerLevel ?? 1; out.push({ id: u.id, name: club?.name || u.username, lvl, clan: cl ? { id: cl.id, name: cl.name, tag: cl.tag, crest: cl.crest } : undefined, club: club ? { colors: club.colors, emblem: club.emblem, short: club.short } : undefined, ...r }); } }
     }
     return out.sort((a, b) => b.score - a.score || b.sub - a.sub || a.id - b.id);
   }
@@ -62,7 +63,7 @@ export class GlobalRank {
     const per: Period = PERIODIC[q.scope].includes(q.cat) ? (q.period && ['wk', 'mo', 'se', 'all'].includes(q.period) ? q.period : 'wk') : 'all'; const size = Math.max(1, Math.min(PAGE_MAX, Math.floor(q.size || 20))), page = Math.max(1, Math.floor(q.page || 1));
     const ck = `${q.scope}:${q.cat}:${per}`; let ent = this.cache.get(ck); if (!ent || this.now() - ent.at >= this.ttlMs) { ent = { at: this.now(), rows: await this.collect(q.scope, q.cat, per) }; this.cache.set(ck, ent); }
     const all = ent.rows; const myId = q.scope === 'clan' ? (await this.clans.clanIdOf(uid)) ?? null : uid; const idx = myId == null ? -1 : all.findIndex((r) => r.id === myId); const sportFrames = q.cat === 'sport';
-    const rows: Row[] = all.slice((page - 1) * size, page * size).map((r, i) => { const rank = (page - 1) * size + i + 1; return { rank, id: r.id, name: r.name, score: r.score, sub: r.sub, tag: r.tag, crest: r.crest, frame: sportFrames && rank <= 3 ? SPORT_FRAMES[rank - 1] : null }; });
+    const rows: Row[] = all.slice((page - 1) * size, page * size).map((r, i) => { const rank = (page - 1) * size + i + 1; return { rank, id: r.id, name: r.name, score: r.score, sub: r.sub, tag: r.tag, crest: r.crest, lvl: r.lvl, members: r.members, clan: r.clan, club: r.club, frame: sportFrames && rank <= 3 ? SPORT_FRAMES[rank - 1] : null }; });
     return { scope: q.scope, cat: q.cat, period: per === 'all' && !PERIODIC[q.scope].includes(q.cat) ? 'now' : per, total: all.length, page, size, rows, me: { rank: idx >= 0 ? idx + 1 : null, id: myId, score: idx >= 0 ? all[idx].score : 0, name: idx >= 0 ? all[idx].name : undefined }, sportFrames };
   }
 

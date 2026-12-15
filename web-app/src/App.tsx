@@ -60,6 +60,7 @@ import { SeasonPassScreen } from './screens/seasonPass';
 import { FavTeamScreen } from './screens/favTeam';
 import { LiveScoreScreen } from './screens/liveScore';
 import { startFriendsLive } from './game/friendsLive';
+import { startRankFx } from './game/rankFx';
 import { StaffTeamScreen } from './screens/staffTeam';
 import { GiftCodeScreen } from './screens/giftCode';
 import { TransferWindowScreen } from './screens/transferWindow';
@@ -123,7 +124,7 @@ class ScreenBoundary extends React.Component<{ screenKey: string; children: Reac
 export function App() {
   useEffect(() => { armLandscapeLock(); }, []);
   const [guardHit, setGuardHit] = React.useState(() => { try { return AS.blocked(); } catch { return false; } }); // Lucky Patcher/Game Guardian benzeri araç, imza değişikliği, hook: oyun açılmaz
-  useEffect(() => { startFriendsLive(); }, []);
+  useEffect(() => { startFriendsLive(); startRankFx(); }, []);
   useEffect(() => { const t = setInterval(() => { try { if (AS.blocked()) setGuardHit(true); } catch { /* */ } }, 15000); return () => clearInterval(t); }, []);
   const ban = React.useSyncExternalStore(subscribeBan, getBan);
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);

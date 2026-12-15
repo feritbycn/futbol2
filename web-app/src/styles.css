@@ -1637,3 +1637,22 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .lfb-cw{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:0 0 auto;overflow:visible}.lfb{padding:2px 6px}.lfb-r{gap:3px}.lfb-m{white-space:nowrap}
 
 .fv-grid{display:grid;grid-template-columns:1fr;gap:6px}@media (orientation:landscape) and (min-width:520px){.fv-grid{grid-template-columns:1fr 1fr}}.fv-foot{position:sticky;bottom:0;background:linear-gradient(180deg,transparent,#0b1530 30%);padding-top:6px}.fv-it{min-height:52px;text-align:start}
+
+/* ===== İlk üç isim efektleri (global sıralama) — yalnız transform/opacity/background-position; azaltılmış harekette statik ===== */
+.fxw{position:relative;display:inline-flex;align-items:center;gap:3px;max-width:100%;min-width:0;vertical-align:bottom}
+.fx{display:inline-block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;letter-spacing:.2px;color:#f5d061;
+ -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;background-repeat:no-repeat;filter:drop-shadow(0 1px 0 rgba(0,0,0,.55));will-change:background-position;animation:fxSweep var(--fxd,3.6s) linear infinite}
+.fxw[data-i=low]{--fxd:4.8s;--fxa:.5}.fxw[data-i=normal]{--fxd:3.6s;--fxa:.8}.fxw[data-i=high]{--fxd:2.8s;--fxa:1}
+.fx-1{background-image:linear-gradient(105deg,transparent 38%,rgba(255,255,240,var(--fxa,.8)) 50%,transparent 62%),linear-gradient(180deg,#fff0a8 0%,#f2c230 38%,#b98a10 62%,#f7d86b 100%);background-size:260% 100%,100% 100%}
+.fx-2{--fxd:4.4s;background-image:linear-gradient(105deg,transparent 40%,rgba(255,255,255,calc(var(--fxa,.8)*.85)) 50%,transparent 60%),linear-gradient(180deg,#ffffff 0%,#cfd6e2 40%,#8d97a8 64%,#e4e9f1 100%);background-size:260% 100%,100% 100%}
+.fx-3{--fxd:6s;background-image:linear-gradient(105deg,transparent 40%,rgba(255,214,170,calc(var(--fxa,.8)*.5)) 50%,transparent 60%),linear-gradient(180deg,#f3b27c 0%,#c9773a 42%,#8a4a1e 66%,#dc9358 100%);background-size:260% 100%,100% 100%}
+@keyframes fxSweep{0%{background-position:160% 0,0 0}100%{background-position:-60% 0,0 0}}
+.fx-crown{flex:none;margin-top:-2px}
+.fx-sp{position:absolute;width:3px;height:3px;border-radius:50%;background:#ffe27a;box-shadow:0 0 4px 1px rgba(255,214,90,.8);opacity:0;pointer-events:none;animation:fxSpark 2.6s ease-in-out infinite}
+@keyframes fxSpark{0%,100%{opacity:0;transform:translateY(2px) scale(.6)}40%{opacity:.9;transform:translateY(-3px) scale(1)}70%{opacity:0;transform:translateY(-6px) scale(.5)}}
+.fxw[data-off="1"] .fx,.fxw[data-off="1"] .fx-sp{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.fx{animation:none;background-position:50% 0,0 0}.fx-sp{display:none}}
+@supports not ((-webkit-background-clip:text) or (background-clip:text)){.fx-1{color:#f2c230;-webkit-text-fill-color:currentColor}.fx-2{color:#cfd6e2;-webkit-text-fill-color:currentColor}.fx-3{color:#c9773a;-webkit-text-fill-color:currentColor}}
+
+/* Sıralama satırı: tüm satırlar aynı yükseklikte (kompakt); ilk üç için ayrı kart/podyum YOK, efekt yalnız isimde */
+.grk-row{display:flex;align-items:center;gap:8px;height:52px;padding:0 10px;margin-bottom:4px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);box-sizing:border-box}.grk-row.me{background:rgba(251,191,36,.09);border-color:rgba(251,191,36,.35)}.grk-n{width:30px;text-align:center;flex:none;font-variant-numeric:tabular-nums}.grk-ic{width:28px;height:28px;flex:none;display:inline-flex;align-items:center;justify-content:center}.grk-nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.15}.grk-nm>small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.grk-v{flex:none;font-variant-numeric:tabular-nums}

@@ -25,6 +25,7 @@ import { ClanContrib } from './clanContrib';
 import { registerContrib } from './clanContribRoutes';
 import { GlobalRank } from './globalRank';
 import { registerGlobalRank } from './globalRankRoutes';
+import { RankFx } from './rankFx';
 import { registerClanFacilities } from './clanFacilitiesRoutes';
 import { registerClanStadium } from './clanStadiumRoutes';
 import { registerWar } from './warRoutes';
@@ -404,6 +405,11 @@ export function createApp(store: Store, cfg: Cfg) {
   events.consumer('push', ['reward'], async (ev) => { for (const u of (ev.data?.uids || []) as number[]) { const r: any = await push.notify(u, `ev:${ev.id}`, { tpl: 'prize', go: 'prizes', params: { name: String(ev.data?.name || '') } }); if (r?.error && r.error !== 'invalid') throw new Error(r.error); } });
   contrib.attach(); registerContrib(app, contrib, auth);
   const grank = new GlobalRank(store, clans, contrib, { stadium: async (id) => cstad.summary(id), power: async (u) => war.official.rating(await war.official.get(u)) }, cfg.now || Date.now); registerGlobalRank(app, grank, auth, { optUid: async (q) => { try { const tk = (q.headers.authorization || '').replace('Bearer ', ''); if (!tk) return null; const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); return u && !u.banned && (p.tv ?? 0) === (await tvOf(p.id)) ? u.id : null; } catch { return null; } }, setAvatar: async (u, id) => { if (id) await store.kvPut(`avatar:${u}`, id); else await store.kvDel(`avatar:${u}`); } });
+  // İsim efektleri: herkese açık (girişsiz) küçük görünüm; yazma yolu yalnız yönetici ayarı (gerekçe + denetim).
+  const rankFx = new RankFx(store, grank, cfg.now || Date.now, (e) => adminAuth.audit(e));
+  app.get('/api/rankfx', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), async (_q, r) => { r.set('Cache-Control', 'public, max-age=15'); r.json(await rankFx.view()); });
+  app.get('/admin/rankfx', admin, async (_q, r) => r.json({ cfg: await rankFx.cfg(), view: await rankFx.view() }));
+  app.put('/admin/rankfx', admin, async (q, r) => { const o = await rankFx.setCfg({ enabled: q.body?.enabled, intensity: q.body?.intensity, reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   const cstad = new ClanStadiums(clans, store, cfg.now || Date.now); registerClanStadium(app, cstad, auth); registerClanFacilities(app, new ClanFacilities(clans, store, cfg.now || Date.now), auth, new ClanStaff(clans, store, cfg.now || Date.now), new ClanSponsors(clans, store, cfg.now || Date.now), new ClanMuseum(clans, store));
   registerClanCal(app, new ClanCalendar(clans, war, cfg.now || Date.now), auth); // /api/clan/calendar (registerClan'dan önce: ':id' kalıplarıyla çakışmasın)
   // Yönetim konsolu (tek sayfa): /yonetim. Giriş zorunlu (admin hesabı/RBAC); sayfanın kendisi veri içermez. Kendi CSP'si (satır içi betik) yalnız bu yolda geçerlidir.
