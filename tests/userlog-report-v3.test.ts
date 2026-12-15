@@ -5,7 +5,7 @@ import { createApp } from '../server/src/app';
 
 describe('kullanıcı günlüğü + oyuncu/klan raporu', () => {
   it('giriş/kayıt/işlem günlüğü admin tarafından görülür (gövde/parola yok); klan raporu kaydedilir, kendi klanını raporlayamaz, klan için mute/ban reddedilir', async () => {
-    const ms = new MemoryStore(); const { server } = createApp(ms, { jwtSecret: 'k', adminToken: 'bt' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const ms = new MemoryStore(); const { server } = createApp(ms, { jwtSecret: 'k', adminToken: 'bt', legacyDirectBan: true } as any) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const j = async (m: string, p: string, b?: any, h: any = {}) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, d: await r.json().catch(() => ({})) as any }; }; const A = { 'x-admin-token': 'bt' };
     const reg = async (u: string) => { const r = await j('POST', '/api/register', { username: u, password: 'secret12' }); return { h: { authorization: `Bearer ${r.d.token}` }, id: r.d.user.id as number }; };
     const a = await reg('logcu1'), b = await reg('logcu2'); await j('POST', '/api/login', { username: 'logcu1', password: 'yanlis123' }); await j('POST', '/api/login', { username: 'logcu1', password: 'secret12' });

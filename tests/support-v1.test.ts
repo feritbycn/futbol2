@@ -4,7 +4,7 @@ import { MemoryStore } from '../server/src/store';
 import { createApp } from '../server/src/app';
 
 const boot = async () => {
-  const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const j = (m: string, p: string, b?: any, h: any = {}) => fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined });
   const reg = async (n: string) => { const r: any = await (await j('POST', '/api/register', { username: n, password: 'secret1' })).json(); return { id: r.user.id as number, token: r.token as string, h: { authorization: `Bearer ${r.token}` } }; };
   return { j, reg, L: { 'x-admin-token': 'bootstrap-token' }, close: () => server.close() };

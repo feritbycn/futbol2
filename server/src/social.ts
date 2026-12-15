@@ -119,7 +119,10 @@ export class SocialService {
   async shot(id: number) { return (await this.store.kvGet(`soc:shot:${id}`)) as { type: string; data: string } | undefined; }
   async reports(status?: string) { const l = ((await this.store.kvGet('soc:reports')) as any[]) || []; return status ? l.filter((r) => r.status === status) : l; }
   /** Moderatör kararı: dismiss | warn | mute (24 sa DM/sohbet) | ban. Rapor tek kez sonuçlanır. */
+  /** V4.0.6: true iken uyarı/susturma/ban doğrudan uygulanmaz → kurucu onaylı vaka gerekir (yalnız 'dismiss' serbest). */
+  enforceCases = false;
   async resolve(id: number, action: 'dismiss' | 'warn' | 'mute' | 'ban', actor: string, note?: string): Promise<{ ok: true } | Err> {
+    if (this.enforceCases && action !== 'dismiss') return { error: 'case_required' };
     return this.lock(async () => { const l = (((await this.store.kvGet('soc:reports')) as any[]) || []); const r = l.find((x) => x.id === id); if (!r) return { error: 'not_found' }; if (r.status !== 'open') return { error: 'already_resolved' };
       if (r.kind === 'clan') { if (action === 'mute' || action === 'ban') return { error: 'invalid_action_for_clan' }; if (action === 'warn') await this.store.kvUpdate(`soc:warn:clan:${r.target}`, (c: number | undefined) => (c || 0) + 1); } else
       if (action === 'mute') await this.store.kvPut(`soc:mute:${r.target}`, this.now() + MUTE_MS); else if (action === 'ban') await this.store.ban(r.target, true); else if (action === 'warn') await this.store.kvUpdate(`soc:warn:${r.target}`, (c: number | undefined) => (c || 0) + 1);

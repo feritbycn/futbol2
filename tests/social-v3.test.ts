@@ -61,7 +61,7 @@ describe('38/64 arkadaşlar ve mesajlar (servis)', () => {
     const wk = await w.soc.weekly(w.A); expect(wk).toMatchObject({ newFriends: 1, friends: 1, friendly: { w: 1, d: 0, l: 0 } }); expect((await w.soc.weekly(w.B)).friendly).toEqual({ w: 0, d: 0, l: 1 });
   });
 });
-const { server } = createApp(new MemoryStore(), { jwtSecret: 't', adminToken: 'adm' });
+const { server } = createApp(new MemoryStore(), { jwtSecret: 't', adminToken: 'adm', legacyDirectBan: true } as any);
 await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`; afterAll(() => server.close());
 const call = (m: string, p: string, tk: string | null, b?: any, h: any = {}) => fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}), ...h }, body: b ? JSON.stringify(b) : undefined });
 describe('38/64 arkadaşlar ve mesajlar (HTTP + gerçek motor)', () => {

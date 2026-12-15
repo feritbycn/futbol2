@@ -15,7 +15,7 @@ export interface Profile extends SyncIn { uid: number; at: number; firstSeen: nu
 export interface EconEv { at: number; k: 'money' | 'diamond' | 'gold' | 'level'; d: number; from: number; to: number; src?: string }
 export interface LogRow { at: number; uid: number; username?: string; cat: string; dir: '' | 'in' | 'out'; title: string; detail?: string; amount?: number }
 export interface Suspect { id: string; uid: number; kind: string; detail: string; delta?: number; at: number; status: 'open' | 'clean' | 'confirmed'; note?: string; by?: string }
-export interface BanInfo { until: number | null; reason: string; by: string; at: number; note?: string }
+export interface BanInfo { until: number | null; reason: string; by: string; at: number; note?: string; caseNo?: string; category?: string }
 export type DirType = 'patch' | 'restore' | 'message';
 export interface Directive { id: string; type: DirType; params: any; reason: string; by: string; at: number; status: 'pending' | 'applied' | 'failed'; appliedAt?: number; result?: string }
 const pad = (n: number, w = 6) => String(n).padStart(w, '0');
@@ -139,10 +139,10 @@ export class PlayerOps {
     out.sort((a, b) => b.at - a.at); return { total: out.length, rows: out.slice(0, Math.min(1000, q.limit || 300)) };
   }
   /** Süreli/kalıcı yasak: minutes yoksa kalıcı. Süre dolunca sweepBans() yasağı kaldırır. */
-  async setBan(uid: number, on: boolean, o: { minutes?: number; reason?: string; by?: string } = {}): Promise<BanInfo | null> {
+  async setBan(uid: number, on: boolean, o: { minutes?: number; reason?: string; by?: string; caseNo?: string; category?: string } = {}): Promise<BanInfo | null> {
     if (!on) { await this.store.ban(uid, false); await this.store.kvDel(`banx:${uid}`); return null; }
     const at = this.now(); const m = Number(o.minutes) > 0 ? Math.min(Number(o.minutes), 60 * 24 * 3650) : 0;
-    const info: BanInfo = { until: m ? at + m * 60000 : null, reason: String(o.reason || '').slice(0, 300), by: String(o.by || ''), at };
+    const info: BanInfo = { until: m ? at + m * 60000 : null, reason: String(o.reason || '').slice(0, 300), by: String(o.by || ''), at, ...(o.caseNo ? { caseNo: o.caseNo, category: o.category } : {}) };
     await this.store.ban(uid, true); await this.store.kvPut(`banx:${uid}`, info); return info;
   }
   async sweepBans() { const t = this.now(); let n = 0; for (const x of await this.store.kvList('banx:')) { const b = x.value as BanInfo; const uid = Number(String(x.key).split(':')[1]); if (b && b.until && b.until <= t && uid) { await this.store.ban(uid, false); await this.store.kvDel(x.key); n++; } } return n; }

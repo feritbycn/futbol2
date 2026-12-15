@@ -1,6 +1,8 @@
 // V3.9 Premium Klan Merkezi: keşfet/arama, klan kurma penceresi, kimlik bandı, görselli kartlar, üyeler tablosu, sohbet, haberler, finans, sekme çubuğu.
 // Tüm veri gerçek sunucu API'lerinden gelir (örnek PNG'ler yalnızca yerleşim referansıdır). Yeni çeviri anahtarı eklemez: L(tr, en).
 import { RoleTag } from '../ui/RoleTag';
+import { CaseRequest, canRequest } from '../ui/CaseRequest';
+import { useStaff, refreshMe } from '../game/staffRoles';
 import { askConfirm } from '../ui/confirmBox';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as S from '@fi/shared';
@@ -168,6 +170,7 @@ export function MembersV3({ clan, onChange, effect }: { clan: any; onChange: () 
 
 // ------------------------------------------------------------------ SOHBET
 export function ChatV3({ effect }: { effect?: any }) {
+  const staff = useStaff((s) => s.me); const canReq = canRequest(staff?.perms); const [cr, setCr] = useState<{ target: number; name: string; mid: string } | null>(null); useEffect(() => { if (!staff) void refreshMe(); }, [staff]);
   const notify = useStore((x) => x.notify); const sess = getSess(); const [tick, setTick] = useState(0); const c = useApi<any[]>('/api/clan/chat', [tick]); const [m, setM] = useState(''), [busy, setBusy] = useState(false), [unseen, setUnseen] = useState(0), [rep, setRep] = useState<any>(null);
   const box = useRef<HTMLDivElement>(null); const atBottom = useRef(true); const last = useRef(''); const fx = effect?.kind && effect.kind !== 'none' ? { kind: effect.kind as S.EffectKind, animated: !!effect.animated } : { kind: 'none' as S.EffectKind, animated: false };
   useEffect(() => { const i = setInterval(() => { if (!document.hidden) setTick((x) => x + 1); }, 6000); return () => clearInterval(i); }, []);
@@ -177,9 +180,9 @@ export function ChatV3({ effect }: { effect?: any }) {
   const send = async () => { const body = m.trim(); if (!body || busy) return; setBusy(true); const r = await api<any>('POST', '/api/clan/chat', { body }); setBusy(false); if (r.ok) { setM(''); atBottom.current = true; setTick((x) => x + 1); } else notify(errText(r.data?.error)); };
   const block = async (uid: number) => { const r = await api('POST', '/api/block', { userId: uid }); notify(r.ok ? L('Engellendi', 'Blocked') : errText((r as any).data?.error)); setTick((x) => x + 1); };
   const members = useApi<any>('/api/clan/me', []); const mem: any[] = members.d?.clan?.members || [];
-  return <div className="cl3-chat"><div className="cl3-chatmain"><Status loading={c.loading && !c.d} err={c.err} />
+  return <div className="cl3-chat">{cr && <CaseRequest target={cr.target} name={cr.name} mid={cr.mid} onClose={() => setCr(null)} />}<div className="cl3-chatmain"><Status loading={c.loading && !c.d} err={c.err} />
     <div className="cl3-msgs" ref={box} onScroll={onScroll} role="log" aria-live="polite">{list.length === 0 && !c.loading && <p className="sm mut">{L('Henüz mesaj yok. İlk mesajı sen yaz.', 'No messages yet.')}</p>}
-      {list.map((x: any) => { const mine = x.uid === sess?.id; const sys = x.uid === 0 || x.system; return sys ? <div key={`${x.ts}-${x.id}`} className="cl3-sys">{String(x.body)}</div> : <div key={`${x.ts}-${x.id}`} className={`cl3-bub ${mine ? 'me' : ''}`}><div className="sm"><RoleTag uid={x.uid} /><PlayerFx kind={fx.kind} animated={fx.animated}><b>{x.name}</b></PlayerFx> <small className="mut">{new Date(x.ts || x.at || 0).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div><div className="cl3-txt">{String(x.body)}</div>{!mine && <div className="cl3-acts"><ReportBtn kind="user" target={x.uid} label="⚑" /><button className="btn sec sm" onClick={() => block(x.uid)} aria-label={L('Engelle', 'Block')}>⛔</button></div>}</div>; })}</div>
+      {list.map((x: any) => { const mine = x.uid === sess?.id; const sys = x.uid === 0 || x.system; return sys ? <div key={`${x.ts}-${x.id}`} className="cl3-sys">{String(x.body)}</div> : <div key={`${x.ts}-${x.id}`} className={`cl3-bub ${mine ? 'me' : ''}`}><div className="sm"><RoleTag uid={x.uid} /><PlayerFx kind={fx.kind} animated={fx.animated}><b>{x.name}</b></PlayerFx>{!mine && canReq && x.mid && <button className="btn sm sec" style={{ minHeight: 24, padding: '0 6px', marginLeft: 6 }} aria-label="Ceza talebi" title="Ceza talebi oluştur" onClick={() => setCr({ target: x.uid, name: x.name, mid: x.mid })}>⚖</button>} <small className="mut">{new Date(x.ts || x.at || 0).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div><div className="cl3-txt">{String(x.body)}</div>{!mine && <div className="cl3-acts"><ReportBtn kind="user" target={x.uid} label="⚑" /><button className="btn sec sm" onClick={() => block(x.uid)} aria-label={L('Engelle', 'Block')}>⛔</button></div>}</div>; })}</div>
     {unseen > 0 && <button className="cl3-new" onClick={() => { const el = box.current; if (el) el.scrollTop = el.scrollHeight; setUnseen(0); }}>↓ {unseen} {L('yeni mesaj', 'new')}</button>}
     <div className="cl3-compose"><input value={m} maxLength={300} onChange={(e) => setM(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder={L('Mesaj yaz…', 'Type a message…')} aria-label={L('Mesaj', 'Message')} /><button className="btn sm" disabled={!m.trim() || busy} onClick={send}>{busy ? '…' : L('Gönder', 'Send')}</button></div></div>
     <aside className="cl3-side"><b className="gold">{L('ÜYELER', 'MEMBERS')}</b>{mem.map((x) => <div key={x.userId} className="row sm" style={{ gap: 6 }}><i className={`cl3-dot ${x.online ? 'on' : ''}`} /><span className="sp cl3-nm"><RoleTag uid={x.userId} />{x.name}</span><small className="mut">{roleName(x.role)}</small></div>)}</aside>{rep && null}</div>;

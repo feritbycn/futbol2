@@ -5,7 +5,7 @@ import { createApp } from '../server/src/app';
 import { permFor, can } from '../server/src/adminAuth';
 
 const boot = async (o: any = {}) => {
-  const { server } = createApp(new MemoryStore(), { jwtSecret: 'k', adminToken: 'bootstrap-token', ...o }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { server } = createApp(new MemoryStore(), { jwtSecret: 'k', adminToken: 'bootstrap-token', legacyDirectBan: true, ...o }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const j = (m: string, p: string, b?: any, h: any = {}) => fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined });
   const L = { 'x-admin-token': 'bootstrap-token' }; const login = async (name: string, password: string) => { const r: any = await (await j('POST', '/admin/login', { name, password })).json(); return r.token ? { authorization: `Bearer ${r.token}` } : null; };
   return { j, L, login, close: () => server.close() };

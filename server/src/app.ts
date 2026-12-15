@@ -17,6 +17,8 @@ import { SocialService } from './social';
 import { registerSocial } from './socialRoutes';
 import { Roles } from './roles';
 import { registerRoles } from './rolesRoutes';
+import { Cases } from './cases';
+import { registerCases } from './casesRoutes';
 import { ClanContrib } from './clanContrib';
 import { registerContrib } from './clanContribRoutes';
 import { GlobalRank } from './globalRank';
@@ -83,7 +85,7 @@ import { registerClanApply } from './clanApplyRoutes';
 import { registerClan } from './clanRoutes';
 import { GoogleKeys, KeyProvider } from './ssv';
 
-export interface Cfg { founderIds?: number[]; oauth?: import('./oauth').OAuthCfg; adminLegacy?: boolean; fcmSender?: FcmSender; playVerifier?: PlayVerifier; jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number; botWaitMs?: number; workerId?: string; leaseMs?: number; tickMs?: number }
+export interface Cfg { founderIds?: number[]; legacyDirectBan?: boolean; oauth?: import('./oauth').OAuthCfg; adminLegacy?: boolean; fcmSender?: FcmSender; playVerifier?: PlayVerifier; jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number; botWaitMs?: number; workerId?: string; leaseMs?: number; tickMs?: number }
 const NAME_RE = /^[\p{L}\p{N}_.]{3,16}$/u;
 
 /** Sunucu, kulüp kadrosunu KENDİ üretir (istemci kadro gönderemez) → hile engeli. */
@@ -111,12 +113,13 @@ export function createApp(store: Store, cfg: Cfg) {
   const sha = (x: string) => createHash('sha256').update(x).digest('hex');
   const newRecovery = async (id: number) => { const code = randomBytes(10).toString('hex').toUpperCase().match(/.{5}/g)!.join('-'); await store.kvPut(`rec:${id}`, sha(code)); return code; };
   const authLimit = rateLimit({ windowMs: 15 * 60_000, limit: 100, standardHeaders: true, legacyHeaders: false }); const recLimit = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false });
-  let socialSvc: SocialService | undefined; let pushRef: PushService | undefined;
+  let opsRef: PlayerOps | undefined; let casesRef: Cases | undefined; let socialSvc: SocialService | undefined; let pushRef: PushService | undefined;
   const ulog = new UserLog(store, cfg.now || Date.now);
   let opsSeen: ((uid: number) => Promise<void>) | undefined;
   let banInfoOf: ((uid: number) => Promise<{ reason: string; until: number | null; at: number } | null>) | undefined; let sidOf: ((uid: number) => Promise<string>) | undefined;
   const authCore = (allowBanned: boolean): express.RequestHandler => async (req, res, next) => {
     try { const tk = (req.headers.authorization || '').replace('Bearer ', ''); const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); if (!u || (p.tv ?? 0) !== (await tvOf(p.id))) return res.status(401).json({ error: 'unauthorized' });
+      if (u.banned) { const bi0 = await banInfoOf?.(u.id); if (bi0?.until && bi0.until <= (cfg.now || Date.now)()) { await casesRef?.expireDue().catch(() => undefined); await opsRef?.setBan(u.id, false).catch(() => undefined); u.banned = false; } } // süre dolumu: her kontrolde sunucu saatine bakılır
       if (u.banned && !allowBanned) return res.status(403).json({ error: 'banned', ban: (await banInfoOf?.(u.id)) || null, sid: (await sidOf?.(u.id)) || null }); // yasaklı: istemci yasak ekranını gösterir
       (req as any).user = u; if (!u.banned && req.method !== 'GET') res.on('finish', () => { void ulog.add(u.id, { ev: 'api', m: req.method, path: req.originalUrl, status: res.statusCode, ip: req.ip }); }); if (!u.banned) { socialSvc?.touch(u.id).catch(() => undefined); void opsSeen?.(u.id); } next(); }
     catch { res.status(401).json({ error: 'unauthorized' }); }
@@ -170,15 +173,20 @@ export function createApp(store: Store, cfg: Cfg) {
   // --- Admin ---
   const adminAuth = new AdminAuth(store, cfg.jwtSecret, cfg.adminToken, cfg.now || Date.now, cfg.adminLegacy !== false); const admin = adminAuth.middleware(); // RBAC + denetim kaydı (ADMIN_TOKEN yalnız acil/ilk kurulum, kapatılabilir)
   app.get('/admin/users', admin, async (_q, r) => r.json((await store.listUsers()).map((u) => ({ id: u.id, username: u.username, banned: u.banned, guest: u.guest, createdAt: u.createdAt }))));
-  app.post('/admin/ban/:id', admin, async (q, r) => { await store.ban(Number(q.params.id), !!q.body?.banned); if (q.body?.banned) kick(Number(q.params.id)); r.json({ ok: true }); });
+  app.post('/admin/ban/:id', admin, async (q, r) => { if (!cfg.legacyDirectBan) return r.status(409).json({ error: 'case_required', hint: 'Hesap yasağı yalnız kurucu onaylı ceza vakasıyla uygulanır.' }); await store.ban(Number(q.params.id), !!q.body?.banned); if (q.body?.banned) kick(Number(q.params.id)); r.json({ ok: true }); });
   // ---- yönetici hesapları (RBAC): giriş, roller, hesap yönetimi, denetim geçmişi
   const admErr = (r: any) => (r && r.error ? ({ locked: 429, bad_credentials: 401, exists: 409, not_found: 404 } as Record<string, number>)[r.error] || 400 : 200);
   app.post('/admin/login', async (q, r) => { const o: any = await adminAuth.login(String(q.body?.name || ''), String(q.body?.password || '')); await adminAuth.audit({ admin: String(q.body?.name || '').slice(0, 32).toLowerCase(), roles: [], legacy: false, method: 'POST', path: '/admin/login', perm: 'login', status: admErr(o) }); r.status(admErr(o)).json(o); });
-  app.get('/admin/me', admin, async (q, r) => r.json({ name: (q as any).admin.name, roles: (q as any).admin.roles, legacy: (q as any).admin.legacy, perms: ROLES }));
+  app.get('/admin/me', admin, async (q, r) => r.json({ uid: (q as any).admin.uid || null, name: (q as any).admin.name, roles: (q as any).admin.roles, legacy: (q as any).admin.legacy, perms: ROLES }));
   app.get('/admin/accounts', admin, async (_q, r) => r.json({ accounts: await adminAuth.accounts(), roles: Object.keys(ROLES) }));
   app.post('/admin/accounts', admin, async (q, r) => { const o: any = await adminAuth.create((q as any).admin.name, q.body || {}); r.status(admErr(o)).json(o); });
   app.put('/admin/accounts/:name', admin, async (q, r) => { const o: any = await adminAuth.update(String(q.params.name), q.body || {}); r.status(admErr(o)).json(o); });
   app.get('/admin/admin-audit', admin, async (q, r) => r.json(await adminAuth.auditList(Number(q.query.before) || undefined, Number(q.query.limit) || 50)));
+  app.get('/admin/audit-search', admin, async (q, r) => { const g = (k: string) => (q.query[k] === undefined ? undefined : String(q.query[k])); const w = (q as any).admin; const lg = g('role') === undefined && g('currentRole') === undefined; void lg;
+    const cur = g('currentRole'); const res = await adminAuth.auditSearch({ q: g('q'), actor: g('actor'), role: g('role'), target: g('target'), cat: g('cat'), action: g('action'), result: g('result'), caseId: g('caseId'), src: g('src'), sanction: g('sanction'), from: g('from') ? Number(g('from')) : undefined, to: g('to') ? Number(g('to')) : undefined, changed: g('changed') === undefined ? undefined : g('changed') === '1', before: g('before') ? Number(g('before')) : undefined, limit: Number(g('limit')) || 50 });
+    if (cur) { const keep: any[] = []; for (const it of res.items) { const act = it.actorUid ? await roles.roleOf(Number(it.actorUid)) : null; (it as any).currentRole = act; if (act === cur) keep.push(it); } res.items = keep; } void w; r.json(res); });
+  app.get('/admin/audit-export', admin, async (q, r) => { const fmt = q.query.format === 'csv' ? 'csv' : 'json'; const res = await adminAuth.auditSearch({ q: q.query.q as string, cat: q.query.cat as string, result: q.query.result as string, from: q.query.from ? Number(q.query.from) : undefined, to: q.query.to ? Number(q.query.to) : undefined, limit: 200 }); await adminAuth.audit({ method: 'GET', path: '/admin/audit-export', admin: (q as any).admin.name, roles: (q as any).admin.roles, status: 200, reason: `dışa aktarma ${fmt} (${res.items.length})` });
+    if (fmt === 'json') return r.json(res.items); const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`; r.type('text/csv').send(['n,zaman,yapan,hedef,islem,kategori,sonuc,gerekce'].concat(res.items.map((x: any) => [x.n, new Date(x.t).toISOString(), x.admin, x.target ?? '', x.path, x.cat, x.result, x.reason || ''].map(esc).join(','))).join('\n')); });
   app.get('/admin/admin-audit/verify', admin, async (_q, r) => r.json(await adminAuth.verifyAudit()));
   // V3/20: Hile Denetim Merkezi (vaka listesi, zincir, işlem; yüksek etkili işlemde ikinci onay)
   app.get('/admin/risk/cases', admin, async (q, r) => r.json({ cases: await risk.cases({ status: q.query.status ? (String(q.query.status) as any) : undefined, accountId: q.query.account ? String(q.query.account) : undefined, level: q.query.level ? (String(q.query.level) as any) : undefined, minAmount: q.query.min ? Number(q.query.min) : undefined }) }));
@@ -213,6 +221,15 @@ export function createApp(store: Store, cfg: Cfg) {
   registerSocial(app, socialSvc, auth, admin);
   const roles = new Roles(store, cfg.now || Date.now, cfg.founderIds || [], (e) => adminAuth.audit(e), async (uid, key, role, text) => { await (pushRef as any)?.notify(uid, key, { tpl: 'roleChange', go: 'staffTeam', params: { name: text }, ack: true }).catch(() => undefined); }, (uid) => { io.to(`u:${uid}`).emit('role:changed', { at: Date.now() }); });
   registerRoles(app, roles, auth, admin);
+  const caseAp = {
+    warn: async (uid: number) => { await store.kvUpdate(`soc:warn:${uid}`, (c: number | undefined) => (c || 0) + 1); },
+    mute: async (uid: number, until: number | null) => { await store.kvPut(`soc:mute:${uid}`, until === null ? Number.MAX_SAFE_INTEGER : until); },
+    ban: async (uid: number, until: number | null, info: { reason: string; by: string; caseNo: string; category: string }) => { if (!opsRef) throw new Error('ops_unavailable'); await opsRef.setBan(uid, true, { minutes: until === null ? 0 : Math.max(1, Math.ceil((until - (cfg.now || Date.now)()) / 60000)), reason: info.reason, by: info.by, caseNo: info.caseNo, category: info.category }); },
+    unban: async (uid: number) => { await opsRef?.setBan(uid, false); },
+    notify: async (uid: number, key: string, tpl: 'penaltyReq' | 'penaltyDecision' | 'sanction', text: string, ack?: boolean) => { await (pushRef as any)?.notify(uid, key, { tpl, go: tpl === 'penaltyReq' ? 'staffTeam' : 'staffTeam', params: { name: text }, ack }).catch(() => undefined); },
+    kick: (uid: number) => kick(uid),
+  };
+  casesRef = new Cases(store, roles, caseAp, cfg.now || Date.now, (e) => adminAuth.audit(e)); registerCases(app, casesRef, auth, authB, admin); if (socialSvc) (socialSvc as any).enforceCases = !cfg.legacyDirectBan;
   registerFeedback(app, new FeedbackService(store, cfg.now || Date.now), auth, admin); // 62/64
   const flags = new FlagService(store, process.env, cfg.now || Date.now); // 56/68: merkezi bayraklar (kiralama, canlı skor, VAR…)
   // 05/06: kalıcı sunucu zamanı — istemci saatine güvenilmez; ayarlar admin panelinden
@@ -365,7 +382,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });
-  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam'])); registerPush(app, push, auth); pushRef = push;
+  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam', 'cases'])); registerPush(app, push, auth); pushRef = push;
   clans.onEvent = async (e) => { // başvuru/karar/davet bildirimleri: idempotent anahtar; hata üyelik işlemini bozmaz; başvuru notu/kişisel veri taşımaz
     const c = await clans.clanOf(e.uid).catch(() => undefined); const cl = await store.kvGet(`clan:${e.clanId}`) as any;
     if (e.type === 'apply') { for (const m of Object.values(cl?.members || {}) as any[]) if (['leader', 'deputy', 'officer'].includes(m.role) && S.can(m.role, 'approve')) await push.notify(m.userId, e.key, { tpl: 'clanApply', go: 'clanApps', params: { name: cl?.name || '' } }); }
@@ -388,7 +405,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/yonetim/klasik', (_q, r) => { const c = [pathRes(process.cwd(), '../admin-panel/index.html'), pathRes(process.cwd(), 'admin-panel/index.html'), pathRes(process.cwd(), '../../admin-panel/index.html')].find((x) => fsHas(x)); if (!c) return r.status(404).type('text/plain').send('klasik panel dosyası bulunamadı');
     r.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"); r.setHeader('Cache-Control', 'no-store'); r.setHeader('X-Robots-Tag', 'noindex'); r.type('html').send(fsRead(c, 'utf8')); }); // yönetim konsoluna gömülü ayar sekmeleri (ekonomi, VAR, sezon, bildirim, yöneticiler…)
   // Yönetim operasyonları: oyuncu profili/yedek/yönerge/şüpheli/taşıma + klan kurma seviye kapısı (yönetici kilidi açabilir)
-  const ops = new PlayerOps(store, cfg.now || Date.now); opsSeen = (id) => ops.seen(id).catch(() => undefined); void ops.loadWords().catch(() => undefined); const banTimer = setInterval(() => { void ops.sweepBans().catch(() => undefined); }, 30000); (banTimer as any).unref?.();
+  const ops = new PlayerOps(store, cfg.now || Date.now); opsRef = ops; opsSeen = (id) => ops.seen(id).catch(() => undefined); void ops.loadWords().catch(() => undefined); const banTimer = setInterval(() => { void ops.sweepBans().catch(() => undefined); }, 30000); (banTimer as any).unref?.(); const caseTimer = setInterval(() => { void casesRef?.expireDue().catch(() => undefined); }, 30000); (caseTimer as any).unref?.();
   app.post('/api/clan', auth, async (q, _r, n) => { (q as any).clanUnlocked = await ops.clanUnlocked((q as any).user.id); n(); }); // yönetici kilidi açtıysa route'taki seviye şartı atlanır
   const support = new Support(store, cfg.now || Date.now); banInfoOf = (id) => ops.banInfo(id); sidOf = (id) => support.sid(id);
   registerSupport(app, support, authB, admin, ops, { store, who: (q) => (q as any).admin?.name || 'admin' });
@@ -407,7 +424,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/oauth/poll', async (q, r) => r.json(await oauth.poll(String(q.body?.poll || ''))));
   app.post('/api/oauth/resolve', auth, async (q, r) => { const c = q.body?.choice === 'keep_server' ? 'keep_server' : q.body?.choice === 'keep_device' ? 'keep_device' : null; if (!c) return r.status(400).json({ error: 'bad_choice' }); const o = await oauth.resolve((q as any).user.id, String(q.body?.poll || ''), c); r.status('error' in o ? 400 : 200).json(o); });
   app.get('/api/me/identities', auth, async (q, r) => r.json({ identities: (await oauth.identitiesOf((q as any).user.id)).map((i) => ({ provider: i.provider, email: i.email, name: i.name, at: i.at })), summary: await summaryOf((q as any).user.id) }));
-  registerAdminOps(app, ops, auth, admin, { oauth, support, clans, central, store, kick, ulog, audit: async (n) => (await adminAuth.auditList(undefined, n)).items });
+  registerAdminOps(app, ops, auth, admin, { directBan: !!cfg.legacyDirectBan, oauth, support, clans, central, store, kick, ulog, audit: async (n) => (await adminAuth.auditList(undefined, n)).items });
   registerClan(app, clans, auth, admin, { keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '', disc });
 
   // --- Canlı maç (sunucu otoriter) ---

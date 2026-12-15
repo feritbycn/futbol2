@@ -4,7 +4,7 @@ import { MemoryStore } from '../server/src/store';
 import { createApp } from '../server/src/app';
 
 const boot = async () => {
-  const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const j = (m: string, p: string, b?: any, h: any = {}) => fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined });
   const reg = async (n: string) => { const r: any = await (await j('POST', '/api/register', { username: n, password: 'secret1' })).json(); return { id: r.user.id as number, h: { authorization: `Bearer ${r.token}` } }; };
   return { j, reg, L: { 'x-admin-token': 'bootstrap-token' }, close: () => server.close() };
@@ -45,7 +45,7 @@ describe('admin ops HTTP', () => {
     expect((await w.j('GET', '/admin/ops/purchases', undefined, w.L)).status).toBe(200); expect((await w.j('GET', '/admin/ops/suspects', undefined, w.L)).status).toBe(200); expect((await w.j('GET', `/admin/ops/earnings/${a.id}`, undefined, w.L)).status).toBe(200); w.close();
   });
   it('klasik ayar paneli konsola gömülebilir (frame-ancestors self) ve konsol kendisi gömülemez', async () => {
-    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain("sessionStorage.getItem('adm.tok')");
     const c = await fetch(base + '/yonetim'); expect(c.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(await c.text()).toContain('/yonetim/klasik'); server.close();
   });
@@ -64,7 +64,7 @@ describe('yönetim konsolu sayfası', () => {
     expect((await w.j('GET', '/admin/ops/purchases', undefined, fin)).status).toBe(200); expect((await w.j('GET', '/admin/ops/players', undefined, fin)).status).toBe(403); expect((await w.j('PUT', '/admin/ops/cfg', {}, sup)).status).toBe(403); w.close();
   });
   it('klasik ayar paneli konsola gömülebilir (frame-ancestors self) ve konsol kendisi gömülemez', async () => {
-    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain("sessionStorage.getItem('adm.tok')");
     const c = await fetch(base + '/yonetim'); expect(c.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(await c.text()).toContain('/yonetim/klasik'); server.close();
   });
@@ -83,7 +83,7 @@ describe('yönetim: şüpheli zenginleştirme + yasaklılar', () => {
     const b2: any = await (await w.j('GET', '/admin/ops/players?banned=1', undefined, w.L)).json(); expect(b2.players.map((x: any) => x.id)).not.toContain(a.id); w.close();
   });
   it('klasik ayar paneli konsola gömülebilir (frame-ancestors self) ve konsol kendisi gömülemez', async () => {
-    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain("sessionStorage.getItem('adm.tok')");
     const c = await fetch(base + '/yonetim'); expect(c.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(await c.text()).toContain('/yonetim/klasik'); server.close();
   });
@@ -104,7 +104,7 @@ describe('yönetim: aktif sayaçları, loglar, saat', () => {
     const sus: any = await (await w.j('GET', '/admin/ops/suspects?status=open', undefined, w.L)).json(); const kinds = sus.suspects.map((x: any) => x.kind); expect(kinds).toContain('clock_skew'); expect(kinds).toContain('clock_jump'); w.close();
   });
   it('klasik ayar paneli konsola gömülebilir (frame-ancestors self) ve konsol kendisi gömülemez', async () => {
-    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain("sessionStorage.getItem('adm.tok')");
     const c = await fetch(base + '/yonetim'); expect(c.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(await c.text()).toContain('/yonetim/klasik'); server.close();
   });

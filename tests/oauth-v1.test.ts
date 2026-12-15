@@ -13,7 +13,7 @@ const fakeFetch: any = async (url: any, init?: any) => {
   return { ok: false, json: async () => ({}) };
 };
 const boot = async (oauth: any = { google: { id: 'gid', secret: 'gs' }, facebook: { id: 'fid', secret: 'fs' }, publicUrl: 'https://futbol.test', fetch: fakeFetch }) => {
-  const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', oauth } as any) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true, oauth } as any) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const j = (m: string, p: string, b?: any, h: any = {}) => fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined });
   const reg = async (n: string) => { const r: any = await (await j('POST', '/api/register', { username: n, password: 'secret1' })).json(); return { id: r.user.id as number, token: r.token as string, h: { authorization: `Bearer ${r.token}` } }; };
   let seq = 0; const poll = () => `poll-${(++seq).toString().padStart(2, '0')}-${'x'.repeat(30)}`;

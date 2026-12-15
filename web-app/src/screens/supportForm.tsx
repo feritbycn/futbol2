@@ -17,6 +17,14 @@ const untilTxt = (u?: number | null) => (u ? new Date(u).toLocaleString(getLang(
 function leftTxt(u?: number | null) { if (!u) return ''; const m = Math.max(0, Math.round((u - Date.now()) / 60000)); if (m <= 0) return L('süre doldu — kontrol et', 'expired — refresh'); const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return d ? `${d} ${L('gün', 'd')} ${h} ${L('sa', 'h')}` : h ? `${h} ${L('sa', 'h')} ${m % 60} ${L('dk', 'm')}` : `${m} ${L('dk', 'm')}`; }
 
 /** Destek formu: yasaklı oyuncu (itiraz) ve normal oyuncu (hesap/ödeme/hata) için ortak. Uygulama içi + e-posta + Telegram; cihaz bilgisi otomatik eklenir. */
+/** V4.0.6: vaka üzerinden itiraz. Yalnız ceza vakası olan yasaklarda görünür; sonucu kurucu verir. */
+function BanAppeal() {
+  const [c, setC] = useState<{ caseId: string; caseNo: string } | null>(null), [t, setT] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
+  useEffect(() => { void api('GET', '/api/cases/mine').then((r: any) => { const s = r.ok && r.data?.sanctions?.find((x: any) => x.type === 'ban'); if (s) setC(s); }); }, []);
+  if (!c) return null;
+  const send = async () => { setBusy(true); const r: any = await api('POST', `/api/cases/${c.caseId}/appeal`, { text: t }); setBusy(false); setMsg(r.ok ? L('İtirazın kurucuya iletildi.', 'Appeal sent.') : r.data?.error === 'already_appealed' ? L('Bu vaka için zaten itiraz ettin.', 'Already appealed.') : r.data?.error === 'text_required' ? L('En az 10 karakter yaz.', 'Write at least 10 characters.') : L('Gönderilemedi.', 'Could not send.')); };
+  return <div style={{ marginTop: 10 }}><b className="sm">{L('Karara itiraz et', 'Appeal this decision')} ({c.caseNo})</b><textarea value={t} onChange={(e) => setT(e.target.value)} maxLength={1000} rows={3} style={{ width: '100%', marginTop: 6 }} aria-label="appeal" /><button className="sf-btn" disabled={busy} onClick={send}>{L('İtiraz gönder', 'Send appeal')}</button>{msg && <p className="sf-hint" role="status">{msg}</p>}</div>;
+}
 export function SupportForm({ banned }: { banned: boolean }) {
   const [me, setMe] = useState<Me | null>(null), [info, setInfo] = useState<Info>({ email: '', telegram: '' }), [note, setNote] = useState(''), [em, setEm] = useState(''), [tg, setTg] = useState(''), [prefer, setPrefer] = useState<'app' | 'email' | 'telegram'>('app'), [cat, setCat] = useState(banned ? 'ban_appeal' : 'account');
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null), [copied, setCopied] = useState('');
@@ -37,7 +45,9 @@ export function SupportForm({ banned }: { banned: boolean }) {
     {banned && <div className="sf-hero" role="alert"><div className="sf-ico" aria-hidden>🚫</div><h1>{L('Hesabın askıya alındı', 'Your account is suspended')}</h1>
       <p className="sf-sub">{L('Kuralların ihlali nedeniyle bu hesapla oyuna erişimin kapatıldı.', 'Access to the game was closed for rule violations.')}</p>
       <div className="sf-grid"><div className="sf-box"><span>{L('Sebep', 'Reason')}</span><b>{ban?.reason || L('Belirtilmedi', 'Not specified')}</b></div>
-        <div className="sf-box"><span>{L('Süre', 'Duration')}</span><b>{ban?.until ? `${leftTxt(ban.until)}` : L('Süresiz', 'Permanent')}</b>{ban?.until ? <i>{untilTxt(ban.until)}</i> : null}</div></div></div>}
+        <div className="sf-box"><span>{L('Süre', 'Duration')}</span><b>{ban?.until ? `${leftTxt(ban.until)}` : L('Süresiz', 'Permanent')}</b>{ban?.until ? <i>{untilTxt(ban.until)}</i> : null}</div>
+        {(ban as any)?.caseNo && <div className="sf-box"><span>{L('Vaka no', 'Case no')}</span><b>{(ban as any).caseNo}</b>{ban?.at ? <i>{L('Başlangıç', 'Started')}: {new Date(ban.at).toLocaleString()}</i> : null}</div>}</div>
+      <BanAppeal /></div>}
     <div className="sf-card"><span className="sf-lb">{L('Destek kimliğin', 'Your support ID')}</span>
       <div className="sf-id"><code>{sid}</code><button className="sf-btn sf-sec" onClick={async () => { if (await copyText(sid)) flash('sid'); }}>{copied === 'sid' ? '✓ ' + L('Kopyalandı', 'Copied') : '📋 ' + L('Kopyala', 'Copy')}</button></div>
       <p className="sf-hint">{L('Destekle yazışırken bu kimliği paylaş; hesabını bununla buluruz. Başkasına verme.', 'Quote this ID when contacting support.')}</p></div>

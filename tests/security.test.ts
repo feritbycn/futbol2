@@ -5,7 +5,7 @@ import { createApp } from '../server/src/app';
 import { MemoryStore } from '../server/src/store';
 import { bootPlan, Bucket } from '../server/src/boot';
 
-const store = new MemoryStore(); const { server, clans } = createApp(store, { jwtSecret: 'sec', adminToken: 'adm' });
+const store = new MemoryStore(); const { server, clans } = createApp(store, { jwtSecret: 'sec', adminToken: 'adm', legacyDirectBan: true } as any);
 await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 const post = (p: string, b: any, h: any = {}) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(b) });
 afterAll(() => server.close());
