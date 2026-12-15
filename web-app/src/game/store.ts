@@ -7,6 +7,7 @@ import { Save, load, persist, wipe, notifications, unseenNotifs } from './state'
 import { setLang, getLang } from '../i18n';
 import * as Guide from './guide';
 import * as MG from './memguard';
+import { routeNotify } from './alerts';
 
 export type Screen = string;
 export interface Fx { kind: string; title: string; sub?: string; player?: any; trophy?: string; }
@@ -20,7 +21,7 @@ interface Store {
 }
 let failShown = false;
 let pend: { s: Save; force: boolean } | null = null; let tmr: any = 0;
-function reportFail(w: { ok: boolean; error?: string }) { if (w.ok || failShown) return; failShown = true; setTimeout(() => { failShown = false; }, 20000); useStore.setState({ toast: getLang() === 'tr' ? (w.error === 'quota' ? 'Kayıt başarısız: depolama dolu. Ayarlar > Kayıt Güvenliği\'nden dışa aktar.' : 'Kayıt başarısız! Kayıt Güvenliği ekranından yeniden dene veya dışa aktar.') : (w.error === 'quota' ? 'Save failed: storage full. Export from Settings > Save Safety.' : 'Save failed! Retry or export from Save Safety.') }); }
+function reportFail(w: { ok: boolean; error?: string }) { if (w.ok || failShown) return; failShown = true; setTimeout(() => { failShown = false; }, 20000); { const m = getLang() === 'tr' ? (w.error === 'quota' ? 'Kayıt başarısız: depolama dolu. Ayarlar > Kayıt Güvenliği\'nden dışa aktar.' : 'Kayıt başarısız! Kayıt Güvenliği ekranından yeniden dene veya dışa aktar.') : (w.error === 'quota' ? 'Save failed: storage full. Export from Settings > Save Safety.' : 'Save failed! Retry or export from Save Safety.'); if (routeNotify(m, getLang() === 'tr' ? 'tr' : 'en') === 'toast') useStore.setState({ toast: m }); } }
 /** Gecikme: serileştirme+yazma işlem anında değil, en geç 350 ms sonra (ve gizlenme/kapanışta hemen) yapılır; tur değişimi gibi kritik anlar anında yazılır. */
 export function flushSave() { if (tmr) { clearTimeout(tmr); tmr = 0; } if (!pend) return; const p = pend; pend = null; reportFail(persist(p.s, p.force)); }
 function queueSave(s: Save, force: boolean) { pend = { s, force: force || !!pend?.force }; if (force) { flushSave(); return; } if (!tmr) tmr = setTimeout(flushSave, 350); }
@@ -41,6 +42,6 @@ export const useStore = create<Store>((set, get) => ({
   go: (screen, params) => set((st) => { if (st.save) try { Guide.visit(st.save, screen as string); } catch { /* */ } return { stack: [...st.stack, st.screen], screen, params }; }),
   back: () => set((st) => { const p = st.stack[st.stack.length - 1]; return p ? { screen: p, stack: st.stack.slice(0, -1), params: null } : st; }),
   root: (screen) => set({ screen, stack: [], params: null }),
-  notify: (m) => { set({ toast: m }); setTimeout(() => { if (get().toast === m) set({ toast: null }); }, 2600); },
+  notify: (m) => { if (routeNotify(m, getLang() === 'tr' ? 'tr' : 'en') === 'alert') return; set({ toast: m }); setTimeout(() => { if (get().toast === m) set({ toast: null }); }, 2600); },
   reset: () => { wipe(); set({ save: null, screen: 'lang', stack: [] }); },
 }));

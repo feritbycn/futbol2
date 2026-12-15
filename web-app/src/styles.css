@@ -1558,3 +1558,11 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 @media(prefers-reduced-motion:reduce){.tsc.last{animation:none}}
 .tsc.cmp{padding:6px 10px 8px;margin:4px 0}.tsc.cmp .tsc-ic{width:26px;height:26px}
 .mkp-cal{display:block;margin-top:2px;font-size:.7rem;opacity:.65}
+
+/* ===== V4.0.3 onaylı uyarı penceresi ===== */
+.alm-back{position:fixed;inset:0;z-index:10000;background:rgba(3,10,28,.72);display:flex;align-items:center;justify-content:center;padding:12px}
+.alm{width:min(420px,100%);max-height:min(86vh,100%);overflow:auto;background:linear-gradient(180deg,rgba(18,48,110,.96),rgba(8,23,60,.97));border:1px solid var(--ac,#e6c35c);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.55);padding:14px 16px}
+.alm-h{display:flex;align-items:center;gap:10px;color:var(--ac,#e6c35c);font-size:16px;margin-bottom:8px}.alm-ic{display:inline-flex;width:34px;height:34px;border-radius:50%;align-items:center;justify-content:center;border:1px solid var(--ac,#e6c35c);background:rgba(255,255,255,.05)}
+.alm-b{color:#e9eefc;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.alm-n{margin-top:6px;font-size:12px;color:#9fb0d8}
+.alm-f{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}.alm-f .btn{min-height:44px;min-width:96px}
+@media (max-height:420px){.alm{padding:10px 12px}.alm-b{font-size:13px}}

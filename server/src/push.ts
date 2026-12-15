@@ -20,13 +20,13 @@ export const TPL = {
   clanAppNo: { cat: 'message', tr: ['Başvurun sonuçlandı', '{name} klan başvurun kabul edilmedi'], en: ['Application result', 'Your application to {name} was not accepted'] },
   clanInviteJoin: { cat: 'message', tr: ['Davetin kabul edildi', 'Bir oyuncu davetinle klana katıldı'], en: ['Your invite worked', 'A player joined via your invite'] },
   clanPair: { cat: 'tournament', tr: ['Takımlar eşleşti!', '{name} ile klan karşılaşması belirlendi'], en: ['Teams matched!', 'Clan match vs {name} is set'] },
-  sponsor: { cat: 'sponsor', tr: ['Sponsor güncellemesi', '{name}'], en: ['Sponsor update', '{name}'] }, dm: { cat: 'message', tr: ['Yeni özel mesaj', 'Yeni bir mesajın var'], en: ['New private message', 'You have a new message'] }, system: { cat: 'system', tr: ['Bildirim', '{name}'], en: ['Notification', '{name}'] },
+  sponsor: { cat: 'sponsor', tr: ['Sponsor güncellemesi', '{name}'], en: ['Sponsor update', '{name}'] }, dm: { cat: 'message', tr: ['Yeni özel mesaj', 'Yeni bir mesajın var'], en: ['New private message', 'You have a new message'] }, transferWin: { cat: 'transfer', tr: ['Transfer dönemi uyarısı', '{t}'], en: ['Transfer window alert', '{t}'] }, system: { cat: 'system', tr: ['Bildirim', '{name}'], en: ['Notification', '{name}'] },
 } as const;
 export type Tpl = keyof typeof TPL;
-export interface Msg { tpl: Tpl; go: string; params?: Record<string, string | number> }
+export interface Msg { tpl: Tpl; go: string; params?: Record<string, string | number>; /** Kullanıcının açık Tamam onayı gereken uyarı (oyun içi onaylı pencere). Telefon bildirimine dokunmak onay yerine GEÇMEZ. */ ack?: boolean }
 export interface Device { token: string; platform: 'android' | 'ios' | 'web'; at: number; lastOk?: number; lang?: string }
 export interface Prefs { enabled: boolean; cats: Record<Cat, boolean> }
-export interface InboxItem extends Msg { cat: Cat; title: string; body: string; id: string; key: string; at: number; read: boolean; push: 'sent' | 'skipped_pref' | 'no_device' | 'not_configured' | 'failed' | 'queued' | 'throttled' }
+export interface InboxItem extends Msg { cat: Cat; title: string; body: string; id: string; key: string; at: number; read: boolean; requiresAck?: boolean; ackAt?: number; push: 'sent' | 'skipped_pref' | 'no_device' | 'not_configured' | 'failed' | 'queued' | 'throttled' }
 export type SendResult = 'ok' | 'unregistered' | 'error';
 export interface FcmSender { send(token: string, m: { title: string; body: string; data: Record<string, string>; image?: string }): Promise<SendResult> }
 type Err = { error: string };
@@ -64,17 +64,19 @@ export class PushService {
       if (!pr.enabled || !pr.cats[cat]) push = 'skipped_pref'; else if (sentH >= (mergeNotifCfg(await this.store.kvGet('notifcfg')).pushHourly ?? PUSH_HOURLY)) push = 'throttled'; else if (!devs.length) push = 'no_device'; else if (!this.sender) push = 'not_configured';
       else { let any = false, fail = false; const keep: Device[] = []; for (const d of devs) { const [title, body] = this.render(m, d.lang); const r = await this.sender.send(d.token, { title, body, data: { go: m.go, key, cat }, image: typeof m.params?.img === 'string' && /^https:\/\/[^\s]+$/.test(m.params.img) ? m.params.img : undefined }); if (r === 'unregistered') { await this.store.kvDel(`pushtok:${d.token}`); continue; } keep.push(d); if (r === 'ok') { any = true; d.lastOk = this.now(); } else fail = true; } if (keep.length !== devs.length || any) await this.store.kvPut(`pushdev:${uid}`, keep); push = any ? 'sent' : fail ? 'failed' : 'no_device'; }
       if (push !== 'skipped_pref' && push !== 'throttled' && push !== 'no_device' && push !== 'not_configured') await this.store.kvPut(hk, sentH + 1);
-      const inbox = ((await this.store.kvGet(`inbox:${uid}`)) || []) as InboxItem[]; const [ti, bo] = this.render(m, devs[0]?.lang); inbox.unshift({ id: `${this.now().toString(36)}${inbox.length}`, key, at: this.now(), read: false, push, cat, title: ti, body: bo, ...m }); await this.store.kvPut(`inbox:${uid}`, inbox.slice(0, INBOX_MAX));
+      const inbox = ((await this.store.kvGet(`inbox:${uid}`)) || []) as InboxItem[]; const [ti, bo] = this.render(m, devs[0]?.lang); inbox.unshift({ id: `${this.now().toString(36)}${inbox.length}`, key, at: this.now(), read: false, push, cat, title: ti, body: bo, ...m, requiresAck: !!m.ack, ackAt: undefined }); await this.store.kvPut(`inbox:${uid}`, inbox.slice(0, INBOX_MAX));
       return { ok: true as const, dup: false, push };
     });
   }
   private render(m: Msg, lang = 'tr'): [string, string] {
     const en = lang === 'en', t = TPL[m.tpl][en ? 'en' : 'tr']; const p: Record<string, any> = { ...(m.params || {}) };
-    if (p.kind === 'war') p.kind = en ? 'Clan league match' : 'Klan lig karşılaşması'; if (typeof p.at === 'number') p.time = new Date(p.at + 3 * 3600_000).toISOString().slice(11, 16); // İstanbul saati (UTC+3)
+    if (p.kind === 'war') p.kind = en ? 'Clan league match' : 'Klan lig karşılaşması'; if (p.tr && p.en) p.t = en ? p.en : p.tr; if (typeof p.at === 'number') p.time = new Date(p.at + 3 * 3600_000).toISOString().slice(11, 16); // İstanbul saati (UTC+3)
     const f = (s: string) => s.replace(/\{(\w+)\}/g, (_, k) => String(p[k] ?? '')); return [f(t[0]), f(t[1])];
   }
   async inbox(uid: number) { return ((await this.store.kvGet(`inbox:${uid}`)) || []) as InboxItem[]; }
   async markRead(uid: number, ids: string[] | 'all') { return this.lock(async () => { const l = await this.inbox(uid); for (const i of l) if (ids === 'all' || ids.includes(i.id)) i.read = true; await this.store.kvPut(`inbox:${uid}`, l); return { ok: true as const, unread: l.filter((i) => !i.read).length }; }); }
+  /** Tamam onayı: yalnız KENDİ gelen kutusundaki öğeler; idempotent (ilk onay zamanı korunur). Okundu işareti onay yerine geçmez. */
+  async ack(uid: number, ids: string[]) { return this.lock(async () => { const l = await this.inbox(uid); let n = 0; for (const i of l) if (ids.includes(i.id) && !i.ackAt) { i.ackAt = this.now(); i.read = true; n++; } if (n) await this.store.kvPut(`inbox:${uid}`, l); return { ok: true as const, acked: n, pending: l.filter((i) => i.requiresAck && !i.ackAt).length }; }); }
   async status(uid: number) { return { fcm: this.configured() ? 'configured' : 'fcm_not_configured', devices: (await this.devices(uid)).length, unread: (await this.inbox(uid)).filter((i) => !i.read).length }; }
 }
 

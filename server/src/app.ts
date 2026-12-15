@@ -43,6 +43,7 @@ import { GlobalMarket } from './gmarket';
 import { TransferDeals, uKey } from './transferDeals';
 import { UserWallet, RoutedWallet } from './transferWallets';
 import { ClanTransfer } from './clanTransfer';
+import { TransferAlerts } from './transferAlerts';
 import { cKey } from './transferDeals';
 import { buildPdf } from './fdkPdf';
 import { EventLedger } from './events';
@@ -234,6 +235,9 @@ export function createApp(store: Store, cfg: Cfg) {
   const tdUsers = async (party: string): Promise<number[]> => { if (!party.startsWith('c:')) return [Number(party.slice(2))]; const id = Number(party.slice(2)); const c: any = await store.kvGet(`clan:${id}`); if (!c) return []; return [...new Set([c.leaderId, ...((await ct.cfg(id)).agents)])]; };
   const TD_TXT: Record<string, string> = { open: 'yeni işlem', countered: 'karşı teklif geldi', completed: 'tamamlandı', rejected: 'reddedildi', expired: 'süresi doldu', ended: 'sona erdi', accepted: 'kabul edildi', failed: 'başarısız oldu', needs_reconfirm: 'yeniden onay gerekiyor', returned: 'kiralık oyuncu döndü', withdrawn: 'geri çekildi' };
   td.onEvent = (d, prev) => { void (async () => { const txt = TD_TXT[d.status]; if (!txt || !push) return; const name = `${d.snap?.name || (await td.asset(d.assetId))?.snap.name || 'Futbolcu'} — ${txt}`; const toParty = d.status === 'open' || d.status === 'countered' ? (d.status === 'countered' ? [d.counter] : [d.kind === 'offer' || d.kind === 'preagree' || d.kind === 'swap' || d.kind === 'loan' ? (d.initiator === d.owner ? d.counter : d.owner) : d.owner]) : [d.owner, d.counter]; if (prev === undefined && d.kind === 'auction') return; for (const p of new Set(toParty)) for (const u of await tdUsers(p)) await (push as any).notify(String(u), `td:${d.id}:${d.status}`, { tpl: 'transfer', go: d.scope === 'clan' ? 'clan' : 'gmarket', params: { name } }).catch(() => undefined); })(); };
+  const talerts = new TransferAlerts({ store, now: cfg.now || Date.now, win: tw, push: () => pushRef as any, enabled: async () => !!(await flags.all()).globalMarket,
+    recipients: async (sc) => { if (sc === 'online') return (await store.listUsers()).filter((u) => !u.guest && !u.banned).map((u) => u.id); const ids = new Set<number>(); for (const c of await clans.listClans()) { ids.add(c.leaderId); for (const a of (await ct.cfg(c.id)).agents) ids.add(a); } return [...ids]; },
+    pending: async (sc, uid) => { const parties = sc === 'online' ? [uKey(String(uid))] : [cKey(Number((await clans.clanOf(uid))?.id || 0))]; return (await td.all()).filter((d) => ['open', 'countered'].includes(d.status) && (parties.includes(d.counter) || parties.includes(d.owner)) && !parties.includes(d.initiator)).length; } });
   const closeL = async (d: any, buyer: string, price: number) => !d.listingId || (await gm.externalSale(d.listingId, buyer, price)).ok;
   const peerOf = (q: any, id: any) => (B(q).peerClan ? cKey(Number(id)) : uKey(String(id || '')));
   app.get('/api/td/mine', auth, async (q, r) => { if (!(await tdOn())) return r.json({ enabled: false, deals: [] }); const uid = String((q as any).user.id); r.json({ enabled: true, deals: await td.dealsOf(uKey(uid)), squad: await td.squadOf(uKey(uid)) }); });
@@ -440,5 +444,5 @@ export function createApp(store: Store, cfg: Cfg) {
     });
     sock.on('disconnect', () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) queue.splice(i, 1); /* maç sunucuda devam eder; yeniden bağlanınca match:resume */ });
   });
-  return { app, server, io, td, ct, lives, clans, war, tourney, disc, shop, push, contrib, events, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
+  return { app, server, io, td, ct, talerts, lives, clans, war, tourney, disc, shop, push, contrib, events, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
 }
