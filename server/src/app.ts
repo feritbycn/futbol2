@@ -16,6 +16,7 @@ import { registerAway } from './awayRoutes';
 import { SocialService } from './social';
 import { registerSocial } from './socialRoutes';
 import { Roles } from './roles';
+import { ClubNames } from './clubNames';
 import { registerRoles } from './rolesRoutes';
 import { Cases } from './cases';
 import { registerCases } from './casesRoutes';
@@ -191,7 +192,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const Club = z.object({ name: z.string().min(2).max(28), short: z.string().min(2).max(4), country: z.string().length(2), gender: z.enum(['M', 'F']), colors: z.tuple([z.string(), z.string()]), emblem: z.object({ shape: z.number(), icon: z.number(), pattern: z.number() }) });
   app.post('/api/club', auth, async (req, res) => {
     const p = Club.safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' });
-    const u = (req as any).user; await store.saveClub({ ...p.data, userId: u.id, seed: createRng(`${u.id}:${Date.now()}`).next().toString(36) }); dnames.forget(u.id); res.json({ ok: true }); // Kulüp adı benzersiz olmak zorunda değil
+    const u = (req as any).user; const had = await store.clubOf(u.id); const cl = await cnames.claim(u.id, p.data.name, { source: had ? 'sync' : 'create' }); if (!cl.ok) { if (!had) return res.status(cl.err === 'taken' ? 409 : 400).json({ error: cl.err === 'taken' ? 'club_name_taken' : 'club_name_invalid', reason: (cl as any).reason }); await cnames.adopt(u.id, p.data.name).catch(() => undefined); /* mevcut kayıtlar zorla değiştirilmez */ } else p.data.name = cl.value; await store.saveClub({ ...p.data, userId: u.id, seed: createRng(`${u.id}:${Date.now()}`).next().toString(36) }); dnames.forget(u.id); res.json({ ok: true }); // Kulüp adı benzersiz olmak zorunda değil
   });
 
   // --- Admin ---
@@ -361,7 +362,8 @@ export function createApp(store: Store, cfg: Cfg) {
   const LFA = (h: (q: any) => Promise<any>) => async (q: any, r: any) => { try { const o = await h(q); r.status(o && o.ok === false ? 400 : 200).json(o); } catch (e: any) { r.status(500).json({ ok: false, err: 'internal' }); } };
   const who = (q: any) => String(q.admin?.name || 'admin');
   // ---- V4.0.5 profil özelleştirme ücretleri (fiyat sunucuda otoriter; ücretler admin panelinden)
-  const pcfg = new ProfileCfg(store, cfg.now || Date.now);
+  const pcfg = new ProfileCfg(store, cfg.now || Date.now); const cnames = new ClubNames(store, cfg.now || Date.now); cnames.audit = (e) => adminAuth.audit(e); pcfg.names = cnames; void cnames.backfill().catch(() => undefined);
+  app.post('/api/clubname/check', auth, async (q, r) => { const u = (q as any).user; const c = await cnames.check(u.id, q.body?.value); r.json(c); });
   app.get('/api/profile/prices', async (_q, r) => { r.setHeader('Cache-Control', 'no-store'); r.json({ ok: true, prices: await pcfg.prices() }); });
   app.post('/api/profile/check', auth, async (q, r) => { const u = (q as any).user; const k = q.body?.kind === 'clubName' ? 'clubName' : 'managerName'; const c = await pcfg.checkName(u.id, k, q.body?.value); r.status(c.ok ? 200 : 400).json(c); });
   app.get('/api/profile/history', auth, async (q, r) => { const u = (q as any).user; r.json({ ok: true, items: await pcfg.history(u.id) }); });
@@ -480,7 +482,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/admin/eco2', admin, async (_q, r) => r.json({ cfg: await eco2.cfg(), dry: await eco2.dry(), status: await eco2.status() }));
   app.put('/admin/eco2', admin, async (q, r) => { const o = await eco2.setCfg({ live: q.body?.live, rate: q.body?.rate, reason: q.body?.reason, ack: q.body?.ack === true }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   // V4.0.9 Aşama 63: simülasyon (AI) rakipler — gerçek hesap değildir; ayrı anahtar uzayı (airv:*)
-  const airv = new AiRivals(store, cfg.now || Date.now); airv.audit = (e) => adminAuth.audit(e); grank.ai = airv;
+  const airv = new AiRivals(store, cfg.now || Date.now); airv.audit = (e) => adminAuth.audit(e); grank.ai = airv; cnames.simNames = async () => (await airv.rows('user').catch(() => [])).map((r: any) => String(r.club || r.name || '')).filter(Boolean);
   airv.ctx = {
     realActive: (s, wk) => grank.realCount(s, wk),
     realNames: async () => { const names = new Set<string>(), clubs = new Set<string>(), cl = new Set<string>(); for (const u of await store.listUsers()) { names.add(String(u.username || '')); const c = await store.clubOf(u.id); if (c?.name) clubs.add(c.name); } for (const c of await clans.listClans()) cl.add(c.name); return { names, clubs, clans: cl }; },
@@ -489,6 +491,11 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/admin/airivals/cfg', admin, async (_q, r) => r.json({ cfg: await airv.cfg(), stats: await airv.stats() }));
   app.put('/admin/airivals/cfg', admin, async (q, r) => { const o = await airv.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   app.get('/admin/airivals/list', admin, async (q, r) => r.json(await airv.list(q.query.scope === 'clan' ? 'clan' : 'user')));
+  app.get('/admin/clubnames', admin, async (q, r) => r.json({ rows: await cnames.search(String(q.query.q || '')), dups: await cnames.dups(), cfg: await cnames.cfg() }));
+  app.get('/admin/clubnames/history/:id', admin, async (q, r) => r.json({ history: await cnames.history(Number(q.params.id)) }));
+  app.put('/admin/clubnames/cfg', admin, async (q, r) => { const o = await cnames.setCfg(q.body || {}, String((q as any).adminName || 'admin')); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/admin/clubnames/backfill', admin, async (_q, r) => r.json(await cnames.backfill()));
+  app.post('/admin/clubnames/rename', admin, async (q, r) => { const uid = Number(q.body?.uid); const reason = String(q.body?.reason || ''); if (!Number.isInteger(uid) || reason.trim().length < 3) return r.status(400).json({ error: 'invalid' }); const o = await cnames.claim(uid, q.body?.name, { source: 'admin', actor: String((q as any).adminName || 'admin'), reason }); if (!o.ok) return r.status(o.err === 'taken' ? 409 : 400).json(o); await store.kvPut(`cname:force:${uid}`, { name: o.value, at: Date.now(), reason }); r.json(o); });
   app.get('/admin/airivals/preview', admin, async (q, r) => { const sc = q.query.scope === 'clan' ? 'clan' : 'user'; const ai = await airv.rows(sc); const real = (await grank.board(0, { scope: sc, cat: 'sport', period: 'wk', size: 50, ai: false }) as any).rows || []; r.json({ preview: true, merged: [...real.map((x: any) => ({ name: x.name, score: x.score, sim: false })), ...ai.map((x) => ({ name: x.name, score: x.score, sim: true, logo: x.logo, simId: x.simId, club: x.club, lvl: x.lvl }))].sort((a, b) => b.score - a.score).slice(0, 60) }); });
   app.put('/admin/airivals/:scope/:sid', admin, async (q, r) => { const o = await airv.edit(q.params.scope === 'clan' ? 'clan' : 'user', String(q.params.sid), q.body || {}, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   app.post('/admin/airivals/:scope', admin, async (q, r) => { const o = await airv.create(q.params.scope === 'clan' ? 'clan' : 'user', q.body || {}, who(q)); r.status(o.ok ? 200 : 400).json(o); });

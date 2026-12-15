@@ -15,6 +15,7 @@ export interface PLog { id: string; at: number; uid: number; kind: PKind; from: 
 export const norm = (s: string) => s.normalize('NFKC').toLocaleLowerCase('tr').trim();
 
 export class ProfileCfg {
+  names?: import('./clubNames').ClubNames;
   constructor(private store: Store, private now: () => number = Date.now) {}
   async prices(): Promise<ProfilePrices> { return { ...DEFAULT_PRICES, ...(((await this.store.kvGet('pf:prices')) ?? {}) as Partial<ProfilePrices>) }; }
   async setPrices(p: Partial<ProfilePrices>, actor: string, reason: string): Promise<{ ok: true; prices: ProfilePrices } | { ok: false; err: string }> {
@@ -33,6 +34,7 @@ export class ProfileCfg {
   async checkName(uid: number, kind: 'managerName' | 'clubName', raw: string): Promise<{ ok: true; value: string } | { ok: false; err: string }> {
     const v = String(raw ?? '').normalize('NFKC').trim().replace(/\s+/g, ' '); if (kind === 'managerName' ? !NAME_RE.test(v) : !CLUB_RE.test(v)) return { ok: false, err: 'bad_format' };
     const sc = screen(v); if (!sc.ok) return { ok: false, err: 'banned_word' };
+    if (kind === 'clubName' && this.names) { const c = await this.names.check(uid, v, false); if (c.state === 'invalid') return { ok: false, err: c.reason === 'banned_word' ? 'banned_word' : 'bad_format' }; if (c.state === 'taken') return { ok: false, err: 'club_name_taken' }; return { ok: true, value: c.value }; }
     if (kind === 'managerName') { const u = await this.store.byName(v); if (u && u.id !== uid) return { ok: false, err: 'username_taken' }; }
     return { ok: true, value: v };
   }
@@ -43,6 +45,7 @@ export class ProfileCfg {
     const pr = await this.prices(); if (Number(b.priceVersion) !== pr.version) return { ok: false, err: 'price_changed', prices: pr };
     let to = String(b.to ?? '').trim(); if (!to || to.length > 40) return { ok: false, err: 'bad_input' }; if (b.from !== undefined && String(b.from) === to) return { ok: false, err: 'same_value' };
     if (b.kind === 'managerName' || b.kind === 'clubName') { const c = await this.checkName(uid, b.kind, to); if (!c.ok) return c; to = c.value; } else if (!/^[A-Za-z0-9_-]{1,40}$/.test(to)) return { ok: false, err: 'bad_input' }; else if (b.kind === 'teamLogo' && !isTeamLogoId(to)) return { ok: false, err: 'bad_logo' };
+    if (b.kind === 'clubName' && this.names) { const cl = await this.names.claim(uid, to, { source: 'profile' }); if (!cl.ok) return { ok: false, err: cl.err === 'taken' ? 'club_name_taken' : 'bad_format' }; to = cl.value; }
     const free = !!b.first && ((b.kind === 'avatar' && pr.firstAvatarFree) || (b.kind === 'teamLogo' && pr.firstLogoFree)); const price = free ? 0 : pr[b.kind];
     if (b.kind === 'managerName') { const r = await this.store.rename(uid, to); if (r !== true) return { ok: false, err: r === 'taken' ? 'username_taken' : 'not_found' }; }
     const at = this.now(); const id = `PC-${at.toString(36)}-${Math.random().toString(36).slice(2, 6)}`; const res = { ok: true as const, price, free, id, value: to };

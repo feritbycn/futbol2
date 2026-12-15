@@ -130,13 +130,14 @@ export function GenderPick({ value, onChange, tr, invalid }: { value: Gender | n
       <span className="gcat-ring" aria-hidden="true">{on ? '✓' : ''}</span></label>; })}
   </div>;
 }
+import { useClubNameCheck, ClubNameStatus } from '../ui/ClubNameField';
 export function ClubCreate() {
   const { params, setSave, root, save: old } = useStore() as any; const fromTeam = !!old?.pendingClub; const P = fromTeam ? { username: old.username, guest: old.guest, email: old.email } : params;
   const [name, setName] = useState(''), [country, setCountry] = useState(navigator.language.toLowerCase().startsWith('tr') ? 'TR' : 'GB'), [gender, setGender] = useState<Gender | null>(null); /* varsayılan YOK: kullanıcı kendisi seçer */
   const [c1, setC1] = useState('#1f3a93'), [c2, setC2] = useState('#f1c40f'), [shape, setShape] = useState(0), [icon, setIcon] = useState(0), [pattern, setPattern] = useState(0), [kp, setKp] = useState(1);
   const [stadium, setStadium] = useState(''), [slogan, setSlogan] = useState(''), [tag, setTag] = useState(''), [logo, setLogo] = useState('01');
   const lg = gender ? world().leagues.filter((l) => l.country === country && l.gender === gender).sort((a, b) => b.tier - a.tier)[0] : undefined; const [tried, setTried] = useState(false), trT = getLang() === 'tr';
-  const emblem = { shape, icon, pattern }, colors: [string, string] = [c1, c2];
+  const cn = useClubNameCheck(name); const emblem = { shape, icon, pattern }, colors: [string, string] = [c1, c2];
   const start = () => {
     if (!gender || !lg) { setTried(true); return; } // kategori seçilmeden ve eşleşen lig yokken takım kurulmaz
     const nm = name.trim() || 'Yeni FK';
@@ -155,7 +156,7 @@ export function ClubCreate() {
         <div className="crestgrid"><button className={logo === '' ? 'on' : ''} onClick={() => setLogo('')} aria-label={t('club.design')}><Emblem club={{ colors, emblem }} size={52} /></button>{TEAM_LOGOS.map(([id, nm]) => <button key={id} className={logo === id ? 'on' : ''} onClick={() => setLogo(id)} aria-label={nm}><img src={asset(`team-logos/${id}.png`)} alt={nm} /></button>)}</div>
         <h4 style={{ margin: '12px 0 6px' }}>{t('logo.inspired')}</h4><div className="crestgrid">{SL_LOGOS.map(([id, nm]) => <button key={id} className={logo === id ? 'on' : ''} onClick={() => setLogo(id)} aria-label={nm} title={nm}><img src={asset(teamLogoPath(id))} alt={nm} /></button>)}</div></div>
       <div className="card">
-        <label>{t('club.name')}</label><input value={name} onChange={(e) => setName(e.target.value)} maxLength={28} />
+        <label>{t('club.name')}</label><input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} aria-invalid={cn.res.state === 'taken' || cn.res.state === 'invalid'} /><ClubNameStatus res={cn.res} checking={cn.checking} onPick={setName} />
         <label>{t('club.tag')}</label><input value={tag} onChange={(e) => setTag(e.target.value.toUpperCase().replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3))} placeholder={shortOf(name.trim() || 'Yeni FK').slice(0, 3)} maxLength={3} style={{ textTransform: 'uppercase', letterSpacing: 3, width: 110 }} />
         <p className="sm mut">{t('club.tagInfo')}</p>
         <label>{t('club.country')}</label><CountryPicker value={country} onChange={setCountry} />
@@ -171,7 +172,7 @@ export function ClubCreate() {
         <label>{t('club.slogan')}</label><input value={slogan} onChange={(e) => setSlogan(e.target.value)} maxLength={40} />
       </div>
       {!gender && <p className="sm mut center" role="status" style={tried ? { color: '#ff8a80' } : undefined}>{trT ? 'Lütfen futbol kategorisini seç.' : 'Please choose the football category.'}</p>}
-      <button className="btn full" onClick={start} disabled={!gender || !lg} aria-disabled={!gender || !lg}>{t('club.start')}</button>
+      <button className="btn full" onClick={start} disabled={!gender || !lg || !cn.ok} aria-disabled={!gender || !lg || !cn.ok}>{t('club.start')}</button>
       <div style={{ height: 30 }} />
     </div>
   );

@@ -46,3 +46,7 @@ export function applyLocal(s: Save, kind: Kind, value: string, price: number, op
   if (kind === 'managerName') s.username = value; else if (kind === 'clubName') s.club.name = value; else if (kind === 'avatar') { s.avatar = value; s.avatarChanges = (s.avatarChanges || 0) + (price > 0 ? 1 : 0); } else { s.club.logo = value; s.logoChanges = (s.logoChanges || 0) + (price > 0 ? 1 : 0); }
   hist.unshift({ id: opId, at: Date.now(), kind, from, to: value, price }); if (hist.length > 50) hist.length = 50; return { ok: true };
 }
+
+/** Aşama 86: takım adı anlık denetimi (sunucu). Eski yanıtlar yeniyi ezmesin diye çağıran sıra numarası tutar. */
+export type CnRes = { state: 'ok'; value: string } | { state: 'taken'; value: string; suggestions: string[] } | { state: 'invalid'; reason: string; value: string } | { state: 'offline' } | { state: 'idle' };
+export async function checkClubName(v: string): Promise<CnRes> { if (!getSess()) return { state: 'idle' }; const r = await api<any>('POST', '/api/clubname/check', { value: v }); return r.ok && r.data?.state ? (r.data as CnRes) : { state: 'offline' }; }
