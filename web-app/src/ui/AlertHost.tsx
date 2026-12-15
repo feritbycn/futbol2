@@ -4,6 +4,7 @@ import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import { api, getSess } from '../game/online';
 import * as Cal from '../game/calendar';
+import * as G from '../game/state';
 import * as S from '@fi/shared';
 import { useAlerts, nextAlert, ack, snooze, wake, expire, setOwner, syncServer, careerAlerts, raise } from '../game/alerts';
 import { Icon } from './common';
@@ -15,6 +16,9 @@ export function AlertHost() {
   // hesap bağı + sunucu eşitleme (açılış, görünür olunca, 60 sn)
   useEffect(() => { const tick = () => { setOwner(String(getSess()?.id ?? 'local')); expire(); }; tick(); const t = setInterval(tick, 5000); return () => clearInterval(t); }, []);
   useEffect(() => { const run = () => { if (getSess() && document.visibilityState === 'visible') void syncServer(api as any, tr ? 'tr' : 'en'); }; run(); const t = setInterval(run, 60_000); document.addEventListener('visibilitychange', run); window.addEventListener('online', run); return () => { clearInterval(t); document.removeEventListener('visibilitychange', run); window.removeEventListener('online', run); }; }, [tr]);
+  // Aşama 45.1: stadyum bakım zamanı — gerçek kayıttan (bakım puanı, iş kuyruğu, maliyet); sezon+seviye başına bir kez; oyun-içi tarih (gerçek tarih değil)
+  useEffect(() => { if (!save || (save as any).guest === undefined && !save.club) return; try { const e: any = (save as any).eco; if (!e || typeof e.maint !== 'number') return; if ((e.jobs || []).some((j: any) => j.kind === 'maint')) return; const lvl = e.maint < 35 ? 'crit' : e.maint < 60 ? 'low' : ''; if (!lvl) return; const key = `stad:maint:s${save.season}:${lvl}`; if (useAlerts.getState().hist.some((h) => h.key === key) || useAlerts.getState().pending.some((h) => h.key === key)) return;
+    const cost = S.maintCost(save.stadiumStage, (G.leagueOf(save.leagueId) as any).tier); raise({ key, sev: 'time', cat: 'general', tone: 'gold', title: tr ? 'Stadyum Bakım Zamanı' : 'Stadium Maintenance Due', msg: tr ? `Stadyum durumu %${Math.round(e.maint)}. Bakım maliyeti $${cost.toLocaleString('tr-TR')} (Sezon ${save.season}, Hafta ${save.round}). Otomatik bakım yapılmadı; Stadyum ekranından başlatabilirsin.` : `Stadium condition ${Math.round(e.maint)}%. Maintenance costs $${cost.toLocaleString('en-US')} (Season ${save.season}, Week ${save.round}). It was not done automatically; start it from the Stadium screen.`, go: 'stadium' }); } catch { /* */ } }, [save?.round, save?.season, (save as any)?.eco?.maint]);
   useEffect(() => { wake(); }, []); // uygulama yeniden açılınca beklemede kalanlar tekrar görünür
   // kariyer pazarı eşikleri: yalnız oyun içi takvim
   useEffect(() => { if (!save) return; try { const day = Cal.calOf(save).day; const w = S.careerStatus(save.season, day); const ev = careerAlerts({ periodId: w.periodId, kind: w.kind, open: w.open, daysLeft: w.daysLeft, label: w.label }, prevWin.current); prevWin.current = { periodId: w.periodId, open: w.open }; for (const e of ev) raise({ key: e.key, sev: e.sev, cat: 'transfer', title: tr ? 'Transfer dönemi uyarısı' : 'Transfer window alert', msg: tr ? e.msg[0] : e.msg[1], go: 'transfer', tone: 'gold', ttlMs: 7 * 24 * 3600_000 }); } catch { /* */ } }, [save?.season, save && (Cal.calOf(save) as any).day, tr]);

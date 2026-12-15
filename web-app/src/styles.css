@@ -1771,3 +1771,11 @@ input[type=radio],input[type=checkbox]{accent-color:#EAC34E}
 :root[data-theme=light] select option{background:#fff;color:#0f1b30}
 .tc-sel,.tc-sel option{color:#F1F5FF!important;background-color:#101D34!important}
 .tc-sel option:checked{color:#EAC34E!important}
+.mk-packs{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.mk-pk{margin:0;text-align:center;display:flex;flex-direction:column;gap:2px;align-items:center}.mk-pkimg{width:100%;max-width:120px;height:auto;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+
+/* V4.0.8 Aşama 43.1: kompakt teknik direktör alanı — uzmanlık açıklamaları ana kadro ekranında yok (detay ekranında) */
+.o-coach .tdn{min-height:0;max-height:none;padding:5px 8px;gap:8px;margin:0 0 6px}
+.o-coach .tdn-img{width:44px;height:56px}.o-coach .tdn-chips,.o-coach .tdn-kicker{display:none}
+.o-coach .tdn-name{font-size:13px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o-coach .tdn-meta{font-size:11px}.o-coach .tdn-stars{margin-top:0}
+.o-coach .tdn-top::after{content:'ⓘ';margin-left:auto;align-self:center;color:#EAC34E;font-size:16px}

@@ -20,13 +20,13 @@ export function BenchStrip({ bench, selected, onPick, onDropOn, locked }: { benc
   const dp = drag?.moved ? bench.find((p) => p.id === drag.id) : null;
   React.useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && ref.current) { set(null); clearHl(); } }; window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc); }, []);
   return <div className="bench" aria-label={tr ? 'Yedek kulübesi' : 'Substitutes bench'}>
-    <div className="bench-h"><b>{tr ? `Yedek Kulübesi (${bench.length})` : `Bench (${bench.length})`}</b><span className="sm mut">{locked ? (tr ? '🔒 Kadro kilitli' : '🔒 Squad locked') : (tr ? 'Seç → sahadan oyuncuya dokun, ya da sürükle' : 'Select → tap a pitch player, or drag')}</span></div>
+    <div className="bench-h"><b>{tr ? `Yedek Kulübesi (${bench.length})` : `Bench (${bench.length})`}</b><span className="sm mut">{locked ? (tr ? '🔒 Kadro kilitli' : '🔒 Squad locked') : (tr ? 'Karta dokun: büyük kart · sürükle: değişiklik' : 'Tap a card to view · drag to swap')}</span></div>
     <div className="bench-row">{bench.length === 0 ? <span className="sm mut">{tr ? 'Yedek oyuncu yok. Kadro ekranından yedek ekleyebilirsin.' : 'No substitutes. Add some from the squad screen.'}</span> : bench.map((p) => { const fl = fatLevel(effFatigue(p)); const out = !!p.injury || p.suspension > 0;
       return <div key={p.id} className={`bench-i${selected === p.id ? ' sel' : ''}${drag?.id === p.id && drag.moved ? ' dragging' : ''}`} role="button" tabIndex={0} aria-pressed={selected === p.id} aria-label={`${p.name} ${p.ovr}`} data-bid={p.id}
         onPointerDown={(e) => down(e, p.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { set(null); clearHl(); }} onKeyDown={(e) => key(e, p.id)}>
-        <PlayerCard p={p} variant="mini" width={56} selected={selected === p.id} bad={out} />
+        <PlayerCard p={p} variant="mini" width={72} selected={selected === p.id} bad={out} />
         <div className="bench-fit" title={`${Math.round(p.fitness)}%`}><i style={{ width: `${Math.max(4, Math.min(100, p.fitness))}%`, background: FAT_COLOR[fl] }} /></div>
       </div>; })}</div>
-    {dp && drag && <div className="bench-ghost" style={{ left: drag.x, top: drag.y }}><PlayerCard p={dp} variant="mini" width={56} /></div>}
+    {dp && drag && <div className="bench-ghost" style={{ left: drag.x, top: drag.y }}><PlayerCard p={dp} variant="mini" width={72} /></div>}
   </div>;
 }

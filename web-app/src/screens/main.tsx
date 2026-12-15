@@ -44,6 +44,7 @@ import * as Watch from '../game/watch';
 import { GuideCard } from './guide';
 import { StarterCard } from './starter';
 import { EventsCard } from './events';
+import { RankCard } from './rankCard';
 import { Select } from '../ui/Select';
 
 /** V3.1/3: normal alt sayfalar (Taraftarlar, Finans, Stadyum, Antrenman…) ana sayfalarla AYNI navigasyonu kullanır; tam ekran/akış istisnaları NO_NAV. */
@@ -80,7 +81,7 @@ export function Home() {
     <Page title={s.club.name} nav right={<span className="badge-demo">{t('home.demoBadge')}</span>}>
       <div className="home2">
         <div className="hcol hcol-l">
-      <GuideCard /><StarterCard /><EventsCard />
+      <GuideCard /><StarterCard /><RankCard /><EventsCard />
       {s.pendingClub && <div className="card" style={{ borderColor: 'var(--gold)' }}><b>{t('club.pendingTitle')}</b><p className="sm mut">{t('club.pendingBody')}</p><button className="btn full" onClick={() => go('team')}>{t('club.pendingBtn')}</button></div>}
       <div className="card mgr"><Emblem club={s.club} size={44} /><div className="sp"><b><UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={24} /></b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>
       {lvm ? <div className="hero hero-live" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.78) 0%,rgba(5,11,34,.42) 38%,rgba(5,11,34,.6) 64%,#050b22 100%),url(${asset('branding/stadyum-son-seviye-532.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center 60%' }}>
@@ -295,7 +296,7 @@ export function Team() {
       </div>
           <div className="o-pitch"><div className="pit-area"><PitchLineup s={s} selected={sel} onTap={tap} /></div>
           <p className="sm mut pit-hint" style={{ margin: '6px 2px 6px' }}>{t('team.dragHint')}</p>
-          <BenchStrip bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={(id) => setSel((c) => (c === id ? null : id))} onDropOn={(bid, pid) => askSwap(bid, pid)} /></div>
+          <BenchStrip bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={(id) => setDetail(byId.get(id) as Player)} onDropOn={(bid, pid) => askSwap(bid, pid)} /></div>
         </div>
         <div className={`tc-r o-mgr${mgrOpen ? ' open' : ''}`}>
       <div className="mgrid" style={{ gridTemplateColumns: 'repeat(12,1fr)' }}>
@@ -307,7 +308,7 @@ export function Team() {
         </div>
       </div>
       {cmp && <SwapCompare s={s} a={cmp.a} b={cmp.b} onClose={() => setCmp(null)} onOk={() => { const c = cmp; setCmp(null); const enter = byId.get(c.a); if (enter && enter.suspension > 0) return setBlock(enter); if (enter && fatLevel(effFatigue(enter)) === 'exhausted' && !riskOk.has(enter.id)) return setRiskP({ p: enter, a: c.a, b: c.b }); swap(c.a, c.b); }} />}
-      {detail && <PlayerDetail p={byId.get(detail.id) || detail} ctx="squad" onClose={() => setDetail(null)} />}
+      {detail && <PlayerDetail p={byId.get(detail.id) || detail} ctx="squad" onClose={() => setDetail(null)} extra={s.benchIds.includes(detail.id) && !locked ? <button className="btn full" style={{ minHeight: 44, marginTop: 8 }} onClick={() => { setSel(detail.id); setDetail(null); }}>{t('team.dragHint') ? (getLang() === 'tr' ? 'Kadro değişikliği için seç' : 'Select for a squad change') : ''}</button> : undefined} />}
     </Page>
   );
 }
