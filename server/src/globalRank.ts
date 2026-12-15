@@ -104,7 +104,9 @@ export class GlobalRank {
   previewFill = process.env.SPLASH_PREVIEW !== '0';
   async splash(uid: number | null): Promise<SplashData> {
     const t = this.now(); const SNAP = 24 * 3600_000;
-    const cb: any = await this.board(0, { scope: 'clan', cat: 'sport', period: 'all', size: PAGE_MAX }); const ub: any = await this.board(0, { scope: 'user', cat: 'sport', period: 'all', size: PAGE_MAX });
+    // Giriş ekranı = oyundaki haftalık sıralama (gerçek kullanıcı/klan; simülasyon/AI satırları HARİÇ). Sıra numaraları yalnız gerçek satırlar üzerinden yeniden verilir.
+    const real = (b: any) => { const rows = (b.rows as Row[]).filter((r: any) => !r.sim).map((r, i) => ({ ...r, rank: i + 1 })); return { ...b, rows }; };
+    const cb: any = real(await this.board(0, { scope: 'clan', cat: 'sport', period: 'wk', size: PAGE_MAX })); const ub: any = real(await this.board(0, { scope: 'user', cat: 'sport', period: 'wk', size: PAGE_MAX }));
     const cur = { at: t, clan: Object.fromEntries((cb.rows as Row[]).map((r) => [r.id, r.rank])), user: Object.fromEntries((ub.rows as Row[]).map((r) => [r.id, r.rank])) };
     let snap = ((await this.store.kvGet('rank:splashsnap')) as { cur: typeof cur; prev?: typeof cur } | undefined) || { cur };
     if (t - snap.cur.at >= SNAP) { snap = { prev: snap.cur, cur }; await this.store.kvPut('rank:splashsnap', snap); } else if (!(await this.store.kvGet('rank:splashsnap'))) await this.store.kvPut('rank:splashsnap', snap);
