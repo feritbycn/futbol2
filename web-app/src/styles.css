@@ -1633,3 +1633,7 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .stf-c.susp{opacity:.6}
 .stf-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .gc-won{text-align:center;border:1px solid #f5c542}.gc-rw{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}.gc-chip{background:#1e3a5f;border:1px solid #f5c542;border-radius:999px;padding:6px 12px;font-weight:700;animation:gcpop .45s both}@keyframes gcpop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}.gc-h{padding:8px 0;border-top:1px solid #ffffff14}@media (prefers-reduced-motion:reduce){.gc-chip{animation:none}}
+
+.lfb-cw{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:0 0 auto;overflow:visible}.lfb{padding:2px 6px}.lfb-r{gap:3px}.lfb-m{white-space:nowrap}
+
+.fv-grid{display:grid;grid-template-columns:1fr;gap:6px}@media (orientation:landscape) and (min-width:520px){.fv-grid{grid-template-columns:1fr 1fr}}.fv-foot{position:sticky;bottom:0;background:linear-gradient(180deg,transparent,#0b1530 30%);padding-top:6px}.fv-it{min-height:52px;text-align:start}

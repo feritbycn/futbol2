@@ -8,7 +8,7 @@ import { LF_PROVIDERS } from './liveProviders';
 
 export type TStatus = 'taslak' | 'yayinda' | 'gizli' | 'arsiv';
 export type MStatus = 'planned' | 'live' | 'ht' | 'ft' | 'postponed' | 'cancelled' | 'abandoned' | 'unknown';
-export interface LfTeam { id: string; realName: string; alts: string[]; publicName: string; publicShort: string; country: string; league?: string; category: 'M' | 'F'; crest?: string; order: number; status: TStatus; nameApproved: boolean; rightsOk: boolean; providerIds: Record<string, string>; sourceId?: string; backupSourceId?: string; refUrl?: string; touched?: boolean; keepData: 'show' | 'pause'; version: number; createdAt: number; updatedAt: number }
+export interface LfTeam { id: string; realName: string; alts: string[]; publicName: string; publicShort: string; country: string; league?: string; category: 'M' | 'F'; crest?: string; primaryColor?: string; secondaryColor?: string; selectionEnabled?: boolean; order: number; status: TStatus; nameApproved: boolean; rightsOk: boolean; providerIds: Record<string, string>; sourceId?: string; backupSourceId?: string; refUrl?: string; touched?: boolean; keepData: 'show' | 'pause'; version: number; createdAt: number; updatedAt: number }
 export interface Mapping { matches?: string; id?: string; homeId?: string; homeName?: string; awayId?: string; awayName?: string; homeScore?: string; awayScore?: string; status?: string; minute?: string; extra?: string; startUtc?: string; league?: string; goals?: string; verifiedAt?: string; statusMap?: Record<string, MStatus>; goal?: { id?: string; side?: string; player?: string; playerId?: string; minute?: string; kind?: string; cancelled?: string }; selectors?: Record<string, string> }
 export interface LfSource { id: string; name: string; type: 'json' | 'html' | 'embed' | 'manual'; url: string; permission: { ok: boolean; note: string; playerNames?: boolean; commercial?: boolean }; mapping: Mapping; matchBy: 'providerTeamId' | 'name'; allowedParams: string[]; params: Record<string, string>; tz: string; intervalSec: 15 | 30 | 60 | 120; minIntervalSec: number; timeoutMs: number; enabled: boolean; priority: number; backupId?: string; version: number; history: { version: number; at: number; by: string; cfg: any }[]; lastTest?: TestResult; publishedVersion?: number; createdAt: number; updatedAt: number; paused?: boolean }
 export interface TestResult { at: number; ok: boolean; kind: 'ok' | 'access_error' | 'mapping_error' | 'invalid_score' | 'no_match' | 'stale' | 'unsupported'; http?: number; ms?: number; matched?: boolean; match?: Norm; missing: string[]; err?: string; sample?: string; verified: boolean }
@@ -89,6 +89,7 @@ export class LiveFootball {
   }
   async saveTeam(t: Partial<LfTeam> & { id?: string }, actor: string): Promise<{ ok: true; team: LfTeam } | { ok: false; err: string }> {
     return this.lock(async () => { const cur = t.id ? await this.team(t.id) : undefined; if (t.id && !cur) return { ok: false as const, err: 'not_found' }; const m = { ...(cur || {}), ...t } as LfTeam;
+      for (const k of ['primaryColor', 'secondaryColor'] as const) if (m[k] != null && m[k] !== '' && !/^#[0-9a-fA-F]{6}$/.test(String(m[k]))) return { ok: false as const, err: 'bad_color' };
       if (!m.realName || !m.publicName || !/^[A-Z0-9]{2,5}$/.test(m.publicShort || '') || !m.country) return { ok: false as const, err: 'bad_input' }; if (norm(m.realName) === norm(m.publicName)) return { ok: false as const, err: 'public_name_equals_real' };
       if (m.refUrl) { const v = validateUrl(m.refUrl, ['*'], [443]); try { const u = new URL(m.refUrl); if (u.protocol !== 'https:' || u.username || u.password || (v.ok === false && v.err !== 'host_not_allowed')) return { ok: false as const, err: 'bad_ref_url' }; } catch { return { ok: false as const, err: 'bad_ref_url' }; } }
       const all = await this.teams(); if (all.some((x) => x.id !== m.id && x.publicShort === m.publicShort)) return { ok: false as const, err: 'short_taken' }; if (all.some((x) => x.id !== m.id && norm(x.publicName) === norm(m.publicName))) return { ok: false as const, err: 'public_name_taken' };
@@ -108,9 +109,25 @@ export class LiveFootball {
       if (to === 'yayinda') { const c = await this.publishCheck(id); if (!c.ok) return { ok: false as const, err: 'publish_blocked', missing: c.missing }; }
       const before = t.status; t.status = to; t.version++; t.updatedAt = this.now(); await this.store.kvPut(`lf:team:${id}`, t); await this.audit('team_status', actor, reason, { status: before }, { status: to }, id); return { ok: true as const, team: t }; });
   }
+  /** V4.0.6: takım seçimini aç/kapat (tekil veya toplu). preview=true yazmaz. Canlı skor durumundan bağımsız. */
+  async setSelection(o: { ids: string[]; enabled: boolean; reason: string; preview?: boolean }, actor: string): Promise<{ ok: true; changed: { id: string; name: string; from: boolean; to: boolean }[]; applied: boolean } | { ok: false; err: string }> {
+    return this.lock(async () => { if (!Array.isArray(o.ids) || !o.ids.length || o.ids.length > 500) return { ok: false as const, err: 'bad_input' }; if (!o.preview && (!o.reason || o.reason.length < 3)) return { ok: false as const, err: 'reason_required' };
+      const ch: { id: string; name: string; from: boolean; to: boolean }[] = []; const ts: LfTeam[] = []; for (const id of o.ids) { const t = await this.team(id); if (!t) continue; const from = this.isSelectable(t); if (from !== !!o.enabled) { ch.push({ id, name: t.publicName, from, to: !!o.enabled }); ts.push(t); } }
+      if (o.preview) return { ok: true as const, changed: ch, applied: false };
+      for (const t of ts) { const b = this.isSelectable(t); t.selectionEnabled = !!o.enabled; t.version++; t.updatedAt = this.now(); await this.store.kvPut(`lf:team:${t.id}`, t); await this.audit('team_selection', actor, o.reason, { selectionEnabled: b }, { selectionEnabled: !!o.enabled }, t.id); }
+      return { ok: true as const, changed: ch, applied: true }; });
+  }
+  async crestPut(id: string, mime: string, b64: string, actor: string): Promise<{ ok: true; crest: string } | { ok: false; err: string }> {
+    const t = await this.team(id); if (!t) return { ok: false, err: 'not_found' }; const v = validateCrest(mime, b64); if (!v.ok) return v; const cid = `${id}-${(t.version || 1)}-${this.now().toString(36)}`; await this.store.kvPut(`lf:crest:${cid}`, { mime: v.mime, b64: v.b64 });
+    return this.lock(async () => { const cur = (await this.team(id))!; const before = cur.crest; cur.crest = cid; cur.version++; cur.updatedAt = this.now(); await this.store.kvPut(`lf:team:${id}`, cur); await this.audit('team_crest', actor, 'logo yüklendi', { crest: before || null }, { crest: cid, mime: v.mime }, id); return { ok: true as const, crest: cid }; });
+  }
+  async crestDel(id: string, actor: string): Promise<{ ok: boolean; err?: string }> { return this.lock(async () => { const t = await this.team(id); if (!t) return { ok: false, err: 'not_found' }; const before = t.crest; delete t.crest; t.version++; t.updatedAt = this.now(); await this.store.kvPut(`lf:team:${id}`, t); await this.audit('team_crest', actor, 'logo kaldırıldı', { crest: before || null }, { crest: null }, id); return { ok: true }; }); }
+  async crestGet(cid: string): Promise<{ mime: string; buf: Buffer } | undefined> { if (!/^[A-Za-z0-9_.-]{3,80}$/.test(cid)) return undefined; const c = (await this.store.kvGet(`lf:crest:${cid}`)) as { mime: string; b64: string } | undefined; return c ? { mime: c.mime, buf: Buffer.from(c.b64, 'base64') } : undefined; }
   /** Genel (public) model: YALNIZ onaylı görünen alanlar. Gerçek ad, alternatifler, sağlayıcı kimlikleri, kaynak ve logo URL'si asla çıkmaz. */
-  pubTeam(t: LfTeam) { return { id: t.id, name: t.publicName, short: t.publicShort, country: t.country, league: t.league, category: t.category, crest: t.crest ? `/api/lf/crest/${t.crest}` : null, order: t.order }; }
-  async catalog(q: { q?: string; country?: string; league?: string } = {}) { const n = q.q ? norm(q.q) : ''; return (await this.teams()).filter((t) => t.status === 'yayinda' && (!n || norm(t.publicName).includes(n) || norm(t.publicShort).includes(n)) && (!q.country || t.country === q.country) && (!q.league || t.league === q.league)).map((t) => this.pubTeam(t)); }
+  /** V4.0.6: takım seçimi, canlı skor yayınından BAĞIMSIZDIR. Seçilebilir = yönetim seçimi açtı ve arşivlenmedi. Katalog, /lf/me ve setPref bu tek fonksiyonu kullanır. */
+  isSelectable(t: LfTeam) { return (t.selectionEnabled ?? t.status === 'yayinda') && t.status !== 'arsiv'; } // alan hiç ayarlanmamışsa (V4.0.5 öncesi) yayındaki takımlar seçilebilir kalır; açık false/true her zaman önceliklidir
+  pubTeam(t: LfTeam) { return { id: t.id, name: t.publicName, short: t.publicShort, country: t.country, league: t.league, category: t.category, crest: t.crest ? `/api/lf/crest/${t.crest}` : null, primaryColor: t.primaryColor || null, secondaryColor: t.secondaryColor || null, order: t.order, live: t.status === 'yayinda' }; }
+  async catalog(q: { q?: string; country?: string; league?: string } = {}) { const n = q.q ? norm(q.q) : ''; return (await this.teams()).filter((t) => this.isSelectable(t) && (!n || norm(t.publicName).includes(n) || norm(t.publicShort).includes(n)) && (!q.country || t.country === q.country) && (!q.league || t.league === q.league)).map((t) => this.pubTeam(t)); }
 
   // ================= KAYNAKLAR
   async sources(): Promise<LfSource[]> { return (await this.store.kvList('lf:src:')).map((r) => r.value as LfSource).sort((a, b) => a.priority - b.priority); }
@@ -166,4 +183,13 @@ export class LiveFootball {
     // maç yoksa bağlantı başarılı olabilir ama doğrulama yapılmış sayılmaz
     await this.lock(async () => { const cur = await this.source(id); if (cur) { cur.lastTest = r; await this.store.kvPut(`lf:src:${id}`, cur); await this.audit('source_test', actor, r.kind, null, { kind: r.kind, http: r.http }, id); } }); return r;
   }
+}
+
+/** V4.0.6: logo doğrulama — MIME + magic byte; SVG yalnız güvenli alt küme (betik/olay/harici bağ yok). Maks 256 KB. */
+export function validateCrest(mime: string, b64: string): { ok: true; mime: string; b64: string } | { ok: false; err: string } {
+  if (typeof b64 !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(b64) || b64.length > 350_000) return { ok: false, err: 'bad_file' }; const buf = Buffer.from(b64, 'base64'); if (buf.length < 16 || buf.length > 256 * 1024) return { ok: false, err: 'bad_size' };
+  if (mime === 'image/png') return buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? { ok: true, mime, b64 } : { ok: false, err: 'magic_mismatch' };
+  if (mime === 'image/webp') return buf.subarray(0, 4).toString('latin1') === 'RIFF' && buf.subarray(8, 12).toString('latin1') === 'WEBP' ? { ok: true, mime, b64 } : { ok: false, err: 'magic_mismatch' };
+  if (mime === 'image/svg+xml') { const t = buf.toString('utf8'); if (!/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(t) || /<\s*(script|foreignObject|iframe|object|embed|use|image|a|style|animate|set|link)\b/i.test(t) || /\bon\w+\s*=/i.test(t) || /(javascript:|data:|https?:|\/\/|@import|url\s*\(\s*['"]?\s*[^#'")\s])/i.test(t.replace(/xmlns(:\w+)?="[^"]*"/g, ''))) return { ok: false, err: 'unsafe_svg' }; return { ok: true, mime, b64 }; }
+  return { ok: false, err: 'bad_type' };
 }

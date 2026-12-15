@@ -29,7 +29,7 @@ describe('7/20: üst header yapısı (statik)', () => {
 describe('8/20: sol menü (statik)', () => {
   it('menü sırası kesin; Ayarlar ayrı ve altta; rozet gerçek kayıttan', () => {
     const c = rd('web-app/src/ui/common.tsx'); const m = c.match(/export const NAV_ITEMS[^\n]*\n/)![0]; const ids = [...m.matchAll(/'([a-z]+)', '[a-z]+', 'nav\.[a-zA-Z]+'/g)].map((x) => x[1]).concat(m.includes("['center'") ? [] : []);
-    expect(m).toMatch(/TABS, \['center', 'grid', 'nav\.center'\], \['transfer', 'swap', 'nav\.market'\]/); void ids;
+    expect(m).toMatch(/TABS, FRIENDS_ITEM, \['center', 'grid', 'nav\.center'\], \['transfer', 'swap', 'nav\.market'\]/); expect(c).toContain("const FRIENDS_ITEM: [string, string, string] = ['friends', 'friends', 'nav.friends']"); /* V4.0.6: Klan ile Kulüp Merkezi arasında Arkadaşlarım */ void ids;
     expect(rd('web-app/src/ui/common.tsx')).toMatch(/TABS[^\n]*\['home'[^\n]*\['team'[^\n]*\['matches'[^\n]*\['clan'/); expect(c).toContain('nav-set'); expect(c).toContain("NL.pending(s).filter((x) => x.cat === 'transfer')");
     expect(rd('web-app/src/styles.css')).toContain('.nav-main{flex-direction:column;overflow-y:auto');
   });

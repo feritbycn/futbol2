@@ -1,8 +1,8 @@
 // V4.0.4.1 — gerçek maç favori takım canlı skor istemcisi. Oyun maç motoru/ekonomi/zamanlayıcılarıyla ilişkisi YOK; yalnız sunucu önbelleğinden okur.
 import { create } from 'zustand';
-import { api, getSess } from './online';
+import { api, getSess, serverUrl } from './online';
 
-export interface LiveSide { name: string; short: string; crest: string | null; neutral?: boolean }
+export interface LiveSide { id?: string; name: string; short: string; crest: string | null; primaryColor?: string | null; secondaryColor?: string | null; neutral?: boolean }
 export interface LiveGoal { id: string; side: 'home' | 'away'; minute: number; extra?: number; kind: 'normal' | 'penalty' | 'own'; cancelled: boolean; player?: string; playerId?: string }
 export interface LiveMatch { id: string; mine?: 'home' | 'away'; home: LiveSide; away: LiveSide; score: [number, number]; status: string; minute: number | null; extra: number | null; startUtc: number | null; league: string | null; verifiedAt: number; stale: boolean; goals: LiveGoal[] | null; label: string; test?: boolean }
 export interface LivePref { teamId?: string; pin: boolean; onlyLive: boolean; pre: boolean; showResult: boolean; anim: boolean; sound: boolean; vibrate: boolean; notif: { start: boolean; goal: boolean; ht: boolean; ft: boolean }; hiddenMatches: string[]; offFor: string[] }
@@ -65,3 +65,13 @@ export function startLive() {
 let kickRef: () => void = () => undefined; export const kickLive = () => kickRef();
 export async function setLivePref(p: any) { const before = useLive.getState().pref?.teamId; const r = await api('PUT', '/api/lf/pref', p); if (r.ok) { if ('teamId' in p && p.teamId !== before) { resetLive(); } await refreshLive(); } return r; }
 export async function hideThisMatch(id: string) { await api('POST', '/api/lf/hide', { matchId: id, on: true }); await refreshLive(); }
+
+/** V4.0.6: logo URL'si sunucu adresiyle çözülür (Capacitor/başka kaynakta göreli /api/... çalışmaz). Yalnız kendi sunucumuzun /api/lf/crest yolu kabul edilir. */
+export const crestUrl = (u: string | null | undefined): string | null => { if (!u) return null; if (/^https?:\/\//i.test(u)) return null; if (!/^\/api\/lf\/crest\/[A-Za-z0-9_.-]{3,80}$/.test(u)) return null; const b = serverUrl(); return b ? b + u : u; };
+export const safeColor = (c: string | null | undefined, d: string) => (c && /^#[0-9a-fA-F]{6}$/.test(c) ? c : d);
+/** V4.0.6: kompakt (varsayılan) / normal balon ölçüsü; cihaz bazlı saklanır. */
+export type LiveSize = 'compact' | 'normal';
+export const DIMS: Record<LiveSize, { w: number; h: number; score: number; crest: number; minute: number }> = { compact: { w: 108, h: 44, score: 16, crest: 18, minute: 10 }, normal: { w: 132, h: 54, score: 19, crest: 22, minute: 11 } };
+export const getLiveSize = (): LiveSize => { try { return localStorage.getItem('fi.lf.size') === 'normal' ? 'normal' : 'compact'; } catch { return 'compact'; } };
+export const useLiveSize = create<{ size: LiveSize; set: (s: LiveSize) => void }>((set) => ({ size: getLiveSize(), set: (size) => { try { localStorage.setItem('fi.lf.size', size); } catch { /* */ } set({ size }); } }));
+export const dims = () => DIMS[useLiveSize.getState().size];

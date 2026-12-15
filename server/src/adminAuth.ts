@@ -18,7 +18,7 @@ export const ROLES: Record<string, Perm[] | ['*']> = {
 /** Yol → gereken izin. İlk eşleşen kazanır; eşleşmeyen yol yalnız owner'a açıktır (varsayılan ret). */
 const RULES: [RegExp, Record<string, Perm>][] = [
   [/^\/admin\/roles\//, { '*': 'admins.manage' }],  [/^\/admin\/promo/, { GET: 'users.read', "*": 'admins.manage' }], [/^\/admin\/cases/, { GET: 'users.read', '*': 'admins.manage' }], [/^\/admin\/profile\//, { GET: 'config.read', '*': 'config.write' }],
-  [/^\/admin\/lf\/tests?/, { GET: 'live.read', '*': 'live.test' }], [/^\/admin\/lf\/(team\/[^/]+\/status|source\/[^/]+\/publish)/, { '*': 'live.publish' }], [/^\/admin\/lf\//, { GET: 'live.read', '*': 'live.source' }],
+  [/^\/admin\/lf\/tests?/, { GET: 'live.read', '*': 'live.test' }], [/^\/admin\/lf\/(team\/[^/]+\/status|source\/[^/]+\/publish)/, { '*': 'live.publish' }], [/^\/admin\/lf\/selection/, { '*': 'live.publish' }], [/^\/admin\/lf\//, { GET: 'live.read', '*': 'live.source' }],
   [/^\/admin\/ops\/purchases/, { GET: 'payments.read' }], [/^\/admin\/ops\/(words|chat)/, { GET: 'social.moderate', '*': 'social.moderate' }], [/^\/admin\/ops\/(cfg|srcmax)/, { GET: 'config.read', '*': 'config.write' }],
   [/^\/admin\/ops\//, { GET: 'users.read', '*': 'users.ban' }],
   [/^\/admin\/ops\/purchases/, { GET: 'payments.read' }], [/^\/admin\/ops\/(words|chat)/, { GET: 'social.moderate', '*': 'social.moderate' }], [/^\/admin\/ops\/(cfg|srcmax)/, { GET: 'config.read', '*': 'config.write' }],

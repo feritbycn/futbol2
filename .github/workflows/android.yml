@@ -36,7 +36,7 @@ jobs:
           HAS_KEY=0; if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ] && [ -n "$KEY_PASS" ]; then HAS_KEY=1; fi
           NEW_CODE=$((1000 + GITHUB_RUN_NUMBER))
           PREV_CODE=$(gh release view latest-android --json body -q .body 2>/dev/null | grep -oP 'versionCode: \K[0-9]+' | head -1 || true)
-          VNAME="3.0.${GITHUB_RUN_NUMBER}"; if [ "$MODE" = test ]; then VNAME="${VNAME}-test"; fi
+          VNAME="4.0.6.${GITHUB_RUN_NUMBER}"; if [ "$MODE" = test ]; then VNAME="${VNAME}-test"; fi
           echo "MODE=$MODE" >> $GITHUB_ENV; echo "NEW_CODE=$NEW_CODE" >> $GITHUB_ENV; echo "VNAME=$VNAME" >> $GITHUB_ENV
           MODE=$MODE HAS_KEY=$HAS_KEY PREV_CODE=${PREV_CODE:-0} NEW_CODE=$NEW_CODE node tools/release-check.mjs
           if [ "$MODE" = release ]; then

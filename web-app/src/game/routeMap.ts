@@ -1,5 +1,5 @@
 // V3/5-7: eski route → ana menü + sekme (ROUTE_HARITASI.txt'den). Nav seçili durumu ve derin bağlantılar buradan.
-export type Main = 'home' | 'team' | 'matches' | 'clan' | 'center' | 'transfer' | 'settings';
+export type Main = 'home' | 'team' | 'matches' | 'clan' | 'friends' | 'center' | 'transfer' | 'settings';
 export const ROUTE_MAP: Record<string, { main: Main; tab: string }> = {
   fans: { main: 'center', tab: 'Taraftarlar' },
   reputation: { main: 'center', tab: 'Taraftarlar' },
@@ -69,7 +69,7 @@ export const ROUTE_MAP: Record<string, { main: Main; tab: string }> = {
   online: { main: 'center', tab: 'Haberler ve Sosyal' },
   skorx: { main: 'matches', tab: 'SkorX' },
   social: { main: 'center', tab: 'Haberler ve Sosyal' },
-  friends: { main: 'center', tab: 'Haberler ve Sosyal' },
+  friends: { main: 'friends', tab: 'Haberler ve Sosyal' },
   clan: { main: 'clan', tab: 'Yönetim ve takvim' },
   clanContrib: { main: 'clan', tab: 'Yönetim ve takvim' },
   globalRank: { main: 'center', tab: 'Başarılar ve Müze' },
