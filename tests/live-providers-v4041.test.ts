@@ -35,3 +35,14 @@ describe('V4.0.4.1 58 takım sağlayıcı listesi', () => {
     expect(JSON.stringify(await lf.catalog())).toBe('[]'.length ? JSON.stringify(await lf.catalog()) : ''); const cat = await lf.catalog(); expect(cat.length).toBe(0);
   });
 });
+
+describe('V4.0.4.1 test merkezi: golcülü senaryo ve test oyuncusu ataması', () => {
+  it('gol/penaltı/VAR iptali oyuncu listesini günceller; test oyuncusu yayında olmayan takımı görür; geri yükleme eski tercihi döndürür; gerçek önbelleğe karışmaz', async () => {
+    const { lf, store } = mk(); const { LiveMatches } = await import('../server/src/liveMatches'); const lm = new LiveMatches(lf, store as any, () => 1_800_000_000_000, () => 0.5); await lf.seed('t'); const t = (await lf.teams())[0];
+    expect((await lm.testAssign(7, t.id, 'a')).ok).toBe(true); const c = await lm.testCreate({ homeTeamId: t.id }, 'a'); if (!c.ok) throw new Error('x'); await lm.testAction(c.id, 'start', 'a'); await lm.testAction(c.id, 'goal_home', 'a'); await lm.testAction(c.id, 'pen_home', 'a'); await lm.testAction(c.id, 'goal_away', 'a');
+    let v: any = await lm.publicView(7); expect(v.visible).toBe(true); expect(v.test).toBe(true); expect(v.match.score).toEqual([2, 1]); expect(v.match.goals.filter((g: any) => !g.cancelled).length).toBe(3); expect(v.match.goals.some((g: any) => g.kind === 'penalty' && g.player)).toBe(true);
+    await lm.testAction(c.id, 'cancel_goal_home', 'a'); v = await lm.publicView(7); expect(v.match.score).toEqual([1, 1]); expect(v.match.goals.filter((g: any) => g.cancelled).length).toBe(1);
+    expect((await lm.publicView(99)).visible).toBe(false); expect((await store.kvList('lf:view:')).length).toBe(0);
+    expect((await lm.testRestore(7, 'a')).ok).toBe(true); expect((await lm.pref(7)).teamId).toBeUndefined(); expect((await lm.testAssign(0, t.id, 'a')).ok).toBe(false);
+  });
+});

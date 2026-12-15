@@ -307,6 +307,8 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/admin/lf/audit', admin, LFA(async () => ({ items: await lf.auditLog(200) })));
   app.get('/admin/lf/tests', admin, LFA(async () => ({ tests: await lm.testList() })));
   app.post('/admin/lf/tests', admin, LFA(async (q) => lm.testCreate(q.body || {}, who(q))));
+  app.post('/admin/lf/tests-assign', admin, LFA(async (q) => lm.testAssign(Number(q.body?.uid), String(q.body?.teamId || ''), who(q))));
+  app.post('/admin/lf/tests-restore', admin, LFA(async (q) => lm.testRestore(Number(q.body?.uid), who(q))));
   app.post('/admin/lf/tests/:id/:action', admin, LFA(async (q) => lm.testAction(String(q.params.id), String(q.params.action), who(q))));
   app.get('/api/transfer/status', auth, async (_q, r) => r.json(await tw.statusAll()));
   app.get('/admin/transfer/windows', admin, async (_q, r) => r.json(await tw.overview()));
