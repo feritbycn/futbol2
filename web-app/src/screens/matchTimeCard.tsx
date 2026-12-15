@@ -26,6 +26,7 @@ export interface TAccess { active: boolean; to: number | null }
 export async function testAccess(): Promise<TAccess> { try { const { api, getSess } = await import('../game/online'); if (!getSess()) return { active: false, to: null }; const r = await api<any>('GET', '/api/me/test-access'); return r.ok ? { active: !!r.data?.active, to: r.data?.to ?? null } : { active: false, to: null }; } catch { return { active: false, to: null }; } }
 export async function testSkip(): Promise<{ ok: boolean; err?: string }> {
   const st = useStore.getState(); const s = st.save as G.Save; const nm = Cal.nextMatch(s); const nd = Cal.nextUserDay(s); if (!nm || nd === undefined || s.seasonStarted === false) return { ok: false, err: 'none' };
+  if (MD.view(s).status === 'IN_PROGRESS') return { ok: false, err: 'in_progress' }; /* canlı maçta test atlaması yok */
   const cal = Cal.calRead(s); const waiting = nd <= cal.day && !MD.gate(s).ok; if (nd <= cal.day && !waiting) return { ok: false, err: 'already_today' };
   const { api } = await import('../game/online'); const r = await api<any>('POST', '/api/me/test-access/use', { key: `${s.season}:${nm.round}:${nm.home}-${nm.away}` }); if (!r.ok) return { ok: false, err: 'not_authorized' };
   const out = st.mutate((x: G.Save) => { const res = nd > cal.day ? Cal.goToNextMatch(x) : ({ ok: true, days: 0 } as any); if (res.days > 0) (x as any).calTick = { at: Date.now() }; const skipped = MD.skipWait(x); return { ...res, skipped }; }) as any;
@@ -38,7 +39,7 @@ export async function adSpeedUp(): Promise<{ ok: boolean; err?: string; before?:
   if (a.source === 'local') CTm.noteLocalAd(st.save as G.Save);
   const out = st.mutate((x: G.Save) => G.speedUpMatch(x, Date.now())) as any; return { ok: true, before: out?.before, after: out?.after };
 }
-const errTxt = (e?: string) => ({ not_authorized: L('Test yetkin yok veya süresi doldu.', 'No active test access.'), no_jumps_left: L('Bugünkü ücretsiz hakların bitti.', 'No free jumps left today.'), no_ads_left: L('Bugünkü reklam hakkın bitti.', 'No ad speed-ups left today.'), ads_unavailable: L('Reklam şu an kullanılamıyor.', 'Ads are unavailable right now.'), already_today: L('Zaten maç günündesin.', 'It is already match day.'), no_fill: L('Reklam yüklenemedi; hak harcanmadı.', 'Ad did not load; nothing spent.') } as Record<string, string>)[e || ''] || L('İşlem yapılamadı; hak harcanmadı.', 'Could not complete; nothing was spent.');
+const errTxt = (e?: string) => ({ in_progress: L('Devam eden maç bitmeden kullanılamaz.', 'Not available during a live match.'), not_authorized: L('Test yetkin yok veya süresi doldu.', 'No active test access.'), no_jumps_left: L('Bugünkü ücretsiz hakların bitti.', 'No free jumps left today.'), no_ads_left: L('Bugünkü reklam hakkın bitti.', 'No ad speed-ups left today.'), ads_unavailable: L('Reklam şu an kullanılamıyor.', 'Ads are unavailable right now.'), already_today: L('Zaten maç günündesin.', 'It is already match day.'), no_fill: L('Reklam yüklenemedi; hak harcanmadı.', 'Ad did not load; nothing spent.') } as Record<string, string>)[e || ''] || L('İşlem yapılamadı; hak harcanmadı.', 'Could not complete; nothing was spent.');
 /** Yaklaşan karşılaşma kartı (Maçlar ekranı): rakip, armalar, tür, tarih, kalan oyun günü, kalan gerçek süre, ilerleme çubuğu, haklar ve altı eylem. */
 export function MatchTimeCard() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [, tick] = useState(0); const [js, setJs] = useState<CTm.JumpState | null>(null), [ad, setAd] = useState<CTm.AdState | null>(null), [busy, setBusy] = useState(false);
@@ -66,4 +67,16 @@ export function MatchTimeCard() {
     {js && js.left <= 0 && <p className="sm mut" style={{ margin: '6px 0 0' }}>{L('Ücretsiz haklar yenilenmesine', 'Free jumps renew in')} {fmtMs(js.resetMs)} {js.source === 'local' ? L('(yerel demo: sunucu bağlantısı yok)', '(local demo: no server)') : ''}</p>}
     {ad && ad.left <= 0 && <p className="sm mut" style={{ margin: '4px 0 0' }}>{L('Reklam hakkı yenilenmesine', 'Ad rights renew in')} {fmtMs(js?.resetMs ?? 0)}</p>}
   </div>;
+}
+
+export const fmtReset = (ms: number) => { const m = Math.max(1, Math.ceil(ms / 60000)), h = Math.floor(m / 60), r = m % 60; return h ? `${h} sa. ${r} dk.` : `${r} dk.`; };
+/** Maç Hazırlığı "Beklemeyi Atla": hak sayısı SUNUCU kaydından; 0 hakta pasif + gerçek yenilenme süresi; yetkili test hesabı → (TEST), harcama/reklam yok (yetki her kullanımda sunucuda doğrulanır). */
+export function SkipWaitBtn({ disabledBase, wait }: { disabledBase: boolean; wait: number }) {
+  const s = useStore((x) => x.save as G.Save), notify = useStore((x) => x.notify); const [js, setJs] = useState<CTm.JumpState | null>(null); const [ta, setTa] = useState<TAccess>({ active: false, to: null }); const [busy, setBusy] = useState(false); const [, tick] = useState(0); const lg = getLang() === 'tr';
+  const refresh = () => { void CTm.jumpState(s).then(setJs); void testAccess().then(setTa); };
+  useEffect(() => { refresh(); const a = setInterval(() => tick((n) => n + 1), 30_000), b = setInterval(refresh, 60_000); const f = () => document.visibilityState === 'visible' && refresh(); document.addEventListener('visibilitychange', f); return () => { clearInterval(a); clearInterval(b); document.removeEventListener('visibilitychange', f); }; }, []); // eslint-disable-line
+  const resetMs = js ? Math.max(0, js.resetMs - 0) : 0; const noHak = !ta.active && !!js && js.left <= 0;
+  const click = async () => { if (busy) return; setBusy(true); try { const r = ta.active ? await testSkip() : await jumpToMatch(); notify(r.ok ? (ta.active ? L('Maç hazır (test yetkisi).', 'Match ready (test access).') : L('Maç gününe gelindi.', 'Match day reached.')) : errTxt(r.err)); } finally { setBusy(false); refresh(); } };
+  const label = ta.active ? L('Beklemeyi Atla (TEST)', 'Skip Wait (TEST)') : `${L('Beklemeyi Atla', 'Skip Wait')} (${js ? js.left : '…'} ${L('Hak', 'left')})`;
+  return <button className="pm2-skip" style={ta.active ? { borderColor: '#34d399' } : undefined} disabled={busy || disabledBase || !js && !ta.active || noHak} onClick={click} title={noHak ? `${L('Hakkın yenilenmesine', 'Renews in')} ${fmtReset(resetMs)} ${L('kaldı.', '')}` : ''}><span>📅 {label}</span>{noHak && <small style={{ display: 'block', fontSize: 11, fontWeight: 500 }}>{L('Hakkın yenilenmesine', 'Renews in')} {fmtReset(resetMs)} {L('kaldı.', '')}</small>}{ta.active && <small style={{ display: 'block', fontSize: 11, fontWeight: 500 }}>{L('Hak harcanmaz • Reklam yok', 'No cost • No ad')}</small>}</button>;
 }

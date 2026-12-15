@@ -17,7 +17,7 @@ import * as Contracts from '../game/contracts';
 import { useStore } from '../game/store';
 import * as TD from '../game/autoTd';
 import { LineupFix, problemsOf } from './lineupFix';
-import { MatchTimeCard, jumpToMatch, fmtMs } from './matchTimeCard';
+import { MatchTimeCard, jumpToMatch, fmtMs, SkipWaitBtn } from './matchTimeCard';
 import * as G from '../game/state';
 import * as SF from '../game/seasonFlow';
 import * as CF from '../game/contractFlow';
@@ -90,7 +90,7 @@ export function PreMatch() {
                 <b className="sm">⚡ {lg ? 'Maç Türü / Hız' : 'Match type / speed'}</b><div className="pm2-seg">{watch.map((m) => <button key={m} className={s.watch === m ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.watch = m; })}>{t(`match.watch.${m}`)}</button>)}</div></div>
             </div>
           </div>
-          <div className="pm2-bar"><button className="pm2-go" disabled={wait > 0 || !view.canStart} onClick={start}><Icon name="ball" size={16} /> {t('match.start')}</button><button className="pm2-skip" disabled={wait <= 0 && view.canStart} onClick={skip}>📅 {wait > 0 ? (lg ? 'Maç Gününe Git' : 'Go to match day') : (lg ? 'Beklemeyi atla (1 hak)' : 'Skip wait (1 jump)')}</button>{reason && <small className="pm2-why">{reason}</small>}</div>
+          <div className="pm2-bar"><button className="pm2-go" disabled={wait > 0 || !view.canStart} onClick={start}><Icon name="ball" size={16} /> {t('match.start')}</button><SkipWaitBtn disabledBase={wait <= 0 && view.canStart} wait={wait} />{reason && <small className="pm2-why">{reason}</small>}</div>
           {det && s.players.find((x) => x.id === det) && <PlayerDetail p={s.players.find((x) => x.id === det)!} onClose={() => setDet(null)} />}
         </div>;
       })()}
