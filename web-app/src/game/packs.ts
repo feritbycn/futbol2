@@ -11,15 +11,21 @@ export interface Pack { id: string; type: PackType; probVersion: number; source:
 export interface OpenRec { txId: string; packId: string; type: PackType; at: number; cost: number; source: string; cur?: Cur; playerId: string; name: string; position: string; nation: string; ovr0: number; rarity: Rarity; probVersion: number }
 export interface PackRec { inv: Pack[]; hist: OpenRec[]; seq: number; results: Record<string, OpenRec> }
 export const pOf = (s: Save): PackRec => { const a = s as any; return (a.packs ||= { inv: [], hist: [], seq: 0, results: {} } as PackRec); };
-export const goldOf = (s: Save) => (s as any).gold ?? 0;
+import { priceToDiamond, diamondsFromGold, ECO2_DEFAULTS } from '@fi/shared';
+/** Aşama 70: premium para artık ELMAS. Eski "premium altın" fiyatları (eski birim) dCost ile elmasa çevrilir (aşağı yuvarla, ücretli ≥1). */
+let RATE = ECO2_DEFAULTS.rate; export const setEcoRate = (r: number) => { if (Number.isInteger(r) && r >= 1) RATE = r; }; export const ecoRate = () => RATE;
+export const dCost = (oldGold: number) => priceToDiamond(oldGold, RATE);
+/** Premium bakiye = elmas (eski `gold` alanı geçişle elmasa eklenir). */
+export const goldOf = (s: Save) => Math.max(0, Math.trunc(s.diamonds ?? 0));
 /** Altın kaynağı: görev/sezon başarısı/koleksiyon. Gerçek para (Play Billing) bu sürümde bağlı DEĞİL. */
-export function addGold(s: Save, n: number) { (s as any).gold = Math.max(0, ((s as any).gold ?? 0) + n); }
-export function spend(s: Save, n: number): boolean { const g = (s as any).gold ?? 0; if (g < n) return false; (s as any).gold = g - n; return true; }
+/** Eski birimle (premium altın) tanımlı ödül → elmas (yukarı yuvarla). */
+export function addGold(s: Save, n: number) { s.diamonds = Math.max(0, (s.diamonds ?? 0) + diamondsFromGold(n, RATE)); }
+export function spend(s: Save, n: number): boolean { const c = dCost(n), g = s.diamonds ?? 0; if (g < c) return false; s.diamonds = g - c; return true; }
 export function info(type: PackType) { const d = PACKS[type]; return { ...d, count: 1, version: PACK_PROB_VERSION, tableTxt: d.table.map(([a, b, p]) => `${a === b ? a : `${a}–${b}`}: %${p}`) }; }
 /** Para birimi ve fiyat: yönetim ayarından (ECO.packs); fiyat ve düşülen bakiye AYNI birimdedir. $ fiyatları ayrı tablodadır (altın karşılığı ≠ dolar çevirisi yok). */
 const PRICE_MONEY: Record<PackType, number> = { bronze: 10_000, silver: 25_000, gold: 75_000, premium: 150_000, gk: 30_000, def: 30_000, mid: 30_000, fwd: 30_000, wing: 30_000, youth: 25_000, veteran: 35_000 };
-export const packCur = (t: PackType): Cur => (ECO.packs[t] ?? ECO.packs.special ?? 'gold') as Cur;
-export const packPrice = (t: PackType, cur: Cur = packCur(t)) => (cur === 'money' ? PRICE_MONEY[t] : PACKS[t].cost);
+export const packCur = (t: PackType): Cur => { const c = (ECO.packs[t] ?? ECO.packs.special ?? 'diamond') as Cur; return c === 'gold' ? 'diamond' : c; };
+export const packPrice = (t: PackType, cur: Cur = packCur(t)) => (cur === 'money' ? PRICE_MONEY[t] : cur === 'diamond' ? dCost(PACKS[t].cost) : PACKS[t].cost);
 export const balanceOf = (s: Save, cur: Cur) => (cur === 'money' ? s.money : cur === 'diamond' ? s.diamonds : goldOf(s));
 /** Satın alma: tek işlemde bakiye düşer + envantere girer; aynı paket kimliği ikinci kez ödeme yapmaz. Eksikse hiçbir şey değişmez. */
 export function buy(s: Save, type: PackType, source = 'store', quotedCost?: number, quotedCur?: Cur): { ok: boolean; err?: string; pack?: Pack; missing?: number } {

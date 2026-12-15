@@ -25,7 +25,7 @@ export function SeasonCelebration({ ach, credited, onDone, replay }: { ach: Achi
       <div className="scel-club"><Emblem club={club} size={44} /><b>{ach.clubName}</b></div>
       <h1>{L(TXT[kind][0], TXT[kind][1])}</h1>
       <div className="scel-sub">{ach.leagueName[getLang() === 'en' ? 'en' : 'tr']} · {L('Sezon', 'Season')} {ach.season}{kind !== 'champion' && !sad ? ` · ${ach.rank}.` : sad ? ` · ${ach.rank}.` : ''}</div>
-      {ach.prize > 0 && <div className="scel-prize">{L(ach.prizeType === 'championPrize' ? 'Şampiyonluk Ödülü' : 'Lig Ödülü', ach.prizeType === 'championPrize' ? 'Championship Prize' : 'League Prize')}: <b>${money(ach.prize)}</b>{credited && !replay && <em> · {L('Hesaba aktarıldı', 'Credited')}</em>}</div>}
+      {ach.prize > 0 && <div className="scel-prize">{L(ach.prizeType === 'championPrize' ? 'Şampiyonluk Ödülü' : 'Lig Ödülü', ach.prizeType === 'championPrize' ? 'Championship Prize' : 'League Prize')}: <b>{money(ach.prize)} Altın</b>{credited && !replay && <em> · {L('Hesaba aktarıldı', 'Credited')}</em>}</div>}
       <button className="scel-skip" onClick={(e) => { e.stopPropagation(); end(); }}>{L('Atla', 'Skip')} ›</button>
     </div>
   </div>;

@@ -31,6 +31,6 @@ describe('42 topluluk kanalları', () => {
     const pub = await w.j('GET', '/api/community'); expect(pub.d.channels.map((c: any) => c.id)).toEqual(['telegram']);
     const a = await w.reg('oyuncuA'); const r1 = await w.j('POST', '/api/community/gift', {}, a); expect(r1.status).toBe(200); expect(r1.d.gift).toMatchObject({ kind: 'gold', amount: 5 }); expect((await w.j('POST', '/api/community/gift', {}, a)).status).toBe(400); expect((await w.j('POST', '/api/community/gift')).status).toBe(401);
     expect((await w.j('GET', '/api/community/me', undefined, a)).d.gift.claimed).toBe(true); w.close();
-    const s: any = { gold: 0 }; { const g0 = s.gold || 0; expect(applyGift(s, { kind: 'gold', amount: 5 }).ok).toBe(true); expect(s.gold).toBe(g0 + 5); expect(applyGift(s, { kind: 'gold', amount: 5 }).ok).toBe(false); expect(s.gold).toBe(g0 + 5); }
+    const s: any = { diamonds: 0 }; { const g0 = s.diamonds || 0; expect(applyGift(s, { kind: 'gold', amount: 5 }).ok).toBe(true); expect(s.diamonds).toBe(g0 + Math.ceil(5 / 4)); expect(applyGift(s, { kind: 'gold', amount: 5 }).ok).toBe(false); expect(s.diamonds).toBe(g0 + Math.ceil(5 / 4)); }
   });
 });

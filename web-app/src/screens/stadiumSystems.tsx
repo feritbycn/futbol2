@@ -29,6 +29,6 @@ export function StadiumSystems() {
       <div className="sm mut">{n[2]}</div>
       {c.next === null ? <div className="sm">{L('En yüksek seviye', 'Max level')}</div> : <div className="row2" style={{ gap: 8 }}><span className="sm">{label(c.def.id, c.level)} → {label(c.def.id, c.next)} • ${fmt(c.cost)} • {Math.ceil(c.hours / 24)} {L('gün', 'days')}</span><span className="sp" />
         <button className="btn sm" style={{ minHeight: 44 }} disabled={c.busy || !!job || s.money < c.cost} onClick={() => start(c.def.id)}>{L('Geliştir', 'Upgrade')}</button></div>}</div>; })}
-    <p className="sm mut">{L(`Kurulu sistemlerin tur başına bakım gideri: $${fmt(S.sysUpkeep(modelOf(s), (s as any).stad?.sys || {}))}. Süre hızlandırmak için Geliştirmeler ekranındaki reklam/ürün hızlandırıcıları kullanılır.`, 'Installed systems have per-round upkeep. Speed-ups are on the Jobs screen.')}</p>
+    <p className="sm mut">{L(`Kurulu sistemlerin tur başına bakım gideri: ${fmt(S.sysUpkeep(modelOf(s), (s as any).stad?.sys || {}))} Altın. Süre hızlandırmak için Geliştirmeler ekranındaki reklam/ürün hızlandırıcıları kullanılır.`, 'Installed systems have per-round upkeep. Speed-ups are on the Jobs screen.')}</p>
   </Page>;
 }

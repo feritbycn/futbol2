@@ -12,7 +12,7 @@ describe('44 sezon bileti', () => {
     const s = mk(); const t0 = Date.UTC(2026, 0, 1, 9); expect(SP.addXp(s, 'match_win', 'm1', t0).gained).toBe(30); expect(SP.addXp(s, 'match_win', 'm1', t0).err).toBe('dup');
     for (let i = 0; i < 10; i++) SP.addXp(s, 'achievement', `a${i}`, t0); expect(SP.passOf(s, t0).dayXp['2026-01-01']).toBe(SP.DAILY_XP_CAP);
     const p = SP.passOf(s, t0); p.xp = 300; expect(SP.levelOf(p.xp)).toBe(3); const r1 = SP.claim(s, 1, 'free', t0); expect(r1.ok).toBe(true); expect(SP.claim(s, 1, 'free', t0).err).toBe('claimed'); expect(SP.claim(s, 5, 'free', t0).err).toBe('locked'); expect(SP.claim(s, 2, 'premium', t0).err).toBe('premium_required');
-    s.gold = 200; expect(SP.buyPremium(s, t0).ok).toBe(true); expect(s.gold).toBe(80); expect(SP.claim(s, 1, 'premium', t0).ok).toBe(true); expect(SP.buyPremium(s, t0).err).toBe('owned');
+    s.diamonds = 200; expect(SP.buyPremium(s, t0).ok).toBe(true); expect(s.diamonds).toBe(170); expect(SP.claim(s, 1, 'premium', t0).ok).toBe(true); expect(SP.buyPremium(s, t0).err).toBe('owned');
   });
   it('30 gün sonunda yeni bilet; kazanılmış haklar 7 gün korunur sonra kapanır; tekrar ödül yok', () => {
     const s = mk(); const t0 = Date.UTC(2026, 0, 1); const p = SP.passOf(s, t0); p.xp = 500; const p2 = SP.passOf(s, t0 + 31 * SP.DAY_MS); expect(p2.id).not.toBe(p.id); expect(p2.xp).toBe(0);

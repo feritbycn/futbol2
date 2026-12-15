@@ -293,7 +293,7 @@ export function FinanceCenter() {
   const expected = (() => { const nh = C.nextHome(s); return nh ? C.ticketForecast(s, nh).revenue : 0; })();
   return (
     <Page title={t('menu.finance')} back>
-      <div className="card center"><div className="sm mut">{t('finance.balance')}</div><div className="big gold">${money(s.money)}</div></div>
+      <div className="card center"><div className="sm mut">{t('finance.balance')}</div><div className="big gold">{money(s.money)} Altın</div></div>
       {(() => { const b = V36.summary(s); return <div className="card"><div className="row" style={{ gap: 8 }}><b className="sp"><Icon name="tv" size={15} /> {t('fin.bc.title')}</b><span className="sm mut">{b.deal.broadcaster} · {t('fin.bc.term')}: {b.deal.fromSeason}–{b.deal.toSeason}</span></div>
         <div className="kgrid" style={{ margin: '6px 0' }}><Kpi l={t('fin.bc.received')} v={money(b.received)} c="up" /><Kpi l={t('fin.bc.expected')} v={money(b.expected)} c="up" /><Kpi l={t('fin.bc.total')} v={money(b.total)} c="up" /></div>
         <div className="sm mut">{t('fin.bc.pool')}: {money(b.deal.poolPerSeason)} · {t('fin.bc.entry')}: {money(b.entry)} · {t('fin.bc.perf')}: {money(b.expectedPerf)}* · {t('fin.bc.pop')}: {money(b.expectedPop)}*</div>

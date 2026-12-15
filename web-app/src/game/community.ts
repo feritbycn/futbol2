@@ -8,5 +8,5 @@ export const HOSTS: Record<string, string[]> = { instagram: ['instagram.com', 'w
 export function safeLink(id: string, url: string): boolean { try { const u = new URL(url); return u.protocol === 'https:' && !u.username && !u.password && !u.port && (HOSTS[id] || []).includes(u.hostname.toLowerCase()); } catch { return false; } }
 export function applyGift(s: Save, g: Gift): { ok: boolean; err?: string } {
   const a = s as any; if (a.commGift) return { ok: false, err: 'already_claimed' }; a.commGift = { at: Date.now(), kind: g.kind, amount: g.amount };
-  if (g.kind === 'gold') a.gold = ((a.gold as number) || 0) + g.amount; else P.grantPack(s, 'bronze', 'community_welcome'); return { ok: true };
+  if (g.kind === 'gold') P.addGold(s, g.amount); else P.grantPack(s, 'bronze', 'community_welcome'); return { ok: true };
 }

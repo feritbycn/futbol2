@@ -18,5 +18,5 @@ export async function choose(s: Save, mutate: (f: (s: Save) => any) => any, id: 
 export function progress(s: Save, e: Ev): { won: number; played: number } { const t = evOf(s).at[e.id] || 0; const r = ((s as any).evRes || []).filter((x: any) => x.at >= t).slice(0, e.params.window); return { won: r.filter((x: any) => x.won).length, played: r.length }; }
 export async function claim(s: Save, mutate: (f: (s: Save) => any) => any, e: Ev): Promise<{ ok: boolean; err?: string; text?: string }> {
   const p = progress(s, e); const { api } = await import('./online'); const r = await api('POST', '/api/events/claim', { id: e.id, ...p }); if (!r.ok) return { ok: false, err: (r.data as any)?.err || 'offline' }; const amt = (r.data as any).reward as number;
-  const ok = mutate((x: Save) => C.book(x, { cat: 'other', amt, key: `event:${e.id}`, note: 'event' } as any)); await syncEvents(s); return { ok: !!ok, text: `$${amt.toLocaleString('en-US')}` };
+  const ok = mutate((x: Save) => C.book(x, { cat: 'other', amt, key: `event:${e.id}`, note: 'event' } as any)); await syncEvents(s); return { ok: !!ok, text: `${amt.toLocaleString('en-US')} Altın` };
 }

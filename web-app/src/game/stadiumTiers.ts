@@ -30,7 +30,7 @@ export interface TierView {
 }
 export function tierView(s: Save): TierView {
   const t = ensureStt(s), cfg = TC.cfg, cap = capacityOf(s), e = C.ensureEco(s), L = t.level, need = S.needOf(L, cfg);
-  const gain = S.stepGain(L, L >= 6 ? t.post : t.step, t.entry, cap, cfg), cost = S.goldFor(L, t.post, cfg), gold = P.goldOf(s), post = L >= 6;
+  const gain = S.stepGain(L, L >= 6 ? t.post : t.step, t.entry, cap, cfg), cost = P.dCost(S.goldFor(L, t.post, cfg)), gold = P.goldOf(s), post = L >= 6;
   let remainGold = 0; if (!post) { for (let i = t.step; i < need; i++) remainGold += cost; }
   const att = (s as any).lastAtt || 0;
   return { level: L, name: tierName(L), img: tierImg(L), cap, step: t.step, need: post ? 0 : need, pct: post ? 100 : Math.floor((t.step / need) * 100), total: t.total, modern: S.modernity(L, t.total), sat: Math.round(e.sat), fans: e.fans, occ: cap ? Math.min(100, Math.round((att / cap) * 100)) : 0,
@@ -43,8 +43,8 @@ let seq = 0; export const newReq = () => `su${Date.now().toString(36)}${(++seq).
 export function upgradeTier(s: Save, reqId: string): UpRes {
   const t = ensureStt(s), cfg = TC.cfg; if (reqId && t.keys.includes(reqId)) return { ok: true, dup: true, levelUp: false, gain: 0, cost: 0, level: t.level };
   const cap = capacityOf(s), L = t.level, post = L >= 6; if (post && cap >= cfg.maxCap) return { ok: false, err: 'max' };
-  const cost = S.goldFor(L, t.post, cfg); if (P.goldOf(s) < cost) return { ok: false, err: 'no_gold' };
-  const gain = S.stepGain(L, post ? t.post : t.step, t.entry, cap, cfg); if (!P.spend(s, cost)) return { ok: false, err: 'no_gold' };
+  const cost = P.dCost(S.goldFor(L, t.post, cfg)); if (P.goldOf(s) < cost) return { ok: false, err: 'no_gold' };
+  const gain = S.stepGain(L, post ? t.post : t.step, t.entry, cap, cfg); s.diamonds -= cost;
   t.bonus += gain; t.total++; if (post) t.post++; else t.step++; if (reqId) { t.keys.push(reqId); t.keys = t.keys.slice(-60); }
   const levelUp = !post && t.step >= S.needOf(L, cfg), e = C.ensureEco(s), tier = G.leagueOf(s.leagueId).tier;
   const fp = S.fanPctFor(t.total, levelUp, cfg); S.fansBump(e, fp, tier); t.fanGain += fp;

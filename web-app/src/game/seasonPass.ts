@@ -12,10 +12,10 @@ export function rewardAt(level: number, premium: boolean): Reward {
   if (!premium) {
     if (level % 10 === 0) return { kind: 'pack_silver', id: 'silver', label: 'Gümüş paket' }; if (level % 5 === 0) return { kind: 'dev_card', amount: 1, label: 'Gelişim kartı' };
     if (level % 7 === 0) return { kind: 'badge', id: `badge${level}`, label: `Rozet ${level}` }; if (level % 4 === 0) return { kind: 'gold', amount: 2, label: '2 altın' }; if (level % 3 === 0) return { kind: 'pack_bronze', id: 'bronze', label: 'Bronz paket' };
-    return { kind: 'money', amount: 5000 * level, label: `$${(5000 * level).toLocaleString('tr-TR')} (kişisel kariyer)` };
+    return { kind: 'money', amount: 5000 * level, label: `${(5000 * level).toLocaleString('tr-TR')} Altın (kişisel kariyer)` };
   }
   if (level % 10 === 0) return { kind: 'pack_silver', id: 'silver', label: 'Gümüş paket (premium)' }; if (level % 5 === 0) return { kind: 'cosmetic', id: `kit${level}`, label: 'Özel forma/stadyum/profil kozmetiği' };
-  if (level % 2 === 0) return { kind: 'gold', amount: 3, label: '3 altın' }; return { kind: 'money', amount: 8000 * level, label: `$${(8000 * level).toLocaleString('tr-TR')} (kişisel kariyer)` };
+  if (level % 2 === 0) return { kind: 'gold', amount: 3, label: '3 altın' }; return { kind: 'money', amount: 8000 * level, label: `${(8000 * level).toLocaleString('tr-TR')} Altın (kişisel kariyer)` };
 }
 export const levelOf = (xp: number) => Math.min(PASS_LEVELS, Math.floor(xp / XP_PER_LEVEL));
 const dayKey = (now: number) => new Date(now + 3 * 3600_000).toISOString().slice(0, 10); // Türkiye günü
@@ -39,7 +39,7 @@ export function claim(s: Save, level: number, track: 'free' | 'premium', now = D
   const a = s as any; const p = (a.pass as PassState | undefined) ?? passOf(s, now); if (level < 1 || level > PASS_LEVELS) return { ok: false, err: 'bad_level' };
   if (levelOf(p.xp) < level) return { ok: false, err: 'locked' }; if (track === 'premium' && !p.premium) return { ok: false, err: 'premium_required' }; if (now >= p.end + GRACE_MS) return { ok: false, err: 'expired' };
   const k = `${track}:${level}`; if (p.claimed[k]) return { ok: false, err: 'claimed' }; const r = rewardAt(level, track === 'premium'); p.claimed[k] = now;
-  if (r.kind === 'money') s.money += r.amount || 0; else if (r.kind === 'gold') a.gold = (a.gold || 0) + (r.amount || 0); else if (r.kind === 'pack_bronze') P.grantPack(s, 'bronze', 'season_pass'); else if (r.kind === 'pack_silver') P.grantPack(s, 'silver', 'season_pass');
+  if (r.kind === 'money') s.money += r.amount || 0; else if (r.kind === 'gold') P.addGold(s, r.amount || 0); else if (r.kind === 'pack_bronze') P.grantPack(s, 'bronze', 'season_pass'); else if (r.kind === 'pack_silver') P.grantPack(s, 'silver', 'season_pass');
   else if (r.kind === 'dev_card') a.devCards = (a.devCards || 0) + 1; else { a.passCosmetics = [...(a.passCosmetics || []), r.id]; }
   return { ok: true, reward: r };
 }

@@ -8,12 +8,12 @@ const rd = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf
 
 describe('Aşama 11-12: paketler ve cüzdan', () => {
   it('varsayılan: bronz/gümüş/altın $ ile, premium ve özel paketler altınla; fiyat ve bakiye aynı birimde', () => {
-    expect(P.packCur('bronze')).toBe('money'); expect(P.packCur('gold')).toBe('money'); expect(P.packCur('premium')).toBe('gold'); expect(P.packCur('gk')).toBe('gold');
-    expect(P.packPrice('bronze')).toBe(10_000); expect(P.packPrice('silver')).toBe(25_000); expect(P.packPrice('gold')).toBe(75_000); expect(P.packPrice('premium')).toBe(150);
+    expect(P.packCur('bronze')).toBe('money'); expect(P.packCur('gold')).toBe('money'); expect(P.packCur('premium')).toBe('diamond'); expect(P.packCur('gk')).toBe('diamond');
+    expect(P.packPrice('bronze')).toBe(10_000); expect(P.packPrice('silver')).toBe(25_000); expect(P.packPrice('gold')).toBe(75_000); expect(P.packPrice('premium')).toBe(37);
   });
   it('220.306 $ bakiye + 0 altın: bronz $ ile alınır, altın değişmez; premium "altın yok" der ve para düşmez (bakiye karışmaz)', () => {
-    const s = mkSave('M-TR-4'); s.money = 220_306; (s as any).gold = 0; const b = P.buy(s, 'bronze', 'store', 10_000, 'money'); expect(b.ok).toBe(true); expect(s.money).toBe(210_306); expect(P.goldOf(s)).toBe(0); expect(b.pack).toMatchObject({ cur: 'money', cost: 10_000, bal0: 220_306, bal1: 210_306 });
-    const pr = P.buy(s, 'premium'); expect(pr).toMatchObject({ ok: false, err: 'no_gold', missing: 150 }); expect(s.money).toBe(210_306); expect(P.pOf(s).inv.length).toBe(1);
+    const s = mkSave('M-TR-4'); s.money = 220_306; (s as any).diamonds = 0; const b = P.buy(s, 'bronze', 'store', 10_000, 'money'); expect(b.ok).toBe(true); expect(s.money).toBe(210_306); expect(P.goldOf(s)).toBe(0); expect(b.pack).toMatchObject({ cur: 'money', cost: 10_000, bal0: 220_306, bal1: 210_306 });
+    const pr = P.buy(s, 'premium'); expect(pr).toMatchObject({ ok: false, err: 'no_diamond', missing: 37 }); expect(s.money).toBe(210_306); expect(P.pOf(s).inv.length).toBe(1);
   });
   it('yetersiz $ → reddedilir, hiçbir şey değişmez; eksik tutar doğru; fiyat/para birimi değişmişse reddedilir', () => {
     const s = mkSave('M-TR-4'); s.money = 9_000; const r = P.buy(s, 'bronze'); expect(r).toMatchObject({ ok: false, err: 'no_money', missing: 1_000 }); expect(s.money).toBe(9_000); expect(P.pOf(s).inv.length).toBe(0);
@@ -26,8 +26,8 @@ describe('Aşama 11-12: paketler ve cüzdan', () => {
   });
   it('yönetimden para birimi değişince hem fiyat hem düşülen bakiye değişir (elmas dahil)', () => {
     const before = { ...ECO.packs }; try {
-      applyEcoCfg({ packs: { premium: 'money' } }); const s = mkSave('M-TR-4'); s.money = 1_000_000; (s as any).gold = 7; expect(P.packPrice('premium')).toBe(150_000); expect(P.buy(s, 'premium').ok).toBe(true); expect(s.money).toBe(850_000); expect(P.goldOf(s)).toBe(7);
-      applyEcoCfg({ packs: { premium: 'diamond' } }); s.diamonds = 200; expect(P.buy(s, 'premium').ok).toBe(true); expect(s.diamonds).toBe(50); expect(s.money).toBe(850_000);
+      applyEcoCfg({ packs: { premium: 'money' } }); const s = mkSave('M-TR-4'); s.money = 1_000_000; (s as any).diamonds = 7; expect(P.packPrice('premium')).toBe(150_000); expect(P.buy(s, 'premium').ok).toBe(true); expect(s.money).toBe(850_000); expect(P.goldOf(s)).toBe(7);
+      applyEcoCfg({ packs: { premium: 'diamond' } }); s.diamonds = 200; expect(P.buy(s, 'premium').ok).toBe(true); expect(s.diamonds).toBe(200 - P.packPrice('premium', 'diamond')); expect(s.money).toBe(850_000);
     } finally { applyEcoCfg({ packs: before }); }
   });
   it('olasılıklar: her paket toplamı %100, premium 70-79 %65 / 80-84 %25 / 85-89 %7 / 90 %3; arayüzde gizli oran yok', () => {

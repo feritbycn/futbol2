@@ -9,8 +9,8 @@ import { mkSave } from './simlib';
 const play = (s: G.Save, n: number) => { s.seasonStarted = true; for (let i = 0; i < n; i++) { const f = G.myFixture(s); if (!f) break; G.finishMyMatch(s, f, simulateMatch(G.matchConfig(s, f))); } };
 describe('30-33 teknik direktör, analiz, prim', () => {
   it('paket aralıkları ve idempotent açılış; iki kez açılamaz; para düşer', () => {
-    const s = mkSave('M-TR-4'); (s as any).gold = 1000; const g0 = (s as any).gold; for (const t of ['bronze', 'silver', 'gold', 'premium'] as const) { const pk = K.buyPack(s, t).pack!; const r = K.openPack(s, pk.id); expect(r.ok).toBe(true); const [lo, hi] = K.GEN_RANGE[r.coach!.stars]; expect(r.coach!.cid).toMatch(/^TD_/); expect(r.coach!.gen).toBeGreaterThanOrEqual(lo); expect(r.coach!.gen).toBeLessThanOrEqual(hi); expect(K.openPack(s, pk.id).err).toBe('already_opened'); }
-    expect((s as any).gold).toBeLessThan(g0); expect(K.buyPack(s, 'gold', 1).err).toBe('price_changed');
+    const s = mkSave('M-TR-4'); (s as any).diamonds = 1000; const g0 = (s as any).diamonds; for (const t of ['bronze', 'silver', 'gold', 'premium'] as const) { const pk = K.buyPack(s, t).pack!; const r = K.openPack(s, pk.id); expect(r.ok).toBe(true); const [lo, hi] = K.GEN_RANGE[r.coach!.stars]; expect(r.coach!.cid).toMatch(/^TD_/); expect(r.coach!.gen).toBeGreaterThanOrEqual(lo); expect(r.coach!.gen).toBeLessThanOrEqual(hi); expect(K.openPack(s, pk.id).err).toBe('already_opened'); }
+    expect((s as any).diamonds).toBeLessThan(g0); expect(K.buyPack(s, 'gold', 1).err).toBe('price_changed');
     const a = K.makeCoach('same', 'M', 70, 90, 'x'), b = K.makeCoach('same', 'M', 70, 90, 'x'); expect(a).toEqual(b);
   });
   it('işe alma/görevden alma gerçek finans kaydı; aktif TD değişirse tazminat; geçmiş korunur', () => {

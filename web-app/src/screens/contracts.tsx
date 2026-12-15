@@ -39,8 +39,8 @@ function TdContract() {
   const c = q.c; const wp = Math.round(c.rec.m ? (c.rec.w / c.rec.m) * 100 : 0);
   const renew = (n: 1 | 2) => { const r = mut((x: G.Save) => F.renewCoach(x, n)) as { ok: boolean; err?: string }; notify(r.ok ? L('TD sözleşmesi yenilendi', 'Coach contract renewed') : r.err === 'transfer.noMoney' ? L('Yetersiz bakiye', 'Insufficient funds') : L('Yenilenemedi', 'Could not renew')); };
   return <div className="card sm"><b>{c.name}</b> • {'★'.repeat(c.stars)} • {L('GEN', 'OVR')} {c.gen} • {L('Seviye', 'Level')} {c.level}
-    <div style={{ margin: '4px 0' }}>{L('Maaş', 'Wage')}: <b>${fmt(c.salary)}/{L('hf', 'wk')}</b> • {L('Kalan', 'Left')}: <b>{q.seasonsLeft} {L('sezon', 'season(s)')}</b> • {L('Performans', 'Record')}: {c.rec.w}G {c.rec.d}B {c.rec.l}M (%{wp})</div>
-    {q.ending ? <><div className="mut">{L(`Sözleşme bu sezon bitiyor. Yeni talep: $${fmt(q.req)}/hf., imza parası $${fmt(q.fee)}.`, `Contract ends this season. New request: ${fmt(q.req)}/wk, signing fee ${fmt(q.fee)}.`)}</div>
+    <div style={{ margin: '4px 0' }}>{L('Maaş', 'Wage')}: <b>{fmt(c.salary)} Altın/{L('hf', 'wk')}</b> • {L('Kalan', 'Left')}: <b>{q.seasonsLeft} {L('sezon', 'season(s)')}</b> • {L('Performans', 'Record')}: {c.rec.w}G {c.rec.d}B {c.rec.l}M (%{wp})</div>
+    {q.ending ? <><div className="mut">{L(`Sözleşme bu sezon bitiyor. Yeni talep: ${fmt(q.req)} Altın/hf., imza parası ${fmt(q.fee)} Altın.`, `Contract ends this season. New request: ${fmt(q.req)}/wk, signing fee ${fmt(q.fee)}.`)}</div>
       <div className="row2" style={{ gap: 6, marginTop: 6 }}><button className="btn" style={{ minHeight: 44 }} onClick={() => renew(1)}>{L('1 sezon yenile', 'Renew 1 season')}</button><button className="btn" style={{ minHeight: 44 }} onClick={() => renew(2)}>{L('2 sezon yenile', 'Renew 2 seasons')}</button></div>
       <button className="btn sec full" style={{ minHeight: 44, marginTop: 6 }} onClick={() => go('coachHub')}>{L('Yeni TD seç', 'Choose a new coach')}</button></> : <div className="mut">{L('Sözleşme sürüyor: yenileme ücreti alınmaz.', 'Contract is running: no renewal fee.')}</div>}
   </div>;

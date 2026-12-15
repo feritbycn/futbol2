@@ -44,6 +44,7 @@ export * from './starterCal';
 export * from './priceLadder';
 export * from './marketCatalog';
 export * from './aiRivals';
+export * from './economy2';
 export * from './academyCfg';
 export * from './careerEvents';
 export * from './sponsor';

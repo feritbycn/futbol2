@@ -55,8 +55,8 @@ export function StadiumCatalog() {
         {mine ? <span className="tag">{L('Mevcut', 'Current')}</span> : <button className="btn sm" style={{ minHeight: 44 }} onClick={() => setPick(m.id)}>{L('İncele', 'Review')}</button>}</div>; })}
     {pv && <Modal onClose={() => setPick(null)}>
       <h3>{pv.model.name} {L('Stadyumu', 'Stadium')}</h3>
-      <div className="sm">{L('Fiyat', 'Price')}: <b>${pv.price.toLocaleString('tr-TR')}</b></div><div className="sm">{L('Takas değeri (%70)', 'Trade-in (70%)')}: <b>−${pv.credit.toLocaleString('tr-TR')}</b></div>
-      <div className="sm">{L('Ödenecek fark', 'To pay')}: <b className="gold">${pv.pay.toLocaleString('tr-TR')}</b> • {L('bakiyen', 'balance')} {s.money.toLocaleString('tr-TR')}</div>
+      <div className="sm">{L('Fiyat', 'Price')}: <b>{pv.price.toLocaleString('tr-TR')} Altın</b></div><div className="sm">{L('Takas değeri (%70)', 'Trade-in (70%)')}: <b>−${pv.credit.toLocaleString('tr-TR')}</b></div>
+      <div className="sm">{L('Ödenecek fark', 'To pay')}: <b className="gold">{pv.pay.toLocaleString('tr-TR')} Altın</b> • {L('bakiyen', 'balance')} {s.money.toLocaleString('tr-TR')}</div>
       <div className="sm mut">{L('Uygun yatırım değeri', 'Eligible investment')}: ${pv.investedNow.toLocaleString('tr-TR')}</div>
       <div className="sm mut">{L('Kapasite', 'Capacity')}: {pv.capNow.toLocaleString('tr-TR')} → {pv.capNew.toLocaleString('tr-TR')} • {L('Genel seviye korunur', 'General level kept')}</div>
       <div className="sm mut">{L('Kalite', 'Quality')}: {pv.qualityNow} → {pv.qualityNew} • {L('Verim', 'Efficiency')} ×{pv.effNow} → ×{pv.effNew}</div>
@@ -65,7 +65,7 @@ export function StadiumCatalog() {
       <div className="sm mut">{L('Sıfırlanacak (takas değerine dahil)', 'Reset (included in trade value)')}: {pv.reset.length ? pv.reset.map((c) => `${c.id} ${c.level}`).join(', ') : '—'}</div>
       {!pv.ok && <p className="sm" style={{ color: 'var(--red)' }}>{L(...(ERR[pv.err || ''] || ['Uygun değil', 'Not available']))}</p>}
       <div className="row2" style={{ gap: 8, marginTop: 8 }}><button className="btn sec" style={{ minHeight: 44 }} onClick={() => setPick(null)}>{L('Vazgeç', 'Cancel')}</button><button className="btn" style={{ minHeight: 44 }} disabled={!pv.ok || s.money < pv.pay} onClick={buy}>{L('Satın al', 'Buy')}</button></div></Modal>}
-    <p className="sm mut">{L(`Toplam yatırım değerin: $${ensureStadInvested(s).toLocaleString('tr-TR')}`, `Your investment value: $${ensureStadInvested(s).toLocaleString('tr-TR')}`)}</p>
+    <p className="sm mut">{L(`Toplam yatırım değerin: ${ensureStadInvested(s).toLocaleString('tr-TR')} Altın`, `Your investment value: ${ensureStadInvested(s).toLocaleString('tr-TR')} Altın`)}</p>
   </Page>;
 }
 const ensureStadInvested = (s: any) => (s.stad ? s.stad.invested : 0);

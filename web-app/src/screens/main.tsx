@@ -444,7 +444,7 @@ function TransferRow({ p, s, mode, onOpen, onBuy, onLoan, onSell }: { p: Player;
       </div>
       <div className="rt" onClick={(e) => e.stopPropagation()}>
         <button className={`heart ${watched ? 'on' : ''}`} onClick={() => mut((x: G.Save) => G.toggleWatch(x, p.id))} aria-label="watch"><Icon name={watched ? 'heartFill' : 'heart'} size={22} /></button>
-        <div className="price">${money(price)}</div>
+        <div className="price">{money(price)} Altın</div>
         {mode === 'mine' ? <button className="btn danger sm" disabled={closed} title={why} onClick={onSell}>{closed && <Icon name="lock" size={13} />} {t('transfer.sell')}</button>
           : loanL ? <div className="col" style={{ gap: 4, alignItems: 'flex-end' }}><button className="btn green sm" disabled={closed} title={why} onClick={onLoan}>{closed && <Icon name="lock" size={13} />} {t('transfer.loan')}</button><span className="sm mut">{LOAN_MATCHES['5']} {t('common.matches')} · {fmt(loanFee(p.marketValue, 5))}</span></div>
             : <button className="btn green sm" disabled={closed} title={why} onClick={onBuy}><Icon name={closed ? 'lock' : 'cart'} size={14} /> {t('common.buy')}</button>}

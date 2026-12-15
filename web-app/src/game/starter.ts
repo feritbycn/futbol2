@@ -10,7 +10,7 @@ export async function syncStarter(): Promise<void> { try { const { api, getSess 
 /** Ödülü kaydeder; aynı rid ikinci kez uygulanmaz. */
 export function applyReward(s: Save, rid: string, r: StarterDay | { kind: 'money'; amount: number }): { ok: boolean; err?: string; text?: string } {
   const st = stOf(s); if (st.applied[rid]) return { ok: true, text: '' };
-  if (r.kind === 'money') { if (!C.book(s, { cat: 'other', amt: r.amount!, key: `starter:${rid}`, note: 'starter' } as any)) return { ok: false, err: 'duplicate' }; st.applied[rid] = 1; return { ok: true, text: `$${r.amount!.toLocaleString('en-US')}` }; }
+  if (r.kind === 'money') { if (!C.book(s, { cat: 'other', amt: r.amount!, key: `starter:${rid}`, note: 'starter' } as any)) return { ok: false, err: 'duplicate' }; st.applied[rid] = 1; return { ok: true, text: `${r.amount!.toLocaleString('en-US')} Altın` }; }
   if (r.kind === 'diamonds') { s.diamonds += r.amount!; st.applied[rid] = 1; return { ok: true, text: `${r.amount} 💎` }; }
   if (r.kind === 'pack') { P.grantPack(s, r.pack as any, 'starter'); st.applied[rid] = 1; return { ok: true, text: `${r.pack} paket` }; }
   if (r.kind === 'player') { if (s.players.length >= 60) return { ok: false, err: 'squad_full' }; const rng = createRng(`starter:${s.username}:${rid}`); const ovr = (r.minOvr as number) + Math.floor(rng.next() * ((r.maxOvr as number) - (r.minOvr as number) + 1)); const pos = rng.pick(['ST', 'CM', 'CB', 'RB', 'LW', 'GK'] as const);

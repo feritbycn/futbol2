@@ -32,7 +32,7 @@ export function TierPanel() {
   const v = T.tierView(s); const pending = (s as any).stt?.pending as T.Stt['pending'];
   const [busy, setBusy] = useState(false);
   const up = () => { if (busy) return; setBusy(true); const req = T.newReq(); const r = mut((x: G.Save) => T.upgradeTier(x, req)) as T.UpRes | undefined; setTimeout(() => setBusy(false), 250);
-    if (!r) return; if (!r.ok) { notify(r.err === 'no_gold' ? L('Yeterli altın yok.', 'Not enough gold.') : r.err === 'max' ? L('Stadyum azami kapasitede.', 'Stadium at max capacity.') : L('İşlem başarısız.', 'Failed.')); return; } if (!r.levelUp) notify(`+${nf(r.gain)} ${L('kapasite', 'capacity')}`); };
+    if (!r) return; if (!r.ok) { notify(r.err === 'no_gold' ? L('Yeterli elmas yok.', 'Not enough diamonds.') : r.err === 'max' ? L('Stadyum azami kapasitede.', 'Stadium at max capacity.') : L('İşlem başarısız.', 'Failed.')); return; } if (!r.levelUp) notify(`+${nf(r.gain)} ${L('kapasite', 'capacity')}`); };
   const close = () => mut((x: G.Save) => { T.takePending(x); });
   const nextImg = v.nextLevel ? T.tierImg(v.nextLevel) : null;
   return <>
@@ -46,14 +46,14 @@ export function TierPanel() {
         <div>{L('Doluluk', 'Occupancy')}<br /><b>%{v.occ}</b></div><div>{L('Taraftar', 'Fans')}<br /><b>{nf(v.fans)}</b></div>
       </div>
       {!v.post ? <><div className="sm">{L('Geliştirme', 'Upgrade')} {v.step}/{v.need} — {L('İlerleme', 'Progress')} %{v.pct}</div><Bar v={v.pct} max={100} /></> : <div className="sm">{L('Azami seviye: geliştirmeler sürüyor', 'Max level: upgrades continue')} · {L('Toplam', 'Total')} {nf(v.total)}</div>}
-      <p className="sm mut" style={{ margin: '6px 0' }}>{L('Sonraki geliştirme', 'Next upgrade')}: +{nf(v.nextGain)} {L('kapasite', 'capacity')} · {L('memnuniyet', 'satisfaction')} +{v.satNext} · <b>{v.cost} {L('altın', 'gold')}</b> ({L('Bakiye', 'Balance')}: {nf(v.gold)})</p>
-      <button className="btn full" style={{ minHeight: 48 }} disabled={busy || v.maxed || !v.canBuy} onClick={up}>{v.maxed ? L('AZAMİ KAPASİTE', 'MAX CAPACITY') : v.canBuy ? `${L('STADYUMU GELİŞTİR', 'UPGRADE STADIUM')} · ${v.cost} ${L('altın', 'gold')}` : `${L('Altın yetersiz', 'Not enough gold')} (${v.cost})`}</button>
+      <p className="sm mut" style={{ margin: '6px 0' }}>{L('Sonraki geliştirme', 'Next upgrade')}: +{nf(v.nextGain)} {L('kapasite', 'capacity')} · {L('memnuniyet', 'satisfaction')} +{v.satNext} · <b>{v.cost} {L('Elmas', 'Diamonds')}</b> ({L('Bakiye', 'Balance')}: {nf(v.gold)})</p>
+      <button className="btn full" style={{ minHeight: 48 }} disabled={busy || v.maxed || !v.canBuy} onClick={up}>{v.maxed ? L('AZAMİ KAPASİTE', 'MAX CAPACITY') : v.canBuy ? `${L('STADYUMU GELİŞTİR', 'UPGRADE STADIUM')} · ${v.cost} ${L('Elmas', 'Diamonds')}` : `${L('Elmas yetersiz', 'Not enough diamonds')} (${v.cost})`}</button>
     </div>
     {nextImg && v.nextLevel && <div className="card stt-next">
       <div className="stt-lockwrap"><img src={asset(nextImg)} className="stt-img stt-dim" alt="" /><span className="stt-lock" aria-hidden="true">🔒</span></div>
       <div className="row" style={{ marginTop: 8 }}><b>{L('Sonraki Stadyum', 'Next Stadium')}: {T.tierName(v.nextLevel)}</b></div>
       <p className="sm" style={{ margin: '4px 0' }}>{L('Hedef kapasite', 'Target capacity')}: <b className="gold">{nf(v.nextCapTarget || 0)}</b> · {L('Kalan geliştirme', 'Upgrades left')}: {v.remainUpgrades} · %{v.pct}</p>
-      <p className="sm mut" style={{ margin: '2px 0' }}>{L('Tahmini kalan altın', 'Estimated gold left')}: ~{nf(v.remainGold)}</p>
+      <p className="sm mut" style={{ margin: '2px 0' }}>{L('Tahmini kalan elmas', 'Estimated diamonds left')}: ~{nf(v.remainGold)}</p>
       <ul className="stc-f sm">{v.nextFeats.map((x) => <li key={x}>• {x}</li>)}</ul>
     </div>}
   </>;

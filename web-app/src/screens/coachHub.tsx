@@ -4,6 +4,7 @@ import { useState } from 'react';
 import * as G from '../game/state';
 import * as K from '../game/coach';
 import * as Pr from '../game/prep';
+import * as P from '../game/packs';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import { playAd } from '../game/ads';
@@ -42,7 +43,7 @@ function TdSections({ c }: { c: K.Coach }) {
     {sec(L('Genel', 'General'), [[L('Ad', 'Name'), c.name], ['GEN', c.gen], [L('Seviye', 'Level'), c.level], [L('Nadirlik', 'Rarity'), rarityText(c.stars)], [L('Uzmanlık', 'Specialty'), (c.sp12 || []).map(specText).join(' · ') || L(...SPEC[c.spec])]])}
     {sec(L('Kariyer', 'Career'), [[L('Yönettiği maç', 'Matches managed'), rec.m], [L('Galibiyet / Beraberlik / Mağlubiyet', 'W / D / L'), `${rec.w} / ${rec.d} / ${rec.l}`], [L('Kazanma oranı', 'Win rate'), win], [L('Kupa', 'Cups'), rec.cups], [L('Önceki kulüpler', 'Previous clubs'), c.clubs.length ? c.clubs.map((x) => `${x.club} S${x.season}: ${x.rec.m}m ${x.rec.w}G`).join(' · ') : '']])}
     {sec(L('Taktik ve uzmanlık', 'Tactics & specialties'), K.ATTRS.map((a) => [a, c.attrs[a]] as [string, any]))}
-    {sec(L('Sözleşme ve ekonomi', 'Contract & economy'), [[L('Maç başı ücret', 'Wage per match'), `$${c.salary.toLocaleString()}`], [L('Kalan sözleşme', 'Contract left'), `${c.seasonsLeft} ${L('sezon', 'seasons')}`], [L('İşe alma maliyeti', 'Hire cost'), `$${K.hireFee(c).toLocaleString()}`]])}
+    {sec(L('Sözleşme ve ekonomi', 'Contract & economy'), [[L('Maç başı ücret', 'Wage per match'), `${c.salary.toLocaleString()} Altın`], [L('Kalan sözleşme', 'Contract left'), `${c.seasonsLeft} ${L('sezon', 'seasons')}`], [L('İşe alma maliyeti', 'Hire cost'), `${K.hireFee(c).toLocaleString()} Altın`]])}
   </div>;
 }
 function Detail({ c, gender, onClose, children }: { c: K.Coach; gender: 'M' | 'F'; onClose: () => void; children?: any }) {
@@ -61,7 +62,7 @@ function PackBuy({ type, gender, onBuy, onClose, oddsOnly }: { type: K.CoachPack
   return <Modal onClose={onClose}><h3 style={{ marginTop: 0 }}>{L(...PACK_NAME[type])}</h3>
     <table className="sm" style={{ width: '100%' }}><tbody>{odds.map((o) => <tr key={o.stars}><td><StarRow n={o.stars} /></td><td>{rarityText(o.stars)}</td><td style={{ textAlign: 'right' }}><b>%{o.pct}</b></td></tr>)}<tr><td colSpan={2}><b>{L('Toplam', 'Total')}</b></td><td style={{ textAlign: 'right' }}><b>%{Math.round(odds.reduce((a, x) => a + x.pct, 0) * 10) / 10}</b></td></tr></tbody></table>
     <p className="sm mut">{type === 'premium' ? L('Premium takım elbiseli 5★ erkek karakterler yalnız bu pakette çıkar.', 'Premium suited 5★ male characters only drop here.') : L('Premium erkek 5★ karakterler bu paketten çıkmaz.', 'Premium male 5★ characters do not drop here.')} {L('Oranlar paket açılmadan önce gösterilir; kazanma garantisi yoktur.', 'Odds are shown before opening; no win guarantee.')}</p>
-    {!oddsOnly && <button className="btn full" style={{ minHeight: 46 }} onClick={onBuy}>{L('Satın al ve aç', 'Buy and open')} · {i.cost} {L('altın', 'gold')}</button>}<button className="btn sec full" style={{ minHeight: 44, marginTop: 6 }} onClick={onClose}>{L('Vazgeç', 'Cancel')}</button></Modal>;
+    {!oddsOnly && <button className="btn full" style={{ minHeight: 46 }} onClick={onBuy}>{L('Satın al ve aç', 'Buy and open')} · {P.dCost(i.cost)} {L('Elmas', 'Diamonds')}</button>}<button className="btn sec full" style={{ minHeight: 44, marginTop: 6 }} onClick={onClose}>{L('Vazgeç', 'Cancel')}</button></Modal>;
 }
 /** Koleksiyon + pazar (arama): filtreler yıldız/uzmanlık/sahiplik/GEN/seviye/nadirlik. */
 type Row = K.Coach & { fee?: number; have?: boolean };
@@ -92,14 +93,14 @@ export function CoachBrowse({ mode }: { mode: 'collection' | 'market' }) {
   return <>
     {f.bar}{mode === 'collection' && <div className="tdf-pills" style={{ marginTop: 4 }}>{([['', L('Hepsi', 'All')], ['yes', L('Sahip olduklarım', 'Owned')], ['no', L('Sahip olmadıklarım', 'Not owned')]] as const).map(([k, l]) => <button key={k} className={`tdf-pill${own === k ? ' on' : ''}`} onClick={() => setOwn(k)}>{l}</button>)}</div>}
     {f.rows.length === 0 && <div className="card sm mut" style={{ marginTop: 8 }}>{L('Sonuç yok', 'No results')}</div>}
-    <div className="tdc-grid" style={{ marginTop: 8 }}>{f.rows.map((c) => <CoachListCard key={c.cid || c.id} c={c} gender={g} dim={mode === 'collection' && !c.have} onOpen={() => setSel(c)} extra={mode === 'market' ? <span className="tdc-fee">${K.hireFee(c).toLocaleString()}</span> : st.owned.some((o) => o.id === c.id) ? <button type="button" className="tdl-btn tdl-go" onClick={() => appoint(c.id)}>{L('Göreve getir', 'Appoint')}</button> : st.cur?.id === c.id ? <span className="tdc-fee">{L('Görevde', 'In charge')}</span> : undefined} />)}</div>
-    {sel && <Detail c={sel} gender={g} onClose={() => setSel(null)}>{mode === 'market' ? <HireInfo c={sel} onHire={() => hire(sel)} /> : sel.have ? (st.owned.some((o) => o.id === sel.id) ? <div><div className="sm mut">{st.cur ? L(`Mevcut TD'ye tazminat: $${K.severance(st.cur).toLocaleString()}. Sonraki maçtan geçerli.`, 'Severance applies. Effective from next match.') : L('Sonraki maçtan geçerli.', 'Effective from next match.')}</div><button className="btn full" style={{ minHeight: 46, marginTop: 6 }} onClick={() => { const r = mut((x: G.Save) => K.assign(x, sel.id)) as { ok: boolean; err?: string }; notify(r.ok ? L('Göreve getirildi: sonraki maçtan geçerli', 'Appointed: from next match') : er(r.err)); if (r.ok) setSel(null); }}>{L('Göreve getir', 'Appoint')}</button></div> : <div className="sm gold">{st.cur?.id === sel.id ? L('Şu an görevde', 'Currently in charge') : L('Koleksiyonunda', 'In your collection')}</div>) : <div className="sm mut">{L(sel.stars >= 5 ? 'Paket veya sportif başarı ile edinilir.' : 'Pazardan işe alınabilir, paketten veya şampiyonluk ödülüyle çıkar.', sel.stars >= 5 ? 'Obtained via packs or achievements.' : 'Hire from market, packs or title rewards.')}</div>}</Detail>}
+    <div className="tdc-grid" style={{ marginTop: 8 }}>{f.rows.map((c) => <CoachListCard key={c.cid || c.id} c={c} gender={g} dim={mode === 'collection' && !c.have} onOpen={() => setSel(c)} extra={mode === 'market' ? <span className="tdc-fee">{K.hireFee(c).toLocaleString()} Altın</span> : st.owned.some((o) => o.id === c.id) ? <button type="button" className="tdl-btn tdl-go" onClick={() => appoint(c.id)}>{L('Göreve getir', 'Appoint')}</button> : st.cur?.id === c.id ? <span className="tdc-fee">{L('Görevde', 'In charge')}</span> : undefined} />)}</div>
+    {sel && <Detail c={sel} gender={g} onClose={() => setSel(null)}>{mode === 'market' ? <HireInfo c={sel} onHire={() => hire(sel)} /> : sel.have ? (st.owned.some((o) => o.id === sel.id) ? <div><div className="sm mut">{st.cur ? L(`Mevcut TD'ye tazminat: ${K.severance(st.cur).toLocaleString()} Altın. Sonraki maçtan geçerli.`, 'Severance applies. Effective from next match.') : L('Sonraki maçtan geçerli.', 'Effective from next match.')}</div><button className="btn full" style={{ minHeight: 46, marginTop: 6 }} onClick={() => { const r = mut((x: G.Save) => K.assign(x, sel.id)) as { ok: boolean; err?: string }; notify(r.ok ? L('Göreve getirildi: sonraki maçtan geçerli', 'Appointed: from next match') : er(r.err)); if (r.ok) setSel(null); }}>{L('Göreve getir', 'Appoint')}</button></div> : <div className="sm gold">{st.cur?.id === sel.id ? L('Şu an görevde', 'Currently in charge') : L('Koleksiyonunda', 'In your collection')}</div>) : <div className="sm mut">{L(sel.stars >= 5 ? 'Paket veya sportif başarı ile edinilir.' : 'Pazardan işe alınabilir, paketten veya şampiyonluk ödülüyle çıkar.', sel.stars >= 5 ? 'Obtained via packs or achievements.' : 'Hire from market, packs or title rewards.')}</div>}</Detail>}
   </>;
 }
 /** İşe alma bilgisi: sözleşme süresi, işe alma maliyeti ve maç başı ücret; onay öncesi görünür. */
 function HireInfo({ c, onHire }: { c: K.Coach; onHire: () => void }) {
   const s = useStore((x) => x.save as G.Save); const fee = K.hireFee(c);
-  return <div className="card" style={{ margin: '6px 0' }}><div className="grid3 sm center"><span>{L('Sözleşme', 'Contract')}<br /><b>{Math.max(1, c.seasonsLeft)} {L('sezon', 'seasons')}</b></span><span>{L('İşe alma', 'Hire cost')}<br /><b className="gold">${fee.toLocaleString()}</b></span><span>{L('Maç başı ücret', 'Wage / match')}<br /><b>${c.salary.toLocaleString()}</b></span></div>
+  return <div className="card" style={{ margin: '6px 0' }}><div className="grid3 sm center"><span>{L('Sözleşme', 'Contract')}<br /><b>{Math.max(1, c.seasonsLeft)} {L('sezon', 'seasons')}</b></span><span>{L('İşe alma', 'Hire cost')}<br /><b className="gold">{fee.toLocaleString()} Altın</b></span><span>{L('Maç başı ücret', 'Wage / match')}<br /><b>{c.salary.toLocaleString()} Altın</b></span></div>
     <button className="btn full" style={{ minHeight: 46, marginTop: 8 }} disabled={s.money < fee} onClick={onHire}>{L('İşe Al', 'Hire')} · ${fee.toLocaleString()}</button></div>;
 }
 /** Yatay işe alma/aday kartı. */
@@ -114,7 +115,7 @@ const PACK_STAR_RANGE = (t: K.CoachPackType, g: 'M' | 'F') => { const o = K.odds
 function PackTile({ type, gender, onOdds, onOpen }: { type: K.CoachPackType; gender: 'M' | 'F'; onOdds: () => void; onOpen: () => void }) {
   const i = K.packInfo(type);
   return <div className={`tdk ${type}`}><div className="tdk-art" aria-hidden="true"><i /><i /><i>★</i></div><div className="tdk-name">{L(...PACK_NAME[type])}</div>
-    <div className="tdk-meta"><span>{PACK_STAR_RANGE(type, gender)}</span><span className="tdk-price">{i.cost} {L('altın', 'gold')}</span></div>
+    <div className="tdk-meta"><span>{PACK_STAR_RANGE(type, gender)}</span><span className="tdk-price">{P.dCost(i.cost)} {L('Elmas', 'Diamonds')}</span></div>
     <div className="tdk-btns"><button className="o" onClick={onOdds}>{L('Oranları gör', 'See odds')}</button><button className="b" onClick={onOpen}>{L('Paketi Aç', 'Open pack')}</button></div></div>;
 }
 /** İşe Al sekmesi: filtre/sıralama + yatay kartlar + işe alma öncesi sözleşme/maliyet/ücret bilgisi. */
@@ -123,7 +124,7 @@ function HireList() {
   const f = useCoachFilter(K.market(s));
   const hire = (c: K.Coach) => { const r = mut((x: G.Save) => K.hireCandidate(x, c.id)) as { ok: boolean; err?: string }; notify(r.ok ? L('İşe alındı', 'Hired') : er(r.err)); if (r.ok) { setSel(null); setConf(null); } };
   return <div style={{ marginTop: 8 }}>{f.bar}{f.rows.length === 0 && <div className="card sm mut">{L('Sonuç yok', 'No results')}</div>}
-    <div style={{ marginTop: 8 }}>{f.rows.map((c) => <HCard key={c.id} c={c} gender={g} onView={() => setSel(c)} cost={<span className="fee">${K.hireFee(c).toLocaleString()}</span>}><button className="hire" disabled={s.money < K.hireFee(c)} onClick={() => setConf(c)}>{L('İşe Al', 'Hire')}</button></HCard>)}</div>
+    <div style={{ marginTop: 8 }}>{f.rows.map((c) => <HCard key={c.id} c={c} gender={g} onView={() => setSel(c)} cost={<span className="fee">{K.hireFee(c).toLocaleString()} Altın</span>}><button className="hire" disabled={s.money < K.hireFee(c)} onClick={() => setConf(c)}>{L('İşe Al', 'Hire')}</button></HCard>)}</div>
     {sel && <Detail c={sel} gender={g} onClose={() => setSel(null)}><HireInfo c={sel} onHire={() => hire(sel)} /></Detail>}
     {conf && <Modal onClose={() => setConf(null)}><h3 style={{ marginTop: 0 }}>{conf.name}</h3><HireInfo c={conf} onHire={() => hire(conf)} /><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => setConf(null)}>{L('Vazgeç', 'Cancel')}</button></Modal>}</div>;
 }
@@ -132,12 +133,12 @@ function Card({ c, children, onOpen }: { c: K.Coach; children?: any; onOpen?: ()
 function SellModal({ c, onClose }: { c: K.Coach; onClose: () => void }) {
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const q = TE.saleQuote(s, c); const left = ECO.td.sellPerSeason - TE.salesThisSeason(s); const [busy, setBusy] = useState(false);
   const why = left <= 0 ? L('Bu sezon satış limiti doldu', 'Season sale limit reached') : '';
-  const go = () => { if (busy) return; setBusy(true); const r = mut((x: G.Save) => TE.sellCoach(x, c.id, q.net)) as TE.SaleRes; setBusy(false); if (r.ok && r.op) { void TE.reportSale(r.op); notify(L(`${c.name} satıldı: +$${r.op.net.toLocaleString()}`, `${c.name} sold: +$${r.op.net.toLocaleString()}`)); onClose(); } else notify(r.err === 'price_changed' ? L('Fiyat değişti; yeniden kontrol et', 'Price changed') : r.err === 'season_limit' ? why : r.err === 'in_match' ? L('Maç sırasında satılamaz', 'Not during a match') : L('Satış yapılamadı', 'Could not sell')); };
+  const go = () => { if (busy) return; setBusy(true); const r = mut((x: G.Save) => TE.sellCoach(x, c.id, q.net)) as TE.SaleRes; setBusy(false); if (r.ok && r.op) { void TE.reportSale(r.op); notify(L(`${c.name} satıldı: +${r.op.net.toLocaleString()} Altın`, `${c.name} sold: +${r.op.net.toLocaleString()} Altın`)); onClose(); } else notify(r.err === 'price_changed' ? L('Fiyat değişti; yeniden kontrol et', 'Price changed') : r.err === 'season_limit' ? why : r.err === 'in_match' ? L('Maç sırasında satılamaz', 'Not during a match') : L('Satış yapılamadı', 'Could not sell')); };
   return <Modal onClose={onClose}><h3 className="gold" style={{ marginTop: 0 }}>{L('Teknik direktörü sat', 'Sell head coach')}</h3>
     <div className="sm"><b>{c.name}</b> · GEN {c.gen} · {c.stars}★ · {L('Sv', 'Lv')} {c.level}{q.active && <span className="gold"> · {L('aktif TD', 'active')}</span>}</div>
     <div className="kv2 sm" style={{ margin: '8px 0', display: 'grid', gridTemplateColumns: '1fr auto', gap: '4px 10px' }}>
-      <span>{L('Piyasa değeri', 'Market value')}</span><b>${q.value.toLocaleString()}</b><span>{L('Satış teklifi', 'Offer')} (%{q.pct})</span><b>${q.gross.toLocaleString()}</b><span>{L('İşlem kesintisi', 'Fee')} (%{ECO.td.sellFeePct})</span><b className="dn">−${q.fee.toLocaleString()}</b>
-      {q.active && <><span>{L('Fesih bedeli', 'Termination cost')}</span><b className="dn">−${q.severance.toLocaleString()}</b></>}<span><b>{L('Net gelir', 'Net')}</b></span><b className="gold">${q.net.toLocaleString()}</b></div>
+      <span>{L('Piyasa değeri', 'Market value')}</span><b>{q.value.toLocaleString()} Altın</b><span>{L('Satış teklifi', 'Offer')} (%{q.pct})</span><b>{q.gross.toLocaleString()} Altın</b><span>{L('İşlem kesintisi', 'Fee')} (%{ECO.td.sellFeePct})</span><b className="dn">−${q.fee.toLocaleString()}</b>
+      {q.active && <><span>{L('Fesih bedeli', 'Termination cost')}</span><b className="dn">−${q.severance.toLocaleString()}</b></>}<span><b>{L('Net gelir', 'Net')}</b></span><b className="gold">{q.net.toLocaleString()} Altın</b></div>
     {q.active && <p className="sm mut">{L('Aktif TD satılırsa görev boşalır; yeni TD atanana kadar teknik direktörsüz oynanır.', 'Selling the active coach leaves the post vacant.')}</p>}
     <p className="sm mut">{L(`Bu sezon kalan satış hakkı: ${Math.max(0, left)}. Satış geri alınamaz.`, `Sales left this season: ${Math.max(0, left)}. Irreversible.`)}</p>
     <div className="row2" style={{ gap: 8 }}><button className="btn sec" style={{ flex: 1, minHeight: 44 }} onClick={onClose}>{L('Vazgeç', 'Cancel')}</button><button className="btn danger" style={{ flex: 1, minHeight: 44 }} disabled={busy || !!why} title={why} onClick={go}>{L('Sat', 'Sell')} · ${q.net.toLocaleString()}</button></div></Modal>;
@@ -172,7 +173,7 @@ export function CoachHubScreen() {
       <p className="sm mut">{L('Reklam isteğe bağlı; galibiyet garantisi yok. Etki maç bitince kalkar. Bireysel moral/kondisyon desteği oyuncu ekranındadır.', 'Optional ad; no win guarantee. Effect ends after the match.')}</p></>}</>}
     {tab === 'prime' && <>{!f ? <div className="card muted">{L('Maç yok.', 'No match.')}</div> : <>
       <div className="card"><b>{L('Maç primi', 'Match bonus')}</b> · {Pr.ctxOf(s, f)}</div>
-      {Pr.PRIME_TIERS.map((t, i) => [false, true].map((cond) => (i === 0 && cond) ? null : <button key={`${i}${cond}`} className="btn sec full" style={{ marginTop: 6 }} onClick={() => run((x) => Pr.setPrime(x, i, cond, t.amt), L('Prim belirlendi', 'Bonus set'))}>${t.amt.toLocaleString()} → +{t.pts} {L('motivasyon', 'motivation')}{t.amt && cond ? ` · ${L('yalnız galibiyette (rezerv, yoksa iade)', 'win-only (reserved, refunded if not)')}` : ''}</button>))}
+      {Pr.PRIME_TIERS.map((t, i) => [false, true].map((cond) => (i === 0 && cond) ? null : <button key={`${i}${cond}`} className="btn sec full" style={{ marginTop: 6 }} onClick={() => run((x) => Pr.setPrime(x, i, cond, t.amt), L('Prim belirlendi', 'Bonus set'))}>{t.amt.toLocaleString()} Altın → +{t.pts} {L('motivasyon', 'motivation')}{t.amt && cond ? ` · ${L('yalnız galibiyette (rezerv, yoksa iade)', 'win-only (reserved, refunded if not)')}` : ''}</button>))}
       <p className="sm mut">{L('Maç başladıktan sonra değişmez. Etki geçicidir, moral yükseldikçe azalır, 100 üst sınır.', 'Locked once the match starts; temporary; diminishing returns.')}</p></>}</>}
   </div></Page>;
 }

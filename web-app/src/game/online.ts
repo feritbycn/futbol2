@@ -29,4 +29,4 @@ export async function login(url: string, username: string, password: string, reg
   if (r.status === 403 && r.data?.error === 'banned' && r.data.token) setSess({ url: base, token: r.data.token, username: r.data.user.username, id: r.data.user.id }); // yasaklı: jeton yalnız destek uçlarında geçerli
   if (r.ok) { setSess({ url: base, token: r.data.token, username: r.data.user.username, id: r.data.user.id }); void import('./adminSync').then((m) => m.start()).catch(() => undefined); } return r;
 }
-export const money = (n: number) => `$${Math.round(n).toLocaleString('tr-TR')}`;
+export const money = (n: number) => `${Math.round(n).toLocaleString('tr-TR')} Altın`;

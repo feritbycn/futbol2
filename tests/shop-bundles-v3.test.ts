@@ -7,12 +7,12 @@ import { mkSave } from './simlib';
 describe('08/14/15 mağaza kutuları ve para birimleri', () => {
   it('benzersiz kimlik/isim; içerik sabit; altın düşer, kartlar gelir; yetersiz altında hiçbir şey değişmez', () => {
     expect(new Set(Shop.BUNDLES.map((b) => b.id)).size).toBe(Shop.BUNDLES.length); expect(new Set(Shop.BUNDLES.map((b) => b.name[0])).size).toBe(Shop.BUNDLES.length);
-    const s = mkSave('M-TR-4'); expect(Shop.buy(s, 'shotBox')).toMatchObject({ ok: false, err: 'no_gold' }); expect(K.total(s)).toBe(0);
-    (s as any).gold = 20; expect(Shop.buy(s, 'shotBox').ok).toBe(true); expect((s as any).gold).toBe(12); expect(K.count(s, 'shot', 'bronze')).toBe(3);
+    const s = mkSave('M-TR-4'); (s as any).diamonds = 0; expect(Shop.buy(s, 'shotBox')).toMatchObject({ ok: false, err: 'no_gold' }); expect(K.total(s)).toBe(0);
+    (s as any).diamonds = 20; expect(Shop.buy(s, 'shotBox').ok).toBe(true); expect((s as any).diamonds).toBe(18); expect(K.count(s, 'shot', 'bronze')).toBe(3);
   });
   it('günlük sınır, fiyat değişimi, bilinmeyen ürün; elmas altına dönüşmez ve harcanmaz', () => {
-    const s = mkSave('M-TR-4'); (s as any).gold = 500; const dia = s.diamonds; expect(Shop.buy(s, 'shotBox', 1)).toMatchObject({ err: 'price_changed' }); expect(Shop.buy(s, 'nope')).toMatchObject({ err: 'unknown' });
-    for (let i = 0; i < 3; i++) expect(Shop.buy(s, 'shotBox').ok).toBe(true); expect(Shop.buy(s, 'shotBox')).toMatchObject({ ok: false, err: 'limit' }); expect(s.diamonds).toBe(dia);
+    const s = mkSave('M-TR-4'); (s as any).diamonds = 500; const dia = s.diamonds; expect(Shop.buy(s, 'shotBox', 1)).toMatchObject({ err: 'price_changed' }); expect(Shop.buy(s, 'nope')).toMatchObject({ err: 'unknown' });
+    for (let i = 0; i < 3; i++) expect(Shop.buy(s, 'shotBox').ok).toBe(true); expect(Shop.buy(s, 'shotBox')).toMatchObject({ ok: false, err: 'limit' }); expect(s.diamonds).toBe(dia - 6);
     (s as any).cal = { season: s.season, day: 5, credit: 0 }; expect(Shop.buy(s, 'shotBox').ok).toBe(true);
   });
 });

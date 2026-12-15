@@ -10,7 +10,7 @@ import { capacityOf } from '../web-app/src/game/stadium';
 import * as P from '../web-app/src/game/packs';
 import { mkSave } from './simlib';
 
-const fresh = (gold = 100000) => { T.applyTierCfg(null); const s = mkSave('M-TR-4') as any; s.gold = gold; return s as G.Save; };
+const fresh = (gold = 100000) => { T.applyTierCfg(null); const s = mkSave('M-TR-4') as any; s.diamonds = gold; return s as G.Save; };
 const up = (s: G.Save, n = 1) => { let r: any; for (let i = 0; i < n; i++) r = T.upgradeTier(s, T.newReq()); return r as T.UpRes; };
 
 describe('kademeli stadyum', () => {
@@ -26,8 +26,8 @@ describe('kademeli stadyum', () => {
   });
   it('doğru altın düşer, kapasite artar, ilerleme/toplam saklanır; yetersiz altında hiçbir şey değişmez', () => {
     const s = fresh(60); const cap0 = capacityOf(s); const t = T.ensureStt(s); expect(t.level).toBeGreaterThanOrEqual(1);
-    const lv0 = t.level, g0 = P.goldOf(s); const r = up(s); expect(r.ok).toBe(true); expect(P.goldOf(s)).toBe(g0 - S.goldFor(lv0, 0)); expect(capacityOf(s)).toBeGreaterThan(cap0); expect(T.ensureStt(s)).toMatchObject({ step: 1, total: 1 });
-    const poor = fresh(1); const c1 = capacityOf(poor); const before = JSON.stringify((poor as any).stt || null); const x = up(poor); expect(x).toMatchObject({ ok: false, err: 'no_gold' }); expect(P.goldOf(poor)).toBe(1); expect(capacityOf(poor)).toBe(c1); expect(T.ensureStt(poor).total).toBe(0); void before;
+    const lv0 = t.level, g0 = P.goldOf(s); const r = up(s); expect(r.ok).toBe(true); expect(P.goldOf(s)).toBe(g0 - P.dCost(S.goldFor(lv0, 0))); expect(capacityOf(s)).toBeGreaterThan(cap0); expect(T.ensureStt(s)).toMatchObject({ step: 1, total: 1 });
+    const poor = fresh(0); (poor as any).diamonds = 0; const c1 = capacityOf(poor); const before = JSON.stringify((poor as any).stt || null); const x = up(poor); expect(x).toMatchObject({ ok: false, err: 'no_gold' }); expect(P.goldOf(poor)).toBe(0); expect(capacityOf(poor)).toBe(c1); expect(T.ensureStt(poor).total).toBe(0); void before;
   });
   it('aynı istek anahtarı iki kez işlenmez (altın/kapasite/ilerleme tek kez)', () => {
     const s = fresh(100); const g = P.goldOf(s); const a = T.upgradeTier(s, 'req-1'); const cap = capacityOf(s); const b = T.upgradeTier(s, 'req-1'); expect(a.ok && b.ok && (b as any).dup).toBe(true); expect(P.goldOf(s)).toBe(g - (a as any).cost); expect(capacityOf(s)).toBe(cap); expect(T.ensureStt(s).total).toBe(1);
@@ -54,7 +54,7 @@ describe('kademeli stadyum', () => {
   });
   it('yönetici ayarı: geçersiz değerler yok sayılır, geçerli ayar maliyet/kapasiteyi değiştirir; ilerleme silinmez', () => {
     expect(S.mergeStadTierCfg({ targets: [5, 4, 3, 2, 1, 0] }).targets).toEqual(S.DEFAULT_STAD_TIER_CFG.targets); expect(S.mergeStadTierCfg({ gold: [1, 2, 3] }).gold).toEqual(S.DEFAULT_STAD_TIER_CFG.gold);
-    const s = fresh(); up(s, 2); T.applyTierCfg({ gold: [9, 9, 9, 9, 9] }); expect(T.tierView(s).cost).toBe(S.levelForCap(capacityOf(s)) >= 1 ? 9 : 9); expect(T.ensureStt(s).total).toBe(2); T.applyTierCfg(null);
+    const s = fresh(); up(s, 2); T.applyTierCfg({ gold: [9, 9, 9, 9, 9] }); expect(T.tierView(s).cost).toBe(P.dCost(9)); expect(T.ensureStt(s).total).toBe(2); T.applyTierCfg(null);
   });
   it('HTTP: /api/stadium/config herkese açık; admin ayarı RBAC arkasında; FCM şablonu stadiumLevel mevcut', async () => {
     const { server } = createApp(new MemoryStore(), { jwtSecret: 't', adminToken: 'adm' }); await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

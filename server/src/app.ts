@@ -26,6 +26,7 @@ import { registerContrib } from './clanContribRoutes';
 import { GlobalRank, USER_CATS, CLAN_CATS } from './globalRank';
 import { registerGlobalRank } from './globalRankRoutes';
 import { AiRivals } from './aiRivals';
+import { Eco2 } from './eco2';
 import { RankFx } from './rankFx';
 import { PublicIds, normPid } from './publicId';
 import { TestAccess } from './testAccess';
@@ -472,6 +473,12 @@ export function createApp(store: Store, cfg: Cfg) {
   contrib.attach(); registerContrib(app, contrib, auth);
   const grank = new GlobalRank(store, clans, contrib, { stadium: async (id) => cstad.summary(id), power: async (u) => war.official.rating(await war.official.get(u)) }, cfg.now || Date.now); registerGlobalRank(app, grank, auth, { optUid: async (q) => { try { const tk = (q.headers.authorization || '').replace('Bearer ', ''); if (!tk) return null; const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); return u && !u.banned && (p.tv ?? 0) === (await tvOf(p.id)) ? u.id : null; } catch { return null; } }, setAvatar: async (u, id) => { if (id) await store.kvPut(`avatar:${u}`, id); else await store.kvDel(`avatar:${u}`); } });
   grank.pids = pids; grank.friendIds = (u) => (socialSvc ? socialSvc.friendIds(u) : Promise.resolve([])); grank.audit = (e) => adminAuth.audit(e);
+  // V4.0.9 Aşama 70: iki para birimli ekonomi geçişi (varsayılan KAPALI; canlıya alma yalnız kurucu: /admin/eco2 kuralsız yol = owner)
+  const eco2 = new Eco2(store, cfg.now || Date.now); eco2.audit = (e) => adminAuth.audit(e);
+  app.get('/api/eco2/config', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), async (_q, r) => r.json(eco2.pub(await eco2.cfg())));
+  app.post('/api/eco2/report', auth, rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }), async (q, r) => { const o = await eco2.report((q as any).user.id, q.body || {}); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/eco2', admin, async (_q, r) => r.json({ cfg: await eco2.cfg(), dry: await eco2.dry(), status: await eco2.status() }));
+  app.put('/admin/eco2', admin, async (q, r) => { const o = await eco2.setCfg({ live: q.body?.live, rate: q.body?.rate, reason: q.body?.reason, ack: q.body?.ack === true }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   // V4.0.9 Aşama 63: simülasyon (AI) rakipler — gerçek hesap değildir; ayrı anahtar uzayı (airv:*)
   const airv = new AiRivals(store, cfg.now || Date.now); airv.audit = (e) => adminAuth.audit(e); grank.ai = airv;
   airv.ctx = {
