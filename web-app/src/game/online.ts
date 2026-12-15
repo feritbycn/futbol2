@@ -7,7 +7,7 @@ export interface Sess { url: string; token: string; username: string; id: number
 export const getSess = (): Sess | null => { try { return JSON.parse(localStorage.getItem(K) || 'null'); } catch { return null; } };
 /** Çıkışta (oturum silinirken) bu cihazın bildirim jetonu sunucudan silinir. */
 export const pushTokenRef: { token?: string } = {};
-export const setSess = (s: Sess | null) => { if (!s && pushTokenRef.token) { const t = pushTokenRef.token; pushTokenRef.token = undefined; void import('./push').then((m) => m.teardownPush(t)); } try { s ? localStorage.setItem(K, JSON.stringify(s)) : localStorage.removeItem(K); } catch { /* depolama kapalı */ } };
+export const setSess = (s: Sess | null) => { void import('./liveBubble').then((m) => m.kickLive()).catch(() => undefined); if (!s && pushTokenRef.token) { const t = pushTokenRef.token; pushTokenRef.token = undefined; void import('./push').then((m) => m.teardownPush(t)); } try { s ? localStorage.setItem(K, JSON.stringify(s)) : localStorage.removeItem(K); } catch { /* depolama kapalı */ } };
 /** Derleme anında gömülü varsayılan sunucu (VITE_SERVER_URL). Boşsa eski davranış: kullanıcı/ayar adresi. Gizli değer değildir (herkese açık API adresi). */
 export const DEFAULT_SERVER: string = String((import.meta as any).env?.VITE_SERVER_URL || '').replace(/\/$/, '');
 export const serverUrl = () => (useStore.getState().save?.settings.serverUrl || getSess()?.url || DEFAULT_SERVER || '').replace(/\/$/, '');

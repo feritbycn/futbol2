@@ -1,0 +1,90 @@
+// V4.0.5 — Premium menajer profili: kimlik/kariyer özeti • ücretli özelleştirme • tuttuğum takım + canlı skor tercihleri.
+// Logo katalogları ana sayfada AÇIK DURMAZ; "Değiştir" ile kompakt, kaydırılabilir seçim penceresi açılır. Fiyatlar sunucudan (admin) gelir.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { COUNTRIES, leagueName, xpForNextLevel } from '@fi/shared';
+import { getLang } from '../i18n';
+import { useStore } from '../game/store';
+import * as G from '../game/state';
+import { raise } from '../game/alerts';
+import { Page } from './main';
+import { Modal, Emblem, Avatar, AVATARS, TEAM_LOGOS, asset, Icon, UserName, Tag } from '../ui/common';
+import { FavCard } from './favTeam';
+import { usePrices, loadPrices, priceOf, isFirst, validateName, checkNameOnline, commitServer, applyLocal, newOpId, type Kind, type Prices } from '../game/profileFees';
+
+const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
+const num = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : undefined);
+const country = (cc: string) => { const c = COUNTRIES.find((x) => x.cc === cc); return c ? (getLang() === 'tr' ? c.tr : c.en) : cc; };
+const KIND_TXT: Record<Kind, [string, string]> = { managerName: ['Menajer adı', 'Manager name'], avatar: ['Profil logosu', 'Profile logo'], clubName: ['Kulüp adı', 'Club name'], teamLogo: ['Takım simgesi', 'Team crest'] };
+const ERR_TXT: Record<string, [string, string]> = { username_taken: ['Bu ad başka bir hesapta kullanılıyor.', 'This name is already taken.'], bad_format: ['Ad biçimi uygun değil.', 'Invalid name format.'], banned_word: ['Bu ad kullanılamaz (yasak kelime).', 'This name is not allowed.'], same_value: ['Aynı değer seçildi; değişiklik yapılmadı, ücret alınmadı.', 'Same value; nothing changed, no charge.'], not_found: ['Hesap bulunamadı.', 'Account not found.'], noMoney: ['Yetersiz bakiye.', 'Insufficient balance.'] };
+const errText = (e: string) => { const m = ERR_TXT[e]; return m ? L(m[0], m[1]) : L('İşlem tamamlanamadı. Hiçbir şey değişmedi, ücret alınmadı.', 'The action could not be completed. Nothing changed and you were not charged.'); };
+
+/** Onay penceresi çekirdeği: önizleme + bakiye + ücret + işlem sonrası bakiye. Fiyat sunucuda doğrulanır; değiştiyse yeni fiyat gösterilip yeniden onay istenir. */
+function ChangeModal({ kind, onClose }: { kind: Kind; onClose: () => void }) {
+  const s = useStore((x) => x.save)!; const mut = useStore((x) => x.mutate); const prices = usePrices((x) => x.p); const opId = useRef(newOpId());
+  const isName = kind === 'managerName' || kind === 'clubName'; const cur = kind === 'managerName' ? s.username : kind === 'clubName' ? s.club.name : kind === 'avatar' ? s.avatar || '' : s.club.logo || '';
+  const [val, setVal] = useState(isName ? cur : ''); const [busy, setBusy] = useState(false); const [note, setNote] = useState(''); const [srv, setSrv] = useState<{ ok: boolean; err?: string }>({ ok: true }); const [shown, setShown] = useState<Prices>(prices); const price = priceOf(s, kind, shown); const first = isFirst(s, kind) && price === 0;
+  useEffect(() => { void loadPrices().then(setShown); }, []);
+  const fmtV = validateName as any; const local = isName ? (fmtV(kind as any, val, cur) as 'ok' | 'same' | 'format') : (val && val === cur ? 'same' : val ? 'ok' : 'none');
+  useEffect(() => { setSrv({ ok: true }); if (!isName || local !== 'ok') return; const t = setTimeout(async () => setSrv(await checkNameOnline(kind as any, val.normalize('NFKC').trim().replace(/\s+/g, ' '))), 350); return () => clearTimeout(t); }, [val]); // eslint-disable-line
+  const enough = s.money >= price; const after = s.money - price; const canGo = local === 'ok' && srv.ok && enough && !busy;
+  const msg = isName ? (local === 'format' ? L(kind === 'managerName' ? '3-16 karakter; harf, rakam, _ ve . kullanılabilir.' : '3-24 karakter; harf, rakam, boşluk . \' - kullanılabilir.', kind === 'managerName' ? '3-16 chars: letters, digits, _ and .' : '3-24 chars: letters, digits, space . \' -') : local === 'same' ? L('Mevcut adla aynı; değişiklik sayılmaz.', 'Same as current; not a change.') : !srv.ok ? errText(srv.err || '') : local === 'ok' ? L('✓ Uygun', '✓ Available') : '') : val === cur && val ? L('Zaten kullanılıyor.', 'Already in use.') : '';
+  const confirm = async () => {
+    if (!canGo) return; setBusy(true);
+    try {
+      const value = isName ? val.normalize('NFKC').trim().replace(/\s+/g, ' ') : val; const r = await commitServer(s, kind, value, price, shown.version, opId.current);
+      if (!r.ok) { if (r.err === 'price_changed' && r.prices) { const p = { ...(r.prices as Prices) }; usePrices.setState({ p }); setShown(p); setNote(L('Fiyat güncellendi. Yeni ücreti kontrol edip tekrar onaylayın.', 'The price was updated. Review the new price and confirm again.')); return; } raise({ key: `pf:err:${kind}`, sev: 'blocking', cat: 'general', title: L('İşlem tamamlanamadı', 'Action failed'), msg: errText(r.err) }); return; }
+      if (r.price !== price && r.price > s.money) { raise({ key: 'pf:bal', sev: 'blocking', cat: 'balance', title: L('Yetersiz bakiye', 'Insufficient balance'), msg: L('Güncel ücret için bakiyeniz yetersiz. Değişiklik uygulanmadı.', 'Your balance is insufficient for the current price. Nothing was applied.') }); return; }
+      let ok = false; mut((x: G.Save) => { ok = applyLocal(x, kind, value, r.price, opId.current).ok; });
+      if (ok) { raise({ key: `pf:ok:${opId.current}`, sev: 'info', cat: 'general', tone: 'green', title: L('Değişiklik uygulandı', 'Change applied'), msg: L(`${KIND_TXT[kind][0]} güncellendi${r.price ? ` • ${num(r.price)} altın düşüldü` : ' • ücretsiz'}.`, `${KIND_TXT[kind][1]} updated${r.price ? ` • ${num(r.price)} gold spent` : ' • free'}.`) }); onClose(); }
+      else raise({ key: 'pf:bal2', sev: 'blocking', cat: 'balance', title: L('Yetersiz bakiye', 'Insufficient balance'), msg: L('Bakiyeniz yetersiz; değişiklik uygulanmadı.', 'Insufficient balance; nothing applied.') });
+    } finally { setBusy(false); }
+  };
+  const list = kind === 'avatar' ? AVATARS : TEAM_LOGOS; const dir = kind === 'avatar' ? 'avatars' : 'team-logos';
+  const prev = () => kind === 'avatar' ? <Avatar id={val || cur} size={64} /> : kind === 'teamLogo' ? <Emblem club={{ ...s.club, logo: val || cur }} size={64} /> : null;
+  return <Modal onClose={busy ? () => undefined : onClose}><div className="pf-mod">
+    <h3 style={{ margin: 0 }}>{L(KIND_TXT[kind][0], KIND_TXT[kind][1])} {L('Değiştir', 'Change')}</h3>
+    {isName ? <><div className="pf-ab"><div><small className="mut">{L('Eski ad', 'Old name')}</small><b>{cur}</b></div><span>→</span><div><small className="mut">{L('Yeni ad', 'New name')}</small><b>{val.trim() || '—'}</b></div></div>
+      <input className="inp" value={val} onChange={(e) => setVal(e.target.value)} maxLength={kind === 'managerName' ? 16 : 24} autoFocus aria-label={L('Yeni ad', 'New name')} style={{ minHeight: 44 }} /><div className="sm" style={{ minHeight: 18, color: local === 'ok' && srv.ok ? '#4cc38a' : '#ff8b84' }}>{msg}</div></>
+      : <><div className="row" style={{ gap: 10, alignItems: 'center' }}>{prev()}<div className="sp"><small className="mut">{L('Seçili', 'Selected')}</small><div><b>{list.find(([k]) => k === (val || cur))?.[1]}</b></div>{kind === 'avatar' || kind === 'teamLogo' ? <small className="mut">{L('Seçmek ücret düşürmez; yalnız onayda uygulanır.', 'Picking is free; the charge applies on confirm.')}</small> : null}</div></div>
+        <div className="pf-lg" role="listbox" aria-label={L('Logo seç', 'Choose logo')}>{list.map(([id, nm]) => <button key={id} role="option" aria-selected={val === id} className={`${id === cur ? 'cur' : ''}${val === id ? ' sel' : ''}`} onClick={() => setVal(id)} title={nm}><img src={asset(`${dir}/${id}.png`)} alt={nm} loading="lazy" /><small>{nm}</small>{id === cur && <i className="pf-cur"><Icon name="check" size={10} /></i>}</button>)}</div>
+        {val === cur && val && <div className="sm mut">{L('Mevcut logo seçili; farklı bir logo seçin.', 'Current logo selected; pick a different one.')}</div>}</>}
+    <div className="pf-bal"><div><small className="mut">{L('Mevcut bakiye', 'Balance')}</small><b>{num(s.money)}</b></div><div><small className="mut">{L('Ücret', 'Price')}</small><b style={{ color: '#f6c647' }}>{first ? L('Ücretsiz (ilk seçim)', 'Free (first pick)') : price ? num(price) : L('Ücretsiz', 'Free')}</b></div><div><small className="mut">{L('İşlem sonrası', 'After')}</small><b style={{ color: enough ? undefined : '#ff8b84' }}>{num(after)}</b></div></div>
+    {note && <div className="sm" style={{ color: '#f59e0b' }}>{note}</div>}{!enough && <div className="sm" style={{ color: '#ff8b84' }}>{L('Bakiyeniz yetersiz.', 'Your balance is insufficient.')}</div>}
+    <div className="row" style={{ gap: 8 }}><button className="btn sec sp" onClick={onClose} disabled={busy}>{L('Vazgeç', 'Cancel')}</button><button className="btn sp" onClick={confirm} disabled={!canGo || (!isName && (!val || val === cur))} title={!canGo ? (msg || L('Koşullar sağlanmadı', 'Not eligible')) : undefined}>{kind === 'avatar' || kind === 'teamLogo' ? L('Satın Al ve Uygula', 'Buy & Apply') : L('Onayla', 'Confirm')}</button></div>
+  </div></Modal>;
+}
+
+function History({ onClose }: { onClose: () => void }) {
+  const s = useStore((x) => x.save)!; const h: any[] = (s as any).profileHist || [];
+  return <Modal onClose={onClose}><div className="pf-mod"><h3 style={{ margin: 0 }}>{L('Özelleştirme geçmişi', 'Customization history')}</h3><p className="sm mut" style={{ margin: 0 }}>{L('Yalnız sen görürsün.', 'Only you can see this.')}</p>
+    <div className="pf-hist">{h.length === 0 ? <div className="sm mut">{L('Henüz değişiklik yok.', 'No changes yet.')}</div> : h.map((x) => <div key={x.id} className="sm"><b>{L(KIND_TXT[x.kind as Kind][0], KIND_TXT[x.kind as Kind][1])}</b>: {x.from || '—'} → {x.to} • {x.price ? num(x.price) : L('ücretsiz', 'free')} • {new Date(x.at).toLocaleDateString(getLang() === 'tr' ? 'tr-TR' : undefined)}</div>)}</div>
+    <button className="btn sec" onClick={onClose}>{L('Kapat', 'Close')}</button></div></Modal>;
+}
+
+export function ProfileScreen() {
+  const s = useStore((x) => x.save)!; const go = useStore((x) => x.go); const prices = usePrices((x) => x.p); const [kind, setKind] = useState<Kind | null>(null); const [hist, setHist] = useState(false);
+  useEffect(() => { void loadPrices(); }, []);
+  const st = s.stats; const lg = G.leagueOf(s.leagueId); const need = useMemo(() => { try { return xpForNextLevel(s.managerLevel); } catch { return 0; } }, [s.managerLevel]);
+  const rate = st.played ? Math.round((st.won / st.played) * 100) : 0; const noData = st.played === 0;
+  const Row = ({ k, label, value, icon }: { k: Kind; label: string; value: string; icon: React.ReactNode }) => { const p = priceOf(s, k, prices); return <button className="pf-row" onClick={() => setKind(k)}><span className="pf-ic">{icon}</span><span className="sp"><b>{label}</b><small className="mut" style={{ display: 'block' }}>{value}</small></span><span className="pf-pr">{p === 0 ? L('Ücretsiz', 'Free') : num(p)}</span><span aria-hidden>›</span></button>; };
+  return <Page title={L('Menajer Profili', 'Manager Profile')} back><div className="pf">
+    <section className="pf-c pf-id" aria-label={L('Kimlik', 'Identity')}>
+      <div className="pf-who">{s.avatar ? <Avatar id={s.avatar} size={72} /> : <Emblem club={s.club} size={64} />}<div className="sp"><b className="pf-nm"><UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={20} /></b> {s.guest && <Tag>{L('Misafir', 'Guest')}</Tag>}
+        <div className="sm" style={{ color: '#f6c647' }}>{s.club.name}</div><div className="sm mut">{L('Menajer seviyesi', 'Manager level')} {s.managerLevel}</div><div className="sm mut">{country(s.club.country)} • {leagueName(lg, getLang())}</div></div></div>
+      {need > 0 && <div className="pf-xp" title={`${num(s.xp)} / ${num(need)} XP`}><i style={{ width: `${Math.min(100, Math.round((s.xp / need) * 100))}%` }} /><small>{num(s.xp)} / {num(need)} XP</small></div>}
+      <div className="pf-st"><div><b>{noData ? '—' : st.played}</b><small>{L('Toplam maç', 'Matches')}</small></div><div><b>{noData ? '—' : `${st.won}-${st.drawn}-${st.lost}`}</b><small>{L('G-B-M', 'W-D-L')}</small></div><div><b>{noData ? '—' : `%${rate}`}</b><small>{L('Kazanma oranı', 'Win rate')}</small></div><div><b>{s.trophies}</b><small>{L('Kupa', 'Trophies')}</small></div></div>
+      <div className="sm mut">{L('Klan', 'Clan')}: {s.clan ? `${s.clan.name} [${s.clan.tag}]` : L('Klan yok', 'No clan')} • {L('Hesap tarihi', 'Joined')}: {new Date(s.createdAt).toLocaleDateString(getLang() === 'tr' ? 'tr-TR' : undefined)} • ID: {s.club.id}</div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><button className="btn sec sm" onClick={() => go('careerHist')}>{L('Kariyer geçmişi', 'Career history')}</button><button className="btn sec sm" onClick={() => go('achievements')}>{L('Başarımlar', 'Achievements')}</button><button className="btn sec sm" onClick={() => setHist(true)}>{L('Özelleştirme geçmişi', 'Change history')}</button></div>
+    </section>
+    <section className="pf-c pf-cu" aria-label={L('Özelleştirme', 'Customization')}><h3 className="pf-h">{L('Profil Özelleştirme', 'Customization')}</h3>
+      <Row k="managerName" label={L('Menajer adı', 'Manager name')} value={s.username} icon={<Icon name="profile" size={18} />} />
+      <Row k="avatar" label={L('Profil logosu', 'Profile logo')} value={AVATARS.find(([k]) => k === s.avatar)?.[1] || L('Seçilmedi', 'Not chosen')} icon={s.avatar ? <Avatar id={s.avatar} size={26} /> : <Icon name="shield" size={18} />} />
+      <Row k="clubName" label={L('Kulüp adı', 'Club name')} value={s.club.name} icon={<Icon name="pen" size={18} />} />
+      <Row k="teamLogo" label={L('Takım simgesi', 'Team crest')} value={TEAM_LOGOS.find(([k]) => k === s.club.logo)?.[1] || L('Varsayılan', 'Default')} icon={<Emblem club={s.club} size={26} />} />
+      <p className="sm mut" style={{ margin: '6px 2px 0' }}>{L('Ücretler oyun içi altındır (gerçek para değil). İlk logo seçimi ücretsizdir. Aynı değeri seçmek ücret doğurmaz.', 'Prices are in-game gold (not real money). The first logo pick is free. Re-picking the same value costs nothing.')}</p>
+      <div className="pf-money">{L('Bakiye', 'Balance')}: <b>{num(s.money)}</b></div>
+    </section>
+    <FavCard compact />
+    {kind && <ChangeModal kind={kind} onClose={() => setKind(null)} />}{hist && <History onClose={() => setHist(false)} />}
+  </div></Page>;
+}

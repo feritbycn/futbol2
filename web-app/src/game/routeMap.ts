@@ -54,6 +54,7 @@ export const ROUTE_MAP: Record<string, { main: Main; tab: string }> = {
   community: { main: 'center', tab: 'Haberler ve Sosyal' },
   seasonPass: { main: 'center', tab: 'Koleksiyon ve sezon' },
   favTeam: { main: 'center', tab: 'Taraftarlar' },
+  liveScore: { main: 'center', tab: 'Taraftarlar' },
   autotd: { main: 'team', tab: 'Teknik Direktör Merkezi' },
   gmarket: { main: 'transfer', tab: 'Online Pazar' },
   tactics: { main: 'team', tab: 'Taktikler' },

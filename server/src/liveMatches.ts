@@ -9,9 +9,13 @@ const RESULT_MS = 15 * 60_000, PRE_MS = 10 * 60_000, STALE_MS = 3 * 60_000;
 export const NEUTRAL = { name: 'Rakip Takım', short: 'RKP', neutral: true as const, crest: null };
 export const LABEL = 'GERÇEK MAÇ • Temsili takım isimleri';
 const norm = (s: string) => String(s || '').normalize('NFKC').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-/** Kaynak aralığı politikası (sn): maç yok 6 saat, maç günü 30 dk, son 10 dk 60 sn, canlı = kaynak ayarı, devre arası 60 sn. Kaynak sınırı daha yavaşsa o uygulanır. */
+/** Kaynak aralığı politikası (sn): bilinen maç yok → 30 dk (maçı kaçırmamak için; 6 saat yalnız en yakın maç 24 saatten uzaksa), maç günü 30 dk,
+ *  başlamadan 10 dk önce 60 sn, planlı başlama çevresinde (±5 dk) canlı aralık, canlı = kaynak ayarı, devre arası 60 sn, bitişte kısa doğrulama. Kaynak sınırı daha yavaşsa o uygulanır.
+ *  Bir sonraki kontrol, başlamadan ~10 dk öncesine denk gelecek şekilde ayrıca kısaltılır (30 dk rutini yüzünden maç kaçmaz). */
 export function pollDelaySec(src: Pick<LfSource, 'intervalSec' | 'minIntervalSec'>, m?: { status: MStatus; startUtc?: number }, now = Date.now()): number {
-  const lim = Math.max(src.intervalSec, src.minIntervalSec || 15); if (!m || m.status === 'planned') { if (!m?.startUtc) return 6 * 3600; const d = m.startUtc - now; if (d > 24 * 3600_000) return 6 * 3600; if (d > 10 * 60_000) return Math.max(1800, lim); return Math.max(60, lim); }
+  const lim = Math.max(src.intervalSec, src.minIntervalSec || 15);
+  if (!m) return 1800;
+  if (m.status === 'planned') { if (!m.startUtc) return 1800; const d = m.startUtc - now; if (d > 24 * 3600_000) return 6 * 3600; if (d > 10 * 60_000) return Math.max(Math.min(1800, Math.round((d - 10 * 60_000) / 1000)), lim); if (d > -5 * 60_000 && d <= 60_000) return lim; return Math.max(60, lim); }
   if (m.status === 'live') return lim; if (m.status === 'ht') return Math.max(60, lim); if (m.status === 'ft') return Math.max(300, lim); return 3600;
 }
 export class LiveMatches {

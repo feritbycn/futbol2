@@ -44,6 +44,7 @@ import { TransferDeals, uKey } from './transferDeals';
 import { UserWallet, RoutedWallet } from './transferWallets';
 import { ClanTransfer } from './clanTransfer';
 import { TransferAlerts } from './transferAlerts';
+import { ProfileCfg } from './profileCfg';
 import { LiveFootball } from './liveFootball';
 import { LiveMatches } from './liveMatches';
 import { cKey } from './transferDeals';
@@ -284,9 +285,18 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/lf/live', auth, async (q, r) => { const uid = Number((q as any).user.id); r.set('Cache-Control', 'no-store'); const v = await lm.publicView(uid); r.json({ ...v, enabled: v.enabled && (await lfOn()) || !!v.test }); });
   lm.emit = (teamId, ev, v) => { void (async () => { try { if (v.test || !(await lfOn()) || !(await lf.cfg()).enabled || !pushRef) return; const t = await lf.team(teamId); if (!t) return; const kind = ev.kind === 'goal' ? 'goal' : ev.kind === 'start' ? 'start' : ev.kind === 'ht' ? 'ht' : ev.kind === 'ft' ? 'ft' : ''; if (!kind) return; const sc = `${ev.score[0]} – ${ev.score[1]}`;
     const txt: Record<string, [string, string]> = { goal: [`${t.publicName}: gol! ${sc}`, `${t.publicName}: goal! ${sc}`], start: [`${t.publicName} maçı başladı`, `${t.publicName} match has started`], ht: [`Devre arası ${sc}`, `Half-time ${sc}`], ft: [`Maç sonucu ${sc}`, `Full-time ${sc}`] };
-    for (const r of await store.kvList('lf:pref:')) { const uid = Number(r.key.split(':').pop()); const p = r.value as any; if (p.teamId !== teamId || !p.notif?.[kind]) continue; await (pushRef as any).notify(uid, `lf:${v.match.providerMatchId}:${ev.id}`, { tpl: 'liveMatch', go: 'matches', params: { tr: txt[kind][0], en: txt[kind][1] } }).catch(() => undefined); } } catch { /* bildirim hatası skoru bozmaz */ } })(); };
+    for (const r of await store.kvList('lf:pref:')) { const uid = Number(r.key.split(':').pop()); const p = r.value as any; if (p.teamId !== teamId || !p.notif?.[kind]) continue; await (pushRef as any).notify(uid, `lf:${v.match.providerMatchId}:${ev.id}`, { tpl: 'liveMatch', go: 'liveScore', params: { tr: txt[kind][0], en: txt[kind][1] } }).catch(() => undefined); } } catch { /* bildirim hatası skoru bozmaz */ } })(); };
   const LFA = (h: (q: any) => Promise<any>) => async (q: any, r: any) => { try { const o = await h(q); r.status(o && o.ok === false ? 400 : 200).json(o); } catch (e: any) { r.status(500).json({ ok: false, err: 'internal' }); } };
   const who = (q: any) => String(q.admin?.name || 'admin');
+  // ---- V4.0.5 profil özelleştirme ücretleri (fiyat sunucuda otoriter; ücretler admin panelinden)
+  const pcfg = new ProfileCfg(store, cfg.now || Date.now);
+  app.get('/api/profile/prices', async (_q, r) => { r.setHeader('Cache-Control', 'no-store'); r.json({ ok: true, prices: await pcfg.prices() }); });
+  app.post('/api/profile/check', auth, async (q, r) => { const u = (q as any).user; const k = q.body?.kind === 'clubName' ? 'clubName' : 'managerName'; const c = await pcfg.checkName(u.id, k, q.body?.value); r.status(c.ok ? 200 : 400).json(c); });
+  app.get('/api/profile/history', auth, async (q, r) => { const u = (q as any).user; r.json({ ok: true, items: await pcfg.history(u.id) }); });
+  app.post('/api/profile/change', auth, async (q, r) => { const u = (q as any).user; const b = q.body || {}; const o = await pcfg.change(u.id, { kind: b.kind, to: String(b.to ?? ''), from: b.from === undefined ? undefined : String(b.from), opId: String(b.opId || ''), priceVersion: Number(b.priceVersion), first: !!b.first, balBefore: typeof b.balBefore === 'number' ? b.balBefore : undefined, source: 'app' }); r.status(o.ok ? 200 : o.err === 'price_changed' ? 409 : 400).json(o); });
+  app.get('/admin/profile/prices', admin, async (_q, r) => r.json({ ok: true, prices: await pcfg.prices(), audit: await pcfg.audit(50) }));
+  app.put('/admin/profile/prices', admin, LFA(async (q) => pcfg.setPrices(q.body || {}, who(q), String(q.body?.reason || ''))));
+  app.get('/admin/profile/log', admin, async (_q, r) => r.json({ ok: true, items: await pcfg.log(200) }));
   app.get('/admin/lf/overview', admin, LFA(async () => { const teams = await lf.teams(); const srcs = await lf.sources(); const c = await lf.cfg(); const live = (await store.kvList('lf:view:')).map((x) => x.value as any).filter((v) => ['live', 'ht'].includes(v.match.status)); return { cfg: c, flag: await lfOn(), teams: teams.length, published: teams.filter((t) => t.status === 'yayinda').length, activeSources: srcs.filter((s) => s.enabled && !s.paused).length, liveMatches: live.length, badSources: (await store.kvList('lf:fail:')).length, lastOk: Math.max(0, ...live.map((v) => v.updatedAt)) }; }));
   app.put('/admin/lf/cfg', admin, LFA(async (q) => lf.setCfg({ enabled: q.body?.enabled, allowedHosts: q.body?.allowedHosts, testers: q.body?.testers } as any, who(q), String(q.body?.reason || ''))));
   app.get('/admin/lf/teams', admin, LFA(async (q) => { const n = String(q.query.q || '').toLowerCase(); const st = q.query.status; const all = (await lf.teams()).filter((t) => (!st || t.status === st) && (!q.query.country || t.country === q.query.country) && (!n || [t.realName, t.publicName, t.publicShort, ...t.alts].some((x) => x.toLowerCase().includes(n)))); const page = Math.max(1, Number(q.query.page) || 1), size = Math.min(100, Number(q.query.size) || 25); return { total: all.length, page, size, teams: all.slice((page - 1) * size, page * size) }; }));
@@ -351,7 +361,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });
-  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket'])); registerPush(app, push, auth); pushRef = push;
+  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam'])); registerPush(app, push, auth); pushRef = push;
   clans.onEvent = async (e) => { // başvuru/karar/davet bildirimleri: idempotent anahtar; hata üyelik işlemini bozmaz; başvuru notu/kişisel veri taşımaz
     const c = await clans.clanOf(e.uid).catch(() => undefined); const cl = await store.kvGet(`clan:${e.clanId}`) as any;
     if (e.type === 'apply') { for (const m of Object.values(cl?.members || {}) as any[]) if (['leader', 'deputy', 'officer'].includes(m.role) && S.can(m.role, 'approve')) await push.notify(m.userId, e.key, { tpl: 'clanApply', go: 'clanApps', params: { name: cl?.name || '' } }); }

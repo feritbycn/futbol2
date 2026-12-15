@@ -7,6 +7,8 @@ export interface Store {
   createUser(u: Omit<User, 'id' | 'createdAt' | 'banned'>): Promise<User | 'taken'>;
   byName(name: string): Promise<User | undefined>; byId(id: number): Promise<User | undefined>;
   saveClub(c: ClubRec): Promise<void>; clubOf(userId: number): Promise<ClubRec | undefined>;
+  /** Giriş adını değiştirir (kullanıcı ID'si, oturumlar ve ilişkiler sabit kalır). Başka hesapta varsa 'taken'. */
+  rename(id: number, username: string): Promise<true | 'taken' | 'not_found'>;
   listUsers(): Promise<User[]>; ban(id: number, v: boolean): Promise<void>; setPass(id: number, passHash: string): Promise<void>; delUser(id: number): Promise<void>;
   kvGet(key: string): Promise<any | undefined>; kvPut(key: string, value: any): Promise<void>; kvList(prefix: string): Promise<{ key: string; value: any }[]>; kvDel(key: string): Promise<void>;
   /** Benzersiz olay anahtarı: yalnız ilk yazan true alır (idempotent ödül/olay). */
@@ -23,6 +25,7 @@ export class MemoryStore implements Store {
   async byName(n: string) { return [...this.users.values()].find((x) => x.username.toLowerCase() === n.toLowerCase()); }
   async byId(id: number) { return this.users.get(id); }
   async saveClub(c: ClubRec) { this.clubs.set(c.userId, c); }
+  async rename(id: number, n: string) { const u = this.users.get(id); if (!u) return 'not_found' as const; if ([...this.users.values()].some((x) => x.id !== id && x.username.toLowerCase() === n.toLowerCase())) return 'taken' as const; u.username = n; return true as const; }
   async clubOf(id: number) { return this.clubs.get(id); }
   async listUsers() { return [...this.users.values()]; }
   async ban(id: number, v: boolean) { const u = this.users.get(id); if (u) u.banned = v; }
@@ -68,6 +71,7 @@ export class PgStore implements Store {
   }
   async byName(n: string) { const r = await this.pool.query('SELECT * FROM users WHERE LOWER(username)=LOWER($1)', [n]); return r.rows[0] ? this.row(r.rows[0]) : undefined; }
   async byId(id: number) { const r = await this.pool.query('SELECT * FROM users WHERE id=$1', [id]); return r.rows[0] ? this.row(r.rows[0]) : undefined; }
+  async rename(id: number, n: string) { try { const r = await this.pool.query('UPDATE users SET username=$2 WHERE id=$1', [id, n]); return r.rowCount ? (true as const) : ('not_found' as const); } catch (e: any) { if (e.code === '23505') return 'taken' as const; throw e; } }
   async saveClub(c: ClubRec) { await this.pool.query('DELETE FROM clubs WHERE user_id=$1', [c.userId]); await this.pool.query('INSERT INTO clubs(user_id,name,short,country,gender,colors,emblem,seed) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', [c.userId, c.name, c.short, c.country, c.gender, JSON.stringify(c.colors), JSON.stringify(c.emblem), c.seed]); }
   async clubOf(id: number) { const r = await this.pool.query('SELECT * FROM clubs WHERE user_id=$1', [id]); const x = r.rows[0]; return x ? { userId: id, name: x.name, short: x.short, country: x.country, gender: x.gender, colors: x.colors, emblem: x.emblem, seed: x.seed } : undefined; }
   async listUsers() { return (await this.pool.query('SELECT * FROM users ORDER BY id DESC LIMIT 500')).rows.map((r) => this.row(r)); }

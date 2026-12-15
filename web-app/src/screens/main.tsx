@@ -3,6 +3,10 @@ import * as TX from '../game/tactics';
 import * as TR from '../game/train';
 import { fatLevel, effFatigue, FAT_COLOR } from '@fi/shared';
 import { FormationMini } from '../ui/FormationMini';
+import { BenchStrip } from '../ui/BenchStrip';
+import * as MDY from '../game/matchday';
+import * as TW from '../game/transferWindow';
+import * as WM from '../game/worldmkt';
 import { nextUserMatch } from '../game/fixtureHub';
 import type { CupKind } from '@fi/shared';
 import { CompPicker, CupStandings } from './compStandings';
@@ -185,7 +189,7 @@ export function PitchLineup({ s, selected, onTap }: { s: G.Save; selected: strin
     <div className="pitch" ref={ref} style={{ height: L.H }}>
       <PitchBg />
       {L.cells.map((c) => { const p = byId.get(s.lineupIds[c.i]); if (!p) return null; const sl = f.slots[c.i];
-        return <div key={p.id} className="pslot" style={{ left: c.x, top: c.y }}><i className="fatdot" title={fatLevel(effFatigue(p))} style={{ background: FAT_COLOR[fatLevel(effFatigue(p))] }} /><PlayerCard p={p} variant="mini" width={L.cw} pos={sl.pos} warnPos={wrongPos(p, sl.pos)} bad={!isAvailable(p)} selected={selected === p.id} onClick={() => onTap(p.id)} /></div>; })}
+        return <div key={p.id} className="pslot" data-pid={p.id} style={{ left: c.x, top: c.y }}><i className="fatdot" title={fatLevel(effFatigue(p))} style={{ background: FAT_COLOR[fatLevel(effFatigue(p))] }} /><PlayerCard p={p} variant="mini" width={L.cw} pos={sl.pos} warnPos={wrongPos(p, sl.pos)} bad={!isAvailable(p)} selected={selected === p.id} onClick={() => onTap(p.id)} /></div>; })}
     </div>
   );
 }
@@ -211,6 +215,23 @@ function PowerPanel({ s }: { s: G.Save }) {
   );
 }
 export const FORM5 = (s: G.Save): ('W' | 'D' | 'L')[] => [...s.history].slice(0, 5).reverse().map((h) => (h.gf > h.ga ? 'W' : h.gf === h.ga ? 'D' : 'L'));
+
+/** Yedek↔ilk 11 değişim karşılaştırması: değişim ONAYA kadar uygulanmaz. Güç tahmini gerçek takım gücü fonksiyonundan hesaplanır. */
+function SwapCompare({ s, a, b, onClose, onOk }: { s: G.Save; a: string; b: string; onClose: () => void; onOk: () => void }) {
+  const tr = getLang() === 'tr'; const pa = s.players.find((p) => p.id === a), pb = s.players.find((p) => p.id === b); const idx = s.lineupIds.indexOf(b);
+  if (!pa || !pb || idx < 0) return null; const f = getFormation(s.formationId); const slot = f.slots[idx]?.pos;
+  const after = { ...s, lineupIds: s.lineupIds.map((i) => (i === b ? a : i)), benchIds: s.benchIds.map((i) => (i === a ? b : i)) } as G.Save;
+  const p0 = Math.round(G.setupPower(G.mySetup(s)).effective), p1 = Math.round(G.setupPower(G.mySetup(after)).effective), d = p1 - p0;
+  const warns: string[] = []; if (wrongPos(pa, slot)) warns.push(tr ? `${pa.name} bu mevkide (${slot}) oynamaya uygun değil, ceza alır.` : `${pa.name} is out of position at ${slot}; penalty applies.`);
+  if (pa.injury) warns.push(tr ? 'Sakat oyuncu sahaya konulamaz.' : 'Injured player cannot start.'); if (pa.suspension > 0) warns.push(tr ? 'Oyuncu cezalı.' : 'Player is suspended.'); if (fatLevel(effFatigue(pa)) === 'exhausted') warns.push(tr ? 'Aşırı yorgun: sakatlık riski yüksek.' : 'Exhausted: high injury risk.');
+  const blocked = !!pa.injury || pa.suspension > 0; const row = (p: Player, lab: string) => <div className="cmp-p"><small className="mut">{lab}</small><PlayerCard p={p} variant="mini" width={64} /><b className="sm">{p.name.split(' ').slice(-1)[0]}</b><span className="sm">OVR {p.ovr} · {Math.round(p.fitness)}%</span></div>;
+  return <Modal onClose={onClose}><h3 style={{ marginTop: 0 }}>{tr ? 'Oyuncu değişikliği' : 'Swap players'}</h3>
+    <div className="cmp"><div>{row(pb, tr ? 'Çıkan' : 'Out')}</div><span className="cmp-ar">⇄</span><div>{row(pa, tr ? 'Giren' : 'In')}</div></div>
+    <p className="sm" style={{ textAlign: 'center' }}>{tr ? 'Takım gücü' : 'Team power'}: <b>{p0}</b> → <b style={{ color: d > 0 ? 'var(--green)' : d < 0 ? 'var(--red)' : undefined }}>{p1}</b> ({d > 0 ? '+' : ''}{d}) · {tr ? 'Mevki' : 'Slot'}: {slot}</p>
+    {warns.map((w) => <p key={w} className="sm" style={{ color: 'var(--red)', margin: '2px 0' }}>⚠ {w}</p>)}
+    <div className="row" style={{ gap: 8, marginTop: 10 }}><button className="btn sec sp" onClick={onClose}>{tr ? 'Vazgeç' : 'Cancel'}</button><button className="btn sp" disabled={blocked} title={blocked ? (tr ? 'Bu oyuncu şu an oynayamaz' : 'This player cannot play now') : ''} onClick={onOk}>{tr ? 'Onayla' : 'Confirm'}</button></div></Modal>;
+}
+
 export function Team() {
   const s = useSave(), mut = useStore((x) => x.mutate), go = useStore((x) => x.go);
   const [sel, setSel] = useState<string | null>(null), [detail, setDetail] = useState<Player | null>(null), [block, setBlock] = useState<Player | null>(null);
@@ -224,8 +245,12 @@ export function Team() {
       else if (lj >= 0) { x.lineupIds[lj] = a; if (bi >= 0) x.benchIds[bi] = b; else x.benchIds.unshift(b); }
       x.benchIds = [...new Set(x.benchIds)].filter((q) => !x.lineupIds.includes(q)).slice(0, 9);
     }); setSel(null); };
+  const [cmp, setCmp] = useState<{ a: string; b: string } | null>(null); // a = yedek, b = sahadaki
+  const benchP = s.benchIds.map((i) => byId.get(i)).filter(Boolean) as Player[]; const locked = MDY.isLocked(s);
+  const askSwap = (a: string, b: string) => { const inL = (i: string) => s.lineupIds.includes(i); if (inL(a) === inL(b)) return swap(a, b); const ben = inL(a) ? b : a, pit = inL(a) ? a : b; setSel(null); setCmp({ a: ben, b: pit }); };
   const tap = (id: string) => {
     if (!sel) return setSel(id);
+    if (sel !== id && s.lineupIds.includes(sel) !== s.lineupIds.includes(id)) return askSwap(sel, id);
     if (sel === id) { setDetail(byId.get(id) as Player); return setSel(null); }
     { const inL = (i: string) => s.lineupIds.includes(i); const enter = inL(sel) && !inL(id) ? byId.get(id) : !inL(sel) && inL(id) ? byId.get(sel) : undefined; if (enter && enter.suspension > 0) { setBlock(enter); return setSel(null); }
       // aşırı yorgun oyuncuyu ilk 11'e alırken küçük uyarı (aynı oyuncu için bir kez sorulur)
@@ -265,8 +290,9 @@ export function Team() {
       {riskP && <Modal onClose={() => setRiskP(null)}><h3 style={{ marginTop: 0, color: '#ef4444' }}><Icon name="warn" size={18} /> {getLang() === 'tr' ? 'YÜKSEK SAKATLIK RİSKİ' : 'HIGH INJURY RISK'}</h3><p className="sm"><b>{riskP.p.name}</b> · {getLang() === 'tr' ? 'Kondisyon' : 'Fitness'} %{Math.round(riskP.p.fitness)}</p><p className="sm mut">{getLang() === 'tr' ? 'Bu futbolcu son dönemde çok yoruldu; yorgun şekilde oynarsa sakatlanma ihtimali belirgin artar. Dinlendirilmesi öneriliyor.' : 'This player is exhausted; playing tired raises injury risk sharply. Rest is recommended.'}</p><div className="row" style={{ gap: 8 }}><button className="btn" onClick={() => { const id = riskP.p.id; mut((x: G.Save) => TR.startRest(x, [id])); setRiskP(null); }}>{getLang() === 'tr' ? 'Dinlendir' : 'Rest'}</button><button className="btn sec" onClick={() => { const r = riskP; setRiskOk((o) => new Set(o).add(r.p.id)); setRiskP(null); swap(r.a, r.b); }}>{getLang() === 'tr' ? 'Yine de devam et' : 'Continue anyway'}</button></div></Modal>}
       {block && <Modal onClose={() => setBlock(null)}><h3 style={{ marginTop: 0 }}>{getLang() === 'tr' ? 'Cezalı futbolcu' : 'Suspended player'}</h3><p className="sm">{block.name}: {getLang() === 'tr' ? 'Bu futbolcu kart cezası nedeniyle karşılaşmada forma giyemez.' : 'This player cannot play because of a card suspension.'}</p><button className="btn full" onClick={() => { setBlock(null); go('discipline', { focus: block.id }); }}>{getLang() === 'tr' ? 'Disiplin Merkezine Git' : 'Go to Discipline Center'}</button><button className="btn full" style={{ marginTop: 6 }} onClick={() => { mut((x: G.Save) => G.autoPick(x)); setBlock(null); }}>{getLang() === 'tr' ? 'Uygun Yedek Oyuncu Seç' : 'Pick eligible replacement'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setBlock(null)}>{getLang() === 'tr' ? 'İptal' : 'Cancel'}</button></Modal>}
       </div>
-          <div className="o-pitch"><PitchLineup s={s} selected={sel} onTap={tap} />
-          <p className="sm mut" style={{ margin: '6px 2px 10px' }}>{t('team.dragHint')}</p></div>
+          <div className="o-pitch"><div className="pit-area"><PitchLineup s={s} selected={sel} onTap={tap} /></div>
+          <p className="sm mut pit-hint" style={{ margin: '6px 2px 6px' }}>{t('team.dragHint')}</p>
+          <BenchStrip bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={(id) => setSel((c) => (c === id ? null : id))} onDropOn={(bid, pid) => askSwap(bid, pid)} /></div>
         </div>
         <div className={`tc-r o-mgr${mgrOpen ? ' open' : ''}`}>
       <div className="mgrid" style={{ gridTemplateColumns: 'repeat(12,1fr)' }}>
@@ -277,6 +303,7 @@ export function Team() {
       </div>
         </div>
       </div>
+      {cmp && <SwapCompare s={s} a={cmp.a} b={cmp.b} onClose={() => setCmp(null)} onOk={() => { const c = cmp; setCmp(null); const enter = byId.get(c.a); if (enter && enter.suspension > 0) return setBlock(enter); if (enter && fatLevel(effFatigue(enter)) === 'exhausted' && !riskOk.has(enter.id)) return setRiskP({ p: enter, a: c.a, b: c.b }); swap(c.a, c.b); }} />}
       {detail && <PlayerDetail p={byId.get(detail.id) || detail} ctx="squad" onClose={() => setDetail(null)} />}
     </Page>
   );
@@ -398,6 +425,7 @@ type TTab = 'market' | 'mine' | 'watch' | 'offers' | 'loans';
 interface Flt { minOvr: number; maxAge: number; minPot: number; minStars: number; maxPrice: number; country: string; type: 'all' | 'sale' | 'loan' }
 const FLT0: Flt = { minOvr: 0, maxAge: 99, minPot: 0, minStars: 0, maxPrice: 1e12, country: '', type: 'all' };
 function TransferRow({ p, s, mode, onOpen, onBuy, onLoan, onSell }: { p: Player; s: G.Save; mode: TTab; onOpen: () => void; onBuy?: () => void; onLoan?: () => void; onSell?: () => void }) {
+  const own0 = (p as any)._seller !== undefined ? (p as any)._seller : WM.ownerOf(s, p.id); const gk = mode === 'mine' ? 'sell' : own0 === null ? 'free' : 'buy'; const gt = TW.gate(s, gk as TW.GateKind, p.id); const closed = !gt.ok; const why = getLang() === 'tr' ? 'Transfer dönemi kapalı: bu işlem şimdi yapılamaz.' : 'Transfer window is closed: this action is unavailable now.';
   const mut = useStore((x) => x.mutate), watched = (s.watchlist || []).includes(p.id), loanL = G.isLoanListing(p);
   const price = mode === 'mine' ? G.salePrice(s, p) : p.marketValue;
   return (
@@ -412,10 +440,10 @@ function TransferRow({ p, s, mode, onOpen, onBuy, onLoan, onSell }: { p: Player;
       <div className="rt" onClick={(e) => e.stopPropagation()}>
         <button className={`heart ${watched ? 'on' : ''}`} onClick={() => mut((x: G.Save) => G.toggleWatch(x, p.id))} aria-label="watch"><Icon name={watched ? 'heartFill' : 'heart'} size={22} /></button>
         <div className="price"><Icon name="coin" size={16} />{money(price)}</div>
-        {mode === 'mine' ? <button className="btn danger sm" onClick={onSell}>{t('transfer.sell')}</button>
-          : loanL ? <div className="col" style={{ gap: 4, alignItems: 'flex-end' }}><button className="btn green sm" onClick={onLoan}>{t('transfer.loan')}</button><span className="sm mut">{LOAN_MATCHES['5']} {t('common.matches')} · {fmt(loanFee(p.marketValue, 5))}</span></div>
-            : <button className="btn green sm" onClick={onBuy}><Icon name="cart" size={14} /> {t('common.buy')}</button>}
-      </div>
+        {mode === 'mine' ? <button className="btn danger sm" disabled={closed} title={why} onClick={onSell}>{closed && <Icon name="lock" size={13} />} {t('transfer.sell')}</button>
+          : loanL ? <div className="col" style={{ gap: 4, alignItems: 'flex-end' }}><button className="btn green sm" disabled={closed} title={why} onClick={onLoan}>{closed && <Icon name="lock" size={13} />} {t('transfer.loan')}</button><span className="sm mut">{LOAN_MATCHES['5']} {t('common.matches')} · {fmt(loanFee(p.marketValue, 5))}</span></div>
+            : <button className="btn green sm" disabled={closed} title={why} onClick={onBuy}><Icon name={closed ? 'lock' : 'cart'} size={14} /> {t('common.buy')}</button>}
+      {closed && <span className="sm mut tr-why">{why}</span>}</div>
     </div>
   );
 }

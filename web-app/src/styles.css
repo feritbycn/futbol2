@@ -1568,11 +1568,58 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 @media (max-height:420px){.alm{padding:10px 12px}.alm-b{font-size:13px}}
 
 /* ===== V4.0.4.1 yüzen canlı skor kapsülü ===== */
-.lfb{position:fixed;z-index:900;touch-action:none;user-select:none;cursor:grab;display:flex;flex-direction:column;justify-content:center;padding:3px 8px;border-radius:14px;background:linear-gradient(180deg,rgba(18,48,110,.96),rgba(8,23,60,.97));border:1px solid #e6c35c;box-shadow:0 4px 14px rgba(0,0,0,.5);color:#fff;transition:box-shadow .25s}
+.lfb{position:fixed;z-index:55;touch-action:none;user-select:none;cursor:grab;display:flex;flex-direction:column;justify-content:center;padding:3px 8px;border-radius:14px;background:linear-gradient(180deg,rgba(18,48,110,.96),rgba(8,23,60,.97));border:1px solid #e6c35c;box-shadow:0 4px 14px rgba(0,0,0,.5);color:#fff;transition:box-shadow .25s}
 .lfb:focus-visible{outline:2px solid #fff;outline-offset:2px}.lfb.old{opacity:.82}.lfb.goal{box-shadow:0 0 0 2px #4cc38a,0 0 18px rgba(76,195,138,.7)}.lfb.conc{box-shadow:0 0 0 2px #e0584f,0 0 12px rgba(224,88,79,.5)}.lfb.rm{transition:none}
 .lfb-r{display:flex;align-items:center;justify-content:space-between;gap:4px}.lfb-s{font-size:19px;letter-spacing:.5px;font-variant-numeric:tabular-nums}.lfb-m{display:flex;align-items:center;justify-content:center;gap:4px;font-size:11px;color:#cfe0ff;line-height:1}
 .lfb-dot{width:7px;height:7px;border-radius:50%;background:#4cc38a;display:inline-block}.lfb-crest{width:22px;height:22px;border-radius:50%;background:#16306b;border:1px solid #e6c35c;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:#e6c35c}
 .lfb-fx{position:absolute;top:-16px;left:50%;transform:translateX(-50%);background:#4cc38a;color:#06210f;font-weight:800;font-size:11px;padding:1px 8px;border-radius:8px}
-.lfb-menu{position:fixed;z-index:901;width:210px;background:#0c2150;border:1px solid #e6c35c;border-radius:10px;display:flex;flex-direction:column;overflow:hidden}.lfb-menu button{min-height:44px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.08);color:#fff;text-align:start;padding:0 12px}
-.lfb-card{position:fixed;z-index:901;width:min(360px,calc(100vw - 12px));max-height:min(300px,calc(100vh - 12px));overflow:auto;background:linear-gradient(180deg,rgba(18,48,110,.98),rgba(8,23,60,.98));border:1px solid #e6c35c;border-radius:14px;padding:10px 12px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+.lfb-menu{position:fixed;z-index:57;width:210px;background:#0c2150;border:1px solid #e6c35c;border-radius:10px;display:flex;flex-direction:column;overflow:hidden}.lfb-menu button{min-height:44px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.08);color:#fff;text-align:start;padding:0 12px}
+.lfb-card{position:fixed;z-index:56;width:min(360px,calc(100vw - 12px));max-height:min(300px,calc(100vh - 12px));overflow:auto;background:linear-gradient(180deg,rgba(18,48,110,.98),rgba(8,23,60,.98));border:1px solid #e6c35c;border-radius:14px;padding:10px 12px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.55)}
 .lfb-tag{font-size:10px;letter-spacing:.8px;color:#e6c35c;border:1px solid #e6c35c;border-radius:6px;padding:1px 6px}.lfb-cn{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0 2px}.lfb-t{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}.lfb-big{font-size:24px}.lfb-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+
+/* ===== V4.0.5 premium profil + tuttuğum takım ===== */
+.pf{grid-column:1/-1;width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;align-items:start;padding:2px 2px 14px}
+.pf-c{background:linear-gradient(180deg,rgba(14,32,76,.96),rgba(8,20,50,.97));border:1px solid #2a4a9a;border-radius:14px;padding:10px 12px;min-width:0;box-shadow:0 0 0 1px rgba(246,198,71,.12) inset}
+.pf-c.pf-fav{border-color:#e6c35c88}.pf-h{margin:0 0 6px;font-size:15px;color:#f6c647;letter-spacing:.2px}
+.pf-who{display:flex;gap:10px;align-items:center;margin-bottom:6px}.pf-nm{font-size:17px}
+.pf-xp{position:relative;height:16px;border-radius:8px;background:#0a1534;border:1px solid #2a4a9a;overflow:hidden;margin:4px 0 8px}.pf-xp i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#a87a12,#ffe38a)}.pf-xp small{position:relative;display:block;text-align:center;font-size:10px;line-height:14px;color:#fff;text-shadow:0 1px 2px #000}
+.pf-st{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0 8px;text-align:center}.pf-st>div{background:#0a1736;border:1px solid #1c3a80;border-radius:10px;padding:5px 2px}.pf-st b{display:block;font-size:15px}.pf-st small{font-size:10px;color:#8fa6d6}
+.pf-row{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;margin:0 0 6px;padding:6px 10px;text-align:start;background:#0c1b42;border:1px solid #2a4a9a;border-radius:12px;color:inherit;cursor:pointer}.pf-row:hover,.pf-row:focus-visible{border-color:#f6c647}
+.pf-ic{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;color:#f6c647}.pf-pr{font-weight:700;color:#f6c647;background:#2b2207;border:1px solid #a87a12;border-radius:999px;padding:2px 10px;font-size:12px;white-space:nowrap}
+.pf-money{margin-top:6px;font-size:12px;color:#8fa6d6}
+.pf-sw{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:4px 2px;background:none;border:0;color:inherit;text-align:start;cursor:pointer;font-size:13px}.pf-tg{width:40px;height:22px;border-radius:12px;background:#27345a;position:relative;flex:none;transition:background .15s}.pf-tg i{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}.pf-tg.on{background:#2fd36b}.pf-tg.on i{left:20px}
+.fv-cur{display:flex;gap:10px;align-items:center;margin:4px 0 8px}.fv-crest{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:50%;background:#16306b;border:1px solid #e6c35c;color:#e6c35c}.fv-crest img{object-fit:contain}
+.fv-pick{display:flex;flex-direction:column;gap:6px;max-height:calc(100dvh - 40px);width:min(520px,92vw)}.fv-list{overflow:auto;flex:1;min-height:90px;max-height:46vh;display:flex;flex-direction:column;gap:4px}.fv-it{display:flex;gap:8px;align-items:center;min-height:48px;padding:4px 8px;background:#0c1b42;border:1px solid #2a4a9a;border-radius:10px;color:inherit;text-align:start;cursor:pointer}.fv-it.on{border-color:#f6c647;background:#162a5c}
+.pf-mod{display:flex;flex-direction:column;gap:8px;max-height:calc(100dvh - 36px);overflow:auto;width:min(480px,92vw)}.pf-ab{display:flex;align-items:center;gap:10px}.pf-ab>div{flex:1;min-width:0;overflow-wrap:anywhere}.pf-ab small{display:block}
+.pf-lg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-height:34vh;overflow:auto;padding:2px}@media(min-width:520px){.pf-lg{grid-template-columns:repeat(4,1fr)}}@media(min-width:760px){.pf-lg{grid-template-columns:repeat(5,1fr)}}
+.pf-lg button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;background:#0c1b42;border:1px solid #2a4a9a;border-radius:10px;color:inherit;cursor:pointer}.pf-lg button img{width:100%;max-width:64px;aspect-ratio:1;object-fit:contain}.pf-lg button small{font-size:10px;text-align:center;line-height:1.1}.pf-lg button.cur{border-color:#8fa6d6}.pf-lg button.sel{border:2px solid #f6c647;box-shadow:0 0 10px rgba(246,198,71,.5)}.pf-cur{position:absolute;top:3px;right:3px;width:14px;height:14px;border-radius:50%;background:#2fd36b;color:#06210f;display:inline-flex;align-items:center;justify-content:center}
+.pf-bal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.pf-bal>div{background:#0a1736;border:1px solid #1c3a80;border-radius:10px;padding:5px 3px}.pf-bal small{display:block;font-size:10px}.pf-bal b{font-size:14px}.pf-hist{max-height:44vh;overflow:auto;display:flex;flex-direction:column;gap:4px}
+
+/* V4.0.5 — Takımım yedek kulübesi */
+.bench{flex:none;margin-top:4px;position:relative}
+.bench-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}.bench-h b{font-size:12px;color:var(--gold);letter-spacing:.03em}.bench-h .sm{font-size:11px}
+.bench-row{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 6px;scrollbar-width:thin;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+.bench-i{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:grab;touch-action:pan-x;user-select:none;border-radius:10px;outline-offset:2px}
+.bench-i.sel{outline:2px solid var(--gold)}.bench-i.dragging{opacity:.35}.bench-i:focus-visible{outline:2px solid #5aa2ff}
+.bench-i .pc{pointer-events:none}
+.bench-fit{width:56px;height:5px;border-radius:3px;background:#0a1330;overflow:hidden;border:1px solid #22407f}.bench-fit i{display:block;height:100%}
+.bench-ghost{position:fixed;z-index:70;pointer-events:none;transform:translate(-50%,-60%) scale(1.08);filter:drop-shadow(0 6px 10px #000a)}
+.pslot.dt{outline:2px solid var(--gold);outline-offset:2px;border-radius:12px;box-shadow:0 0 14px var(--gold)}
+.pit-area{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.cmp{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0}.cmp-p{display:flex;flex-direction:column;align-items:center;gap:2px}.cmp-ar{font-size:22px;color:var(--gold)}
+@media (orientation:landscape) and (max-height:620px){
+  .o-pitch{display:flex;flex-direction:column}.o-pitch .pit-area{flex:1 1 0;min-height:0;overflow:hidden}.o-pitch .pit-hint{display:none}
+  .bench{margin-top:2px}.bench-row{padding-bottom:2px}.bench-h .sm{display:none}.bench-i .pc.mini{transform:none}
+}
+@media (prefers-reduced-motion:reduce){.pslot.dt{box-shadow:none}}
+@media (orientation:landscape) and (max-height:620px){.bench-i .pc{width:44px!important}.bench-fit{width:44px;height:4px}.bench-row{gap:6px}}
+
+/* V4.0.5 — Transfer dönem şeridi. KÖK NEDEN: .tsc, .content CSS-grid'inin doğrudan çocuğu olduğu için tek sütuna (yarım genişlik) otomatik yerleşiyor ve landscape'te satır yüksekliği (grid-auto-rows) kartın 2-3 satırlık içeriğine yetmeyip taşan kısım alttaki .tp-tabs'in üstüne biniyordu. z-index ile değil, akışta tam genişlikte ince şerit yapılarak çözüldü. */
+.tsc{grid-column:1/-1!important;width:100%;box-sizing:border-box;align-self:start;display:flex!important;align-items:center;flex-wrap:nowrap;gap:8px;margin:0!important;padding:4px 10px 6px!important;min-height:36px;height:auto;border-radius:10px;overflow:visible}
+.tsc-ic{width:24px;height:24px;flex:0 0 auto;border-radius:7px}
+.tsc-m{flex:1 1 auto;min-width:0;flex-direction:row!important;align-items:center;flex-wrap:wrap;gap:2px 10px!important}
+.tsc-m b{font-size:.84rem!important;flex-wrap:nowrap!important;white-space:nowrap}.tsc-m small{font-size:.72rem!important;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tsc-sub{display:none!important}
+.tsc-r{flex:0 0 auto}.tsc-r strong{font-size:.86rem!important}
+@media (max-width:560px){.tsc-m{flex-direction:column!important;align-items:flex-start;gap:0!important}}
+.tp-sub,.tp-ctl{flex-wrap:wrap}

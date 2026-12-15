@@ -20,19 +20,48 @@ export function groupGoals(goals: LiveGoal[], side: 'home' | 'away'): { key: str
   for (const g of goals.filter((x) => !x.cancelled)) { const owner = g.kind === 'own' ? (g.side === 'home' ? 'away' : 'home') : g.side; if (owner !== side) continue; const key = g.playerId || g.player || `anon:${g.id}`; const e = by.get(key) || { key, player: g.player, n: 0, minutes: [], own: false, pen: false }; e.n++; e.minutes.push(`${g.minute}${g.extra ? '+' + g.extra : ''}′`); e.own = e.own || g.kind === 'own'; e.pen = e.pen || g.kind === 'penalty'; by.set(key, e); }
   return [...by.values()];
 }
+// ---- Merkezi canlı skor aboneliği (uygulama kabuğunda TEK örnek). Sayfa değişimi zamanlayıcıyı çoğaltmaz/durdurmaz.
+// V4.0.5 kök neden notları (önceki sürümde "ancak yeniden açınca görünür"):
+//  1) LiveBubble, bekleyen HERHANGİ bir uyarı varken gizleniyordu (ekranda uyarı olmasa bile; ör. kendi maçında) → artık yalnız gerçekten görünen uyarıda gizlenir.
+//  2) Oturum yokken ilk sorgu atlanıyor, sonraki kontrol 60 sn sonraydı; giriş/çıkış/takım değişimi anında tetiklemiyordu → oturum izlenir, değişimde hemen sorgulanır.
+//  3) Maç yokken aralık 60 sn idi; uygulama ön plana dönüşünde (focus/pageshow/appStateChange) tazeleme yoktu → anında tazele.
+//  4) Gecikmiş eski yanıt yeni sonucu ezebilirdi → istek sıra numarası ile yalnız en yeni yanıt uygulanır.
+//  5) Sunucuda bilinen maç yokken sonraki kaynak kontrolü 6 saat sonraya atanıyordu → 30 dk + başlamadan ~10 dk önce kısaltma (server/liveMatches.pollDelaySec).
 const seenKey = (id: string) => `fi.lf.seen:${id}`;
-let timer: any = 0; let lastScoreKey = '';
-export async function refreshLive() {
-  if (!getSess()) { useLive.setState({ visible: false, match: undefined }); return; }
-  const r = await api('GET', '/api/lf/live'); if (!r.ok) { useLive.setState((s) => ({ stale: s.visible })); return; } const d: any = r.data; const prev = useLive.getState().match; const m: LiveMatch | undefined = d.visible ? d.match : undefined; let flash: St['flash'] = null;
-  if (m) { let seen: number[] | null = null; try { seen = JSON.parse(localStorage.getItem(seenKey(m.id)) || 'null'); } catch { /* */ } const key = `${m.id}:${m.score[0]}-${m.score[1]}`;
-    // ilk yükleme mevcut skoru gol sayma; yalnız aynı maçta GÖRÜLEN skordan sonraki artış animasyon üretir (yeniden giriş/menü değişimi tekrar tetiklemez)
-    const base = prev && prev.id === m.id ? prev.score : null; void seen; if (base && key !== lastScoreKey) { const mineSide = m.mine || 'home'; const scorer = m.score[0] > base[0] ? 'home' : m.score[1] > base[1] ? 'away' : null; if (scorer) flash = scorer === mineSide ? 'goal' : 'conceded'; else if (m.score[0] < base[0] || m.score[1] < base[1]) flash = 'fix'; }
-    lastScoreKey = key; try { localStorage.setItem(seenKey(m.id), JSON.stringify(m.score)); } catch { /* */ } }
+let timer: any = 0; let seq = 0; let applied = 0; let firstDone = false; let lastUid: number | null = null; let running = false; let inflight = false;
+const loadSeen = (id: string): string[] | null => { try { return JSON.parse(localStorage.getItem(seenKey(id)) || 'null'); } catch { return null; } };
+const saveSeen = (id: string, v: string[]) => { try { localStorage.setItem(seenKey(id), JSON.stringify(v.slice(-80))); } catch { /* */ } };
+export interface LfEv { id: string; kind: string; side?: 'home' | 'away'; minute?: number }
+export function resetLive() { seq++; applied = seq; firstDone = false; useLive.setState({ enabled: false, visible: false, reason: undefined, match: undefined, pref: undefined, flash: null, fetchedAt: 0, stale: false }); }
+export async function refreshLive(): Promise<void> {
+  const sess = getSess(); const uid = sess?.id ?? null; if (uid !== lastUid) { lastUid = uid; resetLive(); } // hesap değişti/çıkış: eski skor asla gösterilmez
+  if (!sess) return;
+  const my = ++seq; const r = await api('GET', '/api/lf/live'); if (my < applied) return; // eski yanıt yeni sonucu ezmez
+  if (!r.ok) { if (my >= applied) useLive.setState((s) => ({ stale: s.visible })); return; } applied = my;
+  const d: any = r.data; const m: LiveMatch | undefined = d.visible ? d.match : undefined; const evs: LfEv[] = Array.isArray(d.events) ? d.events : []; let flash: St['flash'] = null; let startAlert: LiveMatch | undefined;
+  if (m) {
+    const seen = loadSeen(m.id); const have = new Set(seen || []);
+    if (!firstDone || (!seen && !evs.length)) { /* oturumun ilk başarılı sorgusu: mevcut olaylar BAZLAMADIR (geçmiş gol/başlangıç için animasyon/uyarı yok) */ saveSeen(m.id, evs.map((e) => e.id)); }
+    else { const fresh = evs.filter((e) => !have.has(e.id)); if (fresh.length) { saveSeen(m.id, [...(seen || []), ...fresh.map((e) => e.id)]);
+      const mine = m.mine || 'home'; for (const e of fresh) { if (e.kind === 'goal') flash = e.side === mine ? 'goal' : flash === 'goal' ? 'goal' : 'conceded'; else if ((e.kind === 'goal_cancel' || e.kind === 'score_fix') && !flash) flash = 'fix'; else if (e.kind === 'start') startAlert = m; } } }
+  }
+  firstDone = true;
   useLive.setState({ enabled: !!d.enabled, visible: !!d.visible, reason: d.reason, match: m, pref: d.pref, test: !!d.test, fetchedAt: Date.now(), stale: false, flash: flash && (d.pref?.anim ?? true) ? flash : null });
   if (flash) setTimeout(() => useLive.setState((s) => (s.flash === flash ? { flash: null } : s)), 2800);
+  if (startAlert && d.pref?.notif?.start && !m!.test) { const { raise } = await import('./alerts'); const tr = (await import('../i18n')).getLang() === 'tr'; raise({ key: `lf:start:${startAlert.id}`, sev: 'info', cat: 'general', tone: 'green', title: tr ? 'Maç başladı!' : 'Match started!', msg: `${tr ? 'Maç başladı!' : 'Match started!'} ${startAlert.home.name} – ${startAlert.away.name}` }); }
 }
-/** Yalnız görünürken ve oturum varken kontrollü sorgu (sunucu önbelleğinden; dış kaynağa istek yok). Aralık: canlıda 15 sn, aksi halde 60 sn. */
-export function startLive() { if (timer) return () => undefined; const tick = async () => { if (document.visibilityState === 'visible') await refreshLive().catch(() => undefined); const s = useLive.getState(); timer = setTimeout(tick, s.visible && ['live', 'ht'].includes(s.match?.status || '') ? 15_000 : 60_000); }; void tick(); const vis = () => { if (document.visibilityState === 'visible') void refreshLive().catch(() => undefined); }; document.addEventListener('visibilitychange', vis); window.addEventListener('online', vis); return () => { clearTimeout(timer); timer = 0; document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', vis); }; }
-export async function setLivePref(p: any) { const r = await api('PUT', '/api/lf/pref', p); if (r.ok) await refreshLive(); return r; }
+/** Sonraki sorgu aralığı: canlı/DA 15 sn; takım seçili ve maç görünmüyorsa 20 sn (maç başlangıcı hızlı yakalanır; sunucu önbelleği, dış kaynağa istek YOK); takım yoksa 60 sn. */
+const nextMs = () => { const s = useLive.getState(); if (s.visible && ['live', 'ht'].includes(s.match?.status || '')) return 15_000; if (s.pref?.teamId) return 20_000; return 60_000; };
+/** Tek zamanlayıcı: yalnız bir kez başlar; ön plana dönüş / ağ geri geldi / odak olaylarında hemen tazeler. Dönen işlev aboneliği temizler. */
+export function startLive() {
+  if (running) return () => undefined; running = true;
+  const tick = async () => { clearTimeout(timer); if (document.visibilityState === 'visible' && !inflight) { inflight = true; try { await refreshLive(); } catch { /* */ } finally { inflight = false; } } timer = setTimeout(tick, nextMs()); };
+  const kick = () => { if (document.visibilityState === 'visible') { clearTimeout(timer); void tick(); } };
+  void tick(); document.addEventListener('visibilitychange', kick); window.addEventListener('online', kick); window.addEventListener('focus', kick); window.addEventListener('pageshow', kick);
+  let capOff: any; void import('@capacitor/app').then((m) => m.App.addListener('appStateChange', (s: any) => { if (s?.isActive) kick(); }).then((h: any) => { capOff = h; })).catch(() => undefined);
+  kickRef = kick;
+  return () => { running = false; kickRef = () => undefined; clearTimeout(timer); timer = 0; document.removeEventListener('visibilitychange', kick); window.removeEventListener('online', kick); window.removeEventListener('focus', kick); window.removeEventListener('pageshow', kick); try { capOff?.remove?.(); } catch { /* */ } };
+}
+let kickRef: () => void = () => undefined; export const kickLive = () => kickRef();
+export async function setLivePref(p: any) { const before = useLive.getState().pref?.teamId; const r = await api('PUT', '/api/lf/pref', p); if (r.ok) { if ('teamId' in p && p.teamId !== before) { resetLive(); } await refreshLive(); } return r; }
 export async function hideThisMatch(id: string) { await api('POST', '/api/lf/hide', { matchId: id, on: true }); await refreshLive(); }
