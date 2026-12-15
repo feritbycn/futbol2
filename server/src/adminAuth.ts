@@ -5,18 +5,19 @@ import jwt from 'jsonwebtoken';
 import type express from 'express';
 import type { Store } from './store';
 
-export const PERMS = ['users.read', 'users.ban', 'payments.read', 'payments.write', 'config.read', 'config.write', 'tournaments.write', 'social.moderate', 'ops.read', 'audit.read', 'admins.manage'] as const;
+export const PERMS = ['users.read', 'users.ban', 'payments.read', 'payments.write', 'config.read', 'config.write', 'tournaments.write', 'social.moderate', 'ops.read', 'audit.read', 'admins.manage', 'live.read', 'live.source', 'live.publish', 'live.test'] as const;
 export type Perm = (typeof PERMS)[number];
 export const ROLES: Record<string, Perm[] | ['*']> = {
   owner: ['*'],
   finance: ['payments.read', 'payments.write', 'ops.read', 'config.read', 'audit.read'],
-  economy: ['config.read', 'config.write', 'tournaments.write', 'ops.read'],
-  ops: ['ops.read', 'users.read', 'users.ban', 'config.read', 'tournaments.write'],
+  economy: ['config.read', 'config.write', 'tournaments.write', 'ops.read', 'live.read', 'live.source', 'live.publish'],
+  ops: ['ops.read', 'users.read', 'users.ban', 'config.read', 'tournaments.write', 'live.read', 'live.test'],
   support: ['users.read', 'social.moderate', 'ops.read'],
-  auditor: ['audit.read', 'users.read', 'payments.read', 'config.read', 'ops.read'],
+  auditor: ['audit.read', 'users.read', 'payments.read', 'config.read', 'ops.read', 'live.read'],
 };
 /** Yol → gereken izin. İlk eşleşen kazanır; eşleşmeyen yol yalnız owner'a açıktır (varsayılan ret). */
 const RULES: [RegExp, Record<string, Perm>][] = [
+  [/^\/admin\/lf\/tests?/, { GET: 'live.read', '*': 'live.test' }], [/^\/admin\/lf\/(team\/[^/]+\/status|source\/[^/]+\/publish)/, { '*': 'live.publish' }], [/^\/admin\/lf\//, { GET: 'live.read', '*': 'live.source' }],
   [/^\/admin\/ops\/purchases/, { GET: 'payments.read' }], [/^\/admin\/ops\/(words|chat)/, { GET: 'social.moderate', '*': 'social.moderate' }], [/^\/admin\/ops\/(cfg|srcmax)/, { GET: 'config.read', '*': 'config.write' }],
   [/^\/admin\/ops\//, { GET: 'users.read', '*': 'users.ban' }],
   [/^\/admin\/ops\/purchases/, { GET: 'payments.read' }], [/^\/admin\/ops\/(words|chat)/, { GET: 'social.moderate', '*': 'social.moderate' }], [/^\/admin\/ops\/(cfg|srcmax)/, { GET: 'config.read', '*': 'config.write' }],

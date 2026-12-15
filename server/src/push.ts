@@ -20,7 +20,7 @@ export const TPL = {
   clanAppNo: { cat: 'message', tr: ['Başvurun sonuçlandı', '{name} klan başvurun kabul edilmedi'], en: ['Application result', 'Your application to {name} was not accepted'] },
   clanInviteJoin: { cat: 'message', tr: ['Davetin kabul edildi', 'Bir oyuncu davetinle klana katıldı'], en: ['Your invite worked', 'A player joined via your invite'] },
   clanPair: { cat: 'tournament', tr: ['Takımlar eşleşti!', '{name} ile klan karşılaşması belirlendi'], en: ['Teams matched!', 'Clan match vs {name} is set'] },
-  sponsor: { cat: 'sponsor', tr: ['Sponsor güncellemesi', '{name}'], en: ['Sponsor update', '{name}'] }, dm: { cat: 'message', tr: ['Yeni özel mesaj', 'Yeni bir mesajın var'], en: ['New private message', 'You have a new message'] }, transferWin: { cat: 'transfer', tr: ['Transfer dönemi uyarısı', '{t}'], en: ['Transfer window alert', '{t}'] }, system: { cat: 'system', tr: ['Bildirim', '{name}'], en: ['Notification', '{name}'] },
+  sponsor: { cat: 'sponsor', tr: ['Sponsor güncellemesi', '{name}'], en: ['Sponsor update', '{name}'] }, dm: { cat: 'message', tr: ['Yeni özel mesaj', 'Yeni bir mesajın var'], en: ['New private message', 'You have a new message'] }, liveMatch: { cat: 'match', tr: ['Gerçek maç', '{t}'], en: ['Real match', '{t}'] }, transferWin: { cat: 'transfer', tr: ['Transfer dönemi uyarısı', '{t}'], en: ['Transfer window alert', '{t}'] }, system: { cat: 'system', tr: ['Bildirim', '{name}'], en: ['Notification', '{name}'] },
 } as const;
 export type Tpl = keyof typeof TPL;
 export interface Msg { tpl: Tpl; go: string; params?: Record<string, string | number>; /** Kullanıcının açık Tamam onayı gereken uyarı (oyun içi onaylı pencere). Telefon bildirimine dokunmak onay yerine GEÇMEZ. */ ack?: boolean }
