@@ -9,7 +9,7 @@ describe('V3.9 Premium Klan Merkezi (kaynak bağları)', () => {
     expect(hub).toContain('tabState'); expect(hub).toContain("tab === 'wars' &&"); expect(hub).toContain("tab === 'finance' &&");
   });
   it('Efekt test butonu üretimde yok (yalnız DEV); dev düğmesi gerçek sıralamaya yazmaz', () => {
-    expect(hub).toMatch(/import\.meta as any\)\.env\?\.DEV && <button[\s\S]{0,120}clanTest/);
+    expect(hub).not.toContain("go('clanTest')"); /* V4.1.7: efekt test düğmesi tamamen kaldırıldı */
   });
   it('Keşfet gerçek sunucu araması kullanır (gecikmeli istek, sayfalama, filtre); sahte klan yok; Başvurularım geri çekme', () => {
     expect(cc).toContain('/api/clans/search'); expect(cc).toContain('setTimeout(() =>'); expect(cc).toContain('/api/clan/applications/mine'); { const ap = rd('web-app/src/screens/clanApplyUi.tsx'); expect(ap).toContain('/api/clan/applications/withdraw'); expect(ap).toContain('lock.current'); }
