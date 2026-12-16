@@ -2253,3 +2253,32 @@ textarea::-webkit-scrollbar,.ch-list::-webkit-scrollbar{width:6px}textarea::-web
 @media (min-width:860px){.mcx-sg{grid-template-columns:repeat(6,1fr)}.mcx-mid{grid-template-columns:minmax(220px,2fr) 3fr}.mcx-low{grid-template-columns:1fr 1fr}.mcx-dt .mcx-sg{grid-template-columns:repeat(3,1fr)}}
 @media (orientation:landscape) and (max-width:859px){.mcx-sg{grid-template-columns:repeat(3,1fr)}.mcx-mid,.mcx-low{grid-template-columns:1fr 1fr}}
 @media (max-width:420px) and (orientation:portrait){.mcx-pc b{font-size:22px}.mcx-st b{font-size:15px}}
+
+/* V4.3.26: sabitlenmiş canlı skor şeridi — kompakt (~%28 küçük), CANLI yazısı yok (yanıp sönen yeşil nokta), çakışmasız; üst menü yüksekliği artmaz */
+.hdr .hlive.hlive-sm{min-height:0;height:26px;max-height:26px;padding:0 8px;gap:5px;font-size:11px;min-width:0;width:auto;max-width:100%;justify-content:center;overflow:hidden;box-sizing:border-box}
+@media (orientation:landscape){.hdr .hlive.hlive-sm{flex:1 1 0}}
+.hdr .hlive-sm>*{flex:none}
+.hlive-sm .hl-ldot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#35e07f;box-shadow:0 0 6px #35e07f99;animation:hldot 1.6s ease-in-out infinite}
+@keyframes hldot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+.hlive-sm .hl-clock{font-size:11px;min-width:0}
+.hlive-sm .hl-main{gap:4px;min-width:0}
+.hlive-sm .hl-short{font-size:11px;letter-spacing:.2px}
+.hlive-sm .hl-crest svg,.hlive-sm .hl-crest img{width:14px!important;height:14px!important}
+.hlive-sm .hl-score{font-size:14px;font-weight:800;padding:0 7px;line-height:1.35;border:1px solid var(--h-gold);animation:hgoal 1.3s ease-out}
+.hlive-sm .hl-arrow{font-size:14px;line-height:1;opacity:.8}
+@keyframes hgoal{0%{box-shadow:0 0 0 0 #ffd76688;filter:brightness(1.9)}35%{box-shadow:0 0 12px 3px #ffd766aa;filter:brightness(1.4)}100%{box-shadow:0 0 8px #eac05e44;filter:none}}
+body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
+@media (prefers-reduced-motion:reduce){.hlive-sm .hl-ldot,.hlive-sm .hl-score{animation:none}}
+/* dar: önce iç boşluk, sonra takım kısaltmaları; logo/dakika/skor kalır */
+@media (max-width:560px){.hdr .hlive-sm{padding:0 5px;gap:4px}}
+.hdr .hlive-sm.c1 .hl-short{display:none}
+.hdr .hlive-sm.c2{padding:0 4px;gap:3px;min-width:max-content}.hdr .hlive-sm.c2 .hl-arrow{display:none}.hdr .hlive-sm.c2 .hl-ldot{width:6px;height:6px}
+/* büyük ekranlar: yazılar küçültülmez */
+@media (min-width:1100px){.hdr .hlive.hlive-sm{height:30px;max-height:30px}.hlive-sm .hl-clock,.hlive-sm .hl-short{font-size:12.5px}.hlive-sm .hl-score{font-size:16px}.hlive-sm .hl-crest svg,.hlive-sm .hl-crest img{width:17px!important;height:17px!important}}
+/* üst menü öncelikleri: kulüp/klan adı gereksiz kısalmaz, canlı skor kalan alana sığar ve hiçbir şeyin üstüne binmez */
+.hdr .hdr-club{flex:0 1 auto!important;max-width:42%!important;min-width:0}
+.hdr .hdr-club .pb-id{flex:1 1 auto;min-width:0;display:flex!important}
+.hdr .hdr-club .hc-l1 b,.hdr .hdr-club .hc-l2{overflow:visible;text-overflow:clip;max-width:none}
+.hdr .hdr-club .hc-l1,.hdr .hdr-club .hc-l2{min-width:0;max-width:100%}
+.hdr .hdr-club .rtp~.rtp{display:none}
+.hdr .hdr-bal,.hdr .hdr-bell,.hdr .hdr-proc,.hdr .hdr-chat,.hdr .hdr-log,.hdr .hdr-fb{flex:none}

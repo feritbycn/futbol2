@@ -1,0 +1,20 @@
+import { chromium } from 'playwright-core'; import fs from 'fs';
+const names = [['FK','Klan'],['Yeni FK','Aslanlar'],['Anadolu Yıldızları Spor Kulübü','Kuzey Rüzgarı Savaşçıları Birliği'],['Çok Uzun Bir Kulüp Adı Deneme','Çok Uzun Bir Klan Adı Denemesi 2']];
+const roles = ['', 'YÖNETİCİ', 'ADMIN', 'MODERATÖR'];
+const vps = [[360,640],[390,844],[412,915],[640,360],[740,360],[844,390],[915,412],[768,1024],[1024,768],[1366,768],[1920,1080]];
+const html = (c,k,role)=>`<!doctype html><html data-theme="dark"><head><meta name=viewport content="width=device-width"><link rel=stylesheet href=app.css></head><body><div class="app"><div class="hdr">
+<div class="hdr-club"><button class="hc-team"><span class="hc-emb"><svg width=36 height=36><circle cx=18 cy=18 r=16 fill=gold /></svg></span><i class="hc-lv">Lv.21</i></button><span class="pb-id"><button class="hc-l1"><b>${c}</b></button>${role?`<span class="rtp">${role}</span>`:''}<button class="hc-l2">${k}</button><button class="hc-xp"><i style="width:40%"></i></button></span></div>
+<div class="hlive hlive-go hlive-sm" id="s"><i class="hl-ldot"></i><b class="hl-clock">67'</b><span class="hl-main"><span class="hl-crest"><svg width=14 height=14><circle cx=7 cy=7 r=7 fill=#4af /></svg></span><span class="hl-short">GAL</span><span class="hl-score">12 – 10</span><span class="hl-short">FEN</span><span class="hl-crest"><svg width=14 height=14><circle cx=7 cy=7 r=7 fill=#fa4 /></svg></span></span><span class="hl-arrow">›</span></div>
+<div class="hdr-bal"><span class="cap">🪙 22.5B +</span><span class="cap">💎 5B +</span></div><button class="rbtn hdr-proc">⏱</button><button class="rbtn hdr-chat">💬</button><button class="rbtn hdr-bell">🔔</button></div></div>
+<script>const el=document.getElementById('s');const fit=()=>{el.classList.remove('c1','c2');if(el.scrollWidth>el.clientWidth+1){el.classList.add('c1');if(el.scrollWidth>el.clientWidth+1)el.classList.add('c2')}};fit();addEventListener('resize',fit);</script></body></html>`;
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+let bad = 0, n = 0; const lines = [];
+for (const [w,h] of vps) for (const [c,k] of names) for (const role of roles.slice(0,2)) {
+  const p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: w < 1000 }); fs.writeFileSync('/tmp/hh/t.html', html(c,k,role)); await p.goto('file:///tmp/hh/t.html'); await p.waitForTimeout(30);
+  const r = await p.evaluate(() => { const hdr = document.querySelector('.hdr'); const H = hdr.getBoundingClientRect(); const kids = [...hdr.children].map((e) => ({ c: e.className.split(' ')[0], r: e.getBoundingClientRect() })); const iss = []; for (let i = 0; i < kids.length; i++) { const a = kids[i].r; if (a.right > H.right + 1 || a.left < H.left - 1) iss.push('out:' + kids[i].c); for (let j = i + 1; j < kids.length; j++) { const q = kids[j].r; if (a.left < q.right - 1 && q.left < a.right - 1 && a.top < q.bottom - 1 && q.top < a.bottom - 1) iss.push(kids[i].c + '×' + kids[j].c); } }
+    const s = document.getElementById('s'); const sr = s.getBoundingClientRect(); const need = ['hl-ldot', 'hl-clock', 'hl-score'].filter((x) => { const e = s.querySelector('.' + x); const q = e.getBoundingClientRect(); return !(q.width > 0 && q.left >= sr.left - 1 && q.right <= sr.right + 1); }); if (need.length) iss.push('strip-clip:' + need);
+    const crs = [...s.querySelectorAll('.hl-crest')].filter((e) => { const q = e.getBoundingClientRect(); return !(q.width > 0 && q.left >= sr.left - 1 && q.right <= sr.right + 1); }); if (crs.length) iss.push('crest-clip');
+    const nm = document.querySelector('.hc-l1 b'), cl = document.querySelector('.hc-l2'); const trunc = [nm, cl].some((e) => e.scrollWidth > e.clientWidth + 1); return { iss, h: Math.round(H.height), cls: s.className, trunc }; });
+  n++; if (r.iss.length) { bad++; lines.push(`${w}x${h} "${c}" ${role}: ${r.iss.join(', ')} [${r.cls}] trunc=${r.trunc}`); }
+  await p.close(); }
+console.log('checked', n, 'bad', bad); console.log(lines.slice(0, 40).join('\n')); await b.close();
