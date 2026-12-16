@@ -21,7 +21,7 @@ export function registerClanApply(app: express.Express, svc: ClanService, store:
   // ---- herkese açık (oturumsuz): davet çözümleme (hız sınırlı; toplu liste vermez, yalnız tam eşleşme)
   const resolve = async (q: { code?: string; token?: string }) => {
     const inv = await svc.ap.lookup(q); if (!inv) return undefined; const clan = (await store.kvGet(`clan:${inv.clanId}`)) as Clan | undefined; if (!clan || !Object.keys(clan.members).length) return undefined;
-    let inviter: string | undefined; if (inv.kind === 'personal') { const m = clan.members[inv.issuer]; if (!m || !S.can(m.role, 'invite')) return undefined; inviter = m.name; }
+    let inviter: string | undefined; if (inv.kind === 'personal') { const m = clan.members[inv.issuer]; if (!m || !svc.can(clan, inv.issuer, 'invite')) return undefined; inviter = m.name; }
     return { inv, clan, inviter };
   };
   app.get('/api/invite/resolve', pubLimiter, async (req, res) => {
@@ -65,20 +65,20 @@ export function registerClanApply(app: express.Express, svc: ClanService, store:
     return { applied: uniqApplied, joined: joined.length, stillMember: still, pending };
   };
   R.get('/clan/invite/mine', ...A, async (req, res) => {
-    const x = await memberOf(req); if (!x) return void res.status(404).json({ error: 'no_clan' }); const canInv = S.can(x.m.role, 'invite'); const canGen = S.can(x.m.role, 'settings');
+    const x = await memberOf(req); if (!x) return void res.status(404).json({ error: 'no_clan' }); const canInv = svc.can(x.c, uid(req), 'invite'); const canGen = svc.can(x.c, uid(req), 'settings');
     const gen = canInv ? await svc.ap.ensure(x.c.id, 'general', uid(req)) : null; const per = canInv ? await svc.ap.ensure(x.c.id, 'personal', uid(req)) : null;
     res.json({ canInvite: canInv, canRotateGeneral: canGen, general: gen ? { code: gen.code, url: urlOf(gen.token) } : null, personal: per ? { code: per.code, url: urlOf(per.token), createdAt: per.createdAt } : null, stats: canInv ? await stats(x.c, uid(req)) : null });
   });
   R.post('/clan/invite/rotate', ...A, async (req, res) => {
     const b = S1(z.object({ kind: z.enum(['general', 'personal']) }), req, res); if (!b) return; const x = await memberOf(req); if (!x) return void res.status(404).json({ error: 'no_clan' });
-    if (!S.can(x.m.role, b.kind === 'general' ? 'settings' : 'invite')) return void res.status(403).json({ error: 'forbidden' });
+    if (!svc.can(x.c, uid(req), b.kind === 'general' ? 'settings' : 'invite')) return void res.status(403).json({ error: 'forbidden' });
     const r = await svc.ap.rotate(x.c.id, b.kind, uid(req), uid(req)); res.json({ code: r.code, url: urlOf(r.token) });
   });
   R.post('/clan/invite/revoke', ...A, async (req, res) => { const x = await memberOf(req); if (!x) return void res.status(404).json({ error: 'no_clan' }); await svc.ap.revokeIssuer(x.c.id, uid(req), uid(req)); res.json({ ok: true }); });
 
   /** Davet geçmişi: yetkili (approve) tüm üyeleri; diğer yetkili üyeler yalnız kendi davetlerini görür. Toplamlar tekil ve sunucu kaynaklıdır. */
   R.get('/clan/invite/history', ...A, async (req, res) => {
-    const x = await memberOf(req); if (!x) return void res.status(404).json({ error: 'no_clan' }); const mgr = S.can(x.m.role, 'approve'); if (!mgr && !S.can(x.m.role, 'invite')) return void res.status(403).json({ error: 'forbidden' });
+    const x = await memberOf(req); if (!x) return void res.status(404).json({ error: 'no_clan' }); const mgr = svc.can(x.c, uid(req), 'approve'); if (!mgr && !svc.can(x.c, uid(req), 'invite')) return void res.status(403).json({ error: 'forbidden' });
     const q = String(req.query.q || '').toLocaleLowerCase('tr-TR').slice(0, 30); const from = Number(req.query.from) || 0; const to = Number(req.query.to) || Infinity;
     let at = (await svc.ap.attrs(x.c.id)).filter((a) => a.kind === 'personal' && a.appliedAt >= from && a.appliedAt <= to); if (!mgr) at = at.filter((a) => a.inviterId === uid(req)); if (q) at = at.filter((a) => a.inviterName.toLocaleLowerCase('tr-TR').includes(q) || a.applicantName.toLocaleLowerCase('tr-TR').includes(q));
     const by = new Map<number, { inviterId: number; name: string; applied: number; joined: number; stillMember: number; pending: number }>();
@@ -89,7 +89,7 @@ export function registerClanApply(app: express.Express, svc: ClanService, store:
 
   /** Yönetici başvuru listesi (approve yetkisi): not, beyan çipleri, doğrulanmış davet kaynağı, aday özeti. Özel bakiye/cihaz verilmez. */
   R.get('/clan/applications', ...A, async (req, res) => {
-    const x = await memberOf(req); if (!x) return void res.status(404).json({ error: 'no_clan' }); if (!S.can(x.m.role, 'approve')) return void res.status(403).json({ error: 'forbidden' });
+    const x = await memberOf(req); if (!x) return void res.status(404).json({ error: 'no_clan' }); if (!svc.can(x.c, uid(req), 'approve')) return void res.status(403).json({ error: 'forbidden' });
     const ex = await svc.ap.expire(x.c.id); if (ex.length) { /* süresi dolanlar kapatıldı */ }
     const st = String(req.query.status || 'all'); const list = (await svc.ap.list(x.c.id)).filter((r) => st === 'all' || r.status === st);
     const items = await Promise.all(list.slice(0, 100).map(async (r: AppRec) => { const m = await svc.memberMeta(r.uid); const club = await store.clubOf(r.uid); const av = ((await store.kvGet(`avatar:${r.uid}`)) as string | undefined) || ''; const pw = opts.power ? await opts.power(r.uid) : 0; return { id: r.id, uid: r.uid, name: r.name, level: m.level, team: club?.name || '', logo: av, power: pw, lastActive: m.seen, online: m.online, note: r.note, chips: r.chips, source: r.source.type === 'personal' ? { type: 'personal', inviterName: r.source.inviterName } : { type: r.source.type }, status: r.status, createdAt: r.createdAt, expiresAt: r.expiresAt, decidedAt: r.decidedAt || 0, decidedByName: r.decidedByName || '', reason: r.reason || '' }; }));

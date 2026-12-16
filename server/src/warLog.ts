@@ -42,7 +42,7 @@ export class WarLog {
     if (live) await this.store.kvUpdate<string[]>('waridx:active', (c) => (c?.includes(w.id) ? undefined : [...(c || []), w.id]));
     await this.store.kvPut(`war:${w.id}`, w);
     if (!live) {
-      await this.store.kvUpdate<{ i: string; e: number }[]>('waridx:recent', (c) => (c?.some((x) => x.i === w.id) ? undefined : [...(c || []), { i: w.id, e: WarLog.endOf(w) }].slice(-RECENT)));
+      if (w.src !== 'seed') await this.store.kvUpdate<{ i: string; e: number }[]>('waridx:recent', (c) => (c?.some((x) => x.i === w.id) ? undefined : [...(c || []), { i: w.id, e: WarLog.endOf(w) }].slice(-RECENT)));
       await this.store.kvUpdate<string[]>('waridx:active', (c) => (c?.includes(w.id) ? c.filter((x) => x !== w.id) : undefined));
     }
   }

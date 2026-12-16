@@ -41,7 +41,7 @@ export class ClanFacilities {
   }
   async act(uid: number, fac: string): Promise<{ ok: true; applied?: boolean; proposal?: string } | Err> {
     return this.clans.run(async () => {
-      const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'facility')) return { error: 'forbidden' };
+      const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'facility')) return { error: 'forbidden' };
       if (!(FACILITIES as readonly string[]).includes(fac) || fac === 'center') return { error: 'invalid_facility' };
       const d = await this.doc(c.id); this.settleJob(d); const lv = d.levels[fac] || 0; if (lv >= FAC_MAX) return { error: 'max' }; if (d.job) return { error: 'job_exists' }; const amount = facCost(lv);
       if (c.balance - amount < Math.floor(c.balance * 0.1)) return { error: amount > c.balance ? 'insufficient' : 'reserve_floor' };

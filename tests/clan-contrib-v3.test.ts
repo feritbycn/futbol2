@@ -4,6 +4,7 @@ import { createApp } from '../server/src/app';
 import { MemoryStore } from '../server/src/store';
 import { ClanService } from '../server/src/clan';
 import { ClanContrib, periodKey, sportPts, PTS } from '../server/src/clanContrib';
+const BIG_DON = { donate: { min: 100, max: 100_000_000, daily: 100_000_000, weekly: 100_000_000 } }; // eski testler büyük bağış kullanır; üretim sınırı ayrıca clanpow-v437.test.ts'de sınanır
 
 const T0 = Date.UTC(2026, 0, 5, 12); const WEEK = 7 * 86_400_000;
 async function world() {
@@ -14,7 +15,7 @@ async function world() {
 }
 describe('39/64 klan üye katkıları', () => {
   it('bağış yapan ama maç kazanmayan sportif lider olmaz; destek tablosu ayrı; formül sabit (galibiyet=3 puan)', async () => {
-    const w = await world(); await w.clans.creditWallet(w.A, 500_000, 'earned', 'seed'); expect(await w.clans.donate(w.A, 300_000, 'd1')).toMatchObject({ ok: true });
+    const w = await world(); await w.clans.setCfg(BIG_DON, 't'); await w.clans.creditWallet(w.A, 500_000, 'earned', 'seed'); expect(await w.clans.donate(w.A, 300_000, 'd1')).toMatchObject({ ok: true });
     await w.clans.checkin(w.A); expect(await w.clans.recordWin(w.B, 'mB1')).toEqual({ counted: true }); expect(await w.clans.recordWin(w.B, 'mB2')).toEqual({ counted: true });
     const b: any = await w.contrib.board(w.A, 'wk'); expect(b.sport[0]).toMatchObject({ userId: w.B, win: 2, pts: 2 * PTS.win }); const aRow = b.sport.find((r: any) => r.userId === w.A); expect(aRow.pts).toBe(0); expect(aRow.rank).toBeGreaterThan(1);
     expect(b.support[0]).toMatchObject({ userId: w.A, n: 1, amount: 300_000 }); expect(b.support.find((r: any) => r.userId === w.B).pts).toBe(0); expect(b.me.sportRank).toBeGreaterThan(1); expect(b.me.supportRank).toBe(1);
@@ -25,7 +26,7 @@ describe('39/64 klan üye katkıları', () => {
     await w.contrib.match(w.B, 'm1', { won: true, goals: 2, assists: 1, tackles: 5, saves: 3 }); await w.contrib.match(w.B, 'm1', { won: true, goals: 9, assists: 9, tackles: 99, saves: 99 });
     const r: any = (await w.contrib.board(w.A, 'wk')).sport.find((x: any) => x.userId === w.B); expect(r).toMatchObject({ win: 1, goal: 2, assist: 1, defense: 2 }); expect(r.pts).toBe(1 * PTS.win + 2 * PTS.goal + 1 * PTS.assist + 2 * PTS.defense);
     await w.contrib.tournament(w.C, 'war1:0'); await w.contrib.tournament(w.C, 'war1:0'); expect((await w.contrib.board(w.A, 'wk')).sport.find((x: any) => x.userId === w.C).tour).toBe(1);
-    await w.clans.creditWallet(w.A, 100_000, 'earned', 's2'); await w.clans.donate(w.A, 10_000, 'same'); await w.clans.donate(w.A, 10_000, 'same'); expect((await w.contrib.board(w.A, 'wk')).support.find((x: any) => x.userId === w.A).n).toBe(1);
+    await w.clans.setCfg(BIG_DON, 't'); await w.clans.creditWallet(w.A, 100_000, 'earned', 's2'); await w.clans.donate(w.A, 10_000, 'same'); await w.clans.donate(w.A, 10_000, 'same'); expect((await w.contrib.board(w.A, 'wk')).support.find((x: any) => x.userId === w.A).n).toBe(1);
   });
   it('kişisel reklam verisi varsayılan özel ve puana girmez; paylaşım açılırsa yalnız sayaç görünür', async () => {
     const w = await world(); await w.contrib.ad(w.C, 't1'); await w.contrib.ad(w.C, 't2'); await w.contrib.ad(w.C, 't2');

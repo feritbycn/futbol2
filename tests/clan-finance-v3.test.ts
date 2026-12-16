@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { MemoryStore } from '../server/src/store';
 import { ClanService } from '../server/src/clan';
+const BIG_DON = { donate: { min: 100, max: 100_000_000, daily: 100_000_000, weekly: 100_000_000 } }; // eski testler büyük bağış kullanır; üretim sınırı ayrıca clanpow-v437.test.ts'de sınanır
 
 const DAY = 86_400_000; const T0 = Date.UTC(2026, 0, 5, 9);
 async function mk() {
@@ -11,7 +12,7 @@ async function mk() {
 }
 describe('18/64 klan finans merkezi', () => {
   it('eşzamanlı bağışlar: bakiye = toplam, defter zinciri doğrulanır, cüzdan eksiye düşmez; aynı istek anahtarı tek bağış', async () => {
-    const { svc, ids, cid } = await mk(); const rs = await Promise.all([...ids.map((u) => svc.donate(u, 40_000)), ...ids.map((u) => svc.donate(u, 40_000)), ...ids.map((u) => svc.donate(u, 40_000))]);
+    const { svc, ids, cid } = await mk(); await svc.setCfg(BIG_DON, 't'); const rs = await Promise.all([...ids.map((u) => svc.donate(u, 40_000)), ...ids.map((u) => svc.donate(u, 40_000)), ...ids.map((u) => svc.donate(u, 40_000))]);
     const ok = rs.filter((r: any) => r.ok).length; expect(ok).toBe(6); expect(rs.filter((r: any) => r.error === 'insufficient_earned').length).toBe(3); // her hesap 100k → 2×40k
     for (const u of ids) { const w = await svc.wallet(u); expect(w.balance).toBe(20_000); expect(w.earned).toBe(20_000); }
     const f0: any = await svc.financeSummary(ids[0]); expect(f0.categories.find((x: any) => x.source === 'donation')).toMatchObject({ in: 240_000, n: 6 }); expect((await svc.getPublic(cid))!.balance).toBe(f0.totalIn - f0.totalOut); expect(await svc.verifyLedger(cid)).toMatchObject({ ok: true, balanceOk: true });
@@ -23,7 +24,7 @@ describe('18/64 klan finans merkezi', () => {
     await svc.creditWallet(u, 50_000, 'admin', 'a1'); expect(await svc.donate(u, 1_000)).toMatchObject({ error: 'insufficient_earned' }); expect((await svc.wallet(u)).balance).toBe(50_000);
   });
   it('finans özeti: kategori ve gün/ay serileri defterle birebir, 500+ kayıt kesilmez; CSV tüm kayıtları verir', async () => {
-    const { svc, ids, cid, clock } = await mk(); for (let i = 0; i < 6; i++) { await svc.creditWallet(ids[0], 1_000_000, 'earned', `big${i}`); } let n = 0;
+    const { svc, ids, cid, clock } = await mk(); await svc.setCfg(BIG_DON, 't'); for (let i = 0; i < 6; i++) { await svc.creditWallet(ids[0], 1_000_000, 'earned', `big${i}`); } let n = 0;
     for (let i = 0; i < 520; i++) { clock.t += 60_000; const r: any = await svc.donate(ids[0], 100); if (r.ok) n++; }
     expect(n).toBe(520); const f: any = await svc.financeSummary(ids[0]); const don = f.categories.find((x: any) => x.source === 'donation'); expect(f.entries).toBe(520 + f.categories.filter((x: any) => x.source !== 'donation').reduce((s: number, x: any) => s + x.n, 0)); expect(don.n).toBe(520); expect(f.categories.find((x: any) => x.source === 'donation')).toMatchObject({ in: 52_000, n: 520 });
     expect(f.daily.reduce((x: number, r: any) => x + r.in, 0)).toBe(f.totalIn); expect(f.monthly.reduce((x: number, r: any) => x + r.in, 0)).toBe(f.totalIn); expect(f.chain).toMatchObject({ ok: true, balanceOk: true });

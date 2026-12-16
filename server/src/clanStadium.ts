@@ -54,7 +54,7 @@ export class ClanStadiums {
   /** Yetki + kontrol + (gerekirse) oylama. Küçük işlemler doğrudan, büyükler kasa oylamasıyla (48 saat). */
   async act(uid: number, op: string, arg?: any): Promise<{ ok: true; applied?: boolean; proposal?: string } | Err> {
     return this.clans.run(async () => {
-      const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'facility')) return { error: 'forbidden' };
+      const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'facility')) return { error: 'forbidden' };
       if (op === 'combined') { const d = await this.doc(c.id); const n = Math.floor(Number(arg)); if (!Number.isFinite(n) || n < 0 || n > Math.floor(this.capacity(d) * 0.3)) return { error: 'invalid_amount' }; d.combined = n; await this.put(c.id, d); return { ok: true as const, applied: true }; }
       const d = await this.doc(c.id); this.settleJob(d); const k = this.cost(d, op, arg, (await (this.clans as any).facilityFx?.(c.id))?.repair ?? 1); if (k.err) return { error: k.err };
       if (k.amount > 0 && c.balance - k.amount < Math.floor(c.balance * 0.1)) return { error: k.amount > c.balance ? 'insufficient' : 'reserve_floor' };

@@ -8,7 +8,9 @@ export const weekKey = (ts: number) => Math.floor((istDay(ts) + 3) / 7); // Paza
 export interface ClanCfg {
   ad: { enabled: boolean; perView: number; perAccountPerDay: number; monthlyCap: number; reservationMs: number };
   tasks: { login: { reward: number; frac: number }; wins: { goal: number; reward: number }; practice: { frac: number; reward: number }; donation: { goal: number; reward: number }; official: { members: number; reward: number }; weeklyWins: { goal: number; reward: number }; dailyCap: number; weeklyCap: number; clanWinReward: number; personalLogin: number };
-  war: { winReward: number; perDay: number; lockMs: number; maxActive: number; pct1: number; pct2: number; lvl1: number; lvl2: number; win1Ms: number; win2Ms: number; maxRatio: number; simEnabled: boolean; simShare: number; rankMult: number; simRewards: boolean; simAfterMs: number; durationMs: number; autoStartMs: number; remindMs: number };
+  war: { winReward: number; perDay: number; lockMs: number; maxActive: number; pct1: number; pct2: number; lvl1: number; lvl2: number; win1Ms: number; win2Ms: number; maxRatio: number; simEnabled: boolean; simShare: number; rankMult: number; simRewards: boolean; simAfterMs: number; durationMs: number; autoStartMs: number; remindMs: number; autoMinWait: number };
+  /** Bağış sınırları (Altın): gerçek ve yapay zekâ üyeler için aynı. */
+  donate: { min: number; max: number; daily: number; weekly: number };
   fees: Record<string, number>;
   memberCaps: number[]; centerLevels: number[]; startCap: number;
   center: { baseCost: number; maxLevel: number }; xp: { win: number; draw: number; loss: number; champion: number; podium: number; top10: number }; levelSyncDaily: number; createFee: number; practiceMs: number;
@@ -17,7 +19,8 @@ export interface ClanCfg {
 export const DEFAULT_CLAN_CFG: ClanCfg = {
   ad: { enabled: false, perView: 150, perAccountPerDay: 1, monthlyCap: 100_000, reservationMs: 15 * 60_000 },
   tasks: { login: { reward: 200, frac: 0.75 }, wins: { goal: 10, reward: 500 }, practice: { frac: 0.75, reward: 300 }, donation: { goal: 20_000, reward: 500 }, official: { members: 10, reward: 750 }, weeklyWins: { goal: 50, reward: 2500 }, dailyCap: 1500, weeklyCap: 8000, clanWinReward: 250, personalLogin: 0 },
-  war: { winReward: 250, perDay: 10, lockMs: 0, maxActive: 2, pct1: 5, pct2: 10, lvl1: 1, lvl2: 2, win1Ms: 10_000, win2Ms: 20_000, maxRatio: 1.5, simEnabled: true, simShare: 20, rankMult: 20, simRewards: true, simAfterMs: 20_000, durationMs: 3_600_000, autoStartMs: 300_000, remindMs: 600_000 },
+  war: { winReward: 250, perDay: 10, lockMs: 0, maxActive: 2, pct1: 5, pct2: 10, lvl1: 1, lvl2: 2, win1Ms: 10_000, win2Ms: 20_000, maxRatio: 1.5, simEnabled: true, simShare: 20, rankMult: 20, simRewards: true, simAfterMs: 20_000, durationMs: 3_600_000, autoStartMs: 300_000, remindMs: 600_000, autoMinWait: 5 },
+  donate: { min: 100, max: 1_000, daily: 3_000, weekly: 21_000 },
   fees: { friendly: 0, weekly: 0, amateur: 5000, rising: 10000, continents: 15000, europe: 30000, champions: 50000, world: 75000 },
   startCap: 20, centerLevels: [5, 10, 15, 20], memberCaps: [25, 30, 40, 50],
   // 15/64: merkez tesisi (klan XP'den ayrı): seviye başına maliyet = baseCost × mevcut seviye, kasadan atomik; klan XP yalnız resmi sportif olaylardan
@@ -45,14 +48,22 @@ export const adPayout = (remaining: number, cfg: ClanCfg = DEFAULT_CLAN_CFG) => 
 // ---- roller / izinler (21, 47)
 export type Role = 'leader' | 'deputy' | 'officer' | 'member';
 export const ROLE_RANK: Record<Role, number> = { leader: 4, deputy: 3, officer: 2, member: 1 };
-export type Perm = 'invite' | 'approve' | 'kick' | 'spend' | 'tournament' | 'facility' | 'announce' | 'viewFinance' | 'viewFinanceDetail' | 'setRoles' | 'settings' | 'vote';
+export type Perm = 'invite' | 'approve' | 'kick' | 'spend' | 'tournament' | 'facility' | 'announce' | 'viewFinance' | 'viewFinanceDetail' | 'setRoles' | 'settings' | 'vote' | 'war';
 export const ROLE_PERMS: Record<Role, Perm[]> = {
-  leader: ['invite', 'approve', 'kick', 'spend', 'tournament', 'facility', 'announce', 'viewFinance', 'viewFinanceDetail', 'setRoles', 'settings', 'vote'],
-  deputy: ['invite', 'approve', 'kick', 'spend', 'tournament', 'facility', 'announce', 'viewFinance', 'viewFinanceDetail', 'vote'],
+  leader: ['invite', 'approve', 'kick', 'spend', 'tournament', 'facility', 'announce', 'viewFinance', 'viewFinanceDetail', 'setRoles', 'settings', 'vote', 'war'],
+  deputy: ['invite', 'approve', 'kick', 'spend', 'tournament', 'facility', 'announce', 'viewFinance', 'viewFinanceDetail', 'vote', 'war'],
   officer: ['invite', 'approve', 'tournament', 'viewFinance', 'viewFinanceDetail', 'vote'],
   member: ['viewFinance', 'vote'],
 };
 export const can = (role: Role, p: Perm) => ROLE_PERMS[role].includes(p);
+/** Lider üyelere ayrı ayrı verebileceği/alabileceği klan yetkileri (genel oyun yetkilerinden bağımsızdır). Lider yetkileri alınamaz. */
+export const GRANTABLE: Perm[] = ['war', 'approve', 'invite', 'kick', 'spend', 'settings', 'announce', 'facility', 'tournament', 'viewFinanceDetail'];
+export type PermOverrides = Record<string, Partial<Record<Perm, boolean>>>;
+/** Etkin yetki: üyeye özel ayar (varsa) rolün varsayılanını geçer. Lider her zaman tüm yetkilere sahiptir. */
+export function effPerms(role: Role, ov?: Partial<Record<Perm, boolean>>): Perm[] {
+  if (role === 'leader') return [...ROLE_PERMS.leader];
+  const base = new Set<Perm>(ROLE_PERMS[role]); for (const k of GRANTABLE) if (ov && typeof ov[k] === 'boolean') ov[k] ? base.add(k) : base.delete(k); return [...base];
+}
 
 // ---- puanlama (24)
 export const matchPoints = (my: number, opp: number) => (my > opp ? 3 : my === opp ? 1 : 0);

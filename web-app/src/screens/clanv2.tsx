@@ -303,12 +303,28 @@ export function ClanTasks() {
         <Prog label={t('v2.donationGoal')} v={d.donation.progress} max={d.donation.need} reward={d.donation.reward} paid={d.donation.paid} />
         <Prog label={t('v2.weeklyWins')} v={d.weekly.wins} max={d.weekly.need} reward={d.weekly.reward} paid={d.weekly.paid} />
         <p className="sm mut">{t('v2.caps', { d: money(d.caps.dayPaid), dc: money(d.caps.dayCap), w: money(d.caps.weekPaid), wc: money(d.caps.weekCap) })}</p></div>
-      <div className="card"><h3>{t('v2.donate')}</h3><p className="sm mut">{t('v2.donateNote')} {t('v2.earnedBalance')}: <b>{money(w.d?.earned || 0)}</b></p><div className="row2" style={{ gap: 6 }}><input type="number" min={100} value={amt} onChange={(e) => setAmt(e.target.value)} /><button className="btn sm" disabled={!(Number(amt) >= 100)} onClick={() => act('/api/clan/donate', { amount: Math.floor(Number(amt)), key: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}` })}>{t('v2.donate')}</button></div></div>
+      <DonateCard d={tk.d?.donate} earned={w.d?.earned || 0} amt={amt} setAmt={setAmt} act={act} />
     </>}
   </Page>;
 }
 
 // ---------------------------------------------------------------- Kasa Hareketleri
+const QUICK = [100, 250, 500, 1000];
+export function DonateCard({ d, earned, amt, setAmt, act }: { d?: any; earned: number; amt: string; setAmt: (v: string) => void; act: (p: string, b: any) => void }) {
+  const min = d?.min ?? 100, max = d?.max ?? 1000, leftDay = d?.leftDay ?? 0, leftWeek = d?.leftWeek ?? 0; const n = Math.floor(Number(amt) || 0);
+  const dayFull = !!d && leftDay < min; const weekFull = !!d && !dayFull && leftWeek < min;
+  const bad = !d || dayFull || weekFull || n < min || n > max || n > leftDay || n > leftWeek || n > earned;
+  const key = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  return <div className="card"><h3>{t('v2.donate')}</h3>
+    <p className="sm mut">{t('v2.donateNote')} {t('v2.earnedBalance')}: <b>{money(earned)}</b></p>
+    {d && <p className="sm mut">Tek işlem: {money(min)} – {money(max)} · Bugün kalan: <b>{money(leftDay)}</b> / {money(d.daily)} · Bu hafta kalan: <b>{money(leftWeek)}</b> / {money(d.weekly)}</p>}
+    <div className="row2" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>{QUICK.map((q) => <button key={q} className={`btn sm ${n === q ? '' : 'sec'}`} disabled={dayFull || weekFull || q > max || q < min} onClick={() => setAmt(String(q))}>{money(q)}</button>)}</div>
+    <div className="row2" style={{ gap: 6 }}><input type="number" min={min} max={max} value={amt} onChange={(e) => setAmt(e.target.value)} disabled={dayFull || weekFull} />
+      <button className="btn sm" disabled={bad} onClick={() => act('/api/clan/donate', { amount: n, key: key() })}>{dayFull ? 'Günlük bağış limitine ulaştın' : weekFull ? 'Haftalık bağış limitine ulaştın' : t('v2.donate')}</button></div>
+    {(dayFull || weekFull) && <p className="sm" style={{ color: 'var(--gold)', marginTop: 6 }}>{dayFull ? 'Günlük bağış limitine ulaştın' : 'Haftalık bağış limitine ulaştın'}</p>}
+  </div>;
+}
+
 const FILTERS = ['all', 'ad', 'donation', 'task', 'ticket', 'sponsor', 'tournament', 'expense'];
 const SRC: Record<string, string> = { ad: 'Reklam desteği', donation: 'Bağış', task: 'Görev', ticket: 'Bilet', sponsor: 'Sponsor', tournament: 'Turnuva', prize: 'Ödül', expense: 'Harcama', reversal: 'Düzeltme' };
 export function FinanceCenter() {

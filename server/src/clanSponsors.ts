@@ -43,17 +43,17 @@ export class ClanSponsors {
   async view(uid: number): Promise<any | Err> {
     const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id); if (await this.settle(c, d)) { await this.store.kvPut(`cspond:${c.id}`, d); await this.clans.savePublic(c); }
     const wk = this.wk(); const mult = await this.mult(c.id); const offers = offersOf(c, wk, mult, d.active.map((a) => a.brand)).filter((o) => !d.active.some((a) => a.slot === o.slot)).map((o) => ({ ...o, eligible: c.prestige >= o.minPrestige }));
-    return { active: d.active.map((a) => ({ ...a, weeksLeft: Math.max(0, a.endWeek - wk), met: this.metOf(c, a) })), offers, multiplier: mult, canManage: S.can(c.members[uid].role, 'facility'), note: 'Sponsorlar resmi spor gücü satın almaz.' };
+    return { active: d.active.map((a) => ({ ...a, weeksLeft: Math.max(0, a.endWeek - wk), met: this.metOf(c, a) })), offers, multiplier: mult, canManage: this.clans.can(c, uid, 'facility'), note: 'Sponsorlar resmi spor gücü satın almaz.' };
   }
   async sign(uid: number, offerId: string): Promise<{ ok: true } | Err> {
-    return this.clans.run(async () => { const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'facility')) return { error: 'forbidden' }; const d = await this.doc(c.id); const wk = this.wk();
+    return this.clans.run(async () => { const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'facility')) return { error: 'forbidden' }; const d = await this.doc(c.id); const wk = this.wk();
       const o = offersOf(c, wk, await this.mult(c.id), d.active.map((a) => a.brand)).find((x) => x.id === offerId); if (!o) return { error: 'offer_not_found' }; if (d.active.some((a) => a.slot === o.slot)) return { error: 'slot_taken' }; if (c.prestige < o.minPrestige) return { error: 'not_eligible' };
       d.active.push({ ...o, startWeek: wk, endWeek: wk + o.weeks, paidWeek: wk, base: { wins: c.stats.wins, fans: c.fans }, bonusPaid: false, bonusMet: null }); d.log.push({ at: this.now(), op: 'sign', id: o.id, brand: o.brand });
       await this.store.kvPut(`cspond:${c.id}`, d); return { ok: true as const }; });
   }
   /** Sözleşmeyi erken bitir: kalan haftalık ödemeler ve prim iptal olur (yenileme: süre bitince aynı slot için yeni teklif sunulur). */
   async cancel(uid: number, slot: string): Promise<{ ok: true } | Err> {
-    return this.clans.run(async () => { const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'facility')) return { error: 'forbidden' }; const d = await this.doc(c.id); const a = d.active.find((x) => x.slot === slot); if (!a) return { error: 'not_found' };
+    return this.clans.run(async () => { const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'facility')) return { error: 'forbidden' }; const d = await this.doc(c.id); const a = d.active.find((x) => x.slot === slot); if (!a) return { error: 'not_found' };
       d.active = d.active.filter((x) => x !== a); d.log.push({ at: this.now(), op: 'cancel', id: a.id }); await this.store.kvPut(`cspond:${c.id}`, d); return { ok: true as const }; });
   }
 }

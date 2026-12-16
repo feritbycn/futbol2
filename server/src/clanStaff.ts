@@ -29,17 +29,17 @@ export class ClanStaff {
   }
   async view(uid: number): Promise<any | Err> {
     const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id); if (await this.payroll(c, d)) { await this.store.kvPut(`cstaffd:${c.id}`, d); await this.clans.savePublic(c); } const wk = this.wk();
-    return { roles: CLAN_ROLES.map((r) => ({ role: r, member: d.crew.find((m) => m.role === r) || null, market: d.crew.some((m) => m.role === r) ? [] : marketOf(c.id, wk, r) })), weeklyPayroll: d.crew.reduce((a, m) => a + m.salary, 0), suspended: d.unpaid > 0, canManage: S.can(c.members[uid].role, 'facility'), log: d.log.slice(-15).reverse() };
+    return { roles: CLAN_ROLES.map((r) => ({ role: r, member: d.crew.find((m) => m.role === r) || null, market: d.crew.some((m) => m.role === r) ? [] : marketOf(c.id, wk, r) })), weeklyPayroll: d.crew.reduce((a, m) => a + m.salary, 0), suspended: d.unpaid > 0, canManage: this.clans.can(c, uid, 'facility'), log: d.log.slice(-15).reverse() };
   }
   async hire(uid: number, role: string, candId: string): Promise<{ ok: true } | Err> {
-    return this.clans.run(async () => { const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'facility')) return { error: 'forbidden' }; const d = await this.doc(c.id); const wk = this.wk();
+    return this.clans.run(async () => { const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'facility')) return { error: 'forbidden' }; const d = await this.doc(c.id); const wk = this.wk();
       if (!(CLAN_ROLES as readonly string[]).includes(role)) return { error: 'invalid_role' }; if (d.crew.some((m) => m.role === role)) return { error: 'role_filled' }; const cand = marketOf(c.id, wk, role).find((x) => x.id === candId); if (!cand) return { error: 'unknown' };
       const r = await this.clans.debitPublic(c, cand.fee, `cstaffhire:${c.id}:${cand.id}`, 'staff:hire', `Personel işe alım: ${role}`, { actor: uid }); if (r !== 'ok') return { error: r === 'dup' ? 'already_hired' : r };
       if (d.paidWeek === 0) d.paidWeek = wk; d.crew.push({ id: cand.id, role, name: cand.name, age: cand.age, exp: cand.exp, stars: cand.stars, salary: cand.salary, endsWeek: wk + CONTRACT_WEEKS, portrait: cand.portrait }); d.log.push({ at: this.now(), op: 'hire', role, name: cand.name, amount: cand.fee });
       await this.store.kvPut(`cstaffd:${c.id}`, d); await this.clans.savePublic(c); return { ok: true as const }; });
   }
   async release(uid: number, role: string): Promise<{ ok: true; paid: number } | Err> {
-    return this.clans.run(async () => { const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'facility')) return { error: 'forbidden' }; const d = await this.doc(c.id); const m = d.crew.find((x) => x.role === role); if (!m) return { error: 'unknown' };
+    return this.clans.run(async () => { const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'facility')) return { error: 'forbidden' }; const d = await this.doc(c.id); const m = d.crew.find((x) => x.role === role); if (!m) return { error: 'unknown' };
       const fee = m.salary * SEV_WEEKS; const r = await this.clans.debitPublic(c, fee, `cstaffrel:${c.id}:${m.id}`, 'staff:severance', `Personel ayrılış tazminatı: ${role}`, { actor: uid, reserve: false }); if (r !== 'ok') return { error: r };
       d.crew = d.crew.filter((x) => x !== m); d.log.push({ at: this.now(), op: 'release', role, name: m.name, amount: fee }); await this.store.kvPut(`cstaffd:${c.id}`, d); await this.clans.savePublic(c); return { ok: true as const, paid: fee }; });
   }

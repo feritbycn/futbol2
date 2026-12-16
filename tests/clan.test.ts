@@ -50,7 +50,7 @@ describe('günlük ortak giriş (56)', () => {
     const { svc, st, ids, clock, cid } = await setup(20); clock.t += DAY;
     for (const i of ids.slice(0, 15)) { await svc.checkin(i); await svc.practice(i); }
     for (let i = 0; i < 10; i++) await svc.recordWin(ids[0], `m${i}`);
-    await svc.creditWallet(ids[1], 30_000, 'earned', 'g1'); expect(await svc.donate(ids[1], 20_000)).toMatchObject({ ok: true });
+    await svc.setCfg(BIG_DON, 't'); await svc.creditWallet(ids[1], 30_000, 'earned', 'g1'); expect(await svc.donate(ids[1], 20_000)).toMatchObject({ ok: true });
     // login 200 + wins 500 + practice 300 + donation(20.000 bağış) + 500 hedef ödülü; görev ödülü toplamı = 1.500
     const led = await st.kvGet(`clanledger:${cid}`); const task = led.entries.filter((e: any) => e.source === 'task').reduce((a: number, e: any) => a + e.amount, 0); expect(task).toBe(1500); expect(await bal(st, cid)).toBe(21_500);
   });
@@ -66,7 +66,7 @@ describe('galibiyet, antrenman, bağış', () => {
   it('ortak antrenman 15/20 → +300', async () => { const { svc, st, ids, clock, cid } = await setup(20); clock.t += DAY; for (const i of ids.slice(0, 14)) await svc.practice(i); expect(await bal(st, cid)).toBe(0); await svc.practice(ids[14]); expect(await bal(st, cid)).toBe(300); });
   it('bağış yalnız kazanılmış bakiyeden; yönetici düzeltmesi bağışa sayılmaz; 20.000 hedefi +500 bir kez', async () => {
     const { svc, st, ids, clock, cid } = await setup(20); clock.t += DAY;
-    await svc.creditWallet(ids[2], 50_000, 'admin', 'a1'); expect(await svc.donate(ids[2], 1000)).toEqual({ error: 'insufficient_earned' });
+    await svc.setCfg(BIG_DON, 't'); await svc.creditWallet(ids[2], 50_000, 'admin', 'a1'); expect(await svc.donate(ids[2], 1000)).toEqual({ error: 'insufficient_earned' });
     await svc.creditWallet(ids[3], 25_000, 'earned', 'e1'); expect(await svc.donate(ids[3], 20_000)).toMatchObject({ ok: true }); expect(await bal(st, cid)).toBe(20_500);
     expect(await svc.donate(ids[3], 5_000)).toMatchObject({ ok: true }); expect(await bal(st, cid)).toBe(25_500); expect((await svc.wallet(ids[3])).balance).toBe(0);
     expect(await svc.donate(ids[3], 100)).toEqual({ error: 'insufficient_earned' });
@@ -128,7 +128,7 @@ describe('kasa defteri (31, 65)', () => {
     after.entries[0].amount = 999; await st.kvPut(`clanledger:${cid}`, after); expect((await svc.verifyLedger(cid)).ok).toBe(false);
   });
   it('görünüm: filtre, arama, sayfalama, önceki/sonraki bakiye, anonim aktör; üyeye ayrıntı gizli', async () => {
-    const { svc, ids, clock } = await setup(20); clock.t += DAY; await svc.setCfg(ON, 't'); for (const i of ids.slice(0, 15)) await svc.checkin(i); await watch(svc, ids[3]); await svc.creditWallet(ids[4], 9000, 'earned', 'e'); await svc.donate(ids[4], 5000);
+    const { svc, ids, clock } = await setup(20); clock.t += DAY; await svc.setCfg(ON, 't'); for (const i of ids.slice(0, 15)) await svc.checkin(i); await watch(svc, ids[3]); await svc.creditWallet(ids[4], 9000, 'earned', 'e'); await svc.setCfg(BIG_DON, 't'); await svc.donate(ids[4], 5000);
     const all: any = await svc.ledgerView(ids[3], {}); expect(all.total).toBe(3); expect(all.rows[0].next).toBe(all.balance); expect(all.rows[2].prev).toBe(0); expect(all.detail).toBe(false); expect(all.rows.every((r: any) => r.actor === null)).toBe(true);
     expect(((await svc.ledgerView(ids[3], { filter: 'ad' })) as any).rows.length).toBe(1); expect(((await svc.ledgerView(ids[3], { filter: 'donation' })) as any).rows[0].amount).toBe(5000); expect(((await svc.ledgerView(ids[3], { filter: 'task' })) as any).rows[0].amount).toBe(200);
     expect(((await svc.ledgerView(ids[3], { size: 2 })) as any).rows.length).toBe(2); expect(((await svc.ledgerView(ids[3], { size: 2, page: 2 })) as any).rows.length).toBe(1); expect(((await svc.ledgerView(ids[3], { search: 'zzz' })) as any).total).toBe(0);
@@ -227,6 +227,7 @@ describe('SSV imzası ve HTTP (57, 60)', () => {
   });
 });
 import { Scheduler, clanJobs } from '../server/src/jobs';
+const BIG_DON = { donate: { min: 100, max: 100_000_000, daily: 100_000_000, weekly: 100_000_000 } }; // eski testler büyük bağış kullanır; üretim sınırı ayrıca clanpow-v437.test.ts'de sınanır
 describe('zamanlayıcı (59)', () => {
   it('iş periyodu başına bir kez çalışır; yeniden başlatma (yeni Scheduler) tekrar çalıştırmaz; hata kuyruğa düşer', async () => {
     const { svc, st, clock, cid } = await setup(3); const c = await st.kvGet(`clan:${cid}`); c.motivation = 90; await st.kvPut(`clan:${cid}`, c);

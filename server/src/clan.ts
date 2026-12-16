@@ -47,7 +47,7 @@ export class ClanService {
     if (!ctx || (!ctx.code && !ctx.token)) return { type: 'search' };
     const inv = await this.ap.lookup(ctx); if (!inv || inv.clanId !== c.id) return { error: 'invite_invalid' };
     if (inv.kind === 'general') return { type: 'general', invId: inv.id };
-    const m = c.members[inv.issuer]; if (!m || !S.can(m.role, 'invite')) { await this.ap.revoke(inv.id, inv.issuer); return { error: 'invite_invalid' }; }
+    const m = c.members[inv.issuer]; if (!m || !this.can(c, inv.issuer, 'invite')) { await this.ap.revoke(inv.id, inv.issuer); return { error: 'invite_invalid' }; }
     if (inv.issuer === uid) return { type: 'search' }; // kendini davet etme: kaynak sayılmaz
     return { type: 'personal', inviterId: inv.issuer, inviterName: m.name, invId: inv.id };
   }
@@ -56,6 +56,18 @@ export class ClanService {
   run<T>(fn: () => Promise<T>) { return this.lock(fn); }
 
   async cfg(): Promise<S.ClanCfg> { return S.mergeClanCfg(await this.store.kvGet('cfg:clan')); }
+  /** Üyenin etkin klan yetkileri: rol varsayılanı + liderin üyeye özel verdiği/aldığı yetkiler. */
+  permsOf(c: Clan, uid: number): S.Perm[] { const m = c.members[uid]; return m ? S.effPerms(m.role, (c as any).perms?.[uid]) : []; }
+  can(c: Clan, uid: number, p: S.Perm): boolean { return this.permsOf(c, uid).includes(p); }
+  /** Lider: bir üyenin yetkisini aç/kapat (rol değişmez). Yetkiler sunucuda denetlenir. */
+  async setPerm(actor: number, target: number, perm: S.Perm, on: boolean): Promise<{ ok: true; perms: S.Perm[] } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (c.members[actor].role !== 'leader') return { error: 'forbidden' };
+      if (!S.GRANTABLE.includes(perm)) return { error: 'bad_perm' }; if (c.members[target].role === 'leader') return { error: 'bad_target' };
+      const ov = ((c as any).perms ||= {}); const cur = ((ov[target] ||= {})); if (S.ROLE_PERMS[c.members[target].role].includes(perm) === on) delete cur[perm]; else cur[perm] = on; if (!Object.keys(cur).length) delete ov[target];
+      await this.putClan(c); await this.audit(String(actor), 'perm', { target, perm, on }); return { ok: true as const, perms: this.permsOf(c, target) };
+    });
+  }
   async setCfg(over: any, actor: string) { const cur = (await this.store.kvGet('cfg:clan')) || {}; const merged = deepMerge(cur, over); await this.store.kvPut('cfg:clan', merged); await this.audit(actor, 'cfg', over); return S.mergeClanCfg(merged); }
   async audit(actor: string, action: string, detail: any) {
     const log: any[] = (await this.store.kvGet('audit:log')) || []; const prev = log.length ? log[log.length - 1].hash : ''; const e = { seq: log.length + 1, ts: this.now(), actor, action, detail, prev, hash: '' }; e.hash = sha(prev + JSON.stringify([e.seq, e.ts, actor, action, detail])); log.push(e); await this.store.kvPut('audit:log', log);
@@ -171,7 +183,7 @@ export class ClanService {
   /** Merkez geliştirme: yetki + kasadan atomik ödeme (idempotent anahtar: klan+hedef seviye) → seviye artar, kapasite buna göre genişler. */
   async upgradeCenter(uid: number): Promise<{ ok: true; level: number; cap: number; paid: number } | Err> {
     return this.lock(async () => {
-      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'facility')) return { error: 'forbidden' };
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'facility')) return { error: 'forbidden' };
       const cfg = await this.cfg(); if (c.centerLevel >= cfg.center.maxLevel) return { error: 'max_level' }; const cost = S.centerUpgradeCost(c.centerLevel, cfg); await this.roll(c);
       const r = await this.post(c, { dir: 'out', source: 'expense', amount: cost, actor: uid, ref: `center:${c.centerLevel + 1}`, key: `center:${c.id}:${c.centerLevel + 1}`, note: `Klan merkezi seviye ${c.centerLevel + 1}` });
       if (r === 'insufficient') return { error: 'insufficient_funds' }; if (r === 'dup') return { error: 'already_upgraded' }; if (typeof r === 'string') return { error: r };
@@ -276,7 +288,7 @@ export class ClanService {
   }
   async approve(actor: number, target: number, accept: boolean, reason?: string): Promise<{ ok: true } | Err> {
     return this.lock(async () => {
-      const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[actor].role, 'approve')) return { error: 'forbidden' };
+      const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!this.can(c, actor, 'approve')) return { error: 'forbidden' };
       await this.expireClan(c); if (!c.applications.includes(target)) return { error: 'no_application' };
       const by = { id: actor, name: c.members[actor].name }; let why = ''; if (reason) { const sc = screenMsg(String(reason).slice(0, 150)); if (!sc.ok) return { error: 'reason_blocked' }; why = sc.text; }
       if (!accept) { c.applications = c.applications.filter((x) => x !== target); await this.putClan(c); await this.applLog(target, c.id, 'rejected'); await this.ap.close(c.id, target, 'rejected', by, why); await this.ap.audit(c.id, actor, 'app_reject', { target }); this.emit({ type: 'decision', clanId: c.id, uid: target, actor, accepted: false, key: `dec:${c.id}:${target}:${this.now()}` }); return { ok: true as const }; }
@@ -288,7 +300,7 @@ export class ClanService {
     });
   }
   async invite(actor: number, target: number): Promise<{ ok: true } | Err> {
-    return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[actor].role, 'invite')) return { error: 'forbidden' }; if (!c.invites.includes(target)) c.invites.push(target); await this.putClan(c); return { ok: true as const }; });
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!this.can(c, actor, 'invite')) return { error: 'forbidden' }; if (!c.invites.includes(target)) c.invites.push(target); await this.putClan(c); return { ok: true as const }; });
   }
   /** Aşama 37: klan bağı bitince eski üyelerle pazar engeli süresi başlar (gm:brk). */
   private async markBreak(uid: number, others: string[]) { const at = this.now(); for (const o of others.slice(0, 60)) { const b = Number(o); if (!b || b === uid) continue; await this.store.kvPut(`gm:brk:${uid < b ? `${uid}|${b}` : `${b}|${uid}`}`, { at }); } }
@@ -302,15 +314,15 @@ export class ClanService {
     });
   }
   async kick(actor: number, target: number): Promise<{ ok: true } | Err> {
-    return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!S.can(c.members[actor].role, 'kick') || S.ROLE_RANK[c.members[actor].role] <= S.ROLE_RANK[c.members[target].role]) return { error: 'forbidden' };
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!this.can(c, actor, 'kick') || S.ROLE_RANK[c.members[actor].role] <= S.ROLE_RANK[c.members[target].role]) return { error: 'forbidden' };
       await this.markBreak(target, Object.keys(c.members)); delete c.members[target]; await this.store.kvDel(`userclan:${target}`); await this.store.kvPut(`leftat:${target}`, this.now()); await this.ap.revokeIssuer(c.id, target, actor); await this.putClan(c); await this.news(c.id, 'member_kick', { uid: target }); return { ok: true as const }; });
   }
   async setRole(actor: number, target: number, role: S.Role): Promise<{ ok: true } | Err> {
-    return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!S.can(c.members[actor].role, 'setRoles') || target === actor) return { error: 'forbidden' };
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!this.can(c, actor, 'setRoles') || target === actor) return { error: 'forbidden' };
       if (role === 'leader') { c.members[actor].role = 'deputy'; c.leaderId = target; } c.members[target].role = role; if (!S.can(role, 'invite')) await this.ap.revokeIssuer(c.id, target, actor); await this.putClan(c); await this.news(c.id, role === 'leader' ? 'leader_change' : 'role_change', { uid: target, role }); return { ok: true as const }; });
   }
   async setSettings(actor: number, p: Partial<Pick<Clan, 'desc' | 'joinMode' | 'crest' | 'minLevel'>>): Promise<{ ok: true } | Err> {
-    return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[actor].role, 'settings')) return { error: 'forbidden' }; if (p.desc != null) c.desc = String(p.desc).slice(0, 200); if (p.joinMode) c.joinMode = p.joinMode; if (p.crest) c.crest = p.crest; if (p.minLevel != null) c.minLevel = Math.max(0, p.minLevel | 0); await this.putClan(c); return { ok: true as const }; });
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!this.can(c, actor, 'settings')) return { error: 'forbidden' }; if (p.desc != null) c.desc = String(p.desc).slice(0, 200); if (p.joinMode) c.joinMode = p.joinMode; if (p.crest) c.crest = p.crest; if (p.minLevel != null) c.minLevel = Math.max(0, p.minLevel | 0); await this.putClan(c); return { ok: true as const }; });
   }
 
   // ---------------------------------------------------------------- değiştirilemez kasa defteri
@@ -340,7 +352,7 @@ export class ClanService {
   }
   /** Üye: özet; yetkili: ayrıntı. Anonimleştirme: ayrıntı yetkisi yoksa aktör gizlenir. */
   async ledgerView(uid: number, q: { filter?: string; search?: string; page?: number; size?: number }): Promise<any | Err> {
-    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const role = c.members[uid].role; const detail = S.can(role, 'viewFinanceDetail'); const doc = await this.ledgerDoc(c.id);
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const role = c.members[uid].role; const detail = this.can(c, uid, 'viewFinanceDetail'); const doc = await this.ledgerDoc(c.id);
     const map: Record<string, LedgerSource[]> = { all: [], ad: ['ad'], donation: ['donation'], task: ['task'], ticket: ['ticket'], sponsor: ['sponsor'], tournament: ['tournament', 'prize'], expense: ['expense'] };
     const f = q.filter && q.filter !== 'all' ? q.filter : 'all'; let rows = doc.entries.filter((e) => (f === 'all' ? true : f === 'expense' ? e.dir === 'out' : (map[f] || []).includes(e.source)));
     const s = (q.search || '').toLowerCase().trim(); if (s) rows = rows.filter((e) => e.id.toLowerCase().includes(s) || e.note.toLowerCase().includes(s) || e.source.includes(s) || e.ref.toLowerCase().includes(s));
@@ -418,16 +430,22 @@ export class ClanService {
       await this.putClan(c); return { progress: c.day.practice.length, need, paid: c.day.practicePaid };
     });
   }
+  /** Kişi başına bugünkü ve bu haftaki bağış toplamı (sunucu sayacı; gün/hafta değişince kendiliğinden sıfırlanır). */
+  async donUse(uid: number) { const t = this.now(), dayKey = S.istDay(t), wkKey = S.weekKey(t); const x = (await this.store.kvGet(`donuse:${uid}`)) as { day: number; wk: number; d: number; w: number } | undefined; return { dayKey, wkKey, day: x && x.day === dayKey ? x.d : 0, week: x && x.wk === wkKey ? x.w : 0 }; }
   /** Bağış: kişisel ONLINE hesaptaki KAZANILMIŞ bakiyeden; bağışın kendisi kasaya girer, hedef ödülü sistemden (döngüsel transfer yok). */
   async donate(uid: number, amount: number, reqKey?: string): Promise<{ ok: true; entry: string; replay?: boolean } | Err> {
     return this.lock(async () => {
-      if (!Number.isSafeInteger(amount) || amount < 100 || amount > 5_000_000) return { error: 'invalid_amount' };
-      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); const cfg = await this.cfg(); const w = await this.wallet(uid);
+      const cfg = await this.cfg(); const dl = cfg.donate;
+      if (!Number.isSafeInteger(amount) || amount < dl.min) return { error: 'invalid_amount' };
+      if (amount > dl.max) return { error: 'donate_max' };
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); const w = await this.wallet(uid);
       const key = reqKey ? `don:${uid}:${reqKey}` : `don:${uid}:${this.now()}:${randomBytes(4).toString('hex')}`; const prior = (await this.ledgerDoc(c.id)).keys[key]; if (prior) return { ok: true as const, entry: prior, replay: true }; // aynı istek tekrarı: tek bağış
+      const du = await this.donUse(uid); if (du.day + amount > dl.daily) return { error: 'donate_daily_limit' }; if (du.week + amount > dl.weekly) return { error: 'donate_weekly_limit' };
       if (w.earned < amount) return { error: 'insufficient_earned' };
       // tek işlem: önce cüzdan düş (niyet kaydı), sonra defter; defter reddederse cüzdan geri alınır
       w.balance -= amount; w.earned -= amount; await this.putWallet(uid, w);
       const r = await this.post(c, { dir: 'in', source: 'donation', amount, actor: uid, ref: `donation:${uid}`, key, note: 'Bağış' }); if (typeof r === 'string') { w.balance += amount; w.earned += amount; await this.putWallet(uid, w); return { error: r }; }
+      await this.store.kvPut(`donuse:${uid}`, { day: du.dayKey, wk: du.wkKey, d: du.day + amount, w: du.week + amount });
       c.day.donation += amount; if (!c.day.donationPaid && c.day.donation >= cfg.tasks.donation.goal) { c.day.donationPaid = true; await this.taskReward(c, cfg.tasks.donation.reward, `donation_goal:${c.id}:${c.day.key}`, `donation:${c.day.key}`, 'Bağış hedefi'); }
       await this.putClan(c); await this.hooks.donate?.(uid, amount, r.id); if (amount >= 10_000) await this.news(c.id, 'big_donation', { uid, amount }); return { ok: true as const, entry: r.id };
     });
@@ -444,6 +462,7 @@ export class ClanService {
         practice: { progress: c.day.practice.length, need: S.practiceThreshold(eligible, cfg.tasks.practice.frac), reward: cfg.tasks.practice.reward, paid: c.day.practicePaid, done: c.day.practice.includes(uid) },
         donation: { progress: c.day.donation, need: cfg.tasks.donation.goal, reward: cfg.tasks.donation.reward, paid: c.day.donationPaid },
         weekly: { wins: c.week.wins, need: cfg.tasks.weeklyWins.goal, reward: cfg.tasks.weeklyWins.reward, paid: c.week.winsPaid },
+        donate: { ...cfg.donate, ...(await (async () => { const u = await this.donUse(uid); return { usedDay: u.day, usedWeek: u.week, leftDay: Math.max(0, cfg.donate.daily - u.day), leftWeek: Math.max(0, cfg.donate.weekly - u.week) }; })()) },
         caps: { dayPaid: c.day.taskPaid, dayCap: cfg.tasks.dailyCap, weekPaid: c.week.taskPaid, weekCap: cfg.tasks.weeklyCap },
         ad: { mode: cfg.ad.enabled ? 'clan' : 'off', enabled: cfg.ad.enabled, perView: cfg.ad.perView, perAccountPerDay: cfg.ad.perAccountPerDay, myUsedToday: used, canWatch: cfg.ad.enabled ? used < cfg.ad.perAccountPerDay && rem > 0 : false, monthCap: cfg.ad.monthlyCap, monthContributed: c.ad.committed, remaining: rem, lifetimeViews: c.ad.lifetimeViews, lifetimeAmount: c.ad.lifetimeAmount, closed: cfg.ad.enabled && rem <= 0,
           todayContributed: c.ad.byDay[String(c.day.key)] || 0, weekContributed: c.ad.byWeek[String(c.week.key)] || 0, monthViews: c.ad.views[c.ad.month] || 0 },
@@ -508,7 +527,7 @@ export class ClanService {
   }
   /** Tam dışa aktarım (CSV): yetkili rol; kayıt sayısı sınırı yok. */
   async ledgerCsv(uid: number): Promise<string | Err> {
-    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'viewFinanceDetail')) return { error: 'forbidden' }; const doc = await this.ledgerDoc(c.id); const q = (s: string) => `"${String(s).replace(/"/g, '""')}"`;
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'viewFinanceDetail')) return { error: 'forbidden' }; const doc = await this.ledgerDoc(c.id); const q = (s: string) => `"${String(s).replace(/"/g, '""')}"`;
     return ['id,ts,dir,source,amount,prev,next,note'].concat(doc.entries.map((e) => [e.id, new Date(e.ts).toISOString(), e.dir, e.source, e.amount, e.prev, e.next, q(e.note)].join(','))).join('\n');
   }
   /** 17/64 destek geçmişi + grafikler: günlük/haftalık/aylık seri defterden türetilir (grafik = defter), ömür boyu gerçek izlenme ve benzersiz katkıcı sayısı. */
@@ -522,7 +541,7 @@ export class ClanService {
   // ---------------------------------------------------------------- harcama ve oylama
   async spend(uid: number, amount: number, note: string): Promise<{ ok: true; entry?: string; proposal?: string } | Err> {
     return this.lock(async () => {
-      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'spend')) return { error: 'forbidden' }; if (!Number.isSafeInteger(amount) || amount <= 0) return { error: 'invalid_amount' };
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'spend')) return { error: 'forbidden' }; if (!Number.isSafeInteger(amount) || amount <= 0) return { error: 'invalid_amount' };
       const reserve = Math.floor(c.balance * 0.1); if (c.balance - amount < reserve) return { error: 'reserve_floor' };
       if (amount > Math.max(100_000, Math.floor(c.balance * 0.3))) { const ts = this.now(); const p: Proposal = { id: `P${c.id}-${ts}`, kind: 'spend', amount, note: note.slice(0, 80), by: uid, ends: ts + 48 * 3600_000, yes: [uid], no: [], status: 'open', eligible: Object.keys(c.members).map(Number) }; c.proposals.push(p); await this.putClan(c); return { ok: true as const, proposal: p.id }; }
       const r = await this.post(c, { dir: 'out', source: 'expense', amount, actor: uid, ref: `spend:${note.slice(0, 20)}`, key: `sp:${c.id}:${this.now()}:${randomBytes(3).toString('hex')}`, note: note.slice(0, 80) }); if (typeof r === 'string') return { error: r }; return { ok: true as const, entry: r.id };
@@ -559,7 +578,7 @@ export class ClanService {
   async eligibility(uid: number, tid: string): Promise<any | Err> { const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const tour = await this.tournament(tid); if (!tour) return { error: 'not_found' }; return this.elig ? this.elig(c.id, tour) : { ok: true, needTier: 0, tier: 0, viaSeason: false }; }
   async register(uid: number, tid: string, members: number[]): Promise<{ ok: true; fee: number; reward: number } | Err> {
     return this.lock(async () => {
-      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'tournament')) return { error: 'forbidden' };
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'tournament')) return { error: 'forbidden' };
       const tour = await this.tournament(tid); if (!tour) return { error: 'not_found' }; const t = this.now(); if (tour.status !== 'open' || t < tour.opensAt || t > tour.locksAt) return { error: 'closed' }; if (tour.regs[c.id]) return { error: 'already_registered' };
       const set = [...new Set(members)]; if (set.length !== tour.teamSize || !set.every((m) => c.members[m])) return { error: 'bad_roster' };
       if (this.elig) { const q = await this.elig(c.id, tour); if (!q.ok) return { error: 'not_qualified', need: q.needTier, tier: q.tier } as any; }
@@ -572,7 +591,7 @@ export class ClanService {
   /** İptalde tam iade, yalnız bir kez; kilitten sonra iade yok. */
   async cancelRegistration(uid: number, tid: string): Promise<{ ok: true; refunded: number } | Err> {
     return this.lock(async () => {
-      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'tournament')) return { error: 'forbidden' }; const tour = await this.tournament(tid); const reg = tour?.regs?.[c.id]; if (!reg) return { error: 'not_registered' };
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'tournament')) return { error: 'forbidden' }; const tour = await this.tournament(tid); const reg = tour?.regs?.[c.id]; if (!reg) return { error: 'not_registered' };
       if (reg.refunded) return { error: 'already_refunded' }; if (tour.status !== 'open' || this.now() > tour.locksAt) return { error: 'locked' };
       let amt = 0; if (reg.paid > 0) { const r = await this.post(c, { dir: 'in', source: 'refund', amount: reg.paid, actor: uid, ref: `refund:${tid}`, key: `refund:${tid}:${c.id}`, note: 'Turnuva iptal iadesi' }); if (typeof r === 'string' && r !== 'dup') return { error: r }; amt = reg.paid; }
       reg.refunded = true; delete tour.regs[c.id]; await this.store.kvPut(`tour:${tid}`, tour); return { ok: true as const, refunded: amt };
@@ -635,7 +654,7 @@ export class ClanService {
     return this.lock(async () => { const all = (await this.listClans()).sort((a, b) => a.createdAt - b.createdAt || a.id - b.id); const seen = new Set<string>(); let n = 0; for (const c of all) { const sk = tagSkeleton(c.tag); const bad = tagCheck(c.tag) !== 'ok' && !/^[A-Z0-9]{2,4}$/.test(c.tag); const dup = seen.has(sk); if ((bad || dup) && !(c as any).tagPending) { (c as any).tagPending = true; await this.putClan(c); n++; } else if (!dup) seen.add(sk); } return n; });
   }
   async announce(uid: number, text: string): Promise<{ ok: true } | Err> {
-    return this.lock(async () => { const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'announce')) return { error: 'forbidden' }; const b = String(text || '').trim().slice(0, 200); if (!b) return { error: 'empty' };
+    return this.lock(async () => { const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'announce')) return { error: 'forbidden' }; const b = String(text || '').trim().slice(0, 200); if (!b) return { error: 'empty' };
       if (!(await this.systemChat(c.id, `Duyuru: ${b}`))) return { error: 'private_detail' }; await this.news(c.id, 'announcement', { text: b, by: c.members[uid].name }); return { ok: true as const }; });
   }
   async chatPost(uid: number, uname0: string, body: string): Promise<{ ok: true } | Err> {

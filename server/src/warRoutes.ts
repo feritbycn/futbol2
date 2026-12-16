@@ -21,7 +21,9 @@ export function registerWar(app: express.Express, war: WarService, auth: express
   R.get('/:id/analysis', async (req, res) => send(res, await war.analysis(uid(req), req.params.id)));
   R.get('/:id', async (req, res) => send(res, await war.view(uid(req), req.params.id)));
   R.post('/:id/start', async (req, res) => send(res, await war.startMatch(uid(req), req.params.id)));
-  R.post('/queue', async (req, res) => { const b = body(z.object({ size: z.number().int(), roster: z.array(z.number().int()).max(20).optional() }), req, res); if (b) send(res, await war.queueWar(uid(req), b.size, b.roster)); });
+  R.post('/queue', async (req, res) => { const b = body(z.object({ size: z.number().int(), roster: z.array(z.number().int()).max(20).optional(), teamId: z.string().max(20).optional() }), req, res); if (b) send(res, await war.queueWar(uid(req), b.size, b.roster, b.teamId)); });
+  R.put('/teams', async (req, res) => { const b = body(z.object({ teams: z.array(z.object({ id: z.string().max(20).optional(), name: z.string().max(40).optional(), size: z.number().int(), roster: z.array(z.number().int()).max(10) })).max(8) }), req, res); if (b) send(res, await war.saveDrafts(uid(req), b.teams)); });
+  R.put('/auto', async (req, res) => { const b = body(z.object({ on: z.boolean().optional(), size: z.number().int().optional(), maxTeams: z.number().optional(), perDay: z.number().optional(), waitMin: z.number().optional(), from: z.number().optional(), to: z.number().optional() }), req, res); if (b) send(res, await war.setAuto(uid(req), b as any)); });
   R.post('/cancel', async (req, res) => { const b = z.object({ id: z.string().max(20).optional() }).safeParse(req.body || {}); send(res, await war.cancelQueue(uid(req), b.success ? b.data.id : undefined)); });
   R.post('/roster', async (req, res) => { const b = body(z.object({ warId: z.string(), roster: z.array(z.number().int()).max(20) }), req, res); if (b) send(res, await war.setRoster(uid(req), b.warId, b.roster)); });
   app.use('/api/war', R);

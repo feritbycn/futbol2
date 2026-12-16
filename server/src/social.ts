@@ -126,12 +126,12 @@ export class SocialService {
 
   // ---- Klan duyurusu / davet (yalnız GÜNCEL üyeler) ----
   async announce(uid: number, p: { title: string; body: string; audience?: 'all' | 'officers' }): Promise<{ ok: true; id: number } | Err> {
-    return this.lock(async () => { const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!S.can(c.members[uid].role, 'announce')) return { error: 'forbidden' }; const title = String(p.title || '').trim().slice(0, 60), body = String(p.body || '').trim().slice(0, 400); if (!title || !body) return { error: 'empty' };
+    return this.lock(async () => { const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'announce')) return { error: 'forbidden' }; const title = String(p.title || '').trim().slice(0, 60), body = String(p.body || '').trim().slice(0, 400); if (!title || !body) return { error: 'empty' };
       let id = 0; await this.store.kvUpdate(`clanann:${c.id}`, (cur: any[] | undefined) => { const l = cur || []; id = (l[l.length - 1]?.id || 0) + 1; l.push({ id, title, body, by: uid, byName: c.members[uid].name, at: this.now(), audience: p.audience === 'officers' ? 'officers' : 'all' }); if (l.length > 50) l.shift(); return l; });
       for (const m of Object.keys(c.members)) if (Number(m) !== uid) this.emit([Number(m)], 'clan:announce', { clan: c.id, id }); return { ok: true as const, id }; });
   }
   /** Erişim anlık üyeliğe bağlıdır: klandan çıkan/atılan kişi liste alamaz; yalnız-yetkili duyuruyu sıradan üye görmez. */
-  async announcements(uid: number): Promise<any[] | Err> { const c = await this.clans.clanOf(uid); if (!c || !c.members[uid]) return { error: 'no_clan' }; const officer = S.can(c.members[uid].role, 'invite'); const l = ((await this.store.kvGet(`clanann:${c.id}`)) as any[]) || []; return l.filter((a) => a.audience === 'all' || officer).slice(-30).reverse(); }
+  async announcements(uid: number): Promise<any[] | Err> { const c = await this.clans.clanOf(uid); if (!c || !c.members[uid]) return { error: 'no_clan' }; const officer = this.clans.can(c, uid, 'invite'); const l = ((await this.store.kvGet(`clanann:${c.id}`)) as any[]) || []; return l.filter((a) => a.audience === 'all' || officer).slice(-30).reverse(); }
   async inviteFriend(uid: number, friend: number): Promise<{ ok: true } | Err> { const me = await this.soc(uid); if (!me.friends.some((f) => f.id === friend)) return { error: 'not_friends' }; const r = await this.clans.invite(uid, friend); if ('error' in r) return r; this.emit([friend], 'clan:invite', { from: uid }); return { ok: true as const }; }
 
   // ---- Şikayet + moderasyon ----
