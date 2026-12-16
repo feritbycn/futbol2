@@ -79,6 +79,11 @@ export class ClanService {
   // ---------------------------------------------------------------- cüzdan (kişisel ONLINE hesap; reklam/satın alma kaynaklarından AYRI)
   async wallet(uid: number): Promise<Wallet> { return (await this.store.kvGet(`wallet:${uid}`)) || { balance: 0, earned: 0, diamonds: 0, cosmetic: 0 }; }
   private async putWallet(uid: number, w: Wallet) { await this.store.kvPut(`wallet:${uid}`, w); }
+  /** Kilit İÇİNDE (run) çağrılır: tekil anahtarla cüzdandan düşer (aynı anahtar ikinci kez düşmez). */
+  async debitWalletUnlocked(uid: number, amount: number, key: string): Promise<'ok' | 'dup' | 'insufficient'> {
+    const seen: Record<string, 1> = (await this.store.kvGet(`wkeys:${uid}`)) || {}; if (seen[key]) return 'dup'; const w = await this.wallet(uid); if (!Number.isSafeInteger(amount) || amount <= 0 || w.balance < amount) return 'insufficient';
+    w.balance -= amount; w.earned = Math.min(w.earned, w.balance); seen[key] = 1; await this.putWallet(uid, w); await this.store.kvPut(`wkeys:${uid}`, seen); return 'ok';
+  }
   /** Kazanılmış (turnuva/ödül) oyun TL'si: bağış sayılabilir. Yönetici düzeltmesi 'earned' değildir. */
   async creditWallet(uid: number, amount: number, origin: 'earned' | 'admin', key: string, diamonds = 0) {
     return this.lock(async () => { const seen: Record<string, 1> = (await this.store.kvGet(`wkeys:${uid}`)) || {}; if (seen[key]) return false; const w = await this.wallet(uid); w.balance += amount; if (origin === 'earned') w.earned += Math.max(0, amount); w.diamonds += diamonds; if (w.balance < 0) return false; if (w.earned > w.balance) w.earned = w.balance; seen[key] = 1; await this.store.kvPut(`wkeys:${uid}`, seen); await this.putWallet(uid, w); return true; });

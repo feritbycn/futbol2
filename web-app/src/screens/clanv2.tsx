@@ -14,7 +14,8 @@ import { AppsPanel, InvitesPanel } from './clanApplyUi';
 import { TransferDealsPanel } from '../ui/TransferDeals';
 import { ClanWars } from './clanWars';
 import { FxName, FxTag } from '../ui/FxName';
-import { AiSuggest, AiFinanceCard } from './clanAiHire';
+import { AiSuggest, AiFinanceCard, AiLogo } from './clanAiHire';
+import { Modal } from '../ui/common';
 import { Discover, OverviewV3, MembersV3, ChatV3, NewsV3, TabRow, ImgCard, clanImg, type CTab } from './clanCenter';
 
 /** Şampiyonluk efekt çerçevesi. kind 'none' ise çerçevesiz çizer. */
@@ -129,8 +130,13 @@ function Members({ clan, onChange, effect }: { clan: any; onChange: () => void; 
   const fx = clanKind(effect);
   const notify = useStore((x) => x.notify); const can = (p: S.Perm) => clan.perms.includes(p);
   const act = async (path: string, body: any) => { const r = await api('POST', path, body); notify(r.ok ? t('common.success') : errText(r.data?.error)); if (r.ok) onChange(); };
+  const [repl, setRepl] = useState<{ id: number; hires: any[] } | null>(null);
+  /** Gerçek oyuncu önceliği: klan doluysa lidere "bir yapay zekâ takımını çıkarıp bu oyuncuyu al" seçeneği sunulur (onaysız takım çıkmaz). */
+  const accept = async (id: number) => { const r = await api<any>('POST', '/api/clan/approve', { userId: id, accept: true }); if (r.ok) { notify(t('common.success')); onChange(); return; } if (r.data?.error === 'clan_full' && can('war')) { const m = await api<any>('GET', '/api/clan/ai/members'); const hs = (m.ok ? m.data.hires : []).filter((h: any) => h.status !== 'ending'); if (hs.length) { setRepl({ id, hires: hs }); return; } } notify(errText(r.data?.error)); };
+  const doRepl = async (h: any) => { if (!repl) return; const r = await api<any>('POST', '/api/clan/ai/replace', { uid: h.uid, applicant: repl.id, confirm: true }); setRepl(null); notify(r.ok ? t('common.success') : errText(r.data?.error)); onChange(); };
   const sess = getSess();
-  return <>{clan.applications.length > 0 && <div className="card"><h3>{t('v2.applications')}</h3>{clan.applications.map((id: number) => <div className="plist" key={id}><span className="sp">#{id}</span><button className="btn sm" onClick={() => act('/api/clan/approve', { userId: id, accept: true })}>{t('v2.accept')}</button><button className="btn sec sm" onClick={() => act('/api/clan/approve', { userId: id, accept: false })}>{t('v2.reject')}</button></div>)}</div>}
+  return <>{clan.applications.length > 0 && <div className="card"><h3>{t('v2.applications')}</h3>{clan.applications.map((id: number) => <div className="plist" key={id}><span className="sp">#{id}</span><button className="btn sm" onClick={() => void accept(id)}>{t('v2.accept')}</button><button className="btn sec sm" onClick={() => act('/api/clan/approve', { userId: id, accept: false })}>{t('v2.reject')}</button></div>)}</div>}
+    {repl && <Modal onClose={() => setRepl(null)}><div className="aih"><b style={{ fontSize: 16 }}>{getLang() === 'tr' ? 'Klan dolu' : 'Clan is full'}</b><p className="sm">{getLang() === 'tr' ? 'Bir yapay zekâ takımını çıkararak bu oyuncuyu klanına almak ister misin?' : 'Remove an AI team to accept this player?'}</p><p className="sm mut">{getLang() === 'tr' ? 'Seçmediğin hiçbir takım çıkarılmaz. Ödenmiş maaş iade edilmez; savaştaki takımlar çıkarılamaz.' : 'Nothing is removed unless you choose. Paid salaries are not refunded.'}</p>{repl.hires.map((h: any) => <button key={h.uid} className="card row" style={{ gap: 8, width: '100%', textAlign: 'start' }} onClick={() => void doRepl(h)}><AiLogo logo={h.logo} size={30} /><b className="sp">{h.name}</b><span className="sm mut">{h.power}</span></button>)}<button className="btn sec" onClick={() => setRepl(null)}>{getLang() === 'tr' ? 'Vazgeç' : 'Cancel'}</button></div></Modal>}
     <div className="card"><h3>{t('v2.members')} ({clan.members.length}/{clan.cap})</h3>{[...clan.members].sort((a: any, b: any) => S.ROLE_RANK[b.role as S.Role] - S.ROLE_RANK[a.role as S.Role]).map((m: any) => <div className="plist" key={m.userId}><span className="sp"><PlayerFx kind={fx.kind} animated={fx.animated}><b>{m.name}</b></PlayerFx> <Tag>{t(`v2.role.${m.role}`)}</Tag><br /><small className="mut">{t('v2.lastActive')}: {new Date(m.lastActive).toLocaleString()}</small></span>
       {can('setRoles') && m.userId !== sess?.id && <Select value={m.role} onChange={(e) => act('/api/clan/role', { userId: m.userId, role: e.target.value })}>{(['leader', 'deputy', 'officer', 'member'] as S.Role[]).map((r) => <option key={r} value={r}>{t(`v2.role.${r}`)}</option>)}</Select>}
       {m.userId !== sess?.id && <ReportBtn kind="user" target={m.userId} />}{can('kick') && m.userId !== sess?.id && S.ROLE_RANK[clan.role as S.Role] > S.ROLE_RANK[m.role as S.Role] && <button className="btn sec sm" onClick={() => act('/api/clan/kick', { userId: m.userId })}>{t('v2.kick')}</button>}</div>)}
