@@ -266,7 +266,7 @@ export function createApp(store: Store, cfg: Cfg) {
     kick: (uid: number) => kick(uid),
   };
   casesRef = new Cases(store, roles, caseAp, cfg.now || Date.now, (e) => adminAuth.audit(e)); registerCases(app, casesRef, auth, authB, admin); const promoRef = new Promo(store, cfg.now || Date.now); registerPromo(app, promoRef, store, roles, (u) => clans.clanOf(u), auth, admin, (e) => adminAuth.audit(e)); if (socialSvc) (socialSvc as any).enforceCases = !cfg.legacyDirectBan;
-  registerFeedback(app, new FeedbackService(store, cfg.now || Date.now), auth, admin); // 62/64
+  registerFeedback(app, new FeedbackService(store, cfg.now || Date.now, { notify: async (u, key, tpl, text) => { await (pushRef as any)?.notify(u, key, { tpl, go: 'feedback', params: { name: text } }).catch(() => undefined); }, audit: (e) => adminAuth.audit(e), who: async (u) => { const x = await store.byId(u); if (!x) return undefined; const c = await store.clubOf(u).catch(() => undefined); return { id: x.id, username: x.username, club: (c as any)?.name }; } }), auth, admin); // 62/64 + 88
   const flags = new FlagService(store, process.env, cfg.now || Date.now); // 56/68: merkezi bayraklar (kiralama, canlı skor, VAR…)
   // 05/06: kalıcı sunucu zamanı — istemci saatine güvenilmez; ayarlar admin panelinden
   const clockCfgNow = async () => S.clockCfg((await store.kvGet('clock:cfg')) || {});
@@ -478,7 +478,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });
-  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam', 'cases', 'vdDeal', 'vdwatch', 'prematch'])); registerPush(app, push, auth); pushRef = push;
+  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam', 'feedback', 'cases', 'vdDeal', 'vdwatch', 'prematch'])); registerPush(app, push, auth); pushRef = push;
   clans.onEvent = async (e) => { // başvuru/karar/davet bildirimleri: idempotent anahtar; hata üyelik işlemini bozmaz; başvuru notu/kişisel veri taşımaz
     const c = await clans.clanOf(e.uid).catch(() => undefined); const cl = await store.kvGet(`clan:${e.clanId}`) as any;
     if (e.type === 'apply') { for (const m of Object.values(cl?.members || {}) as any[]) if (['leader', 'deputy', 'officer'].includes(m.role) && S.can(m.role, 'approve')) await push.notify(m.userId, e.key, { tpl: 'clanApply', go: 'clanApps', params: { name: cl?.name || '' } }); }
