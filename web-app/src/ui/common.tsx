@@ -62,6 +62,7 @@ import { VarIcon, LiveIcon } from './VarIcon';
 import * as NL from '../game/notifLog';
 import * as EL from '../game/errlog';
 import { FxName } from './FxName';
+import { RoleTag } from './RoleTag';
 import { getSess } from '../game/online';
 import { useFriendsBadge, badgeText } from '../game/friendsLive';
 function HeaderCaps() {
@@ -110,6 +111,12 @@ function ChatButton() {
   if (!cfg || !cfg.enabled) return null;
   return <button className="rbtn hdr-chat chat-btn" onClick={() => openChat()} aria-label={un > 0 ? `Sohbet (${un})` : 'Sohbet'}><Icon name="chat" size={18} />{un > 0 && <i className={`dot${un > 99 ? ' dot3' : un > 9 ? ' dot2' : ''}`}>{unreadLabel(un)}</i>}</button>;
 }
+/** V4.3.11: ince altın XP çubuğu — gerçek kayıt değeri; tıklayınca mevcut/gereken XP; dolum yumuşak animasyonlu (CSS geçişi). */
+export function HdrXp({ xp, level, tr }: { xp: number; level: number; tr: boolean }) {
+  const [open, setOpen] = React.useState(false); const need = xpForNextLevel(level); const pct = need > 0 ? Math.max(0, Math.min(100, (xp / need) * 100)) : 0; const nf = (n: number) => Math.round(n).toLocaleString(tr ? 'tr-TR' : 'en-US');
+  React.useEffect(() => { if (!open) return; const c = () => setOpen(false); const k = setTimeout(() => document.addEventListener('click', c), 0); const a = setTimeout(c, 4000); return () => { clearTimeout(k); clearTimeout(a); document.removeEventListener('click', c); }; }, [open]);
+  return <span className="hc-xpw"><button type="button" className="hc-xp" role="progressbar" aria-valuemin={0} aria-valuemax={Math.round(need)} aria-valuenow={Math.round(xp)} aria-label={`XP ${nf(xp)} / ${nf(need)}`} onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}><i style={{ width: `${pct}%` }} /></button>{open && <span className="hc-xpt" role="status">XP {nf(xp)} / {nf(need)}</span>}</span>;
+}
 export function ProfileBar() {
   const s = useStore((x) => x.save), go = useStore((x) => x.go), n = useStore((x) => x.notifCount);
   if (!s) return null;
@@ -117,7 +124,8 @@ export function ProfileBar() {
     <div className="hdr">
       <div className="hdr-club"><button className="hc-team" onClick={() => go('profile')} aria-label={tr0(s) ? 'Profili aç' : 'Open profile'} title={s.club.name}><Emblem club={s.club} size={36} /></button>
         <span className="pb-id"><button className="hc-l1" onClick={() => go('profile')} title={s.club.name}><FxName kind="user" id={getSess()?.id}><b>{s.club.name}</b></FxName><i className="hc-lv">Lv.{s.managerLevel}</i></button>
-          <button className="hc-l2" onClick={() => go('clan')} title={s.clan ? s.clan.name : (tr0(s) ? 'Klan yok' : 'No clan')}>{s.clan ? <><Crest id={s.clan.crest} size={13} /><FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></> : <span className="mut">{tr0(s) ? 'Klan yok' : 'No clan'}</span>}</button></span></div>
+          <RoleTag uid={getSess()?.id} />
+          <button className="hc-l2" onClick={() => go('clan')} title={s.clan ? s.clan.name : (tr0(s) ? 'Klan yok' : 'No clan')}>{s.clan ? <><Crest id={s.clan.crest} size={13} /><FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></> : <span className="mut">{tr0(s) ? 'Klan yok' : 'No clan'}</span>}</button><HdrXp xp={s.xp} level={s.managerLevel} tr={tr0(s)} /></span></div>
       <HeaderCaps />
       <div className="hdr-bal"><Capsule kind="gold" icon="coin" img={BAL_ICON.gold} label="Altın" value={compactGem(s.money)} full={`${fullNum(s.money)} Altın`} onOpen={() => go('market', { tab: 'altin' })} /><Capsule kind="gem" icon="gem" img={BAL_ICON.diamond} label="Elmas" value={compactGem(s.diamonds)} full={`${fullNum(s.diamonds)} Elmas`} onOpen={() => go('market', { tab: 'elmas' })} /></div>
       {(() => { const pn = V34.activeCount(s); return <button className="rbtn hdr-proc" onClick={() => go('processes')} aria-label={tr0(s) ? `İşlemler (${pn})` : `Processes (${pn})`}><Icon name="clock" size={18} />{pn > 0 && <i className="dot dot-b">{pn > 99 ? '99+' : pn}</i>}</button>; })()}

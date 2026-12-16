@@ -2052,3 +2052,17 @@ button.ctg{cursor:pointer;min-height:28px;padding:2px 0}
 .cc-pill.ok{border-color:#4ade80;box-shadow:0 0 12px #4ade8044}
 .cc-l{font-size:12px;color:#9db3de}.cc-c{flex:1;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:20px;letter-spacing:.18em;color:#ffdb6d}
 .cc-i{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#ffffff14}.cc-pill.ok .cc-i{color:#4ade80}.cc-t{font-size:12px;font-weight:700;color:#cfe0ff;min-width:64px;text-align:right}
+
+/* V4.3.11: üst bölüm XP çubuğu (ince, altın) + yetki rozeti satırı */
+.pb-id{position:relative}.pb-id .rtp{margin:1px 0 0;align-self:flex-start;display:inline-flex}
+.hc-xpw{display:block;position:relative;margin-top:3px;max-width:170px}
+.hdr-club .hc-xp{display:block;width:100%;height:5px;padding:0;border:0;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;cursor:pointer;position:relative}
+.hc-xp::before{content:"";position:absolute;inset:-8px 0}
+.hdr-club .hc-xp i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#b8860b,#f5c542 60%,#ffe27a);box-shadow:0 0 6px rgba(245,197,66,.55);transition:width .9s cubic-bezier(.22,.8,.3,1)}
+.hc-xpt{position:absolute;left:0;top:100%;margin-top:4px;z-index:60;white-space:nowrap;padding:3px 8px;border-radius:8px;font-size:11px;font-weight:800;color:#ffe9a8;background:#0b1a3a;border:1px solid rgba(245,197,66,.55);box-shadow:0 4px 14px rgba(0,0,0,.45)}
+@media (prefers-reduced-motion:reduce){.hc-xp i{transition:none}}
+
+/* V4.3.11: Sistem Moderatörü — resmi güvenlik logosu (şeffaf, çerçevesiz) ve kalın mavi ad */
+.ch-av .ch-sysav{display:block;width:30px;height:30px;object-fit:contain;background:none;border:0;filter:drop-shadow(0 0 4px rgba(96,191,255,.55))}
+.ch-nm.ch-sysnm{color:#60BFFF;font-weight:900;letter-spacing:.02em;text-shadow:0 0 8px rgba(96,191,255,.35)}
+.ch-row.sys .ch-av{background:none;border-radius:0;overflow:visible;width:38px;height:38px}.ch-row.sys .ch-av .ch-sysav{width:36px;height:36px}
