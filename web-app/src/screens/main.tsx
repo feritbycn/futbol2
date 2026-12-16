@@ -186,16 +186,17 @@ function PitchBg() {
     </svg>
   );
 }
-export function PitchLineup({ s, selected, onTap }: { s: G.Save; selected: string | null; onTap: (id: string) => void }) {
+export function PitchLineup({ s, selected, onTap, fill, onExpand }: { s: G.Save; selected: string | null; onTap: (id: string) => void; fill?: boolean; onExpand?: () => void }) {
   const ref = useRef<HTMLDivElement>(null); const [W, setW] = useState(340); const [maxH, setMaxH] = useState(0);
   useEffect(() => { const el = ref.current; if (!el) return; const par = el.parentElement as HTMLElement; const land = () => typeof matchMedia !== 'undefined' && matchMedia('(orientation:landscape) and (max-height:620px)').matches;
-    const m = () => { setW(el.clientWidth || 340); setMaxH(land() && par ? Math.max(0, par.clientHeight - 4) : 0); };
-    const ro = new ResizeObserver(m); ro.observe(el); if (par) ro.observe(par); m(); return () => ro.disconnect(); }, []);
+    const m = () => { setW(el.clientWidth || 340); setMaxH((land() || fill) && par ? Math.max(0, par.clientHeight - 4) : 0); };
+    const ro = new ResizeObserver(m); ro.observe(el); if (par) ro.observe(par); m(); return () => ro.disconnect(); }, [fill]);
   const f = getFormation(s.formationId), byId = new Map(s.players.map((p) => [p.id, p]));
   const L = useMemo(() => layoutLineup(f.slots, W, maxH || undefined), [f.id, W, maxH]);
   return (
     <div className="pitch" ref={ref} style={{ height: L.H }}>
       <PitchBg />
+      {onExpand && L.cw < 46 && <button type="button" className="pit-more" onClick={onExpand}>{getLang() === 'tr' ? 'Kartlar küçük: sahayı genişlet' : 'Cards are small: expand pitch'}</button>}
       {L.cells.map((c) => { const p = byId.get(s.lineupIds[c.i]); if (!p) return null; const sl = f.slots[c.i];
         return <div key={p.id} className="pslot" data-pid={p.id} style={{ left: c.x, top: c.y }}><i className="fatdot" title={fatLevel(effFatigue(p))} style={{ background: FAT_COLOR[fatLevel(effFatigue(p))] }} /><PlayerCard p={p} variant="mini" width={L.cw} pos={sl.pos} warnPos={wrongPos(p, sl.pos)} bad={!isAvailable(p)} selected={selected === p.id} onClick={() => onTap(p.id)} /></div>; })}
     </div>
@@ -270,13 +271,14 @@ export function Team() {
   const my = G.mySetup(s), sp = my.setPieces, nm = (id: string) => (byId.get(id)?.name || '-').split(' ').slice(-1)[0];
   const ready = s.players.filter((p) => !p.injury && p.fitness >= 50).length, dev = s.players.filter((p) => canStarUp(p).ok || p.devPoints > 0).length;
   const skillsN = s.players.reduce((a, p) => a + p.skills.length, 0); const hurtN = s.players.filter((p) => p.injury || p.suspension > 0).length;
-  const [fixOpen, setFixOpen] = useState(false); const [mgrOpen, setMgrOpen] = useState(false);
+  const [fixOpen, setFixOpen] = useState(false); const [mgrOpen, setMgrOpen] = useState(false); const [fs, setFs] = useState(false); const [lOpen, setLOpen] = useState(false);
+  useEffect(() => { if (!fs) return; const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setFs(false); }; window.addEventListener('keydown', esc); document.body.classList.add('team-fs'); return () => { window.removeEventListener('keydown', esc); document.body.classList.remove('team-fs'); }; }, [fs]);
   const warn = s.lineupIds.some((id) => byId.get(id)?.injury) ? t('team.warnInjured') : s.lineupIds.some((id) => (byId.get(id)?.suspension || 0) > 0) ? t('team.warnSuspended') : '';
   const box = (ic: string, title: string, info: string | undefined, to: string, span: number, params?: any) => <button key={to + title} className="mbox" style={{ gridColumn: `span ${span}` }} onClick={() => go(to, params)}><Icon name={ic} size={26} /><b>{title}</b>{info && <small>{info}</small>}</button>;
   return (
     <Page title={t('team.title')} nav right={<><span className="fbs thead-l5" aria-label={t('team.last5')}><FormBadges res={FORM5(s)} /></span><button className="btn sec sm" onClick={() => go('tactics')}><Icon name="tactics" size={15} /> {t('tactic.title')}</button></>}>
       <div className="team3">
-        <div className="tc-l">
+        <div className={`tc-l${lOpen ? ' open' : ''}`}>
           <div className="o-coach"><TeamCoachStrip /></div>
           <div className="o-power"><PowerPanel s={s} /></div>
         </div>
@@ -290,6 +292,7 @@ export function Team() {
           <button className="rbtn" style={{ width: 32, height: 32 }} onClick={() => step(1)}><Icon name="chev" size={16} /></button></div>
         <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoSetup(x))}><Icon name="wand" size={15} /> {t("team.autoSetup")}</button>
         <button className="btn sec sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}><Icon name="crown" size={15} /> {t('team.best11')}</button>
+        <button className="btn sec sm tc-lbtn" aria-expanded={lOpen} onClick={() => setLOpen((o) => !o)}><Icon name="profile" size={15} /> {getLang() === 'tr' ? 'Panel' : 'Panel'}</button>
         <button className="btn sec sm tc-mgrbtn" aria-expanded={mgrOpen} onClick={() => setMgrOpen((o) => !o)}><Icon name="grid" size={15} /> {getLang() === 'tr' ? 'Yönetim' : 'Manage'}</button>
       </div>
           </div>
@@ -298,9 +301,9 @@ export function Team() {
       {riskP && <Modal onClose={() => setRiskP(null)}><h3 style={{ marginTop: 0, color: '#ef4444' }}><Icon name="warn" size={18} /> {getLang() === 'tr' ? 'YÜKSEK SAKATLIK RİSKİ' : 'HIGH INJURY RISK'}</h3><p className="sm"><b>{riskP.p.name}</b> · {getLang() === 'tr' ? 'Kondisyon' : 'Fitness'} %{Math.round(riskP.p.fitness)}</p><p className="sm mut">{getLang() === 'tr' ? 'Bu futbolcu son dönemde çok yoruldu; yorgun şekilde oynarsa sakatlanma ihtimali belirgin artar. Dinlendirilmesi öneriliyor.' : 'This player is exhausted; playing tired raises injury risk sharply. Rest is recommended.'}</p><div className="row" style={{ gap: 8 }}><button className="btn" onClick={() => { const id = riskP.p.id; mut((x: G.Save) => TR.startRest(x, [id])); setRiskP(null); }}>{getLang() === 'tr' ? 'Dinlendir' : 'Rest'}</button><button className="btn sec" onClick={() => { const r = riskP; setRiskOk((o) => new Set(o).add(r.p.id)); setRiskP(null); swap(r.a, r.b); }}>{getLang() === 'tr' ? 'Yine de devam et' : 'Continue anyway'}</button></div></Modal>}
       {block && <Modal onClose={() => setBlock(null)}><h3 style={{ marginTop: 0 }}>{getLang() === 'tr' ? 'Cezalı futbolcu' : 'Suspended player'}</h3><p className="sm">{block.name}: {getLang() === 'tr' ? 'Bu futbolcu kart cezası nedeniyle karşılaşmada forma giyemez.' : 'This player cannot play because of a card suspension.'}</p><button className="btn full" onClick={() => { setBlock(null); go('discipline', { focus: block.id }); }}>{getLang() === 'tr' ? 'Disiplin Merkezine Git' : 'Go to Discipline Center'}</button><button className="btn full" style={{ marginTop: 6 }} onClick={() => { mut((x: G.Save) => G.autoPick(x)); setBlock(null); }}>{getLang() === 'tr' ? 'Uygun Yedek Oyuncu Seç' : 'Pick eligible replacement'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setBlock(null)}>{getLang() === 'tr' ? 'İptal' : 'Cancel'}</button></Modal>}
       </div>
-          <div className="o-pitch"><div className="pit-area"><PitchLineup s={s} selected={sel} onTap={tap} /></div>
+          <div className="o-pitch"><button type="button" className="pit-fs" aria-label={getLang() === 'tr' ? 'Sahayı tam ekran yap' : 'Expand pitch'} title={getLang() === 'tr' ? 'Tam ekran saha' : 'Full-screen pitch'} onClick={() => setFs(true)}><Icon name="expand" size={18} /></button>{fs ? null : <><div className="pit-area"><PitchLineup s={s} selected={sel} onTap={tap} onExpand={() => setFs(true)} /></div>
           <p className="sm mut pit-hint" style={{ margin: '6px 2px 6px' }}>{t('team.dragHint')}</p>
-          <BenchStrip bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={(id) => setDetail(byId.get(id) as Player)} onDropOn={(bid, pid) => askSwap(bid, pid)} /></div>
+          <BenchStrip bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={(id) => setDetail(byId.get(id) as Player)} onDropOn={(bid, pid) => askSwap(bid, pid)} /></>}</div>
         </div>
         <div className={`tc-r o-mgr${mgrOpen ? ' open' : ''}`}>
       <div className="mgrid" style={{ gridTemplateColumns: 'repeat(12,1fr)' }}>
@@ -311,6 +314,10 @@ export function Team() {
       </div>
         </div>
       </div>
+      {fs && <div className="team-fsv" role="dialog" aria-modal="true" aria-label={getLang() === 'tr' ? 'Genişletilmiş saha' : 'Expanded pitch'}>
+        <div className="fsv-bar"><div className="row" style={{ background: 'linear-gradient(180deg,#12306e,#0a1a45)', border: '1px solid #2a6bff', borderRadius: 14, padding: '2px 6px', gap: 4 }}><button className="rbtn" style={{ width: 30, height: 30 }} onClick={() => step(-1)} aria-label="-"><Icon name="back" size={15} /></button><b className="center" style={{ fontSize: 15, minWidth: 54 }}>{s.formationId}</b><button className="rbtn" style={{ width: 30, height: 30 }} onClick={() => step(1)} aria-label="+"><Icon name="chev" size={15} /></button></div><button className="btn sm" onClick={() => mut((x: G.Save) => G.autoSetup(x))}>{t('team.autoSetup')}</button><button className="btn sec sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}>{t('team.best11')}</button><span className="sp" /><button className="btn sec sm" onClick={() => setFs(false)}><Icon name="shrink" size={15} /> {getLang() === 'tr' ? 'Normal görünüm' : 'Normal view'}</button></div>
+        <div className="fsv-pit"><PitchLineup s={s} selected={sel} onTap={tap} fill /></div>
+        <BenchStrip bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={(id) => setDetail(byId.get(id) as Player)} onDropOn={(bid, pid) => askSwap(bid, pid)} /></div>}
       {cmp && <SwapCompare s={s} a={cmp.a} b={cmp.b} onClose={() => setCmp(null)} onOk={() => { const c = cmp; setCmp(null); const enter = byId.get(c.a); if (enter && enter.suspension > 0) return setBlock(enter); if (enter && fatLevel(effFatigue(enter)) === 'exhausted' && !riskOk.has(enter.id)) return setRiskP({ p: enter, a: c.a, b: c.b }); swap(c.a, c.b); }} />}
       {detail && <PlayerDetail p={byId.get(detail.id) || detail} ctx="squad" onClose={() => setDetail(null)} extra={s.benchIds.includes(detail.id) && !locked ? <button className="btn full" style={{ minHeight: 44, marginTop: 8 }} onClick={() => { setSel(detail.id); setDetail(null); }}>{t('team.dragHint') ? (getLang() === 'tr' ? 'Kadro değişikliği için seç' : 'Select for a squad change') : ''}</button> : undefined} />}
     </Page>

@@ -2282,3 +2282,31 @@ body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
 .hdr .hdr-club .hc-l1,.hdr .hdr-club .hc-l2{min-width:0;max-width:100%}
 .hdr .hdr-club .rtp~.rtp{display:none}
 .hdr .hdr-bal,.hdr .hdr-bell,.hdr .hdr-proc,.hdr .hdr-chat,.hdr .hdr-log,.hdr .hdr-fb{flex:none}
+
+/* V4.3.28: Takımım — genişletilmiş saha, büyük kartlar, daraltılabilir yan paneller */
+.o-pitch{position:relative}
+.pit-fs{position:absolute;top:6px;right:6px;z-index:5;width:36px;height:36px;display:grid;place-items:center;border-radius:11px;border:1px solid #d9a93a;background:linear-gradient(180deg,#12306e,#0a1a45);color:var(--gold);cursor:pointer;box-shadow:0 2px 8px #0008}
+.pit-fs:hover,.pit-fs:focus-visible{background:linear-gradient(180deg,#1a418f,#0d2358);outline:2px solid #ffd76a55}
+.pit-more{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:4;font-size:11px;padding:4px 10px;border-radius:999px;border:1px solid #d9a93a;background:#0a1a45e6;color:var(--gold);white-space:nowrap}
+.team-fsv{position:fixed;inset:0;z-index:55;display:flex;flex-direction:column;gap:6px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:radial-gradient(circle at 50% 0,#10265a,#050b1f 75%);overflow:hidden}
+.fsv-bar{flex:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fsv-pit{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.fsv-pit .pitch{flex:none;width:100%;max-width:1100px}
+.team-fsv .bench{flex:none;margin:0}
+.team-fsv .bench-i .pc{width:64px!important}
+@media (orientation:landscape) and (max-height:620px){
+  .team-fsv{gap:3px;padding-top:4px;padding-bottom:4px}.fsv-bar .btn{min-height:30px}
+  .fsv-pit .pitch{width:100%}.team-fsv .bench-h .sm{display:none}.team-fsv .bench-i .pc{width:46px!important}
+}
+.tc-lbtn{display:none}
+/* Orta genişlikte yatay ekran: sol panel daraltılır, saha daha çok yer alır */
+@media (orientation:landscape) and (max-width:1000px) and (max-height:620px){
+  .content>.team3{grid-template-columns:minmax(0,26fr) minmax(0,74fr)}
+  .tc-lbtn{display:inline-flex}
+  .tc-l{display:none}.tc-l.open{display:flex;position:absolute;left:0;top:0;bottom:0;width:min(300px,56%);z-index:6;padding:8px;border-radius:14px;background:linear-gradient(180deg,#0e2150,#050d26);border:1px solid #2a56b8;box-shadow:8px 0 24px #000a}
+  .content>.team3{grid-template-columns:minmax(0,1fr);position:relative}
+}
+@media (orientation:landscape) and (min-width:1001px) and (max-height:620px){
+  .content>.team3{grid-template-columns:minmax(0,26fr) minmax(0,56fr) minmax(0,18fr)}
+}
+@media (orientation:landscape) and (max-height:620px){.o-pitch .pit-fs{top:2px;right:2px;width:30px;height:30px}}

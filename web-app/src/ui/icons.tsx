@@ -42,6 +42,8 @@ const ICONS: Record<string, P[]> = {
   redcard: [F('M8 3.5h8a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z')],
   battery: [S('M3.5 8h14v8h-14z'), S('M20 10.5v3'), F('M5.5 10h5v4h-5z')],
   back: [S('m14.5 5-7 7 7 7')],
+  expand: [S('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')],
+  shrink: [S('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5')],
   chev: [S('m9.5 5 7 7-7 7')],
   chevdown: [S('m5 9.5 7 7 7-7')],
   check: [S('m4.5 12.5 5 5 10-11')],
