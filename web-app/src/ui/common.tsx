@@ -122,8 +122,8 @@ export function ProfileBar() {
   if (!s) return null;
   return (
     <div className="hdr">
-      <div className="hdr-club"><button className="hc-team" onClick={() => go('profile')} aria-label={tr0(s) ? 'Profili aç' : 'Open profile'} title={s.club.name}><Emblem club={s.club} size={36} /></button>
-        <span className="pb-id"><button className="hc-l1" onClick={() => go('profile')} title={s.club.name}><FxName kind="user" id={getSess()?.id}><b>{s.club.name}</b></FxName><i className="hc-lv">Lv.{s.managerLevel}</i></button>
+      <div className="hdr-club"><button className="hc-team" onClick={() => go('profile')} aria-label={tr0(s) ? 'Profili aç' : 'Open profile'} title={s.club.name}><span className="hc-emb"><Emblem club={s.club} size={36} /></span><i className="hc-lv">Lv.{s.managerLevel}</i></button>
+        <span className="pb-id"><button className="hc-l1" onClick={() => go('profile')} title={s.club.name}><FxName kind="user" id={getSess()?.id}><b>{s.club.name}</b></FxName></button>
           <RoleTag uid={getSess()?.id} />
           <button className="hc-l2" onClick={() => go('clan')} title={s.clan ? s.clan.name : (tr0(s) ? 'Klan yok' : 'No clan')}>{s.clan ? <><Crest id={s.clan.crest} size={13} /><FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></> : <span className="mut">{tr0(s) ? 'Klan yok' : 'No clan'}</span>}</button><HdrXp xp={s.xp} level={s.managerLevel} tr={tr0(s)} /></span></div>
       <HeaderCaps />

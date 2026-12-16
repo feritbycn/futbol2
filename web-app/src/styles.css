@@ -2117,3 +2117,15 @@ textarea::-webkit-scrollbar,.ch-list::-webkit-scrollbar{width:6px}textarea::-web
 .cl3-rules{flex:1 1 150px;min-width:0;font-size:11px}
 @media (max-height:480px) and (orientation:landscape){.cl3 .cl3-card{padding:6px 8px}.cs-compact .cs-g{grid-template-columns:repeat(6,1fr)}.cl3-foot{padding:6px 8px}.cl3-head .crest,.cl3-head img{max-height:44px}.cl-clamp{-webkit-line-clamp:1}}
 @media (max-width:420px){.cs-compact .cs-g{grid-template-columns:repeat(3,1fr)}.cs-one{gap:6px;font-size:11px}}
+
+/* V4.3.14: seviye rozeti logonun altında, ortalı; uzun isimler taşmaz */
+.hdr-club{max-width:100%}
+.hdr-club .hc-team{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;width:clamp(34px,9vw,44px)}
+.hdr-club .hc-team .hc-emb{display:flex;justify-content:center;width:100%}
+.hdr-club .hc-team .hc-emb>*{max-width:100%;height:auto}
+.hdr-club .hc-lv{display:inline-block;margin:0;font-size:clamp(9px,2.4vw,11px);font-weight:800;line-height:1.35;padding:0 6px;border-radius:99px;color:#ffe9a8;background:linear-gradient(180deg,#1c2f5e,#0b1a3a);border:1px solid rgba(245,197,66,.6);white-space:nowrap}
+.hdr-club .pb-id{flex:1;min-width:0}
+.hdr-club .hc-l1 b{font-size:clamp(12px,3.4vw,15px)}
+.hdr-club .rtp:empty{display:none}
+.hc-xpw{max-width:min(170px,100%)}
+@media (max-height:480px){.hdr-club .hc-team{width:34px}.hdr-club .hc-lv{font-size:9px;padding:0 4px}.hc-xpw{margin-top:1px}}
