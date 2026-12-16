@@ -92,12 +92,12 @@ export class Roles {
   static readonly CONSOLE_ACTOR = -1;
   private async who(actor: number) { return actor === Roles.CONSOLE_ACTOR ? 'Konsol sahibi' : (await this.store.byId(actor))?.username || String(actor); }
   private async guard(actor: number, reason: string, confirm: boolean): Promise<Err | null> { if (actor !== Roles.CONSOLE_ACTOR && !(await this.isFounder(actor))) return { error: 'forbidden' }; if (String(reason || '').trim().length < 3) return { error: 'reason_required' }; if (!confirm) return { error: 'confirm_required' }; return null; }
-  async assign(actor: number, target: number, role: GameRole, o: { reason: string; confirm: boolean; duty?: string; until?: number }): Promise<{ ok: true } | Err> {
+  async assign(actor: number, target: number, role: GameRole, o: { reason: string; confirm: boolean; duty?: string; until?: number; silent?: boolean }): Promise<{ ok: true } | Err> {
     const g = await this.guard(actor, o.reason, o.confirm); if (g) return g; if (!(role in ROLE_META) || role === 'founder') return { error: 'invalid_role' }; if (target === actor) return { error: 'self' };
     if (await this.isFounder(target)) return { error: 'target_founder' }; const u = await this.store.byId(target); if (!u) return { error: 'not_found' }; if (u.guest) return { error: 'guest' }; if (u.banned) return { error: 'banned' };
     if (o.until !== undefined && !(o.until > this.now())) return { error: 'invalid_until' };
     return this.lock(async () => { const b = await this.rec(target); const rec: RoleRec = { uid: target, role, since: b && b.role === role ? b.since : this.now(), by: actor, byName: await this.who(actor), duty: o.duty ? String(o.duty).slice(0, 60) : b?.duty, until: o.until, deny: b?.deny };
-      await this.store.kvPut(`role:u:${target}`, rec); await this.hist({ uid: target, action: b ? 'change' : 'assign', by: actor, byName: rec.byName, reason: o.reason.trim().slice(0, 300), before: snap(b), after: snap(rec) }); this.onChange?.(target); await this.notify?.(target, `role:${target}:${this.now()}`, role, ROLE_META[role].tr); return { ok: true as const }; });
+      await this.store.kvPut(`role:u:${target}`, rec); await this.hist({ uid: target, action: b ? 'change' : 'assign', by: actor, byName: rec.byName, reason: o.reason.trim().slice(0, 300), before: snap(b), after: snap(rec) }); this.onChange?.(target); if (!o.silent) await this.notify?.(target, `role:${target}:${this.now()}`, role, ROLE_META[role].tr); return { ok: true as const }; });
   }
   async remove(actor: number, target: number, o: { reason: string; confirm: boolean }): Promise<{ ok: true } | Err> {
     const g = await this.guard(actor, o.reason, o.confirm); if (g) return g; if (await this.isFounder(target)) return { error: 'target_founder' };

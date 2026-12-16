@@ -7,7 +7,7 @@ import type { ClanService } from './clan';
 
 export interface WrCfg { version: number; enabled: boolean; user: { gold: number; diamonds: number; pack: 'premium' | 'gold' | 'silver' }[]; clan: { treasury: number; diamondsPerMember: number }[]; /** Klan üye ödülü şartları: hafta bitiminde en az bu kadar gündür üye olmak ve o hafta en az bu kadar klan savaşına katılmak. simEligible: yapay zekâ klanları ödül sırasına girer. */ minDays: number; minWars: number; simEligible: boolean }
 export const WR_DEFAULTS: WrCfg = { version: 1, enabled: true, minDays: 3, minWars: 1, simEligible: true, user: [{ gold: 250_000, diamonds: 100, pack: 'premium' }, { gold: 150_000, diamonds: 60, pack: 'gold' }, { gold: 75_000, diamonds: 30, pack: 'silver' }], clan: [{ treasury: 1_000_000, diamondsPerMember: 30 }, { treasury: 500_000, diamondsPerMember: 20 }, { treasury: 250_000, diamondsPerMember: 10 }] };
-export interface WrItem { id: string; wk: number; scope: 'user' | 'clan'; rank: number; gold: number; diamonds: number; pack?: string; clan?: string; tag?: string; crest?: string; state: 'granted' | 'claimed'; at: number; claimedAt?: number }
+export interface WrItem { id: string; wk: number; scope: 'user' | 'clan'; rank: number; gold: number; diamonds: number; pack?: string; clan?: string; tag?: string; crest?: string; state: 'granted' | 'claimed'; at: number; claimedAt?: number; /** V4.3.21: moderatör haftalık performans ödülü (aynı alma sistemi). */ kind?: 'mod'; score?: number }
 const num = (v: any, hi = 1e9) => Number.isInteger(v) && v >= 0 && v <= hi;
 
 export class WeeklyRewards {
@@ -49,6 +49,8 @@ export class WeeklyRewards {
     }
     await this.store.kvPut(`wkrew:done:${wk}`, { at, users, clans, sims }); return { wk, users, clans, sims };
   }
+  /** Moderatör haftalık ödülü: hafta başına tek kayıt (id sabit); ödül yatırılmaz, oyuncu 'Ödülü Al' ile alır. */
+  async grantMod(uid: number, wk: number, gold: number, score: number): Promise<boolean> { return this.grant(uid, { id: `modw:${wk}`, wk, scope: 'user', rank: 0, gold, diamonds: 0, state: 'granted', at: this.now(), kind: 'mod', score }); }
   async list(uid: number): Promise<WrItem[]> { return ((await this.store.kvGet(`wkrew:u:${uid}`)) as WrItem[] | undefined) || []; }
   /** Atomik: yalnız 'granted' → 'claimed'; ikinci istek ödülü tekrar vermez. İstemci bakiyeyi yalnız başarılı yanıtta bir kez uygular. */
   async claim(uid: number, id: string): Promise<{ ok: true; item: WrItem } | { error: string }> {

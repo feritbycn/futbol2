@@ -1,3 +1,4 @@
+import { ModAnnounce } from '../ui/ModApplyUi';
 import * as V36 from '../game/v36';
 import { askConfirm } from '../ui/confirmBox';
 import { STAD_TIERS, prestigeTier, fanTitle, fanReport, newsCatOf, dateOf, matchDay } from '@fi/shared';
@@ -256,8 +257,8 @@ export const newsText = (n: { key: string; p?: Record<string, string | number> }
 };
 export function NewsList({ limit }: { limit?: number }) {
   const { e } = useEco(); const items = e.news.slice(0, limit || 40);
-  if (!items.length) return <div className="card center mut sm">{t('news.none')}</div>;
-  return <>{items.map((n) => <div key={n.id} className={`news ${n.tone}`}><div className="ni"><Icon name={n.icon} size={20} /></div><div className="sp"><div className="nt">{newsText(n)}</div>{(n as any).img && <div className="row" style={{ gap: 6, marginTop: 4 }}><Emblem club={useStore.getState().save!.club} size={26} /><small>{useStore.getState().save!.club.name}</small></div>}{(n as any).img && <img src={asset((n as any).img)} alt="" style={{ width: '100%', maxWidth: 260, borderRadius: 8, marginTop: 4, aspectRatio: 'auto' }} />}<small>{t('tix.week', { n: n.round })} · {t('stadium.season', { n: n.season })}</small></div></div>)}</>;
+  if (!items.length) return <><ModAnnounce /><div className="card center mut sm">{t('news.none')}</div></>;
+  return <><ModAnnounce />{items.map((n) => <div key={n.id} className={`news ${n.tone}`}><div className="ni"><Icon name={n.icon} size={20} /></div><div className="sp"><div className="nt">{newsText(n)}</div>{(n as any).img && <div className="row" style={{ gap: 6, marginTop: 4 }}><Emblem club={useStore.getState().save!.club} size={26} /><small>{useStore.getState().save!.club.name}</small></div>}{(n as any).img && <img src={asset((n as any).img)} alt="" style={{ width: '100%', maxWidth: 260, borderRadius: 8, marginTop: 4, aspectRatio: 'auto' }} />}<small>{t('tix.week', { n: n.round })} · {t('stadium.season', { n: n.season })}</small></div></div>)}</>;
 }
 const NEWS_TABS = ['all', 'club', 'league', 'transfer', 'fans', 'cups', 'clan', 'world'] as const;
 /** 30/64 haber merkezi: kategori sekmeleri, arama, tarih, ilgili ekrana bağlantı, klan haberleri/duyurular. Haberler salt gösterimdir (ikinci ekonomik etki yok). */

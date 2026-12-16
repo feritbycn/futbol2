@@ -5,7 +5,7 @@ import { create } from 'zustand';
 
 export type Sev = 'security' | 'blocking' | 'time' | 'info';
 export type ACat = 'transfer' | 'league' | 'clan' | 'training' | 'contract' | 'security' | 'balance' | 'connection' | 'general';
-export interface Alert { id: string; key: string; sev: Sev; cat: ACat; title: string; msg: string; go?: string; params?: any; at: number; until?: number; count: number; serverId?: string; tone: 'gold' | 'red' | 'green' | 'blue'; snoozed?: boolean }
+export interface Alert { id: string; key: string; sev: Sev; cat: ACat; title: string; msg: string; go?: string; params?: any; at: number; until?: number; count: number; serverId?: string; tone: 'gold' | 'red' | 'green' | 'blue'; snoozed?: boolean; /** V4.3.21: bildirimde logo (moderatör kabulü). */ logo?: 'mod' }
 const RANK: Record<Sev, number> = { security: 0, blocking: 1, time: 2, info: 3 };
 const MAX_PENDING = 50, HIST_MAX = 100;
 const now = () => Date.now();
@@ -41,11 +41,11 @@ export function setOwner(o: string) { if (o === owner) return; owner = o; const 
 export function expire() { const t = now(); const dead = useAlerts.getState().pending.filter((a) => a.until && a.until < t); if (!dead.length) return; upd((s) => ({ ...s, pending: s.pending.filter((a) => !dead.includes(a)), hist: [...dead.map((d) => ({ ...d })), ...s.hist] })); }
 
 /** Uyarı ekle. Aynı anahtar (key) bekliyorsa tek olay olarak gruplanır; daha önce onaylanmış sunucu olayı tekrar gösterilmez. */
-export function raise(a: { key: string; sev: Sev; cat: ACat; title: string; msg: string; go?: string; params?: any; ttlMs?: number; serverId?: string; tone?: Alert['tone'] }) {
+export function raise(a: { key: string; sev: Sev; cat: ACat; title: string; msg: string; go?: string; params?: any; ttlMs?: number; serverId?: string; tone?: Alert['tone']; logo?: 'mod' }) {
   const t = now();
   upd((s) => { const ex = s.pending.find((x) => x.key === a.key); if (ex && a.key.startsWith('srv:')) return s; if (ex) { ex.count += 1; ex.msg = a.msg; ex.at = t; return { ...s, pending: [...s.pending] }; }
     if (s.hist.some((h) => h.key === a.key && h.serverId && h.serverId === a.serverId)) return s;
-    const n: Alert = { id: `${t.toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, key: a.key, sev: a.sev, cat: a.cat, title: a.title, msg: a.msg, go: a.go, params: a.params, at: t, until: a.ttlMs ? t + a.ttlMs : undefined, count: 1, serverId: a.serverId, tone: a.tone || (a.sev === 'info' ? 'blue' : a.sev === 'time' ? 'gold' : 'red') };
+    const n: Alert = { id: `${t.toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, key: a.key, sev: a.sev, cat: a.cat, title: a.title, msg: a.msg, go: a.go, params: a.params, at: t, until: a.ttlMs ? t + a.ttlMs : undefined, count: 1, serverId: a.serverId, logo: a.logo, tone: a.tone || (a.sev === 'info' ? 'blue' : a.sev === 'time' ? 'gold' : 'red') };
     return { ...s, pending: [...s.pending, n] }; });
 }
 /** notify() yönlendirici: uyarı niteliğindeyse onaylı pencere, değilse küçük sessiz toast. */
@@ -67,7 +67,7 @@ export async function syncServer(api: (m: string, p: string, b?: any) => Promise
   const stale = list.filter((x) => x.tpl === 'roleChange' && x.at < newest[x.tpl]).map((x) => x.id); if (stale.length) upd((s) => ({ ...s, ackq: [...new Set([...s.ackq, ...stale])] })); // V4.3.15: eski görev bildirimleri yığılmaz; yalnız en güncel gösterilir, kalanlar sessizce onaylanır
   for (const it of r.data as any[]) { if (!it.requiresAck || it.ackAt || stale.includes(it.id)) continue; const maxAge = it.tpl === 'transferWin' ? 6 * 3600_000 : 24 * 3600_000; if (t - it.at > maxAge) continue; // kapanmış döneme "2 gün kaldı" gösterme: bayat olay yalnız geçmişte
     if (useAlerts.getState().ackq.includes(it.id)) continue;
-    raise({ key: `srv:${it.id}`, serverId: it.id, sev: it.tpl === 'transferWin' ? 'time' : 'info', cat: it.cat === 'transfer' ? 'transfer' : 'general', title: it.title, msg: it.body, go: it.go || undefined, ttlMs: maxAge - (t - it.at), tone: it.tpl === 'transferWin' ? 'gold' : 'blue' }); }
+    raise({ key: `srv:${it.id}`, serverId: it.id, sev: it.tpl === 'transferWin' ? 'time' : 'info', cat: it.cat === 'transfer' ? 'transfer' : 'general', title: it.title, msg: it.body, go: it.go || undefined, ttlMs: maxAge - (t - it.at), tone: it.tpl === 'transferWin' || it.tpl === 'modAccepted' ? 'gold' : 'blue', logo: it.tpl === 'modAccepted' ? 'mod' : undefined }); }
   void lang;
 }
 

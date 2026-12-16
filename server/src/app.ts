@@ -33,6 +33,7 @@ import { AiHire } from './aiHire';
 import { registerAiHire } from './aiHireRoutes';
 import { CONV_V1 } from './chatConvData';
 import { WeeklyRewards } from './weeklyRewards';
+import { ModApply } from './modApply';
 import { registerRoles } from './rolesRoutes';
 import { Cases } from './cases';
 import { registerCases } from './casesRoutes';
@@ -617,11 +618,45 @@ export function createApp(store: Store, cfg: Cfg) {
   contrib.attach(); registerContrib(app, contrib, auth);
   const grank = new GlobalRank(store, clans, contrib, { stadium: async (id) => cstad.summary(id), power: async (u) => war.official.rating(await war.official.get(u)) }, cfg.now || Date.now); registerGlobalRank(app, grank, auth, { optUid: async (q) => { try { const tk = (q.headers.authorization || '').replace('Bearer ', ''); if (!tk) return null; const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); return u && !u.banned && (p.tv ?? 0) === (await tvOf(p.id)) ? u.id : null; } catch { return null; } }, setAvatar: async (u, id) => { if (id) await store.kvPut(`avatar:${u}`, id); else await store.kvDel(`avatar:${u}`); } });
   grank.pids = pids; grank.friendIds = (u) => (socialSvc ? socialSvc.friendIds(u) : Promise.resolve([])); grank.audit = (e) => adminAuth.audit(e);
-  const wrew = new WeeklyRewards(store, grank, clans, cfg.now || Date.now); wrew.audit = (e) => adminAuth.audit(e); wrew.notify = async (u, it) => { const w = it.scope === 'clan' ? `${it.clan} haftayı ${it.rank}. sırada bitirdi` : `Haftayı ${it.rank}. sırada bitirdin`; const en = it.scope === 'clan' ? `${it.clan} finished the week in place ${it.rank}` : `You finished the week in place ${it.rank}`; await push.notify(u, `wkr:${it.id}`, { tpl: 'wkReward', go: 'globalRank', params: { text: `${w}; ödülünü almak için dokun`, textEn: `${en}; tap to claim`, ...(it.crest ? { crest: it.crest } : {}) } }); };
+  const wrew = new WeeklyRewards(store, grank, clans, cfg.now || Date.now); wrew.audit = (e) => adminAuth.audit(e); wrew.notify = async (u, it) => { if (it.kind === 'mod') return; const w = it.scope === 'clan' ? `${it.clan} haftayı ${it.rank}. sırada bitirdi` : `Haftayı ${it.rank}. sırada bitirdin`; const en = it.scope === 'clan' ? `${it.clan} finished the week in place ${it.rank}` : `You finished the week in place ${it.rank}`; await push.notify(u, `wkr:${it.id}`, { tpl: 'wkReward', go: 'globalRank', params: { text: `${w}; ödülünü almak için dokun`, textEn: `${en}; tap to claim`, ...(it.crest ? { crest: it.crest } : {}) } }); };
   app.get('/api/rankings/rewards/progress', auth, async (q, r) => r.json(await wrew.progress((q as any).user.id)));
   { const t = setInterval(() => { void wrew.settle().catch(() => undefined); }, 15 * 60_000); (t as any).unref?.(); }
   app.get('/api/rankings/rewards', auth, async (q, r) => { await wrew.settle().catch(() => undefined); r.json({ items: (await wrew.list((q as any).user.id)).slice().reverse() }); });
   app.post('/api/rankings/rewards/claim/:id', auth, async (q, r) => { const o = await wrew.claim((q as any).user.id, String(q.params.id)); if ('error' in o) return r.status(o.error === 'unknown' ? 404 : 409).json(o); r.json({ ok: true, reward: o.item }); });
+  // V4.3.21: Moderatör başvurusu + haftalık performans ödülü (rol = mevcut MODERATÖR; ödül = mevcut ödül alma sistemi, otomatik yatırılmaz)
+  const modApp = new ModApply(store, roles, {
+    level: async (uid) => (((await store.kvGet(`level:${uid}`)) as number | undefined) ?? (await store.byId(uid))?.managerLevel ?? 1),
+    activeDays: async (uid, from, to) => { const l = (((await store.kvGet(`ulog:${uid}`)) as { at: number }[] | undefined) || []).filter((e) => e && e.at >= from && e.at < to); return new Set(l.map((e) => S.istDay(e.at))).size; },
+    sanctionsSince: async (uid, from) => (await casesRef!.history(uid)).filter((x: any) => x.startAt >= from).length,
+    reportStats: async (uid, from, to) => { const me = (await store.byId(uid))?.username; const isMe = (by: any) => by !== undefined && by !== null && (String(by) === String(uid) || (!!me && String(by) === me)); const l = (((await store.kvGet('soc:reports')) as any[]) || []); let reviewed = 0, mismatches = 0, available = 0;
+      for (const r of l) { if (r.at >= from && r.at < to) available++; const hs = (r.history || []).filter((h: any) => h && h.at >= from && h.at < to && h.decision !== 'finalize' && isMe(h.by)); if (hs.length) { reviewed++; if (r.proposal && isMe(r.proposal.by) && ['no_violation', 'insufficient'].includes(r.state || '')) mismatches++; } } return { reviewed, available, mismatches }; },
+    caseStats: async (uid, from, to) => { const cs = (await casesRef!.allCases()).filter((c) => c.requester === uid); const inR = cs.filter((c) => c.createdAt >= from && c.createdAt < to); return { opened: inR.length, approved: inR.filter((c) => c.decisions.some((d) => d.decision === 'approve' || d.decision === 'modify')).length, rejected: inR.filter((c) => c.status === 'rejected').length, appealsWon: cs.filter((c) => c.appeal?.status === 'accepted' && c.appeal.at >= from && c.appeal.at < to).length }; },
+    playerId: async (uid) => ((await store.kvGet(`pid:${uid}`)) as string | undefined) || undefined,
+    team: async (uid, fb) => dnames.name(uid, fb),
+  }, cfg.now || Date.now);
+  modApp.audit = (e) => adminAuth.audit(e);
+  modApp.notify = async (u, key, tpl, p) => { await push.notify(u, key, { tpl, go: '', params: p, ack: tpl === 'modAccepted' }).catch(() => undefined); };
+  modApp.grantReward = async (u, it) => wrew.grantMod(u, it.wk, it.gold, it.score);
+  { const t = setInterval(() => { void modApp.evaluate(S.weekKey(Date.now()) - 1).catch(() => undefined); }, 30 * 60_000); (t as any).unref?.(); }
+  const mlim = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
+  app.get('/api/modapp/me', auth, mlim, async (q, r) => r.json(await modApp.me((q as any).user.id)));
+  app.post('/api/modapp/apply', auth, mlim, async (q, r) => { const o = await modApp.apply((q as any).user.id, q.body || {}); r.status('error' in o ? 400 : 200).json(o); });
+  app.post('/api/modapp/cancel', auth, mlim, async (q, r) => { const o = await modApp.cancel((q as any).user.id, String(q.body?.id || '')); r.status('error' in o ? 400 : 200).json(o); });
+  app.post('/api/modapp/reply', auth, mlim, async (q, r) => { const o = await modApp.reply((q as any).user.id, String(q.body?.id || ''), String(q.body?.text || '')); r.status('error' in o ? 400 : 200).json(o); });
+  app.get('/api/modapp/duty', auth, mlim, async (q, r) => { const o = await modApp.duty((q as any).user.id); r.status('error' in o ? 403 : 200).json(o); });
+  app.get('/admin/modapp', admin, async (_q, r) => { const c = await modApp.cfg(); r.json({ cfg: c, counts: await modApp.counts(), maxReward: modApp.maxReward(c), wk: S.weekKey(Date.now()) }); });
+  app.put('/admin/modapp/cfg', admin, async (q, r) => { const o = await modApp.setCfg({ ...(q.body || {}) }, who(q)); r.status('error' in o ? 400 : 200).json(o); });
+  app.get('/admin/modapp/list', admin, async (q, r) => r.json({ items: await modApp.list(q.query.state ? String(q.query.state) : undefined) }));
+  app.get('/admin/modapp/detail/:id', admin, async (q, r) => { const d = await modApp.detail(String(q.params.id)); d ? r.json(d) : r.status(404).json({ error: 'not_found' }); });
+  for (const [path, fn] of [['review', (id: string, by: string) => modApp.review(id, by)], ['info', (id: string, by: string, b: any) => modApp.requestInfo(id, by, String(b.text || ''))], ['note', (id: string, by: string, b: any) => modApp.addNote(id, by, String(b.text || ''))], ['reject', (id: string, by: string, b: any) => modApp.reject(id, by, String(b.reason || ''))], ['accept', (id: string, by: string, b: any) => modApp.accept(id, by, String(b.reason || ''))]] as const)
+    app.post(`/admin/modapp/${path}/:id`, admin, async (q, r) => { const o: any = await (fn as any)(String(q.params.id), who(q), q.body || {}); r.status(o.error ? 400 : 200).json(o); });
+  app.post('/admin/modapp/remove-mod', admin, async (q, r) => { const o = await modApp.removeMod(Number(q.body?.uid), who(q), String(q.body?.reason || '')); r.status('error' in o ? 400 : 200).json(o); });
+  app.get('/admin/modapp/perf/:wk', admin, async (q, r) => { const wk = Number(q.params.wk); r.json({ wk, items: await modApp.listPerf(wk), comps: (await import('./modApply')).COMPS }); });
+  app.post('/admin/modapp/perf/:wk/evaluate', admin, async (q, r) => { const wk = Number(q.params.wk); r.json({ wk, items: await modApp.evaluate(wk, who(q)) }); });
+  app.put('/admin/modapp/perf/:wk/:uid', admin, async (q, r) => { const o = await modApp.setEval(Number(q.params.wk), Number(q.params.uid), q.body || {}, who(q)); r.status('error' in o ? 400 : 200).json(o); });
+  app.post('/admin/modapp/perf/:wk/:uid/approve', admin, async (q, r) => { const o = await modApp.approve(Number(q.params.wk), Number(q.params.uid), who(q), { gold: q.body?.gold === undefined || q.body?.gold === null || q.body?.gold === '' ? undefined : Number(q.body.gold), reason: String(q.body?.reason || '') }); r.status('error' in o ? 400 : 200).json(o); });
+  app.post('/admin/modapp/perf/:wk/:uid/reject', admin, async (q, r) => { const o = await modApp.rejectReward(Number(q.params.wk), Number(q.params.uid), who(q), String(q.body?.reason || '')); r.status('error' in o ? 400 : 200).json(o); });
+  app.get('/admin/modapp/rewards', admin, async (_q, r) => r.json({ items: await modApp.rewardHistory() }));
   app.get('/admin/rank-rewards', admin, async (_q, r) => r.json({ cfg: await wrew.cfg(), recent: await wrew.recent() }));
   app.put('/admin/rank-rewards', admin, async (q, r) => { const o = await wrew.setCfg({ ...(q.body || {}) }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   app.post('/admin/rank-rewards/run', admin, async (q, r) => { const wk = Number(q.body?.wk); r.json(await wrew.settle(Number.isInteger(wk) ? wk : undefined)); });

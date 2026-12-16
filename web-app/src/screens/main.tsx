@@ -1,3 +1,4 @@
+import { ModAnnounce } from '../ui/ModApplyUi';
 import { useWide } from '../ui/useWide';
 import * as TX from '../game/tactics';
 import * as TR from '../game/train';
@@ -602,7 +603,7 @@ function HomePanels() {
       {tab === 'tasks' && <>{(more ? ordered : ordered.slice(0, 3)).map((m) => { const v = Math.min(m.f(s), m.goal), ok = v >= m.goal, got = s.claimed.includes(m.id);
         return <div key={m.id} className="plist"><div className="sp"><div className="sm">{t(m.k)}</div><Bar v={v} max={m.goal} kind="g" /></div><span className="sm mut">{v}/{m.goal}</span><button className="btn sm" disabled={!ok || got} onClick={() => mut((x: G.Save) => { if (x.claimed.includes(m.id)) return; x.claimed.push(m.id); G.addXp(x, m.xp); x.money += m.xp * 100; })}>{got ? t('mission.claimed') : ok ? `+${m.xp}XP` : `${m.xp}XP`}</button></div>; })}
         <div className="hpan-h"><span className="mut sm">{done.length}/{MISSIONS.length} {tr ? 'tamamlandı' : 'done'}</span><button className="lnk" onClick={() => setMore(!more)}>{more ? (tr ? 'Daha az' : 'Less') : (tr ? 'Tüm görevler' : 'All tasks')} ›</button></div></>}
-      {tab === 'news' && <>{e.news.length === 0 ? <p className="sm mut">{t('news.none')}</p> : <NewsList limit={more ? 8 : 3} />}<div className="hpan-h"><span /><button className="lnk" onClick={() => (e.news.length > 3 && !more ? setMore(true) : go('news'))}>{e.news.length > 3 && !more ? (tr ? 'Daha fazla' : 'More') : (tr ? 'Haber merkezi' : 'News center')} ›</button></div></>}
+      {tab === 'news' && <>{e.news.length === 0 ? <><ModAnnounce /><p className="sm mut">{t('news.none')}</p></> : <NewsList limit={more ? 8 : 3} />}<div className="hpan-h"><span /><button className="lnk" onClick={() => (e.news.length > 3 && !more ? setMore(true) : go('news'))}>{e.news.length > 3 && !more ? (tr ? 'Daha fazla' : 'More') : (tr ? 'Haber merkezi' : 'News center')} ›</button></div></>}
       {tab === 'asst' && (asst.length ? asst.slice(0, 4).map((m, i) => <p key={i} className="sm" style={{ margin: '4px 0' }}>• {m}</p>) : <p className="sm mut">{tr ? 'Şu an öneri yok.' : 'No suggestions right now.'}</p>)}
     </div></div>;
 }

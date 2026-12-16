@@ -8,6 +8,7 @@ import * as P from '../game/packs';
 import { Crest, Emblem } from './common';
 import { BAL_ICON, onIconErr } from './balIcons';
 import { FxTag } from './FxName';
+import { asset } from './card';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const PACK_TR: Record<string, string> = { premium: 'Premium Paket', gold: 'Altın Paket', silver: 'Gümüş Paket' };
 function applyOnce(it: any): boolean {
@@ -33,10 +34,10 @@ export function WeeklyReward() {
   }, []);
   if (!it) return null;
   const claim = async () => { if (busy) return; setBusy(true); const r = await api<any>('POST', `/api/rankings/rewards/claim/${encodeURIComponent(it.id)}`, {}); setBusy(false); if (r.ok) { applyOnce(r.data.reward); setDone(true); } else if (r.data?.error === 'already_claimed') setIt(null); };
-  const title = it.scope === 'clan' ? L('Haftalık Klan Ödülü', 'Weekly clan reward') : L('Haftalık Sıralama Ödülü', 'Weekly ranking reward');
+  const isMod = it.kind === 'mod'; const title = isMod ? L('Moderatör Haftalık Ödülü', 'Weekly moderator reward') : it.scope === 'clan' ? L('Haftalık Klan Ödülü', 'Weekly clan reward') : L('Haftalık Sıralama Ödülü', 'Weekly ranking reward');
   return <div className="modal swl-wrap" role="dialog" aria-modal="true"><div className="swl">
-    <div className={`wkr-crest t${it.rank}`}>{it.scope === 'clan' ? <Crest id={it.crest} size={72} /> : club ? <Emblem club={club} size={72} /> : null}</div>
-    <h3>{title}</h3><div className="swl-nm">{it.rank}. {L('sıra', 'place')}{it.clan ? <> · <FxTag tag={it.tag} /> {it.clan}</> : ''}</div>
+    {isMod ? <img className="wkr-modlogo" src={asset('branding/mod-logo-512.png')} alt="" /> : <div className={`wkr-crest t${it.rank}`}>{it.scope === 'clan' ? <Crest id={it.crest} size={72} /> : club ? <Emblem club={club} size={72} /> : null}</div>}
+    <h3>{title}</h3><div className="swl-nm">{isMod ? L(`Haftalık performans: ${it.score ?? 0}/100`, `Weekly performance: ${it.score ?? 0}/100`) : <>{it.rank}. {L('sıra', 'place')}{it.clan ? <> · <FxTag tag={it.tag} /> {it.clan}</> : ''}</>}</div>
     <div className={`wkr-row${done ? ' got' : ''}`}>{it.gold > 0 && <b><img src={BAL_ICON.gold} alt="" width={26} height={26} onError={onIconErr} />{done ? '+' : ''}<Count to={it.gold} run={done} /> <small>Altın</small></b>}{it.diamonds > 0 && <b><img src={BAL_ICON.diamond} alt="" width={26} height={26} onError={onIconErr} />{done ? '+' : ''}<Count to={it.diamonds} run={done} /> <small>{L('Elmas', 'Diamonds')}</small></b>}{it.pack && <b>{PACK_TR[it.pack] || it.pack}</b>}</div>
     {done ? <><div className="swl-ok">{L('Ödül hesabına eklendi', 'Reward added')}</div><button className="btn" onClick={() => { setDone(false); setIt(null); }}>{L('Kapat', 'Close')}</button></>
       : <button className="btn" disabled={busy} onClick={() => void claim()}>{L('Ödülü Al', 'Claim')}</button>}
