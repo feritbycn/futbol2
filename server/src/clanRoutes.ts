@@ -26,6 +26,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
     if (svc.sim && !(base as any).onlyId) { const sims = await svc.sim.list(uid(req)); if (sims.length) return void res.json(await mergeDiscover(svc, sims, uid(req), base)); }
     res.json(await svc.discover(uid(req), base));
   });
+  R.get('/clan/myhistory', async (req, res) => res.json(await svc.myHistory(uid(req))));
   R.get('/clan/applications/mine', async (req, res) => { const real = await svc.myApplications(uid(req)); const sim = svc.sim ? (await svc.sim.mine(uid(req))).map((a: any) => ({ sim: true, id: a.id, sid: a.sid, clanId: 0, name: a.name, tag: a.tag, logo: a.logo, status: a.status === 'cancelled' ? 'withdrawn' : a.status === 'accepted' ? 'approved' : a.status, at: a.at, decideAt: a.decideAt, decidedAt: a.decidedAt || 0, note: a.note, reason: a.reason || '', source: { type: 'search' } })) : []; res.json([...sim, ...real].sort((x: any, y: any) => y.at - x.at)); });
   R.post('/clan/applications/withdraw', async (req, res) => { const b = S1(z.object({ clanId: z.number().int() }), req, res); if (b) send(res, await svc.withdraw(uid(req), b.clanId)); });
   R.get('/clan/me', async (req, res) => {

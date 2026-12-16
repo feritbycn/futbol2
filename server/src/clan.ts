@@ -106,7 +106,7 @@ export class ClanService {
   private async getClan(id: number): Promise<Clan | undefined> { return this.store.kvGet(`clan:${id}`); }
   private async putClan(c: Clan) { await this.store.kvPut(`clan:${c.id}`, c); }
   /** Bireysel haftalık puan (galibiyet sayısı); haftalık sıralamada kullanılır. */
-  async bumpUserWeek(uid: number, pts: number) { const wk = S.weekKey(this.now()); const cur = ((await this.store.kvGet(`userweek:${uid}`)) as { key: number; pts: number } | undefined); const v = cur && cur.key === wk ? cur : { key: wk, pts: 0 }; v.pts += pts; await this.store.kvPut(`userweek:${uid}`, v); }
+  async bumpUserWeek(uid: number, pts: number) { if (pts > 0) { const l = await this.hrecs(uid); const r = [...l].reverse().find((x) => !x.leftAt); if (r) { r.pts = (r.pts || 0) + pts; await this.store.kvPut(`clanhist:${uid}`, l); } } const wk = S.weekKey(this.now()); const cur = ((await this.store.kvGet(`userweek:${uid}`)) as { key: number; pts: number } | undefined); const v = cur && cur.key === wk ? cur : { key: wk, pts: 0 }; v.pts += pts; await this.store.kvPut(`userweek:${uid}`, v); }
   /** Haftalık sıralama kapanışı: geçen haftanın klan ve bireysel ilk 10'u belirlenir; efektler (altın/gümüş/bronz…) tam bir hafta sahipte kalır, sonra yeni sıralamaya geçer. Aynı hafta için tekrar çalışması ek etki yaratmaz. */
   async closeRankWeek(curWeek: number): Promise<{ week: number; clans: number; users: number } | null> {
     return this.lock(async () => {
@@ -153,7 +153,7 @@ export class ClanService {
   }
   async adminKick(by: string, clanId: number, target: number, reason: string): Promise<{ ok: true } | Err> {
     if (!reason || reason.trim().length < 3) return { error: 'reason_required' };
-    return this.lock(async () => { const c = await this.getClan(clanId); if (!c || !c.members[target]) return { error: 'not_found' }; if (c.leaderId === target) return { error: 'cannot_kick_leader' }; delete c.members[target]; await this.store.kvDel(`userclan:${target}`); await this.store.kvPut(`leftat:${target}`, this.now()); await this.ap.revokeIssuer(c.id, target, 0); await this.putClan(c); await this.news(c.id, 'member_kick', { uid: target }); await this.audit(by, 'admin_clan_kick', { clanId, target, reason: reason.slice(0, 200) }); return { ok: true as const }; });
+    return this.lock(async () => { const c = await this.getClan(clanId); if (!c || !c.members[target]) return { error: 'not_found' }; if (c.leaderId === target) return { error: 'cannot_kick_leader' }; await this.histClose(c, target, 'removed'); delete c.members[target]; await this.store.kvDel(`userclan:${target}`); await this.store.kvPut(`leftat:${target}`, this.now()); await this.ap.revokeIssuer(c.id, target, 0); await this.putClan(c); await this.news(c.id, 'member_kick', { uid: target }); await this.audit(by, 'admin_clan_kick', { clanId, target, reason: reason.slice(0, 200) }); return { ok: true as const }; });
   }
   /** Kasa düzeltmesi: delta ≠ 0; negatif bakiyeye düşemez; değişmez defterde 'admin' kaynağıyla; aynı key tekrar işlenmez. Önceki/sonraki değer döner. */
   async adminAdjustBalance(by: string, clanId: number, delta: number, reason: string, key: string): Promise<{ ok: true; before: number; after: number } | Err> {
@@ -216,7 +216,7 @@ export class ClanService {
         members: { [uid]: { userId: uid, name: uname, role: 'leader', joinedAt: t, lastActive: t } }, joinMode: p.joinMode || 'approval', minLevel: 0, applications: [], invites: [],
         ad: { month: S.monthKey(t), committed: 0, reserved: {}, views: {}, lifetimeViews: 0, lifetimeAmount: 0, byDay: {}, byWeek: {} },
         day: emptyDay(S.istDay(t)), week: { key: S.weekKey(t), wins: 0, winsPaid: false, taskPaid: 0 }, proposals: [], effects: [], stats: { wins: 0, draws: 0, losses: 0, streak: 0 } };
-      await this.putClan(c); await this.store.kvPut(`userclan:${uid}`, nid); await this.news(nid, 'member_join', { name: uname, founder: true }); return c;
+      await this.putClan(c); await this.store.kvPut(`userclan:${uid}`, nid); await this.histOpen(c, uid, t); await this.news(nid, 'member_join', { name: uname, founder: true }); return c;
     });
   }
   async join(uid: number, uname0: string, clanId: number, ctx?: { note?: unknown; chips?: unknown; code?: string; token?: string }): Promise<{ status: 'joined' | 'applied'; already?: boolean } | Err> {
@@ -285,7 +285,7 @@ export class ClanService {
   }
   private async addMember(c: Clan, uid: number, uname: string, rec?: AppRec) {
     if (c.applications.includes(uid)) await this.applLog(uid, c.id, 'approved');
-    c.members[uid] = { userId: uid, name: uname, role: 'member', joinedAt: this.now(), lastActive: this.now() }; c.applications = c.applications.filter((x) => x !== uid); c.invites = c.invites.filter((x) => x !== uid);
+    c.members[uid] = { userId: uid, name: uname, role: 'member', joinedAt: this.now(), lastActive: this.now() }; await this.histOpen(c, uid, this.now()); c.applications = c.applications.filter((x) => x !== uid); c.invites = c.invites.filter((x) => x !== uid);
     await this.putClan(c); await this.store.kvPut(`userclan:${uid}`, c.id);
     rec = rec || (await this.ap.rec(c.id, uid)); const inv = rec?.source?.type === 'personal' ? rec.source : undefined;
     if (rec) { const at = await this.ap.attrJoined(c.id, uid, rec.createdAt); if (inv && at && !at.first) { /* tekrar katılım: yeni davet başarısı üretmez */ } }
@@ -327,14 +327,14 @@ export class ClanService {
     return this.lock(async () => {
       const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' };
       if (c.leaderId === uid && Object.keys(c.members).length > 1) return { error: 'transfer_leadership_first' };
-      await this.markBreak(uid, Object.keys(c.members)); delete c.members[uid]; await this.store.kvDel(`userclan:${uid}`); await this.store.kvPut(`leftat:${uid}`, this.now()); await this.cdStart(uid, c.id); await this.ap.revokeIssuer(c.id, uid, uid);
+      await this.markBreak(uid, Object.keys(c.members)); await this.histClose(c, uid, 'left'); delete c.members[uid]; await this.store.kvDel(`userclan:${uid}`); await this.store.kvPut(`leftat:${uid}`, this.now()); await this.cdStart(uid, c.id); await this.ap.revokeIssuer(c.id, uid, uid);
       if (!Object.keys(c.members).length) { c.balance = c.balance; await this.putClan({ ...c, members: {} }); } else await this.putClan(c);
       await this.news(c.id, 'member_leave', { uid }); return { ok: true as const };
     });
   }
   async kick(actor: number, target: number): Promise<{ ok: true } | Err> {
     return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!this.can(c, actor, 'kick') || S.ROLE_RANK[c.members[actor].role] <= S.ROLE_RANK[c.members[target].role]) return { error: 'forbidden' };
-      await this.markBreak(target, Object.keys(c.members)); delete c.members[target]; await this.store.kvDel(`userclan:${target}`); await this.store.kvPut(`leftat:${target}`, this.now()); await this.ap.revokeIssuer(c.id, target, actor); await this.putClan(c); await this.news(c.id, 'member_kick', { uid: target }); return { ok: true as const }; });
+      await this.markBreak(target, Object.keys(c.members)); await this.histClose(c, target, 'kicked'); delete c.members[target]; await this.store.kvDel(`userclan:${target}`); await this.store.kvPut(`leftat:${target}`, this.now()); await this.ap.revokeIssuer(c.id, target, actor); await this.putClan(c); await this.news(c.id, 'member_kick', { uid: target }); return { ok: true as const }; });
   }
   async setRole(actor: number, target: number, role: S.Role): Promise<{ ok: true } | Err> {
     return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!this.can(c, actor, 'setRoles') || target === actor) return { error: 'forbidden' };
@@ -686,6 +686,16 @@ export class ClanService {
   async report(uid: number, target: number, reason: string) { return this.lock(async () => { const l: any[] = (await this.store.kvGet('reports')) || []; l.push({ id: l.length + 1, ts: this.now(), by: uid, target, reason: String(reason).slice(0, 200), status: 'open' }); await this.store.kvPut('reports', l); return { ok: true as const }; }); }
   async reports() { return ((await this.store.kvGet('reports')) as any[]) || []; }
   /** Hesap silme / mahremiyet: üyelik ve kişisel veriler silinir; kasa defteri kayıtları aktörü anonimleştirilerek kalır. */
+  // ── V4.3.25: kullanıcının klan geçmişi (katıldığı/ayrıldığı klanlar; ayrılınca silinmez) ──
+  private async hrecs(uid: number): Promise<any[]> { return ((await this.store.kvGet(`clanhist:${uid}`)) as any[]) || []; }
+  private async histOpen(c: Clan, uid: number, at: number) { const l = await this.hrecs(uid); if (l.some((r) => r.clanId === c.id && !r.leftAt)) return; l.push({ clanId: c.id, name: c.name, tag: c.tag, crest: c.crest, role: c.members[uid]?.role || 'member', joinedAt: at, winsAt: c.stats?.wins || 0, pts: 0 }); await this.store.kvPut(`clanhist:${uid}`, l.slice(-60)); }
+  private async histClose(c: Clan, uid: number, reason: string) { const l = await this.hrecs(uid); const r = [...l].reverse().find((x) => x.clanId === c.id && !x.leftAt); if (!r) return; r.leftAt = this.now(); r.reason = reason; r.role = c.members[uid]?.role || r.role; r.clanWins = Math.max(0, (c.stats?.wins || 0) - (r.winsAt || 0)); await this.store.kvPut(`clanhist:${uid}`, l); }
+  /** Kullanıcının klan geçmişi: katılma/ayrılma tarihi, görev, savaş katkısı (kişisel galibiyet puanı + üyelikte klanın kazandığı savaşlar). */
+  async myHistory(uid: number): Promise<{ list: any[]; current: number }> {
+    const c = await this.clanOf(uid); if (c && c.members[uid]) await this.histOpen(c, uid, c.members[uid].joinedAt || this.now()); const l = await this.hrecs(uid);
+    const out = [...l].reverse().map((r) => { const cur = !r.leftAt && c && c.id === r.clanId; return { clanId: r.clanId, name: cur ? c!.name : r.name, tag: cur ? c!.tag : r.tag, crest: cur ? c!.crest : r.crest, role: cur ? c!.members[uid]?.role || r.role : r.role, joinedAt: r.joinedAt, leftAt: r.leftAt || 0, reason: r.reason || '', pts: r.pts || 0, clanWins: cur ? Math.max(0, (c!.stats?.wins || 0) - (r.winsAt || 0)) : r.clanWins || 0, current: !!cur }; });
+    return { list: out, current: c ? c.id : 0 };
+  }
   async deleteAccountData(uid: number) { return this.lock(async () => { const c = await this.clanOf(uid); if (c) { if (c.leaderId === uid && Object.keys(c.members).length > 1) return { error: 'transfer_leadership_first' } as Err; delete c.members[uid]; await this.putClan(c); } for (const k of [`userclan:${uid}`, `wallet:${uid}`, `effects:${uid}`, `blocks:${uid}`, `adday:${uid}`, `claimday:${uid}`, `wkeys:${uid}`]) await this.store.kvDel(k); return { ok: true as const }; }); }
 }
 function emptyDay(key: number): DayState { return { key, eligible: [], login: [], loginPaid: false, wins: 0, winsPaid: false, practice: [], practicePaid: false, donation: 0, donationPaid: false, winIds: [], taskPaid: 0 }; }
