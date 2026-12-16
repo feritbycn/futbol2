@@ -354,6 +354,7 @@ export function PlayerDetail({ p, onClose, ctx = 'squad', extra }: { p: Player; 
               {tab === 'act' && <div className="pd2-acts">
                 {isMine && !loan && <button className="btn sec" onClick={() => { onClose(); go('training', { pid: p.id }); }}><Icon name="dumbbell" size={16} /> {t('detail.train')}</button>}
                 {isMine && <button className="btn sec" disabled={!star.ok} onClick={() => { const ok = mut((x: G.Save) => G.starUp(x, p.id)); if (ok) celebrate({ kind: 'star', title: 'fx.star', sub: p.name }); }}><Icon name="trend" size={16} /> {t('detail.develop')}</button>}
+                {isMine && !loan && <button className="btn sec" onClick={() => { onClose(); go('trainXfer', { pid: p.id }); }}><Icon name="swap" size={16} /> {tr ? 'Antrenman Aktarımı' : 'Training Transfer'}</button>}
                 {isMine && !loan && <button className="btn sec" onClick={() => setUpgOpen(true)}><Icon name="trend" size={16} /> {tr ? 'Kartı Geliştir' : 'Upgrade Card'}</button>}
                 {isMine && <button className="btn sec" onClick={() => { onClose(); go('skills', { pid: p.id }); }}><Icon name="skill" size={16} /> {t('detail.teachSkill')}</button>}
                 {isMine && !loan && <button className="btn sec" onClick={extendIt}><Icon name="clipboard" size={16} /> {t('detail.extend')} · {money(p.contract.salary * 10)} Altın</button>}

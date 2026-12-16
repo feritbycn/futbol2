@@ -68,6 +68,8 @@ export interface Player {
   portrait: string; // assets/player-portraits/<portrait>.webp
   marketValue: number;
   upg?: { xp: number; pts: Partial<Record<string, number>>; total: number }; // kart geliştirme durumu
+  /** V4.3.22 antrenman kayıt defteri: özellik başına AKTARILABİLİR antrenman ilerlemesi (birim). Normal XP, kart geliştirme (upg) ve doğal özelliklerden ayrıdır. */
+  xf?: { g: Partial<Record<string, number>>; sent: number; recv: number; lost: number };
   locked?: boolean; // kullanıcı kilidi: geliştirme malzemesi olamaz
   style: string;
   stats: PlayerStats;

@@ -2,6 +2,7 @@
 import { AttrKey, Player } from './types';
 import { clamp } from './rng';
 import { refreshOvr, normalizedWeights } from './ratings';
+import { creditXf } from './trainxfer';
 
 export type Intensity = 'light' | 'normal' | 'intense';
 export type TArea = 'shoot' | 'speed' | 'pass' | 'dribble' | 'defend' | 'physical' | 'keeper';
@@ -94,12 +95,13 @@ export function applySession(p: Player, area: TArea, attr: AttrKey | undefined, 
   const cfg = x.cfg || TC.cfg; const pts = sessionPower(p, intensity, x); const keys = AREA_ATTRS[area].filter((k) => p.attrs[k] != null); const main = attr && keys.includes(attr) ? attr : keys[0];
   const ovrFrom = p.ovr; const gains: SessionResult['gains'] = []; p.tp ||= {}; let capped = false;
   for (const k of keys) {
-    const w = k === main ? 1 : 0.55; p.tp[k] = (p.tp[k] || 0) + pts * w;
+    const w = k === main ? 1 : 0.55; p.tp[k] = (p.tp[k] || 0) + pts * w; let drop = 0;
     while ((p.tp[k] || 0) >= needFor(p.attrs[k]) && p.attrs[k] < 99) {
       const need = needFor(p.attrs[k]); const from = p.attrs[k]; p.attrs[k] = from + 1; const before = p.ovr; refreshOvr(p);
-      if (p.ovr > p.potential && p.ovr > before) { p.attrs[k] = from; refreshOvr(p); p.tp[k] = Math.min(p.tp[k] || 0, need * 0.99); if (k === main) capped = true; break; }
+      if (p.ovr > p.potential && p.ovr > before) { p.attrs[k] = from; refreshOvr(p); const old = p.tp[k] || 0; p.tp[k] = Math.min(old, need * 0.99); drop = old - p.tp[k]; if (k === main) capped = true; break; }
       p.tp[k] = (p.tp[k] || 0) - need; const g = gains.find((q) => q.attr === k); if (g) g.to = p.attrs[k]; else gains.push({ attr: k, from, to: p.attrs[k] });
     }
+    creditXf(p, k, pts * w - drop); // V4.3.22: antrenmanla GERÇEKTEN işlenen ilerleme kayıt defterine yazılır (aktarılabilir havuz)
   }
   p.fitness = clamp(p.fitness - cfg.fitLoss[intensity], 0, 100); p.fatigue = clamp((p.fatigue ?? 0) + cfg.fatigueUp[intensity], 0, 100); p.xp += Math.round(6 * cfg.gain[intensity]);
   void cfg; const mainGain = gains.some((g) => g.attr === main); const reason: SessionResult['reason'] = mainGain ? undefined : capped ? 'potential_cap' : p.attrs[main] >= 99 ? 'attr_max' : 'accumulating';

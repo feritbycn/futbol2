@@ -34,6 +34,7 @@ import { registerAiHire } from './aiHireRoutes';
 import { CONV_V1 } from './chatConvData';
 import { WeeklyRewards } from './weeklyRewards';
 import { ModApply } from './modApply';
+import { TrainXfer } from './trainXfer';
 import { registerRoles } from './rolesRoutes';
 import { Cases } from './cases';
 import { registerCases } from './casesRoutes';
@@ -657,6 +658,16 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/admin/modapp/perf/:wk/:uid/approve', admin, async (q, r) => { const o = await modApp.approve(Number(q.params.wk), Number(q.params.uid), who(q), { gold: q.body?.gold === undefined || q.body?.gold === null || q.body?.gold === '' ? undefined : Number(q.body.gold), reason: String(q.body?.reason || '') }); r.status('error' in o ? 400 : 200).json(o); });
   app.post('/admin/modapp/perf/:wk/:uid/reject', admin, async (q, r) => { const o = await modApp.rejectReward(Number(q.params.wk), Number(q.params.uid), who(q), String(q.body?.reason || '')); r.status('error' in o ? 400 : 200).json(o); });
   app.get('/admin/modapp/rewards', admin, async (_q, r) => r.json({ items: await modApp.rewardHistory() }));
+  // V4.3.22: Antrenman Aktarımı (sunucu doğrulama + limit + kayıt)
+  const txf = new TrainXfer(store, cfg.now || Date.now); txf.audit = (e) => adminAuth.audit(e);
+  const xlim = rateLimit({ windowMs: 60_000, limit: 40, standardHeaders: true, legacyHeaders: false });
+  app.get('/api/trainxfer/status', auth, xlim, async (q, r) => r.json(await txf.status((q as any).user.id)));
+  app.get('/api/trainxfer/history', auth, xlim, async (q, r) => r.json({ items: await txf.history((q as any).user.id) }));
+  app.post('/api/trainxfer/commit', auth, xlim, async (q, r) => { const o = await txf.commit((q as any).user.id, q.body || {}); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/trainxfer/cancel', auth, xlim, async (q, r) => { const o = await txf.cancel((q as any).user.id, String(q.body?.opId || '')); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/trainxfer', admin, async (_q, r) => r.json(await txf.adminView()));
+  app.put('/admin/trainxfer/cfg', admin, async (q, r) => { const o = await txf.setCfg({ ...(q.body || {}) }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/trainxfer/user/:uid', admin, async (q, r) => r.json(await txf.userView(Number(q.params.uid))));
   app.get('/admin/rank-rewards', admin, async (_q, r) => r.json({ cfg: await wrew.cfg(), recent: await wrew.recent() }));
   app.put('/admin/rank-rewards', admin, async (q, r) => { const o = await wrew.setCfg({ ...(q.body || {}) }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   app.post('/admin/rank-rewards/run', admin, async (q, r) => { const wk = Number(q.body?.wk); r.json(await wrew.settle(Number.isInteger(wk) ? wk : undefined)); });

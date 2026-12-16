@@ -60,6 +60,7 @@ export const ROUTE_MAP: Record<string, { main: Main; tab: string }> = {
   managerCareer: { main: 'settings', tab: 'Profil' },
   giftCode: { main: 'settings', tab: 'Hesap ve destek' },
   complaints: { main: 'settings', tab: 'Şikayetlerim' },
+  trainXfer: { main: 'team', tab: 'Kadro ve görevler' },
   modApply: { main: 'settings', tab: 'Hesap ve destek' },
   autotd: { main: 'team', tab: 'Teknik Direktör Merkezi' },
   gmarket: { main: 'transfer', tab: 'Online Pazar' },
