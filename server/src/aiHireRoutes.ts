@@ -11,12 +11,12 @@ export function registerAiHire(app: express.Express, hire: AiHire, auth: express
   R.get('/clan/ai/info/:n', async (q, r) => send(r, await hire.info(uid(q), Number(q.params.n))));
   R.get('/clan/ai/members', async (q, r) => send(r, await hire.members(uid(q))));
   R.get('/clan/ai/finance', async (q, r) => send(r, await hire.finance(uid(q))));
-  R.post('/clan/ai/hire', async (q, r) => { const b = P(z.object({ n: z.number().int(), confirm: z.boolean() }), q, r); if (b) send(r, await hire.hire(uid(q), b.n, b.confirm)); });
+  R.post('/clan/ai/hire', async (q, r) => { const b = P(z.object({ n: z.number().int(), confirm: z.boolean(), payPersonal: z.boolean().optional() }), q, r); if (b) send(r, await hire.hire(uid(q), b.n, b.confirm, b.payPersonal === true)); });
   R.post('/clan/ai/dismiss', async (q, r) => { const b = P(z.object({ uid: z.number().int() }), q, r); if (b) send(r, await hire.dismiss(uid(q), b.uid)); });
-  R.post('/clan/ai/swap', async (q, r) => { const b = P(z.object({ uid: z.number().int(), n: z.number().int(), confirm: z.boolean() }), q, r); if (b) send(r, await hire.swap(uid(q), b.uid, b.n, b.confirm)); });
+  R.post('/clan/ai/swap', async (q, r) => { const b = P(z.object({ uid: z.number().int(), n: z.number().int(), confirm: z.boolean(), payPersonal: z.boolean().optional() }), q, r); if (b) send(r, await hire.swap(uid(q), b.uid, b.n, b.confirm, b.payPersonal === true)); });
   R.post('/clan/ai/replace', async (q, r) => { const b = P(z.object({ uid: z.number().int(), applicant: z.number().int(), confirm: z.boolean() }), q, r); if (b) send(r, await hire.replaceForApplicant(uid(q), b.uid, b.applicant, b.confirm)); });
   R.post('/clan/ai/paymethod', async (q, r) => { const b = P(z.object({ method: z.string(), consent: z.boolean() }), q, r); if (b) send(r, await hire.setPayMethod(uid(q), b.method, b.consent)); });
-  R.post('/clan/ai/paynow', async (q, r) => send(r, await hire.payNow(uid(q))));
+  R.post('/clan/ai/paynow', async (q, r) => { const b = P(z.object({ payPersonal: z.boolean().optional() }), q, r); if (b) send(r, await hire.payNow(uid(q), b.payPersonal === true)); });
   R.get('/clan/ai/suggest', async (q, r) => r.json(await hire.suggestState(uid(q))));
   R.post('/clan/ai/suggest', async (q, r) => { const b = P(z.object({ action: z.enum(['shown', 'later', 'never', 'open']) }), q, r); if (b) r.json(await hire.suggestAct(uid(q), b.action)); });
   app.use('/api', R);

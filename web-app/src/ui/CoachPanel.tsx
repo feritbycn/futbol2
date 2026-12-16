@@ -13,13 +13,12 @@ export function CoachPanel({ c, gender, onOpen, formation, onFormation }: { c: K
   return <div className={`tdn s${c.stars}`}>
     <i className="tdn-glow" aria-hidden="true" />
     <div className="tdn-top" role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}>
-      <div className="tdn-img"><img src={asset(`td/${ch.img}`)} alt={c.name} decoding="async" /><span className="tdn-td">TD</span><span className="tdn-flag"><Flag cc={c.cc || ch.cc} /></span></div>
+      <div className="tdn-imgcol"><div className="tdn-img"><img src={asset(`td/${ch.img}`)} alt={c.name} decoding="async" /><span className="tdn-td">TD</span><span className="tdn-flag"><Flag cc={c.cc || ch.cc} /></span></div><div className="tdn-stars"><StarRow n={c.stars} size={11} /></div></div>
       <div className="tdn-sep" />
       <div className="tdn-body">
         <div className="tdn-kicker"><Icon name="profile" size={12} /> {L('TEKNİK DİREKTÖR', 'HEAD COACH')}</div>
         <div className="tdn-name">{c.name}</div>
         <div className="tdn-meta"><span>GEN <b>{c.gen}</b></span><em className="tdn-dot" /><span>{L('Sv', 'Lv')} <b>{c.level}</b></span></div>
-        <div className="tdn-stars"><StarRow n={c.stars} size={13} /></div>
         <div className="tdn-chips">{sp.slice(0, 3).map((x) => <span key={x} className="tdn-chip"><Icon name={(SP_ICON[x] || 'star') as any} size={12} />{specText(x)}</span>)}</div>
       </div>
     </div>

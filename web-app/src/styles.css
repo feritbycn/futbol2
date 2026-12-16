@@ -2408,3 +2408,36 @@ body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
 @media (orientation:landscape) and (max-height:620px){
   .o-pitch .bench{margin:0}.o-pitch .bench-h{margin:0 0 2px}.o-pitch .bench-h .sm{display:none}.o-pitch .bench-i .pc{width:44px!important}
 }
+/* V4.3.33: TD yıldızları kartın altında */
+.tdn-imgcol{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tdn-imgcol .tdn-stars{justify-content:center;margin:0;max-width:100%;overflow:hidden}
+.o-coach .tdn-imgcol .tdn-stars svg,.o-coach .tdn-imgcol .tdn-stars i{transform:scale(.85)}
+/* V4.3.33: Kadro Kontrol Merkezi */
+.kk-ov{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:#02071acc;backdrop-filter:blur(3px)}
+.kk-sub{z-index:75}
+.kk{width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;gap:8px;min-height:0;padding:10px 12px;border-radius:18px;background:linear-gradient(180deg,#10285e,#07112e);border:1px solid #d9a93a88;box-shadow:0 10px 36px #000b}
+.kk-s{width:min(460px,100%)}
+.kk-h{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kk-t{display:flex;align-items:center;gap:6px;font-size:17px;color:var(--gold)}
+.kk-x{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;border:1px solid #d9a93a;background:#0a1a45;color:var(--gold);cursor:pointer}
+.kk-stats{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.kk-stats>div{display:flex;flex-direction:column;align-items:center;padding:4px 6px;border-radius:12px;background:#ffffff10;border:1px solid #ffffff18}
+.kk-stats b{font-size:20px;line-height:1.1}.kk-stats small{font-size:11px;color:var(--mut)}
+.kk-stats .r b{color:#ff8a8a}.kk-stats .y b{color:#ffd45e}
+.kk-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start}
+.kk-it{display:flex;gap:8px;align-items:center;padding:6px;border-radius:14px;background:#ffffff0d;border:1px solid #ffffff1c;min-width:0}
+.kk-c{flex:none}.kk-b{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;align-items:flex-start}
+.kk-n{font-size:13px;line-height:1.15;overflow-wrap:anywhere}
+.kk-tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.kk-tag.r{background:#7f1d1d;color:#fecaca}.kk-tag.y{background:#6b4e00;color:#ffe08a}
+.kk-a{min-height:32px;padding:0 12px;font-size:12px}
+.kk-f{flex:none;display:flex;flex-direction:column;gap:5px}
+.kk-auto{min-height:42px;font-size:14px}.kk-sec{min-height:36px}
+.kk-who{flex:none;display:flex;gap:8px;align-items:center}
+.kk-opts{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0}
+.kk-o{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:7px 10px;border-radius:12px;border:1px solid #2a56b8;background:#0c1f4d;color:#fff;cursor:pointer}
+.kk-o span{display:flex;flex-direction:column;min-width:0}.kk-o b{font-size:13px}.kk-o small{font-size:11px;color:var(--mut)}.kk-o em{font-style:normal;font-weight:800;color:var(--gold);white-space:nowrap}
+.kk-o.gold{background:linear-gradient(180deg,#f6d36a,#c8961b);color:#1a1200;border-color:#f6d36a}.kk-o.gold small{color:#3a2a00}.kk-o.gold em{color:#1a1200}
+.kk-o:disabled{opacity:.45;cursor:not-allowed}
+@media (max-width:560px) and (orientation:portrait){.kk-list{grid-template-columns:1fr}}
+@media (max-height:460px){.kk{gap:5px;padding:7px 10px}.kk-stats>div{flex-direction:row;gap:6px;justify-content:center}.kk-stats b{font-size:16px}.kk-t{font-size:15px}.kk-auto{min-height:36px}.kk-it{padding:4px}.kk-a{min-height:28px}}
