@@ -26,7 +26,7 @@ import { ClanStats } from './clanStats';
 import { AdminFeed } from './adminFeed';
 import { AutoMod, DEFAULT_WORDS } from './autoMod';
 import { ChatPool } from './chatPool';
-import { POOL_V2 } from './chatPoolData';
+import { POOL_V3 } from './chatPoolData';
 import { ChatConv } from './chatConv';
 import { AiHire } from './aiHire';
 import { registerAiHire } from './aiHireRoutes';
@@ -265,7 +265,7 @@ export function createApp(store: Store, cfg: Cfg) {
   socialSvc.pids = pids; socialSvc.names = dnames;
   const cgate = new ChatGate(store, cfg.now || Date.now); cgate.audit = (e) => adminAuth.audit(e); const sysmod = new SystemMod(store, cgate, cfg.now || Date.now); sysmod.audit = (e) => adminAuth.audit(e);
   /* Sohbet kapısı: global, klan ve özel mesaj gönderimi ortak sunucu sınırlarından geçer; başarısız gönderim bekleme başlatmaz. */
-  const amod = new AutoMod(store, cfg.now || Date.now, async (uid) => { const c: any = await store.clubOf(uid).catch(() => undefined); const cid = await clans.clanIdOf(uid).catch(() => 0); const cl: any = cid ? await clans.getPublic(Number(cid)).catch(() => undefined) : undefined; return { team: c?.name || `#${uid}`, logo: c?.crest || c?.logo, clan: cl?.name }; });
+  const amod = new AutoMod(store, cfg.now || Date.now, async (uid) => { const c: any = await store.clubOf(uid).catch(() => undefined); const cid = await clans.clanIdOf(uid).catch(() => 0); const cl: any = cid ? await clans.getPublic(Number(cid)).catch(() => undefined) : undefined; const nm = await dnames.name(uid, c?.name || '').catch(() => c?.name || ''); return { team: nm && !/^#?\d+$/.test(nm) ? nm : c?.name || `#${uid}`, logo: c?.crest || c?.logo, clan: cl?.name }; });
   amod.audit = (e) => adminAuth.audit({ method: 'GAME', path: String(e.action), ...e, status: 200 }); amod.notify = async (uid, text, extra) => { await (pushRef as any)?.notify(uid, `amod:${Date.now()}`, { tpl: 'sanction', go: 'chat', params: { name: text }, ...extra }).catch(() => undefined); io.to(`u:${uid}`).emit('modnotice', { text, ...extra }); };
   const gateMw = (ch: 'global' | 'clan' | 'dm') => async (q: any, r: any, next: any) => { const u = q.user; if (!u) return next(); const g = await cgate.reserve(u.id, ch, q.body?.body); if (!g.ok) return r.status(g.error === 'cooldown' ? 429 : 403).json(g);
     const am: any = await amod.gate(u.id, ch, String(q.body?.body ?? '')).catch(() => null);
@@ -288,7 +288,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/admin/automod/appeals', admin, async (_q, r) => r.json({ items: await amod.appeals() }));
   app.post('/admin/automod/appeals/:id', admin, async (q, r) => { const o: any = await amod.replyAppeal(Number(q.params.id), String(q.body?.reply || ''), am_(q)); r.status(o.error ? 400 : 200).json(o); });
   app.get('/api/chat/mute', auth, async (q, r) => { const m = await amod.muteOf((q as any).user.id); r.json({ muted: !!m, ...(m || {}), state: await amod.stateOf((q as any).user.id) }); });
-  app.post('/api/chat/appeal', auth, async (q, r) => { const o: any = await amod.appeal((q as any).user.id, q.body?.logId ? Number(q.body.logId) : undefined, String(q.body?.text || '')); if (!o.error) void adminFeed.push('report', `Sohbet cezası itirazı: #${(q as any).user.id}`, 'automod'); r.status(o.error ? 400 : 200).json(o); });
+  app.post('/api/chat/appeal', auth, async (q, r) => { const o: any = await amod.appeal((q as any).user.id, q.body?.logId ? Number(q.body.logId) : undefined, String(q.body?.text || '')); if (!o.error) { const nm = (await dnames.name((q as any).user.id, '').catch(() => '')) || `#${(q as any).user.id}`; void adminFeed.push('report', `Sohbet cezası itirazı: ${nm}`, 'automod', { uid: (q as any).user.id, team: nm }); } r.status(o.error ? 400 : 200).json(o); });
   app.get('/admin/chat/sys', admin, async (_q, r) => r.json({ cfg: await sysmod.cfg() }));
   app.put('/admin/chat/sys', admin, async (q, r) => { const o = await sysmod.setCfg(q.body || {}, 'console'); r.status(o.ok ? 200 : 400).json(o); });
   app.post('/admin/chat/sys/now', admin, async (q, r) => { const o = await sysmod.sendNow('console', q.body?.id ? String(q.body.id) : undefined); r.status(o.ok ? 200 : 400).json(o); });
@@ -526,7 +526,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const convTick = async () => { const c = await cgate.cfg(); if (!c.enabled || c.readOnly || !c.channels.global || !c.ai.enabled) return 'off'; const rows = (await airv.rows('user').catch(() => [])).sort((a: any, b: any) => b.score - a.score).slice(0, Math.max(0, c.ai.actives)); if (rows.length < 3 || !(await airv.cfg()).aiActive) return 'none'; return chatConv.tick(rows, async (r, body, meta) => { const seq = (((await store.kvGet('gchat:seq')) as number | undefined) || 0) + 1; await store.kvPut('gchat:seq', seq); await store.kvPut(`gchat:m:${String(seq).padStart(10, '0')}`, { id: seq, ts: (cfg.now || Date.now)(), uid: r.id, name: String(r.club || r.name).slice(0, 24), body, sim: true, conv: meta.sid, logo: r.logo || '', tag: r.tag || '' }); }); };
   // Otomatik sohbet havuzu: eski şablonlar + 2.000 yeni mesaj (içe aktarma tekrar çalışsa da kopya oluşturmaz); sistem moderatörü duyuruları ayrıdır.
   const chatPool = new ChatPool(store, CHAT_T.map((f, i) => ({ id: `OLD-${String(i + 1).padStart(2, '0')}`, render: (c: any) => f(c) })), cfg.now || Date.now); chatPool.audit = (e) => adminAuth.audit(e); chatAi.pool = chatPool;
-  void (async () => { try { await chatPool.ensureLegacy(); if (!(await store.kvGet('cpool:imp:v2'))) { await chatPool.importRows(POOL_V2.map(([id, category, topic, tg, type, tpl, text]) => ({ id, category, topic, tg, type, tpl, text }))); await store.kvPut('cpool:imp:v2', { at: Date.now() }); } } catch { /* sonraki açılışta yeniden denenir */ } })();
+  void (async () => { try { await chatPool.ensureLegacy(); if (!(await store.kvGet('cpool:imp:v3'))) { const off = await chatPool.retire('BOT-'); await chatPool.importRows(POOL_V3.map(([id, category, topic, tg, type, tpl, text]) => ({ id, category, topic, tg, type, tpl, text }))); await store.kvPut('cpool:imp:v3', { at: Date.now(), retired: off }); } } catch { /* sonraki açılışta yeniden denenir */ } })();
   app.get('/admin/chatconv', admin, async (_q, r) => r.json({ ok: true, ...(await chatConv.stats()), history: (await chatConv.history()).slice(0, 80) }));
   app.get('/admin/chatconv/list', admin, async (q, r) => r.json({ ok: true, ...(await chatConv.list(String(q.query.q || '').slice(0, 60), Math.max(1, Number(q.query.page) || 1))) }));
   app.put('/admin/chatconv/cfg', admin, async (q, r) => { const o = await chatConv.setCfg(q.body, who(q)); r.status(o.ok ? 200 : 400).json(o); });

@@ -16,7 +16,7 @@ describe('V4.3.15 karşılıklı sohbet', () => {
     for (const [, , l] of CONV_V1) { expect(l.length).toBeGreaterThanOrEqual(2); expect(l.length).toBeLessThanOrEqual(6); expect(l[0][0]).toBe(0); for (let i = 1; i < l.length; i++) expect(l[i][0]).not.toBe(l[i - 1][0]); /* kendi sorusunu cevaplamaz */ expect(new Set(l.map((x) => x[0])).size).toBeGreaterThanOrEqual(2); }
     expect(POOL_V2.length).toBeGreaterThanOrEqual(2000); // mevcut 2.000 mesaj silinmedi
     expect(CONV_V1.some((s) => new Set(s[2].map((x) => x[0])).size >= 3)).toBe(true); // 3. karakter katılıyor
-    expect(CONV_V1.filter((s) => s[2].length === 2).length).toBeGreaterThan(0); expect(CONV_V1.filter((s) => s[2].length === 6).length).toBeGreaterThan(0);
+    expect(CONV_V1.filter((s) => s[2].length === 3).length).toBeGreaterThan(0); expect(CONV_V1.filter((s) => s[2].length === 5).length).toBeGreaterThan(0); /* V4.3.19: elle yazılmış 3-5 mesajlık akışlar */
   });
   it('senaryo metinlerinde bağlantı/telefon yok; yazım tarzları çeşitli', () => {
     for (const [, , l] of CONV_V1) for (const [, t] of l) { expect(/https?:|www\.|@|\d{7}/.test(t)).toBe(false); expect(t.length).toBeLessThan(120); }

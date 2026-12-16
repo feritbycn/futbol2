@@ -43,8 +43,12 @@ export function phoneScan(raw: string): { hit: boolean; conf: 'high' | 'medium' 
     flush();
   } flush();
   const d = best; if (d.length < 10) return { hit: false, conf: 'none', digits: d };
+  // V4.3.17: maç skoru listeleri ("3-2 4-1 2-0 …"), oyuncu kimliği (#123…) ve binlik ayraçlı istatistikler telefon sayılmaz
+  const sc = s.match(/(?:\d{1,3}\s?[-:]\s?\d{1,3}\s+){2,}\d{1,3}\s?[-:]\s?\d{1,3}/); if (sc && sc[0].replace(/\D/g, '') === d) return { hit: false, conf: 'none', digits: d };
+  if (new RegExp(`(?:#|\\bid\\s*:?\\s*)${d.split('').join('\\s*')}`).test(s)) return { hit: false, conf: 'none', digits: d };
   if (/^(?:0090|90|0)?5\d{9}$/.test(d)) return { hit: true, conf: 'high', digits: d };
   if (/^0?[2-4]\d{9}$/.test(d)) return { hit: true, conf: 'high', digits: d };
+  if (/^05\d{8}$/.test(d) || /^0[2-4]\d{8}$/.test(d)) return { hit: true, conf: 'high', digits: d }; // bir hanesi eksik yazılmış cep/sabit numara (0555555555) de engellenir
   return { hit: true, conf: 'medium', digits: d };
 }
 const DOMS = 't\\.me|wa\\.me|discord\\.gg|discord\\.com|youtube\\.com|youtu\\.be|instagram\\.com|tiktok\\.com|facebook\\.com|bit\\.ly|tinyurl\\.com|telegram\\.me|whatsapp\\.com|twitter\\.com|x\\.com';
@@ -73,7 +77,7 @@ export function scanText(raw: string, words: Word[], exc: Exc[], cfg: AmCfg, ctx
     if (wt.length > 1) { const j = ` ${ftoks.join(' ')} `; const jc = ` ${col.join(' ')} `; if (j.includes(` ${fw} `) || jc.includes(` ${collapse(fw)} `) || j.replace(/ /g, '').includes(wt.join(''))) { found = w.w; at = 0; } }
     else { for (let i = 0; i < ftoks.length; i++) { const t = ftoks[i]; const ct = col[i]; const raw1 = toks[i];
       if (w.raw) { if (raw1 === w.w || collapse(raw1) === collapse(w.w)) { found = w.w; at = i; break; } continue; }
-      if (t === fw || ct === collapse(fw) || (fw.length >= 6 && (t.includes(fw) || ct.includes(collapse(fw))))) { found = w.w; at = i; break; } } }
+      if (t === fw || ct === collapse(fw) || (fw.length >= 6 && (t.includes(fw) || ct.includes(collapse(fw))))) { if (collapse(fw) === 'yarak' && /^[a-zçğıöşü]*[aıou]yarak$/.test(t)) continue; /* 'oynayarak', 'zorlayarak' gibi -yarak ulaç ekli sözcükler küfür sayılmaz */ found = w.w; at = i; break; } } }
     if (!found) continue;
     if (w.ambiguous && at >= 0) { const near = [toks[at - 1], toks[at - 2], toks[at + 1], toks[at + 2]].filter(Boolean).map((x) => fold(x)); if (!near.some((x) => DIR.has(x))) continue; }
     const rule = `word:${w.w}`; if (excRule(rule, found)) continue;

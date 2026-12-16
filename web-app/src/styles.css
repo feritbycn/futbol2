@@ -2163,3 +2163,11 @@ textarea::-webkit-scrollbar,.ch-list::-webkit-scrollbar{width:6px}textarea::-web
 /* V4.3.16: filtre kapalıyken klan listesi tüm genişliği kullanır (dar sütuna sıkışıp harf harf kırılmasın) */
 .cl3-split>.cl3-list:only-child{grid-column:1/-1;width:100%}
 .cl3-row>.sp{min-width:min(150px,100%)}.cl3-row .cl3-nm,.cl3-row small{overflow-wrap:anywhere}
+/* V4.3.17: sohbet cezası kartı ve itiraz penceresi */
+.ch-mute{border-radius:16px!important;background:linear-gradient(180deg,#2a1a08,#170f05)!important;border:1px solid #d9a93a!important;display:flex;flex-direction:column;gap:6px;padding:14px!important}
+.ch-appeal{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;width:100%;margin-top:6px;border-radius:12px;border:1px solid #f3cf6a;background:linear-gradient(180deg,#f6d36a,#d9a93a);color:#2a1d00;font-weight:800;font-size:15px}
+.ch-appeal:active{transform:translateY(1px)}
+.ch-apb{position:fixed;inset:0;z-index:9000;background:rgba(2,6,20,.72);display:grid;place-items:center;padding:14px}
+.ch-apc{width:min(420px,100%);max-height:92dvh;overflow:auto;border-radius:18px;padding:16px;background:linear-gradient(180deg,#10285e,#0a1a44);border:1px solid #d9a93a;box-shadow:0 18px 50px #000a;display:flex;flex-direction:column;gap:6px}
+.ch-apt{color:#f6d36a;font-size:18px;text-align:center}.ch-apx{width:100%;border-radius:12px;border:1px solid #2a56b8;background:#071334;color:var(--txt,#fff);padding:10px;resize:vertical;min-height:90px}
+.ch-apr{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0}.ch-apok{display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:#12452f;border:2px solid #3ddc97;color:#7dffc0}

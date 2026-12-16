@@ -42,6 +42,8 @@ export class ChatPool {
     }
     return r;
   }
+  /** V4.3.19: eski (kalitesiz) havuz satırlarını silmeden devre dışı bırakır; kullanım sayaçları ve kayıtlar korunur. */
+  async retire(prefix: string): Promise<number> { let n = 0; for (const m of await this.all()) { if (m.src === 'new' && m.id.startsWith(prefix) && m.enabled) { await this.store.kvPut(`cpool:m:${m.id}`, { ...m, enabled: false }); n++; } } return n; }
   async all(): Promise<PoolMsg[]> { return (await this.store.kvList('cpool:m:')).map((x) => x.value as PoolMsg); }
   private async recent(): Promise<{ id: string; norm: string; cat: string; tpl: string; tg: string; at: number }[]> { return ((await this.store.kvGet('cpool:recent')) as any[]) || []; }
   /** Sıradaki uygun mesaj. commit=false: yalnız önizleme (hiçbir kayıt/istatistik değişmez). Uygun yoksa null → gönderim ertelenir. */
