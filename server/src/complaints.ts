@@ -9,9 +9,10 @@ export const DEFAULT_CATS: RepCat[] = [
   { id: 'harass', tr: 'Taciz ve tehdit', en: 'Harassment / threats', active: true, needsText: false }, { id: 'spam', tr: 'Spam ve reklam', en: 'Spam / ads', active: true, needsText: false },
   { id: 'cheat', tr: 'Hile şüphesi', en: 'Cheating', active: true, needsText: false }, { id: 'collusion', tr: 'Anlaşmalı transfer şüphesi', en: 'Suspected collusive transfer', active: true, needsText: false },
   { id: 'rmt', tr: 'Gerçek para karşılığında oyun parası satışı', en: 'Real-money trading', active: true, needsText: false }, { id: 'other', tr: 'Diğer', en: 'Other', active: true, needsText: true },
+  { id: 'inappropriate', tr: 'Argo ve uygunsuz ifadeler', en: 'Slang / inappropriate', active: true, needsText: false, kinds: ['user', 'dm'] }, { id: 'ads', tr: 'Reklam ve izinsiz bağlantı paylaşımı', en: 'Ads / unauthorized links', active: true, needsText: false, kinds: ['user', 'dm'] }, { id: 'personal_info', tr: 'Telefon numarası veya kişisel bilgi paylaşımı', en: 'Personal info sharing', active: true, needsText: false, kinds: ['user', 'dm'] }, { id: 'fraud', tr: 'Dolandırıcılık', en: 'Fraud', active: true, needsText: false, kinds: ['user', 'dm'] }, { id: 'impersonation', tr: 'Yetkili taklidi', en: 'Staff impersonation', active: true, needsText: false, kinds: ['user', 'dm'] },
 ];
 /** Eski kategori kimlikleri geriye dönük kabul edilir. */
-export const LEGACY_CATS = ['suspicious_money', 'transfer', 'bad_name_image'];
+export const LEGACY_CATS = ['suspicious_money', 'transfer', 'bad_name_image', 'inappropriate', 'ads', 'personal_info', 'fraud', 'impersonation'];
 export type CState = 'received' | 'ai_review' | 'awaiting_staff' | 'reviewing' | 'awaiting_founder' | 'violation' | 'no_violation' | 'insufficient' | 'closed';
 export const STATE_TR: Record<CState, string> = { received: 'Şikayet alındı', ai_review: 'Yapay zekâ ön incelemesinde', awaiting_staff: 'Yetkili incelemesi bekleniyor', reviewing: 'İnceleniyor', awaiting_founder: 'Yetkili incelemesi bekleniyor', violation: 'İhlal tespit edildi', no_violation: 'İhlal tespit edilmedi', insufficient: 'Yetersiz kanıt', closed: 'Sonuçlandı' };
 export const FINAL: CState[] = ['violation', 'no_violation', 'insufficient', 'closed'];

@@ -3,7 +3,6 @@ import { ROUTE_MAP } from '../game/routeMap';
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useChat, openChat, pollChat, unreadLabel } from '../game/chat';
 import { useFb, pollFb } from '../game/feedback';
-import { useStaff } from '../game/staffRoles';
 import * as MS from '../game/matchservice';
 import * as AB from '../game/autoBanner';
 import { headerVM } from '../game/headerState';
@@ -99,8 +98,7 @@ export function ErrLogButton() {
       <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => EL.clear()}>{tr ? 'Temizle' : 'Clear'}</button></Modal>}
   </>;
 }
-/** Aşama 88: normal oyuncuda "Loglar" yerine Hata & Öneri düğmesi; günlük düğmesi yalnız yetkili ekipte kalır. */
-function StaffLogButton() { const role = useStaff((x) => x.me?.role); return role ? <ErrLogButton /> : null; }
+/** Aşama 88: "Loglar" düğmesi üst menüden tamamen kaldırıldı; Hata & Öneri düğmesi var. */
 function FeedbackButton() {
   const go = useStore((x) => x.go), un = useFb((x) => x.unread), uc = useFb((x) => x.unclaimed), n = un + uc;
   useEffect(() => { void pollFb(true); const i = setInterval(() => void pollFb(false), 60_000); const v = () => { if (!document.hidden) void pollFb(false); }; document.addEventListener('visibilitychange', v); return () => { clearInterval(i); document.removeEventListener('visibilitychange', v); }; }, []);
@@ -123,7 +121,6 @@ export function ProfileBar() {
       <HeaderCaps />
       <div className="hdr-bal"><Capsule kind="gold" icon="coin" img={BAL_ICON.gold} label="Altın" value={compactGem(s.money)} full={`${fullNum(s.money)} Altın`} onOpen={() => go('market', { tab: 'altin' })} /><Capsule kind="gem" icon="gem" img={BAL_ICON.diamond} label="Elmas" value={compactGem(s.diamonds)} full={`${fullNum(s.diamonds)} Elmas`} onOpen={() => go('market', { tab: 'elmas' })} /></div>
       {(() => { const pn = V34.activeCount(s); return <button className="rbtn hdr-proc" onClick={() => go('processes')} aria-label={tr0(s) ? `İşlemler (${pn})` : `Processes (${pn})`}><Icon name="clock" size={18} />{pn > 0 && <i className="dot dot-b">{pn > 99 ? '99+' : pn}</i>}</button>; })()}
-      <StaffLogButton />
       <FeedbackButton />
       <ChatButton />
       <button className="rbtn hdr-bell" onClick={() => go('notifications')} aria-label={tr0(s) ? 'Bildirimler' : 'Notifications'}><Icon name="bell" size={18} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`} aria-label={`${n}`}>{n > 99 ? '99+' : n}</i>}</button>

@@ -20,10 +20,10 @@ describe('Aşama 88 istemci', () => {
     pending = [{ id: 'FBx2', gold: 5000, dia: 0, title: 'Öneri', cat: 'feature' }]; expect(await F.claimRewards()).toBe(1); expect((useStore.getState().save as any).money).toBe(m0 + 20000); expect(F.useFb.getState().queue.length).toBe(1);
     F.closePopup(); expect(F.useFb.getState().popup?.gold).toBe(5000);
   });
-  it('üst menü: normal oyuncuda Loglar yok, Hata & Öneri var; günlük düğmesi yalnız yetkili ekipte; test/demo modunda da başvuru gönderilebilir', () => {
+  it('üst menü: normal oyuncuda Loglar düğmesi yok, Hata & Öneri var; test/demo modunda da başvuru gönderilebilir', () => {
     const c = rd('web-app/src/ui/common.tsx'); const bar = c.slice(c.indexOf('export function ProfileBar'), c.indexOf('export function TopBar'));
-    expect(bar).toContain('<FeedbackButton />'); expect(bar).toContain('<StaffLogButton />'); expect(bar).not.toContain('<ErrLogButton />'); expect(c).toMatch(/function StaffLogButton\(\) \{ const role = useStaff\(\(x\) => x\.me\?\.role\); return role \? <ErrLogButton \/> : null; \}/);
-    expect(c).toContain('feedback-emblem.webp'); expect(rd('web-app/src/game/online.ts')).toMatch(/DEMO_OK = [^\n]*support\|feedback\)/);
+    expect(bar).toContain('<FeedbackButton />'); expect(bar).not.toContain('<ErrLogButton />'); expect(bar).not.toContain('StaffLogButton');
+    expect(c).toContain('feedback-emblem.webp'); expect(rd('web-app/src/game/online.ts')).toMatch(/DEMO_OK = [^\n]*support\|feedback\|chat\|social/);
   });
   it('ekran: başlık/açıklama metinleri, iki kart, ödül üst sınırı sunucudan; hata kodu görünür; ödül ve okunmamış sayaçları', () => {
     const f = rd('web-app/src/screens/feedback.tsx'); for (const t of ['Oyunu geliştir, ödülleri kap!', 'Gerçek hataları bildir, en iyi önerilerini paylaş ve altın ödülleri kazanma fırsatı yakala.', 'Hata Bildir', 'Öneri Gönder', 'Başvurularım', 'Ödül Geçmişim', 'Ödül Kuralları', 'Toplam kazanılan altın', 'Ödüllendirilen katkı', 'Okunmamış cevap', 'Hatayı tekrar oluşturma adımları', 'Hatanın meydana geldiği ekran', 'Önerinin oyuna sağlayacağı fayda']) expect(f).toContain(t);

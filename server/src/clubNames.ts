@@ -4,7 +4,7 @@ import type { Store } from './store';
 import { screen } from './chatSafety';
 
 export interface CnCfg { min: number; max: number; banned: string[]; reserved: string[]; version: number }
-export const CN_DEFAULTS: CnCfg = { min: 3, max: 24, banned: [], reserved: ['admin', 'moderator', 'moderatör', 'kurucu', 'yönetici', 'yonetici', 'destek ekibi', 'destek', 'support', 'founder', 'yetkili', 'resmi'], version: 1 };
+export const CN_DEFAULTS: CnCfg = { min: 3, max: 24, banned: [], reserved: ['admin', 'moderator', 'moderatör', 'kurucu', 'yönetici', 'yonetici', 'destek ekibi', 'destek', 'support', 'founder', 'yetkili', 'resmi', 'moderatörü', 'moderatoru', 'moderator'], version: 1 };
 const INVIS = /[\u0000-\u001f\u007f-\u009f­͏؜ᅟᅠ឴឵᠋-᠎​-‏‪-‮⁠-⁯ㅤ︀-️﻿ﾠ]/g;
 export const clean = (raw: unknown) => String(raw ?? '').normalize('NFKC').replace(INVIS, '').replace(/\s+/g, ' ').trim();
 /** Karşılaştırma anahtarı: büyük/küçük harf (Türkçe İ/ı dahil), boşluk ve Unicode farkları yok sayılır. */

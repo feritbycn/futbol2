@@ -22,6 +22,6 @@ export class ChatAi {
     const recent = ((await this.store.kvGet('chat:ai:recent')) as number[] | undefined) || []; let idx = Math.floor(Math.random() * T.length); for (let k = 0; k < 6 && recent.includes(idx); k++) idx = Math.floor(Math.random() * T.length);
     await this.store.kvPut('chat:ai:recent', [idx, ...recent].slice(0, 6)); await this.store.kvPut(dk, used + 1);
     const seq = (((await this.store.kvGet('gchat:seq')) as number | undefined) || 0) + 1; await this.store.kvPut('gchat:seq', seq);
-    await this.store.kvPut(`gchat:m:${String(seq).padStart(10, '0')}`, { id: seq, ts: t, uid: pick.id, name: String(pick.club || pick.name).slice(0, 24), body: T[idx](ctx), sim: true, tag: pick.tag || '' }); return true;
+    await this.store.kvPut(`gchat:m:${String(seq).padStart(10, '0')}`, { id: seq, ts: t, uid: pick.id, name: String(pick.club || pick.name).slice(0, 24), body: T[idx](ctx), sim: true, logo: pick.logo || '', tag: pick.tag || '' }); return true;
   }
 }

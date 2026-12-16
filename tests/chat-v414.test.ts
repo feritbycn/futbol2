@@ -26,7 +26,7 @@ describe('Aşama 85: sohbet kapısı', () => {
     const r = await Promise.all([g.reserve(3, 'global', 'a'), g.reserve(3, 'clan', 'b')]); expect(r.filter((x) => x.ok).length).toBe(1);
   });
   it('istemci: üst orta uyarı, gönder butonunda geri sayım yok, metin korunur; rozet renkleri', () => {
-    const p = f('web-app/src/ui/ChatPanel.tsx'); expect(p).toContain('cp-warn'); expect(p).toContain('saniye sonra tekrar dene'); expect(p).toContain('metin silinmez'); expect(p).not.toMatch(/Gönder.*retry/);
+    const p = f('web-app/src/screens/chat.tsx'); expect(p).toContain('ch-toast'); expect(p).toContain('saniye sonra tekrar dene'); expect(p).toContain('metin silinmez'); expect(p).not.toMatch(/Gönder.*retry/);
     expect(f('web-app/src/game/chat.ts')).toContain('99+'.length ? "'99+'" : '');
     const r = f('web-app/src/ui/RoleTag.tsx'); for (const c of ['#FFD15C', '#FF7272', '#C595FF', '#60BFFF', '#5DDC92', '#DFE6F0']) expect(r).toContain(c);
     expect(f('server/src/roles.ts')).toContain("'#FFD15C'");
