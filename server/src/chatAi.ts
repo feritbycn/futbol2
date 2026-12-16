@@ -2,7 +2,8 @@
 // Mesajlar küfür/tehdit/spam içermez (şablonlar sabit ve güvenli), gerçek kişi/yetkili taklit etmez, sıralama verilerinden beslenir; uid negatiftir (gerçek hesap değildir).
 import type { Store } from './store';
 import type { ChatGate } from './chatGate';
-const T = [
+import type { ChatPool } from './chatPool';
+export const T = [
   (c: any) => `Bu hafta ${c.top} çok formda, sıralamada zirveyi bırakmıyor.`, (c: any) => `${c.a} ile ${c.b} arasındaki puan farkı çok az, hafta sonu belli olur.`,
   () => 'Bugün 4-3-3 denedim, kanatlar çok verimli çalıştı.', () => 'Orta saha dengesi olmadan savunma yük altında kalıyor bence.', () => 'Transfer döneminde genç yetenekleri takip etmek uzun vadede kazandırıyor.',
   () => 'Maç öncesi kadro gücünü kontrol etmek çoğu zaman işe yarıyor.', (c: any) => `${c.clan} klanı bu hafta oldukça hareketli görünüyor.`, () => 'Turnuva takvimine bakan var mı? Hazırlık yapmak lazım.',
@@ -11,6 +12,7 @@ const T = [
 ];
 const CT = ['Bugün klan görevlerine bakan var mı?', 'Savaş öncesi kadro gücünü kontrol etmek işe yarıyor.', 'Maçını başlatmayı unutma, süre akıyor.', 'Bu hafta klan sıralamasında yukarı çıkabiliriz.', 'Taktik önerisi olan var mı?', 'Kasaya katkı yapan herkese teşekkürler.'];
 export class ChatAi {
+  pool?: ChatPool; // varsa mesajlar ortak havuzdan (eski + yeni) seçilir; yoksa eski şablon davranışı
   constructor(private store: Store, private gate: ChatGate, private now: () => number = Date.now, private rows: () => Promise<any[]>, private clanRows: () => Promise<any[]>, private enabled: () => Promise<boolean>) {}
   async tick(lastRealAt: number): Promise<boolean> {
     const c = await this.gate.cfg(); if (!c.enabled || c.readOnly || !c.channels.global || !c.ai.enabled || !(await this.enabled())) return false;
@@ -20,10 +22,10 @@ export class ChatAi {
     await this.store.kvPut('chat:ai:next', t + Math.round(c.ai.everySec * 1000 * (0.5 + Math.random() * 1.2)));
     const w = all.map((r, i) => ({ r, w: 0.3 + ((Math.abs(Number(r.id)) * 2654435761) % 100) / 60 + (i < 3 ? 0.2 : 0) })); let x = Math.random() * w.reduce((a, b) => a + b.w, 0); let pick = w[0].r; for (const e of w) { x -= e.w; if (x <= 0) { pick = e.r; break; } }
     const clans = await this.clanRows().catch(() => []); const ctx = { top: all[0]?.club || all[0]?.name || 'lider', a: all[0]?.club || all[0]?.name || 'A', b: all[1]?.club || all[1]?.name || 'B', clan: clans[0]?.name || 'lider', me: pick.club || pick.name, rank: all.findIndex((r) => r.id === pick.id) + 1 };
-    const recent = ((await this.store.kvGet('chat:ai:recent')) as number[] | undefined) || []; let idx = Math.floor(Math.random() * T.length); for (let k = 0; k < 6 && recent.includes(idx); k++) idx = Math.floor(Math.random() * T.length);
-    await this.store.kvPut('chat:ai:recent', [idx, ...recent].slice(0, 6)); await this.store.kvPut(dk, used + 1);
+    let body = ''; if (this.pool) { const r = await this.pool.next(ctx); if (!r) return false; /* uygun mesaj yok: gönderim ertelenir, sayaç artmaz */ body = r.text; await this.store.kvPut(dk, used + 1); }
+    else { const recent = ((await this.store.kvGet('chat:ai:recent')) as number[] | undefined) || []; let idx = Math.floor(Math.random() * T.length); for (let k = 0; k < 6 && recent.includes(idx); k++) idx = Math.floor(Math.random() * T.length); await this.store.kvPut('chat:ai:recent', [idx, ...recent].slice(0, 6)); await this.store.kvPut(dk, used + 1); body = T[idx](ctx); }
     const seq = (((await this.store.kvGet('gchat:seq')) as number | undefined) || 0) + 1; await this.store.kvPut('gchat:seq', seq);
-    await this.store.kvPut(`gchat:m:${String(seq).padStart(10, '0')}`, { id: seq, ts: t, uid: pick.id, name: String(pick.club || pick.name).slice(0, 24), body: T[idx](ctx), sim: true, logo: pick.logo || '', tag: pick.tag || '' }); return true;
+    await this.store.kvPut(`gchat:m:${String(seq).padStart(10, '0')}`, { id: seq, ts: t, uid: pick.id, name: String(pick.club || pick.name).slice(0, 24), body, sim: true, logo: pick.logo || '', tag: pick.tag || '' }); return true;
   }
   /** Klan sohbeti simülasyonu (varsayılan kapalı): yalnız simülasyon klanından doğan klanlarda, açıkça simülasyon etiketli ve gerçek kişi/yetkili taklidi yapmayan mesajlar. */
   async tickClan(clanId: number, tag: string): Promise<boolean> {

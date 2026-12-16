@@ -21,7 +21,9 @@ import { ClubNames } from './clubNames';
 import { SystemMod } from './chatSys';
 import { SimClans } from './simClan';
 import { ChatGate } from './chatGate';
-import { ChatAi } from './chatAi';
+import { ChatAi, T as CHAT_T } from './chatAi';
+import { ChatPool } from './chatPool';
+import { POOL_V2 } from './chatPoolData';
 import { WeeklyRewards } from './weeklyRewards';
 import { registerRoles } from './rolesRoutes';
 import { Cases } from './cases';
@@ -475,6 +477,14 @@ export function createApp(store: Store, cfg: Cfg) {
   app.put('/admin/real-teams', admin, async (q, r) => { const ids = Array.isArray(q.body?.disabled) ? q.body.disabled.map(String).slice(0, 500) : []; await store.kvPut('realteams:disabled', ids); r.json({ disabled: ids }); });
   const gchat = new GlobalChat(store, cfg.now || Date.now);
   const chatAi = new ChatAi(store, cgate, cfg.now || Date.now, async () => (await airv.rows('user').catch(() => [])).sort((a: any, b: any) => b.score - a.score), async () => (await airv.rows('clan').catch(() => [])).sort((a: any, b: any) => b.score - a.score), async () => (await airv.cfg()).aiActive !== false);
+  // Otomatik sohbet havuzu: eski şablonlar + 2.000 yeni mesaj (içe aktarma tekrar çalışsa da kopya oluşturmaz); sistem moderatörü duyuruları ayrıdır.
+  const chatPool = new ChatPool(store, CHAT_T.map((f, i) => ({ id: `OLD-${String(i + 1).padStart(2, '0')}`, render: (c: any) => f(c) })), cfg.now || Date.now); chatPool.audit = (e) => adminAuth.audit(e); chatAi.pool = chatPool;
+  void (async () => { try { await chatPool.ensureLegacy(); if (!(await store.kvGet('cpool:imp:v2'))) { await chatPool.importRows(POOL_V2.map(([id, category, topic, tg, type, tpl, text]) => ({ id, category, topic, tg, type, tpl, text }))); await store.kvPut('cpool:imp:v2', { at: Date.now() }); } } catch { /* sonraki açılışta yeniden denenir */ } })();
+  app.get('/admin/chatpool', admin, async (q, r) => r.json(await chatPool.view(String(q.query.q || '').slice(0, 60), Math.max(1, Number(q.query.page) || 1))));
+  app.put('/admin/chatpool/cfg', admin, async (q, r) => { const o = await chatPool.setCfg(q.body, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.put('/admin/chatpool/msg', admin, async (q, r) => { const o = await chatPool.editMsg(String(q.body?.id || ''), { enabled: q.body?.enabled, text: q.body?.text }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/admin/chatpool/import', admin, async (q, r) => { const rows = Array.isArray(q.body?.messages) ? q.body.messages.slice(0, 5000).map((m: any) => ({ id: m?.id, category: m?.category, topic: m?.topic, tg: m?.topic_group, type: m?.type, tpl: m?.template_id, text: m?.text })) : null; if (!rows) return r.status(400).json({ ok: false, err: 'bad_input' }); r.json({ ok: true, ...(await chatPool.importRows(rows)) }); });
+  app.get('/admin/chatpool/preview', admin, async (_q, r) => r.json({ ok: true, next: await chatPool.next({ top: 'Örnek FK', a: 'A FK', b: 'B FK', clan: 'Örnek', me: 'Örnek FK', rank: 1 }, false) }));
   const enrich = async (list: any[]) => { const cfgA = await airv.cfg(); if (cfgA.aiActive === false) list = list.filter((m) => !m.sim); const tags = await roles.tagsOf(list.filter((m) => !m.sim && m.uid > 0).map((m) => m.uid)); const out: any[] = []; for (const m of list) { const cl = !m.sim && !m.sys && m.uid > 0 ? await clans.clanOf(m.uid).catch(() => undefined) : undefined; const cr: any = m.sys ? null : m.sim ? (m.logo ? { aiLogo: String(m.logo).replace(/[^a-z0-9_]/gi, '') } : null) : m.uid > 0 ? await crestOf(store, m.uid).catch(() => null) : null; out.push({ id: m.id, ts: m.ts, uid: m.uid, name: m.sim || m.sys ? m.name : await dnames.name(m.uid, m.name), body: m.body, cr, sys: m.sys ? true : undefined, col: m.sys ? m.col : undefined, rt: m.sim || m.sys ? null : tags[m.uid] || null, clan: cl ? { tag: (cl as any).tag, id: (cl as any).id } : m.tag ? { tag: m.tag, ...(m.cid ? { id: m.cid } : {}) } : null, sim: m.sim ? (cfgA.aiLabels === true) : false }); } return out; };
   /** Sohbetten "Oyuncuyu incele": yalnız herkese açık bilgiler (takım adı/logo, seviye, güç, klan, yetki rozeti). */
   socialSvc!.onResult = async (u, key, text) => { await (pushRef as any)?.notify(u, key, { tpl: 'reportResult', go: 'complaints', params: { name: text } }).catch(() => undefined); };
