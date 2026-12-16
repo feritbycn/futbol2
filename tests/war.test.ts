@@ -182,3 +182,15 @@ describe('AI klanların otomatik savaşı', () => {
     const nx = ((await w.st.kvGet('simwar:next')) as any); expect(Object.keys(nx).length).toBeGreaterThanOrEqual(2); w.clock.t += 61 * 60_000; expect((await w.war.autoSimWars({ enabled: true, minMin: 30, maxMin: 60, size: 5 })).length).toBe(1);
   });
 });
+describe('Klan savaşları arayüzü için gerçek veri (Aşama 95)', () => {
+  it('istatistikler tamamlanmış savaşlardan hesaplanır; geçmiş kartı puan/ödül/oyuncu adı içerir; savaş puanı haftalık klan sıralamasına yazılır; lig kapanış işi yok', async () => {
+    const w = await world([6, 6]); const id = await fight(w, 5); const war = (await w.war.getWar(id))!; expect(war.status).toBe('done');
+    const me: any = await w.war.me(w.clans[0].users[0]); const h = me.history[0]; expect(h.id).toBe(id); expect(h.A.name).toBe('Klan0'); expect(h.B.name).toBe('Klan1'); expect(Object.keys(h.names).length).toBeGreaterThan(5); expect(h.earned.points).toBeGreaterThanOrEqual(0); expect(me.ratings[w.clans[0].users[0]]).toBeGreaterThan(0);
+    const all: any = await w.war.stats(w.clans[0].users[0], 'all'); const gf = war.matches.reduce((x, m) => x + m.ga, 0), ga = war.matches.reduce((x, m) => x + m.gb, 0);
+    expect(all).toMatchObject({ total: 1, gf, ga, diff: gf - ga }); expect(all.w + all.d + all.l).toBe(1); const wk: any = await w.war.stats(w.clans[0].users[0], 'wk'); expect(wk.total).toBe(1);
+    const tp = war.result!.tablePointsA; expect(await w.war.weekPoints(w.clans[0].id, S.weekKey(w.clock.t))).toBe(tp); expect(((await w.st.kvGet(`warall:${w.clans[0].id}`)) as any).pts).toBe(tp);
+    w.clock.t += 8 * 86_400_000; expect((await w.war.stats(w.clans[0].users[0], 'wk')).total).toBe(0); expect((await w.war.stats(w.clans[0].users[0], 'all')).total).toBe(1);
+    const jobs = (await import('node:fs')).readFileSync(new URL('../server/src/jobs.ts', import.meta.url), 'utf8'); expect(jobs).not.toMatch(/sch\.add\(\{ name: 'clan-league-week'/);
+    const ui = (await import('node:fs')).readFileSync(new URL('../web-app/src/screens/clanv2.tsx', import.meta.url), 'utf8'); expect(ui).not.toContain('v2.war.table');
+  });
+});

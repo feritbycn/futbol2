@@ -1921,3 +1921,25 @@ input[type=radio],input[type=checkbox]{accent-color:#EAC34E}
 
 /* V4.3.4: ana sayfa menajer kartı hizası: amblem sabit, ad/seviye/ilerleme çubuğu alt alta tam genişlikte */
 .mgr{align-items:center!important}.mgr>:first-child{flex:none}.mgr .sp{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}.mgr .sp>b{display:block;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mgr .sp .sm{line-height:1.2}.mgr .sp>*:last-child{width:100%;margin-top:2px}
+
+/* Aşama 95: Klan Savaşları (lacivert/altın) */
+.cw{display:flex;flex-direction:column;gap:10px;min-width:0}.cw h3{display:flex;align-items:center;gap:8px;font-size:18px}
+.cw-ic{width:30px;height:30px;border-radius:50%;border:1px solid #2d4a9a;background:#10286a;color:#ffd15c;display:grid;place-items:center;cursor:pointer;flex:none}
+.cw-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.cw-tabs::-webkit-scrollbar{display:none}
+.cw-tab{flex:1 0 auto;white-space:nowrap;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid #243c82;background:#0d1f52;color:#bcd0ff;font-weight:700;cursor:pointer;transition:all .18s}
+.cw-tab.on{background:linear-gradient(180deg,#ffd45e,#d99a1b);color:#2a1a00;border-color:#ffd45e}
+.cw-card{background:#0d1f52;border:1px solid #243c82;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0;animation:cwin .25s ease both}
+@keyframes cwin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.cw-vs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}.cw-side{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;text-align:center}
+.cw-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.cw-score{text-align:center}.cw-score b{font-size:22px;color:#ffd15c}.cw-score small{display:block}
+.cw-meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px;color:#bcd0ff}.cw-meta .btn{margin-left:auto}
+.cw-str{display:flex;align-items:center;gap:10px}.cw-pw{text-align:right}.cw-pw b{font-size:20px;color:#ffd15c;display:block}
+.cw-pl{display:flex;flex-wrap:wrap;gap:6px}.cw-chip{display:flex;gap:6px;align-items:center;padding:6px 10px;border-radius:999px;border:1px solid #243c82;background:#0a1740;color:#e8efff;cursor:pointer}.cw-chip b{color:#ffd15c}.cw-chip.on{border-color:#ffd45e;background:#2a2a10}
+.cw-q{display:flex;align-items:center;gap:8px}
+.cw-h.w{border-left:4px solid #34d399}.cw-h.l{border-left:4px solid #f87171}.cw-h.d{border-left:4px solid #fb923c}
+.cw-h.w .cw-res b,.cw-h.w .cw-res small{color:#34d399}.cw-h.l .cw-res b,.cw-h.l .cw-res small{color:#f87171}.cw-h.d .cw-res b,.cw-h.d .cw-res small{color:#fb923c}.cw-res{text-align:right}.cw-res b{font-size:18px;display:block}
+.cw-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.cw-st{background:#0d1f52;border:1px solid #243c82;border-radius:12px;padding:10px;text-align:center}.cw-st b{display:block;font-size:20px;color:#ffd15c}
+.cw-modal{display:grid;place-items:center;padding:12px}.cw-info{background:#0b1a47;border:1px solid #ffd45e55;border-radius:16px;padding:14px;max-width:560px;width:100%;max-height:86vh;overflow:auto;display:flex;flex-direction:column;gap:8px;animation:cwin .2s ease both}
+.cw-rule b{color:#ffd15c}.cw-rule p{margin:2px 0 0;font-size:14px;line-height:1.4;color:#dbe6ff}
+.cw-mrow{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #1b2f6e}.cw-pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.cw-pn.r{text-align:right}.cw-sc{color:#e8efff}.cw-sc.w{color:#34d399}.cw-sc.l{color:#f87171}.cw-sc.d{color:#fb923c}.cw-pt{grid-column:1/-1;text-align:center}
+@media (prefers-reduced-motion:reduce){.cw-card,.cw-info,.cw-tab{animation:none;transition:none}}

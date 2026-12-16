@@ -14,6 +14,7 @@ export function registerWar(app: express.Express, war: WarService, auth: express
   R.post('/squad/develop', async (req, res) => { const b = body(z.object({ playerId: z.string().max(60) }), req, res); if (!b) return; const r: any = await war.official.develop(uid(req), b.playerId); r.error ? res.status(r.error === 'not_found' ? 404 : 409).json(r) : res.json(war.official.pub(r.squad)); });
   R.post('/squad/transfer', async (req, res) => { const b = body(z.object({ outId: z.string().max(60), candId: z.string().max(60) }), req, res); if (!b) return; const r: any = await war.official.transfer(uid(req), b.outId, b.candId); r.error ? res.status(r.error === 'not_found' ? 404 : 409).json(r) : res.json({ ...war.official.pub(r.squad), candidates: await war.official.candidates(uid(req)) }); });
   R.get('/me', async (req, res) => send(res, await war.me(uid(req))));
+  R.get('/stats', async (req, res) => send(res, await war.stats(uid(req), req.query.period === 'wk' ? 'wk' : 'all')));
   R.get('/table', async (req, res) => send(res, await war.table(uid(req))));
   R.get('/:id/analysis', async (req, res) => send(res, await war.analysis(uid(req), req.params.id)));
   R.get('/:id', async (req, res) => { const w = await war.getWar(req.params.id); w ? res.json(war.pub(w)) : res.status(404).json({ error: 'not_found' }); });

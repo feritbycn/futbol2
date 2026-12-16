@@ -7,8 +7,8 @@ describe('Aşama 92: çoklu savaş', () => {
     expect(mergeClanCfg({ war: { maxActive: 3, pct1: -4 } }).war).toMatchObject({ maxActive: 3, pct1: 5 });
   });
   it('arayüz: Yeni Savaş / Aktif Savaşlar / Savaş Ekipleri / Savaş Geçmişi sekmeleri ve nasıl oynanır metni', () => {
-    const c = readFileSync(new URL('../web-app/src/screens/clanv2.tsx', import.meta.url), 'utf8');
-    for (const t of ['Yeni Savaş', 'Aktif Savaşlar', 'Savaş Ekipleri', 'Savaş Geçmişi', 'Klan Savaşları Nasıl Oynanır']) expect(c).toContain(t);
+    const c = readFileSync(new URL('../web-app/src/screens/clanWars.tsx', import.meta.url), 'utf8');
+    for (const t of ['Savaş Başlat', 'Aktif Savaşlar', 'Savaş Geçmişi', 'İstatistikler', 'Klan Savaşları Nasıl Oynanır']) expect(c).toContain(t);
   });
   it('sunucu: kuyruk/eşleşme çoklu ekip, kendi klanıyla eşleşme yok, tek savaş kuralı', () => {
     const w = readFileSync(new URL('../server/src/war.ts', import.meta.url), 'utf8');
@@ -18,6 +18,6 @@ describe('Aşama 92: çoklu savaş', () => {
 describe('Aşama 93: 87. aşama arayüz/sunucu', () => {
   it('maç başlatma ucu ve butonu', () => {
     expect(readFileSync(new URL('../server/src/warRoutes.ts', import.meta.url), 'utf8')).toContain("'/:id/start'");
-    expect(readFileSync(new URL('../web-app/src/screens/clanv2.tsx', import.meta.url), 'utf8')).toContain('Maçımı Başlat');
+    expect(readFileSync(new URL('../web-app/src/screens/clanWars.tsx', import.meta.url), 'utf8')).toContain('Maçı Başlat');
   });
 });

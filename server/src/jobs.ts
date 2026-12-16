@@ -32,7 +32,7 @@ export function clanJobs(sch: Scheduler, svc: ClanService, store: Store, war?: W
   if (war) {
     sch.add({ name: 'war-matchmake', periodKey: (n) => String(Math.floor(n / 5_000)), run: async () => { await war.matchmake(); } });
     sch.add({ name: 'war-advance', periodKey: (n) => String(Math.floor(n / 15_000)), run: async () => { await war.advance(); } });
-    sch.add({ name: 'clan-league-week', periodKey: (n) => String(S.weekKey(n)), run: async (n) => { await war.closeWeek(S.weekKey(n)); } });
+    /* Eski klan ligi (ilk %25 yükselir / son %25 düşer) kapatıldı: haftalık kapanış işi çalıştırılmaz; geçmiş kayıtlar ve puanlar korunur. */
   }
   sch.add({ name: 'weekly-ranking', periodKey: (n) => String(S.weekKey(n)), run: async (n) => { await svc.closeRankWeek(S.weekKey(n)); } });
   sch.add({ name: 'clan-motivation-drift', periodKey: (n) => String(S.istDay(n)), run: async () => { await svc.driftAll(); } });

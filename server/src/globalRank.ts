@@ -51,7 +51,7 @@ export class GlobalRank {
   }
   private async clanScore(c: Clan, cat: string, per: Period, key?: string): Promise<{ score: number; sub: number } | null> {
     switch (cat) {
-      case 'sport': { let pts = 0, win = 0; for (const m of Object.values(c.members)) { const s = await this.userSport(m.userId, per, key); pts += s.pts; win += s.win; } return { score: pts, sub: win }; }
+      case 'sport': { let pts = 0, win = 0; for (const m of Object.values(c.members)) { const s = await this.userSport(m.userId, per, key); pts += s.pts; win += s.win; } /* klan savaşı puanları (3/1/0) haftalık/tüm zamanlar klan sıralamasına yansır */ const mult = (await this.clans.cfg()).war.rankMult ?? 20; const wp = per === 'wk' ? ((await this.store.kvGet(`warwk:${c.id}:${key ? S.weekKey(Date.parse(key) + 12 * 3600_000) : S.weekKey(this.now())}`)) as { pts: number } | undefined)?.pts : per === 'all' ? ((await this.store.kvGet(`warall:${c.id}`)) as { pts: number } | undefined)?.pts : 0; pts += (wp || 0) * mult; return { score: pts, sub: win }; }
       case 'power': { if (!this.src.power) return null; const v: number[] = []; for (const m of Object.values(c.members)) v.push(await this.src.power(m.userId)); v.sort((a, b) => b - a); const top = v.slice(0, 11); return { score: top.length ? Math.round(top.reduce((a, b) => a + b, 0) / top.length) : 0, sub: v.length }; }
       case 'level': return { score: c.centerLevel || 0, sub: c.xp || 0 };
       case 'xp': return { score: Math.round(c.xp || 0), sub: c.centerLevel || 0 };

@@ -11,6 +11,7 @@ import { StadiumArt } from './stadiumCatalog';
 import { Select } from '../ui/Select';
 import { AppsPanel, InvitesPanel } from './clanApplyUi';
 import { TransferDealsPanel } from '../ui/TransferDeals';
+import { ClanWars } from './clanWars';
 import { Discover, OverviewV3, MembersV3, ChatV3, NewsV3, TabRow, ImgCard, clanImg, type CTab } from './clanCenter';
 
 /** Şampiyonluk efekt çerçevesi. kind 'none' ise çerçevesiz çizer. */
@@ -81,7 +82,7 @@ export function ClanHub() {
         {tab === 'members' && <MembersV3 clan={clan} onChange={refresh} effect={me.d.effect} />}
         {tab === 'apps' && <AppsPanel onChange={refresh} />}
         {tab === 'invite' && <InvitesPanel clan={{ ...clan, memberCount: Object.keys(clan.members || {}).length, cap: clan.cap }} />}
-        {tab === 'wars' && <><div className="cl3-banner" style={{ backgroundImage: `url(${clanImg('war')})` }} aria-hidden /><Wars clan={clan} onChange={refresh} /></>}
+        {tab === 'wars' && <><div className="cl3-banner" style={{ backgroundImage: `url(${clanImg('war')})` }} aria-hidden /><ClanWars clan={clan} onChange={refresh} /></>}
         {tab === 'tournaments' && <Tournaments clan={clan} onChange={refresh} />}
         {tab === 'chat' && <ChatV3 effect={me.d.effect} />}
         {tab === 'news' && <NewsV3 clan={clan} onTab={setTab} />}
@@ -135,55 +136,6 @@ function Members({ clan, onChange, effect }: { clan: any; onChange: () => void; 
 
 const TIER_ICON = ['🥉', '🥈', '🥇', '💠', '💎', '🏆', '👑'];
 const fdt = (ts: number) => new Date(ts).toLocaleString();
-/** Klan savaşları ve klan ligi: gerçek sunucu verisi; başkan/yardımcı kuyruğa girer, kadro kilitlenir, maçlar sunucuda otomatik oynanır. */
-export function Wars({ clan, onChange }: { clan: any; onChange: () => void }) {
-  const notify = useStore((x) => x.notify); const go = useStore((x) => x.go); const [tick, setTick] = useState(0); const w = useApi<any>('/api/war/me', [tick]); const tb = useApi<any>('/api/war/table', [tick]);
-  const [size, setSize] = useState<5 | 10 | 20>(5); const [sel, setSel] = useState<number[]>([]); const [an, setAn] = useState<any>(null); const [open, setOpen] = useState('');
-  const mem: any[] = clan.members; const uname = (id: number) => mem.find((m) => m.userId === id)?.name || `#${id}`;
-  const done = async (p: Promise<any>) => { const r = await p; notify(r.ok ? t('common.success') : errText(r.data?.error)); setTick((x) => x + 1); onChange(); };
-  const toggle = (id: number) => setSel((x) => (x.includes(id) ? x.filter((y) => y !== id) : x.length < size ? [...x, id] : x));
-  const act = w.d?.active; void act;
-  const [tab, setTab] = useState<'new' | 'act' | 'teams' | 'hist'>('new'); const actives: any[] = w.d?.actives || []; const queues: any[] = w.d?.queues || []; const free: number[] = w.d?.freeMembers || mem.map((m: any) => m.userId);
-  const sizeOk = (n: number) => free.length >= n && (queues.length + actives.length) < (w.d?.maxActive ?? 2);
-  const loadAn = async (id: string) => { const r = await api<any>('GET', `/api/war/${id}/analysis`); if (r.ok) { setAn(r.data); setOpen(id); } else notify(errText(r.data?.error)); };
-  if (w.loading && !w.d) return <Status loading err="" />; if (w.err) return <Status loading={false} err={w.err} />; const L = w.d.league;
-  const me0 = getSess()?.id ?? 0; const actCard = (act: any) => { const opp = act.a === clan.id ? act.b : act.a; const mine = act.a === clan.id ? act.rosterA : act.rosterB; return <div key={act.id} className="card"><div className="row2"><b>{act.size}v{act.size}</b><Tag>{act.status === 'scheduled' ? t('v2.war.scheduled') : t('v2.war.locked')}</Tag><span className="sp" /><small className="mut">{t('v2.war.vs')} #{opp}</small><ReportBtn kind="clan" target={opp} ctx={{ matchId: String(act.id) }} /></div>
-      <p className="sm mut">{getLang() === 'tr' ? 'Savaş bitişi' : 'War ends'}: {fdt(act.endAt || act.startAt)}</p>{(() => { const pr = (act.pairs || []).find((x: number[]) => x.includes(me0)); if (!pr || act.status !== 'locked') return null; const played = (act.matches || []).some((m: any) => m.a === me0 || m.b === me0); const rd = (act.ready || []).includes(me0); return <button className="btn full" disabled={played || rd} onClick={() => done(api('POST', `/api/war/${act.id}/start`, {}))}>{played ? (getLang() === 'tr' ? 'Maçın oynandı' : 'Match played') : rd ? (getLang() === 'tr' ? 'Rakip bekleniyor…' : 'Waiting for opponent…') : (getLang() === 'tr' ? 'Maçımı Başlat' : 'Start my match')}</button>; })()}<p className="sm">{t('v2.war.strength')}: {act.a === clan.id ? act.strengthA : act.strengthB} / {act.a === clan.id ? act.strengthB : act.strengthA}</p>
-      <p className="sm mut">{t('v2.war.roster')}: {mine.map(uname).join(', ')}</p><p className="sm mut">{t('v2.war.offlineNote')}</p>
-      <div className="row2" style={{ gap: 6 }}><button className="btn sm" onClick={() => loadAn(act.id)}>{t('v2.war.analysis')}</button>
-        <button className="btn sec sm" onClick={() => go('oppAnalysis', { war: act.id, mine: act.a === clan.id ? act.strengthA : act.strengthB })}>{t('v2.war.prepare')}</button>
-        {w.d.canManage && act.status === 'scheduled' && <button className="btn sec sm" disabled={sel.length !== act.size} onClick={() => done(api('POST', '/api/war/roster', { warId: act.id, roster: sel }))}>{t('v2.war.setRoster')} ({sel.length}/{act.size})</button>}</div>
-      {w.d.canManage && act.status === 'scheduled' && <div className="row2" style={{ gap: 4, flexWrap: 'wrap', marginTop: 6 }}>{mem.map((m) => <button key={m.userId} className={`btn sm ${sel.includes(m.userId) ? '' : 'sec'}`} onClick={() => toggle(m.userId)}>{m.name}</button>)}</div>}</div>; };
-  return <>
-    <div className="card"><div className="row2"><b style={{ fontSize: 17 }}>{TIER_ICON[L.tier]} {t(`v2.war.tier.${L.tier}`)} {['I', 'II', 'III'][L.div]}</b><span className="sp" /><Tag c="y">{L.pts} {t('v2.war.pts')}</Tag></div>
-      <p className="sm mut">{t('v2.war.record', { w: L.w, d: L.d, l: L.l })} · {t('v2.war.unbeaten')}: {L.unbeaten}</p>
-      <div className="row2" style={{ gap: 4 }}>{L.form.map((f: string, i: number) => <span key={i} className={`fxtag ${f === 'W' ? 'gold' : f === 'D' ? 'silver' : 'bronze'}`}>{f}</span>)}{L.form.length === 0 && <span className="sm mut">{t('v2.war.noForm')}</span>}</div></div>
-    <div className="row2" style={{ gap: 6, margin: '8px 0', flexWrap: 'wrap' }}>{([['new', getLang() === 'tr' ? 'Yeni Savaş' : 'New war'], ['act', (getLang() === 'tr' ? 'Aktif Savaşlar' : 'Active') + ` (${actives.length})`], ['teams', (getLang() === 'tr' ? 'Savaş Ekipleri' : 'Teams') + ` (${queues.length + actives.length})`], ['hist', getLang() === 'tr' ? 'Savaş Geçmişi' : 'History']] as const).map(([k, lb]) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} onClick={() => setTab(k as any)}>{lb}</button>)}</div>
-    {tab === 'new' && w.d.canManage && <div className="card"><h3>{t('v2.war.new')}</h3>
-      <div className="row2" style={{ gap: 6 }}>{([5, 10, 20] as const).map((n) => <button key={n} className={`btn sm ${size === n ? '' : 'sec'}`} disabled={!sizeOk(n)} onClick={() => { setSize(n); setSel([]); }}>{n}v{n}</button>)}</div>
-      <p className="sm mut">{t('v2.war.rosterHint', { n: size, c: sel.length })}</p>
-      <div className="row2" style={{ gap: 4, flexWrap: 'wrap' }}>{mem.filter((m) => free.includes(m.userId)).map((m) => <button key={m.userId} className={`btn sm ${sel.includes(m.userId) ? '' : 'sec'}`} onClick={() => toggle(m.userId)}>{m.name}</button>)}</div>
-      <button className="btn full" style={{ marginTop: 8 }} disabled={!sizeOk(size) || (sel.length !== 0 && sel.length !== size)} onClick={() => done(api('POST', '/api/war/queue', { size, roster: sel.length ? sel : undefined }))}>{t('v2.war.enter')}</button></div>}
-    {tab === 'teams' && <div className="card"><h3>{getLang() === 'tr' ? 'Savaş Ekipleri' : 'War teams'}</h3>{queues.length === 0 && actives.length === 0 && <p className="sm mut">{getLang() === 'tr' ? 'Henüz ekip yok.' : 'No teams yet.'}</p>}
-      {queues.map((q: any) => <div className="plist" key={q.id}><span className="sp"><b>{q.id} · {q.size}v{q.size}</b> <Tag c="y">{getLang() === 'tr' ? 'Rakip aranıyor' : 'Searching'}</Tag><br /><small className="mut">{q.roster.map(uname).join(', ')}</small></span>{w.d.canManage && <button className="btn sec sm" onClick={() => done(api('POST', '/api/war/cancel', { id: q.id }))}>{t('v2.war.cancel')}</button>}</div>)}
-      {actives.map((a: any) => <div className="plist" key={a.id}><span className="sp"><b>{a.id} · {a.size}v{a.size}</b> <Tag>{a.status === 'scheduled' ? t('v2.war.scheduled') : t('v2.war.locked')}</Tag><br /><small className="mut">{(a.a === clan.id ? a.rosterA : a.rosterB).map(uname).join(', ')}</small></span></div>)}
-      <p className="sm mut">{getLang() === 'tr' ? `Boşta üye: ${free.length} · Etkin ekip: ${queues.length + actives.length}/${w.d?.maxActive ?? 2}. Bir oyuncu aynı anda yalnız tek savaşta olabilir; kendi klanının ekipleri birbiriyle eşleşmez.` : `Free members: ${free.length} · Active teams: ${queues.length + actives.length}/${w.d?.maxActive ?? 2}. A player can be in one war at a time; your own teams never face each other.`}</p></div>}
-    {tab === 'act' && <>{actives.length === 0 && <div className="card"><p className="sm mut">{getLang() === 'tr' ? 'Aktif savaş yok.' : 'No active wars.'}</p></div>}{actives.map(actCard)}</>}
-    {tab === 'new' && <details className="card"><summary><b>{getLang() === 'tr' ? 'Klan Savaşları Nasıl Oynanır?' : 'How clan wars work'}</b></summary><p className="sm mut">{getLang() === 'tr' ? `Başkan veya yardımcı, boşta üyelerden 5v5 / 10v10 ekip kurar ve rakip aranır. Rakip bulununca 60 dakikalık savaş başlar; her oyuncu kendi 4 dakikalık maçını başlatır (rakip hazır olunca oynanır). Bitmesine 10 dk kala hatırlatma gelir, 5 dk kala oynanmayan maçlar son kadro ve taktiklerle otomatik başlar; oynamayan mağlup sayılmaz. Maç galibiyeti 3, beraberlik 1, mağlubiyet 0 puan; toplam puan eşitse gol averajı, o da eşitse beraberlik. Her ekibin kendi kimliği, kadrosu, rakibi ve sonucu vardır. Bir oyuncu aynı anda tek aktif savaşta olur. En fazla ${w.d?.maxActive ?? 2} eş zamanlı ekip, günde en fazla ${w.d?.cfg?.perDay ?? 3} savaş. Rakip, seçilen kadronun gücüne göre aranır: ilk ${Math.round((w.d?.cfg?.win1Ms ?? 10000) / 1000)} sn en fazla %${w.d?.cfg?.pct1 ?? 5} güç ve ${w.d?.cfg?.lvl1 ?? 1} klan seviyesi farkı, sonra %${w.d?.cfg?.pct2 ?? 10} ve ${w.d?.cfg?.lvl2 ?? 2} seviye. Gerçek rakip bulunamazsa benzer güçte simülasyon klanı kullanılabilir; simülasyon savaşları gerçek maç motoruyla oynanır, klan lig puanı ve kasa ödülü vermez.` : 'Leaders form 5v5 / 10v10 teams from free members; each team has its own ID, roster, opponent and result. A player is in one active war at a time.'}</p></details>}
-    {an && open && <div className="card"><div className="row2"><FxCrest kind={an.clan.fx || 'none'} animated={S.ANIMATED[(an.clan.fx || 'none') as S.EffectKind]}><Crest id={an.clan.crest} size={40} /></FxCrest><PlayerFx kind={an.clan.fx || 'none'} animated={S.ANIMATED[(an.clan.fx || 'none') as S.EffectKind]}><b>{an.clan.name}</b></PlayerFx><Tag>{an.clan.tag}</Tag><span className="sp" /><button className="btn sec sm" onClick={() => { setAn(null); setOpen(''); }}>×</button></div>
-      <div className="row sm"><span>{t('v2.war.an.league')}</span><span className="sp" /><b>{t(`v2.war.tier.${S.CLAN_TIERS.indexOf(an.clan.league)}`)}</b></div>
-      <div className="row sm"><span>{t('v2.prestige')}</span><span className="sp" /><b>{an.clan.prestige}</b></div><div className="row sm"><span>{t('v2.war.an.motivation')}</span><span className="sp" /><b>{an.clan.motivation}</b></div>
-      <div className="row sm"><span>{t('v2.fanPower')}</span><span className="sp" /><b>{an.clan.fans.toLocaleString('tr-TR')}</b></div><div className="row sm"><span>{t('v2.war.an.avg')}</span><span className="sp" /><b>{an.avgStrength}</b></div>
-      <div className="row sm"><span>{t('v2.war.an.winRate')}</span><span className="sp" /><b>%{an.winRate}</b></div><div className="row sm"><span>{t('v2.war.an.attack')} / {t('v2.war.an.defense')}</span><span className="sp" /><b>{an.attack} / {an.defense}</b></div>
-      <div className="row2" style={{ gap: 4, margin: '6px 0' }}>{an.form.map((f: string, i: number) => <span key={i} className={`fxtag ${f === 'W' ? 'gold' : f === 'D' ? 'silver' : 'bronze'}`}>{f}</span>)}</div>
-      <small className="mut">{t('v2.war.an.roster')}: {an.roster.map((r: any) => `${r.name} (${r.rating})`).join(', ')}</small></div>}
-    {tb.d && <div className="card"><h3>{t('v2.war.table')}</h3>{tb.d.rows.map((r: any, i: number) => <div className="plist" key={r.clanId}><span className="sp"><b>{i + 1}. {r.name}</b> <Tag>{r.tag}</Tag><br /><small className="mut">{r.w}-{r.d}-{r.l} · {r.diff >= 0 ? '+' : ''}{r.diff}</small></span><b>{r.pts}</b></div>)}<small className="mut">{t('v2.war.moveRule')}</small></div>}
-    {tab === 'hist' && w.d.history.length > 0 && <div className="card"><h3>{t('v2.war.history')}</h3>{w.d.history.map((h: any) => { const me = h.a === clan.id; const won = h.result.winner === (me ? 'a' : 'b'); const draw = h.result.winner === 'draw'; return <div className="plist" key={h.id} onClick={() => setOpen(open === 'h' + h.id ? '' : 'h' + h.id)}><ReportBtn kind="clan" target={me ? h.b : h.a} ctx={{ matchId: String(h.id) }} /><span className="sp"><b>{h.size}v{h.size}</b> {me ? h.result.a : h.result.b}–{me ? h.result.b : h.result.a} <span className={`fxtag ${draw ? 'silver' : won ? 'gold' : 'bronze'}`}>{draw ? 'B' : won ? 'G' : 'M'}</span>
-        {open === 'h' + h.id && <><br />{h.matches.map((m: any, i: number) => <small className="mut" key={i}>{me ? m.ga : m.gb}-{me ? m.gb : m.ga}{i < h.matches.length - 1 ? ' · ' : ''}</small>)}</>}</span></div>; })}</div>}
-  </>;
-}
-
-
 /** Turnuva ayrıntısı: animasyonlu kura (torbalar → gruplar), canlı grup tabloları, tur sonuçları ve nihai sıralama. Hepsi sunucudaki gerçek maç sonuçlarından. */
 function TourneyDetail({ id, myClan, onClose }: { id: string; myClan: number; onClose: () => void }) {
   const d = useApi<any>(`/api/clan/tournaments/${id}`); const [seen, setSeen] = useState(0); const run = d.d?.run;

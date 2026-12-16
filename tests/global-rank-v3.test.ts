@@ -22,6 +22,11 @@ describe('40/64 global sıralamalar', () => {
     const eco: any = await w.g.board(w.A, { scope: 'clan', cat: 'economy' }); expect(eco.rows[0].name).toBe('Beta'); expect(eco.rows.every((r: any) => r.frame === null)).toBe(true); expect(eco.sportFrames).toBe(false); expect(eco.period).toBe('now'); expect(eco.me.rank).toBe(2);
     w.clock.t += WEEK + 1; expect(((await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'wk' })) as any).total).toBe(0); expect(((await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'all' })) as any).rows[0].score).toBe(9);
   });
+  it('klan savaşı puanı haftalık ve tüm zamanlar klan sıralamasına yansır (savaş puanı × rankMult); hafta dönünce sıfırlanır, tüm zamanlar kalır', async () => {
+    const w = await world(); const wk = (await import('@fi/shared')).weekKey(w.clock.t); await w.st.kvPut(`warwk:${w.c2}:${wk}`, { pts: 6 }); await w.st.kvPut(`warall:${w.c2}`, { pts: 6 });
+    const b: any = await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'wk' }); expect(b.rows[0]).toMatchObject({ name: 'Beta', score: 120 });
+    w.clock.t += WEEK + 1; expect(((await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'wk' })) as any).total).toBe(0); expect(((await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'all' })) as any).rows[0]).toMatchObject({ name: 'Beta', score: 120 });
+  });
   it('kategoriler: güç, itibar, taraftar, kupa, stadyum kapasite/değer/seviye, seri; doğrulanmamış/olmayan veri dışarıda', async () => {
     const w = await world(); const c1 = (await w.clans.getPublic(w.c1))!, c2 = (await w.clans.getPublic(w.c2))!; c1.prestige = 40; c1.fans = 1000; c1.stats.streak = 3; c2.prestige = 55; c2.fans = 500; c2.stats.streak = 7; await w.clans.savePublic(c1); await w.clans.savePublic(c2);
     await w.st.kvPut(`trophies:${w.c1}`, 2); w.stad[w.c1] = { level: 3, capacity: 20_000, value: 5e6 }; w.stad[w.c2] = { level: 5, capacity: 15_000, value: 9e6 };

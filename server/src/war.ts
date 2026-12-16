@@ -64,9 +64,33 @@ export class WarService {
   async me(uid: number): Promise<any | Err> {
     const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const v = this.rollWc(await this.wc(c.id));
     const wars = await this.listWars(c.id); const active = wars.find((w) => w.status !== 'done');
-    const queues = this.qs(v); const actives = wars.filter((w) => w.status !== 'done').map((w) => this.pub(w)); const busy = await this.busyOf(c.id); const free = Object.keys(c.members).map(Number).filter((u) => !busy.includes(u)); const cf = (await this.clans.cfg()).war;
-    return { queues, actives, busy, freeMembers: free, maxActive: cf.maxActive ?? 2, league: { tier: v.tier, div: v.div, tierName: S.CLAN_TIERS[v.tier], pts: v.pts, played: v.played, w: v.w, d: v.d, l: v.l, form: v.form.slice(-10), unbeaten: v.unbeaten }, queue: queues[0] || null, active: active ? this.pub(active) : null, history: wars.filter((w) => w.status === 'done').slice(-20).reverse().map((w) => this.pub(w)), canManage: this.isManager(c, uid), cfg: (await this.clans.cfg()).war };
+    const queues = this.qs(v); const actives = await Promise.all(wars.filter((w) => w.status !== 'done').map((w) => this.enrich(w))); const histE = await Promise.all(wars.filter((w) => w.status === 'done').slice(-50).reverse().map((w) => this.enrich(w, c.id))); const busy = await this.busyOf(c.id); const free = Object.keys(c.members).map(Number).filter((u) => !busy.includes(u)); const cf = (await this.clans.cfg()).war;
+    const ratings: Record<number, number> = {}; for (const m of Object.keys(c.members)) ratings[Number(m)] = await this.rating(Number(m));
+    return { ratings, myClan: { id: c.id, name: c.name, tag: c.tag, crest: c.crest }, queues, actives, busy, freeMembers: free, maxActive: cf.maxActive ?? 2, league: { tier: v.tier, div: v.div, tierName: S.CLAN_TIERS[v.tier], pts: v.pts, played: v.played, w: v.w, d: v.d, l: v.l, form: v.form.slice(-10), unbeaten: v.unbeaten }, queue: queues[0] || null, active: active ? actives[0] : null, history: histE, canManage: this.isManager(c, uid), cfg: (await this.clans.cfg()).war };
   }
+  /** Arayüz için zenginleştirilmiş savaş: iki klanın adı/etiketi/logosu, oyuncu adları, klan puanı ve ödül (hepsi gerçek kayıttan). */
+  async enrich(w: War, forClan?: number) {
+    const A = await this.clanOrSim(w.a), B = await this.clanOrSim(w.b); const names: Record<number, string> = {};
+    for (const c of [A, B]) if (c) for (const m of Object.values(c.members) as any[]) names[m.userId] = m.name;
+    const cfg = (await this.clans.cfg()).war; const side: 'a' | 'b' = forClan !== undefined && w.b === forClan ? 'b' : 'a'; const r = w.result;
+    const pts = r ? (side === 'a' ? r.tablePointsA : r.tablePointsB) : 0; const counted = !(w.sim && !cfg.simRewards) && (forClan === undefined ? w.a > 0 : forClan > 0);
+    const win = r && (r.winner === side) ; const reward = r && counted && win ? cfg.winReward : 0;
+    return { ...this.pub(w), sim: !!w.sim, A: A && { id: A.id, name: A.name, tag: A.tag, crest: A.crest }, B: B && { id: B.id, name: B.name, tag: B.tag, crest: B.crest }, names, earned: { points: counted ? pts : 0, gold: reward } };
+  }
+  /** Klan savaş istatistikleri: yalnız tamamlanmış gerçek savaş kayıtlarından hesaplanır (rastgele/örnek değer yok). */
+  async stats(uid: number, period: 'wk' | 'all'): Promise<any | Err> {
+    const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const now = this.now(); const wk = S.weekKey(now);
+    const all = (await this.listWars(c.id)).filter((w) => w.status === 'done' && w.result); const sel = period === 'wk' ? all.filter((w) => S.weekKey(w.endAt ?? w.startAt) === wk) : all;
+    let wn = 0, dr = 0, ls = 0, gf = 0, ga = 0, pts = 0, best = 0, cur = 0; const cfg = (await this.clans.cfg()).war;
+    for (const w of sel) {
+      const side: 'a' | 'b' = w.b === c.id ? 'b' : 'a'; const r = w.result!; const res = r.winner === 'draw' ? 'd' : r.winner === side ? 'w' : 'l';
+      if (res === 'w') { wn++; cur++; best = Math.max(best, cur); } else { cur = 0; if (res === 'd') dr++; else ls++; }
+      for (const m of w.matches) { gf += side === 'a' ? m.ga : m.gb; ga += side === 'a' ? m.gb : m.ga; }
+      if (!(w.sim && !cfg.simRewards)) pts += side === 'a' ? r.tablePointsA : r.tablePointsB;
+    }
+    const total = sel.length; return { period, total, w: wn, d: dr, l: ls, winRate: total ? Math.round((wn / total) * 1000) / 10 : 0, gf, ga, diff: gf - ga, weekPoints: await this.weekPoints(c.id, wk), points: pts, bestStreak: best };
+  }
+  async weekPoints(clanId: number, wk: number): Promise<number> { return (((await this.store.kvGet(`warwk:${clanId}:${wk}`)) as { pts: number } | undefined)?.pts) ?? 0; }
   pub(w: War) { return { endAt: w.endAt, pairs: w.pairs, ready: w.ready, id: w.id, size: w.size, a: w.a, b: w.b, status: w.status, lockAt: w.lockAt, startAt: w.startAt, rosterA: w.rosterA, rosterB: w.rosterB, strengthA: w.strengthA, strengthB: w.strengthB, matches: w.matches, result: w.result }; }
   async listWars(clanId?: number): Promise<War[]> { const l = (await this.store.kvList('war:')).map((x) => x.value as War).filter((w) => w && w.id); return (clanId ? l.filter((w) => w.a === clanId || w.b === clanId) : l).sort((x, y) => x.createdAt - y.createdAt); }
   async getWar(id: string) { return (await this.store.kvGet(`war:${id}`)) as War | undefined; }
@@ -305,6 +329,7 @@ export class WarService {
       if (oppId < 0 && !cfg.war.simRewards) { const v0 = this.rollWc(await this.wc(id)); v0.wars.push(w.id); if (v0.wars.length > 100) v0.wars.shift(); await this.putWc(id, v0); const o0 = await this.clanOrSim(oppId); await this.clans.news(id, 'war_result', { warId: w.id, size: w.size, result: r.winner === 'draw' ? 'D' : r.winner === side ? 'W' : 'L', mine: side === 'a' ? r.a : r.b, theirs: side === 'a' ? r.b : r.a, opponent: o0?.name || 'Simülasyon', opponentId: oppId, sim: true }); continue; }
       const c = (await this.clans.getPublic(id))!; await this.clans.rollPublic(c); const v = this.rollWc(await this.wc(id)); const mine = side === 'a' ? r.a : r.b, theirs = side === 'a' ? r.b : r.a;
       const res: 'W' | 'D' | 'L' = r.winner === 'draw' ? 'D' : r.winner === side ? 'W' : 'L'; const tp = side === 'a' ? r.tablePointsA : r.tablePointsB; const oppStrength = side === 'a' ? w.strengthB : w.strengthA, own = side === 'a' ? w.strengthA : w.strengthB;
+      { const wkk = S.weekKey(this.now()); const kk = `warwk:${id}:${wkk}`; const cur = ((await this.store.kvGet(kk)) as { pts: number } | undefined) || { pts: 0 }; cur.pts += tp; await this.store.kvPut(kk, cur); const ka = `warall:${id}`; const all = ((await this.store.kvGet(ka)) as { pts: number } | undefined) || { pts: 0 }; all.pts += tp; await this.store.kvPut(ka, all); }
       v.pts += tp; v.played++; v.repGf += mine; v.repGa += theirs; v.repMatches += w.size; v.form.push(res); if (v.form.length > 20) v.form.shift(); v.wars.push(w.id); if (v.wars.length > 100) v.wars.shift();
       if (res === 'W') { v.w++; v.winStreak++; v.lossStreak = 0; v.unbeaten++; } else if (res === 'D') { v.d++; v.winStreak = 0; v.lossStreak = 0; v.unbeaten++; } else { v.l++; v.lossStreak++; v.winStreak = 0; v.unbeaten = 0; }
       const evs: S.ClanEv[] = res === 'W' ? ['win'] : res === 'D' ? ['draw'] : ['loss']; if (res === 'W' && oppStrength > own + 3) evs.push('winStrong'); if (res === 'W' && v.winStreak === 5) evs.push('win5'); if (res === 'L' && v.lossStreak === 5) evs.push('loss5');
