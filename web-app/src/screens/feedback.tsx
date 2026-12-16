@@ -68,6 +68,7 @@ function Form({ kind, cfg, onBack, onDone }: { kind: 'bug' | 'idea'; cfg: any; o
 }
 
 function Detail({ id, onBack }: { id: string; onBack: () => void }) {
+  const myClan = useStore((x) => x.save?.clan) as any;
   const [d, setD] = useState<any>(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const load = useCallback(async () => { const r = await api<any>('GET', `/api/feedback/item/${id}`); if (r.ok) { setD(r.data); if (r.data.unread) { const rd = await api<any>('POST', `/api/feedback/item/${id}/read`); if (rd.ok && typeof rd.data?.unread === 'number') useFb.setState({ unread: rd.data.unread }); void pollFb(false, true); } } }, [id]);
   useEffect(() => { void load(); }, [load]);
@@ -83,7 +84,7 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
     <div className="card"><b>{L('Durum geçmişi', 'Status history')}</b><div className="fb-tl">{d.hist.map((h: any, i: number) => <div key={i}><i style={{ background: (ST[h.status] || ST.new)[2] }} /><span>{L(...(ST[h.status] || ST.new).slice(0, 2) as [string, string])}</span><small className="mut">{ago(h.at)}</small></div>)}</div></div>
     <div className="card"><b>{L('Mesajlar', 'Messages')}</b>
       {d.msgs.length === 0 && <div className="sm mut" style={{ marginTop: 4 }}>{L('Henüz mesaj yok. Destek ekibi ek bilgi isterse burada görürsün.', 'No messages yet.')}</div>}
-      <div className="fb-msgs">{d.msgs.map((m: any, i: number) => <div key={i} className={`fb-m ${m.from}`}><small className="mut">{m.from === 'staff' ? L('Destek ekibi', 'Support') : L('Sen', 'You')} · {ago(m.at)}</small><div>{m.text}</div></div>)}</div>
+      <div className="fb-msgs">{d.msgs.map((m: any, i: number) => <div key={i} className={`fb-m ${m.from}`}><small className="mut">{m.from === 'staff' ? L('Destek ekibi', 'Support') : <>{myClan?.tag && <b className="ch-tag" style={{ marginRight: 4 }}>[{myClan.tag}]</b>}{L('Sen', 'You')}</>} · {ago(m.at)}</small><div>{m.text}</div></div>)}</div>
       {d.locked ? <div className="sm fb-lockn">{L('Bu başvuru kilitlendi ve kapatıldı. Yeni mesaj gönderilemez; eski yazışmalar okunabilir.', 'This report is locked and closed.')}</div> : <><textarea rows={2} maxLength={500} style={{ ...box, minHeight: 60, marginTop: 8, resize: 'vertical' }} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={L('Cevap yaz veya ek bilgi ver…', 'Write a reply…')} />
       {err && <div className="sm" style={{ color: '#ff9b9b', marginTop: 4 }}>{err}</div>}
       <button className="btn full" style={{ marginTop: 6 }} disabled={busy || msg.trim().length < 2} onClick={send}>{busy ? '…' : L('Mesaj Gönder', 'Send message')}</button></>}</div>

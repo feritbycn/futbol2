@@ -2,7 +2,7 @@ import express from 'express';
 import { z } from 'zod';
 import { WarService } from './war';
 
-const code = (e: string) => (e === 'forbidden' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'already_queued' || e === 'player_busy' || e === 'not_enough_free' || e === 'war_active' || e === 'daily_limit' || e === 'locked' ? 409 : 400);
+const code = (e: string) => (e === 'forbidden' || e === 'not_in_roster' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'already_queued' || e === 'player_busy' || e === 'not_enough_free' || e === 'war_active' || e === 'daily_limit' || e === 'locked' || e === 'already_played' ? 409 : 400);
 export function registerWar(app: express.Express, war: WarService, auth: express.RequestHandler) {
   const R = express.Router(); R.use(auth);
   const uid = (req: express.Request) => (req as any).user.id as number;
@@ -17,6 +17,7 @@ export function registerWar(app: express.Express, war: WarService, auth: express
   R.get('/table', async (req, res) => send(res, await war.table(uid(req))));
   R.get('/:id/analysis', async (req, res) => send(res, await war.analysis(uid(req), req.params.id)));
   R.get('/:id', async (req, res) => { const w = await war.getWar(req.params.id); w ? res.json(war.pub(w)) : res.status(404).json({ error: 'not_found' }); });
+  R.post('/:id/start', async (req, res) => send(res, await war.startMatch(uid(req), req.params.id)));
   R.post('/queue', async (req, res) => { const b = body(z.object({ size: z.number().int(), roster: z.array(z.number().int()).max(20).optional() }), req, res); if (b) send(res, await war.queueWar(uid(req), b.size, b.roster)); });
   R.post('/cancel', async (req, res) => { const b = z.object({ id: z.string().max(20).optional() }).safeParse(req.body || {}); send(res, await war.cancelQueue(uid(req), b.success ? b.data.id : undefined)); });
   R.post('/roster', async (req, res) => { const b = body(z.object({ warId: z.string(), roster: z.array(z.number().int()).max(20) }), req, res); if (b) send(res, await war.setRoster(uid(req), b.warId, b.roster)); });

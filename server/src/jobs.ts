@@ -30,8 +30,8 @@ export function clanJobs(sch: Scheduler, svc: ClanService, store: Store, war?: W
   if (contrib) { sch.add({ name: 'contrib-week', periodKey: (n) => String(S.weekKey(n)), run: async (n) => { await contrib.closePeriod('wk', String(S.weekKey(n) - 1)); } }); sch.add({ name: 'contrib-month', periodKey: (n) => periodKey('mo', n), run: async (n) => { const d = new Date(n + S.TZ_OFFSET_MS); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); await contrib.closePeriod('mo', d.toISOString().slice(0, 7)); } }); }
   if (tourney) sch.add({ name: 'tourney-advance', periodKey: (n) => String(Math.floor(n / 30_000)), run: async () => { await tourney.advance(); } });
   if (war) {
-    sch.add({ name: 'war-matchmake', periodKey: (n) => String(Math.floor(n / 30_000)), run: async () => { await war.matchmake(); } });
-    sch.add({ name: 'war-advance', periodKey: (n) => String(Math.floor(n / 30_000)), run: async () => { await war.advance(); } });
+    sch.add({ name: 'war-matchmake', periodKey: (n) => String(Math.floor(n / 5_000)), run: async () => { await war.matchmake(); } });
+    sch.add({ name: 'war-advance', periodKey: (n) => String(Math.floor(n / 15_000)), run: async () => { await war.advance(); } });
     sch.add({ name: 'clan-league-week', periodKey: (n) => String(S.weekKey(n)), run: async (n) => { await war.closeWeek(S.weekKey(n)); } });
   }
   sch.add({ name: 'weekly-ranking', periodKey: (n) => String(S.weekKey(n)), run: async (n) => { await svc.closeRankWeek(S.weekKey(n)); } });

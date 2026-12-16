@@ -41,13 +41,11 @@ describe('klan savaşları (8, 13, 14, 15)', () => {
     expect(await w.svc.setRole(w.clans[0].users[0], w.clans[0].users[1], 'deputy')).toEqual({ ok: true }); expect(await w.war.queueWar(w.clans[0].users[1], 5, w.clans[0].users.slice(5, 10))).toMatchObject({ ok: true });
     expect(await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(5, 10))).toEqual({ error: 'player_busy' });
   });
-  it('kadro kilit zamanından sonra değiştirilemez; ayrılan temsilci kilitte yedekle değişir ve sayı eşit kalır', async () => {
+  it('87. aşama: rakip bulununca kadro hemen kilitlenir; savaş 60 dk sürer; kadro sonradan değiştirilemez', async () => {
     const w = await world([8, 8]); await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5)); await w.war.queueWar(w.clans[1].users[0], 5);
-    const [id] = await w.war.matchmake(); expect(await w.war.setRoster(w.clans[0].users[0], id, w.clans[0].users.slice(1, 6))).toEqual({ ok: true });
-    expect(await w.war.setRoster(w.clans[0].users[5], id, w.clans[0].users.slice(1, 6))).toEqual({ error: 'forbidden' });
+    const [id] = await w.war.matchmake(); const lk = (await w.war.getWar(id))!; expect(lk.status).toBe('locked'); expect(lk.endAt! - lk.createdAt).toBe(3_600_000); expect(lk.pairs!.length).toBe(5); expect(await w.war.setRoster(w.clans[0].users[0], id, w.clans[0].users.slice(1, 6))).toEqual({ error: 'locked' });
     expect(await w.svc.leave(w.clans[0].users[2])).toEqual({ ok: true }); w.clock.t += 3_600_001; await w.war.advance();
-    const war = (await w.war.getWar(id))!; expect(war.status).toBe('locked'); expect(war.rosterA.length).toBe(5); expect(war.rosterA).not.toContain(w.clans[0].users[2]);
-    expect(await w.war.setRoster(w.clans[0].users[0], id, w.clans[0].users.slice(0, 5))).toEqual({ error: 'locked' });
+    const war = (await w.war.getWar(id))!; expect(war.status).toBe('done'); expect(war.matches.length).toBe(5); expect(war.matches.every((m: any) => m.auto)).toBe(true);
   });
   it('klan puanı 3/1/0; galibiyet ödülü 250 yalnız bir kez ve defter doğru; yeniden çalıştırma çoğaltmaz', async () => {
     const w = await world([10, 10]); const id = await fight(w, 10); const war = (await w.war.getWar(id))!; const r = war.result!;
@@ -139,5 +137,48 @@ describe('savaş HTTP uçları (gerçek sunucu)', () => {
     const v = rosterA[1]; await (w.war as any).recordCard(v, 'war', 'fixed:2', 'red', 1); await w.st.kvPut(`clanban:${v}:war`, 0); expect(await w.war.disciplineAppeal(v, `fixed:2:${v}`)).toMatchObject({ error: 'not_active' });
     // 4) aynı kayıt aynı sonucu verir (herkese eşit, rastgele değil)
     const a = S.evaluateAppeal({ id: 'fixed:1:' + u, kind: 'redNormal', severity: 2, minute: 45, total: 2, matchId: 'fixed' }, { yellow: 0, red: 1 }); expect(S.evaluateAppeal({ id: 'fixed:1:' + u, kind: 'redNormal', severity: 2, minute: 45, total: 2, matchId: 'fixed' }, { yellow: 0, red: 1 })).toBe(a);
+  });
+  it('87. aşama: manuel başlat, iki gerçek rakip hazır olunca maç, 10 dk hatırlatma, 5 dk kala otomatik başlatma, sonuç kesinleşir', async () => {
+    const w = await world([6, 6]); const reminded: number[] = []; w.war.onRemind = (_w, u) => { reminded.push(...u); };
+    await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5)); await w.war.queueWar(w.clans[1].users[0], 5, w.clans[1].users.slice(0, 5));
+    const [id] = await w.war.matchmake(); const war0 = (await w.war.getWar(id))!; const [ua, ub] = war0.pairs![0];
+    expect(await w.war.startMatch(ua, id)).toMatchObject({ ok: true, waiting: true }); expect((await w.war.getWar(id))!.matches.length).toBe(0);
+    expect(await w.war.startMatch(w.clans[0].users[5], id)).toEqual({ error: 'not_in_roster' });
+    const r: any = await w.war.startMatch(ub, id); expect(r.ok).toBe(true); expect(r.match.idx).toBe(0); expect(await w.war.startMatch(ub, id)).toEqual({ error: 'already_played' });
+    w.clock.t += 51 * 60_000; await w.war.advance(); expect(reminded.length).toBe(8); expect(reminded).not.toContain(ua); expect((await w.war.getWar(id))!.status).toBe('locked');
+    w.clock.t += 4 * 60_000; await w.war.advance(); const fin = (await w.war.getWar(id))!; expect(fin.status).toBe('done'); expect(fin.matches.length).toBe(5); expect(fin.matches.filter((m: any) => m.auto).length).toBe(4);
+    expect(fin.result!.tablePointsA + fin.result!.tablePointsB).toBeGreaterThanOrEqual(2);
+    // aynı oyuncu bir saatlik savaş dönemi bitmeden yeni savaşa giremez
+    expect(await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5))).toEqual({ error: 'not_enough_free' });
+    w.clock.t += 6 * 60_000; expect(await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5))).toMatchObject({ ok: true });
+  });
+  it('87. aşama: puan 3/1/0, eşit puanda gol averajı, o da eşitse beraberlik', () => {
+    const m = (ga: number, gb: number) => ({ a: 1, b: 2, ga, gb, pa: S.matchPoints(ga, gb), pb: S.matchPoints(gb, ga), seed: 'x' });
+    expect(WarService.decide([m(1, 0), m(0, 1)])).toMatchObject({ winner: 'draw', tablePointsA: 1 });
+    expect(WarService.decide([m(5, 0), m(0, 1)])).toMatchObject({ winner: 'a', a: 3, b: 3 });
+    expect(WarService.decide([m(1, 0), m(1, 0), m(0, 2)])).toMatchObject({ winner: 'a' });
+    expect(WarService.decide([m(1, 0), m(0, 2)])).toMatchObject({ winner: 'b', goalsA: 1, goalsB: 2 });
+  });
+});describe('87. aşama dengeli eşleştirme + simülasyon desteği', () => {
+  it('çok güçsüz/güçlü kadrolar eşleşmez; bekleyen kadro simülasyon klanıyla (negatif kimlik, gerçek hesap değil) gerçek motorla oynar, lig puanı vermez', async () => {
+    const w = await world([6, 6]); w.war.sims = { list: async () => [{ sid: 'SIM-C-007', name: 'Sim Klanı', tag: 'SIM', logo: 'x', level: 1 }] };
+    for (const u of w.clans[1].users) await w.st.kvPut(`warxp:${u}`, 2000); // güçlü klan
+    await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5)); await w.war.queueWar(w.clans[1].users[0], 5, w.clans[1].users.slice(0, 5));
+    expect(await w.war.matchmake()).toEqual([]); // ilk pencerede güç farkı büyük, gerçek eşleşme yok
+    w.clock.t += 21_000; const made = await w.war.matchmake(); expect(made.length).toBe(1); const wars = await Promise.all(made.map((id) => w.war.getWar(id)));
+    for (const x of wars) { expect(x!.sim).toBe(true); expect(x!.b).toBe(-7); expect(x!.rosterB.every((u) => u < 0)).toBe(true); expect(x!.status).toBe('locked'); }
+    const x = wars[0]!; const pu = x.pairs![0][0]; expect((await w.war.startMatch(pu, x.id) as any).match.idx).toBe(0);
+    w.clock.t += 3_600_000; await w.war.advance(); const done = (await w.war.getWar(x.id))!; expect(done.status).toBe('done'); expect(done.matches.length).toBe(5);
+    expect(((await w.st.kvGet('simwar:7')) as any).played).toBeGreaterThanOrEqual(1);
+    const lg = await w.war.leagueOf(w.clans[0].id); expect(lg.pts).toBe(0);
+  });
+});
+describe('AI klanların otomatik savaşı', () => {
+  it('değişken aralıkla her seferde tek çift savaşır, sonuç kalıcıdır, kapalıyken savaş yok', async () => {
+    const w = await world([5]); w.war.sims = { list: async () => ['001', '002', '003'].map((n) => ({ sid: `SIM-C-${n}`, name: `S${n}`, tag: `T${n}`, logo: 'x', level: 3 })) };
+    expect(await w.war.autoSimWars({ enabled: false, minMin: 30, maxMin: 60, size: 5 })).toEqual([]);
+    const a = await w.war.autoSimWars({ enabled: true, minMin: 30, maxMin: 60, size: 5 }); expect(a.length).toBe(1); const war = (await w.war.getWar(a[0]))!; expect(war.status).toBe('done'); expect(war.matches.length).toBe(5); expect(war.a).toBeLessThan(0);
+    const s = ((await w.st.kvGet(`simwar:${-war.a}`)) as any); expect(s.played).toBe(1); const b = await w.war.autoSimWars({ enabled: true, minMin: 30, maxMin: 60, size: 5 }); expect(b.length).toBe(1);
+    const nx = ((await w.st.kvGet('simwar:next')) as any); expect(Object.keys(nx).length).toBeGreaterThanOrEqual(2); w.clock.t += 61 * 60_000; expect((await w.war.autoSimWars({ enabled: true, minMin: 30, maxMin: 60, size: 5 })).length).toBe(1);
   });
 });

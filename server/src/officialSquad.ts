@@ -26,6 +26,13 @@ export class OfficialSquads {
     const sq: OfficialSquad = { v: 1, uid, label: OFFICIAL.label, source: 'server-xp', baseRating: base, createdAt: this.now(), rev: 1, rp: 0, seq: POS.length, players, devs: 0, bought: [], boughtWeek: this.week() };
     const ok = await this.store.kvPutIfAbsent(key(uid), sq); return ok ? sq : ((await this.store.kvGet(key(uid))) as OfficialSquad);
   }
+  /** Simülasyon oyuncusu (gerçek hesap değildir; negatif kimlik): verilen dereceyle kalıcı kadro. */
+  async seedSim(uid: number, base: number): Promise<OfficialSquad> {
+    const ex = (await this.store.kvGet(key(uid))) as OfficialSquad | undefined; if (ex) return ex;
+    const players = POS.map((pos, i) => gen(`osq:${uid}:${i}`, pos, STARTERS.has(i) ? base : base - 6, i, `O${uid}-${i}`));
+    const sq: OfficialSquad = { v: 1, uid, label: OFFICIAL.label, source: 'server-xp', baseRating: base, createdAt: this.now(), rev: 1, rp: 0, seq: POS.length, players, devs: 0, bought: [], boughtWeek: this.week() };
+    await this.store.kvPutIfAbsent(key(uid), sq); return ((await this.store.kvGet(key(uid))) as OfficialSquad);
+  }
   /** Resmi takım derecesi: en iyi 11 oyuncunun ovr ortalaması. */
   rating(sq: OfficialSquad) { const t = [...sq.players].sort((a, b) => b.ovr - a.ovr).slice(0, 11); return Math.round(t.reduce((x, p) => x + p.ovr, 0) / t.length); }
   async credit(uid: number, rp: number, ref: string): Promise<void> {

@@ -15,11 +15,12 @@ export interface WarClan {
   queues?: { id: string; size: S.WarSize; roster: number[]; at: number }[];
 }
 export interface ClanCard { id: string; comp: 'war' | 'tourney'; kind: 'red' | 'secondYellow'; matches: number; at: number; appeal?: S.AppealResult }
-export interface WarMatch { a: number; b: number; ga: number; gb: number; pa: number; pb: number; seed: string; la?: string[]; lb?: string[] }
+export interface WarMatch { idx?: number; auto?: boolean; a: number; b: number; ga: number; gb: number; pa: number; pb: number; seed: string; la?: string[]; lb?: string[] }
 export interface War {
   id: string; size: S.WarSize; a: number; b: number; rosterA: number[]; rosterB: number[]; strengthA: number; strengthB: number;
   status: 'scheduled' | 'locked' | 'done'; createdAt: number; lockAt: number; startAt: number; locked?: boolean; matches: WarMatch[];
-  result?: { a: number; b: number; winner: 'a' | 'b' | 'draw'; tablePointsA: number; tablePointsB: number };
+  endAt?: number; pairs?: [number, number][]; ready?: number[]; reminded?: boolean; sim?: boolean;
+  result?: { a: number; b: number; winner: 'a' | 'b' | 'draw'; tablePointsA: number; tablePointsB: number; goalsA?: number; goalsB?: number };
 }
 const emptyWC = (wk: number, day: number): WarClan => ({ tier: 0, div: 2, weekKey: wk, pts: 0, played: 0, w: 0, d: 0, l: 0, repGf: 0, repGa: 0, repMatches: 0, form: [], unbeaten: 0, winStreak: 0, lossStreak: 0, wars: [], dayKey: day, dayCount: 0 });
 
@@ -45,7 +46,7 @@ export class WarService {
   /** Kuyruktaki ve henüz bitmemiş savaşlardaki oyuncular: bir oyuncu aynı anda yalnız tek aktif savaşta/kuyrukta olabilir. */
   async busyOf(clanId: number, exceptWar?: string): Promise<number[]> {
     const v = await this.wc(clanId); const ids = new Set<number>(); for (const q of this.qs(v)) q.roster.forEach((u) => ids.add(u));
-    for (const w of await this.listWars(clanId)) if (w.status !== 'done' && w.id !== exceptWar) (w.a === clanId ? w.rosterA : w.rosterB).forEach((u) => ids.add(u)); return [...ids];
+    for (const w of await this.listWars(clanId)) if ((w.status !== 'done' || (w.endAt ?? 0) > this.now()) && w.id !== exceptWar) (w.a === clanId ? w.rosterA : w.rosterB).forEach((u) => ids.add(u)); return [...ids];
   }
   qs(v: WarClan) { const l = v.queues ? [...v.queues] : []; if (v.queue && !l.length) l.push({ id: 'Q0', ...v.queue }); return l; }
   async rosterStrength(roster: number[]): Promise<number> { const rs = await Promise.all(roster.map((u) => this.rating(u))); return rs.length ? Math.round((rs.reduce((x, y) => x + y, 0) / rs.length) * 10) / 10 : 0; }
@@ -66,7 +67,7 @@ export class WarService {
     const queues = this.qs(v); const actives = wars.filter((w) => w.status !== 'done').map((w) => this.pub(w)); const busy = await this.busyOf(c.id); const free = Object.keys(c.members).map(Number).filter((u) => !busy.includes(u)); const cf = (await this.clans.cfg()).war;
     return { queues, actives, busy, freeMembers: free, maxActive: cf.maxActive ?? 2, league: { tier: v.tier, div: v.div, tierName: S.CLAN_TIERS[v.tier], pts: v.pts, played: v.played, w: v.w, d: v.d, l: v.l, form: v.form.slice(-10), unbeaten: v.unbeaten }, queue: queues[0] || null, active: active ? this.pub(active) : null, history: wars.filter((w) => w.status === 'done').slice(-20).reverse().map((w) => this.pub(w)), canManage: this.isManager(c, uid), cfg: (await this.clans.cfg()).war };
   }
-  pub(w: War) { return { id: w.id, size: w.size, a: w.a, b: w.b, status: w.status, lockAt: w.lockAt, startAt: w.startAt, rosterA: w.rosterA, rosterB: w.rosterB, strengthA: w.strengthA, strengthB: w.strengthB, matches: w.matches, result: w.result }; }
+  pub(w: War) { return { endAt: w.endAt, pairs: w.pairs, ready: w.ready, id: w.id, size: w.size, a: w.a, b: w.b, status: w.status, lockAt: w.lockAt, startAt: w.startAt, rosterA: w.rosterA, rosterB: w.rosterB, strengthA: w.strengthA, strengthB: w.strengthB, matches: w.matches, result: w.result }; }
   async listWars(clanId?: number): Promise<War[]> { const l = (await this.store.kvList('war:')).map((x) => x.value as War).filter((w) => w && w.id); return (clanId ? l.filter((w) => w.a === clanId || w.b === clanId) : l).sort((x, y) => x.createdAt - y.createdAt); }
   async getWar(id: string) { return (await this.store.kvGet(`war:${id}`)) as War | undefined; }
   async table(uid: number): Promise<any | Err> {
@@ -77,7 +78,7 @@ export class WarService {
   /** Rakip analizi: yalnızca kamuya açık gerçek klan verisi (taktik yok). */
   async analysis(uid: number, warId: string): Promise<any | Err> {
     const me = await this.clans.clanOf(uid); const w = await this.getWar(warId); if (!me || !w || (w.a !== me.id && w.b !== me.id)) return { error: 'not_found' };
-    const oid = w.a === me.id ? w.b : w.a; const o = await this.clans.getPublic(oid); if (!o) return { error: 'not_found' }; const v = await this.wc(oid);
+    const oid = w.a === me.id ? w.b : w.a; const o = await this.clanOrSim(oid); if (!o) return { error: 'not_found' }; const v = await this.wc(oid);
     const strength = await this.strength(o, w.size); const roster = await Promise.all(Object.values(o.members).map(async (m) => ({ name: m.name, rating: await this.rating(m.userId) })));
     const prev = (await this.listWars(oid)).filter((x) => x.status === 'done' && x.id !== warId).slice(-10).reverse().map((x) => ({ id: x.id, vs: x.a === oid ? x.b : x.a, won: x.result?.winner === (x.a === oid ? 'a' : 'b'), score: x.result ? `${x.result.a}-${x.result.b}` : '' }));
     const head = prev.filter((x) => x.vs === me.id);
@@ -117,28 +118,46 @@ export class WarService {
   /** Kuyruktaki klanları benzer güç ve komşu ligle eşleştirir; temsilci sayıları eşittir. */
   async matchmake(): Promise<string[]> {
     return this.run(async () => {
-      const made: string[] = []; const cfg = await this.clans.cfg(); const now = this.now(); const clans = await this.clans.listClans(); const wcs = new Map<number, WarClan>();
+      const made: string[] = []; const cfg = await this.clans.cfg(); const wc = cfg.war; const now = this.now(); const clans = await this.clans.listClans(); const wcs = new Map<number, WarClan>();
       for (const c of clans) wcs.set(c.id, await this.wc(c.id));
+      const simList = wc.simEnabled ? ((await this.sims?.list()) || []) : [];
       for (const size of S.WAR_SIZES) {
-        const maxPct = size >= 10 ? (cfg.war.diffPct10 ?? 10) : (cfg.war.diffPct5 ?? 5);
-        const q: { key: string; qid: string; id: number; strength: number; slot: number; v: WarClan; c: Clan; roster: number[] }[] = [];
+        type E = { key: string; qid: string; id: number; strength: number; slot: number; v: WarClan; c: Clan; roster: number[]; at: number };
+        const q: E[] = [];
         for (const c of clans) {
           const v = wcs.get(c.id)!; const l = this.qs(v); if (!l.some((x) => x.size === size)) continue;
           if (Object.keys(c.members).length < size) { v.queues = l.filter((x) => x.size !== size); delete v.queue; await this.putWc(c.id, v); continue; }
-          for (const x of l) if (x.size === size) q.push({ key: `${c.id}:${x.id}`, qid: x.id, id: c.id, strength: await this.rosterStrength(x.roster), slot: S.slotIndex(v), v, c, roster: x.roster });
+          for (const x of l) if (x.size === size) q.push({ key: `${c.id}:${x.id}`, qid: x.id, id: c.id, strength: await this.rosterStrength(x.roster), slot: S.slotIndex(v), v, c, roster: x.roster, at: x.at });
         }
-        q.sort((x, y) => x.strength - y.strength || x.id - y.id); const used = new Set<string>();
-        for (const a of q) {
-          if (used.has(a.key)) continue; let best: (typeof q)[number] | null = null, bd = Infinity;
-          for (const b of q) { if (b.key === a.key || used.has(b.key) || b.id === a.id) continue; const gap = Math.abs(a.slot - b.slot); if (gap > 2) continue; const diff = Math.abs(a.strength - b.strength); const base = Math.max(a.strength, b.strength) || 1; if ((diff / base) * 100 > maxPct) continue; const d = diff + gap * 2; if (d < bd) { bd = d; best = b; } }
-          if (!best) continue; used.add(a.key); used.add(best.key); const b = best;
+        // Seçilen kadronun gücü esas alınır: ilk pencerede en dar fark/seviye, sonra genişler; çok daha güçlü rakip hiçbir zaman eşleşmez.
+        const win = (age: number) => (age < wc.win1Ms ? { pct: wc.pct1, lvl: wc.lvl1 } : { pct: wc.pct2, lvl: wc.lvl2 });
+        q.sort((x, y) => x.at - y.at || x.id - y.id); const used = new Set<string>();
+        const create = async (a: E, bId: number, rosterB: number[], strengthB: number, bName: string, sim: boolean) => {
           const n = ((await this.store.kvGet('warnext')) as number | undefined) || 1; await this.store.kvPut('warnext', n + 1); const id = `W${n}`;
-          const w: War = { id, size, a: a.id, b: b.id, rosterA: a.roster, rosterB: b.roster, strengthA: a.strength, strengthB: b.strength, status: 'scheduled', createdAt: now, lockAt: now + cfg.war.lockMs, startAt: now + cfg.war.lockMs + 300_000, matches: [] };
-          await this.store.kvPut(`war:${id}`, w);
-          try { void Promise.resolve(this.onPair?.(w, { a: a.c.name, b: b.c.name })).catch(() => undefined); } catch { /* bildirim hatası eşleşmeyi bozmaz */ }
-          for (const x of [a, b]) { const v = this.rollWc(await this.wc(x.id)); v.queues = this.qs(v).filter((z) => z.id !== x.qid); delete v.queue; v.dayCount++; await this.putWc(x.id, v); wcs.set(x.id, v); await this.clans.news(x.id, 'war_scheduled', { warId: id, size, opponent: x.id === a.id ? b.c.name : a.c.name, opponentId: x.id === a.id ? b.id : a.id, teamId: x.qid }); }
-          made.push(id);
+          const w: War = { id, size, a: a.id, b: bId, rosterA: a.roster, rosterB, strengthA: a.strength, strengthB, status: 'scheduled', createdAt: now, lockAt: now + wc.lockMs, startAt: now + wc.lockMs, endAt: now + wc.lockMs + wc.durationMs, matches: [], ...(sim ? { sim: true } : {}) };
+          await this.store.kvPut(`war:${id}`, w); if (wc.lockMs <= 0) await this.lockWar(w);
+          try { void Promise.resolve(this.onPair?.(w, { a: a.c.name, b: bName })).catch(() => undefined); } catch { /* bildirim hatası eşleşmeyi bozmaz */ }
+          return w;
+        };
+        const finish = async (x: E, opp: { id: number; name: string }, w: War) => { const v = this.rollWc(await this.wc(x.id)); v.queues = this.qs(v).filter((z) => z.id !== x.qid); delete v.queue; v.dayCount++; await this.putWc(x.id, v); wcs.set(x.id, v); await this.clans.news(x.id, 'war_scheduled', { warId: w.id, size, opponent: opp.name, opponentId: opp.id, teamId: x.qid }); };
+        for (const a of q) {
+          if (used.has(a.key)) continue; const age = now - a.at; let best: E | null = null, bd = Infinity;
+          for (const b of q) {
+            if (b.key === a.key || used.has(b.key) || b.id === a.id) continue; const gap = Math.abs(a.slot - b.slot); if (gap > 2) continue; const w1 = win(Math.max(age, now - b.at));
+            const diff = Math.abs(a.strength - b.strength); const base = Math.max(a.strength, b.strength) || 1; if ((diff / base) * 100 > w1.pct) continue; if (Math.max(a.strength, b.strength) / Math.max(1, Math.min(a.strength, b.strength)) > wc.maxRatio) continue;
+            if (Math.abs((a.c.centerLevel || 1) - (b.c.centerLevel || 1)) > w1.lvl) continue; const d = diff + gap * 2; if (d < bd) { bd = d; best = b; }
+          }
+          if (best) { used.add(a.key); used.add(best.key); const b = best; const w = await create(a, b.id, b.roster, b.strength, b.c.name, false); { const st0 = ((await this.store.kvGet('warsim:stat')) as { real: number; sim: number } | undefined) || { real: 0, sim: 0 }; st0.real++; await this.store.kvPut('warsim:stat', st0); } await finish(a, { id: b.id, name: b.c.name }, w); await finish(b, { id: a.id, name: a.c.name }, w); made.push(w.id); continue; }
+          // Gerçek rakip bulunamadı: yeterince beklediyse benzer güç ve seviyede simülasyon klanı kullanılır (admin ayarına bağlı, %80 gerçek / %20 simülasyon hedefi).
+          const st = ((await this.store.kvGet('warsim:stat')) as { real: number; sim: number } | undefined) || { real: 0, sim: 0 }; const share = st.real + st.sim ? (st.sim / (st.real + st.sim)) * 100 : 0; const after = share > wc.simShare ? wc.simAfterMs * 2 : wc.simAfterMs;
+          if (!wc.simEnabled || age < after || !simList.length) continue;
+          const busySims = new Set((await this.listWars()).filter((x) => x.status !== 'done' && x.b < 0).map((x) => x.b)); const lvl = a.c.centerLevel || 1;
+          const cands = simList.filter((x) => !busySims.has(-Number(x.sid.replace(/\D/g, ''))) && Math.abs(x.level - lvl) <= Math.max(wc.lvl2, 3)).sort((x, y) => Math.abs(x.level - lvl) - Math.abs(y.level - lvl) || x.sid.localeCompare(y.sid)); if (!cands.length) continue;
+          const sim = cands[Number(createHash('sha256').update(`${a.key}:${now}`).digest()[0]) % Math.min(3, cands.length)]; const sn = Number(sim.sid.replace(/\D/g, '')); const delta = ((createHash('sha256').update(`d:${sim.sid}:${a.key}`).digest()[0] % 7) - 3) / 100; const base = Math.max(40, Math.round(a.strength * (1 + delta)));
+          const roster: number[] = []; for (let k = 1; k <= size; k++) { const uid = -(sn * 100 + k); await this.official.seedSim(uid, base); roster.push(uid); }
+          const w = await create(a, -sn, roster, base, sim.name, true); await finish(a, { id: -sn, name: sim.name }, w); st.sim++; await this.store.kvPut('warsim:stat', st); made.push(w.id); used.add(a.key);
         }
+        for (const [k] of used.entries()) void k;
       }
       return made;
     });
@@ -147,31 +166,98 @@ export class WarService {
   // ------------------------------------------------------------ kilitleme / oynama / sonuç
   async advance(): Promise<{ locked: string[]; played: string[] }> {
     return this.run(async () => {
-      const out = { locked: [] as string[], played: [] as string[] }; const now = this.now();
+      const out = { locked: [] as string[], played: [] as string[] }; const now = this.now(); const cfg = (await this.clans.cfg()).war;
       for (const w of (await this.listWars()).filter((x) => x.status !== 'done')) {
         if (w.status === 'scheduled' && now >= w.lockAt) { await this.lockWar(w); out.locked.push(w.id); }
-        if (w.status === 'locked' && now >= w.startAt) { await this.playWar(w); out.played.push(w.id); }
+        if (w.status !== 'locked') continue; const end = w.endAt ?? w.startAt;
+        if (!w.reminded && now >= end - (cfg.remindMs ?? 600_000)) { w.reminded = true; await this.store.kvPut(`war:${w.id}`, w); await this.remind(w); }
+        if (now >= end - (cfg.autoStartMs ?? 300_000)) await this.autoPlay(w);
+        if (await this.maybeFinish(w, now >= end)) out.played.push(w.id);
       }
       return out;
     });
   }
+  /** Simülasyon klanları (gerçek insan hesabı değil, negatif kimlikli kalıcı kayıtlar). */
+  sims?: { list(): Promise<{ sid: string; name: string; tag: string; logo: string; level: number }[]> };
+  private simN(id: number) { return -id; }
+  async clanOrSim(id: number): Promise<Clan | null> {
+    if (id >= 0) return (await this.clans.getPublic(id)) ?? null; const l = (await this.sims?.list()) || []; const it = l.find((x) => Number(x.sid.replace(/\D/g, '')) === -id); if (!it) return null;
+    const members: Record<number, any> = {}; for (let k = 1; k <= 30; k++) members[-(-id * 100 + k)] = { userId: -(-id * 100 + k), name: `${it.tag}-${k}`, role: 'member', joinedAt: 0 };
+    return { id, name: it.name, tag: it.tag, desc: '', crest: `ai:${it.logo}`, leaderId: 0, createdAt: 0, centerLevel: it.level, xp: 0, prestige: 0, motivation: 50, seen: [], fans: 0, fanSeen: [], balance: 0, members, joinMode: 'approval', minLevel: 1, applications: [], invites: [], stats: { wins: 0, losses: 0, draws: 0, streak: 0 } } as any;
+  }
+  /** İki simülasyon klanı arasındaki savaş: gerçek maç motoru, kalıcı kayıt; gerçek hesap/ödül/lig etkilenmez. */
+  async simVsSim(na: number, nb: number, size: 5 | 10): Promise<string | null> {
+    return this.run(async () => {
+      const A = await this.clanOrSim(-na), B = await this.clanOrSim(-nb); if (!A || !B) return null; const now = this.now();
+      const base = (n: number, c: Clan) => 48 + Math.min(30, (c.centerLevel || 1) * 2) + (createHash('sha256').update(`sb:${n}`).digest()[0] % 6);
+      const mk = async (n: number, c: Clan) => { const r: number[] = []; for (let k = 1; k <= size; k++) { const uid = -(n * 100 + k); await this.official.seedSim(uid, base(n, c)); r.push(uid); } return r; };
+      const ra = await mk(na, A), rb = await mk(nb, B); const nn = ((await this.store.kvGet('warnext')) as number | undefined) || 1; await this.store.kvPut('warnext', nn + 1); const id = `W${nn}`;
+      const fx = await this.playFixture(A, B, ra, rb, id); const r = WarService.decide(fx.matches);
+      const w: War = { id, size, a: -na, b: -nb, rosterA: ra, rosterB: rb, strengthA: base(na, A), strengthB: base(nb, B), status: 'done', createdAt: now, lockAt: now, startAt: now, endAt: now, matches: fx.matches.map((m, i) => ({ ...m, idx: i })), sim: true, result: { a: r.a, b: r.b, winner: r.winner, tablePointsA: r.tablePointsA, tablePointsB: r.tablePointsB, goalsA: r.goalsA, goalsB: r.goalsB } };
+      await this.store.kvPut(`war:${id}`, w);
+      for (const side of ['a', 'b'] as const) { const n = side === 'a' ? na : nb; const k = `simwar:${n}`; const st = ((await this.store.kvGet(k)) as any) || { w: 0, d: 0, l: 0, pts: 0, gf: 0, ga: 0, played: 0, wars: [] }; st[r.winner === 'draw' ? 'd' : r.winner === side ? 'w' : 'l']++; st.played++; const tp = side === 'a' ? r.tablePointsA : r.tablePointsB; st.pts += tp; st.gf += side === 'a' ? r.goalsA : r.goalsB; st.ga += side === 'a' ? r.goalsB : r.goalsA; st.wars = [...st.wars, id].slice(-100); await this.store.kvPut(k, st); const kw = `simwarw:${n}:${S.weekKey(now)}`; const sw = ((await this.store.kvGet(kw)) as any) || { pts: 0, played: 0 }; sw.pts += tp; sw.played++; await this.store.kvPut(kw, sw); }
+      return id;
+    });
+  }
+  /** Simülasyon klanları değişken aralıklarla kendi aralarında savaş başlatır; aynı anda yalnız bir klan çifti (hepsi birden değil). */
+  async autoSimWars(o: { enabled: boolean; minMin: number; maxMin: number; size: 5 | 10 }): Promise<string[]> {
+    if (!o.enabled) return []; const sims = (await this.sims?.list()) || []; if (sims.length < 2) return []; const now = this.now(); const out: string[] = [];
+    const nums = sims.map((x) => Number(x.sid.replace(/\D/g, ''))).sort((x, y) => x - y); const key = 'simwar:next'; const nx = ((await this.store.kvGet(key)) as Record<string, number> | undefined) || {};
+    const due = nums.filter((n) => (nx[n] ?? 0) <= now); if (!due.length) return out; const a = due[Math.floor(now / 60_000) % due.length];
+    const h = (n: number) => createHash('sha256').update(`${n}:${now}`).digest(); const others = nums.filter((n) => n !== a); const b = others[h(a)[1] % others.length];
+    const id = await this.simVsSim(a, b, o.size); if (id) out.push(id);
+    for (const n of [a, b]) nx[n] = now + (o.minMin + (h(n)[2] / 255) * (o.maxMin - o.minMin)) * 60_000; await this.store.kvPut(key, nx); return out;
+  }
+  onRemind?: (w: War, uids: number[]) => void | Promise<void>;
+  private async remind(w: War) {
+    const done = new Set((w.matches || []).flatMap((m) => [m.a, m.b])); const todo = (w.pairs || []).flat().filter((u) => !done.has(u) && !(w.ready || []).includes(u));
+    try { await this.onRemind?.(w, todo); } catch { /* bildirim hatası savaşı bozmaz */ }
+  }
+  /** Beklemede kalan eşleşmeleri oynanmamışsa otomatik başlatır (son geçerli kadro/taktik; oynamayan mağlup sayılmaz). */
+  private async autoPlay(w: War) {
+    for (const [i, pr] of (w.pairs || []).entries()) if (!w.matches.some((m) => m.idx === i)) await this.playPair(w, i, true);
+  }
+  private async playPair(w: War, i: number, auto: boolean) {
+    const ca = (await this.clanOrSim(w.a))!, cb = (await this.clanOrSim(w.b))!; const [ua, ub] = w.pairs![i]; const m = await this.playOne(ca, cb, ua, ub, `${w.id}:${i}`); m.idx = i; if (auto) m.auto = true; w.matches.push(m); w.matches.sort((x, y) => (x.idx ?? 0) - (y.idx ?? 0));
+    await this.store.kvPut(`war:${w.id}`, w); await this.settleMatch(w, m); return m;
+  }
+  /** Oyuncu kendi maçını manuel başlatır; rakip gerçek ise iki taraf hazır olduğunda maç başlar. */
+  async startMatch(uid: number, warId: string): Promise<{ ok: true; waiting?: boolean; match?: WarMatch } | Err> {
+    return this.run(async () => {
+      const w = await this.getWar(warId); if (!w || w.status !== 'locked' || !w.pairs) return { error: 'not_found' }; const i = w.pairs.findIndex((p) => p.includes(uid)); if (i < 0) return { error: 'not_in_roster' };
+      if (this.now() >= (w.endAt ?? 0)) return { error: 'locked' }; if (w.matches.some((m) => m.idx === i)) return { error: 'already_played' };
+      w.ready = w.ready || []; const [ua, ub] = w.pairs[i]; const other = uid === ua ? ub : ua; if (!w.ready.includes(uid)) w.ready.push(uid);
+      if (w.ready.includes(other) || w.sim) { const m = await this.playPair(w, i, false); await this.maybeFinish(w, false); return { ok: true as const, match: m }; }
+      await this.store.kvPut(`war:${w.id}`, w); return { ok: true as const, waiting: true };
+    });
+  }
+  /** Tüm maçlar bitince (veya süre dolunca) savaş sonucu kesinleşir: toplam puan, eşitlikte gol averajı, o da eşitse beraberlik. */
+  private async maybeFinish(w: War, timeUp: boolean): Promise<boolean> {
+    const total = w.pairs?.length ?? w.size; if (w.status === 'done') return false;
+    if (w.matches.length < total) { if (!timeUp) return false; await this.autoPlay(w); }
+    await this.finishWar(w); return true;
+  }
   /** Kilit anında ayrılmış temsilciler en iyi yedekle değiştirilir; kadro sabitlenir. */
   private async lockWar(w: War) {
     for (const side of ['a', 'b'] as const) {
-      const c = (await this.clans.getPublic(w[side]))!; const key = side === 'a' ? 'rosterA' : 'rosterB'; const keep = w[key].filter((u) => c.members[u]);
+      const c = (await this.clanOrSim(w[side]))!; const key = side === 'a' ? 'rosterA' : 'rosterB'; const keep = w[key].filter((u) => c.members[u]);
       if (keep.length < w.size) keep.push(...(await this.bestMembers(c, w.size - keep.length, [...keep, ...(await this.busyOf(c.id, w.id))]))); w[key] = (await this.excludeBanned(c, keep.slice(0, w.size), 'war'));
     }
+    const ra = await this.orderRoster(w.rosterA), rb = await this.orderRoster(w.rosterB); w.pairs = ra.map((u, i) => [u, rb[i]] as [number, number]).filter((x) => x[1] !== undefined); w.ready = [];
     w.status = 'locked'; w.locked = true; await this.store.kvPut(`war:${w.id}`, w);
   }
   /** İki klanın temsilci maçları: kadrolar rating sırasıyla eşleşir, gerçek maç motoru; durum yazmaz (savaş ve turnuva ortak kullanır). */
+  /** Tek bir bireysel maç: gerçek maç motoru, oyuncuların son geçerli kadro ve taktikleri (çevrimdışı olanlar dahil). */
+  async playOne(ca: Clan, cb: Clan, ua: number, ub: number, seed: string, comp: 'war' | 'tourney' = 'war'): Promise<WarMatch> {
+    const homeSetup = await this.squadFor(ua, ca.members[ua]?.name || `U${ua}`), awaySetup = await this.squadFor(ub, cb.members[ub]?.name || `U${ub}`); const res = simulateMatch({ id: seed, seed, home: homeSetup, away: awaySetup });
+    for (const side of ['home', 'away'] as const) { const m = Math.max(0, ...res.suspensions.filter((x) => x.side === side).map((x) => x.matches)); if (m > 0) await this.recordCard(side === 'home' ? ua : ub, comp, seed, res.events.some((e) => e.type === 'secondYellow' && e.side === side) ? 'secondYellow' : 'red', m); }
+    const [ga, gb] = res.score; const lineup = (s: any) => ((s.lineup || s.starters || []) as any[]).map((x) => String(x.player?.id ?? x.playerId ?? x.id ?? x)).slice(0, 11);
+    return { a: ua, b: ub, ga, gb, pa: S.matchPoints(ga, gb), pb: S.matchPoints(gb, ga), seed, la: lineup(homeSetup), lb: lineup(awaySetup) };
+  }
+  async orderRoster(r: number[]) { return (await Promise.all(r.map(async (u) => ({ u, r: await this.rating(u) })))).sort((x, y) => y.r - x.r || x.u - y.u).map((x) => x.u); }
   async playFixture(ca: Clan, cb: Clan, rosterA: number[], rosterB: number[], seedPrefix: string, comp: 'war' | 'tourney' = 'war') {
-    const order = async (r: number[]) => (await Promise.all(r.map(async (u) => ({ u, r: await this.rating(u) })))).sort((x, y) => y.r - x.r || x.u - y.u).map((x) => x.u);
-    const ra = await order(rosterA), rb = await order(rosterB); const n = Math.min(ra.length, rb.length); const matches: WarMatch[] = [];
-    for (let i = 0; i < n; i++) {
-      const seed = `${seedPrefix}:${i}`; const homeSetup = await this.squadFor(ra[i], ca.members[ra[i]]?.name || `U${ra[i]}`), awaySetup = await this.squadFor(rb[i], cb.members[rb[i]]?.name || `U${rb[i]}`); const res = simulateMatch({ id: seed, seed, home: homeSetup, away: awaySetup });
-      for (const side of ['home', 'away'] as const) { const m = Math.max(0, ...res.suspensions.filter((x) => x.side === side).map((x) => x.matches)); if (m > 0) await this.recordCard(side === 'home' ? ra[i] : rb[i], comp, seed, res.events.some((e) => e.type === 'secondYellow' && e.side === side) ? 'secondYellow' : 'red', m); }
-      const [ga, gb] = res.score; const lineup = (s: any) => ((s.lineup || s.starters || []) as any[]).map((x) => String(x.player?.id ?? x.playerId ?? x.id ?? x)).slice(0, 11); matches.push({ a: ra[i], b: rb[i], ga, gb, pa: S.matchPoints(ga, gb), pb: S.matchPoints(gb, ga), seed, la: lineup(homeSetup), lb: lineup(awaySetup) });
-    }
+    const ra = await this.orderRoster(rosterA), rb = await this.orderRoster(rosterB); const n = Math.min(ra.length, rb.length); const matches: WarMatch[] = [];
+    for (let i = 0; i < n; i++) matches.push(await this.playOne(ca, cb, ra[i], rb[i], `${seedPrefix}:${i}`, comp));
     const result = S.clanMatchResult(matches.map((m) => m.pa), matches.map((m) => m.pb)); return { matches, result };
   }
   // ---- resmi klan disiplini: yalnız maç sonucundan doğar; reklam/ürünle azaltılamaz; itiraz ücretsiz, herkese eşit ve sunucuda değerlendirilir.
@@ -195,29 +281,40 @@ export class WarService {
   }
   /** Ayrılan temsilcinin yerine en iyi yedek; sayı korunur. Cezalılar atlanır. */
   async effectiveRoster(c: Clan, roster: number[], comp: 'war' | 'tourney' = 'war'): Promise<number[]> { let keep = roster.filter((u) => c.members[u]); if (keep.length < roster.length) keep.push(...(await this.bestMembers(c, roster.length - keep.length, keep))); return this.excludeBanned(c, keep, comp); }
-  private async playWar(w: War) {
-    const ca = (await this.clans.getPublic(w.a))!, cb = (await this.clans.getPublic(w.b))!;
-    const fx = await this.playFixture(ca, cb, w.rosterA, w.rosterB, w.id); w.matches = fx.matches; const r = fx.result; w.result = { a: r.a, b: r.b, winner: r.winner, tablePointsA: r.tablePointsA, tablePointsB: r.tablePointsB }; w.status = 'done';
-    await this.store.kvPut(`war:${w.id}`, w);
-    // 1) temsilci galibiyetleri ve XP (görev sayaçları gerçek resmi sonuçlardan)
-    for (const [i, m] of w.matches.entries()) for (const [uid, won, drew] of [[m.a, m.ga > m.gb, m.ga === m.gb], [m.b, m.gb > m.ga, m.ga === m.gb]] as [number, boolean, boolean][]) {
+  /** Her bireysel maçın etkileri (XP, resmi kadro RP, görev sayaçları) maç oynandığı anda ve yalnız bir kez uygulanır. */
+  private async settleMatch(w: War, m: WarMatch) {
+    const i = m.idx ?? 0;
+    for (const [uid, won, drew] of [[m.a, m.ga > m.gb, m.ga === m.gb], [m.b, m.gb > m.ga, m.ga === m.gb]] as [number, boolean, boolean][]) {
+      if (uid < 0) continue;
       await this.store.kvPut(`warxp:${uid}`, (await this.xp(uid)) + (won ? 10 : drew ? 4 : 2)); await this.official.credit(uid, won ? 30 : drew ? 12 : 6, `${w.id}:${i}`); await this.clans.hooks.tour?.(uid, `${w.id}:${i}`); if (won) await this.clans.recordWinU(uid, `${w.id}:${i}:${uid}`, false);
     }
+  }
+  static decide(matches: WarMatch[]) {
+    const pa = matches.reduce((x, m) => x + m.pa, 0), pb = matches.reduce((x, m) => x + m.pb, 0); const ga = matches.reduce((x, m) => x + m.ga, 0), gb = matches.reduce((x, m) => x + m.gb, 0);
+    const winner: 'a' | 'b' | 'draw' = pa !== pb ? (pa > pb ? 'a' : 'b') : ga - gb !== 0 ? (ga > gb ? 'a' : 'b') : 'draw';
+    return { a: pa, b: pb, winner, tablePointsA: winner === 'a' ? 3 : winner === 'draw' ? 1 : 0, tablePointsB: winner === 'b' ? 3 : winner === 'draw' ? 1 : 0, goalsA: ga, goalsB: gb };
+  }
+  private async finishWar(w: War) {
+    const r = WarService.decide(w.matches); w.result = { a: r.a, b: r.b, winner: r.winner, tablePointsA: r.tablePointsA, tablePointsB: r.tablePointsB, goalsA: r.goalsA, goalsB: r.goalsB } as any; w.status = 'done';
+    await this.store.kvPut(`war:${w.id}`, w);
     // 2) klan düzeyi sonuç (güncel klan kayıtları yeniden okunur)
     const cfg = await this.clans.cfg();
     for (const side of ['a', 'b'] as const) {
-      const id = w[side]; const c = (await this.clans.getPublic(id))!; await this.clans.rollPublic(c); const v = this.rollWc(await this.wc(id)); const mine = side === 'a' ? r.a : r.b, theirs = side === 'a' ? r.b : r.a;
+      const id = w[side]; const oppId = side === 'a' ? w.b : w.a;
+      if (id < 0) { const k = `simwar:${-id}`; const st = ((await this.store.kvGet(k)) as any) || { w: 0, d: 0, l: 0, pts: 0, gf: 0, ga: 0, played: 0, wars: [] }; const rs = r.winner === 'draw' ? 'd' : r.winner === side ? 'w' : 'l'; st[rs]++; st.played++; st.pts += side === 'a' ? r.tablePointsA : r.tablePointsB; st.gf += side === 'a' ? (r as any).goalsA : (r as any).goalsB; st.ga += side === 'a' ? (r as any).goalsB : (r as any).goalsA; st.wars = [...st.wars, w.id].slice(-100); await this.store.kvPut(k, st); { const kw = `simwarw:${-id}:${S.weekKey(this.now())}`; const sw = ((await this.store.kvGet(kw)) as any) || { pts: 0, played: 0 }; sw.pts += side === 'a' ? r.tablePointsA : r.tablePointsB; sw.played++; await this.store.kvPut(kw, sw); } continue; }
+      if (oppId < 0 && !cfg.war.simRewards) { const v0 = this.rollWc(await this.wc(id)); v0.wars.push(w.id); if (v0.wars.length > 100) v0.wars.shift(); await this.putWc(id, v0); const o0 = await this.clanOrSim(oppId); await this.clans.news(id, 'war_result', { warId: w.id, size: w.size, result: r.winner === 'draw' ? 'D' : r.winner === side ? 'W' : 'L', mine: side === 'a' ? r.a : r.b, theirs: side === 'a' ? r.b : r.a, opponent: o0?.name || 'Simülasyon', opponentId: oppId, sim: true }); continue; }
+      const c = (await this.clans.getPublic(id))!; await this.clans.rollPublic(c); const v = this.rollWc(await this.wc(id)); const mine = side === 'a' ? r.a : r.b, theirs = side === 'a' ? r.b : r.a;
       const res: 'W' | 'D' | 'L' = r.winner === 'draw' ? 'D' : r.winner === side ? 'W' : 'L'; const tp = side === 'a' ? r.tablePointsA : r.tablePointsB; const oppStrength = side === 'a' ? w.strengthB : w.strengthA, own = side === 'a' ? w.strengthA : w.strengthB;
       v.pts += tp; v.played++; v.repGf += mine; v.repGa += theirs; v.repMatches += w.size; v.form.push(res); if (v.form.length > 20) v.form.shift(); v.wars.push(w.id); if (v.wars.length > 100) v.wars.shift();
       if (res === 'W') { v.w++; v.winStreak++; v.lossStreak = 0; v.unbeaten++; } else if (res === 'D') { v.d++; v.winStreak = 0; v.lossStreak = 0; v.unbeaten++; } else { v.l++; v.lossStreak++; v.winStreak = 0; v.unbeaten = 0; }
       const evs: S.ClanEv[] = res === 'W' ? ['win'] : res === 'D' ? ['draw'] : ['loss']; if (res === 'W' && oppStrength > own + 3) evs.push('winStrong'); if (res === 'W' && v.winStreak === 5) evs.push('win5'); if (res === 'L' && v.lossStreak === 5) evs.push('loss5');
       S.applyClanEvents(c, `war:${w.id}`, evs); if (res === 'W') { c.stats.wins++; c.stats.streak = Math.max(1, c.stats.streak + 1); } else if (res === 'L') { c.stats.losses++; c.stats.streak = 0; } else c.stats.draws++;
       if (res === 'W' && cfg.war.winReward > 0) await this.clans.creditPublic(c, cfg.war.winReward, `warwin:${w.id}:${id}`, `war:${w.id}`, `Klan savaşı galibiyeti (${w.size}v${w.size})`);
-      const other = (await this.clans.getPublic(side === 'a' ? w.b : w.a))!;
+      const other = (await this.clanOrSim(side === 'a' ? w.b : w.a))!;
       await this.clans.savePublic(c); await this.putWc(id, v); await this.clans.addClanXpU(id, res === 'W' ? cfg.xp.win : res === 'D' ? cfg.xp.draw : cfg.xp.loss, `war:${w.id}:${id}`);
       await this.clans.news(id, 'war_result', { warId: w.id, size: w.size, result: res, mine, theirs, opponent: other.name, opponentId: other.id });
     }
-    { const home = createHash('sha256').update(`home:${w.id}`).digest()[0] % 2 ? w.a : w.b; await this.clans.stadiumEvent?.(home, `war:${w.id}`, { importance: 1 }); } // tek klan karşılaşması = tek stadyum geliri (bireysel maç sayısı çarpan değildir)
+    { const home = createHash('sha256').update(`home:${w.id}`).digest()[0] % 2 ? w.a : w.b; if (home >= 0 && !(w.sim && !cfg.war.simRewards)) await this.clans.stadiumEvent?.(home, `war:${w.id}`, { importance: 1 }); } // tek klan karşılaşması = tek stadyum geliri (bireysel maç sayısı çarpan değildir)
   }
 
   // ------------------------------------------------------------ haftalık yükselme/düşme

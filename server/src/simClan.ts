@@ -1,14 +1,15 @@
 // Aşama 91: simülasyon (AI) klanlara GERÇEK başvuru. Simülasyon klanlar aiRivals verisinden gelir (sıralama/Keşfet/giriş ekranı aynı kaynak).
 // Başvuru sunucuda doğrulanır; 10–20 dk değişken gecikmeyle değerlendirilir; kabulde klan GERÇEK bir klana dönüştürülür (kimlik: ad/TAG/açıklama) ve başvuran üye olur.
 // Not: simülasyon üyeler gerçek hesap değildir; dönüştürülen klanda başvuran ilk gerçek üyedir. Simülasyon altın/ödül/savaş ödülü üretmez.
+import { weekKey } from '@fi/shared';
 import type { Store } from './store';
 import type { AiRivals, Rival } from './aiRivals';
 import type { ClanService } from './clan';
 import { aiScore, hashString } from '@fi/shared';
 import { weekStartMs } from './aiRivals';
 
-export interface SimClanCfg { version: number; intake: boolean; showDiscover: boolean; minMin: number; maxMin: number; welcomeAnim: boolean; notifAccept: boolean; notifReject: boolean; welcomeTitle: string; welcomeText: string }
-export const SIMCLAN_DEFAULTS: SimClanCfg = { version: 1, intake: true, showDiscover: true, minMin: 10, maxMin: 20, welcomeAnim: true, notifAccept: true, notifReject: true, welcomeTitle: 'Klanımıza Hoş Geldin!', welcomeText: '{name} klanına yaptığın başvuru kabul edildi. Artık klanımızın bir üyesisin. Birlikte yeni zaferlere!' };
+export interface SimClanCfg { version: number; intake: boolean; showDiscover: boolean; minMin: number; maxMin: number; welcomeAnim: boolean; notifAccept: boolean; notifReject: boolean; welcomeTitle: string; welcomeText: string; autoWar: boolean; autoWarMinMin: number; autoWarMaxMin: number; autoWarSize: 5 | 10 }
+export const SIMCLAN_DEFAULTS: SimClanCfg = { version: 1, intake: true, showDiscover: true, minMin: 10, maxMin: 20, welcomeAnim: true, notifAccept: true, notifReject: true, autoWar: true, autoWarMinMin: 30, autoWarMaxMin: 120, autoWarSize: 5, welcomeTitle: 'Klanımıza Hoş Geldin!', welcomeText: '{name} klanına yaptığın başvuru kabul edildi. Artık klanımızın bir üyesisin. Birlikte yeni zaferlere!' };
 export interface SimApp { id: string; uid: number; sid: string; name: string; tag: string; logo: string; note: string; at: number; decideAt: number; status: 'pending' | 'accepted' | 'rejected' | 'cancelled'; reason?: string; decidedAt?: number; clanId?: number; seen?: boolean }
 const DESCS = ['Disiplinli ve düzenli oynayan, sezonu üst sıralarda bitirmeyi hedefleyen bir topluluk.', 'Gençlere fırsat veren, birlikte gelişmeyi önemseyen samimi bir klan.', 'Savaş ve turnuva odaklı, aktif üyeler arıyoruz.', 'Rahat atmosferli, her seviyeden menajere açık bir aile.', 'Haftalık sıralamada ilk 10 hedefli, rekabetçi bir kadro.', 'Transfer ve ekonomi stratejisini paylaşan, birbirine destek olan bir klan.', 'Sakin ama istikrarlı; her hafta düzenli katkı bekleriz.', 'Yeni başlayanlara rehberlik eden, sabırlı bir klan.', 'Sahada ve kasada dengeli ilerleyen, hedefi kupa olan bir takım.', 'Taktik tartışmalarını seven, analizci menajerlerin yuvası.'];
 const MINLV = [1, 1, 2, 3, 5, 8];
@@ -20,8 +21,9 @@ export class SimClans {
   async cfg(): Promise<SimClanCfg> { return { ...SIMCLAN_DEFAULTS, ...(((await this.store.kvGet('simclan:cfg')) as Partial<SimClanCfg>) || {}) }; }
   async setCfg(p: any, by: string): Promise<{ ok: true; cfg: SimClanCfg } | { ok: false; err: string }> {
     if (!p?.reason || String(p.reason).trim().length < 3) return { ok: false, err: 'reason_required' }; const b = await this.cfg(); const n = { ...b };
-    for (const k of ['intake', 'showDiscover', 'welcomeAnim', 'notifAccept', 'notifReject'] as const) if (p[k] !== undefined) { if (typeof p[k] !== 'boolean') return { ok: false, err: `invalid:${k}` }; n[k] = p[k]; }
-    for (const k of ['minMin', 'maxMin'] as const) if (p[k] !== undefined) { if (!Number.isInteger(p[k]) || p[k] < 1 || p[k] > 180) return { ok: false, err: `invalid:${k}` }; n[k] = p[k]; } if (n.minMin > n.maxMin) return { ok: false, err: 'invalid:range' };
+    for (const k of ['intake', 'showDiscover', 'welcomeAnim', 'notifAccept', 'notifReject', 'autoWar'] as const) if (p[k] !== undefined) { if (typeof p[k] !== 'boolean') return { ok: false, err: `invalid:${k}` }; n[k] = p[k]; }
+    for (const k of ['minMin', 'maxMin', 'autoWarMinMin', 'autoWarMaxMin'] as const) if (p[k] !== undefined) { if (!Number.isInteger(p[k]) || p[k] < 1 || p[k] > 1440) return { ok: false, err: `invalid:${k}` }; n[k] = p[k]; } if (n.minMin > n.maxMin || n.autoWarMinMin > n.autoWarMaxMin) return { ok: false, err: 'invalid:range' };
+    if (p.autoWarSize !== undefined) { if (p.autoWarSize !== 5 && p.autoWarSize !== 10) return { ok: false, err: 'invalid:autoWarSize' }; n.autoWarSize = p.autoWarSize; }
     for (const k of ['welcomeTitle', 'welcomeText'] as const) if (p[k] !== undefined) { const v = String(p[k]).trim(); if (v.length < 3 || v.length > 200) return { ok: false, err: `invalid:${k}` }; n[k] = v; }
     n.version = b.version + 1; await this.store.kvPut('simclan:cfg', n); this.audit?.({ method: 'GAME', path: 'simclan.cfg', admin: by, before: b, after: n, reason: String(p.reason).slice(0, 200), status: 200 }); return { ok: true, cfg: n };
   }
@@ -35,7 +37,8 @@ export class SimClans {
   /** Tutarlı (aynı tohum → aynı) simülasyon klan ayrıntıları; açıklama/koşul yönetici düzenlemesiyle ezilebilir. */
   private async shape(r: Rival, wk: number, frac: number, ac: any, uid: number, pending: Set<string>, realNames: Set<string>): Promise<SimItem | null> {
     if (r.off || realNames.has(r.name.toLowerCase())) return null; const h = hashString(`sc:${r.sid}`); const o = await this.ovr(r.sid); const cap = 20 + (h % 11); const mc = Math.max(3, Math.min(cap - 1, Math.round(cap * (0.45 + ((h >>> 5) % 40) / 100))));
-    const pts = Math.round(aiScore(`${r.sid}:${wk}`, r.profile, ac.scoreRanges[r.profile], frac)); return { id: `sim:${r.sid}`, sid: r.sid, sim: true, name: r.name, tag: r.tag || 'SIM', crest: '', logo: r.logo, desc: o.desc || r.desc && r.desc !== 'Simülasyon klanı' ? (o.desc || r.desc!) : DESCS[(h >>> 3) % DESCS.length], level: r.level, memberCount: mc, cap, full: mc >= cap, joinMode: 'approval', minLevel: o.minLevel ?? MINLV[(h >>> 9) % MINLV.length], points: pts, wins: Math.round(pts / 120), trophies: (h >>> 11) % 9, treasury: (500_000 + (h >>> 4) % 9_000_000), warW: (h >>> 8) % 30, warL: (h >>> 14) % 25, applied: pending.has(r.sid), mine: false };
+    const sn = Number(r.sid.replace(/\D/g, '')); const sw = (await this.store.kvGet(`simwar:${sn}`)) as any; const swk = (await this.store.kvGet(`simwarw:${sn}:${weekKey(this.now())}`)) as any;
+    const pts = Math.round(aiScore(`${r.sid}:${wk}`, r.profile, ac.scoreRanges[r.profile], frac)); return { id: `sim:${r.sid}`, sid: r.sid, sim: true, name: r.name, tag: r.tag || 'SIM', crest: '', logo: r.logo, desc: o.desc || r.desc && r.desc !== 'Simülasyon klanı' ? (o.desc || r.desc!) : DESCS[(h >>> 3) % DESCS.length], level: r.level, memberCount: mc, cap, full: mc >= cap, joinMode: 'approval', minLevel: o.minLevel ?? MINLV[(h >>> 9) % MINLV.length], points: pts + (swk?.pts || 0) * 20, wins: Math.round(pts / 120), trophies: (h >>> 11) % 9, treasury: (500_000 + (h >>> 4) % 9_000_000), warW: (h >>> 8) % 30 + (sw?.w || 0), warL: (h >>> 14) % 25 + (sw?.l || 0), applied: pending.has(r.sid), mine: false };
   }
   async list(uid: number): Promise<SimItem[]> {
     const c = await this.cfg(); const ac = await this.airv.cfg(); if (ac.aiActive === false || !ac.showClan || !c.showDiscover) return []; const g = await this.airv.group('clan'); const frac = (this.now() - weekStartMs(g.wk)) / (7 * 86_400_000);
@@ -61,7 +64,7 @@ export class SimClans {
     if (await this.clans.clanIdOf(a.uid)) return { status: 'rejected', reason: 'Zaten bir klana üyesin.' }; const sim = await this.get(a.sid, a.uid);
     if (!sim) { const real = (await this.clans.listClans()).find((x: any) => String(x.name).toLowerCase() === a.name.toLowerCase()); return { status: 'rejected', reason: real ? 'Bu klan artık gerçek bir klan; klan listesinden yeniden başvurabilirsin.' : 'Klan artık mevcut değil.' }; }
     if (sim.full) return { status: 'rejected', reason: 'Klan kontenjanı doldu.' }; const lvl = ((await this.store.kvGet(`level:${a.uid}`)) as number | undefined) ?? 1; if (lvl < sim.minLevel) return { status: 'rejected', reason: `Katılım koşulu karşılanmadı: en az ${sim.minLevel}. seviye gerekir.` };
-    const r: any = await this.clans.createClan(a.uid, uname, { name: sim.name, tag: sim.tag, desc: sim.desc, crest: 'c01', joinMode: 'approval' }); if (r && r.error) return { status: 'rejected', reason: r.error === 'switch_cooldown' ? 'Klan değiştirme bekleme süren dolmadı.' : r.error === 'tag_taken' || r.error === 'name_taken' ? 'Klan kimliği başka bir klan tarafından kullanılıyor.' : 'Katılım şu anda tamamlanamadı.' };
+    const r: any = await this.clans.createClan(a.uid, uname, { name: sim.name, tag: sim.tag, desc: sim.desc, crest: /^[a-z0-9_]{1,40}$/i.test(sim.logo || '') ? `ai:${sim.logo}` : 'c01', joinMode: 'approval' }); if (r && r.error) return { status: 'rejected', reason: r.error === 'switch_cooldown' ? 'Klan değiştirme bekleme süren dolmadı.' : r.error === 'tag_taken' || r.error === 'name_taken' ? 'Klan kimliği başka bir klan tarafından kullanılıyor.' : 'Katılım şu anda tamamlanamadı.' };
     await this.store.kvPut(`simclan:real:${(r as any).id}`, { sid: a.sid, logo: sim.logo, at: this.now() }); return { status: 'accepted', clanId: (r as any).id };
   }
   /** Süresi dolan bekleyen başvuruları karara bağlar (tek kullanıcı veya tümü). Atomik: bir başvuru yalnız bir kez karara bağlanır. */
