@@ -24,8 +24,8 @@ export function StatCard({ s, rank, members, cap, trophies, sim, points, treasur
     <div className="cs-g">
       <div className="cs-c"><small>{L('Başarı', 'Success')}</small><b className="cs-v ok">{successTxt(al)}</b>{al.played > 0 && <small className="mut">{L('Hafta', 'Wk')} {successTxt(s.success.week)}</small>}</div>
       <div className="cs-c"><small>{L('Aktiflik (7 gün)', 'Activity (7d)')}</small><ActBar a={a} /><small className="mut">{a.active}/{a.total}{a.simulated ? ` · ${L('sim.', 'sim.')}` : ''}</small></div>
-      {points !== undefined && <div className="cs-c"><small>{L('Haftalık puan', 'Weekly pts')}</small><b className="cs-v gold">{nf(points)}</b>{rank !== undefined && <small className="mut">#{rank}</small>}</div>}
-      {points === undefined && rank !== undefined && <div className="cs-c"><small>{L('Haftalık sıra', 'Weekly rank')}</small><b className="cs-v gold">#{rank}</b></div>}
+      {points !== undefined && <div className="cs-c"><small>{L('Haftalık puan', 'Weekly pts')}</small><b className="cs-v gold">{nf(points)}</b>{rank !== undefined && <small className="mut">{rank >= 1 ? `#${rank}` : L('Sıralama dışı', 'Unranked')}</small>}</div>}
+      {points === undefined && rank !== undefined && <div className="cs-c"><small>{L('Haftalık sıra', 'Weekly rank')}</small><b className="cs-v gold">{rank >= 1 ? `#${rank}` : L('Sıralama dışı', 'Unranked')}</b></div>}
       {members !== undefined && cap ? <div className="cs-c"><small>{L('Kapasite', 'Capacity')}</small><b className="cs-v">{members}/{cap}</b><span className="cs-bar cap"><i style={{ width: `${fill}%` }} /></span>{full && <small className="mut">{L('Dolu', 'Full')}</small>}</div> : null}
       {trophies !== undefined && <div className="cs-c"><small>{L('Kupa', 'Trophies')}</small><b className="cs-v">{trophies}</b></div>}
       {treasury !== undefined && <div className="cs-c"><small>{L('Klan kasası', 'Treasury')}</small><b className="cs-v">{nf(treasury)}</b></div>}

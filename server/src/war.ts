@@ -272,7 +272,7 @@ export class WarService {
   }
   private async simBase(uid: number) { if (isHireUid(uid)) { const t = await this.hire?.team(-uid - 90_000_000); if (t) return t.power; } const n = Math.floor(-uid / 100); const lv = (await this.simInfo(n))?.level || 1; return 50 + Math.min(24, lv * 2) + (h32(`sb:${uid}`) % 5) - 2; }
   /** Gerçek kullanıcının katıldığı yapay zekâ klanı: gerçek klan kaydına dönüşür ama ekiplerini yapay zekâ üyeleriyle tamamlamayı sürdürür. */
-  async managed(clanId: number): Promise<Managed | null> { if (!(clanId > 0)) return null; const m = (await this.store.kvGet(`simclan:real:${clanId}`)) as { sid: string; logo: string; at: number } | undefined; return m?.sid ? { n: simNo(m.sid), logo: m.logo, at: m.at || 0 } : null; }
+  async managed(clanId: number): Promise<Managed | null> { if (!(clanId > 0)) return null; const m = await this.clans.origin(clanId); return m?.sid ? { n: simNo(m.sid), logo: m.logo, at: m.at || 0 } : null; }
   private simMembers(n: number, count: number): Record<number, any> {
     const pre = S.AI_DEFAULTS.pools.clubPre, suf = S.AI_DEFAULTS.pools.clubSuf; const base = h32(`sm:${n}`); const out: Record<number, any> = {};
     for (let k = 1; k <= count; k++) { const uid = -(n * 100 + k); out[uid] = { userId: uid, name: `${pre[(base + k * 7) % pre.length]} ${suf[(base + k * 5) % suf.length]}`, role: 'member', joinedAt: 0 }; } return out;

@@ -22,7 +22,7 @@ export interface SplashClan { rank: number; id: number; name: string; tag: strin
 export interface SplashUser { clanId?: number; rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export interface SplashData { at: number; weekEndsAt?: number; showSim?: boolean; aiLabels?: boolean; clans: SplashClan[]; users: SplashUser[]; me: { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null } } | null }
 type Raw = { sim?: boolean; logo?: string; simId?: string; clubName?: string; id: number; name: string; score: number; sub: number; tag?: string; crest?: string; lvl?: number; members?: number; clan?: RowClan; club?: Row['club'] };
-export interface Sources { stadium?: (clanId: number) => Promise<{ level: number; capacity: number; value: number } | null>; power?: (uid: number) => Promise<number> }
+export interface Sources { stadium?: (clanId: number) => Promise<{ level: number; capacity: number; value: number } | null>; power?: (uid: number) => Promise<number>; seats?: (clanId: number) => Promise<number> }
 
 export interface RankCfg { disabled: { user: string[]; clan: string[] }; defaultCat: { user: string; clan: string }; pageSize: number; refreshSec: number; updatedAt?: number; by?: string }
 export class GlobalRank {
@@ -45,17 +45,24 @@ export class GlobalRank {
   private async collect(scope: Scope, cat: string, per: Period, key?: string): Promise<Raw[]> {
     const out: Raw[] = [];
     if (scope === 'clan') {
-      for (const c of await this.clans.listClans()) { if (!c.members || !Object.keys(c.members).length) continue; const r = await this.clanScore(c, cat, per, key); if (r && r.score > 0) out.push({ id: c.id, name: c.name, tag: c.tag, crest: c.crest, lvl: c.centerLevel, members: Object.keys(c.members).length, ...r }); }
+      for (const c of await this.clans.listClans()) { if (!c.members || !Object.keys(c.members).length) continue; if (cat === 'sport' && (per === 'wk' || per === 'all') && !(await this.clanEligible(c))) continue; const r = await this.clanScore(c, cat, per, key); if (r && r.score > 0) out.push({ id: c.id, name: c.name, tag: c.tag, crest: c.crest, lvl: c.centerLevel, members: Object.keys(c.members).length, ...r }); }
     } else {
       for (const u of await this.store.listUsers()) { if (!(await this.userOk(u.id))) continue; const r = await this.userScore(u.id, cat, per, key); if (r && r.score > 0) { const club = await this.store.clubOf(u.id); const cl = await this.clans.clanOf(u.id); const lvl = ((await this.store.kvGet(`level:${u.id}`)) as number | undefined) ?? u.managerLevel ?? 1; out.push({ id: u.id, name: this.clans.names ? await this.clans.names.name(u.id, u.username) : club?.name || u.username, lvl, clan: cl ? { id: cl.id, name: cl.name, tag: cl.tag, crest: cl.crest } : undefined, club: await crestOf(this.store, u.id).then((x) => (x ? { ...x, short: club?.short || '' } : undefined)), ...r }); } }
     }
     return out.sort((a, b) => b.score - a.score || b.sub - a.sub || a.id - b.id);
   }
+  /** Sıralama koşulu: en az 5 geçerli üye (yapay zekâ üyeler dâhil) ve en az 1 tamamlanmış geçerli klan savaşı. */
+  async clanEligible(c: Clan): Promise<boolean> {
+    const n = Object.keys(c.members || {}).length + ((await this.src.seats?.(c.id)) || 0); if (n < 5) return false;
+    const a = (await this.store.kvGet(`warall:${c.id}`)) as PtsDoc | undefined; if ((a?.played || 0) > 0) return true;
+    const m = await this.clans.origin(c.id); if (m?.sid) { const o = (await this.store.kvGet(`simwar:${simNo(m.sid)}`)) as PtsDoc | undefined; if ((o?.played || 0) > 0) return true; }
+    return false;
+  }
   private async clanScore(c: Clan, cat: string, per: Period, key?: string): Promise<{ score: number; sub: number } | null> {
     switch (cat) {
-      case 'sport': { let pts = 0, win = 0; for (const m of Object.values(c.members)) { const s = await this.userSport(m.userId, per, key); pts += s.pts; win += s.win; } /* klan savaşı puanları (3/1/0) haftalık/tüm zamanlar klan sıralamasına yansır */ const mult = (await this.clans.cfg()).war.rankMult ?? 20; const wk = key ? (/^\d+$/.test(key) ? Number(key) : S.weekKey(Date.parse(key) + 12 * 3600_000)) : S.weekKey(this.now());
+      case 'sport': { let pts = 0, win = 0; if (per !== 'wk' && per !== 'all') for (const m of Object.values(c.members)) { const s = await this.userSport(m.userId, per, key); pts += s.pts; win += s.win; } /* haftalık/tüm zamanlar: yalnız klanın kendi tamamlanmış savaş puanı */ /* klan savaşı puanları (3/1/0) haftalık/tüm zamanlar klan sıralamasına yansır */ const mult = (await this.clans.cfg()).war.rankMult ?? 20; const wk = key ? (/^\d+$/.test(key) ? Number(key) : S.weekKey(Date.parse(key) + 12 * 3600_000)) : S.weekKey(this.now());
         if (per === 'wk' || per === 'all') { const d = (await this.store.kvGet(per === 'wk' ? `warwk:${c.id}:${wk}` : `warall:${c.id}`)) as PtsDoc | undefined; pts += warScore(d, mult); win += d?.mw || 0;
-          /* yapay zekâ klanından dönüşen klan: aynı hafta dönüşümden önce kazanılan puan korunur */ const m = (await this.store.kvGet(`simclan:real:${c.id}`)) as { sid: string } | undefined; if (m?.sid) { const o = (await this.store.kvGet(per === 'wk' ? `simwarw:${simNo(m.sid)}:${wk}` : `simwar:${simNo(m.sid)}`)) as PtsDoc | undefined; pts += warScore(o, mult); win += o?.mw || 0; } }
+          /* yapay zekâ klanından dönüşen klan: aynı hafta dönüşümden önce kazanılan puan korunur */ const m = await this.clans.origin(c.id); if (m?.sid) { const o = (await this.store.kvGet(per === 'wk' ? `simwarw:${simNo(m.sid)}:${wk}` : `simwar:${simNo(m.sid)}`)) as PtsDoc | undefined; pts += warScore(o, mult); win += o?.mw || 0; } }
         return { score: pts, sub: win }; }
       case 'power': { if (!this.src.power) return null; const v: number[] = []; for (const m of Object.values(c.members)) v.push(await this.src.power(m.userId)); v.sort((a, b) => b - a); const top = v.slice(0, 11); return { score: top.length ? Math.round(top.reduce((a, b) => a + b, 0) / top.length) : 0, sub: v.length }; }
       case 'level': return { score: c.centerLevel || 0, sub: c.xp || 0 };

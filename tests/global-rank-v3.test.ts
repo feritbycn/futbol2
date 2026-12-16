@@ -9,21 +9,21 @@ import { GlobalRank } from '../server/src/globalRank';
 const T0 = Date.UTC(2026, 0, 5, 12); const WEEK = 7 * 86_400_000;
 async function world() {
   const st = new MemoryStore(); const clock = { t: T0 }; const clans = new ClanService(st, () => clock.t); const contrib = new ClanContrib(st, clans, () => clock.t); contrib.attach(); const stad: Record<number, any> = {};
-  const g = new GlobalRank(st, clans, contrib, { stadium: async (id) => stad[id] ?? null, power: async (u) => 60 + u }, () => clock.t, 0);
+  const g = new GlobalRank(st, clans, contrib, { stadium: async (id) => stad[id] ?? null, power: async (u) => 60 + u, seats: async () => 5 }, () => clock.t, 0);
   const mk = async (n: string, guest = false) => (await st.createUser({ username: n, passHash: 'x', guest }) as any).id as number; const [A, B, C, D, E, G] = [await mk('Ali'), await mk('Burak'), await mk('Cem'), await mk('Deniz'), await mk('Efe'), await mk('Misafir', true)];
   const c1: any = await clans.createClan(A, 'Ali', { name: 'Alfa', tag: 'ALF', joinMode: 'open' }); await clans.join(B, 'Burak', c1.id); const c2: any = await clans.createClan(C, 'Cem', { name: 'Beta', tag: 'BET', joinMode: 'open' }); await clans.join(D, 'Deniz', c2.id);
   return { st, clock, clans, contrib, g, stad, A, B, C, D, E, G, c1: c1.id as number, c2: c2.id as number };
 }
 describe('40/64 global sıralamalar', () => {
   it('klan sportif: gerçek galibiyet puanı; altın çerçeve yalnız sportif tablodan; ekonomi lideri sportif çerçeve almaz; dönem sıfırlanır, tümü kalır', async () => {
-    const w = await world(); for (const m of ['a', 'b', 'c']) await w.clans.recordWin(w.B, m); await w.clans.recordWin(w.C, 'x');
+    const w = await world(); for (const m of ['a', 'b', 'c']) await w.clans.recordWin(w.B, m); await w.clans.recordWin(w.C, 'x'); { const wk0 = (await import('@fi/shared')).weekKey(w.clock.t); await w.st.kvPut(`warwk:${w.c1}:${wk0}`, { pts: 3, played: 1 }); await w.st.kvPut(`warall:${w.c1}`, { pts: 3, played: 1 }); await w.st.kvPut(`warwk:${w.c2}:${wk0}`, { pts: 1, played: 1 }); await w.st.kvPut(`warall:${w.c2}`, { pts: 1, played: 1 }); }
     const c2 = (await w.clans.getPublic(w.c2))!; c2.balance = 9_000_000; await w.clans.savePublic(c2); const c1b = (await w.clans.getPublic(w.c1))!; c1b.balance = 1000; await w.clans.savePublic(c1b);
-    const sp: any = await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'wk' }); expect(sp.rows.map((r: any) => r.name)).toEqual(['Alfa', 'Beta']); expect(sp.rows[0]).toMatchObject({ rank: 1, score: 9, frame: 'gold' }); expect(sp.rows[1].frame).toBe('silver'); expect(sp.me).toMatchObject({ rank: 1, id: w.c1 });
+    const sp: any = await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'wk' }); expect(sp.rows.map((r: any) => r.name)).toEqual(['Alfa', 'Beta']); expect(sp.rows[0]).toMatchObject({ rank: 1, score: 60, frame: 'gold' }); expect(sp.rows[1].frame).toBe('silver'); expect(sp.me).toMatchObject({ rank: 1, id: w.c1 });
     const eco: any = await w.g.board(w.A, { scope: 'clan', cat: 'economy' }); expect(eco.rows[0].name).toBe('Beta'); expect(eco.rows.every((r: any) => r.frame === null)).toBe(true); expect(eco.sportFrames).toBe(false); expect(eco.period).toBe('now'); expect(eco.me.rank).toBe(2);
-    w.clock.t += WEEK + 1; expect(((await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'wk' })) as any).total).toBe(0); expect(((await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'all' })) as any).rows[0].score).toBe(9);
+    w.clock.t += WEEK + 1; expect(((await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'wk' })) as any).total).toBe(0); expect(((await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'all' })) as any).rows[0].score).toBe(60);
   });
   it('klan savaşı puanı haftalık ve tüm zamanlar klan sıralamasına yansır (savaş puanı × rankMult); hafta dönünce sıfırlanır, tüm zamanlar kalır', async () => {
-    const w = await world(); const wk = (await import('@fi/shared')).weekKey(w.clock.t); await w.st.kvPut(`warwk:${w.c2}:${wk}`, { pts: 6 }); await w.st.kvPut(`warall:${w.c2}`, { pts: 6 });
+    const w = await world(); const wk = (await import('@fi/shared')).weekKey(w.clock.t); await w.st.kvPut(`warwk:${w.c2}:${wk}`, { pts: 6, played: 1 }); await w.st.kvPut(`warall:${w.c2}`, { pts: 6, played: 1 });
     const b: any = await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'wk' }); expect(b.rows[0]).toMatchObject({ name: 'Beta', score: 120 });
     w.clock.t += WEEK + 1; expect(((await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'wk' })) as any).total).toBe(0); expect(((await w.g.board(w.A, { scope: 'clan', cat: 'sport', period: 'all' })) as any).rows[0]).toMatchObject({ name: 'Beta', score: 120 });
   });

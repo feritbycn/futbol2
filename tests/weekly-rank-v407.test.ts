@@ -8,12 +8,12 @@ import { RankFx } from '../server/src/rankFx';
 const WEEK = 7 * 86_400_000; const T0 = Date.UTC(2026, 0, 5) - S.TZ_OFFSET_MS; // pazartesi 00:00 İstanbul
 describe('Aşama 8: sade haftalık sıralama', () => {
   it('hafta sınırı pazartesi 00:00 İstanbul; kapanış arşivler, tek sefer; yeni hafta sıfırdan; efekt canlı haftanın ilk üçü, hafta dönünce kalkar', async () => {
-    const st = new MemoryStore() as any; const clock = { t: T0 + 3600_000 }; const now = () => clock.t; const svc = new ClanService(st, now); const contrib = new ClanContrib(st, svc, now); const gr = new GlobalRank(st, svc, contrib, {}, now, 0);
+    const st = new MemoryStore() as any; const clock = { t: T0 + 3600_000 }; const now = () => clock.t; const svc = new ClanService(st, now); const contrib = new ClanContrib(st, svc, now); const gr = new GlobalRank(st, svc, contrib, { seats: async () => 5 }, now, 0);
     const mkU = async (n: string) => (await st.createUser({ username: n, passHash: 'x', guest: false })).id as number; const ids = [await mkU('wa'), await mkU('wb'), await mkU('wc'), await mkU('wd')];
     const c: any = await svc.createClan(ids[0], 'wa', { name: 'Haftalik', tag: 'HFT', joinMode: 'open' }); for (const i of [1, 2, 3]) await svc.join(ids[i], 'w' + i, c.id);
     const wins = async (u: number, n: number, tag: string) => { for (let i = 0; i < n; i++) await contrib.win(u, `${tag}${u}-${i}`); };
     await wins(ids[0], 5, 'a'); await wins(ids[1], 3, 'a'); await wins(ids[2], 2, 'a'); await wins(ids[3], 1, 'a');
-    const info = gr.weekInfo(); expect(info.endsAt).toBe(T0 + WEEK); expect(info.endsAt - info.serverNow).toBeGreaterThan(0);
+    { const wk0 = (await import('@fi/shared')).weekKey(clock.t); await st.kvPut(`warwk:${c.id}:${wk0}`, { pts: 4, played: 1 }); await st.kvPut(`warall:${c.id}`, { pts: 4, played: 1 }); } const info = gr.weekInfo(); expect(info.endsAt).toBe(T0 + WEEK); expect(info.endsAt - info.serverNow).toBeGreaterThan(0);
     const cur: any = await gr.board(ids[0], { scope: 'user', cat: 'sport', period: 'wk' }); expect(cur.rows.map((r: any) => r.id)).toEqual(ids); expect(cur.rows[0].score).toBeGreaterThan(cur.rows[1].score);
     expect((await gr.lastWeek())!.users).toEqual([]); // tamamlanan hafta boş → efekt yok
     const fx = new RankFx(st, gr, now, () => undefined, 0); const v = await fx.view(); expect(v.user).toEqual({ [ids[0]]: 1, [ids[1]]: 2, [ids[2]]: 3 }); expect(v.user[ids[3]]).toBeUndefined(); expect(v.clan[c.id]).toBe(1);

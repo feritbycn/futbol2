@@ -7,10 +7,10 @@ import { GlobalRank } from '../server/src/globalRank';
 const T0 = Date.UTC(2026, 0, 5, 12); const DAY = 86_400_000;
 async function world(nClans = 7) {
   const st = new MemoryStore(); const clock = { t: T0 }; const clans = new ClanService(st, () => clock.t); const contrib = new ClanContrib(st, clans, () => clock.t); contrib.attach();
-  const g = new GlobalRank(st, clans, contrib, {}, () => clock.t, 0); g.previewFill = false; // gerçek sıralama davranışı; önizleme ayrı testte
+  const g = new GlobalRank(st, clans, contrib, { seats: async () => 5 }, () => clock.t, 0); g.previewFill = false; // gerçek sıralama davranışı; önizleme ayrı testte
   const users: number[] = [], cids: number[] = [];
   for (let i = 0; i < nClans; i++) { const id = (await st.createUser({ username: `Menajer${i}`, passHash: 'x', guest: false }) as any).id as number; users.push(id); const c: any = await clans.createClan(id, `Menajer${i}`, { name: `Klan Numara ${i}`, tag: `K${i}X`, joinMode: 'open', crest: 'c01' }); cids.push(c.id); }
-  const win = async (i: number, n: number) => { for (let k = 0; k < n; k++) await clans.recordWin(users[i], `w${i}-${k}-${clock.t}`); };
+  const win = async (i: number, n: number) => { for (let k = 0; k < n; k++) await clans.recordWin(users[i], `w${i}-${k}-${clock.t}`); if (n > 0) { const wk = (await import('@fi/shared')).weekKey(clock.t); const cid = cids[i]; const pw: any = (await st.kvGet(`warwk:${cid}:${wk}`)) || { pts: 0 }; const pa: any = (await st.kvGet(`warall:${cid}`)) || { pts: 0 }; await st.kvPut(`warwk:${cid}:${wk}`, { ...pw, pts: pw.pts + n, played: 1 }); await st.kvPut(`warall:${cid}`, { ...pa, pts: pa.pts + n, played: 1 }); } /* V4.3.27: sıralama yalnız klanın kendi savaş puanından */ };
   return { st, clock, clans, g, users, cids, win };
 }
 describe('V3.11 açılış sıralaması (herkese açık)', () => {

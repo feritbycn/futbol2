@@ -203,6 +203,26 @@ export class ClanService {
     const r = await this.store.kvUpdate(`mxp:${uid}`, (cur: any) => { const v = cur || { accepted: 0, day, dayGain: 0 }; if (v.day !== day) { v.day = day; v.dayGain = 0; } const room = Math.max(0, cfg.levelSyncDaily - v.dayGain); const add = Math.max(0, Math.min(reported - v.accepted, room)); gained = add; return { ...v, accepted: v.accepted + add, dayGain: v.dayGain + add }; });
     let lv = 1; while (S.totalXpToReach(lv + 1) <= (r as any).accepted) lv++; await this.store.kvPut(`level:${uid}`, lv); return { level: lv, accepted: (r as any).accepted, gained };
   }
+  /** Yapay zekâ klanından dönüşen gerçek klanın GEÇERLİ bağı. Eşleme yalnız klanın kuruluş anında yazılmışsa geçerlidir;
+   *  sonradan oluşmuş/eski/başka kimliğe ait eşleme yok sayılır (yeni klan başka klanın verisini devralamaz). */
+  async origin(clanId: number): Promise<{ sid: string; logo: string; at: number } | null> {
+    if (!(clanId > 0)) return null; const m = (await this.store.kvGet(`simclan:real:${clanId}`)) as { sid?: string; logo?: string; at?: number } | undefined; if (!m || !m.sid) return null;
+    const c = await this.getPublic(clanId); if (!c) return null; const at = Number(m.at) || 0; if (!at || at < (c.createdAt || 0) || at - (c.createdAt || 0) > 10 * 60_000) return null;
+    return { sid: m.sid, logo: m.logo || '', at };
+  }
+  /** Kalıcı bütünlük taraması: geçersiz (yetim/bayat) simclan:real:* eşlemelerini silmeden ayırır; kararsız kayıtları raporlar. İdempotent. */
+  async repairOrigins(): Promise<{ checked: number; valid: number; separated: { clanId: number; sid: string; reason: string }[]; review: { clanId: number; note: string }[] }> {
+    const out = { checked: 0, valid: 0, separated: [] as { clanId: number; sid: string; reason: string }[], review: [] as { clanId: number; note: string }[] };
+    for (const x of await this.store.kvList('simclan:real:')) {
+      const id = Number(String(x.key).split(':').pop()); const m: any = x.value; out.checked++; const c = await this.getPublic(id);
+      if (!c) { await this.store.kvPut(`simclan:stale:${id}`, { ...m, reason: 'clan_missing', movedAt: this.now() }); await this.store.kvDel(x.key); out.separated.push({ clanId: id, sid: String(m?.sid || ''), reason: 'clan_missing' }); continue; }
+      if (await this.origin(id)) { out.valid++; continue; }
+      await this.store.kvPut(`simclan:stale:${id}`, { ...m, reason: 'mapping_not_at_creation', clanCreatedAt: c.createdAt, movedAt: this.now() }); await this.store.kvDel(x.key);
+      out.separated.push({ clanId: id, sid: String(m?.sid || ''), reason: 'mapping_not_at_creation' });
+      out.review.push({ clanId: id, note: `Klan ${c.name} (#${id}) başka bir klanın eşlemesini taşıyordu; eşleme ayrıldı. Klanın kendi savaş puanları korunur, yapay zekâ klanından gelen puanlar çıkarıldı.` });
+    }
+    return out;
+  }
   async levelOf(uid: number): Promise<number> { return ((await this.store.kvGet(`level:${uid}`)) as number | undefined) ?? 1; }
   async createClan(uid: number, uname0: string, p: { name: string; tag: string; desc?: string; crest?: string; joinMode?: Clan['joinMode'] }): Promise<Clan | Err> {
     const uname = this.names ? await this.names.name(uid, uname0) : uname0;
@@ -211,7 +231,10 @@ export class ClanService {
       const name = p.name.trim(), tag = normTag(p.tag); if (!/^[\p{L}\p{N} _.-]{3,24}$/u.test(name)) return { error: 'invalid' }; { const tc = tagCheck(tag); if (tc !== 'ok') return { error: tc === 'invalid' ? 'invalid' : 'tag_' + tc }; }
       const all = await this.listClans(); if (all.some((c) => c.name.toLowerCase() === name.toLowerCase())) return { error: 'name_taken' }; if (all.some((c) => tagSkeleton(c.tag) === tagSkeleton(tag))) return { error: 'tag_taken' };
       if ((await this.cdLeft(uid)) > 0) return { error: 'switch_cooldown' };
-      const nid = ((await this.store.kvGet('clannext')) as number | undefined) || 1; await this.store.kvPut('clannext', nid + 1); const t = this.now();
+      /* Benzersiz, değişmez kimlik: sayaç mevcut en büyük kimliğin altına düşse bile hiçbir mevcut/bayat kimlik yeniden kullanılmaz */
+      let nid = ((await this.store.kvGet('clannext')) as number | undefined) || 1; for (const o of all) if (o.id >= nid) nid = o.id + 1;
+      while ((await this.getPublic(nid)) || (await this.store.kvGet(`simclan:real:${nid}`)) || (await this.store.kvGet(`warall:${nid}`))) nid++;
+      await this.store.kvPut('clannext', nid + 1); const t = this.now();
       const c: Clan = { id: nid, name, tag, desc: (p.desc || '').slice(0, 200), crest: p.crest || 'c01', leaderId: uid, createdAt: t, centerLevel: 1, xp: 0, prestige: 10, motivation: 50, seen: [], fans: 1000, fanSeen: [], balance: 0,
         members: { [uid]: { userId: uid, name: uname, role: 'leader', joinedAt: t, lastActive: t } }, joinMode: p.joinMode || 'approval', minLevel: 0, applications: [], invites: [],
         ad: { month: S.monthKey(t), committed: 0, reserved: {}, views: {}, lifetimeViews: 0, lifetimeAmount: 0, byDay: {}, byWeek: {} },
@@ -276,7 +299,7 @@ export class ClanService {
     const fold = (x: string) => x.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
     const nq = fold((q.q || '').trim()); const mine = await this.clanIdOf(uid);
     const aiSeats = new Map<number, number>(); if (this.seats) for (const c of all) aiSeats.set(c.id, (await this.seats(c.id)) || 0);
-    let l = all.map((c) => { const n = Object.keys(c.members).length + (aiSeats.get(c.id) || 0), cap = S.memberCap(c.centerLevel, cfg); return { id: c.id, name: c.name, tag: c.tag, crest: c.crest, desc: c.desc, joinMode: c.joinMode, minLevel: c.minLevel || 0, level: c.centerLevel, memberCount: n, cap, full: n >= cap, points: wkm ? wkp(c) : Math.round(c.prestige), prestige: Math.round(c.prestige), wins: c.stats?.wins || 0, rank: rankOf.get(c.id)!, applied: c.applications.includes(uid), mine: mine === c.id }; });
+    let l = all.map((c) => { const n = Object.keys(c.members).length + (aiSeats.get(c.id) || 0), cap = S.memberCap(c.centerLevel, cfg); return { id: c.id, name: c.name, tag: c.tag, crest: c.crest, desc: c.desc, joinMode: c.joinMode, minLevel: c.minLevel || 0, level: c.centerLevel, memberCount: n, cap, full: n >= cap, points: wkm ? wkp(c) : Math.round(c.prestige), prestige: Math.round(c.prestige), wins: c.stats?.wins || 0, rank: wkm ? (wkm.get(c.id)?.rank ?? 0) : rankOf.get(c.id)!, ranked: wkm ? wkm.has(c.id) : true, rankStatus: wkm && !wkm.has(c.id) ? 'Yeni Klan' : undefined, applied: c.applications.includes(uid), mine: mine === c.id }; });
     if (q.onlyId) l = l.filter((c) => c.id === q.onlyId); else if (nq) l = l.filter((c) => fold(c.name).includes(nq) || fold(c.tag).includes(nq));
     const f = q.filter || 'all'; if (f === 'open') l = l.filter((c) => c.joinMode === 'open'); else if (f === 'approval') l = l.filter((c) => c.joinMode === 'approval'); if (q.freeOnly) l = l.filter((c) => !c.full); if (q.minLevel) l = l.filter((c) => c.level >= q.minLevel!);
     const so = q.sort || 'points'; l.sort((a, b) => (so === 'level' ? b.level - a.level : so === 'members' ? b.memberCount - a.memberCount : so === 'wins' ? b.wins - a.wins : so === 'name' ? a.name.localeCompare(b.name, 'tr') : b.points - a.points || b.prestige - a.prestige) || a.id - b.id);
