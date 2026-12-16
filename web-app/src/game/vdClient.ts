@@ -13,7 +13,7 @@ export const list = (f: string) => api<{ rows: any[]; unread: number; window: Vd
 export const events = () => api<{ events: VdEvent[]; unread: number }>('GET', '/api/vd/events');
 export const readEvent = (id: string) => api('POST', `/api/vd/events/${encodeURIComponent(id)}/read`);
 export const deal = (id: string) => api<{ deal: VdDeal; window: VdWin; cfg: any }>('GET', `/api/vd/deal/${encodeURIComponent(id)}`);
-export const open = (b: { playerId: string; playerName: string; fromClub: string; offer: VdOffer }) => api<{ deal: VdDeal; error?: string }>('POST', '/api/vd/open', b);
+export const open = (b: { playerId: string; playerName: string; fromClub: string; offer: VdOffer; gameClosed?: boolean }) => api<{ deal: VdDeal; error?: string }>('POST', '/api/vd/open', b);
 export const updateOffer = (id: string, offer: VdOffer) => api('PUT', `/api/vd/deal/${id}/offer`, { offer });
 export const withdraw = (id: string) => api('POST', `/api/vd/deal/${id}/withdraw`);
 export const watch = (playerId: string, on: boolean) => api('POST', '/api/vd/watch', { playerId, on });

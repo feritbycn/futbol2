@@ -1,5 +1,6 @@
 // Aşama 88: Hata & Öneri merkezi. Mevcut destek altyapısının (/api/feedback) modern ekranı; ödül tutarları ve sınırlar sunucudan gelir.
 import { FxTag } from '../ui/FxName';
+import { BubbleBox, useBubble } from '../ui/ChatBubble';
 import React, { useCallback, useEffect, useState } from 'react';
 import { redact } from '@fi/shared';
 import { getLang } from '../i18n';
@@ -85,7 +86,7 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
     <div className="card"><b>{L('Durum geçmişi', 'Status history')}</b><div className="fb-tl">{d.hist.map((h: any, i: number) => <div key={i}><i style={{ background: (ST[h.status] || ST.new)[2] }} /><span>{L(...(ST[h.status] || ST.new).slice(0, 2) as [string, string])}</span><small className="mut">{ago(h.at)}</small></div>)}</div></div>
     <div className="card"><b>{L('Mesajlar', 'Messages')}</b>
       {d.msgs.length === 0 && <div className="sm mut" style={{ marginTop: 4 }}>{L('Henüz mesaj yok. Destek ekibi ek bilgi isterse burada görürsün.', 'No messages yet.')}</div>}
-      <div className="fb-msgs">{d.msgs.map((m: any, i: number) => <div key={i} className={`fb-m ${m.from}`}><small className="mut">{m.from === 'staff' ? L('Destek ekibi', 'Support') : <>{myClan?.tag && <><FxTag id={Number(myClan.id) || null} tag={myClan.tag} /> </>}{L('Sen', 'You')}</>} · {ago(m.at)}</small><div>{m.text}</div></div>)}</div>
+      <div className="fb-msgs">{d.msgs.map((m: any, i: number) => <FbMsg key={i} m={m} clanId={Number(myClan?.id) || null}><small className="mut">{m.from === 'staff' ? L('Destek ekibi', 'Support') : <>{myClan?.tag && <><FxTag id={Number(myClan.id) || null} tag={myClan.tag} /> </>}{L('Sen', 'You')}</>} · {ago(m.at)}</small><div>{m.text}</div></FbMsg>)}</div>
       {d.locked ? <div className="sm fb-lockn">{L('Bu başvuru kilitlendi ve kapatıldı. Yeni mesaj gönderilemez; eski yazışmalar okunabilir.', 'This report is locked and closed.')}</div> : <><textarea rows={2} maxLength={500} style={{ ...box, minHeight: 60, marginTop: 8, resize: 'vertical' }} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={L('Cevap yaz veya ek bilgi ver…', 'Write a reply…')} />
       {err && <div className="sm" style={{ color: '#ff9b9b', marginTop: 4 }}>{err}</div>}
       <button className="btn full" style={{ marginTop: 6 }} disabled={busy || msg.trim().length < 2} onClick={send}>{busy ? '…' : L('Mesaj Gönder', 'Send message')}</button></>}</div>
@@ -126,4 +127,11 @@ export function FeedbackScreen() {
       : <Form kind={view} cfg={cfg} onBack={() => setView('home')} onDone={(id) => setDone(id)} />)}
     {view === 'detail' && <Detail id={openId} onBack={() => { setView('home'); void load(); }} />}
   </Page>;
+}
+
+/** Hata & Öneri mesajı: sohbet balonuyla aynı çift ışık tasarımı (destek yanıtları DESTEK renginde). */
+function FbMsg({ m, clanId, children }: { m: any; clanId: number | null; children: React.ReactNode }) {
+  const mine = m.from !== 'staff'; const b = useBubble(mine ? getSess()?.id : undefined, mine ? clanId : null, null);
+  const cls = mine ? b.cls : 'fxb staff support';
+  return <BubbleBox cls={cls} base={`fb-m ${m.from} ch-bd`}>{children}</BubbleBox>;
 }

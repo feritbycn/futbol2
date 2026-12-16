@@ -144,7 +144,7 @@ describe('savaş HTTP uçları (gerçek sunucu)', () => {
     const [id] = await w.war.matchmake(); const war0 = (await w.war.getWar(id))!; const [ua, ub] = war0.pairs![0];
     expect(await w.war.startMatch(ua, id)).toMatchObject({ ok: true, waiting: true }); expect((await w.war.getWar(id))!.matches.length).toBe(0);
     expect(await w.war.startMatch(w.clans[0].users[5], id)).toEqual({ error: 'not_in_roster' });
-    const r: any = await w.war.startMatch(ub, id); expect(r.ok).toBe(true); expect(r.match.idx).toBe(0); expect(await w.war.startMatch(ub, id)).toEqual({ error: 'already_played' });
+    const r: any = await w.war.startMatch(ub, id); expect(r.ok).toBe(true); expect(r.match.idx).toBe(0); expect(r.replay).toMatchObject({ warId: id, idx: 0 }); expect(r.replay.res.events.length).toBeGreaterThan(10); expect(r.replay.res.score).toEqual([r.match.ga, r.match.gb]); expect(['home', 'away']).toContain(r.replay.mine); expect(await w.war.startMatch(ub, id)).toEqual({ error: 'already_played' });
     w.clock.t += 51 * 60_000; await w.war.advance(); expect(reminded.length).toBe(8); expect(reminded).not.toContain(ua); expect((await w.war.getWar(id))!.status).toBe('locked');
     w.clock.t += 4 * 60_000; await w.war.advance(); const fin = (await w.war.getWar(id))!; expect(fin.status).toBe('done'); expect(fin.matches.length).toBe(5); expect(fin.matches.filter((m: any) => m.auto).length).toBe(4);
     expect(fin.result!.tablePointsA + fin.result!.tablePointsB).toBeGreaterThanOrEqual(2);

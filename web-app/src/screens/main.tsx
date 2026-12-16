@@ -471,9 +471,9 @@ function TransferRow({ p, s, mode, onOpen, onBuy, onLoan, onSell }: { p: Player;
         <div className="price">{money(price)} Altın</div>
         {mode === 'mine' ? <button className="btn danger sm" disabled={closed} title={why} onClick={onSell}>{closed && <Icon name="lock" size={13} />} {t('transfer.sell')}</button>
           : loanL ? <div className="col" style={{ gap: 4, alignItems: 'flex-end' }}><button className="btn green sm" disabled={closed} title={why} onClick={onLoan}>{closed && <Icon name="lock" size={13} />} {t('transfer.loan')}</button><span className="sm mut">{LOAN_MATCHES['5']} {t('common.matches')} · {fmt(loanFee(p.marketValue, 5))}</span></div>
-            : <button className="btn green sm" disabled={closed} title={why} onClick={onBuy}><Icon name={closed ? 'lock' : 'cart'} size={14} /> {t('common.buy')}</button>}
+            : closed ? <button className="btn sm" onClick={onOpen}>{getLang() === 'tr' ? 'Ön Anlaşma Yap' : 'Verbal Deal'}</button> : <button className="btn green sm" onClick={onBuy}><Icon name="cart" size={14} /> {getLang() === 'tr' ? 'Satın Al' : t('common.buy')}</button>}
 </div>
-      {closed && <span className="sm mut tr-why" role="status">{why}</span>}
+      {closed && (mode === 'mine' || loanL) && <span className="sm mut tr-why" role="status">{why}</span>}
     </div>
   );
 }

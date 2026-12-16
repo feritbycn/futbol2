@@ -2012,3 +2012,43 @@ button.ctg{cursor:pointer;min-height:28px;padding:2px 0}
 .upg-up{color:#4ade80}
 @keyframes upgPop{0%{transform:scale(.9);opacity:0}60%{transform:scale(1.04);opacity:1}100%{transform:scale(1)}}
 .upg-done{border:1px solid #4ade80}
+/* ===== Sohbet balonu çift ışık efekti (V4.3.9) ===== */
+.ch-bd .ch-bi{min-width:0}
+.ch-bd.fxb{--edge:#6f8fbc;--dark:#294064;--base:#172a4c;--glow:#7099dc33;--beam:#d4e5ff66;position:relative;isolation:isolate;overflow:hidden;padding:1.7px;border:0;border-radius:13px;background:var(--edge);box-shadow:0 0 12px var(--glow)}
+.ch-bd.fxb.rank-1,.ch-bd.fxb.founder{--edge:#ffdb6d;--dark:#745018;--base:#463719;--glow:#ffca4355;--beam:#ffeeb588}
+.ch-bd.fxb.rank-2{--edge:#c3e4ff;--dark:#345b88;--base:#244361;--glow:#84c7ff55;--beam:#ebf7ff88;--delay:.9s}
+.ch-bd.fxb.rank-3{--edge:#efad7b;--dark:#71401d;--base:#53311e;--glow:#f49b4a55;--beam:#ffdab788;--delay:1.7s}
+.ch-bd.fxb.manager{--edge:#ff737c;--dark:#75242d;--base:#43212b;--glow:#ff435b55;--beam:#ffb3b988;--delay:2.3s}
+.ch-bd.fxb.admin{--edge:#c397ff;--dark:#5e3489;--base:#332148;--glow:#b579ff55;--beam:#e4cbff88;--delay:.9s}
+.ch-bd.fxb.moderator{--edge:#64baff;--dark:#235c93;--base:#173653;--glow:#49a8ff55;--beam:#b2deff88;--delay:1.7s}
+.ch-bd.fxb.support{--edge:#63e1a6;--dark:#226d48;--base:#193b30;--glow:#46dc9555;--beam:#b5ffdc88;--delay:2.3s}
+.ch-bd.fxb::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:160%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(0deg);background:conic-gradient(var(--dark),var(--edge) 14%,#fff 20%,var(--edge) 24%,var(--dark) 32%,var(--edge) 64%,#fff 72%,var(--edge) 76%,var(--dark) 93%);animation:fxb-spin 5s linear infinite;will-change:transform}
+.ch-bd.fxb>.ch-bi{position:relative;isolation:isolate;overflow:hidden;border-radius:11px;padding:6px 10px;background:linear-gradient(112deg,var(--base),#14223a 88%);box-shadow:inset 0 0 13px var(--glow)}
+.ch-bd.fxb>.ch-bi::before{content:"";position:absolute;z-index:-1;top:-25%;bottom:-25%;width:24%;background:linear-gradient(90deg,transparent,var(--glow),var(--beam),transparent);pointer-events:none;animation:fxb-sweep 5.5s ease-in-out infinite;animation-delay:var(--delay,0s)}
+.ch-bd.fxb.staff .ch-nm,.ch-bd.fxb.staff .ch-nm *{color:var(--edge);font-weight:800}
+.ch-bd.fxb.staff .ch-tx{color:var(--edge)}
+.ch-nm{font-weight:600}.ch-bd.fxb .ch-tx{color:#f2f5ff}
+.ch-bd.fxb.offscreen::before,.ch-bd.fxb.offscreen>.ch-bi::before{animation-play-state:paused}
+@keyframes fxb-spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes fxb-sweep{0%{transform:translateX(-180%) skewX(-26deg);opacity:0}12%{opacity:1}58%{transform:translateX(650%) skewX(-26deg);opacity:1}75%,100%{transform:translateX(650%) skewX(-26deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.ch-bd.fxb::before,.ch-bd.fxb>.ch-bi::before{animation:none}}
+.ch-row .ch-bd.fxb,.ch-row.me .ch-bd.fxb{background:var(--edge);border:0;padding:1.7px}
+.fb-m.fxb{border:0}
+.fb-m.ch-bd.fxb{padding:1.7px;background:var(--edge);max-width:88%}
+/* ===== Sıralama satırı efekti (giriş ekranındaki altın/gümüş/bronz; kesik çizgi yok) ===== */
+.rkfx{--edge:#ffdb6d;--dark:#745018;--base:#463719;--glow:#ffca4355;--beam:#ffeeb566;position:relative;isolation:isolate;overflow:hidden;border:0!important;box-shadow:0 0 12px var(--glow)!important;background:none!important}
+.rkfx.rk2{--edge:#c3e4ff;--dark:#345b88;--base:#244361;--glow:#84c7ff55;--beam:#ebf7ff66}
+.rkfx.rk3{--edge:#efad7b;--dark:#71401d;--base:#53311e;--glow:#f49b4a55;--beam:#ffdab766}
+.rkfx::before{content:"";position:absolute;z-index:-2;left:50%;top:50%;width:160%;aspect-ratio:1;transform:translate(-50%,-50%);background:conic-gradient(var(--dark),var(--edge) 14%,#fff 20%,var(--edge) 24%,var(--dark) 32%,var(--edge) 64%,#fff 72%,var(--edge) 76%,var(--dark) 93%);animation:fxb-spin 5s linear infinite}
+.rkfx::after{content:"";position:absolute;z-index:-1;inset:1.7px;border-radius:11px;pointer-events:none;background:linear-gradient(105deg,transparent 42%,var(--beam) 50%,transparent 58%) no-repeat -150% 0/60% 100%,linear-gradient(112deg,var(--base),#14223a 88%);animation:rkfx-sw 5.5s ease-in-out infinite}
+@keyframes rkfx-sw{0%{background-position:-150% 0,0 0}60%,100%{background-position:250% 0,0 0}}
+.rkfx.rk2::before,.rkfx.rk2::after{animation-delay:.9s}.rkfx.rk3::before,.rkfx.rk3::after{animation-delay:1.7s}
+.rkfx .cl3-rk,.rkfx .grk-n{color:var(--edge)!important;border:2px solid var(--edge);border-radius:50%;width:34px;height:34px;display:grid;place-items:center;box-shadow:0 0 8px var(--glow);flex:0 0 auto}
+.rkfx .cl3-rk{width:34px}
+.rkfx .grk-dot{display:none!important}
+@media(prefers-reduced-motion:reduce){.rkfx::before,.rkfx::after{animation:none}}
+.cc-pill{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;min-height:52px;padding:8px 12px;border-radius:14px;border:1px solid #3a5db0;background:linear-gradient(135deg,#142a63,#0b1a44);color:#e8f0ff;cursor:pointer;text-align:left;transition:border-color .2s,box-shadow .2s}
+.cc-pill:hover,.cc-pill:focus-visible{border-color:#e6bd5a;box-shadow:0 0 12px #e6bd5a33;outline:none}
+.cc-pill.ok{border-color:#4ade80;box-shadow:0 0 12px #4ade8044}
+.cc-l{font-size:12px;color:#9db3de}.cc-c{flex:1;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:20px;letter-spacing:.18em;color:#ffdb6d}
+.cc-i{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#ffffff14}.cc-pill.ok .cc-i{color:#4ade80}.cc-t{font-size:12px;font-weight:700;color:#cfe0ff;min-width:64px;text-align:right}

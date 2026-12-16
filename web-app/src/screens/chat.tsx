@@ -6,6 +6,7 @@ import { api, getSess } from '../game/online';
 import { useChat, pollChat, unreadLabel, type ChatTab } from '../game/chat';
 import { RoleTag, ROLE_COL } from '../ui/RoleTag';
 import { FxName, FxTag } from '../ui/FxName';
+import { BubbleBox, useBubble } from '../ui/ChatBubble';
 import { useStaff } from '../game/staffRoles';
 import { Emblem } from '../ui/common';
 import { MsgReport, type RMsg } from '../ui/MsgReport';
@@ -31,12 +32,13 @@ function TeamLogo({ cr, name, size = 32 }: { cr: any; name: string; size?: numbe
 }
 /** Satır düzeni: Takım logosu | efektli klan TAG'i | takım adı | yetkili rozeti | saat */
 function Row({ m, mine, colors, onMenu, onInspect, onClan }: { m: Msg; mine: boolean; colors: boolean; onMenu: (m: Msg) => void; onInspect: (m: Msg) => void; onClan: (id: number) => void }) {
-  const col = m.sys ? (m.col || '#60BFFF') : colors && m.rt ? (m.rt.chatColor || m.rt.color || ROLE_COL[m.rt.role]) : ROLE_COL.none; const open = () => { if (!m.sys && m.uid > 0) onInspect(m); };
+  const bb = useBubble(m.sys ? undefined : m.uid, m.clan?.id ? Number(m.clan.id) : null, m.rt as any); const rt = m.sys ? m.rt : (bb.role as any); const bcls = m.sys ? '' : bb.cls;
+  const col = bb.staff ? undefined : m.sys ? (m.col || '#60BFFF') : colors && m.rt && !bcls ? (m.rt.chatColor || m.rt.color || ROLE_COL[m.rt.role]) : ROLE_COL.none; const open = () => { if (!m.sys && m.uid > 0) onInspect(m); };
   return <div className={`ch-row${mine ? ' me' : ''}${m.sys ? ' sys' : ''}`}>
     <span className={`ch-av${!m.sys && m.uid > 0 ? ' clk' : ''}`} role={!m.sys && m.uid > 0 ? 'button' : undefined} onClick={open}>{m.sys || m.uid === 0 ? <svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 3l7 3v5.5c0 4.3-2.9 7.8-7 9.5-4.1-1.7-7-5.2-7-9.5V6l7-3Z" fill="#60BFFF33" stroke="#60BFFF" strokeWidth="1.6" strokeLinejoin="round" /></svg> : <TeamLogo cr={m.cr} name={m.name} />}</span>
-    <div className="ch-bd"><div className="ch-hd">{!m.sys && m.clan?.tag && <FxTag id={m.clan.id} tag={m.clan.tag} className="ch-tag" onClick={m.clan.id ? () => onClan(Number(m.clan!.id)) : undefined} />}<b className="ch-nm" role={!m.sys && m.uid > 0 ? 'button' : undefined} onClick={open}>{m.sys ? m.name : <FxName kind="user" id={m.uid} badge={false}>{m.name}</FxName>}</b>{m.sys ? <RoleTag tag={{ label: 'MODERATÖR', color: '#60BFFF', role: 'mod' }} /> : m.rt && <RoleTag tag={m.rt} />}{m.sim && <i className="ch-sim">SİM</i>}<small className="mut">{hm(m.ts)}</small>
+    <BubbleBox cls={bcls} base="ch-bd"><div className="ch-hd">{!m.sys && m.clan?.tag && <FxTag id={m.clan.id} tag={m.clan.tag} className="ch-tag" onClick={m.clan.id ? () => onClan(Number(m.clan!.id)) : undefined} />}<b className="ch-nm" role={!m.sys && m.uid > 0 ? 'button' : undefined} onClick={open}>{m.sys ? m.name : <FxName kind="user" id={m.uid} badge={false}>{m.name}</FxName>}</b>{m.sys ? <RoleTag tag={{ label: 'MODERATÖR', color: '#60BFFF', role: 'mod' }} /> : rt && <RoleTag tag={rt} />}{m.sim && <i className="ch-sim">SİM</i>}<small className="mut">{hm(m.ts)}</small>
       {!mine && !m.sys && m.uid > 0 && <button className="ch-dots" aria-label={L('Mesaj menüsü', 'Message menu')} onClick={() => onMenu(m)}>⋯</button>}</div>
-      <div className="ch-tx" style={{ color: col }}>{m.body}</div></div></div>;
+      <div className="ch-tx" style={col ? { color: col } : undefined}>{m.body}</div></BubbleBox></div>;
 }
 export function ChatScreen() {
   const cfg = useChat((s) => s.cfg), tab = useChat((s) => s.tab), by = useChat((s) => s.by); const go = useStore((s) => s.go), back = useStore((s) => s.back); const save = useStore((s) => s.save) as any; const bc = useStaff((s) => s.badge);

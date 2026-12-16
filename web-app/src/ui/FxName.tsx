@@ -5,7 +5,7 @@ import { RoleTag } from './RoleTag';
 
 const NAMES = ['', 'altın', 'gümüş', 'bronz'];
 let io: IntersectionObserver | null = null; const cbs = new WeakMap<Element, (v: boolean) => void>();
-const observe = (el: Element, f: (v: boolean) => void) => { if (typeof IntersectionObserver === 'undefined') return () => undefined; io ||= new IntersectionObserver((es) => es.forEach((e) => cbs.get(e.target)?.(e.isIntersecting)), { rootMargin: '40px' }); cbs.set(el, f); io.observe(el); return () => { io?.unobserve(el); cbs.delete(el); }; };
+export const observe = (el: Element, f: (v: boolean) => void) => { if (typeof IntersectionObserver === 'undefined') return () => undefined; io ||= new IntersectionObserver((es) => es.forEach((e) => cbs.get(e.target)?.(e.isIntersecting)), { rootMargin: '40px' }); cbs.set(el, f); io.observe(el); return () => { io?.unobserve(el); cbs.delete(el); }; };
 const SPARKS: [number, number, number][] = [[18, 10, 0], [52, 4, 1.1], [82, 14, 2.1], [35, 18, 1.6], [68, 6, 0.6]]; // sol %, üst %, gecikme sn
 const Crown = () => <svg className="fx-crown" viewBox="0 0 24 24" width="13" height="13" aria-hidden focusable="false"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5L3 8Z" fill="#f5c542" stroke="#8a6a12" strokeWidth="1" strokeLinejoin="round" /></svg>;
 const Cup = () => <svg className="fx-crown" viewBox="0 0 24 24" width="13" height="13" aria-hidden focusable="false"><path d="M7 4h10v6a5 5 0 0 1-10 0V4ZM7 6H4c0 3 1.2 4.6 3.4 5M17 6h3c0 3-1.2 4.6-3.4 5M12 15v3M8 20h8" fill="#f5c542" fillOpacity=".9" stroke="#f2c230" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;

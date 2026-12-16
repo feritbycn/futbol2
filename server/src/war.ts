@@ -443,12 +443,12 @@ export class WarService {
     await this.log.put(w); await this.settleMatch(w, m); return m;
   }
   /** Oyuncu kendi maçını manuel başlatır; rakip gerçek ise iki taraf hazır olduğunda maç başlar. */
-  async startMatch(uid: number, warId: string): Promise<{ ok: true; waiting?: boolean; match?: WarMatch } | Err> {
+  async startMatch(uid: number, warId: string): Promise<{ ok: true; waiting?: boolean; match?: WarMatch; replay?: any } | Err> {
     return this.run(async () => {
       const w = await this.getWar(warId); if (!w || w.status !== 'locked' || !w.pairs) return { error: 'not_found' }; const i = w.pairs.findIndex((p) => p.includes(uid)); if (i < 0) return { error: 'not_in_roster' };
       if (this.now() >= (w.endAt ?? 0)) return { error: 'locked' }; if (w.matches.some((m) => m.idx === i)) return { error: 'already_played' };
       w.ready = w.ready || []; const [ua, ub] = w.pairs[i]; const other = uid === ua ? ub : ua; if (!w.ready.includes(uid)) w.ready.push(uid);
-      if (w.ready.includes(other) || other < 0) { const m = await this.playPair(w, i, false); await this.maybeFinish(w, false); return { ok: true as const, match: m }; }
+      if (w.ready.includes(other) || other < 0) { this.lastRes = null; const m = await this.playPair(w, i, false); const lr = this.lastRes as { seed: string; res: any } | null; await this.maybeFinish(w, false); const ca = await this.warSide(w, 'a'), cb = await this.warSide(w, 'b'); const replay = lr && lr.seed === `${w.id}:${i}` ? { warId: w.id, idx: i, mine: uid === ua ? 'home' : 'away', home: ca.members[ua]?.name || `U${ua}`, away: cb.members[ub]?.name || `U${ub}`, res: lr.res } : undefined; return { ok: true as const, match: m, replay }; }
       await this.log.put(w); return { ok: true as const, waiting: true };
     });
   }
@@ -469,8 +469,9 @@ export class WarService {
   }
   /** İki klanın temsilci maçları: kadrolar rating sırasıyla eşleşir, gerçek maç motoru; durum yazmaz (savaş ve turnuva ortak kullanır). */
   /** Tek bir bireysel maç: gerçek maç motoru, oyuncuların son geçerli kadro ve taktikleri (çevrimdışı olanlar dahil). */
+  private lastRes: { seed: string; res: any } | null = null;
   async playOne(ca: Clan, cb: Clan, ua: number, ub: number, seed: string, comp: 'war' | 'tourney' = 'war'): Promise<WarMatch> {
-    const homeSetup = await this.squadFor(ua, ca.members[ua]?.name || `U${ua}`), awaySetup = await this.squadFor(ub, cb.members[ub]?.name || `U${ub}`); const res = simulateMatch({ id: seed, seed, home: homeSetup, away: awaySetup });
+    const homeSetup = await this.squadFor(ua, ca.members[ua]?.name || `U${ua}`), awaySetup = await this.squadFor(ub, cb.members[ub]?.name || `U${ub}`); const res = simulateMatch({ id: seed, seed, home: homeSetup, away: awaySetup }); this.lastRes = { seed, res: { events: res.events, stats: res.stats, players: res.players, score: res.score, penalties: res.penalties, extraTime: res.extraTime, ticks: res.ticks } };
     for (const side of ['home', 'away'] as const) { const m = Math.max(0, ...res.suspensions.filter((x) => x.side === side).map((x) => x.matches)); if (m > 0) await this.recordCard(side === 'home' ? ua : ub, comp, seed, res.events.some((e) => e.type === 'secondYellow' && e.side === side) ? 'secondYellow' : 'red', m); }
     const [ga, gb] = res.score; const lineup = (s: any) => ((s.lineup || s.starters || []) as any[]).map((x) => String(x.player?.id ?? x.playerId ?? x.id ?? x)).slice(0, 11);
     const st = (k: 'home' | 'away') => ({ sh: res.stats[k].shots, pos: Math.round((res.stats[k].possessionTicks / Math.max(1, res.stats.home.possessionTicks + res.stats.away.possessionTicks)) * 100) });
