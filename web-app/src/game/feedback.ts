@@ -3,7 +3,6 @@
 // Ekleme sonrası ack gitmezse bir sonraki yoklamada fbApplied sayesinde tekrar EKLENMEZ, yalnız onay yeniden gönderilir.
 import { create } from 'zustand';
 import { api, getSess } from './online';
-import { demoBlocked } from './devGate';
 import { useStore } from './store';
 import { noteEarn } from './earnLog';
 import type { Save } from './state';
@@ -24,7 +23,6 @@ function applyOnce(p: { id: string; gold: number; dia: number }): boolean {
 export type ClaimRes = { ok: true; gold: number; dia: number; title: string; cat: string } | { ok: false; error: string };
 /** Manuel "Ödülü Al": tek sunucu işlemi başarılıysa bakiye eklenir ve onaylanır. Bağlantı hatasında sahte başarı gösterilmez. */
 export async function claimReward(id: string): Promise<ClaimRes> {
-  if (demoBlocked()) return { ok: false, error: 'demo_blocked' };
   const r = await api<any>('POST', `/api/feedback/claim/${encodeURIComponent(id)}`, {});
   if (!r.ok) return { ok: false, error: String(r.data?.error || (r.status ? r.status : 'network')) };
   const w = r.data.reward; applyOnce({ id: w.id, gold: w.gold, dia: w.dia }); void api('POST', '/api/feedback/ack', { ids: [w.id] }).then(() => pollFb(false, true));

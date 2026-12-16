@@ -2,7 +2,6 @@
 import React, { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { api, getSess } from '../game/online';
-import { demoBlocked } from '../game/devGate';
 import { useStore } from '../game/store';
 import { noteEarn } from '../game/earnLog';
 import * as P from '../game/packs';
@@ -24,7 +23,7 @@ export function WeeklyReward() {
     void poll(); const i = setInterval(() => void poll(), 60_000); return () => { live = false; clearInterval(i); };
   }, []);
   if (!it) return null;
-  const claim = async () => { if (busy || demoBlocked()) return; setBusy(true); const r = await api<any>('POST', `/api/rankings/rewards/claim/${encodeURIComponent(it.id)}`, {}); setBusy(false); if (r.ok) { applyOnce(r.data.reward); setDone(true); } else if (r.data?.error === 'already_claimed') setIt(null); };
+  const claim = async () => { if (busy) return; setBusy(true); const r = await api<any>('POST', `/api/rankings/rewards/claim/${encodeURIComponent(it.id)}`, {}); setBusy(false); if (r.ok) { applyOnce(r.data.reward); setDone(true); } else if (r.data?.error === 'already_claimed') setIt(null); };
   const title = it.scope === 'clan' ? L('Haftalık Klan Ödülü', 'Weekly clan reward') : L('Haftalık Sıralama Ödülü', 'Weekly ranking reward');
   return <div className="modal swl-wrap" role="dialog" aria-modal="true"><div className="swl">
     <h3>{title}</h3><div className="swl-nm">{it.rank}. {L('sıra', 'place')}{it.clan ? ` · ${it.clan}` : ''}</div>
