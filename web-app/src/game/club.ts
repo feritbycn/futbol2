@@ -499,7 +499,7 @@ export function chargeClan(s: Save, clanId: number): boolean { return book(s, { 
 /** Sunucudaki gerçek klan üyeliğini yerel kayda yansıtır (kullanıcı adı yanındaki arma için). */
 export function syncClan(s: Save, c: { id: number; name: string; tag: string; crest: string; memberCount?: number; leaderId?: number } | null) {
   if (!c) { delete s.clan; return; }
-  s.clan = { id: String(c.id), name: c.name, tag: c.tag, crest: /^\d\d$/.test(c.crest) ? c.crest : '01', members: c.memberCount ?? s.clan?.members ?? 1, leader: String(c.leaderId ?? ''), createdAt: s.clan?.createdAt ?? Date.now() } as any;
+  s.clan = { id: String(c.id), name: c.name, tag: c.tag, crest: /^(\d\d|ai:[a-z0-9_]{1,40})$/i.test(c.crest || '') ? c.crest : '01', members: c.memberCount ?? s.clan?.members ?? 1, leader: String(c.leaderId ?? ''), createdAt: s.clan?.createdAt ?? Date.now() } as any;
 }
 
 

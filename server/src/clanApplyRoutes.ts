@@ -47,10 +47,10 @@ export function registerClanApply(app: express.Express, svc: ClanService, store:
   R.get('/clans/:id(\\d+)', ...A, async (req, res) => {
     const c = (await store.kvGet(`clan:${Number(req.params.id)}`)) as Clan | undefined; if (!c || !Object.keys(c.members).length) return void res.status(404).json({ error: 'not_found' });
     await svc.ap.expire(c.id); const mine = await svc.clanIdOf(uid(req)); const rec = await svc.ap.rec(c.id, uid(req));
-    const all = (await svc.listClans()).filter((x) => Object.keys(x.members).length).sort((a, b) => b.prestige - a.prestige || a.id - b.id); const rank = all.findIndex((x) => x.id === c.id) + 1;
+    const wkm = svc.weekOf ? await svc.weekOf().catch(() => null) : null; const wp = (id: number) => wkm?.get(id)?.score ?? 0; const all = (await svc.listClans()).filter((x) => Object.keys(x.members).length).sort((a, b) => wp(b.id) - wp(a.id) || b.prestige - a.prestige || a.id - b.id); const rank = wkm?.get(c.id)?.rank ?? all.findIndex((x) => x.id === c.id) + 1;
     const members = await Promise.all(Object.values(c.members).map(async (m) => { const x = await svc.memberMeta(m.userId); return { userId: m.userId, name: m.name, role: m.role, lastActive: Math.max(m.lastActive || 0, x.seen), level: x.level, online: x.online }; }));
     const trophies = Number(await store.kvGet(`trophies:${c.id}`)) || 0;
-    res.json({ ...pub(c), rank, points: Math.round(c.prestige), prestige: Math.round(c.prestige), fans: c.fans, stats: c.stats, weekWins: c.week?.wins || 0, trophies, members, full: Object.keys(c.members).length >= S.memberCap(c.centerLevel), viewer: { mine: mine === c.id, inClan: !!mine, status: rec ? (rec.status === 'pending' && rec.expiresAt <= Date.now() ? 'expired' : rec.status) : null, retryAfter: rec?.retryAfter || 0 } });
+    res.json({ ...pub(c), rank, points: wkm ? wp(c.id) : Math.round(c.prestige), prestige: Math.round(c.prestige), fans: c.fans, stats: c.stats, weekWins: c.week?.wins || 0, trophies, members, full: Object.keys(c.members).length >= S.memberCap(c.centerLevel), viewer: { mine: mine === c.id, inClan: !!mine, status: rec ? (rec.status === 'pending' && rec.expiresAt <= Date.now() ? 'expired' : rec.status) : null, retryAfter: rec?.retryAfter || 0 } });
   });
 
   /** Notlu başvuru / katılım. Not isteğe bağlıdır; sunucu üyelik, kontenjan, katılım türü, seviye ve davet geçerliliğini yeniden doğrular. */

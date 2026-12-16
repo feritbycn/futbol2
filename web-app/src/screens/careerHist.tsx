@@ -8,7 +8,7 @@ import { Page } from './main';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const num = (n: number | null | undefined) => (n == null ? L('bilinmiyor', 'unknown') : Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB'));
-const money = (n: number) => (n > 0 ? `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} ₺` : L('Bedelsiz', 'Free'));
+const money = (n: number) => (n > 0 ? `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} Altın` : L('Bedelsiz', 'Free'));
 const CUP: Record<string, [string, string]> = { league: ['Lig şampiyonluğu', 'League title'], national: ['Ulusal Kupa', 'National Cup'], champions: ['Şampiyonlar Arenası', 'Champions Arena'], europe: ['Avrupa Elit', 'Europe Elite'], continents: ['Kıtalar Kupası', 'Continents Cup'], world: ['Dünya Kupası', 'World Cup'], boot: ['Altın Ayakkabı', 'Golden Boot'], glove: ['Altın Eldiven', 'Golden Glove'], player: ['Yılın Futbolcusu', 'Player of the Year'], young: ['Yılın Genç Yeteneği', 'Young Talent of the Year'] };
 const KIND: Record<string, [string, string]> = { buy: ['Satın alma', 'Purchase'], sell: ['Satış', 'Sale'], free: ['Serbest', 'Free signing'], swap: ['Takas', 'Swap'], bot: ['Transfer', 'Transfer'], loan: ['Kiralık', 'Loan'], release: ['Sözleşme bitti', 'Contract ended'] };
 const Tot = ({ t, label }: { t: K.Tot; label: string }) => <div className="card"><b>{label}</b><div className="grid3 sm center" style={{ marginTop: 6 }}>

@@ -12,6 +12,7 @@ import { Select } from '../ui/Select';
 import { AppsPanel, InvitesPanel } from './clanApplyUi';
 import { TransferDealsPanel } from '../ui/TransferDeals';
 import { ClanWars } from './clanWars';
+import { FxName, FxTag } from '../ui/FxName';
 import { Discover, OverviewV3, MembersV3, ChatV3, NewsV3, TabRow, ImgCard, clanImg, type CTab } from './clanCenter';
 
 /** Şampiyonluk efekt çerçevesi. kind 'none' ise çerçevesiz çizer. */
@@ -82,7 +83,7 @@ export function ClanHub() {
         {tab === 'members' && <MembersV3 clan={clan} onChange={refresh} effect={me.d.effect} />}
         {tab === 'apps' && <AppsPanel onChange={refresh} />}
         {tab === 'invite' && <InvitesPanel clan={{ ...clan, memberCount: Object.keys(clan.members || {}).length, cap: clan.cap }} />}
-        {tab === 'wars' && <><div className="cl3-banner" style={{ backgroundImage: `url(${clanImg('war')})` }} aria-hidden /><ClanWars clan={clan} onChange={refresh} /></>}
+        {tab === 'wars' && <><ClanWars clan={clan} onChange={refresh} /></>}
         {tab === 'tournaments' && <Tournaments clan={clan} onChange={refresh} />}
         {tab === 'chat' && <ChatV3 effect={me.d.effect} />}
         {tab === 'news' && <NewsV3 clan={clan} onTab={setTab} />}
@@ -92,13 +93,12 @@ export function ClanHub() {
       </div></div>}
   </Page>;
 }
-const MEDAL = ['🥇', '🥈', '🥉'];
 export function WeeklyBoard({ clanId }: { clanId?: number }) {
   const w = useApi<any>('/api/rankings/weekly', []); const d = w.d; const [k, setK] = useState<'clans' | 'users'>('clans');
   if (!d) return null; const list: any[] = d[k] || [];
-  return <div className="card"><h3>{t('v2.weekly.title')}</h3><p className="sm mut">{d.week ? t('v2.weekly.info') : t('v2.weekly.none')}</p>
+  return <div className="card"><h3>{t('v2.weekly.title')}</h3><p className="sm mut">{list.length ? t('v2.weekly.info') : t('v2.weekly.none')}</p>
     <div className="seg"><button className={k === 'clans' ? 'on' : ''} onClick={() => setK('clans')}>{t('v2.weekly.clans')}</button><button className={k === 'users' ? 'on' : ''} onClick={() => setK('users')}>{t('v2.weekly.users')}</button></div>
-    {list.map((r) => <div key={r.rank} className="row sm" style={{ padding: '4px 0', ...(k === 'clans' && r.id === clanId ? { color: 'var(--gold)' } : {}) }}><b style={{ width: 28 }}>{MEDAL[r.rank - 1] || r.rank}</b><span className="sp">{k === 'clans' && r.rank <= 10 ? <PlayerFx kind={S.effectForRank(r.rank)} animated={S.ANIMATED[S.effectForRank(r.rank)]}>{r.name}</PlayerFx> : r.name}</span>{r.rank <= 2 && <Tag c="y">{t(r.rank === 1 ? 'v2.weekly.first' : 'v2.weekly.second')}</Tag>}<b>{r.score}</b></div>)}
+    {list.map((r) => <div key={r.rank} className="row sm" style={{ padding: '4px 0', ...(k === 'clans' && r.id === clanId ? { color: 'var(--gold)' } : {}) }}><b style={{ width: 28 }}>{r.rank}</b><span className="sp"><FxTag id={k === 'clans' ? r.id : undefined} tag={r.tag} /> <FxName kind={k === 'clans' ? 'clan' : 'user'} id={r.id} badge={false}>{r.name}</FxName></span>{r.rank <= 2 && <Tag c="y">{t(r.rank === 1 ? 'v2.weekly.first' : 'v2.weekly.second')}</Tag>}<b>{r.score}</b></div>)}
   </div>;
 }
 /** Klan merkezi (15/64): seviye ≠ klan XP; geliştirme kasadan atomik, kapasite sunucuda genişler. */
@@ -214,7 +214,7 @@ function SupportHistory() {
   const h = useApi<any>('/api/clan/ads/history', []); const [open, setOpen] = useState(false); const [tab, setTab] = useState<'daily' | 'weekly' | 'monthly'>('daily'); const fmt = (n: number) => n.toLocaleString('tr-TR');
   const rows: { key: string; amount: number; views: number }[] = h.d?.[tab] || []; const max = Math.max(1, ...rows.map((r) => r.amount));
   return <><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => setOpen(!open)}>Destek geçmişi</button>{open && h.d && <div className="card">
-    {!h.d.enabled && <p className="sm" style={{ color: 'var(--gold)' }}>Klan kasası reklam desteği şu an pasif: sağlayıcı politikası doğrulanana kadar reklam izlemek klan kasasına $ aktarmaz. Yalnız devredilemez kişisel kozmetik ödül ve reklamsız klan görevleri açıktır.</p>}
+    {!h.d.enabled && <p className="sm" style={{ color: 'var(--gold)' }}>Klan kasası reklam desteği şu an pasif: sağlayıcı politikası doğrulanana kadar reklam izlemek klan kasasına altın aktarmaz. Yalnız devredilemez kişisel kozmetik ödül ve reklamsız klan görevleri açıktır.</p>}
     <div className="sm mut">Ömür boyu: {fmt(h.d.lifetime.views)} izlenme • ${fmt(h.d.lifetime.amount)} • {fmt(h.d.lifetime.contributors)} benzersiz katkıcı</div>
     <div className="row2" style={{ gap: 6, margin: '8px 0' }}>{(['daily', 'weekly', 'monthly'] as const).map((k) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} style={{ minHeight: 44 }} onClick={() => setTab(k)}>{k === 'daily' ? 'Günlük' : k === 'weekly' ? 'Haftalık' : 'Aylık'}</button>)}</div>
     {rows.length === 0 ? <div className="sm mut">Henüz doğrulanmış izleme yok.</div> : <div role="img" aria-label="Destek grafiği" style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 90 }}>{rows.map((r) => <div key={r.key} title={`${r.key}: ${fmt(r.amount)} Altın / ${r.views} izlenme`} style={{ flex: 1, minWidth: 4, height: `${Math.max(4, (r.amount / max) * 100)}%`, background: 'var(--gold)', borderRadius: 2 }} />)}</div>}

@@ -24,13 +24,13 @@ describe('Aşama 14: $ ekonomisi', () => {
     expect((await j('POST', '/admin/eco/currency/rollback', { reason: 'geri' }, adm)).d.ok).toBe(true); expect((await j('GET', '/api/eco/currency')).d.symbol).toBe('TL'); expect((await store.kvGet('prof:2')).money).toBe(220_306);
   });
   it('yetkisiz kullanıcı geçişi çalıştıramaz', async () => { const u = (await j('POST', '/api/register', { password: 'sifre123' })).d; expect((await j('POST', '/admin/eco/currency/migrate', { reason: 'xxx' }, { authorization: `Bearer ${u.token}` })).s).toBeGreaterThanOrEqual(401); });
-  it('istemci: geçiş işareti bakiyeyi değiştirmez; önceki defter satırları TL, sonrakiler $', () => {
+  it('istemci: geçiş işareti bakiyeyi değiştirmez; tutarlar Altın olarak gösterilir', () => {
     const s = mkSave('M-TR-4'); s.money = 220_306; delete (s as any).curMig; C.ensureEco(s); expect(s.money).toBe(220_306); expect((s as any).curMig).toMatchObject({ factor: 1, id: 'MIG-TL-USD-1', balance: 220_306 });
-    const ui = rd('web-app/src/screens/club.tsx'); expect(ui).toContain('isLegacy'); expect(ui).toContain('TL`'); expect(ui).toContain("'$'");
+    const ui = rd('web-app/src/screens/club.tsx'); expect(ui).not.toMatch(/\bTL`|'\$'/); expect(ui).toContain("' Altın'"); // Aşama 96: bütün tutarlar Altın
   });
   it('kullanıcıya görünen metinlerde "TL" kalmadı (yorum, eski kayıt etiketi ve iç kimlikler hariç)', () => {
-    const bad: string[] = []; const walk = (d: string) => { for (const f of readdirSync(new URL(d, root))) { const p = d + f; if (statSync(new URL(p, root)).isDirectory()) walk(p + '/'); else if (/\.(tsx?|json)$/.test(f)) { const t = rd(p); t.split('\n').forEach((ln, i) => { if (/^\s*(\/\/|\/\*|\*)/.test(ln)) return; const x = ln.replace(/\/\*\*.*?\*\//g, ''); if (/\bTL\b/.test(x) && !/interface TL|TL\[\]|RP\.TL|`\$\{money|isLegacy|MIG-TL/.test(x) && !/replay/.test(p)) bad.push(`${p}:${i + 1}`); }); } } };
-    walk('web-app/src/screens/'); walk('web-app/src/ui/'); expect(bad).toEqual([]);
+    const bad: string[] = []; const walk = (d: string) => { for (const f of readdirSync(new URL(d, root))) { const p = d + f; if (statSync(new URL(p, root)).isDirectory()) walk(p + '/'); else if (/\.(tsx?|json)$/.test(f)) { const t = rd(p); t.split('\n').forEach((ln, i) => { if (/^\s*(\/\/|\/\*|\*)/.test(ln)) return; const x = ln.replace(/\/\*\*.*?\*\//g, ''); if ((/\bTL\b/.test(x) && !/interface TL|TL\[\]|RP\.TL|MIG-TL/.test(x) || /₺/.test(x)) && !/replay/.test(p)) bad.push(`${p}:${i + 1}`); }); } } };
+    walk('web-app/src/screens/'); walk('web-app/src/ui/'); walk('localization/'); expect(bad).toEqual([]);
   });
   it('yönetim konsolu: Ekonomi Yönetimi görünümü mevcut ve sunucu uçları kayıtlı', () => { expect(rd('admin-panel/index.html')).toContain('async ecocfg(el)'); expect(rd('server/src/app.ts')).toContain('/admin/eco/currency/migrate'); });
 });

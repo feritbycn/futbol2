@@ -48,7 +48,7 @@ describe('Aşama 1-3: takım adı + oyuncu kimliği', () => {
   });
   it('sıralama araması gerçek sırayı korur; kendi sıram üst sıraya farkı verir', async () => {
     const { GlobalRank } = await import('../server/src/globalRank'); expect(GlobalRank).toBeTruthy();
-    const src = (await import('node:fs')).readFileSync(new URL('../server/src/globalRank.ts', import.meta.url), 'utf8'); expect(src).toMatch(/Arama gerçek sırayı bozmaz/); expect(src).toMatch(/gap: idx > 0/);
+    const src = (await import('node:fs')).readFileSync(new URL('../server/src/globalRank.ts', import.meta.url), 'utf8'); expect(src).toMatch(/Arama gerçek sırayı bozmaz/); expect(src).toMatch(/gap: .*all\[idx - 1\]\.score/);
   });
   it('istemci: profilde kimlik + Kopyala, ayrı menajer adı satırı yok, kayıtta kullanıcı adı alanı yok, üst menüde klan satırı', async () => {
     const rd = (p: string) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', p), 'utf8') as string;

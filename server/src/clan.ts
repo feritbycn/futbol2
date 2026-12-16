@@ -104,6 +104,8 @@ export class ClanService {
       await this.store.kvPut('rank:weekly', board); await this.store.kvPut('rank:closed', curWeek); return { week: prev, clans: clans.length, users: users.length };
     });
   }
+  /** Canlı haftalık sıralama (ilk 10): giriş ekranı ve sıralamalarla aynı tablo. */
+  liveWeek?: () => Promise<any>;
   async weeklyBoard() { return ((await this.store.kvGet('rank:weekly')) as any) || { week: 0, clans: [], users: [] }; }
   async clanIdOf(uid: number): Promise<number | undefined> { return this.store.kvGet(`userclan:${uid}`); }
   async clanOf(uid: number) { const id = await this.clanIdOf(uid); return id ? this.getClan(id) : undefined; }
@@ -245,15 +247,18 @@ export class ClanService {
   /** Keşfet: Türkçe karakter uyumlu arama (ad/TAG), filtre, sıralama, sayfalama. Sıra = tüm klanlar içinde prestij sırası (filtreden bağımsız). */
   /** Aşama 91: simülasyon klan kaynağı (aynı veri Keşfet/Sıralama/giriş ekranında). */
   sim?: { list(uid: number): Promise<any[]>; mine(uid: number): Promise<any[]> };
+  /** Haftalık genel klan sıralaması (puan + sıra): klan listesi/profili giriş ekranıyla aynı veriyi gösterir. Bağlı değilse prestij kullanılır. */
+  weekOf?: () => Promise<Map<number, { rank: number; score: number }>>;
   async discover(uid: number, q: { q?: string; filter?: string; sort?: string; page?: number; limit?: number; minLevel?: number; freeOnly?: boolean; onlyId?: number }) {
     const cfg = await this.cfg(); const all = (await this.listClans()).filter((c) => Object.keys(c.members).length);
-    const rankOf = new Map(all.slice().sort((a, b) => b.prestige - a.prestige || a.id - b.id).map((c, i) => [c.id, i + 1] as [number, number]));
+    const wkm = this.weekOf ? await this.weekOf().catch(() => null) : null; const wkp = (c: Clan) => wkm?.get(c.id)?.score ?? 0;
+    const rankOf = new Map(all.slice().sort((a, b) => wkp(b) - wkp(a) || b.prestige - a.prestige || a.id - b.id).map((c, i) => [c.id, i + 1] as [number, number]));
     const fold = (x: string) => x.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
     const nq = fold((q.q || '').trim()); const mine = await this.clanIdOf(uid);
-    let l = all.map((c) => { const n = Object.keys(c.members).length, cap = S.memberCap(c.centerLevel, cfg); return { id: c.id, name: c.name, tag: c.tag, crest: c.crest, desc: c.desc, joinMode: c.joinMode, minLevel: c.minLevel || 0, level: c.centerLevel, memberCount: n, cap, full: n >= cap, points: Math.round(c.prestige), wins: c.stats?.wins || 0, rank: rankOf.get(c.id)!, applied: c.applications.includes(uid), mine: mine === c.id }; });
+    let l = all.map((c) => { const n = Object.keys(c.members).length, cap = S.memberCap(c.centerLevel, cfg); return { id: c.id, name: c.name, tag: c.tag, crest: c.crest, desc: c.desc, joinMode: c.joinMode, minLevel: c.minLevel || 0, level: c.centerLevel, memberCount: n, cap, full: n >= cap, points: wkm ? wkp(c) : Math.round(c.prestige), prestige: Math.round(c.prestige), wins: c.stats?.wins || 0, rank: rankOf.get(c.id)!, applied: c.applications.includes(uid), mine: mine === c.id }; });
     if (q.onlyId) l = l.filter((c) => c.id === q.onlyId); else if (nq) l = l.filter((c) => fold(c.name).includes(nq) || fold(c.tag).includes(nq));
     const f = q.filter || 'all'; if (f === 'open') l = l.filter((c) => c.joinMode === 'open'); else if (f === 'approval') l = l.filter((c) => c.joinMode === 'approval'); if (q.freeOnly) l = l.filter((c) => !c.full); if (q.minLevel) l = l.filter((c) => c.level >= q.minLevel!);
-    const so = q.sort || 'points'; l.sort((a, b) => (so === 'level' ? b.level - a.level : so === 'members' ? b.memberCount - a.memberCount : so === 'wins' ? b.wins - a.wins : so === 'name' ? a.name.localeCompare(b.name, 'tr') : b.points - a.points) || a.id - b.id);
+    const so = q.sort || 'points'; l.sort((a, b) => (so === 'level' ? b.level - a.level : so === 'members' ? b.memberCount - a.memberCount : so === 'wins' ? b.wins - a.wins : so === 'name' ? a.name.localeCompare(b.name, 'tr') : b.points - a.points || b.prestige - a.prestige) || a.id - b.id);
     const limit = Math.min(50, Math.max(1, q.limit || 20)), pages = Math.max(1, Math.ceil(l.length / limit)), page = Math.min(pages, Math.max(1, q.page || 1));
     return { items: l.slice((page - 1) * limit, page * limit), total: l.length, page, pages };
   }
@@ -604,7 +609,7 @@ export class ClanService {
   }
   async prizeHistory(uid: number) { const c = await this.clanOf(uid); return { mine: ((await this.store.kvGet(`prizehist:${uid}`)) as S.PrizeRecord[] | undefined) || [], collection: ((await this.store.kvGet(`coll:${uid}`)) as S.CollectionItem[] | undefined) || [], clan: c ? await this.clanPrizes(c.id) : [] }; }
   private async clanPrizes(clanId: number) { const out: any[] = []; for (const t of await this.listTournaments()) for (const r of (t.results as any[] | undefined) || []) if (r.clanId === clanId) out.push({ tid: t.id, name: t.name, kind: t.kind, ...r }); return out; }
-  async userEffect(uid: number, lowDevice = false) { const list = ((await this.store.kvGet(`effects:${uid}`)) as S.Effect[] | undefined) || []; return S.activeEffect(list, { inClan: !!(await this.clanIdOf(uid)), lowDevice, now: this.now() }); }
+  async userEffect(uid: number, lowDevice = false) { const list = (((await this.store.kvGet(`effects:${uid}`)) as S.Effect[] | undefined) || []).filter((e) => !this.weekOf || !String(e.tournament || '').startsWith('weekly-')); /* haftalık derece efekti artık canlı sıralamadan gelir (rankFx); burada yalnız turnuva efektleri */ return S.activeEffect(list, { inClan: !!(await this.clanIdOf(uid)), lowDevice, now: this.now() }); }
 
 
   // ---------------------------------------------------------------- zamanlanmış işler (jobs.ts)

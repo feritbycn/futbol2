@@ -15,7 +15,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   const S1 = (x: z.ZodTypeAny, req: express.Request, res: express.Response) => { const p = x.safeParse(req.body); if (!p.success) { res.status(400).json({ error: 'invalid' }); return null; } return p.data; };
   const brief = (c: any) => ({ id: c.id, name: c.name, tag: c.tag, desc: c.desc, crest: c.crest, joinMode: c.joinMode, memberCount: Object.keys(c.members).length, cap: S.memberCap(c.centerLevel), prestige: c.prestige, prestigeTier: S.prestigeTier(c.prestige).name, fans: c.fans, fanTitle: S.fanTitle(c.fans).name, centerLevel: c.centerLevel });
 
-  R.get('/rankings/weekly', async (_q, res) => res.json(await svc.weeklyBoard()));
+  R.get('/rankings/weekly', async (_q, res) => res.json(svc.liveWeek ? await svc.liveWeek() : await svc.weeklyBoard()));
   R.get('/clans', async (_q, res) => res.json((await svc.listClans()).filter((c) => Object.keys(c.members).length).map(brief)));
   R.get('/clans/search', async (req, res) => {
     const q = String(req.query.q || '').trim().slice(0, 40), base = { q, filter: String(req.query.filter || 'all'), sort: String(req.query.sort || 'points'), page: Number(req.query.page) || 1, limit: Number(req.query.limit) || 20, minLevel: Number(req.query.minLevel) || 0, freeOnly: req.query.free === '1' };
@@ -110,8 +110,8 @@ const fold = (x: string) => String(x || '').toLocaleLowerCase('tr-TR').normalize
 /** Gerçek + simülasyon klanları tek listede birleştirir: genel sıra puana göre (filtreden bağımsız), filtre/sıralama/sayfalama burada uygulanır. */
 async function mergeDiscover(svc: any, sims: any[], uid: number, q: { q: string; filter: string; sort: string; page: number; limit: number; minLevel: number; freeOnly: boolean }) {
   const real: any[] = []; for (let p = 1; p <= 12; p++) { const r = await svc.discover(uid, { sort: 'points', limit: 50, page: p }); real.push(...r.items); if (p >= r.pages) break; }
-  const all = [...real, ...sims].sort((a, b) => b.points - a.points || String(a.id).localeCompare(String(b.id))); all.forEach((c, i) => { c.rank = i + 1; });
+  const all = [...real, ...sims].sort((a, b) => b.points - a.points || (b.prestige || 0) - (a.prestige || 0) || String(a.id).localeCompare(String(b.id))); all.forEach((c, i) => { c.rank = i + 1; });
   let l = all.slice(); const nq = fold(q.q); if (nq) l = l.filter((c) => fold(c.name).includes(nq) || fold(c.tag).includes(nq)); if (q.filter === 'open') l = l.filter((c) => c.joinMode === 'open'); else if (q.filter === 'approval') l = l.filter((c) => c.joinMode === 'approval'); if (q.freeOnly) l = l.filter((c) => !c.full); if (q.minLevel) l = l.filter((c) => c.level >= q.minLevel);
-  const so = q.sort; l.sort((a, b) => (so === 'level' ? b.level - a.level : so === 'members' ? b.memberCount - a.memberCount : so === 'wins' ? b.wins - a.wins : so === 'name' ? a.name.localeCompare(b.name, 'tr') : b.points - a.points) || String(a.id).localeCompare(String(b.id)));
+  const so = q.sort; l.sort((a, b) => (so === 'level' ? b.level - a.level : so === 'members' ? b.memberCount - a.memberCount : so === 'wins' ? b.wins - a.wins : so === 'name' ? a.name.localeCompare(b.name, 'tr') : a.rank - b.rank) || String(a.id).localeCompare(String(b.id)));
   const limit = Math.min(50, Math.max(1, q.limit || 20)), pages = Math.max(1, Math.ceil(l.length / limit)), page = Math.min(pages, Math.max(1, q.page || 1)); return { items: l.slice((page - 1) * limit, page * limit), total: l.length, page, pages };
 }

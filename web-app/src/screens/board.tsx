@@ -7,7 +7,7 @@ import { Bar, Icon } from '../ui/common';
 import { Page } from './main';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
-const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} ₺`;
+const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} Altın`;
 const NAME: Record<B.GoalId, [string, string]> = { league: ['Lig hedefi', 'League goal'], youth: ['Genç futbolcu geliştir', 'Develop young players'], budget: ['Transfer bütçesi', 'Transfer budget'], fans: ['Taraftar büyümesi', 'Fan growth'] };
 const STATUS: Record<B.GStatus, [string, string, string]> = { ok: ['İlerliyor', 'On track', 'g'], risk: ['Risk altında', 'At risk', 'y'], done: ['Tamamlandı', 'Done', 'g'], failed: ['Başarısız', 'Failed', 'r'] };
 

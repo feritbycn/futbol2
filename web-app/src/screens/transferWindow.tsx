@@ -9,7 +9,7 @@ import { Page } from './main';
 import { TransferStatusCard } from '../ui/TransferStatusCard';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
-const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} ₺`;
+const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} Altın`;
 const ERR: Record<string, [string, string]> = { 'transfer.windowClosed': ['Transfer dönemi kapalı', 'Window is closed'], 'transfer.offerExpired': ['Teklif süresi doldu', 'Offer expired'], 'transfer.noMoney': ['Yetersiz bakiye', 'Not enough money'], 'transfer.squadFull': ['Kadro sınırı', 'Squad limit'], 'transfer.moved': ['Oyuncu başka kulübe geçti', 'Player moved'], 'transfer.freeAfterClose': ['Dönem kapandıktan sonra serbest kaldı; sonraki dönem için ön anlaşma yap', 'Became free after close; use a pre-agreement'], 'transfer.freeQuota': ['Kapalı dönem serbest oyuncu kontenjanı doldu', 'Closed-window free-agent quota reached'], 'common.error': ['İşlem yapılamadı', 'Action failed'] };
 
 /** Transfer son günü: dönem durumu (oyun takvimi), gelen teklifler, bekleyen karşı teklifler, rakip transfer haberleri. */

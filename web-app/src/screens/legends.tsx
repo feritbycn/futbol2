@@ -8,7 +8,7 @@ import { asset } from '../ui/card';
 import { Page } from './main';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
-const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} ₺`;
+const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} Altın`;
 const ERR: Record<Lg.PlanErr, [string, string]> = { not_legend: ['Yalnızca efsaneler için', 'Legends only'], not_retired: ['Oyuncu henüz emekli olmadı', 'The player has not retired yet'], already: ['Jübile zaten yapıldı', 'Testimonial already held'], pending: ['Planlı bir jübile var', 'A testimonial is already planned'], season_over: ['Sezon sonuna çok az gün kaldı', 'Too close to season end'] };
 const Rec = ({ title, rows, unit, seasonCol }: { title: string; rows: Lg.RecRow[]; unit: string; seasonCol?: boolean }) => <div className="card"><b>{title}</b>{rows.length === 0 ? <div className="sm mut">{L('Kayıt yok.', 'No records.')}</div> : rows.map((r, i) => <div key={`${r.id}${r.season ?? ''}`} className="row sm" style={{ marginTop: 3 }}><span>{i + 1}. {r.name}{seasonCol && r.season != null ? ` (${L('Sezon', 'S')} ${r.season})` : ''}</span><span className="sp" /><b>{r.value} {unit}</b></div>)}</div>;
 

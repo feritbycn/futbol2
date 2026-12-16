@@ -10,7 +10,7 @@ const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 export const AWARD_NAME: Record<A.AwardId, [string, string]> = { assist: ['Asist Kralı', 'Assist King'], defender: ['Sezonun Savunmacısı', 'Defender of the Season'], midfielder: ['Sezonun Orta Sahası', 'Midfielder of the Season'], attacker: ['Sezonun Hücumcusu', 'Attacker of the Season'], improved: ['En Çok Gelişen', 'Most Improved'], steady: ['İstikrarlı Oyuncu', 'Consistent Player'], boot: ['Altın Ayakkabı', 'Golden Boot'], glove: ['Altın Eldiven', 'Golden Glove'], player: ['Yılın Futbolcusu', 'Player of the Year'], young: ['Yılın Genç Yeteneği', 'Young Talent of the Year'], manager: ['Yılın Menajeri', 'Manager of the Year'] };
 const ICON: Record<A.AwardId, string> = { boot: 'ball', glove: 'glove', player: 'star', young: 'trend', manager: 'clipboard', assist: 'ball', defender: 'shield', midfielder: 'star', attacker: 'ball', improved: 'trend', steady: 'star' };
 const SCOPE: Record<A.Scope, [string, string]> = { league: ['Lig', 'League'], all: ['Tüm yarışmalar', 'All competitions'] };
-const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} ₺`;
+const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} Altın`;
 const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** Ödül töreni: sırayla açılır; "Atla" hepsini hemen gösterir (animasyon zorunlu değil). Veri gerçek sezon istatistiğinden hesaplanmıştır. */

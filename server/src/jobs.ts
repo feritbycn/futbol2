@@ -15,12 +15,12 @@ export class Scheduler {
   async runDue(now: number): Promise<string[]> {
     const ran: string[] = [];
     for (const j of this.jobs) {
-      const key = `job:${j.name}`; const st = ((await this.store.kvGet(key)) as { lastKey?: string; leaseUntil?: number; owner?: string; fails?: number } | undefined) || {}; const pk = j.periodKey(now);
-      if (st.lastKey === pk) continue; if (st.leaseUntil && st.leaseUntil > now && st.owner !== this.owner) continue; if ((st.fails || 0) >= this.maxRetries) continue;
+      const key = `job:${j.name}`; const st = ((await this.store.kvGet(key)) as { lastKey?: string; leaseUntil?: number; owner?: string; fails?: number; failKey?: string } | undefined) || {}; const pk = j.periodKey(now);
+      if (st.lastKey === pk) continue; if (st.leaseUntil && st.leaseUntil > now && st.owner !== this.owner) continue; if ((st.fails || 0) >= this.maxRetries && (!st.failKey || st.failKey === pk)) continue; // deneme sınırı yalnız aynı dönem içindir; yeni dönemde iş yeniden çalışır
       await this.store.kvPut(key, { ...st, leaseUntil: now + this.leaseMs, owner: this.owner });
       const again = (await this.store.kvGet(key)) as typeof st; if (again.owner !== this.owner) continue; // çakışma: diğer işçi kazandı
       try { await j.run(now, pk); await this.store.kvPut(key, { lastKey: pk, fails: 0 }); ran.push(j.name); }
-      catch (e: any) { await this.store.kvPut(key, { ...st, leaseUntil: 0, fails: (st.fails || 0) + 1 }); const q: any[] = (await this.store.kvGet('job:errors')) || []; q.push({ job: j.name, at: now, error: String(e?.message || e) }); await this.store.kvPut('job:errors', q.slice(-100)); }
+      catch (e: any) { await this.store.kvPut(key, { ...st, leaseUntil: 0, fails: (st.failKey === undefined || st.failKey === pk ? st.fails || 0 : 0) + 1, failKey: pk }); const q: any[] = (await this.store.kvGet('job:errors')) || []; q.push({ job: j.name, at: now, error: String(e?.message || e) }); await this.store.kvPut('job:errors', q.slice(-100)); }
     }
     return ran;
   }

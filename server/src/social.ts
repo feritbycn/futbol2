@@ -28,6 +28,12 @@ export function checkShot(s: { type: string; size: number; data: string }) {
 }
 export const CHAT_REPORT_CATS = ['abuse', 'inappropriate', 'spam', 'ads', 'personal_info', 'harass', 'fraud', 'impersonation', 'other'];
 export const CHAT_REPORT_TR: Record<string, string> = { abuse: 'Küfür ve hakaret', inappropriate: 'Argo ve uygunsuz ifadeler', spam: 'Spam', ads: 'Reklam ve izinsiz bağlantı paylaşımı', personal_info: 'Telefon numarası veya kişisel bilgi paylaşımı', harass: 'Tehdit ve taciz', fraud: 'Dolandırıcılık', impersonation: 'Yetkili taklidi', other: 'Diğer' };
+export interface TeamCr { colors: [string, string]; emblem: any; logo?: string }
+/** Takım logosu (tek kaynak): oyuncunun seçtiği logo + renk/amblem. Takım adı kaydı alınamamış hesaplarda bile cihazın gönderdiği logo kaydı kullanılır. */
+export async function crestOf(store: Store, id: number): Promise<TeamCr | null> {
+  if (!(id > 0)) return null; const c = await store.clubOf(id).catch(() => undefined); const k = (await store.kvGet(`crest:${id}`).catch(() => undefined)) as TeamCr | undefined; const av = (await store.kvGet(`avatar:${id}`).catch(() => undefined)) as string | undefined;
+  const logo = k ? k.logo : typeof av === 'string' && av.startsWith('L:') ? av.slice(2) : undefined; const b = k || c; if (!b && !logo) return null; return { colors: b?.colors || ['#294a9a', '#f2c14e'], emblem: b?.emblem || { shape: 0, icon: 0, pattern: 0 }, ...(logo && S.isTeamLogoId(logo) ? { logo } : {}) };
+}
 export class SocialService {
   private chain: Promise<unknown> = Promise.resolve(); private touched = new Map<number, number>();
   /** Şikâyet sonuçlandığında şikâyet edene bildirim (push + uygulama içi kutu). */
@@ -53,10 +59,12 @@ export class SocialService {
   /** Arkadaş kimlikleri (sıralama "Arkadaşlar" filtresi için). */
   async friendIds(uid: number): Promise<number[]> { return (await this.soc(uid)).friends.map((f) => f.id); }
   /** Sohbet/DM satırlarında gösterilen takım logosu (renk+amblem); yoksa null. */
-  async crOf(id: number): Promise<{ colors: [string, string]; emblem: any } | null> { const c = await this.store.clubOf(id).catch(() => undefined); return c ? { colors: c.colors, emblem: c.emblem } : null; }
+  async crOf(id: number): Promise<TeamCr | null> { return crestOf(this.store, id); }
+  /** Arkadaş/DM satırlarında klan TAG'i (güncel üyelik). */
+  async clanTag(id: number): Promise<{ id: number; tag: string } | null> { const c = await this.clans.clanOf(id).catch(() => undefined); return c ? { id: c.id, tag: c.tag } : null; }
   async list(uid: number) {
     const me = await this.soc(uid); const bl = await this.blocks(uid); const out: any[] = [];
-    for (const f of me.friends) { const u = await this.store.byId(f.id); if (!u || u.banned) continue; const tu = await this.soc(f.id); out.push({ id: f.id, name: this.names ? await this.names.name(f.id, u.username) : u.username, pid: await this.pids?.of(f.id), cr: await this.crOf(f.id), since: f.since, rival: me.rivals.includes(f.id), presence: this.presenceOf(uid, f.id, tu, true), unread: await this.unread(uid, f.id) }); }
+    for (const f of me.friends) { const u = await this.store.byId(f.id); if (!u || u.banned) continue; const tu = await this.soc(f.id); out.push({ id: f.id, name: this.names ? await this.names.name(f.id, u.username) : u.username, pid: await this.pids?.of(f.id), cr: await this.crOf(f.id), clan: await this.clanTag(f.id), since: f.since, rival: me.rivals.includes(f.id), presence: this.presenceOf(uid, f.id, tu, true), unread: await this.unread(uid, f.id) }); }
     const nm = async (id: number) => { const u = await this.store.byId(id); return u ? (this.names ? await this.names.name(id, u.username) : u.username) : '?'; };
     return { friends: out, requests: await Promise.all(me.reqIn.map(async (r) => ({ from: r.from, name: await nm(r.from), at: r.at }))), sent: await Promise.all(me.reqOut.map(async (r) => ({ to: r.to, name: await nm(r.to), at: r.at }))), blocked: bl, privacy: me.privacy };
   }
@@ -70,7 +78,7 @@ export class SocialService {
     const nm = (u: { id: number; username: string }) => low(dn.get(u.id) || u.username);
     hit.sort((a, b) => Number(b.id === pidU) - Number(a.id === pidU) || Number(b.id === idn) - Number(a.id === idn) || Number(nm(b) === lo) - Number(nm(a) === lo) || Number(nm(b).startsWith(lo)) - Number(nm(a).startsWith(lo)) || nm(a).localeCompare(nm(b), 'tr'));
     const me = await this.soc(viewer); const pg = Math.max(0, Math.min(50, Math.floor(page))); const out: { id: number; name: string; pid?: string; club?: { colors: [string, string]; emblem: any; short: string }; rel: 'none' | 'friend' | 'sent' | 'incoming' }[] = [];
-    for (const u of hit.slice(pg * 10, pg * 10 + 25)) { if (out.length >= 10) break; if (await this.blockedEither(viewer, u.id)) continue; const cb = await this.store.clubOf(u.id); out.push({ id: u.id, name: dn.get(u.id) || u.username, pid: await this.pids?.of(u.id), club: cb ? { colors: cb.colors, emblem: cb.emblem, short: cb.short } : undefined, rel: me.friends.some((f) => f.id === u.id) ? 'friend' : me.reqOut.some((r) => r.to === u.id) ? 'sent' : me.reqIn.some((r) => r.from === u.id) ? 'incoming' : 'none' }); }
+    for (const u of hit.slice(pg * 10, pg * 10 + 25)) { if (out.length >= 10) break; if (await this.blockedEither(viewer, u.id)) continue; const cb = await crestOf(this.store, u.id); out.push({ id: u.id, name: dn.get(u.id) || u.username, pid: await this.pids?.of(u.id), club: cb ? { ...cb, short: "" } : undefined, rel: me.friends.some((f) => f.id === u.id) ? 'friend' : me.reqOut.some((r) => r.to === u.id) ? 'sent' : me.reqIn.some((r) => r.from === u.id) ? 'incoming' : 'none' }); }
     return { items: out, more: hit.length > pg * 10 + 10 };
   }
   async request(uid: number, name: string, id?: number): Promise<{ ok: true; status: 'sent' | 'friends' } | Err> {
@@ -114,7 +122,7 @@ export class SocialService {
     const bl = await this.blocks(uid); const msgs = c.msgs.filter((m) => m.id > after && !(bl.includes(m.from))); if (c.seq) await this.store.kvPut(`dmread:${uid}:${other}`, c.seq); const e = await this.canDm(uid, other); return { msgs, canSend: !e, reason: e?.error };
   }
   private async unread(uid: number, other: number) { const c = (await this.store.kvGet(`dm:${pair(uid, other)}`)) as { seq: number; msgs: DmMsg[] } | undefined; if (!c) return 0; const r = ((await this.store.kvGet(`dmread:${uid}:${other}`)) as number | undefined) || 0; return c.msgs.filter((m) => m.id > r && m.from === other).length; }
-  async inbox(uid: number) { const me = await this.soc(uid); const out: any[] = []; for (const f of me.friends) { const c = (await this.store.kvGet(`dm:${pair(uid, f.id)}`)) as { msgs: DmMsg[] } | undefined; if (!c?.msgs.length) continue; const last = c.msgs[c.msgs.length - 1]; out.push({ with: f.id, cr: await this.crOf(f.id), name: (await this.store.byId(f.id))?.username, last: { body: last.body, at: last.at, mine: last.from === uid }, unread: await this.unread(uid, f.id) }); } return out.sort((a, b) => b.last.at - a.last.at); }
+  async inbox(uid: number) { const me = await this.soc(uid); const out: any[] = []; for (const f of me.friends) { const c = (await this.store.kvGet(`dm:${pair(uid, f.id)}`)) as { msgs: DmMsg[] } | undefined; if (!c?.msgs.length) continue; const last = c.msgs[c.msgs.length - 1]; const un = (await this.store.byId(f.id))?.username || ''; out.push({ with: f.id, cr: await this.crOf(f.id), clan: await this.clanTag(f.id), name: this.names ? await this.names.name(f.id, un) : un, last: { body: last.body, at: last.at, mine: last.from === uid }, unread: await this.unread(uid, f.id) }); } return out.sort((a, b) => b.last.at - a.last.at); }
 
   // ---- Klan duyurusu / davet (yalnız GÜNCEL üyeler) ----
   async announce(uid: number, p: { title: string; body: string; audience?: 'all' | 'officers' }): Promise<{ ok: true; id: number } | Err> {

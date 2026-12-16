@@ -51,11 +51,12 @@ export async function applyDirectives(list: any[]) {
 let busy = false;
 function summary(s: Save) { const a: any = s; const sc = scan(); return { deviceId: deviceId(), appVersion: String((import.meta as any).env?.VITE_APP_VERSION || '').slice(0, 20), platform: (globalThis as any).Capacitor?.getPlatform?.() || 'web', username: s.username, club: s.club?.name, money: Math.max(0, Math.trunc(s.money || 0)), diamonds: Math.max(0, Math.trunc(s.diamonds || 0)), gold: Math.max(0, Math.trunc(a.gold || 0)), level: s.managerLevel, xp: s.xp, seasonDay: s.season, players: s.players?.length, flags: [...sc.flags, ...(sc.sig ? [`sig:${sc.sig}`] : [])].slice(0, 8), earn: takeEarn(), ...(isSynced() ? { skewMs: skewMs(), clockJumps: takeJumps() } : {}) }; }
 /** Takım adı/arma/renk değişince sunucudaki kulüp kaydını güncelle: sıralama, arkadaş, klan ve sohbette görünen ad bu kayıttan gelir. */
-let lastClubSig = '';
+let lastClubSig = '', lastCrestSig = '';
 async function pushClub(api: any, s: Save) {
   try {
     const c: any = s.club; if (!c || (s as any).pendingClub || !c.name || !c.colors || !c.emblem) return;
     const body = { name: String(c.name).slice(0, 28), short: String(c.short || c.name).slice(0, 4).padEnd(2, 'X'), country: String(c.country || 'TR').slice(0, 2), gender: c.gender === 'F' ? 'F' : 'M', colors: [c.colors[0], c.colors[1]], emblem: { shape: +c.emblem.shape || 0, icon: +c.emblem.icon || 0, pattern: +c.emblem.pattern || 0 } };
+    const cr = { colors: body.colors, emblem: body.emblem, ...(c.logo ? { logo: String(c.logo) } : {}) }; const cs = JSON.stringify(cr); if (cs !== lastCrestSig) { const k = await api('PUT', '/api/me/crest', cr); if (k.ok) lastCrestSig = cs; } // logo, takım adı kaydından bağımsız: ad çakışsa da sohbette logo görünür
     const sig = JSON.stringify(body); if (sig === lastClubSig) return; const r = await api('POST', '/api/club', body); if (r.ok) lastClubSig = sig;
   } catch { /* sessiz: bir sonraki eşitlemede yeniden denenir */ }
 }
@@ -64,6 +65,7 @@ export async function syncNow(): Promise<boolean> {
   try {
     const { api, getSess } = await on(); if (!getSess()) return false; const { useStore } = await store(); const s = useStore.getState().save; if (!s) return false;
     await pushClub(api, s);
+    try { const c = await api<any>('GET', '/api/clan/me'); if (c.ok && c.data && 'clan' in c.data) { const C = await import('./club'); const k = c.data.clan; const cur: any = s.clan; if (String(cur?.id || '') !== String(k?.id || '') || cur?.crest !== k?.crest) useStore.getState().mutate((x: any) => C.syncClan(x, k ? { id: k.id, name: k.name, tag: k.tag, crest: k.crest, memberCount: k.memberCount ?? Object.keys(k.members || {}).length, leaderId: k.leaderId } : null)); } } catch { /* sonraki eşitlemede */ } // üst bölümdeki klan adı, klan ekranı açılmadan da günceldir
     const r = await api<any>('POST', '/api/me/ops/sync', summary(s)); if (r.ok && Array.isArray(r.data?.directives)) await applyDirectives(r.data.directives); return r.ok;
   } catch { return false; } finally { busy = false; }
 }

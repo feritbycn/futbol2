@@ -1640,7 +1640,7 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 
 /* ===== İlk üç isim efektleri (global sıralama) — yalnız transform/opacity/background-position; azaltılmış harekette statik ===== */
 .fxw{position:relative;display:inline-flex;align-items:center;gap:3px;max-width:100%;min-width:0;vertical-align:bottom}
-.fx{display:inline-block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;letter-spacing:.2px;color:#f5d061;
+.fxt{display:inline-block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;letter-spacing:.2px;color:#f5d061;
  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;background-repeat:no-repeat;filter:drop-shadow(0 1px 0 rgba(0,0,0,.55));will-change:background-position;animation:fxSweep var(--fxd,3.6s) linear infinite}
 .fxw[data-i=low]{--fxd:4.8s;--fxa:.5}.fxw[data-i=normal]{--fxd:3.6s;--fxa:.8}.fxw[data-i=high]{--fxd:2.8s;--fxa:1}
 .fx-1{background-image:linear-gradient(105deg,transparent 38%,rgba(255,255,240,var(--fxa,.8)) 50%,transparent 62%),linear-gradient(180deg,#fff0a8 0%,#f2c230 38%,#b98a10 62%,#f7d86b 100%);background-size:260% 100%,100% 100%}
@@ -1650,8 +1650,8 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .fx-crown{flex:none;margin-top:-2px}
 .fx-sp{position:absolute;width:3px;height:3px;border-radius:50%;background:#ffe27a;box-shadow:0 0 4px 1px rgba(255,214,90,.8);opacity:0;pointer-events:none;animation:fxSpark 2.6s ease-in-out infinite}
 @keyframes fxSpark{0%,100%{opacity:0;transform:translateY(2px) scale(.6)}40%{opacity:.9;transform:translateY(-3px) scale(1)}70%{opacity:0;transform:translateY(-6px) scale(.5)}}
-.fxw[data-off="1"] .fx,.fxw[data-off="1"] .fx-sp{animation-play-state:paused}
-@media (prefers-reduced-motion:reduce){.fx{animation:none;background-position:50% 0,0 0}.fx-sp{display:none}}
+.fxw[data-off="1"] .fxt,.fxw[data-off="1"] .fx-sp{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.fxt{animation:none;background-position:50% 0,0 0}.fx-sp{display:none}}
 @supports not ((-webkit-background-clip:text) or (background-clip:text)){.fx-1{color:#f2c230;-webkit-text-fill-color:currentColor}.fx-2{color:#cfd6e2;-webkit-text-fill-color:currentColor}.fx-3{color:#c9773a;-webkit-text-fill-color:currentColor}}
 
 /* Sıralama satırı: tüm satırlar aynı yükseklikte (kompakt); ilk üç için ayrı kart/podyum YOK, efekt yalnız isimde */
@@ -1881,7 +1881,7 @@ input[type=radio],input[type=checkbox]{accent-color:#EAC34E}
 .ch-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .ch-row{display:flex;gap:8px;align-items:flex-start}.ch-av{flex:none;width:34px;height:34px;border-radius:50%;background:#12306e;display:grid;place-items:center;overflow:hidden;font-weight:800}
 .ch-bd{min-width:0;flex:1;background:#0d2150;border:1px solid #21408a;border-radius:12px;padding:6px 10px}.ch-row.me .ch-bd{background:#13306a;border-color:#2f5cc0}.ch-row.sys .ch-bd{background:#0b2a4d;border-color:#60BFFF66}
-.ch-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ch-nm{font-size:14px}.ch-tag{font-size:12px;font-style:normal;color:#FFD15C;font-weight:700;background:none;border:0;padding:2px 0;min-height:24px;cursor:pointer}.ch-nm[role=button],.ch-av.clk{cursor:pointer}.ch-sim{font-size:9px;border:1px solid #5b7bb8;border-radius:6px;padding:0 4px}
+.ch-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ch-nm{font-size:14px}.ch-tag{font-size:13px}.ch-nm[role=button],.ch-av.clk{cursor:pointer}.ch-sim{font-size:9px;border:1px solid #5b7bb8;border-radius:6px;padding:0 4px}
 .ch-dots{margin-inline-start:auto;background:none;border:0;color:#9db3de;font-size:20px;min-width:32px;min-height:28px;cursor:pointer}.ch-tx{word-break:break-word;font-size:14px;line-height:1.35;margin-top:2px}
 .ch-foot{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 0 max(8px,env(safe-area-inset-bottom));background:var(--navy,#08122e)}.ch-hint{color:#ffcf8a}
 .ch-in{display:flex;gap:8px}.ch-in input{flex:1;min-width:0;min-height:46px;border-radius:12px;border:1px solid #2a4a8a;background:#0a1633;color:#fff;padding:0 12px;font-size:15px}.ch-in .btn{min-width:92px;min-height:46px}
@@ -1925,21 +1925,52 @@ input[type=radio],input[type=checkbox]{accent-color:#EAC34E}
 /* Aşama 95: Klan Savaşları (lacivert/altın) */
 .cw{display:flex;flex-direction:column;gap:10px;min-width:0}.cw h3{display:flex;align-items:center;gap:8px;font-size:18px}
 .cw-ic{width:30px;height:30px;border-radius:50%;border:1px solid #2d4a9a;background:#10286a;color:#ffd15c;display:grid;place-items:center;cursor:pointer;flex:none}
-.cw-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.cw-tabs::-webkit-scrollbar{display:none}
-.cw-tab{flex:1 0 auto;white-space:nowrap;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid #243c82;background:#0d1f52;color:#bcd0ff;font-weight:700;cursor:pointer;transition:all .18s}
+.cw{display:flex;flex-direction:column;gap:8px;min-width:0}.cw-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}@media (max-width:560px){.cw-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cw-tab{min-width:0;min-height:42px;padding:0 8px;border-radius:12px;border:1px solid #243c82;background:#0d1f52;color:#bcd0ff;font-weight:700;cursor:pointer;transition:all .18s}
 .cw-tab.on{background:linear-gradient(180deg,#ffd45e,#d99a1b);color:#2a1a00;border-color:#ffd45e}
 .cw-card{background:#0d1f52;border:1px solid #243c82;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0;animation:cwin .25s ease both}
 @keyframes cwin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.cw-vs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}.cw-side{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;text-align:center}
+.cw-vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}.cw-side{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;text-align:center}
 .cw-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.cw-score{text-align:center}.cw-score b{font-size:22px;color:#ffd15c}.cw-score small{display:block}
 .cw-meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px;color:#bcd0ff}.cw-meta .btn{margin-left:auto}
-.cw-str{display:flex;align-items:center;gap:10px}.cw-pw{text-align:right}.cw-pw b{font-size:20px;color:#ffd15c;display:block}
-.cw-pl{display:flex;flex-wrap:wrap;gap:6px}.cw-chip{display:flex;gap:6px;align-items:center;padding:6px 10px;border-radius:999px;border:1px solid #243c82;background:#0a1740;color:#e8efff;cursor:pointer}.cw-chip b{color:#ffd15c}.cw-chip.on{border-color:#ffd45e;background:#2a2a10}
+.cw-str{display:flex;align-items:center;gap:10px}.cw-str small{display:block}.cw-pw{text-align:right}.cw-pw b{font-size:20px;color:#ffd15c;display:block}
+.cw-pl{display:flex;flex-wrap:wrap;gap:6px}.cw-chip{max-width:100%;min-height:40px;display:flex;gap:6px;align-items:center;padding:6px 10px;border-radius:999px;border:1px solid #243c82;background:#0a1740;color:#e8efff;cursor:pointer}.cw-chip b{color:#ffd15c}.cw-chip.on{border-color:#ffd45e;background:#2a2a10}
 .cw-q{display:flex;align-items:center;gap:8px}
 .cw-h.w{border-left:4px solid #34d399}.cw-h.l{border-left:4px solid #f87171}.cw-h.d{border-left:4px solid #fb923c}
 .cw-h.w .cw-res b,.cw-h.w .cw-res small{color:#34d399}.cw-h.l .cw-res b,.cw-h.l .cw-res small{color:#f87171}.cw-h.d .cw-res b,.cw-h.d .cw-res small{color:#fb923c}.cw-res{text-align:right}.cw-res b{font-size:18px;display:block}
 .cw-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.cw-st{background:#0d1f52;border:1px solid #243c82;border-radius:12px;padding:10px;text-align:center}.cw-st b{display:block;font-size:20px;color:#ffd15c}
 .cw-modal{display:grid;place-items:center;padding:12px}.cw-info{background:#0b1a47;border:1px solid #ffd45e55;border-radius:16px;padding:14px;max-width:560px;width:100%;max-height:86vh;overflow:auto;display:flex;flex-direction:column;gap:8px;animation:cwin .2s ease both}
 .cw-rule b{color:#ffd15c}.cw-rule p{margin:2px 0 0;font-size:14px;line-height:1.4;color:#dbe6ff}
-.cw-mrow{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #1b2f6e}.cw-pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.cw-pn.r{text-align:right}.cw-sc{color:#e8efff}.cw-sc.w{color:#34d399}.cw-sc.l{color:#f87171}.cw-sc.d{color:#fb923c}.cw-pt{grid-column:1/-1;text-align:center}
+.cw-mrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #1b2f6e}.cw-pn{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px}.cw-pn>span:not(.cw-nolg){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.cw-pn.r{justify-content:flex-end;text-align:right}.cw-sc{color:#e8efff}.cw-sc.w{color:#34d399}.cw-sc.l{color:#f87171}.cw-sc.d{color:#fb923c}.cw-pt{grid-column:1/-1;text-align:center}
 @media (prefers-reduced-motion:reduce){.cw-card,.cw-info,.cw-tab{animation:none;transition:none}}
+
+/* ===== Aşama 96: klan savaşları ekleri ===== */
+.cw-nolg{display:inline-grid;place-items:center;border-radius:50%;background:#10286a;color:#8fb0ff;flex:none}
+.cw-card.mine{border-color:#ffd45e88}.cw-prog{height:4px;border-radius:4px;background:#0a1740;overflow:hidden}.cw-prog i{display:block;height:100%;background:linear-gradient(90deg,#d99a1b,#ffd45e);transition:width .4s}
+.cw-meta>span{display:inline-flex;align-items:center;gap:4px}.cw-meta b{color:#e8efff}.cw-opp{display:flex;align-items:center;gap:8px;min-width:0}.cw-act{display:flex;gap:6px;flex-wrap:wrap}.cw-act .btn{flex:1 1 140px}
+.cw-ros{display:flex;flex-wrap:wrap;gap:8px}.cw-ros>span{display:flex;flex-direction:column;align-items:center;gap:2px;width:38px}.cw-ros small{font-size:11px;color:#ffd15c;font-weight:700}
+.cw-ai{font-style:normal;font-size:10px;font-weight:700;color:#8fb0ff;border:1px solid #35539e;border-radius:6px;padding:0 4px}
+.cw-auto{display:flex;align-items:center;gap:10px;background:#0b1a47;border:1px solid #243c82;border-radius:14px;padding:10px 12px}.cw-auto .sp{min-width:0}.cw-auto b,.cw-auto small{display:block}.cw-auto-i{color:#ffd15c;display:grid;flex:none}
+.cw-sw{flex:none;position:relative;width:50px;height:30px;border-radius:99px;border:1px solid #35539e;background:#0a1740;cursor:pointer;transition:background .18s}.cw-sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#8fb0ff;transition:transform .18s}.cw-sw.on{background:#d99a1b;border-color:#ffd45e}.cw-sw.on i{transform:translateX(20px);background:#fff}
+.cw-h .cw-nm{display:flex;align-items:center;gap:4px}.cw-h small{display:block}
+
+/* ===== Klan TAG'i (haftalık klan sırası). Parıltı yalnız opaklıkla canlanır → uzun sohbette yeniden boyama yok ===== */
+.ctg{position:relative;display:inline-flex;align-items:center;gap:3px;font-style:normal;font-weight:800;color:#a9c1f5;background:none;border:0;padding:0;font-size:inherit;line-height:1.2;white-space:nowrap;vertical-align:baseline;isolation:isolate;flex:none}
+button.ctg{cursor:pointer;min-height:28px;padding:2px 0}
+.ctg-1 .ctg-t,.ctg-2 .ctg-t,.ctg-3 .ctg-t{-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;font-weight:900;letter-spacing:.2px}
+.ctg-1{color:#f5cd4a}.ctg-1 .ctg-t{background-image:linear-gradient(180deg,#fff3b5,#f5cd4a 45%,#d39d16)}
+.ctg-2{color:#dfe8f7}.ctg-2 .ctg-t{background-image:linear-gradient(180deg,#fff,#cfdcf2 50%,#9fb4d6)}
+.ctg-3{color:#e39a5e}.ctg-3 .ctg-t{background-image:linear-gradient(180deg,#ffcfa3,#dd8c4c 50%,#b0652c)}
+.ctg[data-tier]::before,.sp3-tag.ctg::before{content:'';position:absolute;inset:-3px -6px;border-radius:9px;z-index:-1;pointer-events:none;opacity:.55;animation:ctgGlow 3.4s ease-in-out infinite;background:radial-gradient(closest-side,var(--cg),transparent)}
+.ctg-1{--cg:rgba(255,205,70,.42)}.ctg-2{--cg:rgba(170,205,255,.42)}.ctg-3{--cg:rgba(226,132,66,.4)}
+@keyframes ctgGlow{0%,100%{opacity:.35}50%{opacity:.8}}
+@supports not ((-webkit-background-clip:text) or (background-clip:text)){.ctg .ctg-t{background:none!important;-webkit-text-fill-color:currentColor}}
+.ch-list .fxt{animation:none;background-position:50% 0,0 0;will-change:auto}.ch-list .fx-sp{display:none}
+@media (prefers-reduced-motion:reduce){.ctg::before{animation:none!important}.cw-prog i,.cw-sw,.cw-sw i{transition:none}}
+.ch-hd{min-width:0}.ch-nm{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}.ch-av.sm{width:28px;height:28px}.ch-av.lg{width:48px;height:48px}.ch-av{background:#12306e66}
+
+/* Haftalık ödül penceresi */
+.wkr-crest{display:grid;place-items:center;width:104px;height:104px;margin:0 auto 6px;border-radius:50%;background:radial-gradient(closest-side,#ffd45e33,transparent)}.wkr-crest.t2{background:radial-gradient(closest-side,#cfe0ff3d,transparent)}.wkr-crest.t3{background:radial-gradient(closest-side,#e2844240,transparent)}
+.wkr-row{display:flex;gap:14px;justify-content:center;margin:10px 0;flex-wrap:wrap}.wkr-row b{display:inline-flex;align-items:center;gap:6px;font-size:19px;font-variant-numeric:tabular-nums}.wkr-row small{font-weight:500}.wkr-row.got b{animation:wkrPop .5s ease-out both;color:#ffd45e}
+@keyframes wkrPop{0%{transform:scale(.7)}60%{transform:scale(1.14)}100%{transform:scale(1)}}@media (prefers-reduced-motion:reduce){.wkr-row.got b{animation:none}}
+.cl3-bnm{display:flex;align-items:center;gap:6px;min-width:0}.cl3-bnm .fxw{min-width:0}.grk-tag .fx-crown{display:none}

@@ -35,9 +35,9 @@ describe('48/64 bildirim merkezi (sunucu)', () => {
   it('klan maçı hatırlatıcıları: başlamadan 30 ve 5 dk, sonuç; yalnız kadro üyeleri; iş tekrarında çift bildirim yok', async () => {
     const { p, sent, clock } = mk(); for (const u of [1, 2, 3]) await p.register(u, { token: tok(String.fromCharCode(96 + u)), platform: 'android' });
     const war: any = { id: 'W1', status: 'locked', startAt: clock.t + 29 * 60_000, rosterA: [1, 2], rosterB: [], result: undefined }; const src = { listWars: async () => [war] };
-    expect(await pumpWarNotices(p, src, clock.t)).toBe(2); expect(await pumpWarNotices(p, src, clock.t)).toBe(0); expect(sent.length).toBe(2); expect(sent[0]).toMatchObject({ title: 'Maça 30 dakika' }); expect(sent[0].body).toMatch(/^Klan lig karşılaşması — \d\d:\d\d$/);
+    expect(await pumpWarNotices(p, src, clock.t)).toBe(2); expect(await pumpWarNotices(p, src, clock.t)).toBe(0); expect(sent.length).toBe(2); expect(sent[0]).toMatchObject({ title: 'Maça 30 dakika' }); expect(sent[0].body).toMatch(/^Klan savaşı — \d\d:\d\d$/);
     clock.t += 25 * 60_000; expect(await pumpWarNotices(p, src, clock.t)).toBe(2); expect(sent[2].title).toBe('Maça 5 dakika'); expect(await pumpWarNotices(p, src, clock.t)).toBe(0); expect((await p.inbox(3)).length).toBe(0); // kadroda olmayan almaz
-    war.status = 'done'; war.result = { a: 3, b: 1 }; clock.t += 40 * 60_000; expect(await pumpWarNotices(p, src, clock.t)).toBe(2); expect(sent[4]).toMatchObject({ title: 'Maç sonucu', body: 'Klan lig karşılaşması — 3-1' });
+    war.status = 'done'; war.result = { a: 3, b: 1 }; clock.t += 40 * 60_000; expect(await pumpWarNotices(p, src, clock.t)).toBe(2); expect(sent[4]).toMatchObject({ title: 'Maç sonucu', body: 'Klan savaşı — 3-1' });
   });
   it('HTTP: tüm uçlar oturum ister; cihaz kaydı, tercih ve kutu uçtan uca', async () => {
     const { server } = createApp(new MemoryStore(), { jwtSecret: 'k', adminToken: 'adm' }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

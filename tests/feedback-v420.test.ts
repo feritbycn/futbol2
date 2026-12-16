@@ -41,9 +41,9 @@ describe('Aşama 90: manuel ödül, kilitleme, sayaç', () => {
     await f.note(r.id, 'iç not', 'adm'); const adm: any = await f.get(r.id); expect(adm.notes.length).toBe(1); expect(JSON.stringify(await f.mineOne(1, r.id))).not.toContain('iç not'); expect((await f.publicCfg()).manualClaim).toBe(true);
     expect((await f.setCfg({ manualClaim: false, reason: 'test' }, 'a') as any).ok).toBe(true); expect((await f.publicCfg()).manualClaim).toBe(false);
   });
-  it('arayüz: admin üç sekme, kartlar, detay sayfası, kilit/ödül düğmeleri, hamburger+kart CSS, emoji→SVG; sohbette altın TAG', () => {
+  it('arayüz: admin üç sekme, kartlar, detay sayfası, kilit/ödül düğmeleri, hamburger+kart CSS, emoji→SVG; sohbette TAG yalnız ilk üç klanda altın/gümüş/bronz', () => {
     const h = readFileSync(new URL('../admin-panel/index.html', import.meta.url), 'utf8'); for (const t of ['Başvurular', 'Ödüller', 'Ayarlar', 'Başvuru Detayı', 'Kilitle ve Kapat', 'Kilidi Aç ve Yeniden Aç', 'Ödül Tanımla', 'İç notlar', 'Manuel ödül alma', 'table.rt', 'FI_P']) expect(h).toContain(t);
     const c = readFileSync(new URL('../admin-panel/console.html', import.meta.url), 'utf8'); expect(c).toContain('FI_UI'); expect(c).toContain('table.rt');
-    const ch = readFileSync(new URL('../web-app/src/screens/chat.tsx', import.meta.url), 'utf8'); expect(ch).toContain('ch-tag'); expect(ch).toContain("go('clanView'"); expect(readFileSync(new URL('../web-app/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.ch-tag\{[^}]*#FFD15C/);
+    const ch = readFileSync(new URL('../web-app/src/screens/chat.tsx', import.meta.url), 'utf8'); expect(ch).toContain('ch-tag'); expect(ch).toContain("go('clanView'"); expect(readFileSync(new URL('../web-app/src/styles.css', import.meta.url), 'utf8')).toMatch(/\.ctg-1 \.ctg-t\{background-image/);
   });
 });

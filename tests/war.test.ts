@@ -160,7 +160,7 @@ describe('savaş HTTP uçları (gerçek sunucu)', () => {
     expect(WarService.decide([m(1, 0), m(0, 2)])).toMatchObject({ winner: 'b', goalsA: 1, goalsB: 2 });
   });
 });describe('87. aşama dengeli eşleştirme + simülasyon desteği', () => {
-  it('çok güçsüz/güçlü kadrolar eşleşmez; bekleyen kadro simülasyon klanıyla (negatif kimlik, gerçek hesap değil) gerçek motorla oynar, lig puanı vermez', async () => {
+  it('çok güçsüz/güçlü kadrolar eşleşmez; bekleyen kadro simülasyon klanıyla (negatif kimlik, gerçek hesap değil) gerçek motorla oynar; aynı puan kuralları geçerli', async () => {
     const w = await world([6, 6]); w.war.sims = { list: async () => [{ sid: 'SIM-C-007', name: 'Sim Klanı', tag: 'SIM', logo: 'x', level: 1 }] };
     for (const u of w.clans[1].users) await w.st.kvPut(`warxp:${u}`, 2000); // güçlü klan
     await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5)); await w.war.queueWar(w.clans[1].users[0], 5, w.clans[1].users.slice(0, 5));
@@ -170,16 +170,7 @@ describe('savaş HTTP uçları (gerçek sunucu)', () => {
     const x = wars[0]!; const pu = x.pairs![0][0]; expect((await w.war.startMatch(pu, x.id) as any).match.idx).toBe(0);
     w.clock.t += 3_600_000; await w.war.advance(); const done = (await w.war.getWar(x.id))!; expect(done.status).toBe('done'); expect(done.matches.length).toBe(5);
     expect(((await w.st.kvGet('simwar:7')) as any).played).toBeGreaterThanOrEqual(1);
-    const lg = await w.war.leagueOf(w.clans[0].id); expect(lg.pts).toBe(0);
-  });
-});
-describe('AI klanların otomatik savaşı', () => {
-  it('değişken aralıkla her seferde tek çift savaşır, sonuç kalıcıdır, kapalıyken savaş yok', async () => {
-    const w = await world([5]); w.war.sims = { list: async () => ['001', '002', '003'].map((n) => ({ sid: `SIM-C-${n}`, name: `S${n}`, tag: `T${n}`, logo: 'x', level: 3 })) };
-    expect(await w.war.autoSimWars({ enabled: false, minMin: 30, maxMin: 60, size: 5 })).toEqual([]);
-    const a = await w.war.autoSimWars({ enabled: true, minMin: 30, maxMin: 60, size: 5 }); expect(a.length).toBe(1); const war = (await w.war.getWar(a[0]))!; expect(war.status).toBe('done'); expect(war.matches.length).toBe(5); expect(war.a).toBeLessThan(0);
-    const s = ((await w.st.kvGet(`simwar:${-war.a}`)) as any); expect(s.played).toBe(1); const b = await w.war.autoSimWars({ enabled: true, minMin: 30, maxMin: 60, size: 5 }); expect(b.length).toBe(1);
-    const nx = ((await w.st.kvGet('simwar:next')) as any); expect(Object.keys(nx).length).toBeGreaterThanOrEqual(2); w.clock.t += 61 * 60_000; expect((await w.war.autoSimWars({ enabled: true, minMin: 30, maxMin: 60, size: 5 })).length).toBe(1);
+    const mineA = done.a === w.clans[0].id || done.a === w.clans[1].id ? done.a : done.b; expect((await w.war.leagueOf(mineA)).pts).toBe(done.result!.tablePointsA); expect(done.settled).toBe(true);
   });
 });
 describe('Klan savaşları arayüzü için gerçek veri (Aşama 95)', () => {

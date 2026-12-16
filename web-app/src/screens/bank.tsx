@@ -9,7 +9,7 @@ import { Bar, Icon, Modal } from '../ui/common';
 import { Page } from './main';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
-const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} ₺`;
+const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} Altın`;
 const pct = (r: number) => `%${Math.round(r * 1000) / 10}`;
 const ST: Record<B.Status, [string, string, string]> = { normal: ['Normal', 'Normal', 'g'], watch: ['Dikkat', 'Watch', 'y'], excess: ['Aşırı borç', 'Excessive', 'r'] };
 const ERR: Record<string, [string, string]> = { bad_amount: ['Tutar en az 5.000 ve 1.000’in katı olmalı', 'Amount must be at least 5,000 in steps of 1,000'], bad_term: ['Geçersiz vade', 'Invalid term'], over_limit: ['Tutar kredi limitini aşıyor', 'Amount exceeds the credit limit'], frozen: ['Aşırı borç: yeni kredi donduruldu', 'Excessive debt: new credit is frozen'], max_loans: ['En fazla 2 açık kredi olabilir', 'At most 2 open loans'], no_money: ['Yeterli bakiye yok', 'Not enough balance'], not_found: ['Kredi bulunamadı', 'Loan not found'] };

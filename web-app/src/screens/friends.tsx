@@ -1,11 +1,11 @@
 // 38/64 arkadaşlar ve mesajlar: arkadaş ekle/kabul/red/engelle, DM (yalnız iki kişi), klan duyuruları (yalnız güncel üyeler), şikayet, gizlilik, ezeli rakip/dostluk/rövanş, haftalık rapor. Sunucu otoriterdir.
-import { FxName } from '../ui/FxName';
+import { FxName, FxTag } from '../ui/FxName';
 import React, { useCallback, useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { api, getSess } from '../game/online';
 import { useStore } from '../game/store';
 import { Page } from './main';
-import { Modal } from '../ui/common';
+import { Modal, Emblem } from '../ui/common';
 import { Select } from '../ui/Select';
 import { refreshBadge } from '../game/friendsLive';
 
@@ -28,7 +28,7 @@ export function FriendsScreen() {
   return <Page title={L('Arkadaşlar ve mesajlar', 'Friends & messages')} back>
     <div className="seg scroll" style={{ marginBottom: 8 }}>{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} style={{ minHeight: 44 }} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab === 'friends' && <><FriendCode notify={notify} /><div className="card"><b>{L('Arkadaş ekle', 'Add friend')}</b><FindBox act={act} count={d?.friends?.length || 0} pending={d?.sent?.length || 0} /></div>
-      {(d?.friends || []).map((f: any) => <button key={f.id} className="card row2 sm" style={{ width: '100%', minHeight: 44, textAlign: 'left' }} onClick={() => open(f)}><span style={{ flex: 1 }}><FxName kind="user" id={f.id}><b>{f.name}</b></FxName>{f.rival && ' ⚔'}<br /><span className="mut">{pres(f.presence)}</span></span>{f.unread > 0 && <b className="gold">{f.unread}</b>}<b className="gold">{L('Mesaj', 'Message')}</b></button>)}
+      {(d?.friends || []).map((f: any) => <button key={f.id} className="card row2 sm" style={{ width: '100%', minHeight: 44, textAlign: 'left' }} onClick={() => open(f)}>{f.cr && <Emblem club={f.cr} size={32} />}<span style={{ flex: 1, minWidth: 0 }}><FxTag id={f.clan?.id} tag={f.clan?.tag} /> <FxName kind="user" id={f.id}><b>{f.name}</b></FxName>{f.rival && ' ⚔'}<br /><span className="mut">{pres(f.presence)}</span></span>{f.unread > 0 && <b className="gold">{f.unread}</b>}<b className="gold">{L('Mesaj', 'Message')}</b></button>)}
       {d && d.friends.length === 0 && <div className="card sm mut">{L('Henüz arkadaş yok.', 'No friends yet.')}</div>}</>}
     {tab === 'req' && <>{(d?.requests || []).map((r: any) => <div key={r.from} className="card row2 sm"><span style={{ flex: 1 }}><b>{r.name}</b><br /><span className="mut">{L('Arkadaşlık isteği', 'Friend request')}</span></span><button className="btn sm" style={{ minHeight: 44 }} onClick={() => act('/api/social/respond', { userId: r.from, accept: true }, L('Kabul edildi', 'Accepted'))}>{L('Kabul', 'Accept')}</button><button className="btn sm sec" style={{ minHeight: 44 }} onClick={() => act('/api/social/respond', { userId: r.from, accept: false }, L('Reddedildi', 'Declined'))}>{L('Red', 'Decline')}</button><button className="btn sm sec" style={{ minHeight: 44 }} onClick={() => act('/api/social/block', { userId: r.from }, L('Engellendi', 'Blocked'))}>{L('Engelle', 'Block')}</button></div>)}
       {(d?.sent || []).map((r: any) => <div key={r.to} className="card row2 sm"><span style={{ flex: 1 }}>{r.name} • <span className="mut">{L('bekliyor', 'pending')}</span></span><button className="btn sm sec" style={{ minHeight: 44 }} onClick={() => act('/api/social/cancel', { userId: r.to }, L('İptal edildi', 'Cancelled'))}>{L('İptal', 'Cancel')}</button></div>)}

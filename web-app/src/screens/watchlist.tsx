@@ -7,7 +7,7 @@ import { Page } from './main';
 import { Select } from '../ui/Select';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
-const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} ₺`;
+const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} Altın`;
 const KEY: Record<string, [string, string]> = { age: ['Yaş', 'Age'], pos: ['Mevki', 'Position'], ovr: ['GEN', 'OVR'], pot: ['Potansiyel', 'Potential'], pace: ['Hız', 'Pace'], shoot: ['Şut', 'Shooting'], pass: ['Pas', 'Passing'], dribble: ['Top sürme', 'Dribbling'], defend: ['Defans', 'Defending'], physical: ['Fizik', 'Physical'], salary: ['Maaş', 'Salary'], value: ['Değer', 'Value'], contract: ['Sözleşme (sezon)', 'Contract (seasons)'], 'gk.div': ['Plonjon', 'Diving'], 'gk.han': ['Yakalama', 'Handling'], 'gk.kic': ['Dağıtım', 'Distribution'], 'gk.ref': ['Refleks', 'Reflexes'], 'gk.spd': ['Hız', 'Pace'], 'gk.pos': ['Konum', 'Positioning'] };
 const fmt = (k: string, v: number | string) => (k === 'salary' || k === 'value') && typeof v === 'number' ? money(v) : String(v);
 

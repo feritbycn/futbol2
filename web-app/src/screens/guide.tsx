@@ -11,7 +11,7 @@ const NAMES: Record<string, [string, string, string, string]> = {
   match: ['İlk maç', 'Canlı maç ve sonuç', 'First match', 'Live match and result'], transfer: ['Transfer', 'Pazarı gez veya takip et', 'Transfer', 'Browse the market or watch a player'], calendar: ['Takvim', 'Kariyer takvimini aç', 'Calendar', 'Open the career calendar'],
   clan: ['Klan', 'Bir klana katıl veya kur', 'Clan', 'Join or create a clan'], store: ['Mağaza', 'Mağazaya göz at', 'Store', 'Look around the store'], backup: ['Güvenli kayıt', 'Kayıt merkezini aç', 'Safe save', 'Open the save center'],
 };
-const money = (n: number) => `${n.toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} ₺`;
+const money = (n: number) => `${n.toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} Altın`;
 function useSync() { const mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); useEffect(() => { const r = mut((x: G.Save) => Gd.sync(x)); if (r && r.total > 0) notify(L(`Eğitim ödülü: ${money(r.total)}`, `Guide reward: ${money(r.total)}`)); }, []); }
 /** Ana ekran kartı: atlanabilir; kaldığın adımı gösterir. */
 export function GuideCard() {

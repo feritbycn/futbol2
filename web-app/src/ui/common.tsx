@@ -176,7 +176,8 @@ export { t, fmt };
 
 export const CLAN_CRESTS: [string, string][] = [['01', 'Yıldız'], ['02', 'Aslan'], ['03', 'Kartal'], ['04', 'Kale'], ['05', 'Futbol'], ['06', 'Şimşek'], ['07', 'Kurt'], ['08', 'Boğa'], ['09', 'Yelkenli'], ['10', 'Dağ'], ['11', 'Anka'], ['12', 'Çapa'], ['13', 'Ejderha'], ['14', 'Şahin'], ['15', 'Tac'], ['16', 'Zirve'], ['17', 'Hisar'], ['18', 'Pusula'], ['19', 'Geometrik'], ['20', 'Kanatlı Top']];
 /** Klan simgesi: kullanıcı adının yanında küçük rozet olarak görünür. */
-export function Crest({ id, size = 18 }: { id?: string; size?: number }) {
+export function Crest({ id: id0, size = 18 }: { id?: string; size?: number }) {
+  const id = id0?.replace(/^c(?=\d\d$)/, '');
   if (id && id.startsWith('ai:')) return <img className="crest" src={`./assets/ai-crests/${id.slice(3)}.webp`} width={size} height={size} alt="" loading="lazy" style={{ objectFit: 'contain' }} />;
   if (!id || !CLAN_CRESTS.some(([k]) => k === id)) return null;
   return <img className="crest" src={asset(`clan-crests/${id}.png`)} width={size} height={size} alt="" loading="lazy" />;

@@ -1,5 +1,5 @@
 // Global sıralama isim efektleri (istemci). Veri YALNIZ sunucudan (/api/rankfx); istemci efekt veremez, satın alınamaz.
-// Efekt genel global sıralamaya (sportif / tüm zamanlar) göre belirlenir; sıralama değişince en geç ~1 dk içinde kendiliğinden güncellenir.
+// Efekt bu haftanın canlı sıralamasına göre belirlenir (sıralama ve giriş ekranıyla aynı tablo); sıra değişince en geç ~30 sn içinde kendiliğinden güncellenir.
 import { create } from 'zustand';
 import { serverUrl } from './online';
 export type Tier = 0 | 1 | 2 | 3; export type Inten = 'low' | 'normal' | 'high';
@@ -14,5 +14,5 @@ export async function refreshRankFx() {
 }
 export function startRankFx() {
   if (started || typeof window === 'undefined') return; started = true; setTimeout(() => void refreshRankFx(), 1500);
-  setInterval(() => { if (vis()) void refreshRankFx(); }, 60_000); document.addEventListener('visibilitychange', () => { if (vis()) void refreshRankFx(); });
+  setInterval(() => { if (vis()) void refreshRankFx(); }, 30_000); document.addEventListener('visibilitychange', () => { if (vis()) void refreshRankFx(); });
 }

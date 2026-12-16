@@ -13,7 +13,7 @@ export class ClanCalendar {
   async events(uid: number, from: number, to: number): Promise<{ tz: string; now: number; events: ClanCalEvent[] } | { error: string }> {
     const cid = await this.clans.clanIdOf(uid); if (!cid) return { error: 'no_clan' }; if (!(to > from) || to - from > 62 * DAY) return { error: 'invalid_range' };
     const out: ClanCalEvent[] = []; const inR = (t: number) => t >= from && t <= to; const now = this.now();
-    const nameOf = async (id: number) => ((await this.clans.getPublic(id)) as any)?.name || `#${id}`;
+    const nameOf = async (id: number) => (await this.war.clanOrSim(id))?.name || `#${id}`;
     for (const w of await this.war.listWars(cid)) {
       const opp = w.a === cid ? w.b : w.a; const on = await nameOf(opp);
       if (inR(w.startAt)) out.push({ id: `war:${w.id}`, kind: 'war', ts: w.startAt, title: { key: 'war', args: { size: w.size, opp: on } }, ref: w.id, status: w.status, live: w.status !== 'done' && now >= w.startAt, deeplink: `clan/war/${w.id}` });

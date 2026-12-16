@@ -13,7 +13,7 @@ describe('V4.1.1 AI aktif/etiket ayarları + başvuru notu', () => {
   });
   it('istemci etiketleri yalnız aiLabels açıkken gösterir; kural bildirimi sabit', () => {
     expect(f('web-app/src/ui/SplashRank.tsx')).toContain('labels && <i className="sp3-sim"');
-    const g = f('web-app/src/screens/globalRank.tsx'); expect(g).toContain('d.aiLabels ?'); expect(g).toContain('simülasyon katılımcıları bulunabilir');
+    const g = f('web-app/src/screens/globalRank.tsx'); expect(g).toContain('d.aiLabels ?'); expect(g).toContain('yapay zekâ klanları ve menajerleri bulunabilir');
   });
   it('başvuru: onay kutusu yok, not 250', () => { const s = f('web-app/src/screens/clanApplyUi.tsx'); expect(s).not.toContain('cl3-ck'); expect(s).toContain('/250'); });
 });

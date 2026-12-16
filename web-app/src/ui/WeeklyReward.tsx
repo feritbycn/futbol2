@@ -5,6 +5,9 @@ import { api, getSess } from '../game/online';
 import { useStore } from '../game/store';
 import { noteEarn } from '../game/earnLog';
 import * as P from '../game/packs';
+import { Crest, Emblem } from './common';
+import { BAL_ICON, onIconErr } from './balIcons';
+import { FxTag } from './FxName';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const PACK_TR: Record<string, string> = { premium: 'Premium Paket', gold: 'Altın Paket', silver: 'Gümüş Paket' };
 function applyOnce(it: any): boolean {
@@ -12,7 +15,13 @@ function applyOnce(it: any): boolean {
   st.mutate((y: any) => { const ap: Record<string, number> = (y.wkApplied ||= {}); if (ap[it.id]) return; if (it.gold > 0) { y.money += it.gold; noteEarn('feedback', it.gold); } if (it.diamonds > 0) y.diamonds = (y.diamonds ?? 0) + it.diamonds; if (it.pack) P.grantPack(y, it.pack, 'weekly-rank'); ap[it.id] = Date.now(); added = true; });
   return added;
 }
+/** Ödül alınınca tutar 0'dan hedefe sayar (azaltılmış harekette doğrudan yazılır). */
+function Count({ to, run }: { to: number; run: boolean }) {
+  const [v, setV] = useState(0); useEffect(() => { if (!run) return; if (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) { setV(to); return; } const t0 = performance.now(); let id = 0; const f = (t: number) => { const k = Math.min(1, (t - t0) / 900); setV(Math.round(to * (1 - Math.pow(1 - k, 3)))); if (k < 1) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, [run, to]);
+  return <>{(run ? v : to).toLocaleString('tr-TR')}</>;
+}
 export function WeeklyReward() {
+  const club = useStore((x) => x.save?.club);
   const [it, setIt] = useState<any>(null), [busy, setBusy] = useState(false), [done, setDone] = useState(false);
   useEffect(() => {
     let live = true; const poll = async () => {
@@ -26,8 +35,9 @@ export function WeeklyReward() {
   const claim = async () => { if (busy) return; setBusy(true); const r = await api<any>('POST', `/api/rankings/rewards/claim/${encodeURIComponent(it.id)}`, {}); setBusy(false); if (r.ok) { applyOnce(r.data.reward); setDone(true); } else if (r.data?.error === 'already_claimed') setIt(null); };
   const title = it.scope === 'clan' ? L('Haftalık Klan Ödülü', 'Weekly clan reward') : L('Haftalık Sıralama Ödülü', 'Weekly ranking reward');
   return <div className="modal swl-wrap" role="dialog" aria-modal="true"><div className="swl">
-    <h3>{title}</h3><div className="swl-nm">{it.rank}. {L('sıra', 'place')}{it.clan ? ` · ${it.clan}` : ''}</div>
-    <div className="row" style={{ gap: 14, justifyContent: 'center', margin: '10px 0', flexWrap: 'wrap' }}>{it.gold > 0 && <b>🪙 {it.gold.toLocaleString('tr-TR')}</b>}{it.diamonds > 0 && <b>💎 {it.diamonds}</b>}{it.pack && <b>🎁 {PACK_TR[it.pack] || it.pack}</b>}</div>
+    <div className={`wkr-crest t${it.rank}`}>{it.scope === 'clan' ? <Crest id={it.crest} size={72} /> : club ? <Emblem club={club} size={72} /> : null}</div>
+    <h3>{title}</h3><div className="swl-nm">{it.rank}. {L('sıra', 'place')}{it.clan ? <> · <FxTag tag={it.tag} /> {it.clan}</> : ''}</div>
+    <div className={`wkr-row${done ? ' got' : ''}`}>{it.gold > 0 && <b><img src={BAL_ICON.gold} alt="" width={26} height={26} onError={onIconErr} />{done ? '+' : ''}<Count to={it.gold} run={done} /> <small>Altın</small></b>}{it.diamonds > 0 && <b><img src={BAL_ICON.diamond} alt="" width={26} height={26} onError={onIconErr} />{done ? '+' : ''}<Count to={it.diamonds} run={done} /> <small>{L('Elmas', 'Diamonds')}</small></b>}{it.pack && <b>{PACK_TR[it.pack] || it.pack}</b>}</div>
     {done ? <><div className="swl-ok">{L('Ödül hesabına eklendi', 'Reward added')}</div><button className="btn" onClick={() => { setDone(false); setIt(null); }}>{L('Kapat', 'Close')}</button></>
       : <button className="btn" disabled={busy} onClick={() => void claim()}>{L('Ödülü Al', 'Claim')}</button>}
   </div></div>;

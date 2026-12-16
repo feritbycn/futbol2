@@ -21,8 +21,9 @@ export const TPL = {
   clanAppNo: { cat: 'message', tr: ['Başvurun sonuçlandı', '{name} klan başvurun kabul edilmedi'], en: ['Application result', 'Your application to {name} was not accepted'] },
   clanInviteJoin: { cat: 'message', tr: ['Davetin kabul edildi', 'Bir oyuncu davetinle klana katıldı'], en: ['Your invite worked', 'A player joined via your invite'] },
   clanWarRemind: { cat: 'tournament', tr: ['Klan savaşı bitmek üzere!', 'Maçını başlat; 5 dakika kala otomatik başlayacak'], en: ['Clan war ending soon!', 'Start your match; it auto-starts with 5 minutes left'] },
-  wkReward: { cat: 'tournament', tr: ['Haftalık ödülün hazır!', 'Sıralama ödülünü almak için dokun'], en: ['Weekly reward ready!', 'Tap to claim your ranking reward'] },
-  clanPair: { cat: 'tournament', tr: ['Takımlar eşleşti!', '{name} ile klan karşılaşması belirlendi'], en: ['Teams matched!', 'Clan match vs {name} is set'] },
+  wkReward: { cat: 'tournament', tr: ['Haftalık ödülün hazır!', '{text}'], en: ['Weekly reward ready!', '{textEn}'] },
+  clanTeam: { cat: 'tournament', tr: ['Savaş ekibine seçildin', '{name} {size}v{size} ekibindesin; rakip aranıyor'], en: ['Picked for a war team', 'You are in the {name} {size}v{size} team; searching for an opponent'] },
+  clanPair: { cat: 'tournament', tr: ['Rakip bulundu!', '{name} ile klan savaşı başladı; maçını başlatabilirsin'], en: ['Opponent found!', 'Clan war vs {name} has started; you can play your match'] },
   roleChange: { cat: 'system', tr: ['Yönetim görevin güncellendi', '{name}'], en: ['Your staff role changed', '{name}'] }, penaltyReq: { cat: 'system', tr: ['Yeni ceza talebi', '{name}'], en: ['New penalty request', '{name}'] }, penaltyDecision: { cat: 'system', tr: ['Ceza talebi sonuçlandı', '{name}'], en: ['Penalty request decided', '{name}'] }, sanction: { cat: 'system', tr: ['Hesabına yaptırım uygulandı', '{name}'], en: ['A sanction was applied', '{name}'] },
   sponsor: { cat: 'sponsor', tr: ['Sponsor güncellemesi', '{name}'], en: ['Sponsor update', '{name}'] }, dm: { cat: 'message', tr: ['Yeni özel mesaj', 'Yeni bir mesajın var'], en: ['New private message', 'You have a new message'] }, liveMatch: { cat: 'match', tr: ['Gerçek maç', '{t}'], en: ['Real match', '{t}'] }, transferWin: { cat: 'transfer', tr: ['Transfer dönemi uyarısı', '{t}'], en: ['Transfer window alert', '{t}'] }, system: { cat: 'system', tr: ['Bildirim', '{name}'], en: ['Notification', '{name}'] },
   simClanOk: { cat: 'system', tr: ['Klanımıza Hoş Geldin!', '{name} klanına yaptığın başvuru kabul edildi. Artık klanımızın bir üyesisin. Birlikte yeni zaferlere!'], en: ['Welcome to our clan!', 'Your application to {name} was accepted. You are now a member. Here is to new victories!'] }, simClanNo: { cat: 'system', tr: ['Klan başvurun reddedildi', '{name}: {reason}'], en: ['Clan application declined', '{name}: {reason}'] },
@@ -76,7 +77,7 @@ export class PushService {
   }
   private render(m: Msg, lang = 'tr'): [string, string] {
     const en = lang === 'en', t = TPL[m.tpl][en ? 'en' : 'tr']; const p: Record<string, any> = { ...(m.params || {}) };
-    if (p.kind === 'war') p.kind = en ? 'Clan league match' : 'Klan lig karşılaşması'; if (p.tr && p.en) p.t = en ? p.en : p.tr; if (typeof p.at === 'number') p.time = new Date(p.at + 3 * 3600_000).toISOString().slice(11, 16); // İstanbul saati (UTC+3)
+    if (p.kind === 'war') p.kind = en ? 'Clan war' : 'Klan savaşı'; if (p.tr && p.en) p.t = en ? p.en : p.tr; if (typeof p.at === 'number') p.time = new Date(p.at + 3 * 3600_000).toISOString().slice(11, 16); // İstanbul saati (UTC+3)
     const f = (s: string) => s.replace(/\{(\w+)\}/g, (_, k) => String(p[k] ?? '')); return [f(t[0]), f(t[1])];
   }
   async inbox(uid: number) { return ((await this.store.kvGet(`inbox:${uid}`)) || []) as InboxItem[]; }
@@ -90,7 +91,7 @@ export class PushService {
 export async function pumpWarNotices(push: PushService, wars: { listWars(): Promise<any[]> }, now: number) {
   let n = 0;
   for (const w of await wars.listWars()) {
-    const users: number[] = [...new Set<number>([...(w.rosterA || []), ...(w.rosterB || [])])]; const dt = w.startAt - now;
+    const users: number[] = [...new Set<number>([...(w.rosterA || []), ...(w.rosterB || [])])].filter((u) => u > 0); if (!users.length) continue; const dt = w.startAt - now;
     if (w.status !== 'done' && dt > 0 && dt <= 30 * 60_000) for (const u of users) { const r: any = await push.notify(u, `w30:${w.id}`, { tpl: 'match30', go: 'clanCalendar', params: { kind: 'war', at: w.startAt } }); if (r.ok && !r.dup) n++; }
     if (w.status !== 'done' && dt > 0 && dt <= 5 * 60_000) for (const u of users) { const r: any = await push.notify(u, `w5:${w.id}`, { tpl: 'match5', go: 'clanCalendar', params: { kind: 'war', at: w.startAt } }); if (r.ok && !r.dup) n++; }
     if (w.status === 'done' && w.result && now - w.startAt < 6 * 3600_000) for (const u of users) { const r: any = await push.notify(u, `wr:${w.id}`, { tpl: 'matchResult', go: 'clanCalendar', params: { kind: 'war', score: `${w.result.a}-${w.result.b}` } }); if (r.ok && !r.dup) n++; }
