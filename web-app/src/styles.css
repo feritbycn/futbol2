@@ -2347,3 +2347,15 @@ body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
 /* genel taşma koruması: kutu içindeki başlık/yazılar kesilmeden sarılır (çok dilli uzun metinler) */
 .mbox b,.fcard b,.seg button{max-width:100%;overflow-wrap:anywhere;line-height:1.15}
 .seg button{min-width:0}
+
+/* V4.3.30b: maç sonu şeridi kutuya sığar (canlı şeritle aynı kompakt ölçü); bildirimler ~%25 küçük — yalnız boyut */
+.hdr .hlive-end{gap:4px}
+.hlive-end .hl-score{animation:none}
+.hlive-end .vsep{height:14px;margin:0}
+.hlive-end .hl-main{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px;min-width:0}
+.hlive-end .hl-center{font-size:10.5px;padding:0 7px;min-height:20px;gap:2px;line-height:1}
+.hlive-end .hl-pill,.hlive-end .hl-ic,.hlive-end svg.ico{max-height:16px}
+.hdr .hlive-end.c1 .hl-short{display:none}
+.hdr .hlive-end.c2{padding:0 4px;gap:3px;min-width:max-content}.hdr .hlive-end.c2 .hl-center{padding:0 5px;font-size:10px}.hdr .hlive-end.c2 .hl-ctxt{display:none}
+.mt-layer .mt{zoom:.74}
+@media (max-width:420px){.mt-layer .mt{zoom:.78}}

@@ -79,9 +79,9 @@ function HeaderCaps() {
     {L.st === 'play' ? <i className="hl-ldot" role="img" aria-label={tr ? 'Maç canlı' : 'Live'} /> : <LiveIcon st={L.st} tr={tr} />}<b className="hl-clock">{L.clock}</b>
     <span className="hl-main"><Crest18 id={L.home.id} size={14} /><span className="hl-short">{L.home.short}</span><Reds n={L.reds[0]} /><span key={L.score[0] + '-' + L.score[1]} className="hl-score">{L.score[0]} – {L.score[1]}</span><span className="hl-short">{L.away.short}</span><Reds n={L.reds[1]} /><Crest18 id={L.away.id} size={14} /></span>
     <span className="hl-arrow" aria-hidden>›</span></div>; }
-  if (vm.mode === 'ended' && vm.ended) { const E = vm.ended; return <div className="hlive" role="group" aria-label={tr ? 'Maç sonu' : 'Full time'}>
+  if (vm.mode === 'ended' && vm.ended) { const E = vm.ended; return <div ref={fitRef} className="hlive hlive-sm hlive-end" role="group" aria-label={tr ? 'Maç sonu' : 'Full time'}>
     <LiveIcon st="done" tr={tr} /><i className="vsep" />
-    <button className="hl-main" onClick={openEnd}><Crest18 id={E.home.id} /><span className="hl-short">{E.home.short}</span><span className="hl-score">{E.score[0]} – {E.score[1]}</span><span className="hl-short">{E.away.short}</span><Crest18 id={E.away.id} /></button>
+    <button className="hl-main" onClick={openEnd}><Crest18 id={E.home.id} size={14} /><span className="hl-short">{E.home.short}</span><span className="hl-score">{E.score[0]} – {E.score[1]}</span><span className="hl-short">{E.away.short}</span><Crest18 id={E.away.id} size={14} /></button>
     <i className="vsep" /><button className="hl-center" onClick={openEnd}><span className="hl-ctxt">{tr ? 'Sonucu Gör' : 'See result'}</span> ›</button></div>; }
   return <div className="hcaps">{dateCap}
     {vm.mode === 'seasonOver' ? <span className="hc hc-gold"><b>{tr ? 'Sezon Tamamlandı' : 'Season Complete'}</b></span> : <>
