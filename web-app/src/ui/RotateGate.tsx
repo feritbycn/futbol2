@@ -8,11 +8,12 @@ export function RotateGate() {
   useEffect(() => { const f = () => setE(readEnv()); addEventListener('resize', f); addEventListener('orientationchange', f); return () => { removeEventListener('resize', f); removeEventListener('orientationchange', f); }; }, []);
   useEffect(() => { document.body.classList.toggle('rotgate', needsRotate(e)); }, [e.w, e.h, e.touch]);
   if (!needsRotate(e)) return null;
-  return <div className="rotg" role="alertdialog" aria-live="polite">
+  return <div className="rotg" role="alertdialog" aria-live="polite" onClick={() => void lockLandscape()} style={{ cursor: 'pointer' }}>
     <div className="rotg-ph"><i /><span /></div>
     <h2>{tr ? 'Telefonunu yatay çevir' : 'Rotate your phone'}</h2>
     <p>{tr ? 'Futbol İmparatorluğu yatay ekranda oynanır.' : 'Football Empire is played in landscape.'}</p>
-    {supportsLock() && <button className="btn" onClick={() => void lockLandscape()}>{tr ? 'Tam ekran ve yatay kilitle' : 'Fullscreen & lock landscape'}</button>}
+    <button className="btn" onClick={() => void lockLandscape()}>{tr ? 'Dokun: tam ekran ve yatay' : 'Tap: fullscreen & landscape'}</button>
+    {!supportsLock() && <p style={{ fontSize: 12 }}>{tr ? 'Tarayıcın otomatik döndürmeyi desteklemiyorsa telefonu elle yatay çevir.' : 'If auto-rotate is unsupported, rotate the phone manually.'}</p>}
   </div>;
 }
 /** İlk dokunuşta (kullanıcı hareketi) dokunmatik telefonda yatay kilit/tam ekran denenir. */

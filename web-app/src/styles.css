@@ -2133,12 +2133,12 @@ textarea::-webkit-scrollbar,.ch-list::-webkit-scrollbar{width:6px}textarea::-web
 .modal{padding-top:env(safe-area-inset-top)}
 .sheet{width:100%;max-height:min(92dvh,calc(100% - env(safe-area-inset-top)));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .sheet>.row:last-child:has(button),.sheet>.btns:last-child,.sheet>.mfoot{position:sticky;bottom:calc(-14px - env(safe-area-inset-bottom));z-index:2;margin-inline:-2px;padding:8px 2px calc(env(safe-area-inset-bottom) + 2px);background:linear-gradient(180deg,rgba(5,13,38,0),#050d26 34%)}
-@media (min-width:700px){.modal{align-items:center;padding:16px}.sheet{border-radius:20px;max-width:min(640px,92vw);max-height:min(88dvh,900px)}}
+@media (min-width:700px){.modal{align-items:flex-end;padding:0 16px}.sheet{border-radius:20px 20px 0 0;max-width:min(640px,92vw);max-height:min(88dvh,900px)}}
 @media (min-width:1100px){.sheet{max-width:min(720px,60vw)}}
 @media (max-width:360px){.sheet{padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);font-size:13px}.sheet h3{font-size:16px}}
 @media (orientation:landscape) and (max-height:520px){
-  .modal{align-items:center;padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left))}
-  .sheet{max-width:min(780px,94vw);max-height:97dvh;border-radius:16px;padding:8px 12px calc(env(safe-area-inset-bottom) + 6px);font-size:13px}
+  .modal{align-items:flex-end;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+  .sheet{max-width:min(780px,94vw);max-height:92dvh;border-radius:16px 16px 0 0;padding:8px 12px calc(env(safe-area-inset-bottom) + 6px);font-size:13px}
   .sheet h3{font-size:15px;margin:2px 0 6px}.sheet .btn{min-height:36px;padding:4px 12px;font-size:13px}.sheet .sm{font-size:12px}
   .sheet>.row:last-child:has(button){bottom:-6px}
   .alm{max-width:min(560px,92vw)}
@@ -2202,3 +2202,17 @@ textarea::-webkit-scrollbar,.ch-list::-webkit-scrollbar{width:6px}textarea::-web
 .xf-h{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:13px}.xf-h:last-child{border:0}
 .xf-pick{display:flex;flex-direction:column;gap:10px;width:min(520px,96vw);max-height:88vh}.xf-list{overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0}.xf-it{display:flex;gap:10px;align-items:center;text-align:left;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:6px;color:inherit;min-height:56px}.xf-it:disabled{opacity:.5}.xf-in{display:flex;flex-direction:column;min-width:0}.xf-ul{margin:0;padding-left:18px;font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:6px}
 @media (max-width:640px){.xf-stage{grid-template-columns:1fr;gap:10px}.xf-mid{min-height:44px;transform:rotate(90deg)}.xf-beam{left:20%;right:20%}}
+
+/* V4.3.23: seçim menüleri ortada kalır, onay/bilgi pencereleri altta */
+.modal:has(.sel-l){align-items:center!important}
+
+/* V4.3.23: kariyer geçmişi modern düzen (geniş ekranı doldurur) */
+.mc{width:100%}.mc-g{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.mc-t{align-items:flex-start;text-align:start;padding:12px;position:relative;overflow:hidden}.mc-t small{text-align:start}.mc-t b{font-size:22px;color:#fff}
+.mc-t::after{content:"";position:absolute;inset:auto -20px -24px auto;width:70px;height:70px;border-radius:50%;background:radial-gradient(#e6b84a22,transparent 70%)}
+.mc-hero{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;padding:14px 16px;border-radius:16px;border:1px solid #c7942a;background:linear-gradient(135deg,#142c66,#0a1330 70%)}
+.mc-hl{display:flex;flex-direction:column;min-width:140px}.mc-hl small{opacity:.75}.mc-hl b{font-size:38px;line-height:1.1;color:#f3d98b}.mc-hl span{font-size:12px;opacity:.8}
+.mc-hr{flex:1 1 260px;display:flex;flex-direction:column;gap:8px}.mc-bar{display:flex;height:14px;border-radius:8px;overflow:hidden;background:#1f2f5c}.mc-bar i{display:block;height:100%}
+.mc-lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.mc-lg u{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:5px}
+.mc-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+@media (min-width:900px){.mc-g{grid-template-columns:repeat(4,1fr)}}
