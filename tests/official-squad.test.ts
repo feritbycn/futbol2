@@ -20,7 +20,7 @@ describe('10/64 resmi klan kadrosu', () => {
     expect(new Set(a.players.map((p) => p.id)).size).toBe(22); expect((await war.official.get(A[1])).players[0].id).not.toBe(a.players[0].id);
   });
   it('savaş: resmi kadro oynar, maç kaydında aynı oyuncu kimlikleri görünür; RP yalnız resmi sonuçtan kazanılır ve tekrar sayılmaz', async () => {
-    const { war, clock, A, B, st } = await mk(); for (const g of [A, B]) expect(await war.queueWar(g[0], 5)).toEqual({ ok: true }); const [id] = await war.matchmake(); clock.t += 3_600_000 + 1; await war.advance(); clock.t += 300_000 + 1; await war.advance(); const w = (await war.getWar(id))!; expect(w.status).toBe('done');
+    const { war, clock, A, B, st } = await mk(); for (const g of [A, B]) expect(await war.queueWar(g[0], 5)).toMatchObject({ ok: true }); const [id] = await war.matchmake(); clock.t += 3_600_000 + 1; await war.advance(); clock.t += 300_000 + 1; await war.advance(); const w = (await war.getWar(id))!; expect(w.status).toBe('done');
     const m = w.matches[0]; const sqA = await war.official.get(m.a); expect(m.la!.length).toBe(11); expect(m.la!.every((x) => sqA.players.some((p) => p.id === x))).toBe(true);
     const total = (await Promise.all([...w.rosterA, ...w.rosterB].map(async (u) => (await war.official.get(u)).rp))).reduce((x, y) => x + y, 0); expect(total).toBeGreaterThan(0);
     const u0 = m.a; const before = (await war.official.get(u0)).rp; await war.official.credit(u0, 30, `${w.id}:0`); expect((await war.official.get(u0)).rp).toBe(before); void st;

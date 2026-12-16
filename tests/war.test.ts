@@ -18,7 +18,7 @@ async function world(sizes: number[]) {
 }
 const bal = async (st: MemoryStore, id: number) => (await st.kvGet(`clan:${id}`)).balance as number;
 async function fight(w: Awaited<ReturnType<typeof world>>, size: 5 | 10 | 20, a = 0, b = 1) {
-  expect(await w.war.queueWar(w.clans[a].users[0], size)).toEqual({ ok: true }); expect(await w.war.queueWar(w.clans[b].users[0], size)).toEqual({ ok: true });
+  expect(await w.war.queueWar(w.clans[a].users[0], size)).toMatchObject({ ok: true }); expect(await w.war.queueWar(w.clans[b].users[0], size)).toMatchObject({ ok: true });
   const made = await w.war.matchmake(); expect(made.length).toBe(1); const id = made[0];
   w.clock.t += 3_600_000 + 1; await w.war.advance(); w.clock.t += 300_000 + 1; await w.war.advance(); return id;
 }
@@ -38,8 +38,8 @@ describe('klan savaşları (8, 13, 14, 15)', () => {
     const w = await world([10, 10]); expect(await w.war.queueWar(w.clans[0].users[3], 5)).toEqual({ error: 'forbidden' });
     expect(await w.war.queueWar(w.clans[0].users[0], 5, [...w.clans[1].users.slice(0, 5)])).toEqual({ error: 'bad_roster' });
     expect(await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 4))).toEqual({ error: 'bad_roster' });
-    expect(await w.svc.setRole(w.clans[0].users[0], w.clans[0].users[1], 'deputy')).toEqual({ ok: true }); expect(await w.war.queueWar(w.clans[0].users[1], 5, w.clans[0].users.slice(5, 10))).toEqual({ ok: true });
-    expect(await w.war.queueWar(w.clans[0].users[0], 5)).toEqual({ error: 'already_queued' });
+    expect(await w.svc.setRole(w.clans[0].users[0], w.clans[0].users[1], 'deputy')).toEqual({ ok: true }); expect(await w.war.queueWar(w.clans[0].users[1], 5, w.clans[0].users.slice(5, 10))).toMatchObject({ ok: true });
+    expect(await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(5, 10))).toEqual({ error: 'player_busy' });
   });
   it('kadro kilit zamanından sonra değiştirilemez; ayrılan temsilci kilitte yedekle değişir ve sayı eşit kalır', async () => {
     const w = await world([8, 8]); await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5)); await w.war.queueWar(w.clans[1].users[0], 5);
@@ -68,9 +68,13 @@ describe('klan savaşları (8, 13, 14, 15)', () => {
     const w = await world([10, 10]); const id = await fight(w, 10); const war = (await w.war.getWar(id))!; const wins = war.matches.filter((m) => m.ga > m.gb).length;
     const a = await w.st.kvGet(`clan:${w.clans[0].id}`); expect(a.day.wins).toBe(wins);
   });
-  it('günde bir savaş sınırı ve aktif savaş varken ikinci kuyruk engellenir', async () => {
+  it('çoklu savaş: 10 üyeli klan iki ayrı 5v5 ekibi kurar; oyuncu tek aktif savaşta; üçüncü ekip için boş üye yok; kendi ekipleri eşleşmez', async () => {
     const w = await world([10, 10, 10]); await w.war.queueWar(w.clans[0].users[0], 5); await w.war.queueWar(w.clans[1].users[0], 5); await w.war.matchmake();
-    expect(await w.war.queueWar(w.clans[0].users[0], 5)).toEqual({ error: 'war_active' });
+    const t2: any = await w.war.queueWar(w.clans[0].users[0], 5); expect(t2.ok).toBe(true);
+    expect(await w.war.queueWar(w.clans[0].users[0], 5)).toEqual({ error: 'not_enough_free' });
+    const me: any = await w.war.me(w.clans[0].users[0]); expect(me.actives.length).toBe(1); expect(me.queues.length).toBe(1); const inWar = new Set<number>([...me.actives[0].rosterA, ...me.actives[0].rosterB]); for (const u of me.queues[0].roster) expect(me.actives[0].rosterA.includes(u)).toBe(false); void inWar;
+    await w.war.matchmake(); const m2: any = await w.war.me(w.clans[0].users[0]); expect(m2.actives.every((x: any) => x.a !== x.b)).toBe(true);
+    expect(await w.war.cancelQueue(w.clans[0].users[0], t2.id)).toEqual({ ok: true });
   });
   it('rakip analizi yalnızca kamuya açık gerçek veri içerir (taktik yok)', async () => {
     const w = await world([8, 8]); const id = await fight(w, 5); const a: any = await w.war.analysis(w.clans[0].users[0], id);

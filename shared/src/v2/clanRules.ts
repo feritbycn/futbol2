@@ -8,7 +8,7 @@ export const weekKey = (ts: number) => Math.floor((istDay(ts) + 3) / 7); // Paza
 export interface ClanCfg {
   ad: { enabled: boolean; perView: number; perAccountPerDay: number; monthlyCap: number; reservationMs: number };
   tasks: { login: { reward: number; frac: number }; wins: { goal: number; reward: number }; practice: { frac: number; reward: number }; donation: { goal: number; reward: number }; official: { members: number; reward: number }; weeklyWins: { goal: number; reward: number }; dailyCap: number; weeklyCap: number; clanWinReward: number; personalLogin: number };
-  war: { winReward: number; perDay: number; lockMs: number };
+  war: { winReward: number; perDay: number; lockMs: number; maxActive: number; diffPct5: number; diffPct10: number };
   fees: Record<string, number>;
   memberCaps: number[]; centerLevels: number[]; startCap: number;
   center: { baseCost: number; maxLevel: number }; xp: { win: number; draw: number; loss: number; champion: number; podium: number; top10: number }; levelSyncDaily: number; createFee: number; practiceMs: number;
@@ -17,7 +17,7 @@ export interface ClanCfg {
 export const DEFAULT_CLAN_CFG: ClanCfg = {
   ad: { enabled: false, perView: 150, perAccountPerDay: 1, monthlyCap: 100_000, reservationMs: 15 * 60_000 },
   tasks: { login: { reward: 200, frac: 0.75 }, wins: { goal: 10, reward: 500 }, practice: { frac: 0.75, reward: 300 }, donation: { goal: 20_000, reward: 500 }, official: { members: 10, reward: 750 }, weeklyWins: { goal: 50, reward: 2500 }, dailyCap: 1500, weeklyCap: 8000, clanWinReward: 250, personalLogin: 0 },
-  war: { winReward: 250, perDay: 1, lockMs: 3_600_000 },
+  war: { winReward: 250, perDay: 3, lockMs: 3_600_000, maxActive: 2, diffPct5: 5, diffPct10: 10 },
   fees: { friendly: 0, weekly: 0, amateur: 5000, rising: 10000, continents: 15000, europe: 30000, champions: 50000, world: 75000 },
   startCap: 20, centerLevels: [5, 10, 15, 20], memberCaps: [25, 30, 40, 50],
   // 15/64: merkez tesisi (klan XP'den ayrı): seviye başına maliyet = baseCost × mevcut seviye, kasadan atomik; klan XP yalnız resmi sportif olaylardan
