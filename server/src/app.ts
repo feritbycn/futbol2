@@ -21,6 +21,7 @@ import { SystemMod } from './chatSys';
 import { SimClans } from './simClan';
 import { ChatGate } from './chatGate';
 import { ChatAi } from './chatAi';
+import { WeeklyRewards } from './weeklyRewards';
 import { registerRoles } from './rolesRoutes';
 import { Cases } from './cases';
 import { registerCases } from './casesRoutes';
@@ -490,7 +491,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });
-  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clan', 'clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam', 'feedback', 'complaints', 'chat', 'cases', 'vdDeal', 'vdwatch', 'prematch'])); registerPush(app, push, auth); pushRef = push;
+  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clan', 'globalRank', 'clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam', 'feedback', 'complaints', 'chat', 'cases', 'vdDeal', 'vdwatch', 'prematch'])); registerPush(app, push, auth); pushRef = push;
   clans.onEvent = async (e) => { // başvuru/karar/davet bildirimleri: idempotent anahtar; hata üyelik işlemini bozmaz; başvuru notu/kişisel veri taşımaz
     const c = await clans.clanOf(e.uid).catch(() => undefined); const cl = await store.kvGet(`clan:${e.clanId}`) as any;
     if (e.type === 'apply') { for (const m of Object.values(cl?.members || {}) as any[]) if (['leader', 'deputy', 'officer'].includes(m.role) && S.can(m.role, 'approve')) await push.notify(m.userId, e.key, { tpl: 'clanApply', go: 'clanApps', params: { name: cl?.name || '' } }); }
@@ -509,6 +510,13 @@ export function createApp(store: Store, cfg: Cfg) {
   contrib.attach(); registerContrib(app, contrib, auth);
   const grank = new GlobalRank(store, clans, contrib, { stadium: async (id) => cstad.summary(id), power: async (u) => war.official.rating(await war.official.get(u)) }, cfg.now || Date.now); registerGlobalRank(app, grank, auth, { optUid: async (q) => { try { const tk = (q.headers.authorization || '').replace('Bearer ', ''); if (!tk) return null; const p = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(p.id); return u && !u.banned && (p.tv ?? 0) === (await tvOf(p.id)) ? u.id : null; } catch { return null; } }, setAvatar: async (u, id) => { if (id) await store.kvPut(`avatar:${u}`, id); else await store.kvDel(`avatar:${u}`); } });
   grank.pids = pids; grank.friendIds = (u) => (socialSvc ? socialSvc.friendIds(u) : Promise.resolve([])); grank.audit = (e) => adminAuth.audit(e);
+  const wrew = new WeeklyRewards(store, grank, clans, cfg.now || Date.now); wrew.audit = (e) => adminAuth.audit(e); wrew.notify = async (u) => { await push.notify(u, `wkr:${u}:${Date.now()}`, { tpl: 'wkReward', go: 'globalRank', params: {} }); };
+  { const t = setInterval(() => { void wrew.settle().catch(() => undefined); }, 15 * 60_000); (t as any).unref?.(); }
+  app.get('/api/rankings/rewards', auth, async (q, r) => { await wrew.settle().catch(() => undefined); r.json({ items: (await wrew.list((q as any).user.id)).slice().reverse() }); });
+  app.post('/api/rankings/rewards/claim/:id', auth, async (q, r) => { const o = await wrew.claim((q as any).user.id, String(q.params.id)); if ('error' in o) return r.status(o.error === 'unknown' ? 404 : 409).json(o); r.json({ ok: true, reward: o.item }); });
+  app.get('/admin/rank-rewards', admin, async (_q, r) => r.json({ cfg: await wrew.cfg(), recent: await wrew.recent() }));
+  app.put('/admin/rank-rewards', admin, async (q, r) => { const o = await wrew.setCfg({ ...(q.body || {}) }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/admin/rank-rewards/run', admin, async (q, r) => { const wk = Number(q.body?.wk); r.json(await wrew.settle(Number.isInteger(wk) ? wk : undefined)); });
   // V4.0.9 Aşama 70: iki para birimli ekonomi geçişi (varsayılan KAPALI; canlıya alma yalnız kurucu: /admin/eco2 kuralsız yol = owner)
   const eco2 = new Eco2(store, cfg.now || Date.now); eco2.audit = (e) => adminAuth.audit(e);
   app.get('/api/eco2/config', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), async (_q, r) => r.json(eco2.pub(await eco2.cfg())));

@@ -1,0 +1,47 @@
+// Aşama 93: haftalık sıralama ödülleri. Yalnız GERÇEK, aktif oyuncular/klanlar (GlobalRank.collect: yasaklı/misafir/test karantina/simülasyon hariç) ödül alır.
+// Ödüller tek seferliktir (kayıt kimliği hafta+sıra+hedef), yönetilebilir ve kullanıcı "Ödülü Al" ile alır; klan kasası ödülü idempotent anahtarla doğrudan kasaya yazılır.
+import * as S from '@fi/shared';
+import type { Store } from './store';
+import type { GlobalRank } from './globalRank';
+import type { ClanService } from './clan';
+
+export interface WrCfg { version: number; enabled: boolean; user: { gold: number; diamonds: number; pack: 'premium' | 'gold' | 'silver' }[]; clan: { treasury: number; diamondsPerMember: number }[] }
+export const WR_DEFAULTS: WrCfg = { version: 1, enabled: true, user: [{ gold: 250_000, diamonds: 100, pack: 'premium' }, { gold: 150_000, diamonds: 60, pack: 'gold' }, { gold: 75_000, diamonds: 30, pack: 'silver' }], clan: [{ treasury: 1_000_000, diamondsPerMember: 30 }, { treasury: 500_000, diamondsPerMember: 20 }, { treasury: 250_000, diamondsPerMember: 10 }] };
+export interface WrItem { id: string; wk: number; scope: 'user' | 'clan'; rank: number; gold: number; diamonds: number; pack?: string; clan?: string; state: 'granted' | 'claimed'; at: number; claimedAt?: number }
+const num = (v: any, hi = 1e9) => Number.isInteger(v) && v >= 0 && v <= hi;
+
+export class WeeklyRewards {
+  notify?: (uid: number, it: WrItem) => void | Promise<void>; audit?: (e: any) => void;
+  constructor(private store: Store, private grank: GlobalRank, private clans: ClanService, private now: () => number = Date.now) {}
+  async cfg(): Promise<WrCfg> { const c = ((await this.store.kvGet('wkrew:cfg')) as Partial<WrCfg> | undefined) || {}; return { ...WR_DEFAULTS, ...c, user: c.user || WR_DEFAULTS.user, clan: c.clan || WR_DEFAULTS.clan }; }
+  async setCfg(p: any, by: string): Promise<{ ok: true; cfg: WrCfg } | { ok: false; err: string }> {
+    if (!p || String(p.reason || '').trim().length < 3) return { ok: false, err: 'reason_required' }; const b = await this.cfg(); const n: WrCfg = { ...b };
+    if (p.enabled !== undefined) { if (typeof p.enabled !== 'boolean') return { ok: false, err: 'invalid:enabled' }; n.enabled = p.enabled; }
+    if (p.user !== undefined) { if (!Array.isArray(p.user) || p.user.length !== 3 || p.user.some((x: any) => !num(x?.gold) || !num(x?.diamonds, 100000) || !['premium', 'gold', 'silver'].includes(x?.pack))) return { ok: false, err: 'invalid:user' }; n.user = p.user.map((x: any) => ({ gold: x.gold, diamonds: x.diamonds, pack: x.pack })); }
+    if (p.clan !== undefined) { if (!Array.isArray(p.clan) || p.clan.length !== 3 || p.clan.some((x: any) => !num(x?.treasury, 1e10) || !num(x?.diamondsPerMember, 100000))) return { ok: false, err: 'invalid:clan' }; n.clan = p.clan.map((x: any) => ({ treasury: x.treasury, diamondsPerMember: x.diamondsPerMember })); }
+    n.version = b.version + 1; await this.store.kvPut('wkrew:cfg', n); this.audit?.({ method: 'GAME', path: 'wkrew.cfg', admin: by, before: b, after: n, reason: String(p.reason).slice(0, 200), status: 200 }); return { ok: true, cfg: n };
+  }
+  private async grant(uid: number, it: WrItem): Promise<boolean> {
+    let added = false; await this.store.kvUpdate<WrItem[]>(`wkrew:u:${uid}`, (cur) => { const l = cur || []; if (l.some((x) => x.id === it.id)) return undefined; added = true; return [...l, it].slice(-200); });
+    if (added) { try { await this.notify?.(uid, it); } catch { /* bildirim hatası ödülü bozmaz */ } } return added;
+  }
+  /** Geçen haftanın sonuçlarını dağıtır. Tekrar çağrılması güvenlidir (idempotent). */
+  async settle(wk = S.weekKey(this.now()) - 1): Promise<{ wk: number; users: number; clans: number; skipped?: string }> {
+    const cfg = await this.cfg(); if (!cfg.enabled) return { wk, users: 0, clans: 0, skipped: 'disabled' }; if (await this.store.kvGet(`wkrew:done:${wk}`)) return { wk, users: 0, clans: 0, skipped: 'done' };
+    let users = 0, clans = 0; const at = this.now();
+    for (const r of await this.grank.weekTop('user', wk, 3)) { const t = cfg.user[r.rank - 1]; if (!t) continue; if (await this.grant(r.id, { id: `u:${wk}:${r.id}`, wk, scope: 'user', rank: r.rank, gold: t.gold, diamonds: t.diamonds, pack: t.pack, state: 'granted', at })) users++; }
+    for (const r of await this.grank.weekTop('clan', wk, 3)) {
+      const t = cfg.clan[r.rank - 1]; if (!t) continue; const c = await this.clans.getPublic(r.id); if (!c) continue;
+      if (t.treasury > 0) { await this.clans.creditPublic(c, t.treasury, `wkrew:${wk}:${c.id}`, `wkrew:${wk}`, `Haftalık klan sıralaması ${r.rank}. ödülü`); await this.clans.savePublic(c); }
+      for (const uid of await this.grank.activeMembers(c, wk)) if (t.diamondsPerMember > 0 && (await this.grant(uid, { id: `c:${wk}:${c.id}:${uid}`, wk, scope: 'clan', rank: r.rank, gold: 0, diamonds: t.diamondsPerMember, clan: c.name, state: 'granted', at }))) clans++;
+    }
+    await this.store.kvPut(`wkrew:done:${wk}`, { at, users, clans }); return { wk, users, clans };
+  }
+  async list(uid: number): Promise<WrItem[]> { return ((await this.store.kvGet(`wkrew:u:${uid}`)) as WrItem[] | undefined) || []; }
+  /** Atomik: yalnız 'granted' → 'claimed'; ikinci istek ödülü tekrar vermez. İstemci bakiyeyi yalnız başarılı yanıtta bir kez uygular. */
+  async claim(uid: number, id: string): Promise<{ ok: true; item: WrItem } | { error: string }> {
+    let found: WrItem | undefined, err = 'unknown'; await this.store.kvUpdate<WrItem[]>(`wkrew:u:${uid}`, (cur) => { const l = cur || []; const it = l.find((x) => x.id === id); if (!it) return undefined; if (it.state === 'claimed') { err = 'already_claimed'; return undefined; } it.state = 'claimed'; it.claimedAt = this.now(); found = { ...it }; return l; });
+    return found ? { ok: true, item: found } : { error: err };
+  }
+  async recent(): Promise<any[]> { return (await this.store.kvList('wkrew:done:')).map((x) => ({ wk: Number(String(x.key).split(':').pop()), ...(x.value as any) })).sort((a, b) => b.wk - a.wk).slice(0, 20); }
+}

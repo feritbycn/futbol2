@@ -75,6 +75,10 @@ export class GlobalRank {
       case 'predict': { const u = (await this.store.kvGet(`skx:${uid}`)) as any; if (!u) return null; const t = this.now(); if (per === 'all') return { score: u.tp || 0, sub: u.correct || 0 }; const key = ({ wk: weekKey(t), mo: new Date(t).toISOString().slice(0, 7), se: String(new Date(t).getUTCMonth() >= 6 ? new Date(t).getUTCFullYear() : new Date(t).getUTCFullYear() - 1) } as any)[per]; const c = u.per?.[({ wk: 'week', mo: 'month', se: 'season' } as any)[per]]; return { score: c && c.key === key ? c.tp : 0, sub: u.correct || 0 }; }
     } return null;
   }
+  /** Belirli bir haftanın GERÇEK ilk n sırası (simülasyon, yasaklı, misafir ve test karantinası hariç). */
+  async weekTop(scope: Scope, wk: number, n: number): Promise<{ rank: number; id: number; score: number }[]> { return (await this.collect(scope, 'sport', 'wk', String(wk))).slice(0, n).map((r, i) => ({ rank: i + 1, id: r.id, score: r.score })); }
+  /** O hafta sportif puanı olan klan üyeleri ("uygun aktif üye"). */
+  async activeMembers(c: Clan, wk: number): Promise<number[]> { const out: number[] = []; for (const m of Object.values(c.members)) { if (!(await this.userOk(m.userId))) continue; if ((await this.userSport(m.userId, 'wk', String(wk))).pts > 0) out.push(m.userId); } return out; }
   /** Sayfalı tablo + benim sıram. İstemci puan gönderemez: bu sınıfta yazma yolu yoktur. */
   /** Gerçek (simülasyon HARİÇ) hafta etkinliği: o haftada sportif puanı > 0 olan gerçek oyuncu/klan sayısı. */
   async realCount(scope: Scope, wk: number): Promise<number> { return (await this.collect(scope, 'sport', 'wk', String(wk))).length; }

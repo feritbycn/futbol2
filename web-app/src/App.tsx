@@ -42,6 +42,7 @@ import { FanClubScreen } from './screens/fanClub';
 import { SupportScreen } from './screens/support';
 import { FeedbackScreen } from './screens/feedback';
 import { RewardPopup } from './ui/FeedbackUi';
+import { WeeklyReward } from './ui/WeeklyReward';
 import { SimWelcome } from './ui/SimWelcome';
 import { BanScreen, ContactScreen } from './screens/banScreen';
 import { AccountScreen } from './screens/account';
@@ -161,5 +162,5 @@ export function App() {
   const C = screen === 'team' && save?.pendingClub ? ClubCreate : needsTeam(save, screen) ? NeedTeam : screen === 'home' && save?.pendingClub ? ManagerHome : SCREENS[screen] || Home; // Takım sekmesi: takım henüz kurulmadıysa kurulum ekranı
   if (ban.banned) return <BanScreen />;
   if (guardHit) return <div className="app" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24, background: '#081326', color: '#fff', minHeight: '100vh' }}><div><h2 className="gold">{(save?.lang || 'tr') === 'en' ? 'Security violation detected' : 'Güvenlik ihlali tespit edildi'}</h2><p className="sm mut">{(save?.lang || 'tr') === 'en' ? 'A tool that modifies the game (patcher, memory editor or hook) or a modified app was detected on this device. Remove it and reinstall the official app from the store.' : 'Bu cihazda oyunu değiştiren bir araç (yama, bellek düzenleyici, hook) ya da değiştirilmiş uygulama tespit edildi. Aracı kaldırıp uygulamayı resmî mağazadan yeniden yükleyin.'}</p></div></div>;
-  return <div className="app"><RotateGate /><ConfirmHost /><RewardPopup /><SimWelcome /><AlertHost /><LiveBubble /><AwayDigest /><MarketPicker /><NewSeasonSplash /><CardDefs /><ScreenBoundary screenKey={screen}><C /></ScreenBoundary><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay />{toast && <div className="toast" role="status" aria-live="polite"><span className="toast-ic" aria-hidden>🔔</span><span className="toast-tx">{toast}</span></div>}</div>;
+  return <div className="app"><RotateGate /><ConfirmHost /><RewardPopup /><SimWelcome /><WeeklyReward /><AlertHost /><LiveBubble /><AwayDigest /><MarketPicker /><NewSeasonSplash /><CardDefs /><ScreenBoundary screenKey={screen}><C /></ScreenBoundary><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay />{toast && <div className="toast" role="status" aria-live="polite"><span className="toast-ic" aria-hidden>🔔</span><span className="toast-tx">{toast}</span></div>}</div>;
 }
