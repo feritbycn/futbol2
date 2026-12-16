@@ -205,7 +205,7 @@ export class ClanService {
       if (await this.clanIdOf(uid)) return { error: 'already_in_clan' };
       const name = p.name.trim(), tag = normTag(p.tag); if (!/^[\p{L}\p{N} _.-]{3,24}$/u.test(name)) return { error: 'invalid' }; { const tc = tagCheck(tag); if (tc !== 'ok') return { error: tc === 'invalid' ? 'invalid' : 'tag_' + tc }; }
       const all = await this.listClans(); if (all.some((c) => c.name.toLowerCase() === name.toLowerCase())) return { error: 'name_taken' }; if (all.some((c) => tagSkeleton(c.tag) === tagSkeleton(tag))) return { error: 'tag_taken' };
-      const cd = (await this.store.kvGet(`leftat:${uid}`)) as number | undefined; if (cd && this.now() - cd < 24 * 3600_000) return { error: 'switch_cooldown' };
+      if ((await this.cdLeft(uid)) > 0) return { error: 'switch_cooldown' };
       const nid = ((await this.store.kvGet('clannext')) as number | undefined) || 1; await this.store.kvPut('clannext', nid + 1); const t = this.now();
       const c: Clan = { id: nid, name, tag, desc: (p.desc || '').slice(0, 200), crest: p.crest || 'c01', leaderId: uid, createdAt: t, centerLevel: 1, xp: 0, prestige: 10, motivation: 50, seen: [], fans: 1000, fanSeen: [], balance: 0,
         members: { [uid]: { userId: uid, name: uname, role: 'leader', joinedAt: t, lastActive: t } }, joinMode: p.joinMode || 'approval', minLevel: 0, applications: [], invites: [],
@@ -219,7 +219,7 @@ export class ClanService {
     return this.lock(async () => {
       if (await this.clanIdOf(uid)) return { error: 'already_in_clan' };
       const c = await this.getClan(clanId); if (!c || !Object.keys(c.members).length) return { error: 'not_found' }; const cfg = await this.cfg(); await this.expireClan(c);
-      const cd = (await this.store.kvGet(`leftat:${uid}`)) as number | undefined; if (cd && this.now() - cd < 24 * 3600_000) return { error: 'switch_cooldown' };
+      if ((await this.cdLeft(uid)) > 0) return { error: 'switch_cooldown' };
       const nt = cleanNote(ctx?.note); if (!nt.ok) return { error: nt.error };
       if (nt.text) { const sc = screenMsg(nt.text); if (!sc.ok) return { error: 'note_blocked' }; nt.text = sc.text; }
       const chips = Array.isArray(ctx?.chips) ? [...new Set((ctx!.chips as unknown[]).filter((x): x is string => typeof x === 'string' && (CHIPS as readonly string[]).includes(x)))] : [];
@@ -308,11 +308,21 @@ export class ClanService {
   }
   /** Aşama 37: klan bağı bitince eski üyelerle pazar engeli süresi başlar (gm:brk). */
   private async markBreak(uid: number, others: string[]) { const at = this.now(); for (const o of others.slice(0, 60)) { const b = Number(o); if (!b || b === uid) continue; await this.store.kvPut(`gm:brk:${uid < b ? `${uid}|${b}` : `${b}|${uid}`}`, { at }); } }
+  // V4.3.15 (Aşama 25): gönüllü ayrılışta klan değiştirme bekleme süresi. Sunucu saatiyle; istemci saati/cihaz/oturum etkilemez.
+  async cdCfg(): Promise<{ enabled: boolean; minutes: number }> { const v = (await this.store.kvGet('clancd:cfg')) as any; return { enabled: v?.enabled !== false, minutes: Math.min(1440, Math.max(1, Math.round(Number(v?.minutes) || 60))) }; }
+  async cdSetCfg(p: { enabled?: boolean; minutes?: number }, who: string): Promise<{ ok: true; cfg: { enabled: boolean; minutes: number } } | Err> { const c = await this.cdCfg(); if (typeof p.enabled === 'boolean') c.enabled = p.enabled; if (p.minutes !== undefined) { const m = Math.round(Number(p.minutes)); if (!(m >= 1 && m <= 1440)) return { error: 'invalid' }; c.minutes = m; } await this.store.kvPut('clancd:cfg', c); await this.store.kvPut(`clancd:log:${this.now()}`, { who, c }); return { ok: true as const, cfg: c }; }
+  private async cdStart(uid: number, clanId: number) { if (uid <= 0) return; const c = await this.cdCfg(); if (!c.enabled) return; await this.store.kvPut(`clancd:u:${uid}`, { at: this.now(), until: this.now() + c.minutes * 60_000, clanId, notified: false }); }
+  /** Kalan bekleme (ms); sistem kapalıysa veya süre dolduysa 0. */
+  async cdLeft(uid: number): Promise<number> { if (uid <= 0) return 0; const v = (await this.store.kvGet(`clancd:u:${uid}`)) as { until: number } | undefined; if (!v) return 0; if (!(await this.cdCfg()).enabled) return 0; return Math.max(0, v.until - this.now()); }
+  async cdInfo(uid: number) { const left = await this.cdLeft(uid); const v = (await this.store.kvGet(`clancd:u:${uid}`)) as any; return { active: left > 0, leftMs: left, until: left > 0 ? v.until : 0, serverNow: this.now(), clanId: left > 0 ? v.clanId : 0, ...(await this.cdCfg()) }; }
+  async cdClear(uid: number): Promise<boolean> { const v = await this.store.kvGet(`clancd:u:${uid}`); if (!v) return false; await this.store.kvDel(`clancd:u:${uid}`); return true; }
+  /** Süresi biten oyunculara tek seferlik bildirim. */
+  async cdTick(notify: (uid: number) => Promise<void>): Promise<number> { let n = 0; for (const e of await this.store.kvList('clancd:u:')) { const v = e.value as any; if (!v || v.notified || v.until > this.now()) continue; const uid = Number(String(e.key).split(':').pop()); await this.store.kvPut(`clancd:u:${uid}`, { ...v, notified: true }); if ((await this.cdCfg()).enabled) { await notify(uid).catch(() => undefined); n++; } } return n; }
   async leave(uid: number): Promise<{ ok: true } | Err> {
     return this.lock(async () => {
       const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' };
       if (c.leaderId === uid && Object.keys(c.members).length > 1) return { error: 'transfer_leadership_first' };
-      await this.markBreak(uid, Object.keys(c.members)); delete c.members[uid]; await this.store.kvDel(`userclan:${uid}`); await this.store.kvPut(`leftat:${uid}`, this.now()); await this.ap.revokeIssuer(c.id, uid, uid);
+      await this.markBreak(uid, Object.keys(c.members)); delete c.members[uid]; await this.store.kvDel(`userclan:${uid}`); await this.store.kvPut(`leftat:${uid}`, this.now()); await this.cdStart(uid, c.id); await this.ap.revokeIssuer(c.id, uid, uid);
       if (!Object.keys(c.members).length) { c.balance = c.balance; await this.putClan({ ...c, members: {} }); } else await this.putClan(c);
       await this.news(c.id, 'member_leave', { uid }); return { ok: true as const };
     });

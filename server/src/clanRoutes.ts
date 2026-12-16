@@ -42,6 +42,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   R.post('/me/level', async (req, res) => { const n = Number(req.body?.level), x = Number(req.body?.xp ?? 0); if (!Number.isInteger(n) || n < 1 || n > 200 || !Number.isFinite(x) || x < 0 || x > 1e7) return res.status(400).json({ error: 'invalid' }); res.json({ ok: true, ...(await svc.syncLevel(uid(req), n, x)) }); });
   R.post('/clan/center/upgrade', async (req, res) => send(res, await svc.upgradeCenter(uid(req))));
   R.post('/clan/join', async (req, res) => { const b = S1(z.object({ clanId: z.number().int(), note: z.string().max(1500).optional(), chips: z.array(z.string().max(20)).max(6).optional(), code: z.string().max(8).optional(), token: z.string().max(64).optional() }), req, res); if (!b) return; send(res, await svc.join(uid(req), uname(req), b.clanId, b)); });
+  R.get('/clan/cooldown', async (req, res) => res.json(await svc.cdInfo(uid(req))));
   R.post('/clan/leave', async (req, res) => send(res, await svc.leave(uid(req))));
   R.post('/clan/approve', async (req, res) => { const b = S1(z.object({ userId: z.number().int(), accept: z.boolean(), reason: z.string().max(200).optional() }), req, res); if (!b) return; send(res, await svc.approve(uid(req), b.userId, b.accept, b.reason)); });
   R.post('/clan/invite', async (req, res) => { const b = S1(z.object({ userId: z.number().int() }), req, res); if (!b) return; send(res, await svc.invite(uid(req), b.userId)); });

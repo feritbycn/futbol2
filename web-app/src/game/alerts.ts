@@ -43,7 +43,7 @@ export function expire() { const t = now(); const dead = useAlerts.getState().pe
 /** Uyarı ekle. Aynı anahtar (key) bekliyorsa tek olay olarak gruplanır; daha önce onaylanmış sunucu olayı tekrar gösterilmez. */
 export function raise(a: { key: string; sev: Sev; cat: ACat; title: string; msg: string; go?: string; params?: any; ttlMs?: number; serverId?: string; tone?: Alert['tone'] }) {
   const t = now();
-  upd((s) => { const ex = s.pending.find((x) => x.key === a.key); if (ex) { ex.count += 1; ex.msg = a.msg; ex.at = t; return { ...s, pending: [...s.pending] }; }
+  upd((s) => { const ex = s.pending.find((x) => x.key === a.key); if (ex && a.key.startsWith('srv:')) return s; if (ex) { ex.count += 1; ex.msg = a.msg; ex.at = t; return { ...s, pending: [...s.pending] }; }
     if (s.hist.some((h) => h.key === a.key && h.serverId && h.serverId === a.serverId)) return s;
     const n: Alert = { id: `${t.toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, key: a.key, sev: a.sev, cat: a.cat, title: a.title, msg: a.msg, go: a.go, params: a.params, at: t, until: a.ttlMs ? t + a.ttlMs : undefined, count: 1, serverId: a.serverId, tone: a.tone || (a.sev === 'info' ? 'blue' : a.sev === 'time' ? 'gold' : 'red') };
     return { ...s, pending: [...s.pending, n] }; });
@@ -63,7 +63,9 @@ export function summary(): { n: number; top: Alert | undefined } { const p = use
 export async function syncServer(api: (m: string, p: string, b?: any) => Promise<{ ok: boolean; data: any }>, lang: 'tr' | 'en' = 'tr') {
   const q = useAlerts.getState().ackq; if (q.length) { const r = await api('POST', '/api/push/inbox/ack', { ids: q.map((x) => x.replace(/^srv:/, '')).slice(0, 100) }).catch(() => ({ ok: false } as any)); if (r.ok) upd((s) => ({ ...s, ackq: s.ackq.filter((x) => !q.includes(x)) })); }
   const r = await api('GET', '/api/push/inbox').catch(() => ({ ok: false, data: [] } as any)); if (!r.ok) return; const t = now();
-  for (const it of r.data as any[]) { if (!it.requiresAck || it.ackAt) continue; const maxAge = it.tpl === 'transferWin' ? 6 * 3600_000 : 24 * 3600_000; if (t - it.at > maxAge) continue; // kapanmış döneme "2 gün kaldı" gösterme: bayat olay yalnız geçmişte
+  const list = (r.data as any[]).filter((x) => x.requiresAck && !x.ackAt); const newest: Record<string, number> = {}; for (const x of list) if (x.tpl === 'roleChange') newest[x.tpl] = Math.max(newest[x.tpl] || 0, x.at);
+  const stale = list.filter((x) => x.tpl === 'roleChange' && x.at < newest[x.tpl]).map((x) => x.id); if (stale.length) upd((s) => ({ ...s, ackq: [...new Set([...s.ackq, ...stale])] })); // V4.3.15: eski görev bildirimleri yığılmaz; yalnız en güncel gösterilir, kalanlar sessizce onaylanır
+  for (const it of r.data as any[]) { if (!it.requiresAck || it.ackAt || stale.includes(it.id)) continue; const maxAge = it.tpl === 'transferWin' ? 6 * 3600_000 : 24 * 3600_000; if (t - it.at > maxAge) continue; // kapanmış döneme "2 gün kaldı" gösterme: bayat olay yalnız geçmişte
     if (useAlerts.getState().ackq.includes(it.id)) continue;
     raise({ key: `srv:${it.id}`, serverId: it.id, sev: it.tpl === 'transferWin' ? 'time' : 'info', cat: it.cat === 'transfer' ? 'transfer' : 'general', title: it.title, msg: it.body, go: it.go || undefined, ttlMs: maxAge - (t - it.at), tone: it.tpl === 'transferWin' ? 'gold' : 'blue' }); }
   void lang;

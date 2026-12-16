@@ -17,6 +17,7 @@ import { ReportBtn, PlayerFx, errText, useApi, Status } from './clanv2';
 import { ApplyModal, MyApps, InviteCard } from './clanApplyUi';
 import { StatLine, StatCard } from '../ui/ClanStatChips';
 import { AiHireButton, AiMembers } from './clanAiHire';
+import { useClanCd } from '../game/clanCooldown';
 
 export const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const N = (n: number) => n.toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB');
@@ -51,6 +52,7 @@ export function TabRow({ tab, set, tabs, badge }: { tab: CTab; set: (t: CTab) =>
 
 // ------------------------------------------------------------------ KLAN KEŞFET
 export function CreateClanModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const cd = useClanCd();
   const notify = useStore((x) => x.notify), mut = useStore((x) => x.mutate), save = useStore((x) => x.save);
   const [name, setName] = useState(''), [tag, setTag] = useState(''), [desc, setDesc] = useState(''), [crest, setCrest] = useState(CLAN_CRESTS[0][0]), [mode, setMode] = useState<'open' | 'approval' | 'invite'>('approval'), [busy, setBusy] = useState(false), [ok, setOk] = useState(false);
   const lvl = save?.managerLevel ?? 1, okLevel = !!(save as any)?.clanUnlock || lvl >= C.CLAN.minLevel, okMoney = !!save && C.canAffordClan(save as any);
@@ -75,7 +77,7 @@ export function CreateClanModal({ onClose, onDone }: { onClose: () => void; onDo
       <p className="sm mut">{L(`Kuruluş bedeli: ${C.CLAN.cost.toLocaleString('tr-TR')} Altın (kulüp kasanızdan tek seferde düşer). Ad/TAG benzersizliği ve uygunluk sunucuda denetlenir.`, `Founding cost: ${C.CLAN.cost.toLocaleString()} Altın, charged once. Name/TAG checked on the server.`)}</p>
       <label className="row sm" style={{ gap: 6 }}><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} style={{ width: 20, height: 20 }} />{L('Bedeli ve klan kurallarını onaylıyorum', 'I confirm the cost and clan rules')}</label>
       {!okMoney && <p className="sm" style={{ color: 'var(--red,#e5484d)' }}>{L('Kulüp kasanız bu bedel için yetersiz.', 'Not enough funds.')}</p>}
-      <button className="btn full" style={{ minHeight: 44 }} disabled={busy || !ok || !okMoney || name.trim().length < 3 || tag.length < 2} onClick={create}>{busy ? '…' : `${L('Klanı kur', 'Create')} · ${N(C.CLAN.cost)}`}</button></>}
+      <button className="btn full" style={{ minHeight: 44 }} disabled={busy || cd.active || !ok || !okMoney || name.trim().length < 3 || tag.length < 2} onClick={create}>{busy ? '…' : cd.active ? cd.text.replace('başvurabilirsin', 'kurabilirsin') : `${L('Klanı kur', 'Create')} · ${N(C.CLAN.cost)}`}</button></>}
   </div></div>;
 }
 
@@ -93,6 +95,7 @@ function Popular() {
 // Geri dönüşte arama/filtre/sayfa korunur (modül düzeyinde).
 const DS = { view: 'rank' as 'discover' | 'rank' | 'mine', q: '', filter: 'all', free: false, minLv: 0, sort: 'points', page: 1 };
 export function Discover({ hasClan, onJoined }: { hasClan: boolean; onJoined: () => void }) {
+  const cd = useClanCd();
   const notify = useStore((x) => x.notify), save = useStore((x) => x.save), goTo = useStore((x) => x.go); const lvl = save?.managerLevel ?? 1;
   const [view, setView] = useState<'discover' | 'rank' | 'mine'>(DS.view), [q, setQ] = useState(DS.q), [dq, setDq] = useState(DS.q), [filter, setFilter] = useState(DS.filter), [free, setFree] = useState(DS.free), [minLv, setMinLv] = useState(DS.minLv), [sort, setSort] = useState(DS.sort), [page, setPage] = useState(DS.page), [create, setCreate] = useState(false), [sOpen, setSOpen] = useState(!!DS.q), [fOpen, setFOpen] = useState(false), [simV, setSimV] = useState<any>(null), [applyTo, setApplyTo] = useState<any>(null), [tick, setTick] = useState(0);
   useEffect(() => { Object.assign(DS, { view, q, filter, free, minLv, sort, page }); }, [view, q, filter, free, minLv, sort, page]);
@@ -116,7 +119,7 @@ export function Discover({ hasClan, onJoined }: { hasClan: boolean; onJoined: ()
           <div className="sp" style={{ minWidth: 0 }}><b style={col ? { color: col } : undefined} className="cl3-nm"><FxTag id={c.sim ? -Number(String(c.sid).replace(/\D/g, '')) : c.id} tag={c.tag} /> {c.name}</b><small className="mut">{L('Sv', 'Lv')}. {c.level} • {L('Üye', 'Members')} {c.memberCount}/{c.cap} • {modeName(c.joinMode)}{c.minLevel ? ` • ${L('min. sv.', 'min lv.')} ${c.minLevel}` : ''}</small><StatLine s={c.stat} /></div>
           <div className="cl3-pts"><b className="gold">{N(c.points)}</b><small className="mut">{L('Haftalık puan', 'Weekly pts')}</small></div>
           <button className="btn sec sm" onClick={() => (c.sim ? setSimV(c) : goTo('clanView', { id: c.id, code: d?.invite?.clanId === c.id || d?.invite ? d.invite.code : undefined }))}>{L('İncele', 'View')}</button>
-          <button className="btn sm" disabled={!!w} title={w} onClick={() => setApplyTo(c)}>{w || (c.joinMode === 'open' ? L('Katıl', 'Join') : L('Başvur', 'Apply'))}</button></div>; })}
+          <button className="btn sm" disabled={!!w || cd.active} title={w || (cd.active ? cd.text : undefined)} onClick={() => setApplyTo(c)}>{w || (cd.active ? cd.text : c.joinMode === 'open' ? L('Katıl', 'Join') : L('Başvur', 'Apply'))}</button></div>; })}
         {d && d.pages > 1 && <div className="row" style={{ justifyContent: 'center', gap: 8 }}><button className="btn sec sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button><span className="sm mut">{d.page}/{d.pages}</span><button className="btn sec sm" disabled={page >= d.pages} onClick={() => setPage(page + 1)}>›</button></div>}
         {list.err && <button className="btn sec sm" onClick={() => list.reload()}>{L('Tekrar dene', 'Retry')}</button>}</div></div>}
     {simV && <SimClanView c={simV} why={why(simV)} onClose={() => setSimV(null)} onApply={() => { setApplyTo(simV); setSimV(null); }} />}
