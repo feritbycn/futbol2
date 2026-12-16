@@ -100,7 +100,7 @@ export function Home() {
         </div>
         <div className="hcol hcol-r">
       <div className="grid3 hstats"><div className="kpi"><b className="gold">{pw.effective}</b><small>{t('home.power')}</small></div><div className="kpi"><b>{G.myRank(s)}.</b><small>{t('home.rank')}</small></div><div className="kpi"><b>%{Math.round(s.morale)}</b><small>{t('home.morale')}</small></div></div>
-      <div className="quick quick-c">{([['team', 'team', 'nav.team'], ['training', 'dumbbell', 'more.training'], ['stadium', 'stadium', 'more.stadium'], ['tickets', 'ticket', 'menu.tickets']] as const).map(([id, ic, k]) => <button key={id} onClick={() => go(id)}><Icon name={ic} size={20} /><span>{t(k)}</span></button>)}</div>
+      <div className="quick quick-c">{([['team', 'team', 'nav.team'], ['training', 'dumbbell', 'more.training'], ['stadium', 'stadium', 'more.stadium'], ['tickets', 'ticket', 'menu.tickets']] as const).map(([id, ic, k]) => <button key={id} onClick={() => go(id)}><Icon name={ic} size={17} /><span className="q-t">{t(k)}</span></button>)}</div>
       <HomePanels />
         </div>
       </div>

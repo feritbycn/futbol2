@@ -2310,3 +2310,46 @@ body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
   .content>.team3{grid-template-columns:minmax(0,26fr) minmax(0,56fr) minmax(0,18fr)}
 }
 @media (orientation:landscape) and (max-height:620px){.o-pitch .pit-fs{top:2px;right:2px;width:30px;height:30px}}
+
+/* V4.3.29: maç kontrol çubuğu — modern düğmeler; duraklatınca saha/yerleşim değişmez */
+.lv-pitch{position:relative}
+.lv-wait{position:absolute;top:8px;left:50%;transform:translateX(-50%);margin:0;z-index:3;max-width:92%;border:1px solid #d9a93a66;background:#0a1a45d9;backdrop-filter:blur(3px);font-size:12px;pointer-events:none}
+.lv-bar{gap:8px;align-items:center}
+.lv-bar .mb{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;min-width:40px;padding:0 14px;border-radius:999px;border:1px solid #2f63d6;background:linear-gradient(180deg,#17398a,#0b1d52);color:#e9f0ff;font-weight:800;font-size:12.5px;letter-spacing:.01em;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px #0007,inset 0 1px 0 #ffffff22;transition:transform .12s,filter .12s,box-shadow .12s}
+.lv-bar .mb svg{flex:none}
+.lv-bar .mb:hover{filter:brightness(1.12)}.lv-bar .mb:active{transform:translateY(1px) scale(.98)}
+.lv-bar .mb:focus-visible{outline:2px solid #ffd76a;outline-offset:2px}
+.lv-bar .mb-gold{border-color:#f0c24a;background:linear-gradient(180deg,#ffd76a,#d9a21d);color:#1a1200;box-shadow:0 2px 10px #d9a21d55,inset 0 1px 0 #fff8}
+.lv-bar .mb-pp{width:48px;height:48px;padding:0;border-color:#f0c24a;background:radial-gradient(circle at 35% 25%,#ffe58a,#d9a21d 70%);color:#241a00;box-shadow:0 3px 12px #d9a21d66,inset 0 1px 0 #fffa}
+.lv-bar .mb-pp.is-paused{animation:mbpulse 1.6s ease-in-out infinite}
+@keyframes mbpulse{50%{box-shadow:0 0 0 6px #ffd76a33,0 3px 12px #d9a21d66}}
+.lv-bar .mb-sp{padding:0 12px;color:#ffd76a}.lv-bar .mb-sp b{font-size:13px}
+.lv-bar .mb-skip{border-color:#6b7bb0;background:linear-gradient(180deg,#26325e,#141c3d)}
+.lv-bar .mb-n{font-style:normal;min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:inline-grid;place-items:center;font-size:11px;background:#ffd76a;color:#1a1200}
+@media (prefers-reduced-motion:reduce){.lv-bar .mb-pp.is-paused{animation:none}.lv-bar .mb{transition:none}}
+@media (max-width:760px),(orientation:landscape) and (max-height:620px){.lv-bar{gap:5px}.lv-bar .mb{padding:0 10px;font-size:11.5px;min-height:38px}.lv-bar .mb-pp{width:44px;height:44px}}
+.lv-bar .lv-more{display:none}
+@media (max-width:760px){.lv-bar .lv-opt{display:none}.lv-bar .lv-more{display:inline-flex}}
+
+/* V4.3.29: üst menü kulüp bilgisi kompakt (yaklaşık -%20) — yalnız .hdr içi; ana sayfa başlığına dokunulmaz */
+.hdr .hdr-club{gap:6px}
+.hdr .hdr-club .hc-emb>*{width:30px!important;height:30px!important;max-width:30px!important;max-height:30px!important}
+.hdr .hdr-club .hc-l1 b{font-size:clamp(10px,2.7vw,12px);line-height:1.15}
+.hdr .hdr-club .pb-id{gap:0}
+.hdr .hdr-club .rtp{font-size:8px;line-height:11px;padding:0 5px;margin:0;gap:2px}
+.hdr .hdr-club .rtp svg,.hdr .hdr-club .rtp img{width:9px;height:9px}
+.hdr .hdr-club .hc-l2{font-size:9px;gap:4px;line-height:1.2}.hdr .hdr-club .hc-l2 svg,.hdr .hdr-club .hc-l2 img,.hdr .hdr-club .hc-l2 canvas{width:11px!important;height:11px!important}
+.hdr .hdr-club .hc-lv{font-size:clamp(8px,2vw,9.5px);padding:0 5px;line-height:1.3}
+.hdr .hdr-club .hc-xpw{margin-top:2px;max-width:min(140px,100%)}.hdr .hdr-club .hc-xp{height:3px}
+@media (max-height:480px){.hdr .hdr-club .hc-emb>*{width:26px!important;height:26px!important}}
+
+/* V4.3.29: ana sayfa hızlı erişim — kutu ölçüleri aynı; yazı/ikon küçük, birlikte ortalı, genişliğe göre otomatik */
+.quick.quick-c{container-type:inline-size}
+.quick.quick-c button{gap:4px;padding:4px 3px;justify-content:center;align-items:center;text-align:center;font-size:clamp(9.5px,1.9cqi,12px);line-height:1.12;min-width:0}
+.quick.quick-c button .q-t{min-width:0;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.quick.quick-c button svg{flex:none;width:17px;height:17px}
+@container (max-width:470px){.quick.quick-c button{gap:3px}}
+@container (max-width:340px){.quick.quick-c button{flex-direction:column;gap:2px}}
+/* genel taşma koruması: kutu içindeki başlık/yazılar kesilmeden sarılır (çok dilli uzun metinler) */
+.mbox b,.fcard b,.seg button{max-width:100%;overflow-wrap:anywhere;line-height:1.15}
+.seg button{min-width:0}
