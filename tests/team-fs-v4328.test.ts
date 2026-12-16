@@ -18,7 +18,7 @@ describe('V4.3.28 Takımım: genişletilmiş saha', () => {
     expect(min).toBeGreaterThan(1.2);
   });
   it('yapı: tam ekran düğmesi, normal görünüm, yedek ayrı bölüm, daraltılabilir paneller', () => {
-    const m = rd('web-app/src/screens/main.tsx'); for (const k of ['pit-fs', 'team-fsv', 'fill', 'Normal görünüm', 'tc-lbtn', 'BenchStrip']) expect(m).toContain(k);
-    const c = rd('web-app/src/styles.css'); for (const k of ['.pit-fs{', '.team-fsv{', '.tc-lbtn', 'overflow-x:auto']) expect(c).toContain(k);
+    const m = rd('web-app/src/screens/main.tsx'); for (const k of ['pit-fs', 'team-fsv', 'fill', 'Normal görünüm', 'BenchStrip']) expect(m).toContain(k);
+    const c = rd('web-app/src/styles.css'); for (const k of ['.pit-fs{', '.team-fsv{', 'overflow-x:auto']) expect(c).toContain(k);
   });
 });

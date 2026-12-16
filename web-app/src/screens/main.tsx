@@ -271,14 +271,14 @@ export function Team() {
   const my = G.mySetup(s), sp = my.setPieces, nm = (id: string) => (byId.get(id)?.name || '-').split(' ').slice(-1)[0];
   const ready = s.players.filter((p) => !p.injury && p.fitness >= 50).length, dev = s.players.filter((p) => canStarUp(p).ok || p.devPoints > 0).length;
   const skillsN = s.players.reduce((a, p) => a + p.skills.length, 0); const hurtN = s.players.filter((p) => p.injury || p.suspension > 0).length;
-  const [fixOpen, setFixOpen] = useState(false); const [mgrOpen, setMgrOpen] = useState(false); const [fs, setFs] = useState(false); const [lOpen, setLOpen] = useState(false);
+  const [fixOpen, setFixOpen] = useState(false); const [mgrOpen, setMgrOpen] = useState(false); const [fs, setFs] = useState(false);
   useEffect(() => { if (!fs) return; const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setFs(false); }; window.addEventListener('keydown', esc); document.body.classList.add('team-fs'); return () => { window.removeEventListener('keydown', esc); document.body.classList.remove('team-fs'); }; }, [fs]);
   const warn = s.lineupIds.some((id) => byId.get(id)?.injury) ? t('team.warnInjured') : s.lineupIds.some((id) => (byId.get(id)?.suspension || 0) > 0) ? t('team.warnSuspended') : '';
   const box = (ic: string, title: string, info: string | undefined, to: string, span: number, params?: any) => <button key={to + title} className="mbox" style={{ gridColumn: `span ${span}` }} onClick={() => go(to, params)}><Icon name={ic} size={26} /><b>{title}</b>{info && <small>{info}</small>}</button>;
   return (
     <Page title={t('team.title')} nav right={<><span className="fbs thead-l5" aria-label={t('team.last5')}><FormBadges res={FORM5(s)} /></span><button className="btn sec sm" onClick={() => go('tactics')}><Icon name="tactics" size={15} /> {t('tactic.title')}</button></>}>
       <div className="team3">
-        <div className={`tc-l${lOpen ? ' open' : ''}`}>
+        <div className="tc-l">
           <div className="o-coach"><TeamCoachStrip /></div>
           <div className="o-power"><PowerPanel s={s} /></div>
         </div>
@@ -292,7 +292,6 @@ export function Team() {
           <button className="rbtn" style={{ width: 32, height: 32 }} onClick={() => step(1)}><Icon name="chev" size={16} /></button></div>
         <button className="btn sm" onClick={() => mut((x: G.Save) => G.autoSetup(x))}><Icon name="wand" size={15} /> {t("team.autoSetup")}</button>
         <button className="btn sec sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}><Icon name="crown" size={15} /> {t('team.best11')}</button>
-        <button className="btn sec sm tc-lbtn" aria-expanded={lOpen} onClick={() => setLOpen((o) => !o)}><Icon name="profile" size={15} /> {getLang() === 'tr' ? 'Panel' : 'Panel'}</button>
         <button className="btn sec sm tc-mgrbtn" aria-expanded={mgrOpen} onClick={() => setMgrOpen((o) => !o)}><Icon name="grid" size={15} /> {getLang() === 'tr' ? 'Yönetim' : 'Manage'}</button>
       </div>
           </div>

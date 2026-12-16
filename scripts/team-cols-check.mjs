@@ -1,0 +1,8 @@
+import { chromium } from 'playwright-core'; import fs from 'fs';
+const vps=[[667,375],[740,360],[844,390],[915,412],[932,430],[1024,600],[1180,820],[1366,768],[1920,1080],[390,844],[768,1024]];
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});let bad=0;
+for(const [w,h] of vps){fs.writeFileSync('t3.html',`<!doctype html><html data-theme="dark"><head><meta name=viewport content="width=device-width"><link rel=stylesheet href=app.css></head><body><div class="app"><div class="hdr" style="height:44px"></div><div class="content"><div class="team3"><div class="tc-l"><div class="card o-coach">coach</div><div class="card o-power">power</div></div><div class="tc-m"><div class="o-ctrl">ctrl</div><div class="o-pitch"><div class="pit-area"><div class="pitch" id="pt" style="height:200px">p</div></div></div></div><div class="tc-r o-mgr"><button class="mbox">Kadro</button><button class="mbox">Antrenman</button></div></div></div></div></body></html>`);
+const p=await b.newPage({viewport:{width:w,height:h}});await p.goto('file:///tmp/hh/t3.html');
+const r=await p.evaluate(()=>{const q=s=>document.querySelector(s).getBoundingClientRect();const l=q('.tc-l'),m=q('.tc-m'),rr=q('.tc-r'),W=innerWidth;return{l:[l.left|0,l.width|0],m:[m.left|0,m.width|0],r:[rr.left|0,rr.width|0],W,cols:getComputedStyle(document.querySelector('.team3')).gridTemplateColumns}});
+const land=w>h&&h<=620&&w>720;const ok=!land||(r.l[0]<r.m[0]&&r.m[0]<r.r[0]&&Math.abs(r.m[1]/(r.l[1]+r.m[1]+r.r[1])-0.58)<0.04);if(!ok)bad++;console.log(w+'x'+h,land?'3col':'other',JSON.stringify(r),ok?'':'BAD');await p.close()}
+console.log('bad',bad);await b.close();
