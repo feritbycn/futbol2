@@ -1448,6 +1448,7 @@
   "transfer.already": "Player is already in your squad.",
   "transfer.notFree": "Player is not a free agent.",
   "transfer.swapRefused": "Swap refused: value is too low.",
+  "transfer.swapRemoved": "Swaps were removed: only gold-for-player trades are available.",
   "news.contractExpired": "{name}'s contract ended and he is now a free agent.",
   "news.preSigned": "Pre-contract done: {name} joined the squad.",
   "news.preFailed": "Pre-contract fell through: {name} (signing fee refunded).",

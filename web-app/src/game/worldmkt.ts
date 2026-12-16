@@ -78,7 +78,8 @@ export function signFrom(s: Save, id: string, price: number, kind: 'buy' | 'free
   s.money -= price; s.players.push({ ...p, contract: { salary: kind === 'free' ? Math.round(S.weeklySalary(value(s, p)) * 1.1) : ct.salary, seasonsLeft: Math.max(2, ct.seasonsLeft) }, fitness: 100 }); (s.purchases ||= {} as any)[p.id] = { cost: price, value: p.marketValue }; return { ok: true };
 }
 /** Takas: kendi oyuncu(lar)ım + nakit ↔ hedef oyuncu. Kabul: değerler toplamı ≥ hedef×1.05; iki geçiş de CAS ile (biri başarısızsa hiçbiri uygulanmaz). */
-export function swap(s: Save, myId: string, targetId: string, cash = 0): { ok: boolean; err?: string } {
+export function swap(_s: Save, _myId: string, _targetId: string, _cash = 0): { ok: boolean; err?: string } { return { ok: false, err: 'transfer.swapRemoved' }; }
+function _swapLegacy(s: Save, myId: string, targetId: string, cash = 0): { ok: boolean; err?: string } {
   const mine = s.players.find((x) => x.id === myId), t = playerOf(s, targetId), own = ownerOf(s, targetId); if (!mine || !t || own === undefined || own === null || own === MY_ID) return { ok: false, err: 'transfer.unknown' }; if (s.money < cash) return { ok: false, err: 'transfer.noMoney' };
   { const g = TW.gate(s, 'swap'); if (!g.ok) return g; } // 57/64
   if (value(s, mine) + cash < value(s, t) * 1.05) return { ok: false, err: 'transfer.swapRefused' }; if (!reg().players.has(myId) && !(wmOf(s).moves[myId])) { /* başlangıç kadrosu oyuncusu dünya kaydında yok: kayda alınır */ }

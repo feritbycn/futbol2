@@ -2009,3 +2009,6 @@ button.ctg{cursor:pointer;min-height:28px;padding:2px 0}
 .mgr-pr{display:flex;justify-content:space-between;font-size:13px}.mgr-pr b{color:#f5c542}
 .cw-team>.row{flex-wrap:wrap}.cw-tn{flex:1 1 130px!important;min-width:110px;max-width:none!important}
 .cw-team .cw-pw{white-space:nowrap;text-align:end}.cw-team select{width:auto}
+.upg-up{color:#4ade80}
+@keyframes upgPop{0%{transform:scale(.9);opacity:0}60%{transform:scale(1.04);opacity:1}100%{transform:scale(1)}}
+.upg-done{border:1px solid #4ade80}

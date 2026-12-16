@@ -39,6 +39,7 @@ import { PublicIds, normPid } from './publicId';
 import { TestAccess } from './testAccess';
 import { CurrencyMig } from './currency';
 import { EcoCfgService } from './ecoCfg';
+import { CardUpgradeService } from './cardUpgrade';
 import { DisplayNames } from './displayName';
 import { registerClanFacilities } from './clanFacilitiesRoutes';
 import { registerClanStadium } from './clanStadiumRoutes';
@@ -604,6 +605,12 @@ export function createApp(store: Store, cfg: Cfg) {
     await store.kvPut(`scoutad:${u.id}:${rid}`, used + 1); await store.kvPut(dk, dn + 1); r.json(rec);
   });
   const curMig = new CurrencyMig(store, cfg.now || Date.now, (e) => adminAuth.audit(e));
+  // KART GELİŞTİRME: ayar (herkese açık), işlem kaydı (oturumlu, tekil opId), yönetim paneli
+  const upg = new CardUpgradeService(store, cfg.now || Date.now, async (u, id) => { const l = await gm.mine(String(u)); if (l.some((x) => x.assetId === id && ['checking', 'waiting', 'active'].includes(x.status))) return true; return td.assetBusy(id); });
+  app.get('/api/upg/cfg', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), async (_q, r) => r.json({ cfg: await upg.cfg() }));
+  app.post('/api/upg/commit', auth, rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), async (q, r) => { const o = await upg.commit(String(gmUser(q)), q.body); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/upg', admin, async (_q, r) => r.json(await upg.view()));
+  app.put('/admin/upg', admin, async (q, r) => { const o = await upg.setCfg(q.body?.cfg, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   app.get('/api/eco/currency', async (_q, r) => { const m = await curMig.view(); r.json({ symbol: m ? '$' : 'TL', since: m?.since ?? null }); });
   app.get('/admin/eco/currency', admin, async (_q, r) => r.json({ mig: await curMig.view() }));
   app.post('/admin/eco/currency/migrate', admin, async (q, r) => { const o = await curMig.migrate(who(q), String(q.body?.reason || '')); r.status(o.ok ? 200 : 400).json(o); });

@@ -23,7 +23,7 @@ describe('57/64 transfer dönemi son günü', () => {
     const s = mkSave('M-TR-1'); s.money = 5e7; setDay(s, 10); G.genOffers(s); const cp = club(s)!; const money = s.money, n = s.players.length;
     setDay(s, S.TRANSFER_WINDOWS[0].to + 1); const closed = { ok: false, err: 'transfer.windowClosed' };
     expect(G.buy(s, cp.id)).toEqual(closed); expect(G.loanIn(s, cp.id, 5 as any)).toEqual(closed); expect(G.sell(s, s.players[20].id)).toEqual(closed);
-    expect(WM.signFrom(s, cp.id, 1000, 'buy')).toEqual(closed); expect(WM.swap(s, s.players[20].id, cp.id, 0)).toEqual(closed); expect(G.acceptOffer(s, 'O1-x')).toMatchObject({ ok: false });
+    expect(WM.signFrom(s, cp.id, 1000, 'buy')).toEqual(closed); expect(WM.swap(s, s.players[20].id, cp.id, 0).ok).toBe(false); expect(G.acceptOffer(s, 'O1-x')).toMatchObject({ ok: false });
     expect(s.money).toBe(money); expect(s.players.length).toBe(n); expect(WM.ownerOf(s, cp.id)).not.toBe(G.MY_ID);
     const fa = WM.search(s, { free: true, limit: 5 })[0]; expect(fa).toBeTruthy(); expect(WM.signFrom(s, fa.p.id, 1000, 'free')).toEqual({ ok: true }); expect(WM.ownerOf(s, fa.p.id)).toBe(G.MY_ID);
     const pre = Ct.preCandidates(s, 5)[0]; if (pre) expect(Ct.signPre(s, pre.p.id, { salary: pre.demand * 1.1, seasons: 2 })).toEqual({ ok: true });

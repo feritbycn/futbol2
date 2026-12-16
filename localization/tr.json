@@ -1448,6 +1448,7 @@
   "transfer.already": "Oyuncu zaten kadronda.",
   "transfer.notFree": "Oyuncu serbest değil.",
   "transfer.swapRefused": "Takas teklifi reddedildi: değer yetersiz.",
+  "transfer.swapRemoved": "Takas kaldırıldı: yalnızca Altın karşılığı alım-satım yapılır.",
   "news.contractExpired": "{name} sözleşmesi bitti ve serbest kaldı.",
   "news.preSigned": "Ön sözleşme tamam: {name} kadroya katıldı.",
   "news.preFailed": "Ön sözleşme gerçekleşmedi: {name} (imza primi iade edildi).",

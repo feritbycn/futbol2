@@ -55,12 +55,12 @@ export function StadiumCatalog() {
         {mine ? <span className="tag">{L('Mevcut', 'Current')}</span> : <button className="btn sm" style={{ minHeight: 44 }} onClick={() => setPick(m.id)}>{L('İncele', 'Review')}</button>}</div>; })}
     {pv && <Modal onClose={() => setPick(null)}>
       <h3>{pv.model.name} {L('Stadyumu', 'Stadium')}</h3>
-      <div className="sm">{L('Fiyat', 'Price')}: <b>{pv.price.toLocaleString('tr-TR')} Altın</b></div><div className="sm">{L('Takas değeri (%70)', 'Trade-in (70%)')}: <b>−${pv.credit.toLocaleString('tr-TR')}</b></div>
+      <div className="sm">{L('Fiyat', 'Price')}: <b>{pv.price.toLocaleString('tr-TR')} Altın</b></div><div className="sm">{L('Takas değeri (%70)', 'Trade-in (70%)')}: <b>−{pv.credit.toLocaleString('tr-TR')} Altın</b></div>
       <div className="sm">{L('Ödenecek fark', 'To pay')}: <b className="gold">{pv.pay.toLocaleString('tr-TR')} Altın</b> • {L('bakiyen', 'balance')} {s.money.toLocaleString('tr-TR')}</div>
-      <div className="sm mut">{L('Uygun yatırım değeri', 'Eligible investment')}: ${pv.investedNow.toLocaleString('tr-TR')}</div>
+      <div className="sm mut">{L('Uygun yatırım değeri', 'Eligible investment')}: {pv.investedNow.toLocaleString('tr-TR')} Altın</div>
       <div className="sm mut">{L('Kapasite', 'Capacity')}: {pv.capNow.toLocaleString('tr-TR')} → {pv.capNew.toLocaleString('tr-TR')} • {L('Genel seviye korunur', 'General level kept')}</div>
       <div className="sm mut">{L('Kalite', 'Quality')}: {pv.qualityNow} → {pv.qualityNew} • {L('Verim', 'Efficiency')} ×{pv.effNow} → ×{pv.effNew}</div>
-      <div className="sm mut">{L('Tur bakım gideri', 'Upkeep / round')}: {pv.runNow.toLocaleString('tr-TR')} → ${pv.runNew.toLocaleString('tr-TR')}</div>
+      <div className="sm mut">{L('Tur bakım gideri', 'Upkeep / round')}: {pv.runNow.toLocaleString('tr-TR')} → {pv.runNew.toLocaleString('tr-TR')} Altın</div>
       <div className="sm">{L('Taşınacak ekipman (ikinci kez değerlenmez)', 'Carried equipment (not valued twice)')}: <b>{pv.carry.length ? pv.carry.map((c) => `${c.id} ${c.level}`).join(', ') : '—'}</b></div>
       <div className="sm mut">{L('Sıfırlanacak (takas değerine dahil)', 'Reset (included in trade value)')}: {pv.reset.length ? pv.reset.map((c) => `${c.id} ${c.level}`).join(', ') : '—'}</div>
       {!pv.ok && <p className="sm" style={{ color: 'var(--red)' }}>{L(...(ERR[pv.err || ''] || ['Uygun değil', 'Not available']))}</p>}

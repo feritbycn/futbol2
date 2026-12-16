@@ -60,7 +60,7 @@ describe('V4.0.3 transfer işlem motoru', () => {
   it('aynı oyuncuya iki bağlayıcı işlem yok: açık artırmadaki oyuncu takas/kiralığa konamaz', async () => {
     const w = await mk(); const sp = Math.round(ref * 0.9); await w.td.createAuction('online', A, 'a', { assetId: 'p8', snap: snap('T'), source: 'academy', startPrice: sp, endAt: ist(2026, 12, 21, 12) });
     expect(await w.td.proposeLoan('online', A, 'a', { assetId: 'p8', snap: snap('T'), borrower: B, fee: 0, wagePct: 50, weeks: 2 })).toMatchObject({ ok: false, err: 'locked' });
-    expect(await w.td.proposeSwap('online', A, 'a', { assetA: 'p8', snapA: snap('T'), b: B, assetB: 'q8', snapB: snap('U') })).toMatchObject({ ok: false, err: 'locked' });
+    expect(await w.td.proposeSwap('online', A, 'a', { assetA: 'p8', snapA: snap('T'), b: B, assetB: 'q8', snapB: snap('U') })).toMatchObject({ ok: false, err: 'swap_disabled' });
   });
   it('ön anlaşma kapalıyken kurulur, rezerv ayrı; sonraki açık dönemde otomatik tamamlanır; ikinci bağlayıcı anlaşma çakışır', async () => {
     const w = await mk(ist(2026, 12, 25, 12)); const p: any = await w.td.preAgree('online', B, 'b', { assetId: 'p9', owner: A, snap: snap('V'), price: ref }); expect(p.ok).toBe(true); expect(await w.gm.balance('b')).toBe(10_000_000 - ref);
@@ -85,17 +85,11 @@ describe('V4.0.3 transfer işlem motoru', () => {
     w.set(ist(2026, 12, 24, 12)); await w.td.exerciseOption(B, 'b', l.deal.id); w.set(ist(2026, 12, 23, 12) + 8 * 86400_000 - 3 * 86400_000); w.set(ist(2026, 12, 31, 13)); await w.td.sweep(); await w.td.sweep();
     const a = (await w.td.asset('p12'))!; expect(a.holder).toBe(A); expect(a.owner).toBe(A); expect((await w.td.deal(l.deal.id))!.status).toBe('returned'); expect(await w.gm.balance('b')).toBe(10_000_000);
   });
-  it('takas: iki onay, iki mülkiyet birlikte değişir, nakit farkı doğru, geçmişte sahte satış bedeli yok; kapalıda yok', async () => {
-    const w = await mk(); const s: any = await w.td.proposeSwap('online', A, 'a', { assetA: 'sa', snapA: snap('SA'), b: B, assetB: 'sb', snapB: snap('SB', 78), cash: 20_000 }); expect(s.ok).toBe(true);
-    expect((await w.td.confirmSwap(C, 'c', s.deal.id, true)).ok).toBe(false); const f: any = await w.td.confirmSwap(B, 'b', s.deal.id, true); expect(f.ok).toBe(true);
-    expect((await w.td.asset('sa'))!.owner).toBe(B); expect((await w.td.asset('sb'))!.owner).toBe(A); expect(await w.gm.balance('a')).toBe(10_000_000 - 20_000); expect(await w.gm.balance('b')).toBe(10_000_000 + 20_000);
-    expect((await w.td.history({}))[0]).toMatchObject({ kind: 'swap', price: 0, cash: 20_000 }); expect((await w.td.confirmSwap(B, 'b', s.deal.id, true)).ok).toBe(false);
-    w.set(ist(2026, 12, 25, 12)); expect(await w.td.proposeSwap('online', A, 'a', { assetA: 'sa2', snapA: snap('S2'), b: B, assetB: 'sb2', snapB: snap('S3') })).toMatchObject({ err: 'window_closed' });
-  });
-  it('takas: bir oyuncu arada satıldıysa hiçbir şey değişmez ve rezerv iade edilir', async () => {
-    const w = await mk(); const s: any = await w.td.proposeSwap('online', A, 'a', { assetA: 'sc', snapA: snap('SC'), b: B, assetB: 'sd', snapB: snap('SD'), cash: 1000 });
-    const x = (await w.td.asset('sd'))!; x.holder = C; await w.st.kvPut('td:a:sd', x); const r: any = await w.td.confirmSwap(B, 'b', s.deal.id, true); expect(r.ok).toBe(false);
-    expect((await w.td.asset('sc'))!.owner).toBe(A); expect(await w.gm.balance('a')).toBe(10_000_000);
+  it('takas kaldırıldı: yeni teklif reddedilir; açık eski takaslar iptal edilir ve rezerve nakit iade edilir; geçmiş kayıt korunur', async () => {
+    const w = await mk(); expect(await w.td.proposeSwap('online', A, 'a', { assetA: 'sa', snapA: snap('SA'), b: B, assetB: 'sb', snapB: snap('SB', 78), cash: 20_000 })).toMatchObject({ ok: false, err: 'swap_disabled' });
+    expect(await w.gm.balance('a')).toBe(10_000_000); expect((await w.td.confirmSwap(B, 'b', 'W-x', true))).toMatchObject({ ok: false });
+    const d: any = { id: 'W-old', kind: 'swap', scope: 'online', status: 'open', assetId: 'sa', assetB: 'sb', owner: A, counter: B, initiator: A, by: 'a', price: 0, cash: 0, periodId: 'x', createdAt: 1, updatedAt: 1, expiresAt: 9e15 }; await (w.td as any).put(d);
+    expect(await w.td.cancelOpenSwaps()).toBe(1); expect((await w.td.deal('W-old'))!.status).toBe('cancelled'); expect(await w.td.cancelOpenSwaps()).toBe(0);
   });
   it('satış payı: sonraki satışta bir kez ödenir, pay üst sınırı uygulanır', async () => {
     const w = await mk(); const mkSale = async (id: string, seller: string, buyer: string, sellOn?: number) => { const sp = Math.round(ref * 0.9); const au: any = await w.td.createAuction('online', uKey(seller), seller, { assetId: id, snap: snap('SO'), source: 'academy', startPrice: sp, endAt: w.now() + 30 * 60_000, sellOnPct: sellOn }); await w.td.bid('online', uKey(buyer), buyer, au.deal.id, sp); w.adv(31 * 60_000); await w.td.sweep(); await w.td.sweep(); return au.deal.id; };

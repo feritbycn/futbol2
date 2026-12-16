@@ -12,7 +12,7 @@ export const cKey = (id: number): PartyKey => `c:${id}`;
 export const isClan = (p: PartyKey) => p.startsWith('c:');
 export type DealKind = 'offer' | 'auction' | 'preagree' | 'loan' | 'swap';
 export type DealStatus = 'open' | 'countered' | 'accepted' | 'completed' | 'rejected' | 'withdrawn' | 'expired' | 'cancelled' | 'failed' | 'ended' | 'planned' | 'needs_reconfirm' | 'returned';
-export type DErr = 'window_closed' | 'bad_input' | 'not_found' | 'forbidden' | 'not_owner' | 'own_asset' | 'no_funds' | 'price_out_of_band' | 'conflict' | 'locked' | 'expired' | 'not_open' | 'too_late' | 'ends_after_close' | 'already' | 'limit' | 'moved' | 'unauthorized' | 'bad_state' | 'not_eligible' | 'risk';
+export type DErr = 'swap_disabled' | 'window_closed' | 'bad_input' | 'not_found' | 'forbidden' | 'not_owner' | 'own_asset' | 'no_funds' | 'price_out_of_band' | 'conflict' | 'locked' | 'expired' | 'not_open' | 'too_late' | 'ends_after_close' | 'already' | 'limit' | 'moved' | 'unauthorized' | 'bad_state' | 'not_eligible' | 'risk';
 export interface AssetSnap { name: string; position: string; ovr: number; age: number; potential: number; nationality: string; gender: 'M' | 'F'; seasonsLeft?: number; salary?: number }
 export interface Asset { id: string; snap: AssetSnap; owner: PartyKey; holder: PartyKey; loanId?: string; sellOn?: { to: PartyKey; pct: number; dealId: string; paid?: boolean }; at: number; source: string }
 export interface Deal {
@@ -217,6 +217,8 @@ export class TransferDeals {
   // ---------------------------------------------------------------- takas
   /** İki oyuncu takası (+ isteğe bağlı nakit). Başlatan onaylı sayılır; karşı taraf da onaylayınca TEK atomik adımda iki mülkiyet ve nakit birlikte değişir. */
   async proposeSwap(scope: Scope, a: PartyKey, by: string, o: { assetA: string; snapA: AssetSnap; b: PartyKey; assetB: string; snapB: AssetSnap; cash?: number }): Promise<{ ok: true; deal: Deal } | { ok: false; err: DErr }> {
+    return { ok: false, err: 'swap_disabled' }; // takas kaldırıldı: yalnız altın karşılığı alım-satım
+    // eslint-disable-next-line no-unreachable
     return this.lock(async () => {
       const g = await this.win.gate(scope); if (!g.ok) return { ok: false, err: 'window_closed' }; if (a === o.b || o.assetA === o.assetB) return { ok: false, err: 'bad_input' }; const cash = Math.round(o.cash || 0); const ra = await this.register(a, o.assetA, o.snapA, 'swap'); if (!ra.ok) return { ok: false, err: ra.err }; const rb = await this.register(o.b, o.assetB, o.snapB, 'swap'); if (!rb.ok) return { ok: false, err: rb.err };
       if (ra.asset.holder !== a || rb.asset.holder !== o.b) return { ok: false, err: 'locked' }; if ((await this.activeOn(o.assetA)) || (await this.activeOn(o.assetB))) return { ok: false, err: 'locked' };
@@ -226,6 +228,7 @@ export class TransferDeals {
     });
   }
   async confirmSwap(b: PartyKey, by: string, dealId: string, accept: boolean): Promise<{ ok: true; deal: Deal } | { ok: false; err: DErr }> {
+    if (accept) return { ok: false, err: 'swap_disabled' };
     return this.lock(async () => {
       const d = await this.deal(dealId); if (!d || d.kind !== 'swap' || d.counter !== b) return { ok: false, err: 'not_found' }; if (d.status !== 'open') return { ok: false, err: 'bad_state' }; if (this.now() >= d.expiresAt) { await this.expireOne(d); return { ok: false, err: 'expired' }; }
       if (!accept) { d.status = 'rejected'; await this.wallet.release(d.owner, d.id); await this.put(d); return { ok: true, deal: d }; } const g = await this.win.gate(d.scope); if (!g.ok) return { ok: false, err: 'window_closed' };
@@ -240,7 +243,12 @@ export class TransferDeals {
     });
   }
   // ---------------------------------------------------------------- zaman geçişleri (sweep): süre dolumu, açık artırma bitişi, ön anlaşma etkinleşmesi, kiralık dönüşü
+  /** Takas kaldırıldı: açık takas tekliflerini güvenle iptal eder, rezerve nakdi iade eder; tamamlanmış geçmiş kayıtlara dokunmaz. */
+  async cancelOpenSwaps(): Promise<number> { return this.lock(async () => { let n = 0; for (const d of await this.all()) if (d.kind === 'swap' && ['open', 'countered', 'needs_reconfirm'].includes(d.status)) { d.status = 'cancelled'; d.err = 'swap_removed'; try { await this.wallet.release(d.owner, d.id); } catch { /* bakiye zaten serbest */ } await this.put(d); n++; } return n; }); }
+  /** Varlık aktif bir işlemde mi (açık artırma, ön anlaşma, kiralık)? */
+  async assetBusy(assetId: string): Promise<boolean> { return !!(await this.activeOn(assetId)); }
   async sweep(): Promise<void> {
+    await this.cancelOpenSwaps();
     await this.lock(async () => {
       const now = this.now();
       for (const d of await this.all()) {

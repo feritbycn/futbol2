@@ -48,3 +48,4 @@ export * from './economy2';
 export * from './academyCfg';
 export * from './careerEvents';
 export * from './sponsor';
+export * from './cardUpgrade';

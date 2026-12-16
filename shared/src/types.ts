@@ -67,6 +67,8 @@ export interface Player {
   skills: PlayerSkill[];
   portrait: string; // assets/player-portraits/<portrait>.webp
   marketValue: number;
+  upg?: { xp: number; pts: Partial<Record<string, number>>; total: number }; // kart geliştirme durumu
+  locked?: boolean; // kullanıcı kilidi: geliştirme malzemesi olamaz
   style: string;
   stats: PlayerStats;
 }

@@ -17,6 +17,6 @@ export function CelebrateScreen() {
     {list.map((o) => <div key={o.id} className="card"><b>{o.name} · {L('Sezon', 'Season')} {o.season}</b>
       {(Object.keys(Cel.CEL_DEFS) as Cel.CelKind[]).map((k) => { const d = Cel.CEL_DEFS[k], c = Cel.check(s, o.id, k);
         return <button key={k} className="btn sec full" style={{ marginTop: 6 }} disabled={!c.ok && c.err !== 'no_money'} onClick={() => { const r = mut((x: G.Save) => Cel.run(x, o.id, k, d.cost)) as any; notify(r.ok ? L('Kutlama yapıldı', 'Celebrated') + ` +${r.sat}` : L('Yapılamadı: ', 'Failed: ') + r.err); }}>
-          {L(...NAMES[k])} · ${d.cost.toLocaleString()} · +{d.sat} {L('memnuniyet', 'satisfaction')}{o.main === k ? ' ✓' : ''}</button>; })}</div>)}
+          {L(...NAMES[k])} · {d.cost.toLocaleString()} Altın · +{d.sat} {L('memnuniyet', 'satisfaction')}{o.main === k ? ' ✓' : ''}</button>; })}</div>)}
   </Page>;
 }

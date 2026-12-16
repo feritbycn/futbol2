@@ -7,7 +7,7 @@ export type AssetSource = 'normal_transfer' | 'academy' | 'sports_reward' | 'fre
 export const ELIGIBLE_SOURCES: AssetSource[] = ['normal_transfer', 'academy', 'sports_reward', 'free_pack'];
 export type Eligibility = 'eligible' | 'career_bound' | 'review';
 export const eligibility = (src: AssetSource | string | undefined): Eligibility => (ELIGIBLE_SOURCES.includes(src as AssetSource) ? 'eligible' : src === 'paid_pack' || src === 'paid_guaranteed' || src === 'paid_dev' ? 'career_bound' : 'review');
-export interface Snap { ovr: number; age: number; potential: number; seasonsLeft: number; position: string; nationality: string; gender: 'M' | 'F'; stars?: number }
+export interface Snap { ovr: number; age: number; potential: number; seasonsLeft: number; position: string; nationality: string; gender: 'M' | 'F'; stars?: number; upg?: { total: number; pts: Record<string, number> } }
 /** Fiyat referansı (sunucu hesaplar; istemci değerine güvenilmez). */
 export const refValue = (p: Snap) => Math.max(1000, Math.round(marketValue(p.ovr, p.age, p.potential, Math.max(1, p.seasonsLeft), 50)));
 export const priceBand = (ref: number) => ({ min: Math.ceil(ref * GM.minPct), max: Math.floor(ref * GM.maxPct) });
