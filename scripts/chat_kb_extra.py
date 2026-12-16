@@ -1,0 +1,31 @@
+# Rehber bilgi tabanı ek/üzerine yazma verileri (V4.3.20). {yer tutucular} cevap anında güncel sunucu ayarlarından doldurulur.
+# OVR: kart konusu -> dict(a=[cevaplar], phr=[ek soru kalıpları], fa=devam cevabı, fphr=[devam soru kalıpları])
+OVR = {
+ 'Savaş kişi sayısı': dict(a=['en az {warMin} kişi lazım', 'klan savaşları {warSizes} kişilik kurulabiliyo'], phr=['savaş kaç kişilik', 'klan savaşı kaç kişilik', 'savaşa kaç kişi lazım', 'kaç kişilik savaş var', 'savaş kaça kaç', '5v5 10v10 savaş'],
+   fa='evet, {warSizes} kişilik savaş seçenekleri var', fphr=['10 da olur mu', '10 kişilik de var mı', '20 kişilik olur mu', '10a 10 olur mu', '10v10 var mı', 'daha büyük savaş var mı']),
+ 'Savaş süresi': dict(a=['klan savaşının süresi {warDur}', 'savaş {warDur} sürüyo'], phr=['savaş ne kadar sürüyo', 'klan savaşı süresi', 'savaş kaç saat', 'savaş süresi ne kadar', 'savaş kaç dakika'],
+   fa='süre dolunca oynanmayan maçlar kayıt dışı kalıyo, zamanında oynamak lazım', fphr=['süre bitince ne olur', 'süre dolarsa ne olur', 'oynamazsam ne olur']),
+ 'Klan kurma': dict(a=['klan kurmak için {createFee} altın gerekiyo', 'klan kurma ücreti {createFee} altın'], phr=['klan nasıl kurulur', 'klan kurmak istiyorum', 'klan açmak için ne lazım', 'klan kurma ücreti ne kadar', 'klan kurmak kaç altın'],
+   fa='başlangıçta {capStart} kişilik, kulüp merkezi geliştikçe {caps} kişiye çıkıyo', fphr=['kaç kişi alabilirim', 'kapasite kaç', 'kurunca kaç üye olur']),
+ 'Klan kapasitesi': dict(a=['başlangıçta {capStart} kişi, merkez geliştikçe {caps} kişiye çıkıyo', 'kulüp merkezi seviyesine göre {capStart}, {caps} kişi'], phr=['klanda kaç kişi olur', 'klan kaç kişilik', 'en fazla kaç üye', 'klan kapasitesi kaç']),
+ 'Klan bağışı': dict(a=['klan ekranındaki bağış bölümünden yapabilirsin', 'bağış klan kasasına gidiyo'], phr=['bağış nasıl yapılır', 'klana altın nasıl bağışlarım', 'bağış nerden yapılıyo', 'bağış limiti ne'],
+   fa='bi seferde {donMin} ile {donMax} altın arası, günde en çok {donDay} altın', fphr=['en az en çok ne kadar bağışlanıyo', 'bağış limiti kaç', 'günde kaç altın bağışlanır', 'minimum bağış kaç']),
+ 'Klandan ayrılma': dict(a=['klan ekranından ayrıl seçeneği var, onay soruyo. {cdText}', 'klan ekranından ayrılabilirsin. {cdText}'], phr=['klandan nasıl çıkarım', 'klandan çıktım ne zaman girerim', 'klandan ayrıldım başka klana girebilir miyim', 'klandan çıkmak istiyorum', 'klan değiştirme bekleme süresi'],
+   fa='{cdText}', fphr=['kaç dk beklicem', 'ne kadar beklemem lazım', 'ne zaman girerim', 'bekleme süresi ne kadar', 'ne zaman başka klana girebilirim', 'kaç saat beklicem']),
+ 'Yapay zekâ oyuncusu alma': dict(a=['klan üyeleri bölümündeki "Oyuncu Al" butonundan alabilirsin, yetkili olman lazım', 'yapay zekâ oyuncusunu klan üyelerindeki Oyuncu Al butonundan alıyosun'], phr=['yapay zeka oyuncusu nasıl alınır', 'klana bot alabilir miyim', 'yapay zekâ takım alma', 'oyuncu al butonu nerde']),
+ 'Yapay zekâ ücreti': dict(a=['ücret klan kasasından düşüyo, haftalık {hirePeriod} günde bir ödeniyo, fiyat seviyeye göre {hirePrice} altın', 'klan kasasından ödeniyo, kişisel altına dokunmuyo'], phr=['yapay zeka oyuncusu ücreti', 'yapay zeka kaç altın', 'ai oyuncu ücretli mi', 'yapay zekâ oyuncusu fiyatı']),
+}
+# Kart dışı ek girdiler: (konu, etiket, [soru kalıpları], [cevaplar])
+EXTRA = [
+ ('Elmas kazanma', 'Elmas', ['elmas nasıl kazanılır', 'elmas nerden çıkıyo', 'elmas kazanmanın yolu ne', 'bedava elmas var mı'], ['elmas seyrek veriliyo; görev, etkinlik ve bazı ödüllerde çıkıyo', 'görevler ve etkinlik ödüllerine bak, elmas orda çıkabiliyo']),
+ ('Takım gücü', 'Takım gücü', ['takım gücü nasıl artar', 'takım gücü nasıl artırılır', 'takım gücü neye bağlı', 'takım gücümü nasıl yükseltirim', 'gücüm düşük ne yapayım'], ['takım gücü kadrodaki oyuncuların gücüne bağlı; zayıf mevkileri güçlendirip oyuncuları geliştirirsen artıyo', 'ilk on birin gücü önemli, oyuncu gelişimi ve antrenmanla yükselir']),
+ ('Menajer seviyesi', 'Menajer seviyesi', ['seviye nasıl yükseltilir', 'menajer seviyesi nasıl artar', 'seviye nasıl atlanır', 'xp nasıl kazanılır', 'xp nerden gelir'], ['maç oynayıp görev tamamlayınca xp kazanıyosun, xp dolunca seviye atlıyosun', 'XP hedefleri ekranında yapabileceklerin yazıyo; seviyen logonun altındaki rozette görünüyo']),
+ ('Hesap oluşturma', 'Hesap', ['hesap nasıl açılır', 'hesap nasıl oluşturulur', 'kayıt nasıl olunur', 'yeni hesap açmak istiyorum', 'üye nasıl olurum'], ['oyunu açınca kayıt ekranından hesabını oluşturabilirsin', 'kayıt ekranında kulüp adını seçip hesabını oluşturuyosun']),
+ ('Profil özelleştirme', 'Profil', ['profil nasıl değiştirilir', 'logo nasıl değişir', 'kulüp adı değiştirilir mi', 'profilimi özelleştirebilir miyim', 'forma nasıl değiştirilir'], ['kulüp ve profil ayarlarına Kulüp Merkezi ve Ayarlar ekranlarından ulaşabilirsin', 'logo ve profil seçenekleri profil ekranında']),
+ ('Haftalık görevler', 'Görevler', ['haftalık görevler nerde', 'haftalık görev nasıl tamamlanır', 'haftalık görevler ne zaman yenilenir'], ['haftalık görevler görevler ekranında, hafta boyunca günlük oyunla birikiyo', 'görevler ekranına bak, haftalık olanlar orda ayrı yazıyo']),
+ ('Lig maçları', 'Lig', ['lig maçı nasıl oynanır', 'lig maçı nerde', 'maç nasıl oynuyoruz', 'ligde nasıl yükselirim'], ['alt menüdeki Maçlar ekranından maça girebilirsin', 'Maçlar ekranında takvimdeki maçlar görünüyo, kadroyu kontrol edip başla']),
+ ('Bireysel sıralama', 'Sıralama', ['sıralama nasıl yükselir', 'sıralamada nasıl yükselirim', 'bireysel sıralama neye göre', 'kaçıncı sıradayım'], ['alt menüdeki Sıralamalar ekranında görebilirsin, maç ve görevlerden puan topluyosun', 'istikrarlı oynayıp görevleri bitirerek puan toplarsın']),
+ ('Teşekkür', 'Teşekkür', ['tmm saol', 'sağ ol', 'teşekkürler', 'saol kardeşim', 'eyvallah'], ['rica ederim', 'ne demek', 'rica ederim iyi oyunlar']),
+]
+THANKS = ['tmm saol', 'saol', 'sagol', 'sağ ol', 'teşekkürler', 'tesekkurler', 'tşk', 'eyvallah', 'tamam saol', 'tmm', 'tamam anladım', 'anladım saol', 'çok sağ ol', 'saolasın', 'eyw']
+XCAT = {'Elmas kazanma': 'altin_kazanma', 'Takım gücü': 'kadro', 'Menajer seviyesi': 'menajer', 'Hesap oluşturma': 'hesap', 'Profil özelleştirme': 'hesap', 'Haftalık görevler': 'gorevler', 'Lig maçları': 'maclar', 'Bireysel sıralama': 'ranking', 'Teşekkür': 'tesekkur'}
