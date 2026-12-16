@@ -16,6 +16,7 @@ export const fmtMs = (ms: number) => { const t = Math.max(0, Math.round(ms / 100
 export async function jumpToMatch(): Promise<{ ok: boolean; err?: string; resetMs?: number; days?: number }> {
   const st = useStore.getState(); const s = st.save as G.Save; const nm = Cal.nextMatch(s); const nd = Cal.nextUserDay(s); if (!nm || nd === undefined || s.seasonStarted === false) return { ok: false, err: 'none' };
   const cal = Cal.calRead(s); const waiting = nd <= cal.day && !MD.gate(s).ok; /* maç günündeyiz ama kickoff bekleniyor: hak bu beklemeyi atlar */ if (nd <= cal.day && !waiting) return { ok: false, err: 'already_today' };
+  if (MD.view(s).status === 'IN_PROGRESS') return { ok: false, err: 'in_progress' }; /* devam eden maç bitmeden tarih atlanmaz */
   const c = await CTm.claimJump(s); if (!c.ok) return { ok: false, err: c.err, resetMs: c.resetMs };
   const r = st.mutate((x: G.Save) => { const res = nd > cal.day ? Cal.goToNextMatch(x) : ({ ok: true, days: 0 } as any); if (res.days > 0) (x as any).calTick = { at: Date.now() }; const skipped = MD.skipWait(x); return { ...res, skipped }; }) as any;
   if (!r || (!r.days && !r.skipped)) { await c.release(); return { ok: false, err: r?.reason || 'blocked' }; }
@@ -51,10 +52,10 @@ export function MatchTimeCard() {
   const prev = Cal.myFixtures(s).filter((f) => f.played).map((f) => S.matchDay(f.round)).pop() ?? 0; const span = Math.max(1, md - prev), prog = Math.min(1, Math.max(0, (today - prev + (eta ? eta.frac : 0)) / span));
   const matchDay = left === 0, started = s.seasonStarted !== false;
   const run = async (f: () => Promise<{ ok: boolean; err?: string; resetMs?: number }>, okMsg: string) => { if (busy) return; setBusy(true); try { const r = await f(); notify(r.ok ? okMsg : errTxt(r.err)); } finally { setBusy(false); refresh(); } };
-  const jumpLbl = `${L('Maç Tarihine Git', 'Go to Match Date')} — ${js ? `${js.left}/${js.max}` : '…'} ${L('Hak', 'left')}`;
+  const unl = !!js?.unlimited; const jumpLbl = unl ? L('Maç Tarihine Git', 'Go to Match Date') : `${L('Maç Tarihine Git', 'Go to Match Date')} — ${js ? `${js.left}/${js.max}` : '…'} ${L('Hak', 'left')}`;
   return <div className="card mtc" aria-label={L('Yaklaşan maç', 'Upcoming match')}>
     <div className="mtc-top"><div className="mtc-t"><Emblem club={home ? s.club : opp} size={34} /><b>{home ? s.club.short : opp.short}</b></div><div className="mtc-mid"><small>{L('Lig maçı', 'League match')} · {L('Hafta', 'Week')} {nm.round}</small><b>{Cal.dateStr(s, md, tr ? 'tr' : 'en')}</b></div><div className="mtc-t"><b>{home ? opp.short : s.club.short}</b><Emblem club={home ? opp : s.club} size={34} /></div></div>
-    <div className="mtc-stats"><span><small>{L('Kalan oyun günü', 'Game days left')}</small><b>{matchDay ? L('Maç günü', 'Match day') : left}</b></span><span><small>{L('Kalan gerçek süre', 'Real time left')}</small><b>{matchDay || !started ? '—' : fmtMs(eta?.realMs ?? 0)}</b></span><span><small>{L('Ücretsiz atlama', 'Free jumps')}</small><b>{js ? `${js.left}/${js.max}` : '…'}</b></span><span><small>{L('Reklamla hızlandırma', 'Ad speed-ups')}</small><b>{ad ? `${ad.left}/${ad.max}` : '…'}</b></span></div>
+    <div className="mtc-stats"><span><small>{L('Kalan oyun günü', 'Game days left')}</small><b>{matchDay ? L('Maç günü', 'Match day') : left}</b></span><span><small>{L('Kalan gerçek süre', 'Real time left')}</small><b>{matchDay || !started ? '—' : fmtMs(eta?.realMs ?? 0)}</b></span>{!unl && <span><small>{L('Ücretsiz atlama', 'Free jumps')}</small><b>{js ? `${js.left}/${js.max}` : '…'}</b></span>}<span><small>{L('Reklamla hızlandırma', 'Ad speed-ups')}</small><b>{ad ? `${ad.left}/${ad.max}` : '…'}</b></span></div>
     <div className="mtc-bar" role="progressbar" aria-valuenow={Math.round(prog * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.round(prog * 100)}%` }} /></div>
     <div className="mtc-btns">
       <button className="btn sm" disabled={busy || (matchDay && MD.view(s).canStart) || !started || !js || js.left <= 0} onClick={() => run(async () => { const r = await jumpToMatch(); return r; }, L('Maç gününe gelindi.', 'Match day reached.'))}>{jumpLbl}</button>
@@ -65,7 +66,7 @@ export function MatchTimeCard() {
       <button className="btn sm sec" onClick={() => go('oppAnalysis', { opp: oppId })}>{L('Rakibi İncele', 'Scout Opponent')}</button>
       <button className="btn sm sec" onClick={() => go('team')}>{L('Kadroyu Hazırla', 'Prepare Squad')}</button>
     </div>
-    {js && js.left <= 0 && <p className="sm mut" style={{ margin: '6px 0 0' }}>{L('Ücretsiz haklar yenilenmesine', 'Free jumps renew in')} {fmtMs(js.resetMs)} {js.source === 'local' ? L('(yerel demo: sunucu bağlantısı yok)', '(local demo: no server)') : ''}</p>}
+    {js && !unl && js.left <= 0 && <p className="sm mut" style={{ margin: '6px 0 0' }}>{L('Ücretsiz haklar yenilenmesine', 'Free jumps renew in')} {fmtMs(js.resetMs)} {js.source === 'local' ? L('(yerel demo: sunucu bağlantısı yok)', '(local demo: no server)') : ''}</p>}
     {ad && ad.left <= 0 && <p className="sm mut" style={{ margin: '4px 0 0' }}>{L('Reklam hakkı yenilenmesine', 'Ad rights renew in')} {fmtMs(js?.resetMs ?? 0)}</p>}
   </div>;
 }
@@ -78,6 +79,6 @@ export function SkipWaitBtn({ disabledBase, wait }: { disabledBase: boolean; wai
   useEffect(() => { refresh(); const a = setInterval(() => tick((n) => n + 1), 30_000), b = setInterval(refresh, 60_000); const f = () => document.visibilityState === 'visible' && refresh(); document.addEventListener('visibilitychange', f); return () => { clearInterval(a); clearInterval(b); document.removeEventListener('visibilitychange', f); }; }, []); // eslint-disable-line
   const resetMs = js ? Math.max(0, js.resetMs - 0) : 0; const noHak = !ta.active && !!js && js.left <= 0;
   const click = async () => { if (busy) return; setBusy(true); try { const r = ta.active ? await testSkip() : await jumpToMatch(); notify(r.ok ? (ta.active ? L('Maç hazır (test yetkisi).', 'Match ready (test access).') : L('Maç gününe gelindi.', 'Match day reached.')) : errTxt(r.err)); } finally { setBusy(false); refresh(); } };
-  const base = wait > 0 ? L('Maç Gününe Git', 'Go to match day') : L('Beklemeyi Atla', 'Skip Wait'); const label = ta.active ? `${base} (TEST)` : `${base} (${js ? js.left : '…'} ${L('Hak', 'left')})`;
+  const base = wait > 0 ? L('Maç Gününe Git', 'Go to match day') : L('Beklemeyi Atla', 'Skip Wait'); const label = ta.active ? `${base} (TEST)` : js?.unlimited ? base : `${base} (${js ? js.left : '…'} ${L('Hak', 'left')})`;
   return <button className="pm2-skip" style={ta.active ? { borderColor: '#34d399' } : undefined} disabled={busy || disabledBase || !js && !ta.active || noHak} onClick={click} title={noHak ? `${L('Hakkın yenilenmesine', 'Renews in')} ${fmtReset(resetMs)} ${L('kaldı.', '')}` : ''}><span>📅 {label}</span>{noHak && <small style={{ display: 'block', fontSize: 11, fontWeight: 500 }}>{L('Hakkın yenilenmesine', 'Renews in')} {fmtReset(resetMs)} {L('kaldı.', '')}</small>}{ta.active && <small style={{ display: 'block', fontSize: 11, fontWeight: 500 }}>{L('Hak harcanmaz • Reklam yok', 'No cost • No ad')}</small>}</button>;
 }
