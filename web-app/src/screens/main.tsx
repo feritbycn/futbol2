@@ -84,7 +84,7 @@ export function Home() {
     <Page title={s.club.name} nav right={<span className="badge-demo">{t('home.demoBadge')}</span>}>
       <div className="home2">
         <div className="hcol hcol-l">
-      <GuideCard /><SponsorStrip slot="homeBanner" /><StarterCard /><RankCard /><EventsCard />
+      <GuideCard /><SponsorStrip slot="homeBanner" /><StarterCard />
       {s.pendingClub && <div className="card" style={{ borderColor: 'var(--gold)' }}><b>{t('club.pendingTitle')}</b><p className="sm mut">{t('club.pendingBody')}</p><button className="btn full" onClick={() => go('team')}>{t('club.pendingBtn')}</button></div>}
       <div className="card mgr"><Emblem club={s.club} size={44} /><div className="sp"><b><UserName name={s.username} tag={(s.clan as any)?.tag} crest={s.clan?.crest} size={24} /></b><div className="sm mut">{t('xp.level')} {s.managerLevel}</div><Bar v={s.xp} max={need} kind="y" /></div></div>
       {lvm ? <div className="hero hero-live" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.78) 0%,rgba(5,11,34,.42) 38%,rgba(5,11,34,.6) 64%,#050b22 100%),url(${asset('branding/stadyum-son-seviye-532.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center 60%' }}>

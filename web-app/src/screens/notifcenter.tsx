@@ -6,6 +6,7 @@ import * as NL from '../game/notifLog';
 import * as P from '../game/push';
 import { Icon, Modal } from '../ui/common';
 import { Page } from './main';
+import { EventsCard } from './events';
 import { useWide } from '../ui/useWide';
 
 const useSave = () => useStore((s) => s.save as G.Save);
@@ -63,7 +64,7 @@ export function Notifications() {
       <span className="nr"><small>{NL.ago(e.at, now, tr)}</small>{unread && <i className="ndot" />}</span>
       {!e.pend && <button className="nx" aria-label="archive" onClick={(ev) => { ev.stopPropagation(); mut((x: G.Save) => NL.archive(x, e.id)); }}><Icon name="close" size={12} /></button>}
     </div>); };
-  return <Page title={T('Bildirimler', 'Notifications')} back>
+  return <Page title={T('Bildirimler', 'Notifications')} back><EventsCard />
     <div className="ntabs span2"><div className="nscroll">{TABS.map((c) => <button key={c} className={`ntab${tab === c ? ' on' : ''}`} onClick={() => setTab(c)}>{TT[c]}{counts[c] > 0 && <em>{cnt(counts[c])}</em>}</button>)}</div>
       <div className="ntools"><button className={`nt${unreadOnly ? ' on' : ''}`} title={T('Sadece okunmamışlar', 'Unread only')} onClick={() => setUnreadOnly(!unreadOnly)}><Icon name="filter" size={15} /></button>
         <button className="nt" title={T('Tümünü okundu yap', 'Mark all read')} onClick={() => { const ids = ((s as any).nlog || []).filter((x: NL.NEntry) => !x.read && x.id.startsWith('srv:')).map((x: NL.NEntry) => x.id.slice(4)); mut((x: G.Save) => NL.markAll(x)); if (ids.length) void P.markRead('all'); }}><Icon name="check" size={15} /></button>

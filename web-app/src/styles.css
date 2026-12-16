@@ -1918,3 +1918,6 @@ input[type=radio],input[type=checkbox]{accent-color:#EAC34E}
 .swl-logo{display:block;margin:0 auto;filter:drop-shadow(0 0 14px #ffd24a99);animation:swlGlow 2s ease-in-out infinite}.swl h3{margin:10px 0 4px;font-size:22px;color:#fff}.swl-nm{font-size:20px;font-weight:800;color:#ffd24a}.swl-ok{display:inline-block;margin:8px 0;padding:3px 12px;border-radius:999px;border:1px solid #5DDC92;color:#5DDC92;font-weight:700}.swl p{margin:6px 0 14px;color:#dbe7ff;line-height:1.45}
 .swl-fx{position:absolute;left:50%;top:70px;width:0;height:0}.swl-fx i{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffd24a;box-shadow:0 0 8px #ffd24a;opacity:0;animation:fbrSp 1.8s ease-out infinite}
 @keyframes swlGlow{50%{transform:scale(1.06)}}@media (prefers-reduced-motion:reduce){.swl-logo,.swl-fx i{animation:none}}
+
+/* V4.3.4: ana sayfa menajer kartı hizası: amblem sabit, ad/seviye/ilerleme çubuğu alt alta tam genişlikte */
+.mgr{align-items:center!important}.mgr>:first-child{flex:none}.mgr .sp{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}.mgr .sp>b{display:block;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mgr .sp .sm{line-height:1.2}.mgr .sp>*:last-child{width:100%;margin-top:2px}
