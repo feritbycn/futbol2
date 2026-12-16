@@ -2066,3 +2066,20 @@ button.ctg{cursor:pointer;min-height:28px;padding:2px 0}
 .ch-av .ch-sysav{display:block;width:30px;height:30px;object-fit:contain;background:none;border:0;filter:drop-shadow(0 0 4px rgba(96,191,255,.55))}
 .ch-nm.ch-sysnm{color:#60BFFF;font-weight:900;letter-spacing:.02em;text-shadow:0 0 8px rgba(96,191,255,.35)}
 .ch-row.sys .ch-av{background:none;border-radius:0;overflow:visible;width:38px;height:38px}.ch-row.sys .ch-av .ch-sysav{width:36px;height:36px}
+/* V4.3.11: klan başarı/aktiflik göstergeleri */
+.cs-line{display:inline-flex;align-items:center;gap:10px;font-size:12px;flex-wrap:wrap}
+.cs-act{position:relative;display:inline-flex}.cs-actb{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:2px 0;color:inherit;cursor:pointer;font:inherit}
+.cs-actb b{font-size:inherit}.cs-actb small{font-weight:800;font-size:11px}
+.cs-bar{display:inline-block;width:46px;height:5px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;vertical-align:middle}.cs-bar i{display:block;height:100%;border-radius:99px;transition:width .6s ease}
+.cs-bar.cap{display:block;width:100%;margin-top:6px}.cs-bar.cap i{background:linear-gradient(90deg,#b8860b,#f5c542)}
+.cs-tip{position:absolute;left:0;top:100%;margin-top:4px;z-index:70;width:max-content;max-width:min(260px,70vw);padding:7px 10px;border-radius:10px;font-size:11.5px;font-weight:700;line-height:1.35;color:#e8f0ff;background:#0b1a3a;border:1px solid rgba(96,191,255,.5);box-shadow:0 6px 18px rgba(0,0,0,.5)}.cs-tip small{font-weight:500;opacity:.8}
+.cs-card{border:1px solid rgba(110,150,255,.22);border-radius:14px;background:rgba(10,22,52,.6);padding:10px;margin:8px 0}
+.cs-t{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.cs-c{background:rgba(255,255,255,.04);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;min-width:0}.cs-c>small:first-child{opacity:.75}
+.cs-v{font-size:20px;font-weight:900}.cs-v.ok{color:#5be39a}.cs-v.gold{color:#f5c542}
+.cs-f{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;opacity:.9}
+@media (prefers-reduced-motion:reduce){.cs-bar i{transition:none}}
+/* V4.3.11: lig tablosu — yükselme (ilk 3) ve düşme hattı (son 3) */
+.lt tr.up td{background:rgba(52,210,123,.07)}.lt tr.dn td{background:rgba(229,72,77,.08)}
+.lt tr.upend td{border-bottom:2px solid #34d27b}.lt tr.dnstart td{border-top:2px solid #e5484d}
+.lt-leg{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:12px}.lt-leg span{display:inline-flex;align-items:center;gap:6px}.lt-leg i{width:10px;height:10px;border-radius:3px;display:inline-block}.lg-up i{background:#34d27b}.lg-dn i{background:#e5484d}

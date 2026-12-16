@@ -14,6 +14,7 @@ export class CloudSave {
   private key = (uid: number, slot: string) => `cloud:${uid}:${slot}`;
   async meta(uid: number, slot = 'main'): Promise<CloudMeta | null> { const v = await this.st.kvGet(this.key(uid, slot)); return v ? v.meta : null; }
   async get(uid: number, slot = 'main') { const v = await this.st.kvGet(this.key(uid, slot)); return v ? { ...v.env, meta: v.meta } : null; }
+  onSaved?: (uid: number, data: string) => void;
   async put(uid: number, slot: string, env: { schema: number; rev: number; ts: number; device: string; sum: string; data: string }, baseRev: number, force: boolean): Promise<any> {
     if (env.data.length > MAX) return { error: 'too_large' };
     if (checksum(env.data) !== env.sum) return { error: 'checksum' };
@@ -25,7 +26,7 @@ export class CloudSave {
       const rev = (cur?.meta.rev || 0) + 1; const meta: CloudMeta = { rev, ts: env.ts, device: env.device, sum: env.sum, size: env.data.length, savedAt: this.now() };
       // eski sürüm bir adım geri alınabilsin diye saklanır (kayıp yok)
       if (cur) await this.st.kvPut(this.key(uid, slot + ':prev'), cur);
-      await this.st.kvPut(this.key(uid, slot), { meta, env }); return { ok: true, meta };
+      await this.st.kvPut(this.key(uid, slot), { meta, env }); if (slot === 'main') { try { this.onSaved?.(uid, env.data); } catch { /* etkinlik kaydı başarısız olsa da kayıt tamamdır */ } } return { ok: true, meta };
     });
   }
   async restorePrev(uid: number, slot = 'main') { return this.lock(async () => { const p = await this.st.kvGet(this.key(uid, slot + ':prev')); if (!p) return { error: 'none' }; const cur = await this.st.kvGet(this.key(uid, slot)); await this.st.kvPut(this.key(uid, slot), { meta: { ...p.meta, rev: (cur?.meta.rev || p.meta.rev) + 1, savedAt: this.now() }, env: p.env }); return { ok: true }; }); }

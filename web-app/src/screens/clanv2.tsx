@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { StatCard } from '../ui/ClanStatChips';
 import * as S from '@fi/shared';
 import { t, getLang } from '../i18n';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -187,7 +188,9 @@ function Chat({ effect }: { effect?: any }) {
 export function Manage({ clan, onChange, go, notify }: { clan: any; onChange: () => void; go: (s: string) => void; notify: (m: string) => void }) {
   const [desc, setDesc] = useState(clan.desc || ''); const [mode, setMode] = useState(clan.joinMode); const can = (p: S.Perm) => clan.perms.includes(p);
   const save = async () => { const r = await api('POST', '/api/clan/settings', { desc, joinMode: mode }); notify(r.ok ? t('common.success') : errText(r.data?.error)); if (r.ok) onChange(); };
+  const cst = useApi<any>(`/api/clan/stat?id=${clan.id}`, [clan.id]);
   return <>
+    <StatCard s={cst.d} members={clan.memberCount} cap={clan.cap} />
     <div className="card"><h3>{t('v2.tasksFinance')}</h3><button className="trow2" onClick={() => go('clanTasks')}><Icon name="check" size={20} /><div className="sp"><b>{t('v2.tasks')}</b><small>{t('v2.dailySupport')}</small></div><i>›</i></button><button className="trow2" onClick={() => go('clanLedger')}><Icon name="chart" size={20} /><div className="sp"><b>{t('v2.ledger')}</b><small>{t('v2.ledgerSub')}</small></div><i>›</i></button></div>
     {can('settings') && <div className="card"><h3>{t('v2.settings')}</h3><textarea value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} /><Select value={mode} onChange={(e) => setMode(e.target.value)}>{['open', 'approval', 'invite'].map((m) => <option key={m} value={m}>{t(`v2.join.${m}`)}</option>)}</Select><button className="btn full" style={{ marginTop: 6 }} onClick={save}>{t('v2.save')}</button></div>}
     {clan.proposals.length > 0 && <div className="card"><h3>{t('v2.votes')}</h3>{clan.proposals.map((p: any) => <div className="plist" key={p.id}><span className="sp">{p.note} · {money(p.amount)}<br /><small className="mut">{t(`v2.prop.${p.status}`)} · ✔ {p.yes.length} ✖ {p.no.length}</small></span>{p.status === 'open' && <><button className="btn sm" onClick={async () => { const r = await api('POST', '/api/clan/vote', { id: p.id, yes: true }); notify(r.ok ? t('common.success') : errText(r.data?.error)); onChange(); }}>✔</button><button className="btn sec sm" onClick={async () => { const r = await api('POST', '/api/clan/vote', { id: p.id, yes: false }); notify(r.ok ? t('common.success') : errText(r.data?.error)); onChange(); }}>✖</button></>}</div>)}</div>}</>;

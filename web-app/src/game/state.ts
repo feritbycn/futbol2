@@ -350,7 +350,7 @@ export function endSeason(s: Save): SeasonSummary {
   National.complete(s); // 56/64: milli takım sezonu (varsa) tamamlanır
   const st = standings(s); const rank = st.findIndex((r) => r.id === MY_ID) + 1;
   const lg = leagueOf(s.leagueId); try { V36B.payFinal(s, st.map((r) => r.id)); } catch { /* */ }
-  const champion = rank === 1;
+  const champion = rank === 1; try { WN.seasonMovers(s, st.map((r) => r.id), lg.upSpots, lg.downSpots, lg.tier > 1); } catch { /* haber yazılamazsa sezon sonu etkilenmez */ }
   const promoted = lg.tier > 1 && rank <= lg.upSpots;
   const relegated = lg.downSpots > 0 && rank > lg.teams - lg.downSpots;
   const prize = Prz.leaguePrize(s, rank, lg.teams);

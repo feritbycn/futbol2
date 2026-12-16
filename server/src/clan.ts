@@ -245,6 +245,7 @@ export class ClanService {
     await this.store.kvUpdate(`appl:${uid}`, (cur: any[] | undefined) => { const l = (cur || []).filter((x) => x.clanId !== clanId); l.unshift({ clanId, status, at: this.now() }); return l.slice(0, 30); });
   }
   /** Üye satırı için gerçek sunucu verisi: menajer seviyesi + heartbeat (son 2 dk içinde görülen = çevrimiçi). */
+  stats?: import('./clanStats').ClanStats;
   async memberMeta(uid: number) { const seen = Number(await this.store.kvGet(`seen:${uid}`)) || 0; return { seen, level: Number(await this.store.kvGet(`level:${uid}`)) || 1, online: this.now() - seen < 120_000 }; }
   async myApplications(uid: number) {
     const out: any[] = []; const seen = new Set<number>();

@@ -59,7 +59,7 @@ export function buildWorld(seed = 'world-v1'): World {
       c.leagues.forEach((names, tier) => {
         const id = `${gender}-${c.cc}-${tier + 1}`;
         const nm: LeagueNames = gender === 'F' ? { tr: names.tr.replace(/Ligi$/, 'Kadınlar Ligi').replace('Lig Kadınlar', 'Kadınlar'), en: `${names.en} (Women)` } : names;
-        leagues.push({ id, country: c.cc, tier: tier + 1, gender, names: nm, teams: TEAMS_PER_LEAGUE, upSpots: tier === 0 ? 0 : 2, downSpots: tier === c.leagues.length - 1 ? 0 : 2,
+        leagues.push({ id, country: c.cc, tier: tier + 1, gender, names: nm, teams: TEAMS_PER_LEAGUE, upSpots: tier === 0 ? 0 : 3, downSpots: tier === c.leagues.length - 1 ? 0 : 3,
           tvIncome: Math.round(2500 * Math.pow(0.55, tier)), sponsorPotential: Math.round(100 * Math.pow(0.6, tier)), prizeFirst: Math.round(60000 * Math.pow(0.5, tier)), baseOvr: leagueBaseOvr(tier) - (gender === 'F' ? 0 : 0) });
         const rng = createRng(`${seed}:${id}`);
         const used = new Set<string>();

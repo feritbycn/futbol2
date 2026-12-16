@@ -21,6 +21,8 @@ export class AiRivals {
     if (!p.reason || String(p.reason).trim().length < 3) return { ok: false, err: 'reason_required' }; const { reason, ...rest } = p as any; const b = await this.cfg(); const n: AiCfg = { ...b, ...rest, pools: { ...b.pools, ...(rest.pools || {}) }, scoreRanges: { ...b.scoreRanges, ...(rest.scoreRanges || {}) } }; const bad = validateAi(n); if (bad.length) return { ok: false, err: 'invalid:' + bad.join(',') };
     n.version = b.version + 1; n.updatedAt = this.now(); n.by = by; await this.store.kvPut('airv:cfg', n); this.audit?.({ method: 'GAME', path: 'airivals.cfg', admin: by, before: { ...b, pools: undefined }, after: { ...n, pools: undefined }, reason: String(reason).trim().slice(0, 300) }); return { ok: true, cfg: n };
   }
+  /** V4.3.11: bir kez — yapay zekâ klan sayısı 100'e; düşürme kademeleri klan için kapatılır (mevcut klanlar/üyelikler silinmez). */
+  async migrate(): Promise<void> { if (await this.store.kvGet('airv:mig:clan100')) return; const c = ((await this.store.kvGet('airv:cfg')) as any) || null; if (c) { c.clanCount = Math.max(100, Number(c.clanCount) || 0); c.clanTiers = [[1_000_000, 300]]; c.version = (c.version || 0) + 1; await this.store.kvPut('airv:cfg', c); this.audit?.({ method: 'GAME', path: 'airivals.migrate', admin: 'system', after: { clanCount: c.clanCount } }); } await this.store.kvPut('airv:mig:clan100', { at: this.now() }); }
   private gk = (scope: AiScope, wk: number) => `airv:g:${scope}:${wk}`;
   private async nextSeq(scope: AiScope, k: number): Promise<number> { let last = 0; await this.store.kvUpdate(`airv:seq:${scope}`, (c: number | undefined) => { last = (c || 0) + k; return last; }); return last - k + 1; }
   private mkInd(cfg: AiCfg, n: number, wk: number, used: { names: Set<string>; clubs: Set<string> }, logo: string): Rival {
@@ -31,8 +33,8 @@ export class AiRivals {
       return { sid: `SIM-M-${String(n).padStart(4, '0')}`, n, name: name.slice(0, 20), club, logo, level: cfg.minLevel + (h >>> 4) % (cfg.maxLevel - cfg.minLevel + 1), profile: AI_PROFILES[(h >>> 6) % AI_PROFILES.length], seed: `${n}`, since: wk }; }
     const h = hashString(`aind:${n}:${wk}`); return { sid: `SIM-M-${String(n).padStart(4, '0')}`, n, name: `Menajer${n}`, club: `Spor ${n}`, logo, level: cfg.minLevel, profile: 'balanced', seed: `${n}`, since: wk + (h & 0) };
   }
-  private mkClan(cfg: AiCfg, n: number, wk: number, used: { clans: Set<string> }, logo: string): Rival {
-    for (let tries = 0; tries < 60; tries++) { const h = hashString(`aclan:${n}:${wk}:${tries}`); const name = `${pick(cfg.pools.clanA, h >>> 2)} ${pick(cfg.pools.clanB, h >>> 6)}`; if (used.clans.has(name.toLowerCase())) continue; used.clans.add(name.toLowerCase()); const letters = name.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, '').toUpperCase(); const tag = (letters.slice(0, 1) + letters.charAt(1 + (h % 3)) + letters.charAt(3 + ((h >>> 3) % 4))).slice(0, 3);
+  private mkClan(cfg: AiCfg, n: number, wk: number, used: { clans: Set<string>; tags?: Set<string> }, logo: string): Rival {
+    for (let tries = 0; tries < 60; tries++) { const h = hashString(`aclan:${n}:${wk}:${tries}`); const name = `${pick(cfg.pools.clanA, h >>> 2)} ${pick(cfg.pools.clanB, h >>> 6)}`; if (used.clans.has(name.toLowerCase())) continue; used.clans.add(name.toLowerCase()); const letters = name.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, '').toUpperCase(); let tag = (letters.slice(0, 1) + letters.charAt(1 + (h % 3)) + letters.charAt(3 + ((h >>> 3) % 4))).slice(0, 3); const ut = (used.tags ||= new Set<string>()); for (let k = 0; ut.has(tag) && k < 40; k++) { const g = hashString(`atag:${n}:${tries}:${k}`); tag = (letters.slice(0, 1) + letters.charAt(1 + (g % (letters.length - 1))) + letters.charAt(1 + ((g >>> 5) % (letters.length - 1)))).slice(0, 3); } if (ut.has(tag)) continue; ut.add(tag);
       return { sid: `SIM-C-${String(n).padStart(3, '0')}`, n, name: name.slice(0, 24), tag, logo, level: 1 + (h >>> 4) % 12, profile: AI_PROFILES[(h >>> 6) % AI_PROFILES.length], seed: `c${n}`, desc: 'Simülasyon klanı', since: wk }; }
     return { sid: `SIM-C-${String(n).padStart(3, '0')}`, n, name: `Klan ${n}`, tag: 'SIM', logo, level: 1, profile: 'balanced', seed: `c${n}`, since: wk };
   }
@@ -40,18 +42,18 @@ export class AiRivals {
   async group(scope: AiScope, opts: { forceNew?: boolean } = {}): Promise<Group> {
     const wk = weekOf(this.now()); const key = this.gk(scope, wk);
     return this.lock(async () => {
-      const ex = (await this.store.kvGet(key)) as Group | undefined; if (ex && !opts.forceNew) return ex;
-      const cfg = await this.cfg(); const prev = (await this.store.kvGet(this.gk(scope, wk - 1))) as Group | undefined; const base = scope === 'user' ? cfg.individualCount : cfg.clanCount; const tiers = scope === 'user' ? cfg.indTiers : cfg.clanTiers;
+      const ex = (await this.store.kvGet(key)) as Group | undefined; const cfg = await this.cfg();
+      if (ex && !opts.forceNew) { /* V4.3.11: yönetici/varsayılan klan sayısı arttıysa mevcut grup silinmeden tamamlanır */ const tgt0 = scope === 'user' ? cfg.individualCount : cfg.clanCount; const eff0 = effectiveCount(tgt0, scope === 'user' ? cfg.indTiers : cfg.clanTiers, ex.realActive, cfg.autoReduce); if (ex.rivals.filter((r) => !r.off).length >= eff0) return ex; } const prev = (await this.store.kvGet(this.gk(scope, wk - 1))) as Group | undefined; const base = scope === 'user' ? cfg.individualCount : cfg.clanCount; const tiers = scope === 'user' ? cfg.indTiers : cfg.clanTiers;
       const realActive = this.ctx ? await this.ctx.realActive(scope, wk - 1).catch(() => 0) : 0; const eff = effectiveCount(base, tiers, realActive, cfg.autoReduce);
       let kept: Rival[] = []; const old = (ex?.rivals || prev?.rivals || []);
-      if (!opts.forceNew && old.length) { const ok = old.filter((r) => !r.off); const manual = ok.filter((r) => r.manual); const auto = ok.filter((r) => !r.manual);
+      if (ex && !opts.forceNew) kept = ex.rivals.slice(); else if (!opts.forceNew && old.length) { const ok = old.filter((r) => !r.off); const manual = ok.filter((r) => r.manual); const auto = ok.filter((r) => !r.manual);
         const hist = new Set<string>(); if (scope === 'clan' && this.clanSrc) for (const r of auto) if (await this.clanSrc.hasHistory(r.n).catch(() => false)) hist.add(r.sid);
         if (!cfg.rotation) kept = [...manual, ...auto]; else if (hist.size) kept = [...manual, ...auto.filter((r) => hist.has(r.sid))]; else { const keepN = Math.round(auto.length * (100 - cfg.rotatePct) / 100); kept = [...manual, ...auto.slice().sort((a, b) => hashString(`rot:${a.sid}:${wk}`) - hashString(`rot:${b.sid}:${wk}`)).slice(0, keepN)]; } }
       else kept = (old.filter((r) => r.manual && !r.off));
-      kept = kept.slice(0, Math.max(eff, kept.filter((r) => r.manual).length)).map((r) => ({ ...r }));
-      const names = await this.ctx?.realNames().catch(() => undefined); const usedN = { names: new Set<string>([...(names?.names || [])].map((x) => x.toLowerCase())), clubs: new Set<string>([...(names?.clubs || [])].map((x) => x.toLowerCase())), clans: new Set<string>([...(names?.clans || [])].map((x) => x.toLowerCase())) };
-      for (const r of kept) { usedN.names.add(r.name.toLowerCase()); if (r.club) usedN.clubs.add(r.club.toLowerCase()); usedN.clans.add(r.name.toLowerCase()); }
-      const need = Math.max(0, eff - kept.length); const logos = AI_LOGOS.filter((l) => !cfg.disabledLogos.includes(l)); const pool = logos.length ? logos : AI_LOGOS;
+      kept = (ex && !opts.forceNew ? kept : kept.slice(0, Math.max(eff, kept.filter((r) => r.manual).length))).map((r) => ({ ...r }));
+      const names = await this.ctx?.realNames().catch(() => undefined); const usedN = { names: new Set<string>([...(names?.names || [])].map((x) => x.toLowerCase())), clubs: new Set<string>([...(names?.clubs || [])].map((x) => x.toLowerCase())), clans: new Set<string>([...(names?.clans || [])].map((x) => x.toLowerCase())), tags: new Set<string>([...((names as any)?.tags || [])].map((x: string) => String(x).toUpperCase())) };
+      for (const r of kept) { if (r.tag) usedN.tags.add(r.tag.toUpperCase()); usedN.names.add(r.name.toLowerCase()); if (r.club) usedN.clubs.add(r.club.toLowerCase()); usedN.clans.add(r.name.toLowerCase()); }
+      const need = Math.max(0, eff - kept.filter((r) => !r.off).length); const logos = AI_LOGOS.filter((l) => !cfg.disabledLogos.includes(l)); const pool = logos.length ? logos : AI_LOGOS;
       const start = need ? await this.nextSeq(scope, need) : 0; const fresh: Rival[] = []; const order = pool.slice().sort((a, b) => hashString(`lg:${a}:${wk}:${scope}`) - hashString(`lg:${b}:${wk}:${scope}`));
       for (let i = 0; i < need; i++) { const logo = order[(kept.length + i) % order.length]; fresh.push(scope === 'user' ? this.mkInd(cfg, start + i, wk, usedN, logo) : this.mkClan(cfg, start + i, wk, usedN, logo)); }
       const all = [...kept, ...fresh]; // aynı haftada tekrar eden logo: en çok sıralanan ilk 20'de benzersiz olsun diye logolar hedef puana göre sıralı dağıtılır

@@ -10,7 +10,7 @@ export function FlipBox({ front, back, single }: { front: React.ReactNode; back:
     <div className="flip" onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; }}
       onPointerUp={(e) => { if (Math.hypot(e.clientX - down.current.x, e.clientY - down.current.y) > 10) return; if (single) { flip(); return; } const now = performance.now(); const l = last.current; if (now - l.t < 330 && Math.hypot(e.clientX - l.x, e.clientY - l.y) < 30) { last.current = { t: 0, x: 0, y: 0 }; flip(); } else last.current = { t: now, x: e.clientX, y: e.clientY }; }}>
       <div className={`flip-in${flipped ? ' on' : ''}`}><div className="flip-face" aria-hidden={flipped}>{front}</div><div className="flip-face back" aria-hidden={!flipped}>{back}</div></div>
-      <button type="button" className="flip-btn" aria-label={L('Kartı çevir', 'Flip card')} onPointerUp={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onClick={flip}><Icon name="swap" size={16} />{single ? <span className="flip-lbl"> {L('Kartı Çevir', 'Flip')}</span> : null}</button>
+      <button type="button" className="flip-btn" aria-label={L('Kartı çevir', 'Flip card')} onPointerUp={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onClick={flip}><Icon name="swap" size={16} /></button>
     </div>
     <div className="flip-hint"><Icon name="swap" size={12} /> {single ? L('Kartı çevirmek için dokun', 'Tap to flip the card') : L('Kartı çevirmek için çift dokun', 'Double-tap to flip the card')}</div>
   </div>;

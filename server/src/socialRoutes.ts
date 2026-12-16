@@ -46,6 +46,7 @@ export function registerSocial(app: express.Express, svc: SocialService, auth: e
   R.get('/social/weekly', auth, lim, async (q, r) => r.json(await svc.weekly(uid(q))));
   R.get('/admin/social/reports/:id/shot', admin, async (q, r) => { const x = (await svc.shot(Number(q.params.id))); if (!x) { r.status(404).json({ error: 'not_found' }); return; } r.setHeader('Content-Type', x.type); r.setHeader('X-Content-Type-Options', 'nosniff'); r.setHeader('Cache-Control', 'private, no-store'); r.send(Buffer.from(x.data, 'base64')); });
   R.get('/admin/social/reports', admin, async (q, r) => r.json(await svc.reports(q.query.status ? String(q.query.status) : undefined)));
-  R.post('/admin/social/reports/:id', admin, async (q, r) => { const b = P(z.object({ action: z.enum(['dismiss', 'warn', 'mute', 'ban']), note: z.string().min(3).max(300) }), q, r); if (b) out(r, await svc.resolve(Number(q.params.id), b.action, 'admin', b.note)); });
+  R.get('/admin/social/reports/:id/detail', admin, async (q, r) => out(r, await svc.reportDetail(Number(q.params.id))));
+  R.post('/admin/social/reports/:id', admin, async (q, r) => { const b = P(z.object({ action: z.enum(['dismiss', 'warn', 'mute', 'ban']), note: z.string().min(3).max(300), minutes: z.number().int().min(1).max(525600).nullable().optional() }), q, r); if (b) out(r, await svc.resolve(Number(q.params.id), b.action, String((q as any).admin?.name || 'admin'), b.note, { minutes: b.minutes })); });
   app.use('/api', R);
 }

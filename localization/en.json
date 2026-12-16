@@ -1417,6 +1417,8 @@
   "news.roundBig": "Biggest score of the round: {home} {score} {away}.",
   "news.rivalForm": "{club} are unbeaten in their last 5.",
   "news.rivalSlump": "{club} lost their last 5.",
+  "news.promotedClubs": "Promoted: {clubs}. They move up a division.",
+  "news.relegatedClubs": "Relegated: {clubs}. They drop a division.",
   "news.transferIn": "New signing: {name} ({fee}).",
   "news.transferOut": "{name} was sold ({fee}).",
   "news.cat.all": "All",

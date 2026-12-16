@@ -32,3 +32,10 @@ export function nextOpponentNews(s: Save, nextOpp: string | undefined) {
   if (!fm.includes('L')) push(s, { key: 'news.rivalForm', tone: 'neu', icon: 'shield', p: { club: n }, cat: 'league', go: 'prematch', ev }); else if (fm.every((x) => x === 'L')) push(s, { key: 'news.rivalSlump', tone: 'pos', icon: 'trend', p: { club: n }, cat: 'league', go: 'prematch', ev });
 }
 export const transferNews = (s: Save, kind: 'in' | 'out', name: string, fee: number) => S.pushNews(ensureEco(s), { key: kind === 'in' ? 'news.transferIn' : 'news.transferOut', tone: kind === 'in' ? 'pos' : 'neu', icon: 'swap', p: { name, fee }, cat: 'transfer', go: 'transfer', ev: `tr:${kind}:${s.season}:${s.round}:${name}` }, s.season, s.round, true);
+
+/** V4.3.11: sezon sonu — lig (alt ligler) için yükselenler ve küme düşenler haberi. Kaynak: gerçek final tablosu; sezon başına bir kez. */
+export function seasonMovers(s: Save, order: string[], up: number, down: number, hasUp: boolean) {
+  const nm = (id: string) => clubDef(s, id).name; const ev = `mv:${s.season}`;
+  if (hasUp && up > 0) push(s, { key: 'news.promotedClubs', tone: 'pos', icon: 'trophy', p: { clubs: order.slice(0, up).map(nm).join(', ') }, cat: 'league', go: 'league', ev: `${ev}:up` });
+  if (down > 0) push(s, { key: 'news.relegatedClubs', tone: 'neg', icon: 'trend', p: { clubs: order.slice(-down).map(nm).join(', ') }, cat: 'league', go: 'league', ev: `${ev}:dn` });
+}

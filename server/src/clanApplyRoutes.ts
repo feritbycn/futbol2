@@ -45,6 +45,7 @@ export function registerClanApply(app: express.Express, svc: ClanService, store:
 
   /** Tam sayfa klan profili (herkese açık veriler). Başvuru notu, davet geçmişi, ekonomi, cihaz/IP verilmez. */
   R.get('/clans/:id(\\d+)', ...A, async (req, res) => {
+    { const oj = res.json.bind(res); (res as any).json = (b: any) => { if (b && !b.error && svc.stats) void svc.stats.forClan({ id: Number(req.params.id) }).then((st: any) => { b.stat = st; oj(b); }, () => oj(b)); else oj(b); return res; }; } // V4.3.11
     const c = (await store.kvGet(`clan:${Number(req.params.id)}`)) as Clan | undefined; if (!c || !Object.keys(c.members).length) return void res.status(404).json({ error: 'not_found' });
     await svc.ap.expire(c.id); const mine = await svc.clanIdOf(uid(req)); const rec = await svc.ap.rec(c.id, uid(req));
     const wkm = svc.weekOf ? await svc.weekOf().catch(() => null) : null; const wp = (id: number) => wkm?.get(id)?.score ?? 0; const all = (await svc.listClans()).filter((x) => Object.keys(x.members).length).sort((a, b) => wp(b.id) - wp(a.id) || b.prestige - a.prestige || a.id - b.id); const rank = wkm?.get(c.id)?.rank ?? all.findIndex((x) => x.id === c.id) + 1;

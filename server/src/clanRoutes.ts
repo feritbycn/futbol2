@@ -15,9 +15,11 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   const S1 = (x: z.ZodTypeAny, req: express.Request, res: express.Response) => { const p = x.safeParse(req.body); if (!p.success) { res.status(400).json({ error: 'invalid' }); return null; } return p.data; };
   const brief = (c: any) => ({ id: c.id, name: c.name, tag: c.tag, desc: c.desc, crest: c.crest, joinMode: c.joinMode, memberCount: Object.keys(c.members).length, cap: S.memberCap(c.centerLevel), prestige: c.prestige, prestigeTier: S.prestigeTier(c.prestige).name, fans: c.fans, fanTitle: S.fanTitle(c.fans).name, centerLevel: c.centerLevel });
 
+  R.get('/clan/stat', async (req, res) => { const id = Number(req.query.id), sid = String(req.query.sid || ''); if (!svc.stats) return res.status(404).json({ error: 'off' }); if (/^SIM-C-\d{1,4}$/.test(sid)) return res.json(await svc.stats.forClan({ sid })); if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'invalid' }); res.json(await svc.stats.forClan({ id })); });
   R.get('/rankings/weekly', async (_q, res) => res.json(svc.liveWeek ? await svc.liveWeek() : await svc.weeklyBoard()));
   R.get('/clans', async (_q, res) => res.json((await svc.listClans()).filter((c) => Object.keys(c.members).length).map(brief)));
   R.get('/clans/search', async (req, res) => {
+    { const oj = res.json.bind(res); (res as any).json = (b: any) => { void enrichItems(svc, b).then(() => oj(b), () => oj(b)); return res; }; } // V4.3.11: başarı oranı + 7 günlük aktiflik
     const q = String(req.query.q || '').trim().slice(0, 40), base = { q, filter: String(req.query.filter || 'all'), sort: String(req.query.sort || 'points'), page: Number(req.query.page) || 1, limit: Number(req.query.limit) || 20, minLevel: Number(req.query.minLevel) || 0, freeOnly: req.query.free === '1' };
     // Davet kodu yalnız TAM eşleşmede çözülür (toplu kod/bağlantı listesi dönmez); sonuç kaynak bilgisiyle klanı gösterir.
     if (/^[A-Za-z0-9]{6}$/.test(q)) { const inv = await svc.ap.lookup({ code: q }); if (inv) { const r = await svc.discover(uid(req), { ...base, q: '', onlyId: inv.clanId, page: 1 }); if (r.items.length) { const c = await svc.getPublic(inv.clanId); const m = inv.kind === 'personal' ? c?.members[inv.issuer] : undefined; if (inv.kind === 'general' || (m && c && svc.can(c, inv.issuer, 'invite'))) return void res.json({ ...r, invite: { code: inv.code, kind: inv.kind, inviterName: m?.name || null } }); } } }
@@ -107,6 +109,8 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   app.use('/admin', A);
 }
 
+/** V4.3.11: liste sonuçlarına başarı oranı ve son 7 günlük aktiflik (sunucu kayıtlarından, saatlik önbellekli) ekler. */
+async function enrichItems(svc: any, b: any) { if (!svc.stats || !Array.isArray(b?.items)) return; await Promise.all(b.items.map(async (c: any) => { try { c.stat = await svc.stats.forClan(c.sim ? { sid: c.sid } : { id: c.id }); } catch { /* istatistik yoksa liste yine gelir */ } })); }
 const fold = (x: string) => String(x || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
 /** Gerçek + simülasyon klanları tek listede birleştirir: genel sıra puana göre (filtreden bağımsız), filtre/sıralama/sayfalama burada uygulanır. */
 async function mergeDiscover(svc: any, sims: any[], uid: number, q: { q: string; filter: string; sort: string; page: number; limit: number; minLevel: number; freeOnly: boolean }) {

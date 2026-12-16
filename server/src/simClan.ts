@@ -17,7 +17,7 @@ export interface SimItem { id: string; sid: string; sim: true; name: string; tag
 export class SimClans {
   /** Haftalık puan: genel sıralamayla aynı kaynak (tamamlanan savaşlar). */
   score?: (n: number) => Promise<number>;
-  audit?: (e: any) => void; notify?: (uid: number, key: string, tpl: 'simClanOk' | 'simClanNo', params: Record<string, string>) => Promise<void> | void; private chain: Promise<unknown> = Promise.resolve();
+  stats?: import('./clanStats').ClanStats; audit?: (e: any) => void; notify?: (uid: number, key: string, tpl: 'simClanOk' | 'simClanNo', params: Record<string, string>) => Promise<void> | void; private chain: Promise<unknown> = Promise.resolve();
   constructor(private store: Store, private airv: AiRivals, private clans: ClanService, private now: () => number = Date.now) {}
   private lock<T>(fn: () => Promise<T>): Promise<T> { const r = this.chain.then(fn, fn); this.chain = r.catch(() => undefined); return r; }
   async cfg(): Promise<SimClanCfg> { return { ...SIMCLAN_DEFAULTS, ...(((await this.store.kvGet('simclan:cfg')) as Partial<SimClanCfg>) || {}) }; }
@@ -38,18 +38,18 @@ export class SimClans {
   private async active(): Promise<boolean> { return (await this.airv.cfg()).aiActive !== false; }
   /** Tutarlı (aynı tohum → aynı) simülasyon klan ayrıntıları; açıklama/koşul yönetici düzenlemesiyle ezilebilir. */
   private async shape(r: Rival, wk: number, frac: number, ac: any, uid: number, pending: Set<string>, realNames: Set<string>): Promise<SimItem | null> {
-    if (r.off || realNames.has(r.name.toLowerCase())) return null; const h = hashString(`sc:${r.sid}`); const o = await this.ovr(r.sid); const cap = 20 + (h % 11); const mc = Math.max(3, Math.min(cap - 1, Math.round(cap * (0.45 + ((h >>> 5) % 40) / 100))));
+    if (r.off || realNames.has(r.name.toLowerCase())) return null; const h = hashString(`sc:${r.sid}`); const o = await this.ovr(r.sid); const mem = this.stats ? await this.stats.simMem(r.sid) : undefined; const cap = mem ? mem.cap : 20 + (h % 11); const mc = mem ? mem.n : Math.max(3, Math.min(cap - 1, Math.round(cap * (0.45 + ((h >>> 5) % 40) / 100))));
     const sn = Number(r.sid.replace(/\D/g, '')); const sw = (await this.store.kvGet(`simwar:${sn}`)) as any; const swk = (await this.store.kvGet(`simwarw:${sn}:${weekKey(this.now())}`)) as any;
     const real0 = this.score ? await this.score(sn) : null; const tr = (await this.store.kvGet(`simtreas:${sn}`)) as { bal: number; podium?: number } | undefined; const pts = real0 ?? Math.round(aiScore(`${r.sid}:${wk}`, r.profile, ac.scoreRanges[r.profile], frac)); return { id: `sim:${r.sid}`, sid: r.sid, sim: true, name: r.name, tag: r.tag || 'SIM', crest: '', logo: r.logo, desc: o.desc || r.desc && r.desc !== 'Simülasyon klanı' ? (o.desc || r.desc!) : DESCS[(h >>> 3) % DESCS.length], level: r.level, memberCount: mc, cap, full: mc >= cap, joinMode: 'approval', minLevel: o.minLevel ?? MINLV[(h >>> 9) % MINLV.length], points: real0 !== null ? pts : pts + (swk?.pts || 0) * 20, wins: sw?.w || 0, trophies: tr?.podium || 0, treasury: (500_000 + (h >>> 4) % 9_000_000) + (tr?.bal || 0), warW: sw?.w || 0, warL: sw?.l || 0, applied: pending.has(r.sid), mine: false };
   }
   async list(uid: number): Promise<SimItem[]> {
     const c = await this.cfg(); const ac = await this.airv.cfg(); if (ac.aiActive === false || !ac.showClan || !c.showDiscover) return []; const g = await this.airv.group('clan'); const frac = (this.now() - weekStartMs(g.wk)) / (7 * 86_400_000);
-    const real = new Set((await this.clans.listClans()).map((x: any) => String(x.name).toLowerCase())); const pend = new Set((await this.mine(uid)).filter((a) => a.status === 'pending').map((a) => a.sid)); const out: SimItem[] = [];
+    const real = new Set((await this.clans.listClans()).map((x: any) => String(x.name).toLowerCase())); const pend = new Set((await this.mine(uid)).filter((a) => a.status === 'pending').map((a) => a.sid)); if (this.stats) await this.stats.ensureSim(g.rivals.filter((r) => !r.off).map((r) => r.sid)); const out: SimItem[] = [];
     for (const r of g.rivals) { const s = await this.shape(r, g.wk, frac, ac, uid, pend, real); if (s) out.push(s); } return out;
   }
   /** Savaş sistemi için tüm güncel yapay zekâ klanları ("Keşfet'te göster" ayarından bağımsız). */
   async all(): Promise<SimItem[]> {
-    const ac = await this.airv.cfg(); if (ac.aiActive === false) return []; const g = await this.airv.group('clan'); const real = new Set((await this.clans.listClans()).map((x: any) => String(x.name).toLowerCase())); const out: SimItem[] = [];
+    const ac = await this.airv.cfg(); if (ac.aiActive === false) return []; const g = await this.airv.group('clan'); const real = new Set((await this.clans.listClans()).map((x: any) => String(x.name).toLowerCase())); if (this.stats) await this.stats.ensureSim(g.rivals.filter((r) => !r.off).map((r) => r.sid)); const out: SimItem[] = [];
     for (const r of g.rivals) { const s = await this.shape(r, g.wk, 0, ac, 0, new Set(), real); if (s) out.push(s); } return out;
   }
   async get(sid: string, uid: number): Promise<SimItem | null> { return (await this.list(uid)).find((x) => x.sid === sid) || null; }

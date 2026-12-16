@@ -1417,6 +1417,8 @@
   "news.roundBig": "Haftanın en farklı skoru: {home} {score} {away}.",
   "news.rivalForm": "{club} son 5 maçta yenilmedi.",
   "news.rivalSlump": "{club} son 5 maçını kaybetti.",
+  "news.promotedClubs": "Yükselenler: {clubs}. Bir üst lige çıktılar.",
+  "news.relegatedClubs": "Küme düşenler: {clubs}. Bir alt lige indiler.",
   "news.transferIn": "Yeni transfer: {name} ({fee} Altın).",
   "news.transferOut": "{name} satıldı ({fee} Altın).",
   "news.cat.all": "Hepsi",

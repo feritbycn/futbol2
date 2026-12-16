@@ -15,6 +15,7 @@ import * as C from '../game/club';
 import { Select } from '../ui/Select';
 import { ReportBtn, PlayerFx, errText, useApi, Status } from './clanv2';
 import { ApplyModal, MyApps, InviteCard } from './clanApplyUi';
+import { StatLine, StatCard } from '../ui/ClanStatChips';
 
 export const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const N = (n: number) => n.toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB');
@@ -95,9 +96,9 @@ export function Discover({ hasClan, onJoined }: { hasClan: boolean; onJoined: ()
   const [view, setView] = useState<'discover' | 'rank' | 'mine'>(DS.view), [q, setQ] = useState(DS.q), [dq, setDq] = useState(DS.q), [filter, setFilter] = useState(DS.filter), [free, setFree] = useState(DS.free), [minLv, setMinLv] = useState(DS.minLv), [sort, setSort] = useState(DS.sort), [page, setPage] = useState(DS.page), [create, setCreate] = useState(false), [sOpen, setSOpen] = useState(!!DS.q), [fOpen, setFOpen] = useState(false), [simV, setSimV] = useState<any>(null), [applyTo, setApplyTo] = useState<any>(null), [tick, setTick] = useState(0);
   useEffect(() => { Object.assign(DS, { view, q, filter, free, minLv, sort, page }); }, [view, q, filter, free, minLv, sort, page]);
   useEffect(() => { const i = setTimeout(() => { setDq(q.trim()); setPage(1); }, 300); return () => clearTimeout(i); }, [q]);
-  const path = view === 'mine' ? '' : `/api/clans/search?q=${encodeURIComponent(dq)}&filter=${filter}&free=${free ? 1 : 0}&minLevel=${minLv}&sort=${view === 'rank' ? 'points' : sort}&page=${page}&limit=${view === 'rank' ? 20 : 10}`;
+  const path = view === 'mine' ? '' : `/api/clans/search?q=${encodeURIComponent(dq)}&filter=${filter}&free=${free ? 1 : 0}&minLevel=${minLv}&sort=${view === 'rank' ? 'points' : sort}&page=${page}&limit=10`;
   const list = useApi<any>(path, [tick]); const pend = useApi<any[]>('/api/clan/applications/mine', [tick]); const pendN = (pend.d || []).filter((x) => x.status === 'pending').length;
-  const why = (c: any, iv?: any) => (hasClan ? L('Zaten bir klandasın', 'Already in a clan') : c.mine ? L('Senin klanın', 'Your clan') : c.full ? L('Klan dolu', 'Clan full') : c.joinMode === 'invite' && !iv ? L('Yalnız davetle', 'Invite only') : c.minLevel > lvl ? L(`Seviye ${c.minLevel} gerekir`, `Level ${c.minLevel} needed`) : c.applied ? L('Başvuru bekliyor', 'Application pending') : '');
+  const why = (c: any, iv?: any) => (hasClan ? L('Zaten bir klandasın', 'Already in a clan') : c.mine ? L('Senin klanın', 'Your clan') : c.full ? L('Klan Dolu', 'Clan Full') : c.joinMode === 'invite' && !iv ? L('Yalnız davetle', 'Invite only') : c.minLevel > lvl ? L(`Seviye ${c.minLevel} gerekir`, `Level ${c.minLevel} needed`) : c.applied ? L('Başvuru Bekliyor', 'Application Pending') : '');
   const d = list.d; const items: any[] = d?.items || [];
   const clear = () => { setQ(''); setFilter('all'); setFree(false); setMinLv(0); setSort('points'); setPage(1); };
   return <div className="cl3">
@@ -111,7 +112,7 @@ export function Discover({ hasClan, onJoined }: { hasClan: boolean; onJoined: ()
         {d && items.length === 0 && <p className="sm mut">{L('Sonuç bulunamadı.', 'No results.')}</p>}
         <p className="sm mut" style={{ margin: 0 }}>{view === 'rank' ? L('Haftalık genel klan sıralaması', 'Weekly clan ranking') : L('Sıra numarası = genel sıra (filtre/sıralamadan bağımsız)', 'Rank = global rank (independent of filters)')}{d ? ` · ${d.total}` : ''}<br />{L('Listede simülasyon klanları da yer alır; onlara yaptığın başvuru gerçek hesabınla değerlendirilir ve kabul edilirse gerçek üyelik oluşur.', 'The list also includes simulation clans; applications to them are real and create a real membership when accepted.')}</p>
         {items.map((c) => { const col = c.rank <= 3 ? RANK_COL[c.rank - 1] : undefined; const w = why(c, d?.invite); return <div key={c.id} className={`cl3-row ${c.rank <= 3 ? 'top' + c.rank + ' rkfx rk' + c.rank : ''}`}><b className="cl3-rk" style={col ? { color: col } : undefined} title={L('Genel sıra', 'Global rank')}>#{c.rank}</b>{c.sim ? <SimCrest logo={c.logo} size={44} /> : <Crest id={c.crest} size={44} />}
-          <div className="sp" style={{ minWidth: 0 }}><b style={col ? { color: col } : undefined} className="cl3-nm"><FxTag id={c.sim ? -Number(String(c.sid).replace(/\D/g, '')) : c.id} tag={c.tag} /> {c.name}</b><small className="mut">{L('Sv', 'Lv')}. {c.level} • {L('Üye', 'Members')} {c.memberCount}/{c.cap} • {modeName(c.joinMode)}{c.minLevel ? ` • ${L('min. sv.', 'min lv.')} ${c.minLevel}` : ''}</small></div>
+          <div className="sp" style={{ minWidth: 0 }}><b style={col ? { color: col } : undefined} className="cl3-nm"><FxTag id={c.sim ? -Number(String(c.sid).replace(/\D/g, '')) : c.id} tag={c.tag} /> {c.name}</b><small className="mut">{L('Sv', 'Lv')}. {c.level} • {L('Üye', 'Members')} {c.memberCount}/{c.cap} • {modeName(c.joinMode)}{c.minLevel ? ` • ${L('min. sv.', 'min lv.')} ${c.minLevel}` : ''}</small><StatLine s={c.stat} /></div>
           <div className="cl3-pts"><b className="gold">{N(c.points)}</b><small className="mut">{L('Haftalık puan', 'Weekly pts')}</small></div>
           <button className="btn sec sm" onClick={() => (c.sim ? setSimV(c) : goTo('clanView', { id: c.id, code: d?.invite?.clanId === c.id || d?.invite ? d.invite.code : undefined }))}>{L('İncele', 'View')}</button>
           <button className="btn sm" disabled={!!w} title={w} onClick={() => setApplyTo(c)}>{w || (c.joinMode === 'open' ? L('Katıl', 'Join') : L('Başvur', 'Apply'))}</button></div>; })}
@@ -133,8 +134,9 @@ const meter = (label: string, v: number, max: number, txt: string, kind: string)
 
 export function OverviewV3({ clan, wallet, effect, onChange, setTab, weekly, activeWar }: { clan: any; wallet: any; effect: any; onChange: () => void; setTab: (t: CTab) => void; weekly: any; activeWar?: any }) {
   const go = useStore((x) => x.go); const pt = S.prestigeTier(clan.prestige), ft = S.fanTitle(clan.fans); const top: any[] = (weekly?.clans || []).slice(0, 3); const gl = useApi<any>(`/api/clans/search?q=${encodeURIComponent(clan.tag)}&limit=20`, [clan.id]); const myRank = gl.d?.items?.find((r: any) => r.id === clan.id)?.rank as number | undefined; // haftalık genel klan sırası
+  const cst = useApi<any>(`/api/clan/stat?id=${clan.id}`, [clan.id]);
   void effect; void wallet; void onChange;
-  return <><IdentityBand clan={clan} rank={myRank} /><InviteCard onMore={() => setTab('invite')} />
+  return <><IdentityBand clan={clan} rank={myRank} /><StatCard s={cst.d} rank={myRank} members={clan.memberCount} cap={clan.cap} /><InviteCard onMore={() => setTab('invite')} />
     <div className="cl3-grid3">
       <div className="cl3-card"><h4>{L('KLAN DURUMU', 'CLAN STATUS')}</h4>{meter(L('Motivasyon', 'Motivation'), clan.motivation, 100, `${Math.round(clan.motivation)}`, 'g')}{meter(L('Prestij', 'Prestige'), clan.prestige, 100, `${Math.round(clan.prestige)} · ${pt.name}`, 'y')}{meter(L('Taraftar gücü', 'Fan power'), clan.fans, Math.max(1000, clan.fans), `${N(clan.fans)} · ${ft.name}`, 'b')}</div>
       <div className="cl3-card cl3-war"><h4>{L('KLAN SAVAŞLARI', 'CLAN WARS')}</h4><div className="row" style={{ gap: 10 }}><span className="cl3-warimg" style={{ backgroundImage: `url(${clanImg('war')})` }} aria-hidden /><div className="sp"><b>{activeWar ? L(`${activeWar.size}v${activeWar.size} karşılaşma`, `${activeWar.size}v${activeWar.size} match`) : L('Aktif savaş yok', 'No active war')}</b><div className="sm mut">{activeWar ? (activeWar.status === 'scheduled' ? L('Kadro kilidi bekleniyor', 'Awaiting roster lock') : L('Kadrolar kilitli', 'Rosters locked')) : L('Rakipleri incele', 'Scout rivals')}</div><button className="btn sm" style={{ marginTop: 6 }} onClick={() => setTab('wars')}>{L('Savaş merkezi', 'War center')}</button></div></div></div>
@@ -221,6 +223,7 @@ function SimClanView({ c, why, onClose, onApply }: { c: any; why: string; onClos
   return <div className="cl3-modal" role="dialog" aria-modal="true" onClick={onClose}><div className="cl3-sheet" style={{ maxWidth: 520, maxHeight: '92vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
     <div className="row" style={{ gap: 10 }}><SimCrest logo={c.logo} size={56} /><div className="sp" style={{ minWidth: 0 }}><b className="cl3-nm gold" style={{ fontSize: 18 }}>[{c.tag}] {c.name}</b><div className="sm mut">{L('Seviye', 'Level')} {c.level} • #{c.rank}</div></div><button className="btn sec sm" onClick={onClose} aria-label={L('Kapat', 'Close')}>✕</button></div>
     <p className="sm" style={{ margin: '8px 0' }}>{c.desc}</p>
+    <StatCard s={c.stat} rank={c.rank} members={c.memberCount} cap={c.cap} trophies={c.trophies} sim />
     <div className="cl3-grid3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))' }}>{[[L('Üye', 'Members'), `${c.memberCount}/${c.cap}`], [L('Haftalık puan', 'Weekly points'), N(c.points)], [L('Kupa', 'Trophies'), c.trophies], [L('Klan kasası', 'Treasury'), N(c.treasury)], [L('Savaş G/M', 'War W/L'), `${c.warW}/${c.warL}`], [L('Katılım', 'Join'), `${modeName(c.joinMode)}${c.minLevel ? ` • ${L('min. sv.', 'min lv.')} ${c.minLevel}` : ''}`]].map(([a, b]) => <div key={String(a)} className="cl3-stat"><b>{b}</b><small>{a}</small></div>)}</div>
     <div className="row" style={{ gap: 8, justifyContent: 'flex-end', marginTop: 10 }}><button className="btn sec" onClick={onClose}>{L('Kapat', 'Close')}</button><button className="btn" disabled={!!why} onClick={onApply}>{why || L('Başvur', 'Apply')}</button></div></div></div>;
 }
