@@ -16,6 +16,7 @@ import { Select } from '../ui/Select';
 import { ReportBtn, PlayerFx, errText, useApi, Status } from './clanv2';
 import { ApplyModal, MyApps, InviteCard } from './clanApplyUi';
 import { StatLine, StatCard } from '../ui/ClanStatChips';
+import { AiHireButton, AiMembers } from './clanAiHire';
 
 export const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const N = (n: number) => n.toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB');
@@ -147,7 +148,8 @@ export function OverviewV3({ clan, wallet, effect, onChange, setTab, weekly, act
 
 // ------------------------------------------------------------------ ÜYELER
 type SortK = 'rank' | 'contrib' | 'level' | 'active' | 'name';
-export function MembersV3({ clan, onChange, effect }: { clan: any; onChange: () => void; effect?: any }) {
+export function MembersV3({ clan, onChange, effect, aiAuto }: { clan: any; onChange: () => void; effect?: any; aiAuto?: number }) {
+  const [aiN, setAiN] = useState(0), [aiTick, setAiTick] = useState(0);
   const notify = useStore((x) => x.notify), go = useStore((x) => x.go); const sess = getSess(); const can = (p: S.Perm) => clan.perms.includes(p);
   const board = useApi<any>('/api/clan/contrib?period=all', []); const [qq, setQq] = useState(''), [sort, setSort] = useState<SortK>('rank'), [det, setDet] = useState<any>(null), [menu, setMenu] = useState(0), [busy, setBusy] = useState(false), [invId, setInvId] = useState(''), [pm, setPm] = useState<any>(null);
   const byId = useMemo(() => { const m = new Map<number, any>(); for (const r of board.d?.sport || []) m.set(r.userId, r); return m; }, [board.d]);
@@ -158,7 +160,7 @@ export function MembersV3({ clan, onChange, effect }: { clan: any; onChange: () 
   const outranks = (m: any) => S.ROLE_RANK[clan.role as S.Role] > S.ROLE_RANK[m.role as S.Role];
   return <div className="cl3-card" style={{ padding: 10 }}>
     {clan.applications.length > 0 && <div className="cl3-notice"><b>{L('Bekleyen başvurular', 'Pending applications')} ({clan.applications.length})</b><button className="btn sm" onClick={() => go('clanApps')}>{L('Başvuruları incele', 'Review applications')}</button></div>}
-    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><b className="gold">{L('ÜYELER', 'MEMBERS')} • {clan.members.length}/{clan.cap}</b><span className="sp" /><span className="cl3-on">{online} {L('çevrimiçi', 'online')}</span></div>
+    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><b className="gold">{L('ÜYELER', 'MEMBERS')} • {clan.members.length + aiN}/{clan.cap}</b><span className="sp" /><span className="cl3-on">{online} {L('çevrimiçi', 'online')}</span>{can('war') && <AiHireButton auto={!!aiAuto} onChange={() => { setAiTick((x) => x + 1); onChange(); }} />}</div>
     <div className="row" style={{ gap: 6, margin: '8px 0', flexWrap: 'wrap' }}><input className="cl3-search" style={{ flex: 1, minWidth: 140, margin: 0 }} value={qq} onChange={(e) => setQq(e.target.value)} placeholder={L('Üye ara…', 'Search members…')} aria-label={L('Üye ara', 'Search members')} /><Select value={sort} onChange={(e) => setSort(e.target.value as SortK)}>{[['rank', 'Rütbe', 'Rank'], ['contrib', 'Katkı', 'Contribution'], ['level', 'Seviye', 'Level'], ['active', 'Son aktiflik', 'Last active'], ['name', 'Ad', 'Name']].map(([k, a, b]) => <option key={k} value={k}>{L(a, b)}</option>)}</Select></div>
     <div className="cl3-table" role="table"><div className="cl3-th" role="row"><span>{L('Oyuncu', 'Player')}</span><span>{L('Rol', 'Role')}</span><span>{L('Seviye', 'Lv')}</span><span>{L('Katkı', 'Contrib.')}</span><span>{L('Galibiyet', 'Wins')}</span><span>{L('Son aktif', 'Last active')}</span><span /></div>
       {rows.map((m: any) => { const b = byId.get(m.userId); return <div className="cl3-tr" role="row" key={m.userId}><span className="cl3-nm" style={{ minWidth: 0 }}><Crest id={clan.crest} size={30} /> <PlayerFx kind={fx.kind} animated={fx.animated}><b><FxTag id={Number(clan.id) || null} tag={clan.tag} /> <FxName kind="user" id={m.userId}>{m.name}</FxName></b></PlayerFx></span><span className={m.role === 'leader' ? 'gold' : 'mut'}>{roleName(m.role)}</span><span>{m.level}</span><span>{b ? N(b.pts) : '—'}</span><span>{b ? b.win : '—'}</span><span className={m.online ? 'cl3-on' : 'mut'} title={new Date(m.lastActive).toLocaleString()}>{m.online ? L('Çevrimiçi', 'Online') : ago(m.lastActive)}</span>
@@ -170,6 +172,7 @@ export function MembersV3({ clan, onChange, effect }: { clan: any; onChange: () 
           {can('setRoles') && m.userId !== sess?.id && outranks(m) && <button onClick={() => setPm(m)}>{L('Yetkiler', 'Permissions')}</button>}
           {can('kick') && m.userId !== sess?.id && outranks(m) && <button className="danger" onClick={async () => { if (await askConfirm(L(`${m.name} klandan çıkarılsın mı?`, `Remove ${m.name}?`))) void act('/api/clan/kick', { userId: m.userId }, L('Çıkarıldı', 'Removed')); }}>{L('Klandan çıkar', 'Remove')}</button>}</div>}</span></div>; })}
       {rows.length === 0 && <p className="sm mut">{L('Eşleşen üye yok.', 'No matching members.')}</p>}</div>
+    <AiMembers canManage={can('war')} tick={aiTick} onChange={() => { setAiTick((x) => x + 1); onChange(); }} onCount={setAiN} />
     <div className="cl3-card" style={{ marginTop: 10 }}><b className="gold">{L('Üye işlemleri', 'Member actions')}</b><div className="sm mut">{L('Profil, rapor, terfi ve çıkarma yetkine göre üç nokta menüsünde.', 'Profile, report, promote and remove are in the ⋯ menu, per your role.')}</div>
       <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>{can('invite') && <><input className="cl3-search" style={{ width: 130, margin: 0 }} inputMode="numeric" value={invId} onChange={(e) => setInvId(e.target.value.replace(/\D/g, ''))} placeholder={L('Oyuncu no', 'Player id')} aria-label={L('Davet edilecek oyuncu numarası', 'Player id to invite')} /><button className="btn sm" disabled={!invId || busy} onClick={async () => { if (await act('/api/clan/invite', { userId: Number(invId) }, L('Davet gönderildi', 'Invite sent'))) setInvId(''); }}>{L('Davet gönder', 'Send invite')}</button></>}<button className="btn sec sm" onClick={() => go('clanContrib')}>{L('Katkı geçmişi', 'Contribution history')}</button><span className="sp" /><button className="btn sec sm" disabled={busy} onClick={async () => { if (await askConfirm(clan.role === 'leader' && clan.members.length > 1 ? L('Başkan olarak ayrılmak liderliği devreder. Devam?', 'Leaving as leader transfers leadership. Continue?') : L('Klandan ayrılmak istiyor musun?', 'Leave the clan?'))) void act('/api/clan/leave', {}, L('Klandan ayrıldın', 'You left')); }}>{L('Klandan ayrıl', 'Leave clan')}</button></div></div>
     {pm && <PermModal m={pm} onClose={() => setPm(null)} onDone={() => { setPm(null); onChange?.(); }} />}

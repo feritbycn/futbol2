@@ -9,7 +9,9 @@ export function registerRoles(app: express.Express, roles: Roles, auth: express.
   const out = (r: express.Response, x: any) => ('error' in x ? r.status(code(x.error)).json(x) : r.json(x)); const P = (s: z.ZodTypeAny, q: express.Request, r: express.Response) => { const p = s.safeParse(q.body ?? {}); if (!p.success) { r.status(400).json({ error: 'invalid' }); return null; } return p.data; };
   const F: express.RequestHandler = async (q, r, n) => { if (!(await roles.isFounder(uid(q)))) return r.status(403).json({ error: 'forbidden' }); n(); };
   const base = { reason: z.string().min(3).max(300), confirm: z.boolean() };
-  R.get('/roles/team', auth, lim, async (_q, r) => r.json({ team: await roles.publicTeam(), meta: ROLE_META }));
+  R.get('/roles/team', auth, lim, async (q, r) => { if (!(await roles.canViewTeam(uid(q)))) return r.status(403).json({ error: 'forbidden' }); r.json({ team: await roles.publicTeam(), meta: ROLE_META }); }); // V4.3.15: yalnız sistem sahibi / özel izinli hesap
+  R.get('/roles/team-access', auth, F, lim, async (_q, r) => r.json({ viewers: await roles.teamViewers() }));
+  R.post('/roles/team-access', auth, F, lim, async (q, r) => { const b = P(z.object({ userId: z.number().int(), on: z.boolean(), ...base }), q, r); if (b) out(r, await roles.setTeamView(uid(q), b.userId, b.on, b)); });
   R.get('/roles/me', auth, lim, async (q, r) => r.json(await roles.me(uid(q))));
   R.post('/roles/tags', auth, lim, async (q, r) => { const b = P(z.object({ ids: z.array(z.number().int()).max(200) }), q, r); if (b) r.json({ tags: await roles.tagsOf(b.ids) }); });
   R.get('/roles/search', auth, F, lim, async (q, r) => r.json({ users: await roles.search(String(q.query.q || '')) }));

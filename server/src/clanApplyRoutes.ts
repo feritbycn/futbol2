@@ -26,7 +26,7 @@ export function registerClanApply(app: express.Express, svc: ClanService, store:
   };
   app.get('/api/invite/resolve', pubLimiter, async (req, res) => {
     const r = await resolve({ code: typeof req.query.code === 'string' ? req.query.code : undefined, token: typeof req.query.token === 'string' ? req.query.token : undefined });
-    if (!r) return void res.status(404).json({ error: 'invite_invalid' }); res.json({ kind: r.inv.kind, clan: pub(r.clan), inviterName: r.inviter || null, full: Object.keys(r.clan.members).length >= S.memberCap(r.clan.centerLevel) });
+    if (!r) return void res.status(404).json({ error: 'invite_invalid' }); res.json({ kind: r.inv.kind, clan: pub(r.clan), inviterName: r.inviter || null, full: Object.keys(r.clan.members).length + ((await svc.seats?.(r.clan.id)) || 0) >= S.memberCap(r.clan.centerLevel) });
   });
   /** Uygulama yüklü değilse web yedek sayfası: klanın herkese açık profili, kod, Play Store bağlantısı (yapılandırıldıysa). Link tıklaması üyelik/başvuru oluşturmaz. */
   app.get('/davet/:token', pubLimiter, async (req, res) => {
@@ -51,7 +51,7 @@ export function registerClanApply(app: express.Express, svc: ClanService, store:
     const wkm = svc.weekOf ? await svc.weekOf().catch(() => null) : null; const wp = (id: number) => wkm?.get(id)?.score ?? 0; const all = (await svc.listClans()).filter((x) => Object.keys(x.members).length).sort((a, b) => wp(b.id) - wp(a.id) || b.prestige - a.prestige || a.id - b.id); const rank = wkm?.get(c.id)?.rank ?? all.findIndex((x) => x.id === c.id) + 1;
     const members = await Promise.all(Object.values(c.members).map(async (m) => { const x = await svc.memberMeta(m.userId); return { userId: m.userId, name: m.name, role: m.role, lastActive: Math.max(m.lastActive || 0, x.seen), level: x.level, online: x.online }; }));
     const trophies = Number(await store.kvGet(`trophies:${c.id}`)) || 0;
-    res.json({ ...pub(c), treasury: Math.round(c.balance || 0), rank, points: wkm ? wp(c.id) : Math.round(c.prestige), prestige: Math.round(c.prestige), fans: c.fans, stats: c.stats, weekWins: c.week?.wins || 0, trophies, members, full: Object.keys(c.members).length >= S.memberCap(c.centerLevel), viewer: { mine: mine === c.id, inClan: !!mine, status: rec ? (rec.status === 'pending' && rec.expiresAt <= Date.now() ? 'expired' : rec.status) : null, retryAfter: rec?.retryAfter || 0 } });
+    const aiN = (await svc.seats?.(c.id)) || 0; res.json({ ...pub(c), memberCount: Object.keys(c.members).length + aiN, aiCount: aiN, full: Object.keys(c.members).length + aiN >= S.memberCap(c.centerLevel), treasury: Math.round(c.balance || 0), rank, points: wkm ? wp(c.id) : Math.round(c.prestige), prestige: Math.round(c.prestige), fans: c.fans, stats: c.stats, weekWins: c.week?.wins || 0, trophies, members,  viewer: { mine: mine === c.id, inClan: !!mine, status: rec ? (rec.status === 'pending' && rec.expiresAt <= Date.now() ? 'expired' : rec.status) : null, retryAfter: rec?.retryAfter || 0 } });
   });
 
   /** Notlu başvuru / katılım. Not isteğe bağlıdır; sunucu üyelik, kontenjan, katılım türü, seviye ve davet geçerliliğini yeniden doğrular. */
@@ -95,7 +95,7 @@ export function registerClanApply(app: express.Express, svc: ClanService, store:
     const st = String(req.query.status || 'all'); const list = (await svc.ap.list(x.c.id)).filter((r) => st === 'all' || r.status === st);
     const items = await Promise.all(list.slice(0, 100).map(async (r: AppRec) => { const m = await svc.memberMeta(r.uid); const club = await store.clubOf(r.uid); const av = ((await store.kvGet(`avatar:${r.uid}`)) as string | undefined) || ''; const pw = opts.power ? await opts.power(r.uid) : 0; return { id: r.id, uid: r.uid, name: r.name, level: m.level, team: club?.name || '', logo: av, power: pw, lastActive: m.seen, online: m.online, note: r.note, chips: r.chips, source: r.source.type === 'personal' ? { type: 'personal', inviterName: r.source.inviterName } : { type: r.source.type }, status: r.status, createdAt: r.createdAt, expiresAt: r.expiresAt, decidedAt: r.decidedAt || 0, decidedByName: r.decidedByName || '', reason: r.reason || '' }; }));
     const all = await svc.ap.list(x.c.id); const counts = { pending: 0, accepted: 0, rejected: 0, withdrawn: 0, expired: 0, closed: 0 } as Record<string, number>; for (const r of all) counts[r.status]++;
-    res.json({ counts, items, full: Object.keys(x.c.members).length >= S.memberCap(x.c.centerLevel), minLevel: x.c.minLevel || 0 });
+    res.json({ counts, items, full: Object.keys(x.c.members).length + ((await svc.seats?.(x.c.id)) || 0) >= S.memberCap(x.c.centerLevel), minLevel: x.c.minLevel || 0 });
   });
   R.post('/clan/applications/decide', ...A, async (req, res) => {
     const b = S1(z.object({ userId: z.number().int(), accept: z.boolean(), reason: z.string().max(200).optional() }), req, res); if (!b) return; send(res, await svc.approve(uid(req), b.userId, b.accept, b.reason));

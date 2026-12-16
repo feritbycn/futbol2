@@ -6,6 +6,7 @@ import { Store } from './store';
 import { ClanService, Clan } from './clan';
 import { OfficialSquads } from './officialSquad';
 import { WarLog, simNo, type PtsDoc, type WarSum } from './warLog';
+import { type AiHire, isHireUid } from './aiHire';
 
 type Err = { error: string };
 export interface WarClan {
@@ -46,6 +47,8 @@ export class WarService {
   /** Eşleşme olduğunda (her iki klanın kadrosu için) çağrılır; push/uygulama içi kutu bağlanır. Hata eşleşmeyi bozmaz. */
   onPair?: (w: { id: string; a: number; b: number; rosterA: number[]; rosterB: number[] }, names: { a: string; b: string }) => void | Promise<void>;
   official: OfficialSquads; log: WarLog;
+  /** V4.3.15: klana alınan yapay zekâ oyuncuları (ek üye olarak görülür; klan üye kaydı değişmez). */
+  hire?: AiHire;
   /** Otomatik ekibe seçilen GERÇEK üyeler (bildirim). */
   onTeam?: (t: { id: string; clan: ClanLite; size: number }, uids: number[]) => void | Promise<void>;
   /** Takım logosu ve oynamaya uygunluk (yasaklı/uzun süredir girmeyen üye otomatik seçilmez) dışarıdan bağlanır. */
@@ -77,7 +80,7 @@ export class WarService {
   qs(v: WarClan) { const l = v.queues ? [...v.queues] : []; if (v.queue && !l.length) l.push({ id: 'Q0', ...v.queue }); return l; }
   async rosterStrength(roster: number[]): Promise<number> { const rs = await Promise.all(roster.map((u) => this.rating(u))); return rs.length ? Math.round((rs.reduce((x, y) => x + y, 0) / rs.length) * 10) / 10 : 0; }
   private async bestMembers(c: Clan, n: number, exclude: number[] = []): Promise<number[]> {
-    const l = await Promise.all(Object.values(c.members).filter((m) => !exclude.includes(m.userId)).map(async (m) => ({ id: m.userId, r: await this.rating(m.userId) }))); return l.sort((a, b) => b.r - a.r || a.id - b.id).slice(0, n).map((x) => x.id);
+    const l = await Promise.all(Object.values(c.members).filter((m) => !exclude.includes(m.userId) && !(m as any).ending).map(async (m) => ({ id: m.userId, r: await this.rating(m.userId) }))); return l.sort((a, b) => b.r - a.r || a.id - b.id).slice(0, n).map((x) => x.id);
   }
   /** Temsilcinin kadrosu: kullanıcıya ait kalıcı resmi kadro (aynı oyuncu ID/portre). */
   async squadFor(uid: number, name: string) {
@@ -160,6 +163,7 @@ export class WarService {
       const mine = await this.drafts(c.id); const dr = tid ? mine.find((d) => d.id === tid) : undefined; if (tid && (!dr || dr.size !== size)) return { error: 'not_found' }; if (dr && this.qs(v).some((q) => q.tid === tid)) return { error: 'locked' };
       let r = roster; if (!r || !r.length) r = [...(await this.bestMembers(c, size, [...busy, ...free.filter((u) => u < 0)])), ...(await this.bestMembers(c, size, busy))].filter((u, i, a) => a.indexOf(u) === i).slice(0, size); /* gerçek üyeler öncelikli, eksikler yapay zekâ üyeleriyle tamamlanır */ if (r.length !== size || new Set(r).size !== size || r.some((u) => !c.members[u])) return { error: 'bad_roster' };
       if (r.some((u) => busy.includes(u))) return { error: 'player_busy' };
+      if (this.hire) { const hc = await this.hire.rosterCheck(c.id, r); if (hc !== 'ok') return { error: hc }; } // yapay zekâ oyuncusu kuralları (açık/etkin/gerçek oyuncu şartı)
       const id = await this.teamId();
       v.queues = [...this.qs(v).filter((q) => q.id !== 'Q0'), { id, size: size as S.WarSize, roster: r, at: this.now(), ...(dr ? { tid: dr.id, name: dr.name } : {}) }]; delete v.queue; await this.putWc(c.id, v); return { ok: true as const, id };
     });
@@ -266,7 +270,7 @@ export class WarService {
     const it = (await this.simList()).find((x) => simNo(x.sid) === n); const k = `warsim:snap:${n}`; const old = (await this.store.kvGet(k)) as SimInfo | undefined; if (!it) return old || null;
     if (!old || old.name !== it.name || old.level !== it.level || old.members !== it.members || old.logo !== it.logo) await this.store.kvPut(k, { sid: it.sid, name: it.name, tag: it.tag, logo: it.logo, level: it.level, members: it.members }); return it;
   }
-  private async simBase(uid: number) { const n = Math.floor(-uid / 100); const lv = (await this.simInfo(n))?.level || 1; return 50 + Math.min(24, lv * 2) + (h32(`sb:${uid}`) % 5) - 2; }
+  private async simBase(uid: number) { if (isHireUid(uid)) { const t = await this.hire?.team(-uid - 90_000_000); if (t) return t.power; } const n = Math.floor(-uid / 100); const lv = (await this.simInfo(n))?.level || 1; return 50 + Math.min(24, lv * 2) + (h32(`sb:${uid}`) % 5) - 2; }
   /** Gerçek kullanıcının katıldığı yapay zekâ klanı: gerçek klan kaydına dönüşür ama ekiplerini yapay zekâ üyeleriyle tamamlamayı sürdürür. */
   async managed(clanId: number): Promise<Managed | null> { if (!(clanId > 0)) return null; const m = (await this.store.kvGet(`simclan:real:${clanId}`)) as { sid: string; logo: string; at: number } | undefined; return m?.sid ? { n: simNo(m.sid), logo: m.logo, at: m.at || 0 } : null; }
   private simMembers(n: number, count: number): Record<number, any> {
@@ -276,7 +280,7 @@ export class WarService {
   async logoOf(uid: number): Promise<any> { return uid < 0 ? { aiLogo: S.AI_LOGOS[h32(`sl:${uid}`) % S.AI_LOGOS.length] } : (await this.crOf?.(uid).catch(() => null)) ?? null; }
   async clanOrSim(id: number): Promise<Clan | null> {
     if (id >= 0) {
-      const c = await this.clans.getPublic(id); if (!c) return null; const m = await this.managed(id); if (!m) return c; const real = Object.keys(c.members).length;
+      const c = await this.clans.getPublic(id); if (!c) return null; const m = await this.managed(id); if (!m) { const hm = this.hire ? await this.hire.warMembers(id) : {}; return Object.keys(hm).length ? { ...c, members: { ...c.members, ...hm } } : c; } const real = Object.keys(c.members).length;
       const room = Math.max(0, S.memberCap(c.centerLevel, await this.clans.cfg()) - real); const want = Math.max((await this.simInfo(m.n))?.members ?? 12, 10 - real); return { ...c, members: { ...this.simMembers(m.n, Math.min(room, want, 30)), ...c.members } };
     }
     const it = await this.simInfo(-id); if (!it) return null; const members = this.simMembers(-id, Math.max(10, Math.min(30, it.members ?? 20)));
@@ -508,7 +512,7 @@ export class WarService {
   private async settleMatch(w: War, m: WarMatch) {
     const i = m.idx ?? 0;
     for (const [uid, won, drew] of [[m.a, m.ga > m.gb, m.ga === m.gb], [m.b, m.gb > m.ga, m.ga === m.gb]] as [number, boolean, boolean][]) {
-      if (uid < 0) continue;
+      if (uid < 0) { if (this.hire && isHireUid(uid)) await this.hire.record(uid, won ? 'w' : drew ? 'd' : 'l', `${w.id}:${i}`, { war: w.id, opp: '' }); continue; }
       await this.store.kvPut(`warxp:${uid}`, (await this.xp(uid)) + (won ? 10 : drew ? 4 : 2)); await this.official.credit(uid, won ? 30 : drew ? 12 : 6, `${w.id}:${i}`); await this.clans.hooks.tour?.(uid, `${w.id}:${i}`); if (won) await this.clans.recordWinU(uid, `${w.id}:${i}:${uid}`, false);
       { const wk = S.weekKey(this.now()); await this.store.kvUpdate<{ ids: string[] }>(`warpart:${uid}:${wk}`, (c) => (c?.ids?.includes(w.id) ? undefined : { ids: [...(c?.ids || []), w.id] })); } // haftalık ödül şartı: katılınan savaş sayısı
     }
@@ -520,8 +524,10 @@ export class WarService {
   }
   private async finishWar(w: War) {
     const r = WarService.decide(w.matches); w.result = { a: r.a, b: r.b, winner: r.winner, tablePointsA: r.tablePointsA, tablePointsB: r.tablePointsB, goalsA: r.goalsA, goalsB: r.goalsB }; w.status = 'done'; w.doneAt = this.now(); const cfg = (await this.clans.cfg()).war;
-    const pay = (side: 'a' | 'b') => { const id = w[side], opp = side === 'a' ? w.b : w.a; const on = id < 0 || opp >= 0 || cfg.simRewards; return { p: on ? (side === 'a' ? r.tablePointsA : r.tablePointsB) : 0, g: on && id > 0 && r.winner === side ? cfg.winReward : 0 }; };
-    w.paid = { a: pay('a'), b: pay('b') }; await this.log.put(w); await this.settle(w);
+    const wkNow = S.weekKey(this.now());
+    const pay = async (side: 'a' | 'b') => { const id = w[side], opp = side === 'a' ? w.b : w.a; const on = id < 0 || opp >= 0 || cfg.simRewards; const base = { p: on ? (side === 'a' ? r.tablePointsA : r.tablePointsB) : 0, g: on && id > 0 && r.winner === side ? cfg.winReward : 0 };
+      if (this.hire && id > 0) { const rr = await this.hire.payRule(id, side === 'a' ? w.rosterA : w.rosterB, base.p, wkNow); return { p: rr.pts, g: rr.gold ? base.g : 0 }; } /* yapay zekâ destekli savaş: puan üst sınırı, altın için gerçek oyuncu çoğunluğu */ return base; };
+    w.paid = { a: await pay('a'), b: await pay('b') }; await this.log.put(w); await this.settle(w);
   }
   /** Sonucun klanlara işlenmesi. Her adım savaş kimliğiyle tek seferliktir: yarıda kesilirse advance() yeniden çağırır, çift puan/çift ödül oluşmaz. */
   private async settle(w: War) {

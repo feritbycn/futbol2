@@ -12,6 +12,9 @@ const P: Record<string, ReactNode> = {
   refresh: <><path d="M20 11a8 8 0 0 0-14.4-4M4 4v4h4M4 13a8 8 0 0 0 14.4 4M20 20v-4h-4" /></>,
   trophy: <><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" /><path d="M8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 21h8M10 17h4" /></>,
   bolt: <><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" /></>,
+  userplus: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.5-3.6 3-5.5 6-5.5 1.6 0 3 .5 4 1.4M18 9v6M15 12h6" /></>,
+  robot: <><rect x="5" y="8" width="14" height="11" rx="3" /><path d="M12 4v4M9 13h.01M15 13h.01M9.5 16.5h5M3 13v2M21 13v2" /></>,
+  teamshield: <><path d="M12 3 5 6v5.5c0 4.3 2.9 7.4 7 9.5 4.1-2.1 7-5.2 7-9.5V6l-7-3Z" /><path d="M12 8v6M9 11h6" /></>,
   coin: <><circle cx="12" cy="12" r="9" /><path d="M12 7v10M9.5 9.5c0-1 1-1.7 2.5-1.7s2.5.7 2.5 1.7-1 1.5-2.5 1.8-2.5.8-2.5 1.8 1 1.7 2.5 1.7 2.5-.7 2.5-1.7" /></>,
 };
 export function GIcon({ n, size = 20, color }: { n: keyof typeof P | string; size?: number; color?: string }) {

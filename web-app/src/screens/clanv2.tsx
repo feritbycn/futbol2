@@ -14,6 +14,7 @@ import { AppsPanel, InvitesPanel } from './clanApplyUi';
 import { TransferDealsPanel } from '../ui/TransferDeals';
 import { ClanWars } from './clanWars';
 import { FxName, FxTag } from '../ui/FxName';
+import { AiSuggest, AiFinanceCard } from './clanAiHire';
 import { Discover, OverviewV3, MembersV3, ChatV3, NewsV3, TabRow, ImgCard, clanImg, type CTab } from './clanCenter';
 
 /** Şampiyonluk efekt çerçevesi. kind 'none' ise çerçevesiz çizer. */
@@ -61,7 +62,7 @@ function Account({ onDone }: { onDone: () => void }) {
 const TAB_NAMES: [CTab, string][] = [['overview', 'Genel Bakış'], ['members', 'Üyeler'], ['apps', 'Başvurular'], ['invite', 'Davet'], ['wars', 'Savaşlar'], ['tournaments', 'Turnuvalar'], ['chat', 'Sohbet'], ['news', 'Haberler'], ['finance', 'Finans'], ['transfer', 'Transfer'], ['manage', 'Yönetim']];
 const tabState: { tab: CTab } = { tab: 'overview' }; // ekran bazlı sekme (geri dönüşte korunur)
 export function ClanHub() {
-  const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [sess, setS] = useState(getSess()); const [tab, setTabS] = useState<CTab>(tabState.tab); const [tick, setTick] = useState(0);
+  const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [sess, setS] = useState(getSess()); const [tab, setTabS] = useState<CTab>(tabState.tab); const [tick, setTick] = useState(0), [aiAuto, setAiAuto] = useState(0);
   const setTab = (x: CTab) => { tabState.tab = x; setTabS(x); };
   const me = useApi<any>(sess ? '/api/clan/me' : '', [sess, tick]); const refresh = () => setTick((x) => x + 1);
   const clan = me.d?.clan; const mutate = useStore((x) => x.mutate); const saveLv = useStore((x) => ((x.save as any)?.clanUnlock ? 999 : (x.save?.managerLevel ?? 1)));
@@ -77,11 +78,12 @@ export function ClanHub() {
     <Status loading={me.loading} err={me.err} />
     <Status loading={me.loading && !me.d} err={me.err} />
     {me.d && !clan && <Discover hasClan={false} onJoined={refresh} />}
+    {clan && clan.leaderId === sess?.id && <AiSuggest onOpen={() => { setTab('members'); setAiAuto((x) => x + 1); }} />}
     {clan && <div className="cl3">
       <TabRow tab={tab} set={setTab} tabs={TAB_NAMES.filter(([k]) => k === 'apps' ? clan.perms.includes('approve') : k === 'invite' ? clan.perms.includes('invite') : k !== 'manage' || clan.perms.some((p: string) => ['settings', 'approve', 'setRoles', 'facility', 'announce'].includes(p)))} badge={{ apps: clan.applications?.length || 0 }} />
       <div className="cl3-body" key={tab}>
         {tab === 'overview' && <><OverviewV3 clan={clan} wallet={me.d.wallet} effect={me.d.effect} onChange={refresh} setTab={setTab} weekly={weekly.d} activeWar={wars.d?.active} /><details className="cl3-more"><summary>TAG / {t('clan.title')}</summary>{clan.perms?.includes('setRoles') ? <TagEdit cur={clan.tag} pending={clan.tagPending} done={refresh} /> : null}<CenterCard clan={clan} onChange={refresh} /></details></>}
-        {tab === 'members' && <MembersV3 clan={clan} onChange={refresh} effect={me.d.effect} />}
+        {tab === 'members' && <MembersV3 clan={clan} onChange={refresh} effect={me.d.effect} aiAuto={aiAuto} />}
         {tab === 'apps' && <AppsPanel onChange={refresh} />}
         {tab === 'invite' && <InvitesPanel clan={{ ...clan, memberCount: Object.keys(clan.members || {}).length, cap: clan.cap }} />}
         {tab === 'wars' && <><ClanWars clan={clan} onChange={refresh} /></>}
@@ -89,7 +91,7 @@ export function ClanHub() {
         {tab === 'chat' && <ChatV3 effect={me.d.effect} />}
         {tab === 'news' && <NewsV3 clan={clan} onTab={setTab} />}
         {tab === 'transfer' && <TransferDealsPanel scope="clan" />}
-        {tab === 'finance' && <><div className="cl3-card"><h4>{t('v2.vault')}</h4><div className="gold" style={{ fontSize: 22, fontWeight: 700 }}>{money(clan.balance)}</div><div className="sm mut">{t('v2.myWallet')}: {money(me.d.wallet?.balance || 0)} · 💎 {me.d.wallet?.diamonds || 0}</div><div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}><button className="btn sm" onClick={() => go('clanLedger')}>{t('v2.ledger')}</button><button className="btn sec sm" onClick={() => go('clanTasks')}>{t('v2.tasksFinance')}</button></div></div><FinanceCenter /></>}
+        {tab === 'finance' && <><AiFinanceCard /><div className="cl3-card"><h4>{t('v2.vault')}</h4><div className="gold" style={{ fontSize: 22, fontWeight: 700 }}>{money(clan.balance)}</div><div className="sm mut">{t('v2.myWallet')}: {money(me.d.wallet?.balance || 0)} · 💎 {me.d.wallet?.diamonds || 0}</div><div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}><button className="btn sm" onClick={() => go('clanLedger')}>{t('v2.ledger')}</button><button className="btn sec sm" onClick={() => go('clanTasks')}>{t('v2.tasksFinance')}</button></div></div><FinanceCenter /></>}
         {tab === 'manage' && <Manage clan={clan} onChange={refresh} go={go} notify={notify} />}
       </div></div>}
   </Page>;

@@ -65,7 +65,7 @@ export async function syncServer(api: (m: string, p: string, b?: any) => Promise
   const r = await api('GET', '/api/push/inbox').catch(() => ({ ok: false, data: [] } as any)); if (!r.ok) return; const t = now();
   for (const it of r.data as any[]) { if (!it.requiresAck || it.ackAt) continue; const maxAge = it.tpl === 'transferWin' ? 6 * 3600_000 : 24 * 3600_000; if (t - it.at > maxAge) continue; // kapanmış döneme "2 gün kaldı" gösterme: bayat olay yalnız geçmişte
     if (useAlerts.getState().ackq.includes(it.id)) continue;
-    raise({ key: `srv:${it.id}`, serverId: it.id, sev: it.tpl === 'transferWin' ? 'time' : 'info', cat: it.cat === 'transfer' ? 'transfer' : 'general', title: it.title, msg: it.body, go: it.go, ttlMs: maxAge - (t - it.at), tone: it.tpl === 'transferWin' ? 'gold' : 'blue' }); }
+    raise({ key: `srv:${it.id}`, serverId: it.id, sev: it.tpl === 'transferWin' ? 'time' : 'info', cat: it.cat === 'transfer' ? 'transfer' : 'general', title: it.title, msg: it.body, go: it.go || undefined, ttlMs: maxAge - (t - it.at), tone: it.tpl === 'transferWin' ? 'gold' : 'blue' }); }
   void lang;
 }
 

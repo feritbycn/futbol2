@@ -12,11 +12,13 @@ export const T = [
 ];
 const CT = ['Bugün klan görevlerine bakan var mı?', 'Savaş öncesi kadro gücünü kontrol etmek işe yarıyor.', 'Maçını başlatmayı unutma, süre akıyor.', 'Bu hafta klan sıralamasında yukarı çıkabiliriz.', 'Taktik önerisi olan var mı?', 'Kasaya katkı yapan herkese teşekkürler.'];
 export class ChatAi {
+  /** V4.3.15: karşılıklı sohbet kuyruğu — konuşma sürerken veya bağımsız mesajlar kapalıyken bağımsız mesaj gönderilmez. */
+  allowIndep?: () => Promise<boolean>; allowClan?: () => Promise<boolean>; note?: (t: string) => Promise<void>;
   pool?: ChatPool; // varsa mesajlar ortak havuzdan (eski + yeni) seçilir; yoksa eski şablon davranışı
   constructor(private store: Store, private gate: ChatGate, private now: () => number = Date.now, private rows: () => Promise<any[]>, private clanRows: () => Promise<any[]>, private enabled: () => Promise<boolean>) {}
   async tick(lastRealAt: number): Promise<boolean> {
     const c = await this.gate.cfg(); if (!c.enabled || c.readOnly || !c.channels.global || !c.ai.enabled || !(await this.enabled())) return false;
-    const t = this.now(); const nx = ((await this.store.kvGet('chat:ai:next')) as number | undefined) || 0; if (t < nx) return false; if (lastRealAt && t - lastRealAt < 20_000) return false; /* gerçek oyunculara öncelik */
+    const t = this.now(); const nx = ((await this.store.kvGet('chat:ai:next')) as number | undefined) || 0; if (t < nx) return false; if (this.allowIndep && !(await this.allowIndep())) return false; if (lastRealAt && t - lastRealAt < 20_000) return false; /* gerçek oyunculara öncelik */
     const day = new Date(t + 3 * 3600_000).toISOString().slice(0, 10); const dk = `chat:ai:day:${day}`; const used = ((await this.store.kvGet(dk)) as number | undefined) || 0; if (used >= c.ai.dailyMax) return false;
     const all = (await this.rows()).slice(0, Math.max(0, c.ai.actives)); if (!all.length) return false;
     await this.store.kvPut('chat:ai:next', t + Math.round(c.ai.everySec * 1000 * (0.5 + Math.random() * 1.2)));
@@ -26,13 +28,13 @@ export class ChatAi {
     else { const recent = ((await this.store.kvGet('chat:ai:recent')) as number[] | undefined) || []; let idx = Math.floor(Math.random() * T.length); for (let k = 0; k < 6 && recent.includes(idx); k++) idx = Math.floor(Math.random() * T.length); await this.store.kvPut('chat:ai:recent', [idx, ...recent].slice(0, 6)); await this.store.kvPut(dk, used + 1); body = T[idx](ctx); }
     if (this.clean && !(await this.clean(body).catch(() => true))) return false; // yasaklı içerik: gönderilmez
     const seq = (((await this.store.kvGet('gchat:seq')) as number | undefined) || 0) + 1; await this.store.kvPut('gchat:seq', seq);
-    await this.store.kvPut(`gchat:m:${String(seq).padStart(10, '0')}`, { id: seq, ts: t, uid: pick.id, name: String(pick.club || pick.name).slice(0, 24), body, sim: true, logo: pick.logo || '', tag: pick.tag || '' }); return true;
+    await this.store.kvPut(`gchat:m:${String(seq).padStart(10, '0')}`, { id: seq, ts: t, uid: pick.id, name: String(pick.club || pick.name).slice(0, 24), body, sim: true, logo: pick.logo || '', tag: pick.tag || '' }); await this.note?.(body).catch(() => undefined); return true;
   }
   /** Klan sohbeti simülasyonu (varsayılan kapalı): yalnız simülasyon klanından doğan klanlarda, açıkça simülasyon etiketli ve gerçek kişi/yetkili taklidi yapmayan mesajlar. */
   /** Otomatik moderasyon taraması: NPC mesajları da içerik denetiminden geçer (true = temiz). */
   clean?: (text: string) => Promise<boolean>;
   async tickClan(clanId: number, tag: string): Promise<boolean> {
-    const c = await this.gate.cfg(); if (!c.enabled || c.readOnly || !c.channels.clan || !c.ai.enabled || !c.ai.clanSim) return false; if (!(await this.store.kvGet(`simclan:real:${clanId}`))) return false;
+    const c = await this.gate.cfg(); if (!c.enabled || c.readOnly || !c.channels.clan || !c.ai.enabled || !c.ai.clanSim) return false; if (this.allowClan && !(await this.allowClan())) return false; if (!(await this.store.kvGet(`simclan:real:${clanId}`))) return false;
     const t = this.now(); const nk = `chat:ai:cnext:${clanId}`; const nx = ((await this.store.kvGet(nk)) as number | undefined) || 0; if (t < nx) return false;
     await this.store.kvPut(nk, t + Math.round(c.ai.everySec * 1000 * (0.7 + Math.random()))); const k = 1 + Math.floor(Math.random() * 5); const body = CT[Math.floor(Math.random() * CT.length)];
     if (this.clean && !(await this.clean(body).catch(() => true))) return false;

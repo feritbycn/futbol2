@@ -10,6 +10,7 @@ import * as G from '../game/state';
 import * as S from '@fi/shared';
 import { useAlerts, nextAlert, ack, snooze, wake, expire, setOwner, syncServer, careerAlerts, raise } from '../game/alerts';
 import { Icon } from './common';
+import * as NL from '../game/notifLog';
 
 const TONE: Record<string, string> = { gold: '#e6c35c', red: '#e0584f', green: '#4cc38a', blue: '#5aa9ff' };
 export function AlertHost() {
@@ -41,6 +42,6 @@ export function AlertHost() {
     <div className="alm-h"><span className="alm-ic"><Icon name={cur.sev === 'security' || cur.sev === 'blocking' ? 'lock' : 'swap'} size={20} /></span><b id="alm-t">{cur.title}</b></div>
     <div className="alm-b" id="alm-m">{cur.msg}{cur.count > 1 ? <span className="mut"> ×{cur.count}</span> : null}</div>
     {rest > 0 && <div className="alm-n">{tr ? `${rest} uyarı daha bekliyor` : `${rest} more waiting`}</div>}
-    <div className="alm-f">{cur.go && <button className="btn sec" onClick={() => { snooze(cur.id); go(cur.go!.split('/')[0] as any); }}>{tr ? 'Detayları Gör' : 'View details'}</button>}<button ref={btn} className="btn" onClick={() => ack(cur.id)}>{tr ? 'Tamam' : 'OK'}</button></div>
+    <div className="alm-f">{cur.go && <button className="btn sec" onClick={() => { snooze(cur.id); go(cur.go!.split('/')[0] as any); }}>{tr ? 'Detayları Gör' : 'View details'}</button>}<button ref={btn} className="btn" onClick={() => { const sid = (cur as any).serverId as string | undefined; ack(cur.id); if (sid) { try { useStore.getState().mutate((x: any) => { NL.markRead(x, [`srv:${sid}`]); }); } catch { /* sayaç bir sonraki eşitlemede güncellenir */ } void syncServer(api as any, tr ? 'tr' : 'en'); } }}>{tr ? 'Tamam' : 'OK'}</button></div>
   </div></div>;
 }

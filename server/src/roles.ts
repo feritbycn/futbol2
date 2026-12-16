@@ -65,7 +65,15 @@ export class Roles {
     const r = await this.rec(uid); const t = (await this.tpl())[role] || []; return t.filter((p) => !FOUNDER_ONLY.includes(p) && !(r?.deny || []).includes(p));
   }
   async can(uid: number, perm: GPerm) { return (await this.permsOf(uid)).includes(perm); }
-  async me(uid: number) { const role = await this.roleOf(uid); const tg = role ? await this.tagOf(uid) : null; return { role, label: role ? ROLE_META[role].label : null, color: tg?.color || null, chatColor: tg?.chatColor || null, icon: tg?.icon || null, perms: role ? await this.permsOf(uid) : [], founder: role === 'founder' }; }
+  /** V4.3.15: tam yönetim ekibi listesi yalnız sistem sahibi (kurucu) veya kurucunun özel izin verdiği hesaplar içindir. */
+  async canViewTeam(uid: number): Promise<boolean> { if (await this.isFounder(uid)) return true; return !!(await this.store.kvGet(`role:teamview:${uid}`)); }
+  async setTeamView(actor: number, target: number, on: boolean, o: { reason: string; confirm: boolean }): Promise<{ ok: true } | { error: string }> {
+    if (!(await this.isFounder(actor))) return { error: 'forbidden' }; if (!o.confirm || !o.reason || o.reason.trim().length < 3) return { error: 'invalid' }; if (!(await this.store.byId(target))) return { error: 'not_found' };
+    if (on) await this.store.kvPut(`role:teamview:${target}`, { at: this.now(), by: actor, reason: o.reason.trim().slice(0, 300) }); else await this.store.kvDel(`role:teamview:${target}`);
+    await this.audit?.({ method: 'GAME', path: on ? 'role.teamview.grant' : 'role.teamview.revoke', actorUid: actor, target, reason: o.reason.trim().slice(0, 300), status: 200 }).catch(() => undefined); return { ok: true };
+  }
+  async teamViewers(): Promise<{ id: number; username: string; at: number }[]> { const out: any[] = []; for (const x of await this.store.kvList('role:teamview:')) { const id = Number(String(x.key).split(':').pop()); const u = await this.store.byId(id); out.push({ id, username: u?.username || '?', at: (x.value as any)?.at || 0 }); } return out; }
+  async me(uid: number) { const role = await this.roleOf(uid); const tg = role ? await this.tagOf(uid) : null; return { teamView: await this.canViewTeam(uid), role, label: role ? ROLE_META[role].label : null, color: tg?.color || null, chatColor: tg?.chatColor || null, icon: tg?.icon || null, perms: role ? await this.permsOf(uid) : [], founder: role === 'founder' }; }
   /** Sunucu üretimli etiket (kullanıcı adı/TAG/profil metni ile taklit edilemez). */
   async tagOf(uid: number): Promise<{ role: GameRole; label: string; color: string; chatColor: string; icon?: string } | null> { const r = await this.roleOf(uid); if (!r) return null; const lk = (await this.badgeCfg()).roles[r] || {}; const color = lk.color || ROLE_META[r].color; return { role: r, label: ROLE_META[r].label, color, chatColor: lk.chatColor || color, icon: lk.icon || (r === 'founder' ? 'crown' : 'shield') }; }
   async tagsOf(uids: number[]): Promise<Record<number, { role: GameRole; label: string; color: string; chatColor: string; icon?: string }>> { const o: Record<number, any> = {}; for (const u of [...new Set(uids)].slice(0, 500)) { const t = await this.tagOf(u); if (t) o[u] = t; } return o; }

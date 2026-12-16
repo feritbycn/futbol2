@@ -31,6 +31,8 @@ export const tagSkeleton = (t: string) => normTag(t).replace(/0/g, 'O').replace(
 export function tagCheck(raw: string): 'ok' | 'invalid' | 'blocked' | 'reserved' { const t = normTag(raw); if (!/^[A-Z0-9]{2,5}$/.test(t)) return 'invalid'; const sk = tagSkeleton(t); if (TAG_BLOCK.some((b) => sk.includes(tagSkeleton(b)))) return 'blocked'; if (TAG_RESERVED.some((r) => sk === tagSkeleton(r))) return 'reserved'; return 'ok'; }
 export class ClanService {
   hooks: ClanHooks = {};
+  /** V4.3.15: klan kapasitesinden sayılan ek (yapay zekâ) oyuncu sayısı. */
+  seats?: (clanId: number) => Promise<number>;
   /** 63/64: kalıcı olay defteri (isteğe bağlı bağlanır); ödül/sonuç olayları buradan tüketicilere dağıtılır. */
   events?: import('./events').EventLedger;
   private chain: Promise<unknown> = Promise.resolve();
@@ -224,7 +226,7 @@ export class ClanService {
       const lvl = Number(await this.store.kvGet(`level:${uid}`)) || 1; if ((c.minLevel || 0) > lvl) return { error: 'level_too_low' };
       const invited = c.invites.includes(uid); const old = await this.ap.rec(c.id, uid);
       if (old?.status === 'pending' && c.applications.includes(uid)) return { status: 'applied' as const, already: true };
-      if (Object.keys(c.members).length >= S.memberCap(c.centerLevel, cfg)) return { error: 'clan_full' };
+      if (Object.keys(c.members).length + ((await this.seats?.(c.id)) || 0) >= S.memberCap(c.centerLevel, cfg)) return { error: 'clan_full' };
       const src = await this.sourceOf(c, uid, ctx); if ('error' in src) return src;
       const direct = c.joinMode === 'open' || invited || (c.joinMode === 'invite' && src.type !== 'search');
       if (c.joinMode === 'invite' && !direct) return { error: 'invite_only' };
@@ -268,7 +270,8 @@ export class ClanService {
     const rankOf = new Map(all.slice().sort((a, b) => wkp(b) - wkp(a) || b.prestige - a.prestige || a.id - b.id).map((c, i) => [c.id, i + 1] as [number, number]));
     const fold = (x: string) => x.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
     const nq = fold((q.q || '').trim()); const mine = await this.clanIdOf(uid);
-    let l = all.map((c) => { const n = Object.keys(c.members).length, cap = S.memberCap(c.centerLevel, cfg); return { id: c.id, name: c.name, tag: c.tag, crest: c.crest, desc: c.desc, joinMode: c.joinMode, minLevel: c.minLevel || 0, level: c.centerLevel, memberCount: n, cap, full: n >= cap, points: wkm ? wkp(c) : Math.round(c.prestige), prestige: Math.round(c.prestige), wins: c.stats?.wins || 0, rank: rankOf.get(c.id)!, applied: c.applications.includes(uid), mine: mine === c.id }; });
+    const aiSeats = new Map<number, number>(); if (this.seats) for (const c of all) aiSeats.set(c.id, (await this.seats(c.id)) || 0);
+    let l = all.map((c) => { const n = Object.keys(c.members).length + (aiSeats.get(c.id) || 0), cap = S.memberCap(c.centerLevel, cfg); return { id: c.id, name: c.name, tag: c.tag, crest: c.crest, desc: c.desc, joinMode: c.joinMode, minLevel: c.minLevel || 0, level: c.centerLevel, memberCount: n, cap, full: n >= cap, points: wkm ? wkp(c) : Math.round(c.prestige), prestige: Math.round(c.prestige), wins: c.stats?.wins || 0, rank: rankOf.get(c.id)!, applied: c.applications.includes(uid), mine: mine === c.id }; });
     if (q.onlyId) l = l.filter((c) => c.id === q.onlyId); else if (nq) l = l.filter((c) => fold(c.name).includes(nq) || fold(c.tag).includes(nq));
     const f = q.filter || 'all'; if (f === 'open') l = l.filter((c) => c.joinMode === 'open'); else if (f === 'approval') l = l.filter((c) => c.joinMode === 'approval'); if (q.freeOnly) l = l.filter((c) => !c.full); if (q.minLevel) l = l.filter((c) => c.level >= q.minLevel!);
     const so = q.sort || 'points'; l.sort((a, b) => (so === 'level' ? b.level - a.level : so === 'members' ? b.memberCount - a.memberCount : so === 'wins' ? b.wins - a.wins : so === 'name' ? a.name.localeCompare(b.name, 'tr') : b.points - a.points || b.prestige - a.prestige) || a.id - b.id);
@@ -294,7 +297,7 @@ export class ClanService {
       const by = { id: actor, name: c.members[actor].name }; let why = ''; if (reason) { const sc = screenMsg(String(reason).slice(0, 150)); if (!sc.ok) return { error: 'reason_blocked' }; why = sc.text; }
       if (!accept) { c.applications = c.applications.filter((x) => x !== target); await this.putClan(c); await this.applLog(target, c.id, 'rejected'); await this.ap.close(c.id, target, 'rejected', by, why); await this.ap.audit(c.id, actor, 'app_reject', { target }); this.emit({ type: 'decision', clanId: c.id, uid: target, actor, accepted: false, key: `dec:${c.id}:${target}:${this.now()}` }); return { ok: true as const }; }
       if (await this.clanIdOf(target)) { c.applications = c.applications.filter((x) => x !== target); await this.putClan(c); await this.ap.close(c.id, target, 'closed', by); return { error: 'already_in_clan' }; }
-      const cfg = await this.cfg(); if (Object.keys(c.members).length >= S.memberCap(c.centerLevel, cfg)) return { error: 'clan_full' };
+      const cfg = await this.cfg(); if (Object.keys(c.members).length + ((await this.seats?.(c.id)) || 0) >= S.memberCap(c.centerLevel, cfg)) return { error: 'clan_full' };
       const lvl = Number(await this.store.kvGet(`level:${target}`)) || 1; if ((c.minLevel || 0) > lvl) { c.applications = c.applications.filter((x) => x !== target); await this.putClan(c); await this.ap.close(c.id, target, 'closed', by); return { error: 'level_too_low' }; }
       const u = await this.store.byId(target); const rec = await this.ap.close(c.id, target, 'accepted', by, why);
       await this.addMember(c, target, u?.username || `u${target}`, rec); await this.ap.audit(c.id, actor, 'app_accept', { target }); this.emit({ type: 'decision', clanId: c.id, uid: target, actor, accepted: true, key: `dec:${c.id}:${target}:${this.now()}` }); return { ok: true as const };

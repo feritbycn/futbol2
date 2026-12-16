@@ -23,7 +23,8 @@ describe('V4.0.6 Aşama 1 — global roller', () => {
     expect((await t.j('POST', '/api/roles/tags', { ids: [m.id, x.id] }, x.h)).body.tags[m.id]).toMatchObject({ role: 'mod', label: 'MODERATÖR' });
     expect((await t.j('GET', '/api/roles/me', undefined, m.h)).body).toMatchObject({ role: 'mod', founder: false }); expect((await t.j('GET', '/api/roles/me', undefined, m.h)).body.perms).not.toContain('case.decide');
     expect((await t.j('POST', '/api/roles/assign', { userId: x.id, role: 'admin', reason: 'deneme gerekçe', confirm: true }, m.h)).status).toBe(403); // MOD atayamaz
-    expect((await t.j('GET', '/api/roles/team', undefined, x.h)).body.team.map((a: any) => a.username)).toEqual(['Kurucu1', 'Moduser']);
+    expect((await t.j('GET', '/api/roles/team', undefined, x.h)).status).toBe(403); // V4.3.15: normal oyuncu ekip listesini göremez
+    expect((await t.j('GET', '/api/roles/team', undefined, f.h)).body.team.map((a: any) => a.username)).toEqual(['Kurucu1', 'Moduser']);
     expect((await t.j('POST', '/api/roles/suspend', { userId: m.id, on: true, reason: 'inceleme', confirm: true }, f.h)).status).toBe(200); expect((await t.j('GET', '/api/roles/me', undefined, m.h)).body.role).toBeNull();
     expect((await t.j('POST', '/api/roles/suspend', { userId: m.id, on: false, reason: 'inceleme bitti', confirm: true }, f.h)).status).toBe(200);
     expect((await t.j('POST', '/api/roles/remove', { userId: m.id, reason: 'görev bitti', confirm: true }, f.h)).status).toBe(200); expect((await t.j('POST', '/api/roles/tags', { ids: [m.id] }, x.h)).body.tags[m.id]).toBeUndefined();
