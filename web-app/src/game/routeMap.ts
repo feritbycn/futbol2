@@ -57,6 +57,7 @@ export const ROUTE_MAP: Record<string, { main: Main; tab: string }> = {
   seasonPass: { main: 'center', tab: 'Koleksiyon ve sezon' },
   liveScore: { main: 'center', tab: 'Taraftarlar' },
   staffTeam: { main: 'center', tab: 'Merkez' },
+  managerCareer: { main: 'settings', tab: 'Profil' },
   giftCode: { main: 'settings', tab: 'Hesap ve destek' },
   complaints: { main: 'settings', tab: 'Şikayetlerim' },
   autotd: { main: 'team', tab: 'Teknik Direktör Merkezi' },

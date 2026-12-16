@@ -84,6 +84,14 @@ export class Promo {
       return { ok: true as const, ent };
     });
   }
+  /** V4.3.13: Yönetimden tek/toplu altın-elmas hediyesi. Her kullanıcıya "hak" yazılır; oyuncu Hediye ekranından/bildirimden alır (sunucuda tek sefer). */
+  async grantDirect(uids: number[], gold: number, dia: number, title: string, by: string): Promise<{ ok: true; n: number; batch: string } | Err> {
+    const g = Math.floor(Number(gold) || 0), d = Math.floor(Number(dia) || 0); if (g < 0 || d < 0 || (g === 0 && d === 0) || g > 1_000_000_000 || d > 1_000_000) return { error: 'invalid' } as any; if (!uids.length || uids.length > 100_000) return { error: 'invalid' } as any;
+    const t = this.now(); const batch = `G${t.toString(36)}${Math.random().toString(36).slice(2, 5)}`; const rewards: Reward[] = []; if (g) rewards.push({ type: 'gold', amount: g }); if (d) rewards.push({ type: 'diamonds', amount: d }); let n = 0;
+    for (const uid of uids) { const ent: Ent = { id: `${batch}-${uid}`, cid: `direct:${batch}`, ver: 1, code: 'YÖNETİM', title: String(title || 'Yönetim hediyesi').slice(0, 80), at: t, rewards, claimed: false }; await this.store.kvUpdate<Ent[]>(`promo:ent:${uid}`, (c) => [ent, ...(c || [])].slice(0, 300)); n++; }
+    await this.store.kvPut(`promo:direct:${batch}`, { batch, at: t, by, gold: g, dia: d, n, title }); return { ok: true, n, batch };
+  }
+  async directLog() { return (await this.store.kvList('promo:direct:')).map((x) => x.value).sort((a: any, b: any) => b.at - a.at).slice(0, 100); }
   async history(uid: number) { return (((await this.store.kvGet(`promo:ent:${uid}`)) as Ent[]) || []).slice(0, 100); }
   async claim(uid: number, id: string): Promise<{ ok: true; rewards: Reward[]; replay?: boolean } | Err> { return this.lock(async () => { const l = (((await this.store.kvGet(`promo:ent:${uid}`)) as Ent[]) || []); const e = l.find((x) => x.id === id); if (!e) return { error: 'unknown' }; if (e.claimed) return { ok: true as const, rewards: e.rewards, replay: true }; e.claimed = true; e.claimedAt = this.now(); await this.store.kvPut(`promo:ent:${uid}`, l); return { ok: true as const, rewards: e.rewards }; }); }
   /** Önizleme: kodu tüketmeden hak durumu. */

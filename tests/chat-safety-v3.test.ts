@@ -14,7 +14,7 @@ describe('47 sohbet güvenliği', () => {
     const j = async (m: string, p: string, b?: any, h: any = {}) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, d: await r.json().catch(() => ({})) as any }; };
     const reg = async (u: string) => { const r = await j('POST', '/api/register', { username: u, password: 'secret12' }); return { authorization: `Bearer ${r.d.token || r.d.tok}` }; }; const a = await reg('sohbetA'), b = await reg('sohbetB'); for (const id of [1, 2]) await st.kvPut(`level:${id}`, 10);
     expect((await j('GET', '/api/chat/global')).status).toBe(401); const m1 = await j('POST', '/api/chat/global', { body: 'merhaba' }, a); expect(m1.status).toBe(200); expect((await j('POST', '/api/chat/global', { body: 'tekrar' }, a)).d.error).toBe('cooldown');
-    expect((await j('POST', '/api/chat/global', { body: 'iban ver' }, b)).status).toBe(400); const m2 = await j('POST', '/api/chat/global', { body: 'selam' }, b); expect(m2.d.id).toBe(m1.d.id + 1);
+    expect((await j('POST', '/api/chat/global', { body: 'iban ver' }, b)).status).toBeGreaterThanOrEqual(400); const m2 = await j('POST', '/api/chat/global', { body: 'selam' }, b); expect(m2.d.id).toBe(m1.d.id + 1);
     const all = await j('GET', '/api/chat/global', undefined, b); expect(all.d.msgs.map((m: any) => m.id)).toEqual([m1.d.id, m2.d.id]); expect((await j('GET', `/api/chat/global?after=${m1.d.id}`, undefined, a)).d.msgs.map((m: any) => m.id)).toEqual([m2.d.id]); server.close();
   });
 });

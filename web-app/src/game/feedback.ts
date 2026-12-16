@@ -17,7 +17,7 @@ let busy = false;
 /** Ödülü yerel bakiyeye yalnız BİR kez ekler (save.fbApplied[id]); true = bu çağrıda eklendi. */
 function applyOnce(p: { id: string; gold: number; dia: number }): boolean {
   const st = useStore.getState(); if (!st.save) return false; let added = false;
-  st.mutate((y: Save) => { const a = y as any; const ap: Record<string, number> = (a.fbApplied ||= {}); if (ap[p.id]) return; if (p.gold > 0) { y.money += p.gold; noteEarn('feedback', p.gold); } if (p.dia > 0) y.diamonds = (y.diamonds ?? 0) + p.dia; ap[p.id] = Date.now(); added = true; });
+  st.mutate((y: Save) => { const a = y as any; const ap: Record<string, number> = (a.fbApplied ||= {}); if (ap[p.id]) return; if (p.gold > 0) { y.money += p.gold; noteEarn('feedback', p.gold); } if (p.dia > 0) { y.diamonds = (y.diamonds ?? 0) + p.dia; noteEarn('elmas_feedback', p.dia); } ap[p.id] = Date.now(); added = true; });
   return added;
 }
 export type ClaimRes = { ok: true; gold: number; dia: number; title: string; cat: string } | { ok: false; error: string };

@@ -14,7 +14,7 @@ export type Level = { key: 'veryActive' | 'active' | 'mid' | 'low'; label: strin
 export const levelOf = (pct: number, l: StatCfg['limits']): Level => (pct >= l.veryActive ? { key: 'veryActive', label: 'Çok Aktif', color: '#34d27b' } : pct >= l.active ? { key: 'active', label: 'Aktif', color: '#4da3ff' } : pct >= l.mid ? { key: 'mid', label: 'Orta', color: '#ff9d3c' } : { key: 'low', label: 'Düşük', color: '#8b97a8' });
 const HOUR = 3_600_000, DAY = 86_400_000;
 const pctOf = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
-export interface WinStat { played: number; wins: number; pct: number | null }
+export interface WinStat { played: number; wins: number; draws?: number; losses?: number; pct: number | null }
 export interface ClanStat { clanKey: string; sim: boolean; success: { all: WinStat; week: WinStat }; activity: { pct: number; active: number; total: number; hours: number; level: Level; simulated: boolean; real: { active: number; total: number }; sim: { active: number; total: number }; at: number }; wars: number; wins: number }
 
 export class ClanStats {
@@ -42,7 +42,7 @@ export class ClanStats {
   }
   // ---- başarı oranı (tamamlanan savaşlar: galibiyet / toplam x 100)
   async success(clanId: number): Promise<{ all: WinStat; week: WinStat }> {
-    const sums = await this.log.sums(clanId); const wk = weekKey(this.now()); const ws = (l: typeof sums): WinStat => { const wins = l.filter((s) => s.r === 'W').length; return { played: l.length, wins, pct: l.length ? Math.round((wins / l.length) * 100) : null }; };
+    const sums = await this.log.sums(clanId); const wk = weekKey(this.now()); const ws = (l: typeof sums): WinStat => { const wins = l.filter((s) => s.r === 'W').length; const draws = l.filter((s) => s.r === 'D').length; return { played: l.length, wins, draws, losses: l.length - wins - draws, pct: l.length ? Math.round((wins / l.length) * 100) : null }; };
     return { all: ws(sums), week: ws(sums.filter((s) => s.wk === wk)) };
   }
   // ---- yapay zekâ klan üyelik kayıtları (dağılım)

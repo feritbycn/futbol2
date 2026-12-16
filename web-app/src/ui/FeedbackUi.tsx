@@ -12,7 +12,7 @@ export function RewardPopup() {
   const what = p.cat === 'bug' ? L('Bildirdiğin hata doğrulandı.', 'The bug you reported was verified.') : L('Önerin değerlendirildi.', 'Your idea was reviewed.');
   return <div className="modal fbr-wrap" role="dialog" aria-modal="true" onClick={closePopup}><div className="fbr" onClick={(e) => e.stopPropagation()}>
     <div className="fbr-spark" aria-hidden>{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ['--a' as any]: `${i * 25.7}deg`, animationDelay: `${(i % 5) * 0.08}s` }} />)}</div>
-    <img className="fbr-coin" src={BAL_ICON.gold} alt="" width={84} height={84} />
+    <div className="fbx-row"><img className="fbr-coin" src={BAL_ICON.gold} alt="" width={84} height={84} />{p.dia > 0 && <img className="fbr-coin" src={BAL_ICON.diamond} alt="" width={84} height={84} />}</div>
     <h3>{L('Tebrikler!', 'Congratulations!')}</h3>
     <p>{what} {L('Oyunun gelişmesine sağladığın katkı için', 'For your contribution to the game you earned')} <b>{num(p.gold)} {L('altın', 'gold')}</b>{p.dia > 0 && <> {L('ve', 'and')} <b>{num(p.dia)} {L('elmas', 'diamonds')}</b></>} {L('kazandın.', '!')}</p>
     <button className="btn full" onClick={closePopup}>{L('Harika!', 'Great!')}</button></div></div>;
@@ -49,12 +49,13 @@ export function Ic({ n, size = 22 }: { n: string; size?: number }) { return <svg
  *  Düşük performans / azaltılmış harekette yalnız kısa sade bildirim. Bakiye zaten kalıcı olarak eklenmiştir; animasyon yalnız görseldir. */
 export function showFx(p: { gold: number; dia: number; title: string; cat: string }, from?: HTMLElement | null) {
   if (typeof document === 'undefined') return; const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches; const low = typeof navigator !== 'undefined' && ((navigator as any).deviceMemory || 4) <= 2;
-  const kind: 'gold' | 'gem' = p.gold > 0 ? 'gold' : 'gem'; const tgt = document.querySelector<HTMLElement>(`.hdr-bal .cap.${kind}`); const root = document.createElement('div'); root.className = 'fbx'; root.setAttribute('role', 'status');
-  const amt = `+${num(p.gold > 0 ? p.gold : p.dia)} ${p.gold > 0 ? L('altın', 'gold') : L('elmas', 'diamonds')}`;
-  root.innerHTML = `<div class="fbx-box"><div class="fbx-glow"></div><img src="${p.gold > 0 ? BAL_ICON.gold : BAL_ICON.diamond}" width="72" height="72" alt=""/><div class="fbx-amt">${amt}</div><div class="fbx-t">${L('Tebrikler! Ödülün hesabına eklendi.', 'Congratulations! Reward added.')}</div></div>`;
-  document.body.appendChild(root); const done = () => { root.remove(); tgt?.classList.remove('fbx-pulse'); };
+  /* Altın ve elmas birlikte gösterilir; ikisi de kendi bakiye kapsülüne uçar. */
+  const parts: { kind: 'gold' | 'gem'; icon: string; n: number; word: string }[] = []; if (p.gold > 0) parts.push({ kind: 'gold', icon: BAL_ICON.gold, n: p.gold, word: L('altın', 'gold') }); if (p.dia > 0) parts.push({ kind: 'gem', icon: BAL_ICON.diamond, n: p.dia, word: L('elmas', 'diamonds') }); if (!parts.length) return;
+  const root = document.createElement('div'); root.className = 'fbx'; root.setAttribute('role', 'status');
+  root.innerHTML = `<div class="fbx-box"><div class="fbx-glow"></div><div class="fbx-row">${parts.map((x) => `<span class="fbx-it"><img src="${x.icon}" width="56" height="56" alt=""/><b class="fbx-amt">+${num(x.n)} ${x.word}</b></span>`).join('')}</div><div class="fbx-t">${L('Tebrikler! Ödülün hesabına eklendi.', 'Congratulations! Reward added.')}</div></div>`;
+  const tgts = parts.map((x) => document.querySelector<HTMLElement>(`.hdr-bal .cap.${x.kind}`)); document.body.appendChild(root); const done = () => { root.remove(); tgts.forEach((t) => t?.classList.remove('fbx-pulse')); };
   if (reduce || low) { setTimeout(done, 1800); return; }
-  const box = root.querySelector('.fbx-box') as HTMLElement; const r0 = (from || box).getBoundingClientRect(); const cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2; const tr = tgt?.getBoundingClientRect(); const tx = tr ? tr.left + tr.width / 2 : window.innerWidth - 60, ty = tr ? tr.top + tr.height / 2 : 30;
-  for (let i = 0; i < 12; i++) { const c = document.createElement('img'); c.src = p.gold > 0 ? BAL_ICON.gold : BAL_ICON.diamond; c.className = 'fbx-coin'; c.width = 22; c.height = 22; const a = (i / 12) * Math.PI * 2; c.style.cssText = `left:${cx}px;top:${cy}px;--dx:${Math.cos(a) * 60}px;--dy:${Math.sin(a) * 60}px;--tx:${tx - cx}px;--ty:${ty - cy}px;animation-delay:${i * 40}ms`; root.appendChild(c); }
-  setTimeout(() => tgt?.classList.add('fbx-pulse'), 1100); setTimeout(done, 2300);
+  const box = root.querySelector('.fbx-box') as HTMLElement; const r0 = (from || box).getBoundingClientRect(); const cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+  parts.forEach((x, pi) => { const tr = tgts[pi]?.getBoundingClientRect(); const tx = tr ? tr.left + tr.width / 2 : window.innerWidth - 60 - pi * 80, ty = tr ? tr.top + tr.height / 2 : 30; for (let i = 0; i < 10; i++) { const c = document.createElement('img'); c.src = x.icon; c.className = 'fbx-coin'; c.width = 22; c.height = 22; const a = (i / 10) * Math.PI * 2; c.style.cssText = `left:${cx}px;top:${cy}px;--dx:${Math.cos(a) * 60}px;--dy:${Math.sin(a) * 60}px;--tx:${tx - cx}px;--ty:${ty - cy}px;animation-delay:${i * 40 + pi * 200}ms`; root.appendChild(c); } });
+  setTimeout(() => tgts.forEach((t) => t?.classList.add('fbx-pulse')), 1100); setTimeout(done, 2500);
 }

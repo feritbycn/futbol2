@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
-export type Stat = { sim: boolean; success: { all: { played: number; wins: number; pct: number | null }; week: { played: number; wins: number; pct: number | null } }; activity: { pct: number; active: number; total: number; hours: number; level: { key: string; label: string; color: string }; simulated: boolean; real: { active: number; total: number }; sim: { active: number; total: number } }; wars: number; wins: number };
+export type Stat = { sim: boolean; success: { all: { played: number; wins: number; draws?: number; losses?: number; pct: number | null }; week: { played: number; wins: number; pct: number | null } }; activity: { pct: number; active: number; total: number; hours: number; level: { key: string; label: string; color: string }; simulated: boolean; real: { active: number; total: number }; sim: { active: number; total: number } }; wars: number; wins: number };
 const LV: Record<string, [string, string]> = { veryActive: ['Çok Aktif', 'Very active'], active: ['Aktif', 'Active'], mid: ['Orta', 'Medium'], low: ['Düşük', 'Low'] };
 export const lvLabel = (k: string) => L(...(LV[k] || LV.low));
 const span = (h: number) => (h % 24 === 0 ? L(`${h / 24} günlük`, `${h / 24}-day`) : L(`${h} saatlik`, `${h}-hour`));
@@ -17,13 +17,18 @@ export function ActBar({ a, label = true }: { a: Stat['activity']; label?: boole
 export function StatLine({ s }: { s?: Stat }) {
   if (!s) return null; return <span className="cs-line"><span title={L('Klan başarı oranı', 'Clan success rate')}>🏆 {successTxt(s.success.all)}</span><ActBar a={s.activity} label={false} /></span>;
 }
-/** İnceleme / genel bakış / yönetim için modern ve kompakt kart. */
-export function StatCard({ s, rank, members, cap, trophies, sim }: { s?: Stat; rank?: number; members?: number; cap?: number; trophies?: number; sim?: boolean }) {
-  if (!s) return null; const a = s.activity; const full = members !== undefined && cap ? members >= cap : false; const fill = members !== undefined && cap ? Math.min(100, Math.round((members / cap) * 100)) : 0;
-  return <div className="cs-card">
-    <div className="cs-t"><div className="cs-c"><small>{L('Klan başarı oranı', 'Clan success rate')}</small><b className="cs-v ok">{successTxt(s.success.all)}</b><small className="mut">{s.success.all.played ? L(`${s.success.all.wins} galibiyet / ${s.success.all.played} savaş`, `${s.success.all.wins} wins / ${s.success.all.played} wars`) : ''}{s.success.all.played ? ' · ' : ''}{L('Hafta', 'Week')}: {successTxt(s.success.week)}</small></div>
-      <div className="cs-c"><small>{L('Üye aktifliği', 'Member activity')}</small><ActBar a={a} /><small className="mut">{L(`Son ${span(a.hours)}`, `Last ${span(a.hours)}`)} · {a.active}/{a.total} {L('üye', 'members')}{a.simulated ? ` · ${L('simülasyon', 'simulated')}` : ''}</small></div>
-      {rank !== undefined && <div className="cs-c"><small>{L('Haftalık sıralama', 'Weekly rank')}</small><b className="cs-v gold">#{rank}</b></div>}
-      {members !== undefined && cap ? <div className="cs-c"><small>{L('Üye kapasitesi', 'Capacity')}</small><b className="cs-v">{members}/{cap}{full ? ` · ${L('Dolu', 'Full')}` : ''}</b><span className="cs-bar cap"><i style={{ width: `${fill}%` }} /></span></div> : null}</div>
-    <div className="cs-f"><span>{L('Toplam savaş', 'Total wars')}: <b>{s.wars}</b></span><span>{L('Galibiyet', 'Wins')}: <b>{s.wins}</b></span>{trophies !== undefined && <span>{L('Kupa', 'Trophies')}: <b>{trophies}</b></span>}{sim && <span className="mut">{L('Simülasyon klanı', 'Simulation clan')}</span>}</div></div>;
+/** İnceleme / genel bakış / yönetim için modern ve kompakt kart: tek ızgara + tek satır savaş özeti. */
+export function StatCard({ s, rank, members, cap, trophies, sim, points, treasury }: { s?: Stat; rank?: number; members?: number; cap?: number; trophies?: number; sim?: boolean; points?: number; treasury?: number }) {
+  if (!s) return null; const a = s.activity; const full = members !== undefined && cap ? members >= cap : false; const fill = members !== undefined && cap ? Math.min(100, Math.round((members / cap) * 100)) : 0; const al = s.success.all; const nf = (v: number) => v.toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB');
+  return <div className="cs-card cs-compact">
+    <div className="cs-g">
+      <div className="cs-c"><small>{L('Başarı', 'Success')}</small><b className="cs-v ok">{successTxt(al)}</b>{al.played > 0 && <small className="mut">{L('Hafta', 'Wk')} {successTxt(s.success.week)}</small>}</div>
+      <div className="cs-c"><small>{L('Aktiflik (7 gün)', 'Activity (7d)')}</small><ActBar a={a} /><small className="mut">{a.active}/{a.total}{a.simulated ? ` · ${L('sim.', 'sim.')}` : ''}</small></div>
+      {points !== undefined && <div className="cs-c"><small>{L('Haftalık puan', 'Weekly pts')}</small><b className="cs-v gold">{nf(points)}</b>{rank !== undefined && <small className="mut">#{rank}</small>}</div>}
+      {points === undefined && rank !== undefined && <div className="cs-c"><small>{L('Haftalık sıra', 'Weekly rank')}</small><b className="cs-v gold">#{rank}</b></div>}
+      {members !== undefined && cap ? <div className="cs-c"><small>{L('Kapasite', 'Capacity')}</small><b className="cs-v">{members}/{cap}</b><span className="cs-bar cap"><i style={{ width: `${fill}%` }} /></span>{full && <small className="mut">{L('Dolu', 'Full')}</small>}</div> : null}
+      {trophies !== undefined && <div className="cs-c"><small>{L('Kupa', 'Trophies')}</small><b className="cs-v">{trophies}</b></div>}
+      {treasury !== undefined && <div className="cs-c"><small>{L('Klan kasası', 'Treasury')}</small><b className="cs-v">{nf(treasury)}</b></div>}
+    </div>
+    <div className="cs-f cs-one"><span>{L('Savaş', 'Wars')}: <b>{s.wars}</b></span><span className="ok">{L('G', 'W')}: <b>{al.wins}</b></span><span>{L('B', 'D')}: <b>{al.draws ?? 0}</b></span><span className="bad">{L('M', 'L')}: <b>{al.losses ?? Math.max(0, al.played - al.wins)}</b></span>{sim && <span className="mut">{L('Simülasyon', 'Simulated')}</span>}</div></div>;
 }

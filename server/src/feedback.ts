@@ -3,6 +3,7 @@
 // metin sunucuda yeniden ayıklanır (redact), kayıtta jeton/e-posta/kayıt dosyası YOKTUR; ekran görüntüsü yalnız açık onayla, boyut/tür sınırlı ve yalnız yönetici ayrıntısında.
 // Başvuru durumu ve ÖDÜL durumu ayrı kaydedilir (status / rw). Ödül yalnız doğrulanmış başvuruya, bir kez, bütçe içinde, yetkili hesapla verilir.
 // Ödül oyun bakiyesine istemci tarafında İKİ AŞAMALI eklenir: sunucu "verildi" kaydı tutar, istemci uygular + onaylar (ack); çift ödeme/kayıp olmaz.
+import { linkScan } from './autoMod';
 import { createHash } from 'node:crypto';
 import { redact } from '../../shared/src/redact';
 import type { Store } from './store';
@@ -26,7 +27,7 @@ export interface Item {
   id: string; uid: number; cat: FCat; text: string; ver: string; platform: string; code: string | null; hasShot: boolean; shot?: string; status: FStatus; reply?: string; createdAt: number; updatedAt: number; hist: { at: number; status: FStatus; by: string }[]; sum: string;
   title?: string; sub?: string; screen?: string; steps?: string; benefit?: string; video?: string; sec?: true; sev?: Sev; dupOf?: string; msgs?: FMsg[]; rw?: Rw; su?: true; uw?: true; sid?: string; lock?: Lock; notes?: { at: number; by: string; text: string }[];
 }
-export type Err = { error: 'invalid' | 'rate_limited' | 'weekly_limit' | 'duplicate' | 'unknown' | 'consent_required' | 'shot_invalid' | 'shot_too_large' | 'disabled' | 'reward_off' | 'confirm_required' | 'reason_required' | 'not_verified' | 'already_rewarded' | 'duplicate_flag' | 'budget_exceeded' | 'week_taken' | 'kind_mismatch' | 'over_limit' | 'rewarded' | 'msg_limit' | 'too_many_msgs' | 'locked' | 'note_invalid' | 'not_claimable' | 'already_claimed' | 'cancelled' | 'not_locked' | 'not_pending' };
+export type Err = { error: 'link_not_allowed' | 'invalid' | 'rate_limited' | 'weekly_limit' | 'duplicate' | 'unknown' | 'consent_required' | 'shot_invalid' | 'shot_too_large' | 'disabled' | 'reward_off' | 'confirm_required' | 'reason_required' | 'not_verified' | 'already_rewarded' | 'duplicate_flag' | 'budget_exceeded' | 'week_taken' | 'kind_mismatch' | 'over_limit' | 'rewarded' | 'msg_limit' | 'too_many_msgs' | 'locked' | 'note_invalid' | 'not_claimable' | 'already_claimed' | 'cancelled' | 'not_locked' | 'not_pending' };
 export interface Hooks { notify?: (uid: number, key: string, tpl: 'fbUpdate' | 'fbReward', text: string) => Promise<void> | void; audit?: (e: any) => void; who?: (uid: number) => Promise<{ id: number; username: string; club?: string } | undefined> }
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 /** Hafta anahtarı: Pazartesi başlangıçlı (UTC) tarih. */
@@ -60,6 +61,7 @@ export class FeedbackService {
   // ---------- gönderim
   async submit(uid: number, b: any): Promise<{ ok: true; id: string; status: FStatus } | Err> {
     const cat = b?.cat, text = typeof b?.text === 'string' ? b.text.trim() : ''; if (!CATS.includes(cat) || text.length < LIMITS.textMin || text.length > LIMITS.textMax) return { error: 'invalid' };
+    for (const k of ['title', 'text', 'steps', 'benefit', 'screen'] as const) if (typeof b?.[k] === 'string' && linkScan(b[k].replace(/\S+@\S+/g, ' '))) return { error: 'link_not_allowed' }; // bağlantı yalnız 'video' alanında serbest
     const ver = typeof b?.ver === 'string' && /^[0-9A-Za-z._+-]{1,24}$/.test(b.ver) ? b.ver : null; const platform = ['android', 'ios', 'web'].includes(b?.platform) ? b.platform : null; const code = b?.code == null || b.code === '' ? null : (/^[A-Za-z0-9_.-]{1,40}$/.test(String(b.code)) ? String(b.code) : 'INVALID'); if (!ver || !platform) return { error: 'invalid' };
     const c = await this.cfg(); if ((cat === 'bug' && !c.bugOn) || (cat === 'feature' && !c.ideaOn)) return { error: 'disabled' };
     let title: string | undefined; if (b?.title != null && b.title !== '') { title = str(b.title, LIMITS.titleMax); if (title.length < LIMITS.titleMin) return { error: 'invalid' }; }
@@ -106,7 +108,7 @@ export class FeedbackService {
     const why = str(reason, LIMITS.reasonMax); if (why.length < 3) return { error: 'reason_required' }; let res: 'unknown' | 'ok' | 'locked' = 'unknown'; let uid = 0; let title = ''; const t = this.now();
     await this.store.kvUpdate<Item>(`fb:item:${id}`, (cur) => { if (!cur) return undefined; if (cur.lock && !cur.lock.reopenedAt) { res = 'locked'; return undefined; } uid = cur.uid; title = cur.title || ''; cur.lock = { at: t, by: by.slice(0, 40), reason: why }; cur.su = true; cur.updatedAt = t; cur.hist.push({ at: t, status: cur.status, by: by.slice(0, 40) }); res = 'ok'; return cur; });
     if (res === 'unknown') return { error: 'unknown' }; if (res === 'locked') return { error: 'locked' };
-    this.hooks.audit?.({ method: 'GAME', path: 'feedback.close', admin: by, target: String(uid), after: { id }, reason: why, status: 200 }); await this.tell(uid, `fbcl:${id}:${t}`, 'fbUpdate', `${title || 'Başvurun'}: konu kapatıldı.`); return { ok: true };
+    this.hooks.audit?.({ method: 'GAME', path: 'feedback.close', admin: by, target: String(uid), after: { id }, reason: why, status: 200 }); /* V4.3.13: kilitleme/kapatma oyuncuya bildirim göndermez */ return { ok: true };
   }
   async reopen(id: string, reason: unknown, by: string): Promise<{ ok: true } | Err> {
     const why = str(reason, LIMITS.reasonMax); if (why.length < 3) return { error: 'reason_required' }; let res: 'unknown' | 'ok' | 'free' = 'unknown'; let uid = 0; const t = this.now();
@@ -123,6 +125,7 @@ export class FeedbackService {
   async markRead(uid: number, id: string) { await this.store.kvUpdate<Item>(`fb:item:${id}`, (cur) => { if (!cur || cur.uid !== uid || !cur.su) return undefined; delete cur.su; return cur; }); return { ok: true as const, unread: (await this.mineItems(uid)).filter((i) => i.su).length }; }
   /** Başvuru üzerinden karşılıklı mesajlaşma: oyuncu tarafı. */
   async post(uid: number, id: string, body: any): Promise<{ ok: true } | Err> {
+    if (typeof body?.text === 'string' && linkScan(body.text.replace(/\S+@\S+/g, ' '))) return { error: 'link_not_allowed' };
     const text = str(body?.text, LIMITS.msgMax); if (text.length < 2) return { error: 'invalid' }; const t = this.now(); const rk = `fb:mr:${uid}:${day(t)}`; const used = ((await this.store.kvGet(rk)) as number | undefined) ?? 0; if (used >= LIMITS.msgPerDay) return { error: 'msg_limit' };
     let res: 'ok' | 'unknown' | 'full' | 'locked' = 'unknown'; await this.store.kvUpdate<Item>(`fb:item:${id}`, (cur) => { if (!cur || cur.uid !== uid) return undefined; if (cur.lock && !cur.lock.reopenedAt) { res = 'locked'; return undefined; } if ((cur.msgs?.length || 0) >= LIMITS.msgsPerItem) { res = 'full'; return undefined; } (cur.msgs ||= []).push({ at: t, from: 'user', text }); cur.uw = true; cur.updatedAt = t; res = 'ok'; return cur; });
     if (res === 'unknown') return { error: 'unknown' }; if (res === 'locked') return { error: 'locked' }; if (res === 'full') return { error: 'too_many_msgs' }; await this.store.kvPut(rk, used + 1); return { ok: true };

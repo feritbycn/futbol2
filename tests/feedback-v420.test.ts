@@ -27,7 +27,7 @@ describe('Aşama 90: manuel ödül, kilitleme, sayaç', () => {
   it('kilitle ve kapat: gerekçe şart, oyuncu yazamaz, okur; hazır ödül iptal olmaz ve kapalıyken alınabilir; yeniden aç', async () => {
     const { f, sent } = mk(); const id = await verified(f); await f.grant(id, { kind: 'bug_small', reason: 'x1x', confirm: true }, 'fin');
     expect((await f.close(id, 'x', 'adm') as any).error).toBe('reason_required'); expect((await f.close(id, 'sorun çözüldü', 'adm') as any).ok).toBe(true); expect((await f.close(id, 'tekrar', 'adm') as any).error).toBe('locked');
-    expect(sent.at(-1).text).toContain('kapatıldı'); expect((await f.post(1, id, { text: 'yeni mesaj' }) as any).error).toBe('locked'); expect((await f.reply(id, 'cevap', 'adm') as any).error).toBe('locked');
+    expect(sent.at(-1).text).not.toContain('kapatıldı'); /* V4.3.13: kilitleme bildirim göndermez */ expect((await f.post(1, id, { text: 'yeni mesaj' }) as any).error).toBe('locked'); expect((await f.reply(id, 'cevap', 'adm') as any).error).toBe('locked');
     const one: any = await f.mineOne(1, id); expect(one.locked).toBe(true); expect(one.reward.pending).toBe(true); expect((await f.claim(1, id) as any).ok).toBe(true);
     expect((await f.reopen(id, 'yeni bilgi', 'adm') as any).ok).toBe(true); expect((await f.post(1, id, { text: 'yeni mesaj' }) as any).ok).toBe(true); expect((await f.reopen(id, 'yeni bilgi', 'adm') as any).error).toBe('not_locked');
   });

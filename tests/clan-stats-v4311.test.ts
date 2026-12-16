@@ -17,7 +17,7 @@ describe('V4.3.11 klan istatistikleri', () => {
   });
   it('başarı oranı: kazanılan / tamamlanan savaş; haftalık ve tüm zamanlar ayrı; savaş yoksa null', async () => {
     const wk = weekKey(T0); const mkS = (r: string, w: number, i: number) => ({ i: `w${i}`, e: T0, wk: w, s: 10, r, gf: 0, ga: 0, p: 0, g: 0 }); const sums = { '7': [...Array.from({ length: 40 }, (_, i) => mkS('W', i < 3 ? wk : wk - 5, i)), ...Array.from({ length: 10 }, (_, i) => mkS(i < 2 ? 'L' : 'D', wk - 5, 100 + i))], '8': [] };
-    const { cs } = mk({ t: T0 }, sums as any); const s = await cs.success(7); expect(s.all).toEqual({ played: 50, wins: 40, pct: 80 }); expect(s.week).toEqual({ played: 3, wins: 3, pct: 100 }); expect((await cs.success(8)).all.pct).toBeNull();
+    const { cs } = mk({ t: T0 }, sums as any); const s = await cs.success(7); expect(s.all).toMatchObject({ played: 50, wins: 40, pct: 80 }); expect(s.week).toMatchObject({ played: 3, wins: 3, pct: 100 }); expect((await cs.success(8)).all.pct).toBeNull();
   });
   it('aktiflik: son 168 saatte en az bir geçerli işlem; giriş sayılmaz; çoklu işlem tek üye; 17/20 = %85', async () => {
     const members = { 5: Array.from({ length: 20 }, (_, i) => 1000 + i) }; const { cs, st, clock } = mk({ t: T0 }, {}, members);

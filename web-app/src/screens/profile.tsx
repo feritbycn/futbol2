@@ -12,6 +12,10 @@ import { useStore } from '../game/store';
 import * as G from '../game/state';
 import { raise } from '../game/alerts';
 import { Page } from './main';
+import { GIcon } from '../ui/GIcon';
+import * as OC from '../game/oauthClient';
+import * as CSV from '../game/cloudsave';
+import { getSess as getSession, setSess as setSession } from '../game/online';
 import { Modal, Emblem, Avatar, AVATARS, TEAM_LOGOS, SL_LOGOS, ALL_LOGOS, asset, Icon, UserName, Tag } from '../ui/common';
 import { usePrices, loadPrices, priceOf, isFirst, validateName, checkNameOnline, commitServer, applyLocal, newOpId, type Kind, type Prices } from '../game/profileFees';
 
@@ -65,6 +69,22 @@ function History({ onClose }: { onClose: () => void }) {
     <button className="btn sec" onClick={onClose}>{L('Kapat', 'Close')}</button></div></Modal>;
 }
 
+/** V4.3.13: Hesap ve Güvenlik kartı — mevcut giriş sistemini kullanır (ikinci hesap sistemi yok); durum sunucu oturumundan okunur. */
+function AccountSecurity() {
+  const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [ids, setIds] = useState<Awaited<ReturnType<typeof OC.identities>>>(null); const [asking, setAsking] = useState(false); const [busy, setBusy] = useState(false); const [tick, setTick] = useState(0);
+  const sess = getSession(); useEffect(() => { let on = true; void OC.identities().then((x) => { if (on) setIds(x); }); const i = setInterval(() => setTick((t) => t + 1), 15000); return () => { on = false; clearInterval(i); }; }, [tick, sess?.token]);
+  const linked = !!sess && !!ids && (ids.summary.guest === false || ids.identities.length > 0); const mask = (e?: string) => (e ? e.replace(/^(.{2}).*(@.*)$/, '$1***$2') : '');
+  const logout = async () => { setBusy(true); try { await CSV.cloudPush(CSV.knownRev(), false); } catch { /* yedek başarısızsa yerel kayıt zaten cihazda */ } setSession(null); setBusy(false); setAsking(false); notify(L('Çıkış yapıldı. İlerlemen hesabında ve bu cihazda saklanıyor.', 'Signed out. Your progress is kept.')); };
+  const PN: Record<string, string> = { google: 'Google', facebook: 'Facebook' };
+  return <section className="pf-c pf-sec" aria-label={L('Hesap ve Güvenlik', 'Account & Security')}><h3 className="pf-h"><GIcon n="shield" size={18} /> {L('Hesap ve Güvenlik', 'Account & Security')}</h3>
+    {!linked ? <><div className="pf-sc warn"><span className="pf-sh off"><GIcon n="shield" size={26} /></span><div><b>{L('Misafir hesabı', 'Guest account')}</b><small className="mut" style={{ display: 'block' }}>{L('Hesap bağlı değil. Telefon değiştirirsen veya oyunu silersen ilerlemeni kaybedebilirsin.', 'Account is not linked. You may lose progress if you change phones.')}</small></div></div>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><button className="btn" onClick={() => go('account')}>{L('Giriş Yap', 'Sign in')}</button><button className="btn sec" onClick={() => go('account')}>{L('Hesap Oluştur', 'Create account')}</button></div>
+      <p className="sm mut" style={{ margin: '6px 0 0' }}>{L('Mevcut ilerlemen (takım, altın/elmas, futbolcular, XP, klan, başarılar, arkadaşlar) hesabına bağlanırken korunur; başka bir hesapla izinsiz birleştirme yapılmaz.', 'Your progress is kept when linking; nothing is merged without your choice.')}</p></>
+    : <><div className="pf-sc ok"><span className="pf-sh on"><GIcon n="shield" size={26} /></span><div><b>{L('Giriş yapıldı', 'Signed in')}</b><small className="mut" style={{ display: 'block' }}>{L('Hesap bağlantısı doğrulandı', 'Account link verified')}{ids!.identities.length ? ' · ' + ids!.identities.map((i) => `${PN[i.provider] || i.provider}${i.email ? ' (' + mask(i.email) + ')' : ''}`).join(', ') : ''}</small></div></div>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><button className="btn sec" onClick={() => go('account')}>{L('Hesap Ayarları', 'Account settings')}</button><button className="btn sec" disabled={busy} onClick={() => setAsking(true)}>{L('Çıkış Yap', 'Sign out')}</button></div></>}
+    {asking && <Modal onClose={() => setAsking(false)}><h3>{L('Çıkış yapılsın mı?', 'Sign out?')}</h3><p className="sm">{L('Çıkış yapmadan önce ilerlemen buluta yedeklenir. Tekrar giriş yaptığında kaldığın yerden devam edersin.', 'Your progress is backed up first. Sign in again to continue.')}</p><div className="row" style={{ gap: 8 }}><button className="btn sec" onClick={() => setAsking(false)}>{L('Vazgeç', 'Cancel')}</button><button className="btn" disabled={busy} onClick={() => void logout()}>{busy ? '…' : L('Çıkış Yap', 'Sign out')}</button></div></Modal>}
+  </section>;
+}
 export function ProfileScreen() { const pid = usePlayerId();
   const s = useStore((x) => x.save)!; const go = useStore((x) => x.go); const prices = usePrices((x) => x.p); const [kind, setKind] = useState<Kind | null>(null); const [hist, setHist] = useState(false);
   useEffect(() => { void loadPrices(); }, []);
@@ -74,12 +94,12 @@ export function ProfileScreen() { const pid = usePlayerId();
   return <Page title={L('Menajer Profili', 'Manager Profile')} back><div className="pf">
     <section className="pf-c pf-id" aria-label={L('Kimlik', 'Identity')}>
       <div className="pf-who"><Emblem club={s.club} size={64} /><div className="sp"><div className="pf-role"><RoleTag uid={getSess()?.id} size="lg" /></div><b className="pf-nm"><FxName kind="user" id={getSess()?.id} badge={false}>{s.club.name}</FxName>{s.clan && <small style={{ display: 'block', fontWeight: 400 }}><FxTag id={Number(s.clan.id) || null} tag={(s.clan as any).tag} /> <FxName kind="clan" id={Number(s.clan.id) || null} icon={false}>{s.clan.name}</FxName></small>}</b> {s.guest && <Tag>{L('Misafir', 'Guest')}</Tag>}
-        <div className="sm" style={{ color: '#f6c647' }}>{s.club.name}</div><div className="sm mut">{L('Menajer seviyesi', 'Manager level')} {s.managerLevel}</div><div className="sm mut">{country(s.club.country)} • {leagueName(lg, getLang())}</div></div></div>
+        <div className="sm mut">{L('Menajer seviyesi', 'Manager level')} {s.managerLevel}</div><div className="sm mut">{country(s.club.country)} • {leagueName(lg, getLang())}</div></div></div>
       {need > 0 && <div className="pf-xp" title={`${num(s.xp)} / ${num(need)} XP`}><i style={{ width: `${Math.min(100, Math.round((s.xp / need) * 100))}%` }} /><small>{num(s.xp)} / {num(need)} XP</small></div>}
       <div className="pf-st"><div><b>{noData ? '—' : st.played}</b><small>{L('Toplam maç', 'Matches')}</small></div><div><b>{noData ? '—' : `${st.won}-${st.drawn}-${st.lost}`}</b><small>{L('G-B-M', 'W-D-L')}</small></div><div><b>{noData ? '—' : `%${rate}`}</b><small>{L('Kazanma oranı', 'Win rate')}</small></div><div><b>{s.trophies}</b><small>{L('Kupa', 'Trophies')}</small></div></div>
       <div className="sm mut">{L('Klan', 'Clan')}: {s.clan ? `${s.clan.name} [${s.clan.tag}]` : L('Klan yok', 'No clan')} • {L('Hesap tarihi', 'Joined')}: {new Date(s.createdAt).toLocaleDateString(getLang() === 'tr' ? 'tr-TR' : undefined)} </div>
       <div className="pf-pid" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><span className="sm mut">{L('Oyuncu ID', 'Player ID')}:</span><b className="gold" style={{ letterSpacing: 1, userSelect: 'all' }}>{pid || '…'}</b><button className="btn sec sm" style={{ minHeight: 36 }} disabled={!pid} title={pid ? '' : L('Kimlik sunucudan alınıyor; çevrimiçi hesap gerekir', 'Fetching from server; online account required')} onClick={async () => { const ok = await copyText(pid); useStore.getState().notify(ok ? L('Oyuncu ID kopyalandı', 'Player ID copied') : L('Kopyalanamadı', 'Copy failed')); }}>{L('Kopyala', 'Copy')}</button></div>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><button className="btn sec sm" onClick={() => go('careerHist')}>{L('Kariyer geçmişi', 'Career history')}</button><button className="btn sec sm" onClick={() => go('achievements')}>{L('Başarımlar', 'Achievements')}</button><button className="btn sec sm" onClick={() => setHist(true)}>{L('Özelleştirme geçmişi', 'Change history')}</button></div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><button className="btn sec sm" onClick={() => go('managerCareer')}>{L('Kariyer geçmişi', 'Career history')}</button><button className="btn sec sm" onClick={() => go('achievements')}>{L('Başarımlar', 'Achievements')}</button><button className="btn sec sm" onClick={() => setHist(true)}>{L('Özelleştirme geçmişi', 'Change history')}</button></div>
     </section>
     <section className="pf-c pf-cu" aria-label={L('Özelleştirme', 'Customization')}><h3 className="pf-h">{L('Profil Özelleştirme', 'Customization')}</h3>
       <Row k="clubName" label={L('Kulüp adı', 'Club name')} value={s.club.name} icon={<Icon name="pen" size={18} />} />
@@ -87,6 +107,7 @@ export function ProfileScreen() { const pid = usePlayerId();
       <p className="sm mut" style={{ margin: '6px 2px 0' }}>{L('Ücretler oyun altınıyla alınır; onayınızdan önce hiçbir şey düşülmez. İlk logo seçimi ücretsizdir. Aynı değeri seçmek ücret doğurmaz.', 'Prices are paid in in-game Altın (not real money); nothing is charged before you confirm. The first logo pick is free. Re-picking the same value costs nothing.')}</p>
       <div className="pf-money">{L('Bakiye', 'Balance')}: <b>{num(s.money)} Altın</b></div>
     </section>
+    <AccountSecurity />
     {kind && <ChangeModal kind={kind} onClose={() => setKind(null)} />}{hist && <History onClose={() => setHist(false)} />}
   </div></Page>;
 }

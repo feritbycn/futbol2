@@ -24,6 +24,7 @@ import { ChatGate } from './chatGate';
 import { ChatAi, T as CHAT_T } from './chatAi';
 import { ClanStats } from './clanStats';
 import { AdminFeed } from './adminFeed';
+import { AutoMod, DEFAULT_WORDS } from './autoMod';
 import { ChatPool } from './chatPool';
 import { POOL_V2 } from './chatPoolData';
 import { WeeklyRewards } from './weeklyRewards';
@@ -260,9 +261,30 @@ export function createApp(store: Store, cfg: Cfg) {
   socialSvc.pids = pids; socialSvc.names = dnames;
   const cgate = new ChatGate(store, cfg.now || Date.now); cgate.audit = (e) => adminAuth.audit(e); const sysmod = new SystemMod(store, cgate, cfg.now || Date.now); sysmod.audit = (e) => adminAuth.audit(e);
   /* Sohbet kapısı: global, klan ve özel mesaj gönderimi ortak sunucu sınırlarından geçer; başarısız gönderim bekleme başlatmaz. */
-  const gateMw = (ch: 'global' | 'clan' | 'dm') => async (q: any, r: any, next: any) => { const u = q.user; if (!u) return next(); const g = await cgate.reserve(u.id, ch, q.body?.body); if (!g.ok) return r.status(g.error === 'cooldown' ? 429 : 403).json(g); r.on('finish', () => { if (r.statusCode >= 400) void cgate.release(u.id, g.prev); }); next(); };
+  const amod = new AutoMod(store, cfg.now || Date.now, async (uid) => { const c: any = await store.clubOf(uid).catch(() => undefined); const cid = await clans.clanIdOf(uid).catch(() => 0); const cl: any = cid ? await clans.getPublic(Number(cid)).catch(() => undefined) : undefined; return { team: c?.name || `#${uid}`, logo: c?.crest || c?.logo, clan: cl?.name }; });
+  amod.audit = (e) => adminAuth.audit({ method: 'GAME', path: String(e.action), ...e, status: 200 }); amod.notify = async (uid, text, extra) => { await (pushRef as any)?.notify(uid, `amod:${Date.now()}`, { tpl: 'sanction', go: 'chat', params: { name: text }, ...extra }).catch(() => undefined); io.to(`u:${uid}`).emit('modnotice', { text, ...extra }); };
+  const gateMw = (ch: 'global' | 'clan' | 'dm') => async (q: any, r: any, next: any) => { const u = q.user; if (!u) return next(); const g = await cgate.reserve(u.id, ch, q.body?.body); if (!g.ok) return r.status(g.error === 'cooldown' ? 429 : 403).json(g);
+    const am: any = await amod.gate(u.id, ch, String(q.body?.body ?? '')).catch(() => null);
+    if (am) { void cgate.release(u.id, g.prev); if (am.error === 'muted') return r.status(403).json({ ok: false, error: 'muted', until: am.until, reason: am.reason, remainingMs: Math.max(0, am.until - Date.now()) }); /* uyarı yalnız ilgili kullanıcıya gider; özel mesaj ihlali global sohbette duyurulmaz */ io.to(`u:${u.id}`).emit('modnotice', { text: am.notice, channel: ch, cat: am.cat, warn: am.warn, warnMax: am.warnMax, muteUntil: am.muteUntil }); return r.status(422).json({ ok: false, error: 'automod', notice: am.notice, cat: am.cat, warn: am.warn, warnMax: am.warnMax, muteUntil: am.muteUntil }); }
+    r.on('finish', () => { if (r.statusCode >= 400) void cgate.release(u.id, g.prev); }); next(); };
   app.post('/api/chat/global', auth, gateMw('global')); app.post('/api/clan/chat', auth, gateMw('clan')); app.post('/api/social/dm', auth, gateMw('dm'));
   app.get('/api/chat/config', auth, async (_q, r) => { const c = await cgate.cfg(); r.json({ enabled: c.enabled, readOnly: c.readOnly, channels: c.channels, minLevel: c.minLevel, maxLen: c.maxLen, cooldownSec: c.cooldownSec, ai: c.ai.enabled }); });
+  const am_ = (q: any) => String(q.admin?.name || 'admin');
+  app.get('/admin/automod', admin, async (_q, r) => r.json({ cfg: await amod.cfg(), stats: await amod.stats(), defaults: DEFAULT_WORDS.length }));
+  app.put('/admin/automod/cfg', admin, async (q, r) => { const o: any = await amod.setCfg(q.body || {}, am_(q), String(q.body?.reason || '')); r.status(o.error ? 400 : 200).json(o); });
+  app.get('/admin/automod/logs', admin, async (q, r) => { let l = await amod.logs(); const t = String(q.query.tab || 'all'); const uid = Number(q.query.uid) || 0; if (uid) l = l.filter((x) => x.uid === uid); if (t === 'warn') l = l.filter((x) => x.action === 'warn'); else if (t === 'mute') l = l.filter((x) => x.muteUntil && x.muteUntil > Date.now() && x.status === 'active'); else if (t === 'past') l = l.filter((x) => x.muteUntil && x.muteUntil <= Date.now()); else if (t === 'review') l = l.filter((x) => x.status === 'review'); else if (t === 'fp') l = l.filter((x) => x.status === 'false_positive'); const can = !!(q as any).admin; r.json({ items: l.slice(0, 200).map((x) => (can ? x : { ...x, original: '', normalized: '' })), total: l.length }); });
+  app.get('/admin/automod/user/:uid', admin, async (q, r) => r.json(await amod.userHistory(Number(q.params.uid))));
+  app.post('/admin/automod/user/:uid', admin, async (q, r) => { const o: any = await amod.adminAct(Number(q.params.uid), q.body || {}, am_(q), String(q.body?.reason || '')); r.status(o.error ? 400 : 200).json(o); });
+  app.post('/admin/automod/logs/:id/fp', admin, async (q, r) => { const o: any = await amod.falsePositive(Number(q.params.id), am_(q), String(q.body?.reason || ''), q.body?.exc); r.status(o.error ? 400 : 200).json(o); });
+  app.get('/admin/automod/words', admin, async (_q, r) => r.json({ words: await amod.words(), exc: await amod.excs() }));
+  app.put('/admin/automod/words', admin, async (q, r) => { const o: any = await amod.setWords(q.body?.words, am_(q), String(q.body?.reason || '')); r.status(o.error ? 400 : 200).json(o); });
+  app.post('/admin/automod/exc', admin, async (q, r) => { const o: any = await amod.addExc(q.body || {}, am_(q), String(q.body?.reason || '')); r.status(o.error ? 400 : 200).json(o); });
+  app.delete('/admin/automod/exc/:id', admin, async (q, r) => { const o: any = await amod.delExc(String(q.params.id), am_(q), String(q.body?.reason || q.query.reason || '')); r.status(o.error ? 400 : 200).json(o); });
+  app.post('/admin/automod/test', admin, async (q, r) => r.json(await amod.test(String(q.body?.text || '').slice(0, 500))));
+  app.get('/admin/automod/appeals', admin, async (_q, r) => r.json({ items: await amod.appeals() }));
+  app.post('/admin/automod/appeals/:id', admin, async (q, r) => { const o: any = await amod.replyAppeal(Number(q.params.id), String(q.body?.reply || ''), am_(q)); r.status(o.error ? 400 : 200).json(o); });
+  app.get('/api/chat/mute', auth, async (q, r) => { const m = await amod.muteOf((q as any).user.id); r.json({ muted: !!m, ...(m || {}), state: await amod.stateOf((q as any).user.id) }); });
+  app.post('/api/chat/appeal', auth, async (q, r) => { const o: any = await amod.appeal((q as any).user.id, q.body?.logId ? Number(q.body.logId) : undefined, String(q.body?.text || '')); if (!o.error) void adminFeed.push('report', `Sohbet cezası itirazı: #${(q as any).user.id}`, 'automod'); r.status(o.error ? 400 : 200).json(o); });
   app.get('/admin/chat/sys', admin, async (_q, r) => r.json({ cfg: await sysmod.cfg() }));
   app.put('/admin/chat/sys', admin, async (q, r) => { const o = await sysmod.setCfg(q.body || {}, 'console'); r.status(o.ok ? 200 : 400).json(o); });
   app.post('/admin/chat/sys/now', admin, async (q, r) => { const o = await sysmod.sendNow('console', q.body?.id ? String(q.body.id) : undefined); r.status(o.ok ? 200 : 400).json(o); });
@@ -282,7 +304,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   socialSvc.appliers = caseAp as any; socialSvc.roleOf = async (u) => roles.roleOf(u); socialSvc.onEvent = (e) => { void adminFeed.push(e.type, e.text, 'reports', e.meta); };
   casesRef = new Cases(store, roles, caseAp, cfg.now || Date.now, (e) => adminAuth.audit(e)); registerCases(app, casesRef, auth, authB, admin); const promoRef = new Promo(store, cfg.now || Date.now); registerPromo(app, promoRef, store, roles, (u) => clans.clanOf(u), auth, admin, (e) => adminAuth.audit(e)); if (socialSvc) (socialSvc as any).enforceCases = !cfg.legacyDirectBan;
-  const fbSvc = new FeedbackService(store, cfg.now || Date.now, { notify: async (u, key, tpl, text) => { await (pushRef as any)?.notify(u, key, { tpl, go: 'feedback', params: { name: text } }).catch(() => undefined); }, audit: (e) => adminAuth.audit(e), who: async (u) => { const x = await store.byId(u); if (!x) return undefined; const c = await store.clubOf(u).catch(() => undefined); return { id: x.id, username: x.username, club: (c as any)?.name }; } });
+  const fbSvc = new FeedbackService(store, cfg.now || Date.now, { notify: async (u, key, tpl, text) => { await (pushRef as any)?.notify(u, key, { tpl, go: 'feedback', params: { name: text, open: String(key.split(':')[1] || '') } }).catch(() => undefined); }, audit: (e) => adminAuth.audit(e), who: async (u) => { const x = await store.byId(u); if (!x) return undefined; const c = await store.clubOf(u).catch(() => undefined); return { id: x.id, username: x.username, club: (c as any)?.name }; } });
   { const sub0 = fbSvc.submit.bind(fbSvc); fbSvc.submit = async (u: number, b: any) => { const r: any = await sub0(u, b); if (r && !r.error) void adminFeed.push('feedback', `Yeni ${String(b?.type || b?.kind || 'geri bildirim')} kaydı (#${u})`, 'feedback', { id: r.id }); return r; }; }
   registerFeedback(app, fbSvc, auth, admin); // 62/64 + 88
   const flags = new FlagService(store, process.env, cfg.now || Date.now); // 56/68: merkezi bayraklar (kiralama, canlı skor, VAR…)
@@ -482,6 +504,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.put('/admin/real-teams', admin, async (q, r) => { const ids = Array.isArray(q.body?.disabled) ? q.body.disabled.map(String).slice(0, 500) : []; await store.kvPut('realteams:disabled', ids); r.json({ disabled: ids }); });
   const gchat = new GlobalChat(store, cfg.now || Date.now);
   const chatAi = new ChatAi(store, cgate, cfg.now || Date.now, async () => (await airv.rows('user').catch(() => [])).sort((a: any, b: any) => b.score - a.score), async () => (await airv.rows('clan').catch(() => [])).sort((a: any, b: any) => b.score - a.score), async () => (await airv.cfg()).aiActive !== false);
+  chatAi.clean = async (t) => (await amod.scan(t)).hits.length === 0;
   // Otomatik sohbet havuzu: eski şablonlar + 2.000 yeni mesaj (içe aktarma tekrar çalışsa da kopya oluşturmaz); sistem moderatörü duyuruları ayrıdır.
   const chatPool = new ChatPool(store, CHAT_T.map((f, i) => ({ id: `OLD-${String(i + 1).padStart(2, '0')}`, render: (c: any) => f(c) })), cfg.now || Date.now); chatPool.audit = (e) => adminAuth.audit(e); chatAi.pool = chatPool;
   void (async () => { try { await chatPool.ensureLegacy(); if (!(await store.kvGet('cpool:imp:v2'))) { await chatPool.importRows(POOL_V2.map(([id, category, topic, tg, type, tpl, text]) => ({ id, category, topic, tg, type, tpl, text }))); await store.kvPut('cpool:imp:v2', { at: Date.now() }); } } catch { /* sonraki açılışta yeniden denenir */ } })();
@@ -583,6 +606,16 @@ export function createApp(store: Store, cfg: Cfg) {
     counts: async () => { const us = await store.listUsers(); const t = (cfg.now || Date.now)(); let dau = 0, wau = 0; for (const u of us) { const l = ((await store.kvGet(`ulog:${u.id}`)) as { at: number }[] | undefined) || []; const last = l.length ? l[l.length - 1].at : 0; if (t - last < 86_400_000) dau++; if (t - last < 7 * 86_400_000) wau++; } return { registered: us.filter((u) => !u.guest).length, dau, wau, realRanked: await grank.realCount('user', S.weekKey(t)), realClans: (await clans.listClans()).filter((c) => c.members && Object.keys(c.members).length).length }; },
   };
   // V4.3.11: klan istatistikleri (başarı oranı, 7 günlük aktiflik, AI üye dağılımı) — yönetim
+  // V4.3.13: yönetimden tek/toplu altın-elmas hediyesi (oyuncuya bildirim + "Al" butonu)
+  app.get('/admin/gifts', admin, async (_q, r) => r.json({ items: await promoRef!.directLog() }));
+  app.post('/admin/gifts', admin, async (q, r) => { const b = q.body || {}; const reason = String(b.reason || '').trim(); if (reason.length < 3) return r.status(400).json({ error: 'reason_required' }); if (b.confirm !== true) return r.status(400).json({ error: 'confirm_required' });
+    let uids: number[] = []; if (b.all === true) uids = (await store.listUsers()).filter((u: any) => !u.banned && !u.guest).map((u: any) => u.id); else uids = [...new Set((Array.isArray(b.uids) ? b.uids : []).map(Number).filter((x: number) => Number.isInteger(x) && x > 0))] as number[];
+    const ex: number[] = []; for (const u of uids) if (await store.byId(u)) ex.push(u); if (!ex.length) return r.status(400).json({ error: 'no_users' });
+    const o: any = await promoRef!.grantDirect(ex, Number(b.gold) || 0, Number(b.diamonds) || 0, String(b.title || 'Yönetim hediyesi'), String((q as any).admin?.name || 'admin')); if (o.error) return r.status(400).json(o);
+    adminAuth.audit({ method: 'GAME', path: 'gift.grant', admin: String((q as any).admin?.name || 'admin'), target: b.all ? 'all' : ex.join(',').slice(0, 80), after: { gold: b.gold, diamonds: b.diamonds, n: o.n }, reason, status: 200 });
+    const txt = `${Number(b.gold) ? Number(b.gold).toLocaleString('tr-TR') + ' altın' : ''}${Number(b.gold) && Number(b.diamonds) ? ' + ' : ''}${Number(b.diamonds) ? Number(b.diamonds).toLocaleString('tr-TR') + ' elmas' : ''}`;
+    for (const u of ex.slice(0, 20000)) void (pushRef as any)?.notify(u, `gift:${o.batch}`, { tpl: 'gift', go: 'giftCode', params: { name: `${String(b.title || 'Yönetim hediyesi').slice(0, 60)}: ${txt}` } }).catch(() => undefined);
+    r.json(o); });
   app.get('/admin/feed', admin, async (q, r) => r.json(await adminFeed.list(Math.max(0, Number(q.query.since) || 0))));
   // V4.3.11: yetkili (rol sahibi) hesapların şikâyet/vaka istatistikleri
   app.get('/admin/staff-reports', admin, async (_q, r) => { const mem: any[] = await roles.members(); const staff = mem.filter((m) => m.role).map((m) => ({ id: m.id, name: m.username, role: m.role })); const cl = await socialSvc.staffStats(staff); const perf: any = await casesRef!.performance(); const rows = cl.map((s: any) => { const c = (perf.rows || []).find((x: any) => x.uid === s.id); const acc = s.violation + (c?.approved || 0), dec = s.violation + s.dismissed + (c?.approved || 0) + (c?.rejected || 0); return { ...s, cases: c ? { opened: c.opened, approved: c.approved, rejected: c.rejected, pending: c.pending, approvalRate: c.approvalRate } : null, successPct: dec ? Math.round((acc / dec) * 100) : null }; }); r.json({ staff: rows }); });
