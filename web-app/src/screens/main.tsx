@@ -141,7 +141,7 @@ function rowsOf(slots: { pos: string; x: number; y: number }[]) {
   for (const s of idx) { const last = rows[rows.length - 1]; if (last && Math.abs(avg - s.y) < 0.09) { last.push(s); avg = last.reduce((a, b) => a + b.y, 0) / last.length; } else { rows.push([s]); avg = s.y; } }
   return rows;
 }
-const GAP = 4, PAD_T = 8, PAD_B = 6, MIN_V = 3;
+const GAP = 4, PAD_T = 5, PAD_B = 3, MIN_V = 2;
 const spanAt = (W: number, R: number, r: number) => W * (0.84 + 0.16 * (R > 1 ? r / (R - 1) : 1)) - 8; // üst satır perspektif nedeniyle biraz dar
 const dimsOf = (w: number, R: number) => { const ch = w * 1.3; return { ch, H: Math.round(PAD_T + R * ch + (R - 1) * MIN_V + PAD_B) }; };
 /** Tek formasyon için genişlik/yükseklik sınırlı en büyük kart genişliği. */
@@ -154,10 +154,10 @@ function cwFor(slots: { pos: string; x: number; y: number }[], W: number, maxH?:
 }
 /** V3.1/13: kart ölçüsü FORMASYONDAN BAĞIMSIZ (yükseklik sınırlı yatay ekranda): desteklenen tüm dizilişlerin en kısıtlısına göre tek ölçü.
  *  Önceki hata: 5 satırlı 4-2-3-1 seçilince cw yalnız o dizilişin yüksekliğine göre küçülüyordu (≈%23), diğerlerinde büyük kalıyordu. */
-export function layoutLineup(slots: { pos: string; x: number; y: number }[], W: number, maxH?: number) {
+export function layoutLineup(slots: { pos: string; x: number; y: number }[], W: number, maxH?: number, perForm?: boolean) {
   const rows = rowsOf(slots), R = rows.length;
   let cw = cwFor(slots, W, maxH);
-  if (maxH && maxH > 0) for (const f of FORMATIONS) cw = Math.min(cw, cwFor(f.slots as any, W, maxH));
+  if (maxH && maxH > 0 && !perForm) for (const f of FORMATIONS) cw = Math.min(cw, cwFor(f.slots as any, W, maxH));
   const ch = cw * 1.3; const baseH = dimsOf(cw, R).H; const H = maxH && maxH > 0 ? Math.max(baseH, Math.min(maxH, Math.round(PAD_T + R * ch + (R - 1) * Math.max(MIN_V, ch * 0.18) + PAD_B))) : Math.round(PAD_T + R * ch + (R - 1) * Math.max(6, ch * 0.07) + 12);
   const vgap = R > 1 ? Math.max(MIN_V, (H - PAD_T - PAD_B - R * ch) / (R - 1)) : 0;
   const out: { i: number; x: number; y: number }[] = [];
@@ -192,7 +192,7 @@ export function PitchLineup({ s, selected, onTap, fill, onExpand }: { s: G.Save;
     const m = () => { setW(el.clientWidth || 340); setMaxH((land() || fill) && par ? Math.max(0, par.clientHeight - 4) : 0); };
     const ro = new ResizeObserver(m); ro.observe(el); if (par) ro.observe(par); m(); return () => ro.disconnect(); }, [fill]);
   const f = getFormation(s.formationId), byId = new Map(s.players.map((p) => [p.id, p]));
-  const L = useMemo(() => layoutLineup(f.slots, W, maxH || undefined), [f.id, W, maxH]);
+  const L = useMemo(() => layoutLineup(f.slots, W, maxH || undefined, true), [f.id, W, maxH]);
   return (
     <div className="pitch" ref={ref} style={{ height: L.H }}>
       <PitchBg />
@@ -241,9 +241,38 @@ function SwapCompare({ s, a, b, onClose, onOk }: { s: G.Save; a: string; b: stri
     <div className="row" style={{ gap: 8, marginTop: 10 }}><button className="btn sec sp" onClick={onClose}>{tr ? 'Vazgeç' : 'Cancel'}</button><button className="btn sp" disabled={blocked} title={blocked ? (tr ? 'Bu oyuncu şu an oynayamaz' : 'This player cannot play now') : ''} onClick={onOk}>{tr ? 'Onayla' : 'Confirm'}</button></div></Modal>;
 }
 
+/** V4.3.32: Takımım — oyuncu işlem paneli (kart seçimi tek başına değişiklik yapmaz; işlemler burada). */
+function PlayerActionPanel({ p, swapping, locked, onClose, onSwap, onInfo, onDev }: { p: Player; swapping: boolean; locked: boolean; onClose: () => void; onSwap: () => void; onInfo: () => void; onDev: () => void }) {
+  const go = useStore((x) => x.go); const tr = getLang() === 'tr'; const loan = (p as any)._loanLeft != null;
+  const btn = (n: number, ic: string, label: string, fn: () => void, dis?: boolean, cls = 'sec') => <button key={n} type="button" className={`btn ${cls} pp-b`} disabled={dis} onClick={fn}><i className="pp-n">{n}</i><Icon name={ic} size={15} /><span>{label}</span></button>;
+  return (
+    <aside className="pp" role="complementary" aria-label={tr ? 'Futbolcu işlemleri' : 'Player actions'}>
+      <button type="button" className="pp-x" onClick={onClose} aria-label={tr ? 'Kapat' : 'Close'}><Icon name="close" size={16} /></button>
+      <div className="pp-top">
+        <div className="pp-card"><PlayerCard p={p} variant="mini" width={84} selected /></div>
+        <div className="pp-info">
+          <b className="pp-name">{p.name}</b>
+          <div className="pp-tags"><span className="pp-t gold">OVR {p.ovr}</span><span className="pp-t">{t(`pos.${p.position}`)}</span><span className="pp-t"><Flag cc={p.nationality} /> {countryName(p.nationality, getLang())}</span></div>
+          <div className="pp-row"><span>{tr ? 'Gelişim Sv.' : 'Dev. Lv.'} <b>{p.level}</b></span><Stars n={p.stars} small /></div>
+          <div className="pp-row"><span>{tr ? 'Kondisyon' : 'Fitness'} <b>{Math.round(p.fitness)}%</b></span>{p.injury ? <span className="pp-t red">{tr ? 'Sakat' : 'Injured'}</span> : p.suspension > 0 ? <span className="pp-t red">{tr ? 'Cezalı' : 'Suspended'} {p.suspension}</span> : <span className="pp-t grn">{tr ? 'Sağlıklı' : 'Fit'}</span>}</div>
+        </div>
+      </div>
+      {swapping && <p className="pp-hint">{tr ? 'Yerine geçecek oyuncuyu saha veya yedek kulübesinden seç.' : 'Pick the replacement from the pitch or bench.'}</p>}
+      <div className="pp-btns">
+        {btn(1, 'swap', swapping ? (tr ? 'Vazgeç' : 'Cancel') : (tr ? 'Değiştir' : 'Swap'), onSwap, locked, swapping ? 'sec' : '')}
+        {btn(2, 'profile', tr ? 'Futbolcu Bilgileri' : 'Player Info', onInfo)}
+        {btn(3, 'dumbbell', tr ? 'Antrenman' : 'Training', () => go('training', { pid: p.id }), loan)}
+        {btn(4, 'trend', tr ? 'Gelişim' : 'Development', onDev)}
+        {btn(5, 'skill', tr ? 'Özel Yetenekler' : 'Special Skills', () => go('skills', { pid: p.id }))}
+        {btn(6, 'swap', tr ? 'Antrenman Aktarımı' : 'Training Transfer', () => go('trainXfer', { pid: p.id }), loan)}
+      </div>
+    </aside>
+  );
+}
+
 export function Team() {
   const s = useSave(), mut = useStore((x) => x.mutate), go = useStore((x) => x.go);
-  const [sel, setSel] = useState<string | null>(null), [detail, setDetail] = useState<Player | null>(null), [block, setBlock] = useState<Player | null>(null);
+  const [panelId, setPanelId] = useState<string | null>(null), [swapFrom, setSwapFrom] = useState<string | null>(null), [detailTab, setDetailTab] = useState<'gen' | 'act'>('gen'); const sel = panelId; const [detail, setDetail] = useState<Player | null>(null), [block, setBlock] = useState<Player | null>(null);
   const byId = new Map(s.players.map((p) => [p.id, p]));
   const [riskP, setRiskP] = useState<{ p: Player; a: string; b: string } | null>(null); const [riskOk, setRiskOk] = useState<Set<string>>(new Set());
   const swap = (a: string, b: string) => { mut((x: G.Save) => {
@@ -253,19 +282,22 @@ export function Team() {
       else if (li >= 0) { x.lineupIds[li] = b; if (bj >= 0) x.benchIds[bj] = a; else x.benchIds.unshift(a); }
       else if (lj >= 0) { x.lineupIds[lj] = a; if (bi >= 0) x.benchIds[bi] = b; else x.benchIds.unshift(b); }
       x.benchIds = [...new Set(x.benchIds)].filter((q) => !x.lineupIds.includes(q)).slice(0, 9);
-    }); setSel(null); };
+    }); setPanelId(null); setSwapFrom(null); };
   const [cmp, setCmp] = useState<{ a: string; b: string } | null>(null); // a = yedek, b = sahadaki
   const benchP = s.benchIds.map((i) => byId.get(i)).filter(Boolean) as Player[]; const locked = MDY.isLocked(s);
-  const askSwap = (a: string, b: string) => { const inL = (i: string) => s.lineupIds.includes(i); if (inL(a) === inL(b)) return swap(a, b); const ben = inL(a) ? b : a, pit = inL(a) ? a : b; setSel(null); setCmp({ a: ben, b: pit }); };
-  const tap = (id: string) => {
-    if (!sel) return setSel(id);
-    if (sel !== id && s.lineupIds.includes(sel) !== s.lineupIds.includes(id)) return askSwap(sel, id);
-    if (sel === id) { setDetail(byId.get(id) as Player); return setSel(null); }
-    { const inL = (i: string) => s.lineupIds.includes(i); const enter = inL(sel) && !inL(id) ? byId.get(id) : !inL(sel) && inL(id) ? byId.get(sel) : undefined; if (enter && enter.suspension > 0) { setBlock(enter); return setSel(null); }
-      // aşırı yorgun oyuncuyu ilk 11'e alırken küçük uyarı (aynı oyuncu için bir kez sorulur)
-      if (enter && fatLevel(effFatigue(enter)) === 'exhausted' && !riskOk.has(enter.id)) { setRiskP({ p: enter, a: sel, b: id }); return setSel(null); } }
+  const askSwap = (a: string, b: string) => { const inL = (i: string) => s.lineupIds.includes(i); if (inL(a) === inL(b)) return swap(a, b); const ben = inL(a) ? b : a, pit = inL(a) ? a : b; setCmp({ a: ben, b: pit }); };
+  const doSwapFlow = (sel: string, id: string) => {
+    const inL = (i: string) => s.lineupIds.includes(i);
+    if (inL(sel) !== inL(id)) return askSwap(sel, id);
+    if (!inL(sel)) return; // yedek↔yedek: işlem yok
     swap(sel, id);
   };
+  /** Kart seçimi tek başına değişiklik yapmaz: ilk dokunuş yalnız seçer ve işlem panelini açar; değişim "Değiştir" ile başlar. */
+  const tap = (id: string) => {
+    if (swapFrom) { const from = swapFrom; setSwapFrom(null); if (from === id) return; setPanelId(null); return doSwapFlow(from, id); }
+    setPanelId(id);
+  };
+  const closePanel = () => { setPanelId(null); setSwapFrom(null); };
   const forms = G.unlockedFormations(s), fi = forms.findIndex((f) => f.id === s.formationId);
   const step = (d: number) => mut((x: G.Save) => { const l = G.unlockedFormations(x); const n = l[(l.findIndex((f) => f.id === x.formationId) + d + l.length) % l.length]; TX.applyFormation(x, n.id); });
   const my = G.mySetup(s), sp = my.setPieces, nm = (id: string) => (byId.get(id)?.name || '-').split(' ').slice(-1)[0];
@@ -275,9 +307,11 @@ export function Team() {
   useEffect(() => { if (!fs) return; const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setFs(false); }; window.addEventListener('keydown', esc); document.body.classList.add('team-fs'); return () => { window.removeEventListener('keydown', esc); document.body.classList.remove('team-fs'); }; }, [fs]);
   const warn = s.lineupIds.some((id) => byId.get(id)?.injury) ? t('team.warnInjured') : s.lineupIds.some((id) => (byId.get(id)?.suspension || 0) > 0) ? t('team.warnSuspended') : '';
   const box = (ic: string, title: string, info: string | undefined, to: string, span: number, params?: any) => <button key={to + title} className="mbox" style={{ gridColumn: `span ${span}` }} onClick={() => go(to, params)}><Icon name={ic} size={26} /><b>{title}</b>{info && <small>{info}</small>}</button>;
+  const ppP = panelId ? byId.get(panelId) : undefined;
+  const ppEl = ppP ? <PlayerActionPanel p={ppP} swapping={!!swapFrom} locked={locked} onClose={closePanel} onSwap={() => setSwapFrom((f) => (f ? null : ppP.id))} onInfo={() => { setDetailTab('gen'); setDetail(ppP); }} onDev={() => { setDetailTab('act'); setDetail(ppP); }} /> : null;
   return (
     <Page title={t('team.title')} nav right={<><span className="fbs thead-l5" aria-label={t('team.last5')}><FormBadges res={FORM5(s)} /></span><button className="btn sec sm" onClick={() => go('tactics')}><Icon name="tactics" size={15} /> {t('tactic.title')}</button></>}>
-      <div className="team3">
+      <div className={`team3${panelId && byId.get(panelId) ? ' pp-on' : ''}`}>
         <div className="tc-l">
           <div className="o-coach"><TeamCoachStrip /></div>
           <div className="o-power"><PowerPanel s={s} /></div>
@@ -302,35 +336,35 @@ export function Team() {
       </div>
           <div className="o-pitch"><button type="button" className="pit-fs" aria-label={getLang() === 'tr' ? 'Sahayı tam ekran yap' : 'Expand pitch'} title={getLang() === 'tr' ? 'Tam ekran saha' : 'Full-screen pitch'} onClick={() => setFs(true)}><Icon name="expand" size={18} /></button>{fs ? null : <><div className="pit-area"><PitchLineup s={s} selected={sel} onTap={tap} onExpand={() => setFs(true)} /></div>
           <p className="sm mut pit-hint" style={{ margin: '6px 2px 6px' }}>{t('team.dragHint')}</p>
-          <BenchStrip bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={(id) => setDetail(byId.get(id) as Player)} onDropOn={(bid, pid) => askSwap(bid, pid)} /></>}</div>
+          <BenchStrip bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={tap} onDropOn={(bid, pid) => askSwap(bid, pid)} /></>}</div>
         </div>
         <div className={`tc-r o-mgr${mgrOpen ? ' open' : ''}`}>
-      <div className="mgrid" style={{ gridTemplateColumns: 'repeat(12,1fr)' }}>
+      {panelId && byId.get(panelId) ? ppEl : <div className="mgrid" style={{ gridTemplateColumns: 'repeat(12,1fr)' }}>
         {box('kadro', t('mg.squad'), `${s.players.length}/${G.SQUAD_CAP}`, 'roster', 4)}{box('dumbbell', t('more.training'), t('mg.ready', { n: ready }), 'training', 4)}{box('trend', t('mg.dev'), t('mg.devN', { n: dev }), 'development', 4)}
         {box('skill', t('mg.skills'), t('mg.skillsN', { n: skillsN }), 'skills', 3)}{box('shirt', t('mg.kits'), undefined, 'kits', 3)}{box('formation', t('mg.formations'), s.formationId, 'formations', 3)}{box('captain', t('mg.captain'), nm(sp.captain), 'picker', 3, { kind: 'captain' })}
         {box('bench', t('mg.bench'), `${s.benchIds.length}`, 'bench', 3)}{box('ball', t('mg.penalty'), nm(sp.penalty), 'picker', 3, { kind: 'penalty' })}{box('freekick', t('mg.freekick'), nm(sp.freeKick), 'picker', 3, { kind: 'freeKick' })}{box('corner', t('mg.corners'), `${nm(sp.cornerLeft)}/${nm(sp.cornerRight)}`, 'picker', 3, { kind: 'corners' })}
         {box('star', getLang() === 'tr' ? 'Takım Uzmanları' : 'Specialists', undefined, 'specialists', 4)}{box('handshake', getLang() === 'tr' ? 'Sözleşmeler' : 'Contracts', undefined, 'contracts', 4)}{box('injury', getLang() === 'tr' ? 'Sağlık ve Disiplin' : 'Health & Discipline', hurtN ? `${hurtN}` : undefined, 'health', 4)}{box('staff', getLang() === 'tr' ? 'Teknik Ekip' : 'Staff', undefined, 'autotd', 4)}
-      </div>
+      </div>}
         </div>
       </div>
       {fs && <div className="team-fsv" role="dialog" aria-modal="true" aria-label={getLang() === 'tr' ? 'Genişletilmiş saha' : 'Expanded pitch'}>
         <div className="fsv-bar"><div className="row" style={{ background: 'linear-gradient(180deg,#12306e,#0a1a45)', border: '1px solid #2a6bff', borderRadius: 14, padding: '2px 6px', gap: 4 }}><button className="rbtn" style={{ width: 30, height: 30 }} onClick={() => step(-1)} aria-label="-"><Icon name="back" size={15} /></button><b className="center" style={{ fontSize: 15, minWidth: 54 }}>{s.formationId}</b><button className="rbtn" style={{ width: 30, height: 30 }} onClick={() => step(1)} aria-label="+"><Icon name="chev" size={15} /></button></div><button className="btn sm" onClick={() => mut((x: G.Save) => G.autoSetup(x))}>{t('team.autoSetup')}</button><button className="btn sec sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}>{t('team.best11')}</button><span className="sp" /><button className="btn sec sm" onClick={() => setFs(false)}><Icon name="shrink" size={15} /> {getLang() === 'tr' ? 'Normal görünüm' : 'Normal view'}</button></div>
-        <div className="fsv-pit"><PitchLineup s={s} selected={sel} onTap={tap} fill /></div>
-        <BenchStrip bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={(id) => setDetail(byId.get(id) as Player)} onDropOn={(bid, pid) => askSwap(bid, pid)} /></div>}
+        <div className={`fsv-body${ppP ? ' pp-on' : ''}`}><div className="fsv-main"><div className="fsv-pit"><PitchLineup s={s} selected={sel} onTap={tap} fill /></div>
+        <BenchStrip bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={tap} onDropOn={(bid, pid) => askSwap(bid, pid)} /></div>{ppEl}</div></div>}
       {cmp && <SwapCompare s={s} a={cmp.a} b={cmp.b} onClose={() => setCmp(null)} onOk={() => { const c = cmp; setCmp(null); const enter = byId.get(c.a); if (enter && enter.suspension > 0) return setBlock(enter); if (enter && fatLevel(effFatigue(enter)) === 'exhausted' && !riskOk.has(enter.id)) return setRiskP({ p: enter, a: c.a, b: c.b }); swap(c.a, c.b); }} />}
-      {detail && <PlayerDetail p={byId.get(detail.id) || detail} ctx="squad" onClose={() => setDetail(null)} extra={s.benchIds.includes(detail.id) && !locked ? <button className="btn full" style={{ minHeight: 44, marginTop: 8 }} onClick={() => { setSel(detail.id); setDetail(null); }}>{t('team.dragHint') ? (getLang() === 'tr' ? 'Kadro değişikliği için seç' : 'Select for a squad change') : ''}</button> : undefined} />}
+      {detail && <PlayerDetail p={byId.get(detail.id) || detail} tab0={detailTab} ctx="squad" onClose={() => setDetail(null)} extra={s.benchIds.includes(detail.id) && !locked ? <button className="btn full" style={{ minHeight: 44, marginTop: 8 }} onClick={() => { setPanelId(detail.id); setDetail(null); }}>{t('team.dragHint') ? (getLang() === 'tr' ? 'Kadro değişikliği için seç' : 'Select for a squad change') : ''}</button> : undefined} />}
     </Page>
   );
 }
 
-export function PlayerDetail({ p, onClose, ctx = 'squad', extra }: { p: Player; onClose: () => void; ctx?: 'squad' | 'market'; extra?: React.ReactNode }) {
+export function PlayerDetail({ p, onClose, ctx = 'squad', extra, tab0 }: { p: Player; onClose: () => void; tab0?: 'gen' | 'act'; ctx?: 'squad' | 'market'; extra?: React.ReactNode }) {
   const s = useSave(), mut = useStore((x) => x.mutate), go = useStore((x) => x.go), notify = useStore((x) => x.notify), celebrate = useStore((x) => x.celebrate);
   const isMine = s.players.some((x) => x.id === p.id), star = canStarUp(p), avg = p.stats.apps ? (p.stats.ratingSum / p.stats.apps).toFixed(1) : '-';
   const cls = cardClass(p.ovr, p.gender), fs = faceStats(p), watched = (s.watchlist || []).includes(p.id), inXI = s.lineupIds.includes(p.id);
   const loan = (p as any)._loanLeft != null;
   const info: [string, string][] = [[t('player.ovr'), String(p.ovr)], [t('player.level'), String(p.level)], [t('player.potential'), String(p.potential)], [t('player.age'), String(p.age)], [t('player.position'), t(`pos.${p.position}`)], [t('player.nation'), countryName(p.nationality, getLang())],
     [t('player.value'), money(p.marketValue)], [t('player.salary'), money(p.contract.salary)], [t('player.contract'), `${p.contract.seasonsLeft} ${t('player.seasons')}`], [t('player.fitness'), `${Math.round(p.fitness)}%`], [t('player.morale'), String(Math.round(p.morale))], [t('player.form'), String(Math.round(p.form))]];
-  const [upgOpen, setUpgOpen] = useState(false); const [tab, setTab] = useState<'gen' | 'skill' | 'career' | 'act'>('gen'); const tr = getLang() === 'tr';
+  const [upgOpen, setUpgOpen] = useState(false); const [tab, setTab] = useState<'gen' | 'skill' | 'career' | 'act'>(tab0 || 'gen'); const tr = getLang() === 'tr';
   const ATR_TR: Record<string, string> = { pace: 'Hız', acceleration: 'İvmelenme', shotPower: 'Şut Gücü', finishing: 'Bitiricilik', longShots: 'Uzaktan Şut', shortPass: 'Kısa Pas', longPass: 'Uzun Pas', crossing: 'Orta', dribbling: 'Dribling', ballControl: 'Top Kontrolü', agility: 'Çeviklik', balance: 'Denge', defending: 'Savunma', marking: 'Markaj', tackling: 'Top Kapma', strength: 'Güç', stamina: 'Dayanıklılık', heading: 'Kafa', positioning: 'Pozisyon Alma', penalties: 'Penaltı', freeKick: 'Serbest Vuruş', vision: 'Oyun Vizyonu', leadership: 'Liderlik', decisions: 'Karar', reflexes: 'Refleks', diving: 'Uçuş', handling: 'Top Tutma', gkPositioning: 'Kaleci Pozisyonu', aerial: 'Hava Hakimiyeti', penaltySaving: 'Penaltı Kurtarma', distribution: 'Oyun Kurma' };
   const keys = (p.position === 'GK' ? GK_ATTRS : OUTFIELD_ATTRS) as readonly string[]; const at = (k: string) => Math.round((p.attrs as any)[k] ?? 0);
   const six: [string, number][] = [[tr ? 'Hız' : 'Pace', at('pace')], [tr ? 'Şut' : 'Shot', Math.round((at('finishing') + at('shotPower')) / 2)], [tr ? 'Pas' : 'Pass', Math.round((at('shortPass') + at('longPass')) / 2)], [tr ? 'Dribling' : 'Dribble', Math.round((at('dribbling') + at('ballControl')) / 2)], [tr ? 'Defans' : 'Defence', Math.round((at('defending') + at('tackling')) / 2)], [tr ? 'Fizik' : 'Physical', Math.round((at('strength') + at('stamina')) / 2)]];
