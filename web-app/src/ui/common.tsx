@@ -100,9 +100,9 @@ export function ErrLogButton() {
 }
 /** Aşama 88: "Loglar" düğmesi üst menüden tamamen kaldırıldı; Hata & Öneri düğmesi var. */
 function FeedbackButton() {
-  const go = useStore((x) => x.go), un = useFb((x) => x.unread), uc = useFb((x) => x.unclaimed), n = un + uc;
+  const go = useStore((x) => x.go), un = useFb((x) => x.unread), uc = useFb((x) => x.unclaimed), n = un;
   useEffect(() => { void pollFb(true); const i = setInterval(() => void pollFb(false), 60_000); const v = () => { if (!document.hidden) void pollFb(false); }; document.addEventListener('visibilitychange', v); return () => { clearInterval(i); document.removeEventListener('visibilitychange', v); }; }, []);
-  return <button className="rbtn hdr-fb" onClick={() => go('feedback')} aria-label={n > 0 ? `Hata & Öneri (${n})` : 'Hata & Öneri'}><img src="./assets/icons/feedback-emblem.webp" alt="" width={24} height={24} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`}>{n > 99 ? '99+' : n}</i>}</button>;
+  return <button className="rbtn hdr-fb" onClick={() => go('feedback')} aria-label={n > 0 ? `Hata & Öneri (${n})` : 'Hata & Öneri'}><img src="./assets/icons/feedback-emblem.webp" alt="" width={24} height={24} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`}>{n > 99 ? '99+' : n}</i>}{n === 0 && uc > 0 && <i className="fb-gdot" aria-label="Ödül hazır" />}</button>;
 }
 function ChatButton() {
   const cfg = useChat((x) => x.cfg), un = useChat((x) => x.unread);

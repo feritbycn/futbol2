@@ -33,3 +33,12 @@ describe('Aşama 89 SİSTEM MODERATÖRÜ', () => {
     expect(f('web-app/src/App.tsx')).toContain('chat: ChatScreen'); expect(f('web-app/src/screens/chat.tsx')).toContain('Sohbet'); expect(f('web-app/src/ui/MsgReport.tsx')).toContain('/api/chat/report');
   });
 });
+describe('Aşama 89 ek: arşiv, yapay zekâ klan sohbeti ayarı, kanal kapalı', () => {
+  it('global mesaj chatarc arşivine yazılır; clanSim varsayılan kapalı ve ayarlanabilir; global kanal kapalıyken sistem mesajı yok', async () => {
+    const { GlobalChat } = await import('../server/src/chatSafety');
+    const s = new MemoryStore(); const gc = new GlobalChat(s, () => 100000); const r: any = await gc.post(5, 'Takım', 'merhaba dünya'); expect(r.ok).toBe(true);
+    const ar: any = await s.kvGet(`chatarc:g${r.id}`); expect(ar.body).toBe('merhaba dünya'); expect(ar.uid).toBe(5);
+    const g = new ChatGate(s, () => 1); expect((await g.cfg()).ai.clanSim).toBe(false); expect((await g.setCfg({ ai: { clanSim: true }, reason: 'test' }, 'a') as any).ok).toBe(true); expect((await g.cfg()).ai.clanSim).toBe(true);
+    await g.setCfg({ channels: { global: false }, reason: 'test' }, 'a'); const m = new SystemMod(s, g, () => 900_000_000_000); expect(await m.tickGlobal()).toBe(false);
+  });
+});

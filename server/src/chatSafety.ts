@@ -22,7 +22,7 @@ export class GlobalChat {
   post(uid: number, name: string, body: unknown, emit?: (m: any) => void) {
     const sc = screen(body); if (!sc.ok) return Promise.resolve({ error: sc.error } as { error: string });
     return this.lock(async () => { const rk = `gchat:last:${uid}`; const last = (await this.store.kvGet(rk)) as number | undefined; if (last && this.now() - last < 1500) return { error: 'rate_limit' } as { error: string };
-      const seq = (((await this.store.kvGet('gchat:seq')) as number | undefined) || 0) + 1; await this.store.kvPut('gchat:seq', seq); const m = { id: seq, ts: this.now(), uid, name: String(name).slice(0, 24), body: sc.text }; await this.store.kvPut(`gchat:m:${String(seq).padStart(10, '0')}`, m); await this.store.kvPut(rk, this.now()); emit?.(m); return { ok: true as const, id: seq }; });
+      const seq = (await this.store.kvUpdate<number>('gchat:seq', (cur) => (cur ?? 0) + 1)) as number; const m = { id: seq, ts: this.now(), uid, name: String(name).slice(0, 24), body: sc.text }; await this.store.kvPut(`gchat:m:${String(seq).padStart(10, '0')}`, m); /* Aşama 89: değiştirilemez kanıt arşivi (mesaj sonradan silinse/düzenlense de raporlar için korunur) */ await this.store.kvPut(`chatarc:g${seq}`, { mid: `g${seq}`, channel: 'global', uid, name: m.name, body: m.body, ts: m.ts }); await this.store.kvPut(rk, this.now()); emit?.(m); return { ok: true as const, id: seq }; });
   }
   async list(uid: number, after = 0, limit = 60) { const blocked = ((await this.store.kvGet(`blocks:${uid}`)) as number[] | undefined) || []; const all = (await this.store.kvList('gchat:m:')).map((x: any) => x.value as any).filter((m) => m.id > after && !blocked.includes(m.uid)).sort((a, b) => a.id - b.id); return all.slice(-limit); }
 }

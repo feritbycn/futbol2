@@ -50,6 +50,6 @@ describe('49/64 yönetim paneli RBAC', () => {
     const tr = keys(m[1]), en = keys(m[2]); expect([...tr].filter((k) => !en.has(k))).toEqual([]); expect([...en].filter((k) => !tr.has(k))).toEqual([]);
     const used = new Set([...h.matchAll(/T\('(\w+)'\)/g)].map((x) => x[1]).concat([...h.matchAll(/data-i="(\w+)"/g)].map((x) => x[1]))); expect([...used].filter((k) => !tr.has(k))).toEqual([]);
     for (const c of ['penalty', 'health', 'fitness', 'morale', 'training', 'stadium', 'scout', 'clan']) expect(tr.has('cat_' + c)).toBe(true); for (const r of Object.keys((await import('../server/src/adminAuth')).ROLES)) expect(tr.has('role_' + r)).toBe(true);
-    const js = h.match(/<script>([\s\S]*)<\/script>/)![1]; expect(() => new Function(js)).not.toThrow(); expect(h).not.toMatch(/<textarea/); expect(h).toMatch(/aria-live/); expect(h).toMatch(/<label>/);
+    const js = h.match(/<script>([\s\S]*?)<\/script>/)![1]; expect(() => new Function(js)).not.toThrow(); expect(h).not.toMatch(/<textarea/); expect(h).toMatch(/aria-live/); expect(h).toMatch(/<label>/);
   });
 });

@@ -51,7 +51,7 @@ export class SystemMod {
   }
   private async writeGlobal(m: SysMsg, c: SysCfg) { const seq = (await this.store.kvUpdate<number>('gchat:seq', (cur) => (cur ?? 0) + 1)) as number; await this.store.kvPut(`gchat:m:${String(seq).padStart(10, '0')}`, { id: seq, ts: this.now(), uid: 0, name: c.name, body: m.text, sys: true, col: c.color }); }
   /** Global sohbet çekilirken çağrılır: dilim (every) başına en çok BİR mesaj; sunucu yeniden başlasa da aynı dilim ikinci kez gönderilmez. */
-  async tickGlobal(): Promise<boolean> { const c = await this.cfg(); if (!c.global || !(await this.live(c))) return false; const m = await this.slotFire('chat:sys:g', c, 0); if (!m) return false; await this.writeGlobal(m, c); return true; }
+  async tickGlobal(): Promise<boolean> { const c = await this.cfg(); if (!c.global || !(await this.live(c)) || !(await this.gate.cfg()).channels.global) return false; const m = await this.slotFire('chat:sys:g', c, 0); if (!m) return false; await this.writeGlobal(m, c); return true; }
   /** Klan sohbeti çekilirken (klan açıksa): klan başına ayrı dilim. */
   async tickClan(clanId: number): Promise<boolean> {
     const c = await this.cfg(); if (!c.clan || !(await this.live(c)) || !(await this.gate.cfg()).channels.clan) return false; const nowMark = ((await this.store.kvGet('chat:sys:nowmark')) as number | undefined) ?? 0; const m = await this.slotFire(`chat:sys:c:${clanId}`, c, nowMark); if (!m) return false;
