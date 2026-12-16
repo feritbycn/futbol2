@@ -19,7 +19,7 @@ export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', pa
   if (demoBlocked() && method !== 'GET' && DEMO_DENY.test(path) && !DEMO_OK.test(path)) return { ok: false, status: 403, data: { error: 'demo_blocked' } as any }; // demo/test kaydı resmi sisteme yazamaz
   const base = (urlOverride ?? serverUrl()); if (!base) return { ok: false, status: 0, data: { error: 'no_server' } as any };
   try {
-    const sess = getSess(); const r = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...(sess ? { authorization: `Bearer ${sess.token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const sess = getSess(); const r = await fetch(base + path, { cache: 'no-store', method, headers: { 'content-type': 'application/json', ...(sess ? { authorization: `Bearer ${sess.token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
     let data: any = null; try { data = await r.json(); } catch { /* boş */ }
     if (r.status === 403 && data?.error === 'banned') setBanned(data); // yasaklı hesap: yasak ekranı
     if (r.status === 401 && sess) setSess(null); // süresi dolmuş/iptal oturum

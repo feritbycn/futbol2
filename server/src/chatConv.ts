@@ -67,20 +67,22 @@ export class ChatConv {
   // ── tekrar engeli ──
   private async recent(): Promise<{ n: string; at: number }[]> { return ((await this.store.kvGet('chatconv:recent')) as any[]) || []; }
   /** Bağımsız (havuz) mesajlar da son-100 listesine yazılır → iki sistem birbirini tekrar etmez. */
-  async note(text: string): Promise<void> { const c = await this.cfg(); const n = normText(text); await this.store.kvUpdate<any[]>('chatconv:recent', (cur) => [{ n, at: this.now() }, ...(cur || [])].slice(0, Math.max(1, c.recentN))); }
+  async note(text: string, uid?: number): Promise<void> { const c = await this.cfg(); const n = normText(text); if (uid) await this.store.kvPut('chatconv:last', { uid, at: this.now() }); await this.store.kvUpdate<any[]>('chatconv:recent', (cur) => [{ n, at: this.now() }, ...(cur || [])].slice(0, Math.max(1, c.recentN))); }
   private dupe(rec: { n: string }[], text: string): boolean { const n = normText(text); return rec.some((r) => r.n === n || similar(r.n, n, 80)); }
   private delay(c: ConvCfg, idx: number): number { const r = idx === 1 ? c.r1 : idx === 2 ? c.r2 : c.rn; return Math.round(rnd(r[0], r[1]) * 1000); }
   async active(): Promise<any | null> { return ((await this.store.kvGet('chatconv:state')) as any) || null; }
-  async busy(): Promise<boolean> { const s = await this.active(); const c = await this.cfg(); return !!s && c.enabled && c.conv; }
+  async busy(): Promise<boolean> { const s = await this.active(); const c = await this.cfg(); if (!c.enabled || !c.conv) return false; if (s) return true; const q = ((await this.store.kvGet('chatconv:quiet')) as number | undefined) || 0; return this.now() < q; /* konuşma bitince kısa süre başka otomatik mesaj araya girmez */ }
+  /** Son otomatik mesajı yazan karakter ve zamanı (art arda aynı karakter yazmasın). */
+  async last(): Promise<{ uid: number; at: number } | null> { return ((await this.store.kvGet('chatconv:last')) as any) || null; }
   /** Kuyruğu bir adım ilerletir. Dönüş: 'sent' | 'wait' | 'off' | 'none'. rows: otomatik karakterler (uid, club/name, logo, tag). */
   async tick(rows: any[], post: (r: any, body: string, meta: { sid: string }) => Promise<void>): Promise<'sent' | 'wait' | 'off' | 'none'> {
     const c = await this.cfg(); if (!c.enabled || !c.conv || !c.global) { if (await this.active()) await this.store.kvDel('chatconv:state'); return 'off'; }
     const t = this.now(); const day = new Date(t + 3 * 3600_000).toISOString().slice(0, 10); const dk = `chatconv:day:${day}`; const used = ((await this.store.kvGet(dk)) as number | undefined) || 0; if (used >= c.dailyMax) return 'wait';
     let st = await this.active();
     if (!st) {
-      const na = ((await this.store.kvGet('chatconv:newAt')) as number | undefined) || 0; if (t < na) return 'wait';
+      const na = ((await this.store.kvGet('chatconv:newAt')) as number | undefined) || 0; if (t < na) return 'wait'; const ls = await this.last(); if (ls && t - ls.at < 30_000) return 'wait'; /* bağımsız mesajın hemen ardına konuşma başlamaz */
       const sc = await this.pick(c, t, rows.length); if (!sc) { await this.store.kvPut('chatconv:newAt', t + 5 * 60_000); return 'wait'; }
-      const roles = [...new Set(sc.lines.map((l) => l[0]))]; const pool = [...rows].sort(() => Math.random() - 0.5); const chars = roles.map((_, i) => pool[i].id); const tok = Math.random().toString(36).slice(2) + t;
+      const roles = [...new Set(sc.lines.map((l) => l[0]))]; const pool = [...rows].sort(() => Math.random() - 0.5); if (ls && pool.length > roles.length) { const k = pool.findIndex((r) => r.id === ls.uid); if (k >= 0 && k < roles.length) { const [x] = pool.splice(k, 1); pool.push(x); } } /* son yazan karakter ilk konuşmacı olmaz */ const chars = roles.map((_, i) => pool[i].id); const tok = Math.random().toString(36).slice(2) + t;
       const made = await this.store.kvUpdate<any>('chatconv:state', (cur) => cur || { sid: sc.id, lines: sc.lines.slice(0, c.maxLen), roles, chars, step: 0, next: t, tok, startedAt: t, lease: t + LEASE });
       if (!made || made.tok !== tok) return 'wait'; /* başka işçi başlattı */
       await this.store.kvUpdate<any>('chatconv:used', (cur) => { const m = { ...(cur || {}) }; for (const k of Object.keys(m)) if (t - m[k] > 60 * DAY) delete m[k]; m[sc.id] = t; return m; });
@@ -91,13 +93,13 @@ export class ChatConv {
     const tok = Math.random().toString(36).slice(2) + t; const idx = st.step;
     const claim = await this.store.kvUpdate<any>('chatconv:state', (cur) => { if (!cur || cur.step !== idx || cur.next > t) return cur; return { ...cur, step: idx + 1, next: t + LEASE, ctok: tok }; });
     if (!claim || claim.ctok !== tok) return 'wait';
-    const line = st.lines[idx]; const role = st.roles.indexOf(line[0]); const row = rows.find((r) => r.id === st.chars[role]) || rows.find((r) => !st.chars.includes(r.id) || r.id === st.chars[role]);
-    const end = async (done: boolean) => { await this.store.kvDel('chatconv:state'); await this.store.kvPut('chatconv:newAt', this.now() + Math.round(rnd(c.newMin, c.newMax) * 60_000)); await this.store.kvUpdate<any>('chatconv:stats', (cur) => ({ ...(cur || {}), [done ? 'completed' : 'aborted']: ((cur || {})[done ? 'completed' : 'aborted'] || 0) + 1 })); };
+    const line = st.lines[idx]; const role = st.roles.indexOf(line[0]); const row = rows.find((r) => r.id === st.chars[role]); /* roller konuşma boyunca sabit: karakter artık yoksa konuşma yarıda kesilir, başkası devralmaz */
+    const end = async (done: boolean) => { await this.store.kvDel('chatconv:state'); await this.store.kvPut('chatconv:quiet', this.now() + 90_000); await this.store.kvPut('chatconv:newAt', this.now() + Math.round(rnd(c.newMin, c.newMax) * 60_000)); await this.store.kvUpdate<any>('chatconv:stats', (cur) => ({ ...(cur || {}), [done ? 'completed' : 'aborted']: ((cur || {})[done ? 'completed' : 'aborted'] || 0) + 1 })); };
     if (!row) { await end(false); return 'none'; }
     const body = applyStyle(line[1], styleOf(row.id), idx + Number(String(st.sid).replace(/\D/g, '') || 0));
     if (this.clean && !(await this.clean(body).catch(() => true))) { await end(false); return 'none'; }
     await post(row, body, { sid: st.sid });
-    await this.store.kvPut(dk, used + 1); await this.note(line[1]);
+    await this.store.kvPut(dk, used + 1); await this.note(line[1], row.id);
     await this.store.kvUpdate<any[]>('chatconv:hist', (cur) => [{ ts: t, sid: st.sid, idx, uid: row.id, name: String(row.club || row.name || ''), body }, ...(cur || [])].slice(0, 300));
     if (idx + 1 >= st.lines.length) await end(true);
     else await this.store.kvUpdate<any>('chatconv:state', (cur) => (cur && cur.ctok === tok ? { ...cur, next: this.now() + this.delay(c, idx + 1) } : cur));

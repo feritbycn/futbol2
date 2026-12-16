@@ -201,8 +201,9 @@ def build():
                 if pat == 'QAFAT': lines[3] = (1, fu[1])
                 if pat == 'QAFACT': lines[3] = (1, fu[1])
                 if pat == 'QAFA': lines[3] = (1, fu[1])
-                if pat == 'QACAT': lines[3] = (1, [a2, a1][ai])  # aynı kişi ikinci cevap: farklı bilgi
-                if pat == 'QACAT': lines[2] = (2, c)
+                # QACAT: Soru(0) → Cevap(1) → Ek bilgi(2) → Soru sahibinin devam sorusu yerine 3. karakterin ek bilgisi sonrası teşekkür.
+                # (Eski sürümde aynı kişi ikinci kez cevap veriyordu; bu akış tekrar gibi duruyordu.) Artık: Q(0) A(1) F(0) X(2: devam sorusunu 3. karakter yanıtlar) T(0)
+                if pat == 'QACAT': lines = [(0, q), (1, a), (0, fu[0]), (2, fu[1]), (0, th)]
                 # 4. mesajda cevap veren 3. karakter olabilsin
                 if pat in ('QAFACT',): lines[4] = (2, c)
                 key = hashlib.md5(json.dumps(lines, ensure_ascii=False).encode()).hexdigest()

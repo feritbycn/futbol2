@@ -54,15 +54,19 @@ export function ChatScreen() {
   useEffect(() => { void pollChat(); }, []);
   useEffect(() => { if (cfg && !cfg.enabled) back(); }, [cfg?.enabled]); // eslint-disable-line
   const toBottom = () => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; };
+  const inflight = useRef(false);
   const load = useCallback(async () => {
+    if (inflight.current) return; inflight.current = true; try { await load0(); } finally { inflight.current = false; }
+  }, [tab, peer, me, save?.club?.name]); // eslint-disable-line
+  const load0 = async () => {
     if (tab === 'dm' && !peer) { const [a, b] = await Promise.all([api<any[]>('GET', '/api/social/inbox'), api<any>('GET', '/api/social/friends')]); if (!a.ok && !b.ok) { setErr(L('Bağlantı hatası.', 'Connection error.')); return; } setErr(''); const seen = new Set<number>(); const out: any[] = []; for (const c of (a.ok ? a.data : [])) { seen.add(c.with); out.push({ id: c.with, name: c.name, cr: c.cr, clan: c.clan, last: c.last, unread: c.unread }); } for (const f of (b.ok ? b.data?.friends || [] : [])) if (!seen.has(f.id)) out.push({ id: f.id, name: f.name, cr: f.cr, clan: f.clan, last: null, unread: f.unread || 0 }); setInbox(out); return; }
     let l: Msg[] = [];
     if (tab === 'dm' && peer) { const r = await api<any>('GET', `/api/social/dm/${peer.id}`); if (!r.ok) { setErr(ERR[r.data?.error] ? L(...ERR[r.data.error]) : L('Bağlantı hatası.', 'Connection error.')); return; } setErr(''); setCanSend(r.data?.canSend !== false); l = (r.data?.msgs || []).map((x: any) => ({ id: x.id, ts: x.at, uid: x.from, name: x.from === me ? (save?.club?.name || L('Sen', 'You')) : peer.name, body: x.body, rt: tagsNow(x.from), clan: x.from === me ? myClan() : peer.clan || null, cr: x.from === me ? myCr.current : peer.cr })); }
     else { const r = await api<any>('GET', `/api/chat/feed?channel=${tab}`); if (!r.ok) { setErr(L('Bağlantı hatası.', 'Connection error.')); return; } if (r.data?.error === 'no_clan') { setErr('no_clan'); setMsgs([]); return; } setErr(''); l = (r.data?.msgs || []).map((m: Msg) => (m.uid === me && myCr.current ? { ...m, cr: myCr.current } : m)); const last = l[l.length - 1]; if (last && stick.current) void api('POST', '/api/chat/read', { channel: tab, upTo: tab === 'clan' ? last.ts : last.id }).then(() => pollChat()); }
     const newest = l[l.length - 1]?.id || 0; if (!stick.current && lastId.current) setFresh(l.filter((m) => m.id > lastId.current).length); setMsgs(l); if (stick.current) lastId.current = newest;
-  }, [tab, peer, me, save?.club?.name]);
+  };
   useEffect(() => { if (save?.club) myCr.current = { colors: save.club.colors, emblem: save.club.emblem, logo: save.club.logo }; }, [save?.club]);
-  useEffect(() => { setMsgs([]); setErr(''); setFresh(0); stick.current = true; lastId.current = 0; void load(); const i = setInterval(() => { if (!document.hidden) void load(); }, 4000); return () => clearInterval(i); }, [load]);
+  useEffect(() => { setMsgs([]); setErr(''); setFresh(0); stick.current = true; lastId.current = 0; void load(); const i = setInterval(() => { if (!document.hidden) void load(); }, 2500); const vis = () => { if (!document.hidden) void load(); }; document.addEventListener('visibilitychange', vis); window.addEventListener('focus', vis); return () => { clearInterval(i); document.removeEventListener('visibilitychange', vis); window.removeEventListener('focus', vis); }; }, [load]);
   useEffect(() => { if (stick.current) requestAnimationFrame(toBottom); }, [msgs.length, tab, peer]);
   const onScroll = () => { const el = listRef.current; if (!el) return; const near = el.scrollHeight - el.scrollTop - el.clientHeight < 60; stick.current = near; if (near) { setFresh(0); lastId.current = msgs[msgs.length - 1]?.id || lastId.current; } };
   const send = async () => {

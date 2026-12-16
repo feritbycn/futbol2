@@ -2160,3 +2160,6 @@ textarea::-webkit-scrollbar,.ch-list::-webkit-scrollbar{width:6px}textarea::-web
 .aih-sug{align-items:stretch}.aih-hero{display:grid;place-items:center;width:78px;height:78px;margin:0 auto;border-radius:50%;color:#f5c542;background:radial-gradient(circle,rgba(245,197,66,.22),transparent 70%);border:1px solid rgba(245,197,66,.45)}
 .aih-adv{list-style:none;margin:0;padding:0;display:grid;gap:6px}.aih-adv li{display:flex;gap:8px;align-items:center;font-size:13px;color:#dfe6f7}.aih-adv svg{color:#5ddc92;flex:none}.aih-nv{display:flex;gap:8px;align-items:center;color:#9fb0d0}
 @media (orientation:landscape) and (max-height:520px){.aih-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}.aih-hero{width:52px;height:52px}.aih-stats b{font-size:13px}}
+/* V4.3.16: filtre kapalıyken klan listesi tüm genişliği kullanır (dar sütuna sıkışıp harf harf kırılmasın) */
+.cl3-split>.cl3-list:only-child{grid-column:1/-1;width:100%}
+.cl3-row>.sp{min-width:min(150px,100%)}.cl3-row .cl3-nm,.cl3-row small{overflow-wrap:anywhere}
