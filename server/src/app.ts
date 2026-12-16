@@ -18,6 +18,7 @@ import { registerSocial } from './socialRoutes';
 import { Roles } from './roles';
 import { ClubNames } from './clubNames';
 import { SystemMod } from './chatSys';
+import { SimClans } from './simClan';
 import { ChatGate } from './chatGate';
 import { ChatAi } from './chatAi';
 import { registerRoles } from './rolesRoutes';
@@ -489,7 +490,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });
-  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam', 'feedback', 'complaints', 'chat', 'cases', 'vdDeal', 'vdwatch', 'prematch'])); registerPush(app, push, auth); pushRef = push;
+  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clan', 'clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam', 'feedback', 'complaints', 'chat', 'cases', 'vdDeal', 'vdwatch', 'prematch'])); registerPush(app, push, auth); pushRef = push;
   clans.onEvent = async (e) => { // başvuru/karar/davet bildirimleri: idempotent anahtar; hata üyelik işlemini bozmaz; başvuru notu/kişisel veri taşımaz
     const c = await clans.clanOf(e.uid).catch(() => undefined); const cl = await store.kvGet(`clan:${e.clanId}`) as any;
     if (e.type === 'apply') { for (const m of Object.values(cl?.members || {}) as any[]) if (['leader', 'deputy', 'officer'].includes(m.role) && S.can(m.role, 'approve')) await push.notify(m.userId, e.key, { tpl: 'clanApply', go: 'clanApps', params: { name: cl?.name || '' } }); }
@@ -513,6 +514,19 @@ export function createApp(store: Store, cfg: Cfg) {
   app.put('/admin/eco2', admin, async (q, r) => { const o = await eco2.setCfg({ live: q.body?.live, rate: q.body?.rate, reason: q.body?.reason, ack: q.body?.ack === true }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   // V4.0.9 Aşama 63: simülasyon (AI) rakipler — gerçek hesap değildir; ayrı anahtar uzayı (airv:*)
   const airv = new AiRivals(store, cfg.now || Date.now); airv.audit = (e) => adminAuth.audit(e); grank.ai = airv; cnames.simNames = async () => (await airv.rows('user').catch(() => [])).map((r: any) => String(r.club || r.name || '')).filter(Boolean);
+  const simClans = new SimClans(store, airv, clans, cfg.now || Date.now); simClans.audit = (e) => adminAuth.audit(e); clans.sim = simClans;
+  simClans.notify = async (u, key, tpl, params) => { await (pushRef as any)?.notify(u, key, { tpl, go: 'clan', params }).catch(() => undefined); };
+  { const tm = setInterval(() => { void simClans.settle().catch(() => undefined); }, 30_000); (tm as any).unref?.(); }
+  app.post('/api/clan/sim/apply', auth, async (q, r) => { const u = (q as any).user; await simClans.settle(u.id).catch(() => 0); const o: any = await simClans.apply(u.id, u.username || '', String(q.body?.sid || ''), q.body?.note); r.status(o.error ? ({ not_found: 404, already_pending: 409, already_in_clan: 409 } as any)[o.error] || 400 : 200).json(o.error ? o : { ok: true, id: o.app.id, decideAt: o.app.decideAt, status: 'pending' }); });
+  app.post('/api/clan/sim/cancel', auth, async (q, r) => { const o: any = await simClans.cancel((q as any).user.id, String(q.body?.id || '')); r.status(o.error ? 400 : 200).json(o); });
+  app.get('/api/clan/sim/welcome', auth, async (q, r) => { const u = (q as any).user; await simClans.settle(u.id).catch(() => 0); r.json(await simClans.welcome(u.id)); });
+  app.post('/api/clan/sim/welcome/ack', auth, async (q, r) => r.json(await simClans.ackWelcome((q as any).user.id, String(q.body?.id || ''))));
+  app.get('/api/clan/sim/:sid', auth, async (q, r) => { const o = await simClans.get(String(q.params.sid), (q as any).user.id); o ? r.json(o) : r.status(404).json({ error: 'not_found' }); });
+  app.get('/admin/simclans/cfg', admin, async (_q, r) => r.json({ cfg: await simClans.cfg() }));
+  app.put('/admin/simclans/cfg', admin, async (q, r) => { const o = await simClans.setCfg(q.body || {}, 'console'); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/simclans/track', admin, async (_q, r) => r.json(await simClans.track()));
+  app.get('/admin/simclans/list', admin, async (_q, r) => r.json({ items: await simClans.list(0) }));
+  app.put('/admin/simclans/:sid', admin, async (q, r) => { const o = await simClans.setOvr(String(q.params.sid), { desc: q.body?.desc, minLevel: q.body?.minLevel }, q.body?.reason, 'console'); r.status(o.ok ? 200 : 400).json(o); });
   airv.ctx = {
     realActive: (s, wk) => grank.realCount(s, wk),
     realNames: async () => { const names = new Set<string>(), clubs = new Set<string>(), cl = new Set<string>(); for (const u of await store.listUsers()) { names.add(String(u.username || '')); const c = await store.clubOf(u.id); if (c?.name) clubs.add(c.name); } for (const c of await clans.listClans()) cl.add(c.name); return { names, clubs, clans: cl }; },

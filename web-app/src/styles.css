@@ -1909,3 +1909,12 @@ input[type=radio],input[type=checkbox]{accent-color:#EAC34E}
 .fbx-pulse{animation:fbxP .5s ease-out 3}@keyframes fbxP{50%{transform:scale(1.18);box-shadow:0 0 14px #ffd24a}}
 @media (prefers-reduced-motion:reduce){.fbx-box,.fbx-glow,.fb-ready{animation:none}}
 @media (max-width:560px){.fb-cards2{grid-template-columns:1fr}.fb-stats2{gap:6px}.fb-stats2>div{padding:6px;gap:4px}.fb-stats2 b{font-size:16px}.fb-hero2 h2{font-size:16px}.fb-row2{flex-wrap:wrap}.fb-rc{justify-content:flex-start;width:100%}}
+
+/* Aşama 91: klan ekranı + hoş geldin */
+.cl3-tabs2{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto}.cl3-tabs2 button{white-space:nowrap;min-height:40px}.cl3-mag{display:grid;place-items:center;min-width:40px;padding:0 8px}.cl3-mag.on{outline:2px solid #e6bd5a}
+.cl3-cs{display:flex;gap:6px;margin:6px 0}.cl3-cs input{flex:1;min-width:0;min-height:40px;padding:0 10px;border-radius:10px;background:#0a1633;color:#fff;border:1px solid #3b5aa0}
+.cl3-fbar{position:relative;margin:6px 0}.cl3-fbar .btn.on{outline:2px solid #e6bd5a}.cl3-fpop{position:absolute;z-index:6;top:42px;left:0;display:flex;flex-direction:column;gap:6px;min-width:220px;padding:10px;border-radius:12px;background:#0d1f4c;border:1px solid #3b5aa0;box-shadow:0 10px 30px #000a}.cl3-fpop button{text-align:start;min-height:38px}.cl3-fpop button.on{background:#e6bd5a;color:#241800}
+.swl-wrap{align-items:center;z-index:95;padding:14px}.swl{position:relative;overflow:hidden;width:min(92vw,400px);text-align:center;padding:26px 18px 18px;border-radius:22px;border:1px solid #e0b24a;background:radial-gradient(120% 120% at 50% 0%,#1d3f86 0%,#0b1d48 60%,#07122e 100%);box-shadow:0 0 40px #e0a82e55;animation:fbrIn .4s ease-out}
+.swl-logo{display:block;margin:0 auto;filter:drop-shadow(0 0 14px #ffd24a99);animation:swlGlow 2s ease-in-out infinite}.swl h3{margin:10px 0 4px;font-size:22px;color:#fff}.swl-nm{font-size:20px;font-weight:800;color:#ffd24a}.swl-ok{display:inline-block;margin:8px 0;padding:3px 12px;border-radius:999px;border:1px solid #5DDC92;color:#5DDC92;font-weight:700}.swl p{margin:6px 0 14px;color:#dbe7ff;line-height:1.45}
+.swl-fx{position:absolute;left:50%;top:70px;width:0;height:0}.swl-fx i{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffd24a;box-shadow:0 0 8px #ffd24a;opacity:0;animation:fbrSp 1.8s ease-out infinite}
+@keyframes swlGlow{50%{transform:scale(1.06)}}@media (prefers-reduced-motion:reduce){.swl-logo,.swl-fx i{animation:none}}

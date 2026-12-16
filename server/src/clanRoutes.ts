@@ -21,9 +21,10 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
     const q = String(req.query.q || '').trim().slice(0, 40), base = { q, filter: String(req.query.filter || 'all'), sort: String(req.query.sort || 'points'), page: Number(req.query.page) || 1, limit: Number(req.query.limit) || 20, minLevel: Number(req.query.minLevel) || 0, freeOnly: req.query.free === '1' };
     // Davet kodu yalnız TAM eşleşmede çözülür (toplu kod/bağlantı listesi dönmez); sonuç kaynak bilgisiyle klanı gösterir.
     if (/^[A-Za-z0-9]{6}$/.test(q)) { const inv = await svc.ap.lookup({ code: q }); if (inv) { const r = await svc.discover(uid(req), { ...base, q: '', onlyId: inv.clanId, page: 1 }); if (r.items.length) { const c = await svc.getPublic(inv.clanId); const m = inv.kind === 'personal' ? c?.members[inv.issuer] : undefined; if (inv.kind === 'general' || (m && S.can(m.role, 'invite'))) return void res.json({ ...r, invite: { code: inv.code, kind: inv.kind, inviterName: m?.name || null } }); } } }
+    if (svc.sim && !(base as any).onlyId) { const sims = await svc.sim.list(uid(req)); if (sims.length) return void res.json(await mergeDiscover(svc, sims, uid(req), base)); }
     res.json(await svc.discover(uid(req), base));
   });
-  R.get('/clan/applications/mine', async (req, res) => res.json(await svc.myApplications(uid(req))));
+  R.get('/clan/applications/mine', async (req, res) => { const real = await svc.myApplications(uid(req)); const sim = svc.sim ? (await svc.sim.mine(uid(req))).map((a: any) => ({ sim: true, id: a.id, sid: a.sid, clanId: 0, name: a.name, tag: a.tag, logo: a.logo, status: a.status === 'cancelled' ? 'withdrawn' : a.status === 'accepted' ? 'approved' : a.status, at: a.at, decideAt: a.decideAt, decidedAt: a.decidedAt || 0, note: a.note, reason: a.reason || '', source: { type: 'search' } })) : []; res.json([...sim, ...real].sort((x: any, y: any) => y.at - x.at)); });
   R.post('/clan/applications/withdraw', async (req, res) => { const b = S1(z.object({ clanId: z.number().int() }), req, res); if (b) send(res, await svc.withdraw(uid(req), b.clanId)); });
   R.get('/clan/me', async (req, res) => {
     const c = await svc.clanOf(uid(req)); if (!c) return res.json({ clan: null, wallet: await svc.wallet(uid(req)) }); const me = c.members[uid(req)]; const full = S.can(me.role, 'viewFinanceDetail');
@@ -103,4 +104,14 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   A.get('/audit', async (_q, res) => res.json(await svc.auditLog()));
   A.get('/reports', async (_q, res) => res.json(await svc.reports()));
   app.use('/admin', A);
+}
+
+const fold = (x: string) => String(x || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
+/** Gerçek + simülasyon klanları tek listede birleştirir: genel sıra puana göre (filtreden bağımsız), filtre/sıralama/sayfalama burada uygulanır. */
+async function mergeDiscover(svc: any, sims: any[], uid: number, q: { q: string; filter: string; sort: string; page: number; limit: number; minLevel: number; freeOnly: boolean }) {
+  const real: any[] = []; for (let p = 1; p <= 12; p++) { const r = await svc.discover(uid, { sort: 'points', limit: 50, page: p }); real.push(...r.items); if (p >= r.pages) break; }
+  const all = [...real, ...sims].sort((a, b) => b.points - a.points || String(a.id).localeCompare(String(b.id))); all.forEach((c, i) => { c.rank = i + 1; });
+  let l = all.slice(); const nq = fold(q.q); if (nq) l = l.filter((c) => fold(c.name).includes(nq) || fold(c.tag).includes(nq)); if (q.filter === 'open') l = l.filter((c) => c.joinMode === 'open'); else if (q.filter === 'approval') l = l.filter((c) => c.joinMode === 'approval'); if (q.freeOnly) l = l.filter((c) => !c.full); if (q.minLevel) l = l.filter((c) => c.level >= q.minLevel);
+  const so = q.sort; l.sort((a, b) => (so === 'level' ? b.level - a.level : so === 'members' ? b.memberCount - a.memberCount : so === 'wins' ? b.wins - a.wins : so === 'name' ? a.name.localeCompare(b.name, 'tr') : b.points - a.points) || String(a.id).localeCompare(String(b.id)));
+  const limit = Math.min(50, Math.max(1, q.limit || 20)), pages = Math.max(1, Math.ceil(l.length / limit)), page = Math.min(pages, Math.max(1, q.page || 1)); return { items: l.slice((page - 1) * limit, page * limit), total: l.length, page, pages };
 }

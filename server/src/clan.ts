@@ -243,6 +243,8 @@ export class ClanService {
     return this.lock(async () => { const c = await this.getClan(clanId); if (!c || !c.applications.includes(uid)) return { error: 'no_application' }; c.applications = c.applications.filter((x) => x !== uid); await this.putClan(c); await this.applLog(uid, c.id, 'withdrawn'); await this.ap.close(c.id, uid, 'withdrawn'); return { ok: true as const }; });
   }
   /** Keşfet: Türkçe karakter uyumlu arama (ad/TAG), filtre, sıralama, sayfalama. Sıra = tüm klanlar içinde prestij sırası (filtreden bağımsız). */
+  /** Aşama 91: simülasyon klan kaynağı (aynı veri Keşfet/Sıralama/giriş ekranında). */
+  sim?: { list(uid: number): Promise<any[]>; mine(uid: number): Promise<any[]> };
   async discover(uid: number, q: { q?: string; filter?: string; sort?: string; page?: number; limit?: number; minLevel?: number; freeOnly?: boolean; onlyId?: number }) {
     const cfg = await this.cfg(); const all = (await this.listClans()).filter((c) => Object.keys(c.members).length);
     const rankOf = new Map(all.slice().sort((a, b) => b.prestige - a.prestige || a.id - b.id).map((c, i) => [c.id, i + 1] as [number, number]));
