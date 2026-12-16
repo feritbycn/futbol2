@@ -79,7 +79,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   R.get('/clan/ledger/export', async (req, res) => { const r = await svc.ledgerCsv(uid(req)); if (typeof r === 'string') { res.type('text/csv').send(r); } else send(res, r); });
   R.get('/clan/ads/history', async (req, res) => send(res, await svc.adHistory(uid(req))));
   R.post('/ads/start', async (req, res) => send(res, await svc.adStart(uid(req))));
-  R.get('/me/wallet', async (req, res) => res.json(await svc.wallet(uid(req))));
+  R.get('/me/wallet', async (req, res) => { const w = await svc.wallet(uid(req)); const b = await svc.donBank(uid(req)); res.json({ ...w, donatable: w.earned + b.avail, bank: b.avail }); });
   app.get('/api/ads/ssv', async (req, res) => {
     const raw = req.originalUrl.split('?')[1] || ''; const v = await verifySsv(raw, opts.keys); if (!v.ok || !v.params) return res.status(400).json({ error: v.reason });
     if (/^v[0-9a-f]{32}$/.test(v.params!.custom_data) && opts.vd) { const d: any = await opts.vd.adCommitSsv(v.params!.transaction_id, v.params!.user_id, v.params!.custom_data, v.params!.ad_unit, opts.adUnit); if (d.ok || d.err === 'duplicate') return res.json({ ok: true, duplicate: d.err === 'duplicate' }); return res.status(d.err === 'bad_ad_unit' || d.err === 'user_mismatch' ? 400 : 200).json({ ok: false, reason: d.err }); }

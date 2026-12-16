@@ -14,7 +14,7 @@ describe('Aşama 38: transfer güvenliği ve analitik', () => {
     const sg = await mo.signals(); expect(sg.some((x) => x.rule === 'price_outlier' && x.evidence.price === 20_000_000)).toBe(true); expect(sg.every((x) => x.status === 'open' && x.why && x.evidence)).toBe(true);
     const id = sg[0].id; expect(await mo.review(id, 'escrow', '', 'adm')).toMatchObject({ err: 'reason_required' }); expect(await mo.review(id, 'escrow', 'kanıt inceleniyor', 'adm')).toMatchObject({ ok: true }); expect((await mo.signals()).find((x) => x.id === id)!.status).toBe('escrow'); expect(audits.length).toBe(1);
     expect(await mo.review('xx:1', 'cleared', 'abc', 'adm')).toMatchObject({ ok: false }); expect((await st.listUsers()).every((u: any) => !u.banned)).toBe(true);
-    const cl = await mo.currencyLedger(); expect(cl.map((c) => c.currency)).toEqual(['TL', 'GOLD', 'DIAMOND', 'CLAN', 'ESCROW', 'SX']); expect(cl[0].label).toMatch(/Dolar/);
+    const cl = await mo.currencyLedger(); expect(cl.map((c) => c.currency)).toEqual(['TL', 'GOLD', 'DIAMOND', 'CLAN', 'ESCROW', 'SX']); expect(cl[0].label).toMatch(/Altın/);
     const rt = await mo.retention(); expect(rt.rows.every((r) => r.pct === null)).toBe(true);
   });
 });

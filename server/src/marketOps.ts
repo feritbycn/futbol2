@@ -23,7 +23,7 @@ export class MarketOps {
   }
   /** Para birimi bazlı defter özeti (TL = oyun doları $ iç kodu). Kayıtlar merkezi yalnız-ekle defterden okunur. */
   async currencyLedger(): Promise<{ currency: string; label: string; entries: number; credit: number; debit: number }[]> {
-    const LAB: Record<string, string> = { TL: 'Dolar ($) — iç kod TL', GOLD: 'Altın', DIAMOND: 'Elmas', CLAN: 'Kulüp/Klan parası', ESCROW: 'Emanet', SX: 'SX' }; const out: { currency: string; label: string; entries: number; credit: number; debit: number }[] = [];
+    const LAB: Record<string, string> = { TL: 'Altın (iç kod TL)', GOLD: 'Altın', DIAMOND: 'Elmas', CLAN: 'Kulüp/Klan parası', ESCROW: 'Emanet', SX: 'SX' }; const out: { currency: string; label: string; entries: number; credit: number; debit: number }[] = [];
     for (const cur of ['TL', 'GOLD', 'DIAMOND', 'CLAN', 'ESCROW', 'SX'] as const) { const q: any = await (this.ledger as any).query({ currency: cur, limit: 5000 }); const items: any[] = q.items || q.entries || []; let c = 0, d = 0; for (const e of items) if (e.amount > 0) c += e.amount; else d -= e.amount; out.push({ currency: cur, label: LAB[cur], entries: items.length, credit: c, debit: d }); } return out;
   }
   /** D1/D7/D30: "ilk görülmeden en az N gün sonra tekrar görülen hesap oranı" (yaklaşık — yalnız son görülme kaydı var). Örnek az ise veri yok. */

@@ -40,7 +40,7 @@ const nf = (n: number) => Math.abs(Math.round(n)).toLocaleString('tr-TR');
 /** Ekonomi hareketi: kaynak yoksa açıkça "nedeni eski kayıtta yok". Eski (geçiş öncesi) para TL, sonrası $ etiketiyle. */
 export function explainEco(e: { k: 'money' | 'diamond' | 'gold' | 'level'; d: number; from: number; to: number; src?: string; at: number }, sinceUsd: number): Pick<Explained, 'type' | 'action' | 'note' | 'outcome'> & { detail: string } {
   const up = e.d > 0; const det = `${nf(e.from)} → ${nf(e.to)}`; const why = e.src ? `Kaynak: ${e.src}` : up ? 'Gelir nedeni eski kayıtta yok' : 'Harcama nedeni eski kayıtta yok'; const out = { label: 'Hareket', tone: (up ? 'ok' : 'bad') as Tone };
-  if (e.k === 'money') { const cur = e.at >= sinceUsd ? '$' : 'TL'; return { type: up ? 'eco.money_in' : 'eco.money_out', action: `Kulüp bakiyesine ${cur === '$' ? '$' : ''}${nf(e.d)}${cur === 'TL' ? ' TL' : ''} ${up ? 'eklendi' : 'düşüldü'}`.replace('bakiyesine', up ? 'bakiyesine' : 'bakiyesinden'), note: why, outcome: out, detail: det }; }
+  if (e.k === 'money') { const cur = e.at >= sinceUsd ? '$' : 'TL'; return { type: up ? 'eco.money_in' : 'eco.money_out', action: `Kulüp bakiyesine ${nf(e.d)} Altın ${up ? 'eklendi' : 'düşüldü'}`.replace('bakiyesine', up ? 'bakiyesine' : 'bakiyesinden'), note: why, outcome: out, detail: det }; }
   if (e.k === 'diamond') return { type: up ? 'eco.diamond_in' : 'eco.diamond_out', action: `${nf(e.d)} elmas ${up ? 'eklendi' : 'harcandı'}`, note: e.src ? why : up ? 'Kaynak eski kayıtta belirtilmemiş' : 'İlişkili ürün eski kayıtta belirtilmemiş', outcome: out, detail: det };
   if (e.k === 'gold') return { type: up ? 'eco.gold_in' : 'eco.gold_out', action: `${nf(e.d)} altın ${up ? 'eklendi' : 'harcandı'}`, note: e.src ? why : 'İlişkili ürün/ödül eski kayıtta belirtilmemiş', outcome: out, detail: det };
   return { type: 'player.level', action: `Yönetici seviyesi ${nf(e.from)} → ${nf(e.to)}`, note: e.src ? why : 'Seviye değişim nedeni kaydedilmemiş', outcome: { label: 'Hareket', tone: 'info' }, detail: det };
@@ -86,7 +86,7 @@ const SRC_OF: [RegExp, string][] = [[/gözlemci|scout/i, 'Gözlemci'], [/reklam|
 export function enrichRow(r: { at: number; uid: number; cat: string; title: string; detail?: string; ex?: Explained }): void {
   const ex = r.ex; if (!ex) return; const txt = `${ex.type} ${ex.action} ${ex.note} ${r.title} ${r.detail || ''}`;
   ex.source = ex.source || SRC_OF.find(([re]) => re.test(txt))?.[1] || (ex.actor === 'admin' || ex.actor === 'legacy_admin' ? 'Yönetici' : ex.actor === 'system' ? 'Sistem' : 'Oyuncu');
-  ex.currency = ex.currency || (/^eco\.money/.test(ex.type) ? (/TL/.test(ex.action) ? 'TL' : '$') : /^eco\.diamond/.test(ex.type) ? 'Elmas' : /^eco\.gold/.test(ex.type) ? 'Altın' : '');
+  ex.currency = ex.currency || (/^eco\.money/.test(ex.type) ? 'Altın' : /^eco\.diamond/.test(ex.type) ? 'Elmas' : /^eco\.gold/.test(ex.type) ? 'Altın' : '');
   ex.actorRole = ex.actorRole || (ex.actor === 'player' ? 'Oyuncu' : ex.actor === 'system' ? 'Sistem' : ex.actor === 'legacy_admin' ? 'Eski yönetici' : 'Yönetici');
   ex.istDate = istDate(r.at); ex.transactionId = ex.transactionId ?? (/^eco\./.test(ex.type) ? ex.eventId : null);
   ex.correlationId = ex.correlationId ?? `c-${r.uid}-${Math.floor(r.at / 1000)}`;

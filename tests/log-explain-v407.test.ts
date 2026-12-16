@@ -15,9 +15,9 @@ describe('Aşama 15: açıklayıcı yönetim kayıtları', () => {
     expect(outcomeOf(200)).toEqual({ label: 'HTTP 200', tone: 'info' }); expect(outcomeOf(409)).toMatchObject({ label: 'Reddedildi (409)', tone: 'bad' }); expect(outcomeOf(429).tone).toBe('warn'); expect(outcomeOf(500).tone).toBe('bad'); expect(outcomeOf(undefined).label).toBe('Bilinmiyor');
     const e = explainPlayerApi({ at: 1, m: 'POST', path: '/api/me/test-access/use', status: 409 }, 14); expect(e.note).toContain('Çakışma (409)'); expect(e.note).toContain('gerçek neden kaydedilmemiş'); expect(e.action).toBe('Sonraki maça geçme (test) isteği');
   });
-  it('ekonomi hareketleri: nedeni yoksa açıkça yazılır; geçiş öncesi para TL, sonrası $; elmas harcaması', () => {
-    const since = 2000; const a = explainEco({ k: 'money', d: -5928, from: 117566, to: 111638, at: 3000 }, since); expect(a.action).toBe('Kulüp bakiyesinden $5.928 düşüldü'); expect(a.note).toBe('Harcama nedeni eski kayıtta yok'); expect(a.outcome.label).toBe('Hareket'); expect(a.detail).toBe('117.566 → 111.638');
-    const old = explainEco({ k: 'money', d: -5928, from: 117566, to: 111638, at: 1000 }, since); expect(old.action).toBe('Kulüp bakiyesinden 5.928 TL düşüldü'); expect(old.action).not.toContain('$');
+  it('ekonomi hareketleri: nedeni yoksa açıkça yazılır; tüm kayıtlar Altın; elmas harcaması', () => {
+    const since = 2000; const a = explainEco({ k: 'money', d: -5928, from: 117566, to: 111638, at: 3000 }, since); expect(a.action).toBe('Kulüp bakiyesinden 5.928 Altın düşüldü'); expect(a.note).toBe('Harcama nedeni eski kayıtta yok'); expect(a.outcome.label).toBe('Hareket'); expect(a.detail).toBe('117.566 → 111.638');
+    const old = explainEco({ k: 'money', d: -5928, from: 117566, to: 111638, at: 1000 }, since); expect(old.action).toBe('Kulüp bakiyesinden 5.928 Altın düşüldü'); expect(old.action).not.toContain('$');
     const d = explainEco({ k: 'diamond', d: -35, from: 50, to: 15, at: 1 }, since); expect(d.action).toBe('35 elmas harcandı'); expect(d.note).toBe('İlişkili ürün eski kayıtta belirtilmemiş'); expect(explainEco({ k: 'gold', d: 3, from: 0, to: 3, at: 1, src: 'görev' }, since).note).toBe('Kaynak: görev');
   });
   it('eski yönetim anahtarı (aktör yok) açıkça "kaydedilmemiş" der; gerekçe varsa gösterilir; gizli bilgi sızmaz', () => {

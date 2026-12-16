@@ -5,7 +5,7 @@ import { t, getLang } from '../i18n';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 import { useStore } from '../game/store';
 import { api, getSess, login, setSess, money, serverUrl, DEFAULT_SERVER } from '../game/online';
-import { Bar, Crest, CLAN_CRESTS, Icon, Tag } from '../ui/common';
+import { Avatar, Bar, Crest, CLAN_CRESTS, Icon, Tag } from '../ui/common';
 import * as C from '../game/club';
 import { Page } from './main';
 import { StadiumArt } from './stadiumCatalog';
@@ -289,13 +289,17 @@ export function ClanSponsorsScreen() {
   </Page>;
 }
 export function ClanTasks() {
-  const notify = useStore((x) => x.notify); const [tick, setTick] = useState(0); const tk = useApi<any>('/api/clan/tasks', [tick]); const [amt, setAmt] = useState('1000'); const w = useApi<any>('/api/me/wallet', [tick]);
+  const notify = useStore((x) => x.notify), mut = useStore((x) => x.mutate); const [tick, setTick] = useState(0); const tk = useApi<any>('/api/clan/tasks', [tick]); const [amt, setAmt] = useState('1000'); const w = useApi<any>('/api/me/wallet', [tick]);
+  const sm = useApi<any>('/api/clan/ledger?filter=all&page=1&size=1', [tick]); const [tab, setTab] = useState<'tasks' | 'donate' | 'ledger'>('tasks');
   useEffect(() => { api('POST', '/api/clan/checkin'); }, []);
-  const act = async (path: string, body?: any) => { const r = await api('POST', path, body || {}); notify(r.ok ? t('common.success') : errText(r.data?.error)); setTick((x) => x + 1); };
-  const d = tk.d;
+  const act = async (path: string, body?: any) => { const r = await api<any>('POST', path, body || {}); notify(r.ok ? t('common.success') : errText(r.data?.error)); if (r.ok && path === '/api/clan/donate' && r.data?.fromBank > 0) mut((x: any) => { x.money = Math.max(0, x.money - r.data.fromBank); }); setTick((x) => x + 1); return !!r.ok; };
+  const d = tk.d; const donatable = w.d?.donatable ?? w.d?.earned ?? 0; const st = sm.d?.stats;
   return <Page title={t('v2.tasksFinance')} back>
     <Status loading={tk.loading && !d} err={tk.err} />
-    {d && <><SupportHistory /><TaskHistory />
+    {d && <><div className="kt-sum"><div><small>Klan kasası</small><b className="gold">{money(sm.d?.balance ?? 0)}</b></div><div><small>Bugün (net)</small><b style={{ color: (st?.day.net ?? 0) >= 0 ? '#34d27a' : '#e5484d' }}>{(st?.day.net ?? 0) >= 0 ? '+' : ''}{money(st?.day.net ?? 0)}</b></div><div><small>Bağışlanabilir bakiyen</small><b>{money(donatable)}</b></div></div>
+      <div className="cl3-tabs kt-tabs" role="tablist">{([['tasks', 'Görevler'], ['donate', 'Bağış Yap'], ['ledger', 'Kasa Hareketleri']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      {tab === 'tasks' && <div className="kt-two">
+<div className="kt-hist"><SupportHistory /><TaskHistory /></div>
       <div className="card"><div className="row2"><h3 style={{ margin: 0 }}>{t('v2.dailySupport')}</h3><span className="sp" /><small className="mut">{t('v2.resetsIn')}: <Countdown to={d.resetAt} /></small></div>
         {d.ad.enabled ? <>
           <p className="sm">{t('v2.adRule', { r: money(d.ad.perView), n: d.ad.perAccountPerDay })}</p>
@@ -314,25 +318,29 @@ export function ClanTasks() {
         <Prog label={t('v2.donationGoal')} v={d.donation.progress} max={d.donation.need} reward={d.donation.reward} paid={d.donation.paid} />
         <Prog label={t('v2.weeklyWins')} v={d.weekly.wins} max={d.weekly.need} reward={d.weekly.reward} paid={d.weekly.paid} />
         <p className="sm mut">{t('v2.caps', { d: money(d.caps.dayPaid), dc: money(d.caps.dayCap), w: money(d.caps.weekPaid), wc: money(d.caps.weekCap) })}</p></div>
-      <DonateCard d={tk.d?.donate} earned={w.d?.earned || 0} amt={amt} setAmt={setAmt} act={act} />
+      </div>}
+      {tab === 'donate' && <DonateCard d={tk.d?.donate} avail={donatable} treasury={sm.d?.balance ?? 0} amt={amt} setAmt={setAmt} act={act} />}
+      {tab === 'ledger' && <LedgerBody embedded />}
     </>}
   </Page>;
 }
 
 // ---------------------------------------------------------------- Kasa Hareketleri
 const QUICK = [100, 250, 500, 1000];
-export function DonateCard({ d, earned, amt, setAmt, act }: { d?: any; earned: number; amt: string; setAmt: (v: string) => void; act: (p: string, b: any) => void }) {
+export function DonateCard({ d, avail, treasury, amt, setAmt, act }: { d?: any; avail: number; treasury: number; amt: string; setAmt: (v: string) => void; act: (p: string, b: any) => Promise<boolean> | void }) {
+  const [busy, setBusy] = useState(false);
   const min = d?.min ?? 100, max = d?.max ?? 1000, leftDay = d?.leftDay ?? 0, leftWeek = d?.leftWeek ?? 0; const n = Math.floor(Number(amt) || 0);
   const dayFull = !!d && leftDay < min; const weekFull = !!d && !dayFull && leftWeek < min;
-  const bad = !d || dayFull || weekFull || n < min || n > max || n > leftDay || n > leftWeek || n > earned;
+  const reason = !d ? 'Bağış bilgisi yüklenemedi.' : dayFull ? 'Günlük bağış limitine ulaştın.' : weekFull ? 'Haftalık bağış limitine ulaştın.' : n < min ? `En az ${money(min)} bağışlayabilirsin.` : n > max ? `Tek seferde en fazla ${money(max)}.` : n > leftDay ? `Bugün en fazla ${money(leftDay)} daha bağışlayabilirsin.` : n > leftWeek ? `Bu hafta en fazla ${money(leftWeek)} daha bağışlayabilirsin.` : n > avail ? `Bağışlanabilir bakiyen yetersiz (${money(avail)}). Yalnızca maç, bilet, sponsor, satış, ödül ve görev gelirlerinden bağış yapılır.` : '';
+  const bad = !!reason || busy;
   const key = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-  return <div className="card"><h3>{t('v2.donate')}</h3>
-    <p className="sm mut">{t('v2.donateNote')} {t('v2.earnedBalance')}: <b>{money(earned)}</b></p>
-    {d && <p className="sm mut">Tek işlem: {money(min)} – {money(max)} · Bugün kalan: <b>{money(leftDay)}</b> / {money(d.daily)} · Bu hafta kalan: <b>{money(leftWeek)}</b> / {money(d.weekly)}</p>}
-    <div className="row2" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>{QUICK.map((q) => <button key={q} className={`btn sm ${n === q ? '' : 'sec'}`} disabled={dayFull || weekFull || q > max || q < min} onClick={() => setAmt(String(q))}>{money(q)}</button>)}</div>
-    <div className="row2" style={{ gap: 6 }}><input type="number" min={min} max={max} value={amt} onChange={(e) => setAmt(e.target.value)} disabled={dayFull || weekFull} />
-      <button className="btn sm" disabled={bad} onClick={() => act('/api/clan/donate', { amount: n, key: key() })}>{dayFull ? 'Günlük bağış limitine ulaştın' : weekFull ? 'Haftalık bağış limitine ulaştın' : t('v2.donate')}</button></div>
-    {(dayFull || weekFull) && <p className="sm" style={{ color: 'var(--gold)', marginTop: 6 }}>{dayFull ? 'Günlük bağış limitine ulaştın' : 'Haftalık bağış limitine ulaştın'}</p>}
+  const go = async () => { if (bad) return; setBusy(true); try { await act('/api/clan/donate', { amount: n, key: key() }); } finally { setBusy(false); } };
+  const Box = ({ l, v, g }: { l: string; v: string; g?: boolean }) => <div className="kd-b"><small>{l}</small><b className={g ? 'gold' : ''}>{v}</b></div>;
+  return <div className="card kd"><div className="kd-grid">
+    <Box l="Klan kasası" v={money(treasury)} g /><Box l="Bağışlanabilir bakiyen" v={money(avail)} /><Box l="Bugün bağışlanan" v={d ? money(d.daily - leftDay) : '—'} /><Box l="Bu hafta bağışlanan" v={d ? money(d.weekly - leftWeek) : '—'} /><Box l="Kalan hak (bugün)" v={d ? money(Math.min(leftDay, leftWeek)) : '—'} /><Box l="Limitler" v={d ? `${money(min)}–${money(max)} · gün ${money(d.daily)}` : '—'} /></div>
+    <div className="kd-q">{QUICK.map((q) => <button key={q} className={`btn sm ${n === q ? '' : 'sec'}`} disabled={dayFull || weekFull || q > max || q < min || busy} onClick={() => setAmt(String(q))}>{money(q)}</button>)}</div>
+    <div className="kd-in"><input type="number" inputMode="numeric" min={min} max={max} value={amt} onChange={(e) => setAmt(e.target.value)} disabled={dayFull || weekFull || busy} aria-label="Bağış miktarı" /><button className="btn sm" disabled={bad} onClick={() => void go()}>{busy ? '…' : t('v2.donate')}</button></div>
+    {reason && <p className="kd-why">{reason}</p>}
   </div>;
 }
 
@@ -348,26 +356,30 @@ export function FinanceCenter() {
     <h4>Son {days.length} gün</h4><div role="img" aria-label="Günlük gelir gider" style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 80 }}>{days.map((x) => <div key={x.key} title={`${x.key}: +${fmt(x.in)} / −${fmt(x.out)}`} style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 1, height: '100%' }}><div style={{ flex: 1, height: `${(x.in / max) * 100}%`, background: '#34d27a', minHeight: x.in ? 2 : 0 }} /><div style={{ flex: 1, height: `${(x.out / max) * 100}%`, background: '#e5484d', minHeight: x.out ? 2 : 0 }} /></div>)}</div>
     <button className="btn sm sec" style={{ minHeight: 44, marginTop: 8 }} onClick={dl}>CSV dışa aktar (tüm kayıtlar)</button></div>}</>;
 }
-export function ClanLedger() {
-  const [filter, setFilter] = useState('all'); const [q, setQ] = useState(''); const [qq, setQq] = useState(''); const [page, setPage] = useState(1); const [open, setOpen] = useState<string | null>(null);
-  const l = useApi<any>(`/api/clan/ledger?filter=${filter}&q=${encodeURIComponent(qq)}&page=${page}&size=15`, [filter, qq, page]);
+const LFILTERS: [string, string][] = [['all', 'Tümü'], ['donation', 'Bağışlar'], ['task', 'Görev Gelirleri'], ['expense', 'Harcamalar']];
+export function LedgerBody({ embedded }: { embedded?: boolean }) {
+  const [filter, setFilter] = useState('all'); const [q, setQ] = useState(''); const [qq, setQq] = useState(''); const [page, setPage] = useState(1);
+  const l = useApi<any>(`/api/clan/ledger?filter=${filter}&q=${encodeURIComponent(qq)}&page=${page}&size=${embedded ? 12 : 15}`, [filter, qq, page]);
   useEffect(() => { const i = setTimeout(() => { setQq(q); setPage(1); }, 300); return () => clearTimeout(i); }, [q]);
-  const d = l.d; const pages = d ? Math.max(1, Math.ceil(d.total / d.size)) : 1;
-  const Net = ({ label, s }: { label: string; s: any }) => <div className="card" style={{ padding: 8, textAlign: 'center', flex: 1 }}><small className="mut">{label}</small><div style={{ color: s.net >= 0 ? '#34d27a' : '#e5484d', fontWeight: 700 }}>{s.net >= 0 ? '+' : ''}{money(s.net)}</div><small style={{ color: '#34d27a' }}>+{money(s.in)}</small> <small style={{ color: '#e5484d' }}>-{money(s.out)}</small></div>;
-  return <Page title={t('v2.ledger')} back>
-    <FinanceCenter />
-    <Status loading={l.loading && !d} err={l.err} />
-    {d && <>
-      <div className="card"><small className="mut">{t('v2.vault')}</small><div className="gold" style={{ fontSize: 24, fontWeight: 700 }}>{money(d.balance)}</div><p className="sm mut">{t('v2.ledgerImmutable')}</p></div>
-      <div className="row2" style={{ gap: 6 }}><Net label={t('v2.today')} s={d.stats.day} /><Net label={t('v2.week')} s={d.stats.week} /><Net label={t('v2.month')} s={d.stats.month} /></div>
-      <div className="row2" style={{ gap: 4, overflowX: 'auto', margin: '6px 0' }}>{FILTERS.map((f) => <button key={f} className={`btn sm ${filter === f ? '' : 'sec'}`} onClick={() => { setFilter(f); setPage(1); }}>{t(`v2.f.${f}`)}</button>)}</div>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('center.search')} />
-      <div className="card" style={{ marginTop: 8 }}>{d.rows.length === 0 && <p className="sm mut">{t('v2.noEntries')}</p>}
-        {d.rows.map((r: any) => <div key={r.id}><button className="trow2" onClick={() => setOpen(open === r.id ? null : r.id)} style={{ width: '100%' }}><div className="sp"><b>{t(`v2.src.${r.source}`)}</b><small>{new Date(r.ts).toLocaleString()} · {r.id}</small></div><b style={{ color: r.dir === 'in' ? '#34d27a' : '#e5484d' }}>{r.dir === 'in' ? '+' : '-'}{money(r.amount)}</b></button>
-          {open === r.id && <div className="sm mut" style={{ padding: '4px 8px 8px' }}><div>{t('v2.prevBal')}: {money(r.prev)} → {t('v2.nextBal')}: {money(r.next)}</div><div>{t('v2.status')}: {r.verified ? t('v2.verified') : t('v2.unverified')}</div><div>{t('v2.actor')}: {r.actor ? `#${r.actor}` : t('v2.anon')}</div>{r.note && <div>{r.note}</div>}{r.ref && <div>{t('v2.source')}: {r.ref}</div>}{r.reverses && <div>{t('v2.reverses')}: {r.reverses}</div>}</div>}</div>)}
-        <div className="row2" style={{ gap: 6, justifyContent: 'center', marginTop: 8 }}><button className="btn sec sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button><small>{page}/{pages}</small><button className="btn sec sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>›</button></div></div></>}
-  </Page>;
+  const d = l.d; const pages = d ? Math.max(1, Math.ceil(d.total / d.size)) : 1; const FL = embedded ? LFILTERS : FILTERS.map((f) => [f, t(`v2.f.${f}`)] as [string, string]);
+  const Net = ({ label, s }: { label: string; s: any }) => <div className="kl-net"><small className="mut">{label}</small><div style={{ color: s.net >= 0 ? '#34d27a' : '#e5484d', fontWeight: 700 }}>{s.net >= 0 ? '+' : ''}{money(s.net)}</div><small style={{ color: '#34d27a' }}>+{money(s.in)}</small> <small style={{ color: '#e5484d' }}>-{money(s.out)}</small></div>;
+  const when = (ts: number) => { const x = new Date(ts); return `${x.toLocaleDateString('tr-TR')} ${x.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`; };
+  return <><Status loading={l.loading && !d} err={l.err} />
+    {d && <div className="kl-grid"><div className="kl-side">
+      {!embedded && <><div className="card kl-vault"><small className="mut">{t('v2.vault')}</small><div className="gold" style={{ fontSize: 24, fontWeight: 700 }}>{money(d.balance)}</div><p className="sm mut">{t('v2.ledgerImmutable')}</p></div>
+        <div className="kl-nets"><Net label={t('v2.today')} s={d.stats.day} /><Net label={t('v2.week')} s={d.stats.week} /><Net label={t('v2.month')} s={d.stats.month} /></div><FinanceCenter /></>}
+      {embedded && <div className="kl-nets"><Net label={t('v2.today')} s={d.stats.day} /><Net label={t('v2.week')} s={d.stats.week} /><Net label={t('v2.month')} s={d.stats.month} /></div>}</div>
+      <div className="kl-main">
+        <div className="kl-chips">{FL.map(([f, lb]) => <button key={f} className={`btn sm ${filter === f ? '' : 'sec'}`} onClick={() => { setFilter(f); setPage(1); }}>{lb}</button>)}</div>
+        {!embedded && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('center.search')} />}
+        <div className="card kl-list">{d.rows.length === 0 && <p className="sm mut">{t('v2.noEntries')}</p>}
+          {d.rows.map((r: any) => { const inn = r.dir === 'in'; return <div key={r.id} className={`kl-row ${inn ? 'in' : 'out'}`}>
+            <span className="kl-av">{r.actorAvatar ? <Avatar id={r.actorAvatar} size={34} /> : <Icon name={inn ? 'coin' : 'wallet'} size={18} />}</span>
+            <div className="kl-tx"><b>{r.actorName || (inn ? 'Sistem' : 'Klan')}</b><small>{t(`v2.src.${r.source}`)} · {when(r.ts)}</small></div>
+            <b className="kl-am">{inn ? '+' : '-'}{money(r.amount)}</b></div>; })}
+          <div className="row2" style={{ gap: 6, justifyContent: 'center', marginTop: 8 }}><button className="btn sec sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button><small>{page}/{pages}</small><button className="btn sec sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>›</button></div></div></div></div>}</>;
 }
+export function ClanLedger() { return <Page title={t('v2.ledger')} back><LedgerBody /></Page>; }
 
 // ---------------------------------------------------------------- Efekt test modu (sunucusuz önizleme)
 const RANKS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];

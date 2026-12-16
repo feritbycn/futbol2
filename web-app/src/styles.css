@@ -2441,3 +2441,29 @@ body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
 .kk-o:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:560px) and (orientation:portrait){.kk-list{grid-template-columns:1fr}}
 @media (max-height:460px){.kk{gap:5px;padding:7px 10px}.kk-stats>div{flex-direction:row;gap:6px;justify-content:center}.kk-stats b{font-size:16px}.kk-t{font-size:15px}.kk-auto{min-height:36px}.kk-it{padding:4px}.kk-a{min-height:28px}}
+/* V4.3.35: Kasa Hareketleri düzeni */
+.kl-grid{display:flex;flex-direction:column;gap:8px;min-width:0}.kl-side,.kl-main{display:flex;flex-direction:column;gap:8px;min-width:0}
+.kl-vault{margin:0!important;padding:10px 12px}.kl-vault p{margin:2px 0 0}
+.kl-nets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.kl-net{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff1c;text-align:center;min-width:0}
+.kl-net small{font-size:11px}.kl-net div{font-size:13px;white-space:nowrap}
+.kl-chips{display:flex;flex-wrap:wrap;gap:5px}.kl-chips .btn{min-height:32px;padding:0 11px;font-size:12px;flex:0 1 auto}
+.kl-list{margin:0!important;min-width:0}
+@media (orientation:landscape) and (min-width:700px){.kl-grid{display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);align-items:start}.kl-side{position:sticky;top:0}}
+/* V4.3.35: Görevler ve Finans — kompakt özet, sekmeler, bağış, kasa hareketleri */
+.kt-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px}
+.kt-sum>div{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff1c;min-width:0;text-align:center}
+.kt-sum small{font-size:11px;color:var(--mut)}.kt-sum b{font-size:15px;white-space:nowrap}
+.kt-tabs{margin-bottom:8px}.kt-tabs button{flex:1 1 0!important;min-height:36px!important;font-size:13px}
+.kt-two{display:flex;flex-direction:column;gap:8px}.kt-two>.card{margin:0}.kt-hist{display:flex;flex-direction:column;gap:6px}
+@media (orientation:landscape) and (min-width:700px){.kt-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.kt-hist{grid-column:1/-1;flex-direction:row}.kt-hist>*{flex:1}}
+.kd{display:flex;flex-direction:column;gap:8px;margin:0}
+.kd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.kd-b{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff1c;min-width:0}.kd-b small{font-size:11px;color:var(--mut)}.kd-b b{font-size:14px;overflow-wrap:anywhere}
+.kd-q{display:flex;flex-wrap:wrap;gap:6px}.kd-q .btn{min-height:34px;padding:0 12px;font-size:13px}
+.kd-in{display:flex;gap:6px}.kd-in input{flex:1;min-width:0;min-height:38px}.kd-in .btn{min-height:38px;padding:0 18px}
+.kd-why{margin:0;font-size:12px;color:#ffb066}
+.kl-row{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid #ffffff14}
+.kl-av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#ffffff14;overflow:hidden}
+.kl-tx{display:flex;flex-direction:column;min-width:0;flex:1}.kl-tx b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kl-tx small{font-size:11px;color:var(--mut)}
+.kl-am{font-size:13px;white-space:nowrap}.kl-row.in .kl-am{color:#34d27a}.kl-row.out .kl-am{color:#ff6b6b}

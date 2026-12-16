@@ -13,6 +13,7 @@ export interface OpsCfg {
 export const DEFAULT_OPS: OpsCfg = { maxGainMoney: 5_000_000, maxGainDiamond: 5_000, maxGainGold: 3_000, maxLevelJump: 3, maxMoneyAbs: 50_000_000_000, maxDiamondAbs: 100_000_000, keepDaily: 30, keepIntraday: 6, backupMinGapMs: 20 * 60_000, enforceClanLevel: true, clanMinLevel: 5, allowedSigs: [], maxClockSkewMs: 300_000 };
 export interface SyncIn { deviceId?: string; appVersion?: string; platform?: string; username?: string; club?: string; money?: number; diamonds?: number; gold?: number; level?: number; xp?: number; seasonDay?: number; players?: number; flags?: string[]; earn?: Record<string, number>; skewMs?: number; clockJumps?: number }
 export interface Profile extends SyncIn { uid: number; at: number; firstSeen: number }
+import { isLegitSrc, type DonBank } from './donSrc';
 export interface EconEv { at: number; k: 'money' | 'diamond' | 'gold' | 'level'; d: number; from: number; to: number; src?: string }
 export interface LogRow { at: number; uid: number; username?: string; cat: string; dir: '' | 'in' | 'out'; title: string; detail?: string; amount?: number; ex?: Explained }
 export interface Suspect { id: string; uid: number; kind: string; detail: string; delta?: number; at: number; status: 'open' | 'clean' | 'confirmed'; note?: string; by?: string }
@@ -52,6 +53,7 @@ export class PlayerOps {
       if (prev) { const ev: EconEv[] = []; const top = Object.entries(cur.earn || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k}:${v}`).join(', ');
         for (const [k, a, b] of [['money', prev.money, money], ['diamond', prev.diamonds, diamonds], ['gold', prev.gold, gold], ['level', prev.level, level]] as const) if (a !== undefined && b !== undefined && a !== b) ev.push({ at: t, k, d: b - a, from: a, to: b, src: b > a ? top || undefined : undefined });
         if (ev.length) await this.store.kvUpdate<EconEv[]>(`elog:${uid}`, (c) => [...(c || []), ...ev].slice(-400)); }
+      { /* V4.3.35: meşru gelir kategorilerinden bağışlanabilir havuz (yönetici/test/belirsiz kaynak sayılmaz; tek eşitlemede üst sınırı aşan kaynak havuza girmez) */ let add = 0; for (const [src, amt] of Object.entries(cur.earn || {})) if (isLegitSrc(src) && amt > 0 && amt <= cfg.maxGainMoney) add += Math.round(amt); if (add > 0) await this.store.kvUpdate<DonBank>(`donbank:${uid}`, (c) => ({ legit: (c?.legit || 0) + add, used: c?.used || 0 })); }
       const sk = Number(p.skewMs); if (Number.isFinite(sk) && Math.abs(sk) > cfg.maxClockSkewMs) await sus('clock_skew', `Telefon saati sunucudan ${Math.round(Math.abs(sk) / 60000)} dk ${sk > 0 ? 'İLERİ' : 'geri'} (sınır ${Math.round(cfg.maxClockSkewMs / 60000)} dk)`, sk);
       if (Number(p.clockJumps) > 0) await sus('clock_jump', `Oyun sırasında telefon saati ${Number(p.clockJumps)} kez ani değiştirildi (saat oynama şüphesi)`, Number(p.clockJumps));
       if (money !== undefined && money > cfg.maxMoneyAbs) await sus('money_abs', `Para ${money} mutlak üst sınırı (${cfg.maxMoneyAbs}) aşıyor`, money);

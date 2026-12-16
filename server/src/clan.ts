@@ -2,6 +2,7 @@ import { screen as screenMsg } from './chatSafety';
 import { createHash, randomBytes } from 'node:crypto';
 import * as S from '@fi/shared';
 import { Store } from './store';
+import type { DonBank } from './donSrc';
 import { ClanApply, cleanNote, CHIPS, type AppSource, type AppRec } from './clanApply';
 
 export type LedgerSource = 'ad' | 'donation' | 'task' | 'ticket' | 'sponsor' | 'tournament' | 'expense' | 'prize' | 'refund' | 'reversal' | 'admin';
@@ -402,7 +403,8 @@ export class ClanService {
     const t = this.now(); const dk = S.istDay(t), wk = S.weekKey(t), mk = S.monthKey(t); const sum = (pred: (e: LedgerEntry) => boolean) => { let i = 0, o = 0; for (const e of doc.entries) if (pred(e)) e.dir === 'in' ? (i += e.amount) : (o += e.amount); return { in: i, out: o, net: i - o }; };
     const stats = { day: sum((e) => S.istDay(e.ts) === dk), week: sum((e) => S.weekKey(e.ts) === wk), month: sum((e) => S.monthKey(e.ts) === mk) };
     const view = rows.map((e) => ({ id: e.id, ts: e.ts, dir: e.dir, source: e.source, amount: e.amount, prev: e.prev, next: e.next, verified: e.verified, ref: detail ? e.ref : undefined, note: detail ? e.note : '', actor: detail && !e.anon ? e.actor : null, reverses: e.reverses }));
-    return { balance: c.balance, stats, rows: view, total, page, size, detail };
+    const nm = new Map<number, { name: string; avatar: string }>(); for (const r of view) { const a = r.actor; if (a && !nm.has(a)) nm.set(a, { name: this.names ? await this.names.name(a, c.members[a]?.name) : c.members[a]?.name || `#${a}`, avatar: ((await this.store.kvGet(`avatar:${a}`)) as string | undefined) || '' }); }
+    return { balance: c.balance, stats, rows: view.map((r) => ({ ...r, actorName: r.actor ? nm.get(r.actor)?.name : undefined, actorAvatar: r.actor ? nm.get(r.actor)?.avatar : undefined })), total, page, size, detail };
   }
 
   // ---------------------------------------------------------------- gün/hafta durumu ve görevler
@@ -474,8 +476,10 @@ export class ClanService {
   }
   /** Kişi başına bugünkü ve bu haftaki bağış toplamı (sunucu sayacı; gün/hafta değişince kendiliğinden sıfırlanır). */
   async donUse(uid: number) { const t = this.now(), dayKey = S.istDay(t), wkKey = S.weekKey(t); const x = (await this.store.kvGet(`donuse:${uid}`)) as { day: number; wk: number; d: number; w: number } | undefined; return { dayKey, wkKey, day: x && x.day === dayKey ? x.d : 0, week: x && x.wk === wkKey ? x.w : 0 }; }
-  /** Bağış: kişisel ONLINE hesaptaki KAZANILMIŞ bakiyeden; bağışın kendisi kasaya girer, hedef ödülü sistemden (döngüsel transfer yok). */
-  async donate(uid: number, amount: number, reqKey?: string): Promise<{ ok: true; entry: string; replay?: boolean } | Err> {
+  /** V4.3.35: meşru oyun gelirinden (maç/bilet/sponsor/satış/ödül/görev…) bağışlanabilir havuz; son eşitlenen bakiyeyle sınırlı. Yönetici/test kaynakları havuza girmez. */
+  async donBank(uid: number): Promise<{ legit: number; used: number; avail: number }> { const b = ((await this.store.kvGet(`donbank:${uid}`)) as DonBank | undefined) || { legit: 0, used: 0 }; const prof = (await this.store.kvGet(`prof:${uid}`)) as { money?: number } | undefined; const raw = Math.max(0, b.legit - b.used); return { legit: b.legit, used: b.used, avail: Math.max(0, Math.min(raw, Math.floor(Number(prof?.money) || 0))) }; }
+  /** Bağış: önce meşru gelir havuzundan, kalan kısım kişisel ONLINE hesaptaki KAZANILMIŞ bakiyeden; bağışın kendisi kasaya girer, hedef ödülü sistemden (döngüsel transfer yok). */
+  async donate(uid: number, amount: number, reqKey?: string): Promise<{ ok: true; entry: string; replay?: boolean; fromBank?: number } | Err> {
     return this.lock(async () => {
       const cfg = await this.cfg(); const dl = cfg.donate;
       if (!Number.isSafeInteger(amount) || amount < dl.min) return { error: 'invalid_amount' };
@@ -483,13 +487,15 @@ export class ClanService {
       const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.roll(c); const w = await this.wallet(uid);
       const key = reqKey ? `don:${uid}:${reqKey}` : `don:${uid}:${this.now()}:${randomBytes(4).toString('hex')}`; const prior = (await this.ledgerDoc(c.id)).keys[key]; if (prior) return { ok: true as const, entry: prior, replay: true }; // aynı istek tekrarı: tek bağış
       const du = await this.donUse(uid); if (du.day + amount > dl.daily) return { error: 'donate_daily_limit' }; if (du.week + amount > dl.weekly) return { error: 'donate_weekly_limit' };
-      if (w.earned < amount) return { error: 'insufficient_earned' };
-      // tek işlem: önce cüzdan düş (niyet kaydı), sonra defter; defter reddederse cüzdan geri alınır
-      w.balance -= amount; w.earned -= amount; await this.putWallet(uid, w);
-      const r = await this.post(c, { dir: 'in', source: 'donation', amount, actor: uid, ref: `donation:${uid}`, key, note: 'Bağış' }); if (typeof r === 'string') { w.balance += amount; w.earned += amount; await this.putWallet(uid, w); return { error: r }; }
+      const bank = await this.donBank(uid); const fromBank = Math.min(amount, bank.avail), fromW = amount - fromBank;
+      if (w.earned < fromW || w.balance < fromW) return { error: 'insufficient_earned' };
+      // tek işlem: önce havuz/cüzdan düş (niyet kaydı), sonra defter; defter reddederse ikisi de geri alınır
+      if (fromBank > 0) await this.store.kvUpdate<DonBank>(`donbank:${uid}`, (cur) => ({ legit: cur?.legit || 0, used: (cur?.used || 0) + fromBank }));
+      if (fromW > 0) { w.balance -= fromW; w.earned -= fromW; await this.putWallet(uid, w); }
+      const r = await this.post(c, { dir: 'in', source: 'donation', amount, actor: uid, ref: `donation:${uid}`, key, note: 'Bağış' }); if (typeof r === 'string') { if (fromBank > 0) await this.store.kvUpdate<DonBank>(`donbank:${uid}`, (cur) => ({ legit: cur?.legit || 0, used: Math.max(0, (cur?.used || 0) - fromBank) })); if (fromW > 0) { w.balance += fromW; w.earned += fromW; await this.putWallet(uid, w); } return { error: r }; }
       await this.store.kvPut(`donuse:${uid}`, { day: du.dayKey, wk: du.wkKey, d: du.day + amount, w: du.week + amount });
       c.day.donation += amount; if (!c.day.donationPaid && c.day.donation >= cfg.tasks.donation.goal) { c.day.donationPaid = true; await this.taskReward(c, cfg.tasks.donation.reward, `donation_goal:${c.id}:${c.day.key}`, `donation:${c.day.key}`, 'Bağış hedefi'); }
-      await this.putClan(c); await this.hooks.donate?.(uid, amount, r.id); if (amount >= 10_000) await this.news(c.id, 'big_donation', { uid, amount }); return { ok: true as const, entry: r.id };
+      await this.putClan(c); await this.hooks.donate?.(uid, amount, r.id); if (amount >= 10_000) await this.news(c.id, 'big_donation', { uid, amount }); return { ok: true as const, entry: r.id, fromBank };
     });
   }
   async tasksView(uid: number): Promise<any | Err> {
