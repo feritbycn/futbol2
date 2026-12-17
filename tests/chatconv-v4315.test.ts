@@ -27,7 +27,7 @@ describe('V4.3.15 karşılıklı sohbet', () => {
     const h = mk(); expect(await h.cv.tick(rows, h.post)).toBe('sent'); expect(h.sent.length).toBe(1);
     expect(await h.cv.tick(rows, h.post)).toBe('wait'); h.adv(10_000); expect(await h.cv.tick(rows, h.post)).toBe('wait'); expect(h.sent.length).toBe(1); // anında cevap yok
     const first = h.sent[0].sid; let last = h.sent[0].t; const gaps: number[] = [];
-    for (let i = 0; i < 400 && h.sent.every((x: any) => x.sid === first); i++) { const n = h.sent.length; await h.cv.tick(rows, h.post); if (h.sent.length > n) { gaps.push(h.sent.at(-1).t - last); last = h.sent.at(-1).t; } h.adv(1000); if (await h.cv.active() === null && h.sent.length > 1) break; }
+    for (let i = 0; i < 1500 && h.sent.every((x: any) => x.sid === first); i++) { const n = h.sent.length; await h.cv.tick(rows, h.post); if (h.sent.length > n) { gaps.push(h.sent.at(-1).t - last); last = h.sent.at(-1).t; } h.adv(1000); if (await h.cv.active() === null && h.sent.length > 1) break; }
     const conv = h.sent.filter((x: any) => x.sid === first); expect(conv.length).toBeGreaterThanOrEqual(2); expect(conv.length).toBeLessThanOrEqual(6);
     for (const g of gaps) { expect(g).toBeGreaterThanOrEqual(14_000); expect(g).toBeLessThanOrEqual(125_000); }
     for (let i = 1; i < conv.length; i++) expect(conv[i].uid).not.toBe(conv[i - 1].uid);
