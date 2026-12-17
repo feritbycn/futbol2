@@ -48,6 +48,11 @@ describe('admin operasyonları', () => {
     const r: any = await ops.queue(a, 'restore', { ts }, 'geri yükleme', 'adm'); expect(r.ok).toBe(true); expect((await ops.queue(a, 'restore', { ts: 1 }, 'x yy', 'adm') as any).error).toBe('no_snapshot'); expect((await ops.snapshot(a, ts))!.data).toContain('777');
     expect(await ops.snapshot(b, ts)).toBeUndefined();
   });
+  it('profil taşıma: düzenli yedek yoksa bulut kaydı yedek olur; hiç kayıt yoksa uyarı verir', async () => {
+    const { ops, a, b, st } = await mk(); await st.kvPut(`cloud:${a}:main`, { meta: { savedAt: 99 }, env: { data: save({ money: 500, managerLevel: 7 }) } });
+    const r: any = await ops.transfer(a, b, 'bulut testi', 'adm'); expect(r.ok).toBe(true); expect(r.moved).toContain('bulut kaydı yedeğe alındı'); expect(r.moved).toContain('kayıt (yedek)'); expect(r.moved.join()).not.toContain('UYARI');
+    const m2 = await mk(); const r2: any = await m2.ops.transfer(m2.a, m2.b, 'kayıt yok', 'adm'); expect(r2.moved.join()).toContain('UYARI');
+  });
   it('profil taşıma: yedek yönergesi + altın + satın alma + seviye + isim geçmişi hedefe gider, kaynak yasaklanmaz ama boşaltılır, sebep zorunlu', async () => {
     const { ops, a, b, st } = await mk(); await ops.backup(a, save({ money: 900, managerLevel: 12 })); await st.kvPut(`gold:${a}`, { real: 300, test: 0 }); await st.kvPut('pur:tokenAAAA1', { token: 'tokenAAAA1', userId: String(a), sku: 'gold_300', gold: 300, state: 'granted', test: false, at: 5 }); await st.kvPut(`level:${a}`, 12); await ops.sync(a, undefined, { username: 'Eski', club: 'Eski FK' });
     expect(((await ops.transfer(a, b, '', 'adm')) as any).error).toBe('reason_required'); expect(((await ops.transfer(a, a, 'x yy', 'adm')) as any).error).toBe('same_user');
