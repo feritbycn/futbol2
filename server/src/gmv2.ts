@@ -5,7 +5,7 @@ import * as S from '@fi/shared';
 export type SaleKind = 'fixed' | 'auction';
 export const SYSTEM_SELLER = 'SYSTEM';
 /** Aynı futbolcunun (kimlik) farklı kartları aynı kimliği paylaşır: ad + uyruk + cinsiyet + boy + ayak; GEN/seviye/ID değişse de aynıdır. */
-export const identityOf = (c: any): string => { if (c?.pid) return String(c.pid); const k = `${c?.name || ''}|${c?.nationality || ''}|${c?.gender || ''}|${c?.heightCm ?? ''}|${c?.foot || ''}`; let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return 'P' + (h >>> 0).toString(36); };
+export const identityOf = (c: any): string => S.identityKey(c);
 
 /** Bir sonraki yayın slotu (epoch'a hizalı, sunucu saati). Aynı ana denk gelen ilan bir sonraki slota kalır (anında görünmez). */
 export const nextSlot = (now: number, minutes: number): number => { const ms = Math.max(1, minutes) * 60_000; return (Math.floor(now / ms) + 1) * ms; };

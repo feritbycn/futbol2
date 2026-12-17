@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Player, FORMATIONS, canStarUp, starUpRequirements, SKILL_FOR_FIELD, SKILL_FOR_GK, SKILL_TIER_KEYS, posGroup, isAvailable, getFormation, cardClass } from '@fi/shared';
+import { Player, FORMATIONS, canStarUp, starUpRequirements, SKILL_FOR_FIELD, SKILL_FOR_GK, SKILL_TIER_KEYS, posGroup, identityKey, isAvailable, getFormation, cardClass } from '@fi/shared';
 import { t, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
@@ -34,8 +34,9 @@ export function Bench() {
   const s = useSave(), mut = useStore((x) => x.mutate);
   const bench = s.benchIds.map((id) => s.players.find((p) => p.id === id)).filter(Boolean) as Player[];
   const rest = s.players.filter((p) => !s.lineupIds.includes(p.id) && !s.benchIds.includes(p.id)).sort((a, b) => b.ovr - a.ovr);
+  const keysIn = new Set([...s.lineupIds, ...s.benchIds].map((id) => s.players.find((q) => q.id === id)).filter(Boolean).map((q) => identityKey(q))); const dupId = (p: Player) => keysIn.has(identityKey(p)); // aynı futbolcunun ikinci kartı kadroya alınamaz
   const row = (p: Player, on: boolean) => <div className="plist" key={p.id}><PlayerCard p={p} variant="mini" /><div className="sp"><b>{p.name}</b><div className="sm mut">{t(`pos.${p.position}`)} · {Math.round(p.fitness)}%</div></div>
-    <button className={`btn sm ${on ? 'danger' : 'green'}`} disabled={!on && bench.length >= 9} onClick={() => mut((x: G.Save) => { x.benchIds = on ? x.benchIds.filter((i) => i !== p.id) : [...x.benchIds, p.id]; })}>{on ? t('common.delete') : t('detail.addBench')}</button></div>;
+    <button className={`btn sm ${on ? 'danger' : 'green'}`} disabled={!on && (bench.length >= 9 || dupId(p))} onClick={() => mut((x: G.Save) => { x.benchIds = on ? x.benchIds.filter((i) => i !== p.id) : [...x.benchIds, p.id]; })}>{on ? t('common.delete') : dupId(p) ? 'Aynı futbolcu kadroda' : t('detail.addBench')}</button></div>;
   return <Page title={t('mg.bench')} sub={`${bench.length}/9`} back><div className="card"><h3>{t('team.bench')}</h3>{bench.map((p) => row(p, true))}</div><div className="card"><h3>{t('team.reserves')}</h3>{rest.map((p) => row(p, false))}</div></Page>;
 }
 

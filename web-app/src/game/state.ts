@@ -8,7 +8,7 @@ import {
   LoanTerm, LOAN_MATCHES, STADIUM_STAGES, stadiumUpgradeCost, attendance, getFormation, autoLineup, autoBench, teamStrength, TRAININGS, TrainingId, TC,
   getTraining, applyTraining, canStarUp, ovrAt, isAvailable, posGroup, FORMATIONS, clamp, refreshOvr, emptyStats, COUNTRIES, SkillId, SKILL_FOR_GK, SKILL_FOR_FIELD,
 } from '@fi/shared';
-import { shiftPlayers } from '@fi/shared';
+import { shiftPlayers, identityKey } from '@fi/shared';
 import { activeRental, countPlayed, reportPlayed } from './rental';
 import { pushNews } from '@fi/shared';
 import { NPC, protIndex, solveShift, npGap, waitFor, reportNp } from './newPlayer';
@@ -187,15 +187,25 @@ export function mySetup(s: Save, over: Partial<{ mode: Save['mode']; tactics: Ta
   const st = mySetupBase(s, over); if (s.autoRules) st.autoRules = s.autoRules as any; return st;
 }
 /** V3.5: antrenmandaki oyuncular kadroya giremez — motor kurulumunda da (yalnız arayüzde değil) zorlanır; kayıt değişmez, maça özel kadro üretilir. */
+/** V4.3.47: Kimlik başına tek kart. Kadroda (ilk 11 + yedek) aynı futbolcunun ikinci kartı varsa, yedek havuzundan farklı kimlikli en uygun oyuncu geçer. Kayıt değişmez; maça özel kadro üretilir. */
+export function identityGuard(s: Save, lineupIds: string[], benchIds: string[]): { lineupIds: string[]; benchIds: string[]; fixed: number } {
+  const byId = new Map(s.players.map((p) => [p.id, p])); const keys = new Set<string>(); const xi = [...lineupIds]; let fixed = 0; const dupIdx: number[] = [];
+  xi.forEach((id, i) => { const p = byId.get(id); if (!p) return; const k = identityKey(p); if (keys.has(k)) dupIdx.push(i); else keys.add(k); });
+  let bench = benchIds.filter((id) => { const p = byId.get(id); if (!p) return false; const k = identityKey(p); if (keys.has(k)) return false; keys.add(k); return true; });
+  for (const i of dupIdx) { const old = byId.get(xi[i])!; const g = posGroup(old.position);
+    const cand = [...bench.map((id) => byId.get(id)!), ...s.players.filter((p) => !(p as any)._loanedOut)].filter((p) => p && isAvailable(p) && !xi.includes(p.id) && !keys.has(identityKey(p)) && (p.position === 'GK') === (old.position === 'GK')).sort((a, b) => (posGroup(b.position) === g ? 1000 : 0) + b.ovr - ((posGroup(a.position) === g ? 1000 : 0) + a.ovr))[0];
+    if (!cand) continue; xi[i] = cand.id; keys.add(identityKey(cand)); bench = bench.filter((id) => id !== cand.id); fixed++; }
+  return { lineupIds: xi, benchIds: bench, fixed };
+}
 export function squadGuard(s: Save): { lineupIds: string[]; benchIds: string[]; swaps: { out: string; in: string }[]; blocked: boolean } {
   const busy = new Set(s.players.filter((p) => (p as any).trainBusy).map((p) => p.id)); const swaps: { out: string; in: string }[] = [];
-  if (!busy.size) return { lineupIds: s.lineupIds, benchIds: s.benchIds, swaps, blocked: false };
+  if (!busy.size) { const ig = identityGuard(s, s.lineupIds, s.benchIds); return { lineupIds: ig.lineupIds, benchIds: ig.benchIds, swaps, blocked: false }; }
   const ok = (p: Player) => isAvailable(p) && !(p as any)._loanedOut; const xi = [...s.lineupIds]; let bench = s.benchIds.filter((id) => !busy.has(id)); const used = new Set(xi);
   const byId = new Map(s.players.map((p) => [p.id, p])); let blocked = false;
   for (let i = 0; i < xi.length; i++) { if (!busy.has(xi[i])) continue; const old = byId.get(xi[i])!; const g = posGroup(old.position);
     const cand = [...bench.map((id) => byId.get(id)!), ...s.players.filter((p) => !used.has(p.id) && !bench.includes(p.id))].filter((p) => p && ok(p) && !used.has(p.id)).sort((a, b) => (posGroup(b.position) === g ? 1000 : 0) + b.ovr - ((posGroup(a.position) === g ? 1000 : 0) + a.ovr))[0];
     if (!cand) { blocked = true; continue; } swaps.push({ out: xi[i], in: cand.id }); used.delete(xi[i]); xi[i] = cand.id; used.add(cand.id); bench = bench.filter((id) => id !== cand.id); }
-  return { lineupIds: xi, benchIds: bench, swaps, blocked };
+  const ig = identityGuard(s, xi, bench); return { lineupIds: ig.lineupIds, benchIds: ig.benchIds, swaps, blocked };
 }
 function mySetupBase(s: Save, over: Partial<{ mode: Save['mode']; tactics: Tactics }> = {}): TeamSetup {
   let players = s.players.filter((p) => !(p as any)._loanedOut && !(p as any).trainBusy); const sg = squadGuard(s);
@@ -381,9 +391,9 @@ export function repairLineup(s: Save) {
   const f = getFormation(s.formationId);
   const avail = s.players.filter((p) => !(p as any)._loanedOut);
   const ids = new Set(avail.map((p) => p.id));
-  const bad = s.lineupIds.length !== 11 || s.lineupIds.some((id) => !ids.has(id));
-  if (bad) { const xi = autoLineup(avail.filter(isAvailable), f); s.lineupIds = xi.map((a) => a.player.id); s.benchIds = autoBench(avail.filter(isAvailable), xi).map((p) => p.id); }
-  else s.benchIds = s.benchIds.filter((id) => ids.has(id) && !s.lineupIds.includes(id));
+  const bad = s.lineupIds.length !== 11 || s.lineupIds.some((id) => !ids.has(id)) || new Set(s.lineupIds.map((id) => identityKey(avail.find((p) => p.id === id)))).size < 11;
+  if (bad) { const pool = avail.filter(isAvailable); const xi = autoLineup(pool.length >= 11 ? pool : avail, f); s.lineupIds = xi.map((a) => a.player.id); s.benchIds = autoBench(pool, xi).map((p) => p.id); } /* yeterli uygun oyuncu yoksa sakat/cezalılarla 11 tamamlanır (kadro asla 11'in altına düşmez) */
+  else s.benchIds = identityGuard(s, s.lineupIds, s.benchIds.filter((id) => ids.has(id) && !s.lineupIds.includes(id))).benchIds;
 }
 export function autoPick(s: Save) {
   const f = getFormation(s.formationId);
@@ -660,6 +670,7 @@ export function extendContract(s: Save, id: string): { ok: boolean; err?: string
 /** Kadroya ekle: oyuncuyu, kendi mevkisine en uygun yuvadaki en zayıf oyuncunun yerine ilk 11'e koyar. */
 export function addToXI(s: Save, id: string): boolean {
   const p = s.players.find((x) => x.id === id); if (!p || s.lineupIds.includes(id)) return false;
+  if (s.lineupIds.some((x) => { const q = s.players.find((y) => y.id === x); return !!q && identityKey(q) === identityKey(p); })) return false; /* aynı futbolcunun ikinci kartı ilk 11'e giremez */
   const f = getFormation(s.formationId); let bi = -1, bv = 1e9;
   f.slots.forEach((sl, i) => { const cur = s.players.find((x) => x.id === s.lineupIds[i]); const gain = ovrAt(p, sl.pos) - (cur ? ovrAt(cur, sl.pos) : 0); const fit = sl.pos === p.position ? -50 : 0; if (gain + fit < bv && (p.position === 'GK') === (sl.pos === 'GK')) { bv = gain + fit; bi = i; } });
   if (bi < 0) return false;

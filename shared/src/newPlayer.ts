@@ -24,7 +24,7 @@ export interface NpCfg {
   noForcedAdsMatches: number;
   version: number; updatedAt?: number; by?: string;
 }
-export const NP_DEFAULTS: NpCfg = { enabled: true, rewardEnabled: false, matches: 10, gaps: [17, 14.5, 12.3, 11.2, 10, 8.8, 7, 6.3, 5.4, 5.4], targets: [90, 85, 80, 75, 70, 65, 60, 55, 50, 50], delaysSec: [0, 0, 60, 180, 300, 600, 600, 600, 600, 600], rewardPct: { win: 100, draw: 65, loss: 35 }, earlySupportLosses: 2, noForcedAdsMatches: 10, version: 1 };
+export const NP_DEFAULTS: NpCfg = { enabled: true, rewardEnabled: false, matches: 5, gaps: [17, 14.5, 12.3, 4.2, 11.2], targets: [90, 85, 80, 45, 75], delaysSec: [0, 0, 60, 180, 300], rewardPct: { win: 100, draw: 65, loss: 35 }, earlySupportLosses: 2, noForcedAdsMatches: 10, version: 1 };
 /** Doğrulama: hatalar listesi (boş = geçerli). */
 export function validateNp(c: Partial<NpCfg>): string[] {
   const e: string[] = []; const n = c.matches ?? NP_DEFAULTS.matches; if (!Number.isInteger(n) || n < 0 || n > 30) e.push('matches');

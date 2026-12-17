@@ -5,6 +5,15 @@ import { clamp } from './rng';
 
 export interface Assigned { player: Player; slot: FormationSlot; slotIndex: number }
 
+/** V4.3.47: Aynı futbolcunun (kimlik) birden çok bağımsız kartı olabilir; ama aktif maç kadrosunda kimlik başına yalnız bir kart oynar. */
+export function identityKey(c: any): string {
+  if (c?.pid) return String(c.pid);
+  const k = `${c?.name || ''}|${c?.nationality || ''}|${c?.gender || ''}|${c?.heightCm ?? ''}|${c?.foot || ''}`; let h = 2166136261;
+  for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return 'P' + h.toString(36);
+}
+/** Kimlik başına tek kart: sırayı koruyarak tekrarları eler (ilk gelen kalır). */
+export function uniqueByIdentity<T>(items: T[], get: (t: T) => any): T[] { const seen = new Set<string>(); return items.filter((t) => { const k = identityKey(get(t)); if (seen.has(k)) return false; seen.add(k); return true; }); }
+
 /** Tek uygunluk kuralı: sakat, cezalı veya (V3.5) devam eden antrenmandaki oyuncu maça çıkamaz. */
 export const isAvailable = (p: Player) => !p.injury && p.suspension <= 0 && !(p as any).trainBusy;
 
@@ -16,17 +25,17 @@ export function slotScore(p: Player, slotPos: Position): number {
 export function autoLineup(players: Player[], formation: Formation): Assigned[] {
   const slots = formation.slots.map((s, i) => ({ s, i }));
   const order = [...slots].sort((a, b) => (a.s.pos === 'GK' ? -1 : b.s.pos === 'GK' ? 1 : 0));
-  const used = new Set<string>();
+  const used = new Set<string>(); const ids = new Set<string>();
   const result: (Assigned | null)[] = new Array(slots.length).fill(null);
   for (const { s, i } of order) {
     let best: Player | null = null, bs = -1;
     for (const p of players) {
-      if (used.has(p.id)) continue;
+      if (used.has(p.id) || ids.has(identityKey(p))) continue;
       if (s.pos === 'GK' !== (p.position === 'GK') && p.position === 'GK') continue; // kaleci sahaya çıkmasın
       const sc = slotScore(p, s.pos);
       if (sc > bs) { bs = sc; best = p; }
     }
-    if (best) { used.add(best.id); result[i] = { player: best, slot: s, slotIndex: i }; }
+    if (best) { used.add(best.id); ids.add(identityKey(best)); result[i] = { player: best, slot: s, slotIndex: i }; }
   }
   // iyileştirme
   let improved = true, guard = 0;
@@ -43,8 +52,8 @@ export function autoLineup(players: Player[], formation: Formation): Assigned[] 
     for (let a = 0; a < result.length; a++) {
       const A = result[a]; if (!A || A.slot.pos === 'GK') continue;
       for (const p of players) {
-        if (used.has(p.id) || p.position === 'GK') continue;
-        if (slotScore(p, A.slot.pos) > slotScore(A.player, A.slot.pos) + 0.01) { used.delete(A.player.id); used.add(p.id); result[a] = { ...A, player: p }; improved = true; }
+        if (used.has(p.id) || p.position === 'GK') continue; if (ids.has(identityKey(p))) continue;
+        if (slotScore(p, A.slot.pos) > slotScore(A.player, A.slot.pos) + 0.01) { used.delete(A.player.id); ids.delete(identityKey(A.player)); used.add(p.id); ids.add(identityKey(p)); result[a] = { ...A, player: p }; improved = true; }
       }
     }
   }
@@ -53,7 +62,8 @@ export function autoLineup(players: Player[], formation: Formation): Assigned[] 
 
 export function autoBench(players: Player[], xi: Assigned[], size = 7): Player[] {
   const inXI = new Set(xi.map((a) => a.player.id));
-  const rest = players.filter((p) => !inXI.has(p.id) && isAvailable(p));
+  const xiKeys = new Set(xi.map((a) => identityKey(a.player)));
+  const rest = uniqueByIdentity(players.filter((p) => !inXI.has(p.id) && !xiKeys.has(identityKey(p)) && isAvailable(p)).sort((a, b) => b.ovr - a.ovr), (p) => p); // aynı kimlikten yalnız en iyi kart yedeğe girer
   const out: Player[] = [];
   const gk = rest.filter((p) => p.position === 'GK').sort((a, b) => b.ovr - a.ovr)[0];
   if (gk) out.push(gk);
