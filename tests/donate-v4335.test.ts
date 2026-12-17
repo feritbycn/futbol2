@@ -42,3 +42,9 @@ describe('V4.3.35 bağış: meşru gelir havuzu', () => {
     expect(bad).toEqual([]);
   });
 });
+describe('V4.3.36 klan sıralaması', () => {
+  it('üye sayısı gösterilmez; sunucu önbelleği eşzamanlı istekleri tekilleştirir ve ısıtılır', () => {
+    expect(rd('web-app/src/screens/globalRank.tsx')).not.toMatch(/members\)\}|r\.members/);
+    expect(rd('server/src/globalRank.ts')).toContain('inflight'); expect(rd('server/src/app.ts')).toContain("grank.board(0, { scope, cat: 'sport', size: 1 })");
+  });
+});

@@ -27,6 +27,7 @@ export interface Sources { stadium?: (clanId: number) => Promise<{ level: number
 export interface RankCfg { disabled: { user: string[]; clan: string[] }; defaultCat: { user: string; clan: string }; pageSize: number; refreshSec: number; updatedAt?: number; by?: string }
 export class GlobalRank {
   private cache = new Map<string, { at: number; rows: Raw[] }>();
+  private inflight = new Map<string, Promise<Raw[]>>();
   ai?: import('./aiRivals').AiRivals;
   pids?: { ensure(uid: number): Promise<string>; byCode(c: string): Promise<number | undefined> };
   constructor(private store: Store, private clans: ClanService, private contrib: ClanContrib, private src: Sources = {}, private now: () => number = Date.now, private ttlMs = 15_000) {}
@@ -104,7 +105,7 @@ export class GlobalRank {
   async board(uid: number, q: { scope: Scope; cat: string; period?: Period; page?: number; size?: number; search?: string; filter?: 'global' | 'country' | 'friends'; ai?: boolean }): Promise<{ scope: Scope; cat: string; period: string; total: number; page: number; size: number; rows: Row[]; realTotal?: number; aiCount?: number; aiLabels?: boolean; me: { generalRank?: number | null; rank: number | null; id: number | null; score: number; name?: string; gap?: number | null; lvl?: number; club?: any; crest?: string; clan?: any }; sportFrames: boolean } | { error: string }> {
     const cats: readonly string[] = q.scope === 'clan' ? CLAN_CATS : USER_CATS; if (!cats.includes(q.cat)) return { error: 'invalid_category' }; const rc = await this.cfg(); if (rc.disabled[q.scope].includes(q.cat)) return { error: 'category_disabled' };
     const per: Period = PERIODIC[q.scope].includes(q.cat) ? (q.period && ['wk', 'mo', 'se', 'all'].includes(q.period) ? q.period : 'wk') : 'all'; const size = Math.max(1, Math.min(PAGE_MAX, Math.floor(q.size || rc.pageSize || 20))), page = Math.max(1, Math.floor(q.page || 1));
-    const ck = `${q.scope}:${q.cat}:${per}`; let ent = this.cache.get(ck); const ttl = rc.updatedAt ? rc.refreshSec * 1000 : this.ttlMs; if (!ent || this.now() - ent.at >= ttl) { ent = { at: this.now(), rows: await this.collect(q.scope, q.cat, per) }; this.cache.set(ck, ent); }
+    const ck = `${q.scope}:${q.cat}:${per}`; let ent = this.cache.get(ck); const ttl = rc.updatedAt ? rc.refreshSec * 1000 : this.ttlMs; if (!ent || this.now() - ent.at >= ttl) { let pr = this.inflight.get(ck); if (!pr) { pr = this.collect(q.scope, q.cat, per).finally(() => this.inflight.delete(ck)); this.inflight.set(ck, pr); } const at0 = this.now(); const rows0 = await pr; ent = { at: at0, rows: rows0 }; this.cache.set(ck, ent); }
     const all = ent.rows; const myId = q.scope === 'clan' ? (await this.clans.clanIdOf(uid)) ?? null : uid; const idx = myId == null ? -1 : all.findIndex((r) => r.id === myId); const sportFrames = q.cat === 'sport';
     // Arama gerçek sırayı bozmaz: eşleşenlerin sırası tüm listedeki GERÇEK sırasıdır.
     const term = String(q.search || '').trim().toLocaleLowerCase('tr-TR').slice(0, 40); const pq = normPid(term); const pu = pq && this.pids ? await this.pids.byCode(pq) : undefined;
