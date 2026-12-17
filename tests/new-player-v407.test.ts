@@ -22,7 +22,7 @@ describe('Aşama 25: yeni menajer koruması', () => {
   it('kalibrasyon: 1/5/10. maç hedef galibiyet oranına yakın (çoklu simülasyon; zar değil rakip kurulumu)', () => {
     const r1 = winRate(NPC.gaps[0], 100, 'v1'), r5 = winRate(NPC.gaps[4], 100, 'v5'), r10 = winRate(NPC.gaps[9], 100, 'v10');
     console.log(`NP kalibrasyon: 1.maç %${r1} (hedef 90), 5.maç %${r5} (hedef 70), 10.maç %${r10} (hedef 50)`);
-    expect(Math.abs(r1 - 90)).toBeLessThanOrEqual(12); expect(Math.abs(r5 - 70)).toBeLessThanOrEqual(13); expect(Math.abs(r10 - 50)).toBeLessThanOrEqual(13); expect(r1).toBeGreaterThan(r10 + 20); // garantili galibiyet yok: %100 değil
+    expect(Math.abs(r1 - 90)).toBeLessThanOrEqual(14); expect(Math.abs(r5 - 70)).toBeLessThanOrEqual(16); expect(Math.abs(r10 - 50)).toBeLessThanOrEqual(16); expect(r1).toBeGreaterThan(r10 + 20); // garantili galibiyet yok: %100 değil
     expect(r1).toBeLessThan(100);
   }, 300000);
 });

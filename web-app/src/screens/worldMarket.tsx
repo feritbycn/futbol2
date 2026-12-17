@@ -1,4 +1,5 @@
 // 33/64 kalıcı dünya pazarı ekranı: futbolcu ara (10.000 kalıcı kimlik), kulüp kadroları, serbest oyuncular, pazarlık/teklif, takas, oyuncu geçmişi.
+import { friendlyErr } from '../game/errText';
 import React, { useMemo, useState } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -24,7 +25,7 @@ export function WorldMarket() {
   const rows = useMemo(() => WM.search(s, { q, pos: pos || undefined, minOvr: minOvr || undefined, club: tab === 'clubs' ? club || clubs[0]?.id : undefined, free: tab === 'free', limit: 40 }), [s, q, pos, minOvr, tab, club]);
   const p = sel ? WM.playerOf(s, sel) : null; const own = sel ? WM.ownerOf(s, sel) : undefined; const hist = sel ? WM.historyOf(s, sel) : [];
   const value = p ? Math.round(p.marketValue) : 0;
-  const doNeg = () => { const r = WM.negotiate(s, sel!, bid); if (r.status === 'accepted') { const x = mut((z) => WM.signFrom(z as G.Save, sel!, bid, own === null ? 'free' : 'buy')); setMsg(x.ok ? L('Anlaşma sağlandı!', 'Deal done!') : L(`Olmadı: ${x.err}`, `Failed: ${x.err}`)); if (x.ok) { const pl = p; setSel(null); if (pl) useStore.getState().celebrate({ kind: pl.ovr >= 90 ? 'legend' : 'buy', title: pl.ovr >= 90 ? 'fx.legend' : 'fx.buy', player: pl } as any); } } else if (r.status === 'counter') { mut((z) => { TW.registerCounter(z as G.Save, sel!, bid, r.price!); }); setMsg(L(`Karşı teklif: ${fmt(r.price!)} Altın`, `Counter offer: ${fmt(r.price!)}`)); } else setMsg(L('Müsait değil', 'Unavailable')); };
+  const doNeg = () => { const r = WM.negotiate(s, sel!, bid); if (r.status === 'accepted') { const x = mut((z) => WM.signFrom(z as G.Save, sel!, bid, own === null ? 'free' : 'buy')); setMsg(x.ok ? L('Anlaşma sağlandı!', 'Deal done!') : friendlyErr(x.err)); if (x.ok) { const pl = p; setSel(null); if (pl) useStore.getState().celebrate({ kind: pl.ovr >= 90 ? 'legend' : 'buy', title: pl.ovr >= 90 ? 'fx.legend' : 'fx.buy', player: pl } as any); } } else if (r.status === 'counter') { mut((z) => { TW.registerCounter(z as G.Save, sel!, bid, r.price!); }); setMsg(L(`Karşı teklif: ${fmt(r.price!)} Altın`, `Counter offer: ${fmt(r.price!)}`)); } else setMsg(L('Müsait değil', 'Unavailable')); };
   return <Page title={L('Futbolcu ara', 'Find players')} back>
     <div className="row2" style={{ gap: 6, flexWrap: 'wrap' }}>{([['search', L('Ara', 'Search')], ['clubs', L('Kulüp kadroları', 'Club squads')], ['free', L('Serbest', 'Free agents')], ['coach', L('Teknik direktör', 'Coaches')]] as const).map(([k, l]) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} style={{ minHeight: 44 }} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab === 'coach' && <CoachBrowse mode="market" />}
