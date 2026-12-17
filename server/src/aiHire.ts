@@ -125,14 +125,14 @@ export class AiHire {
     });
   }
   /** Tahsilat. Kişisel bakiye YALNIZ klan liderinin cüzdanından ve yalnız liderin açık onayıyla; başka üyelerden asla. */
-  private async charge(c: Clan, amount: number, key: string, ref: string, note: string, actor: number | null, payer?: number): Promise<{ r: 'ok' | 'dup' | 'insufficient'; src: 'free' | 'treasury' | 'personal' }> {
+  private async charge(c: Clan, amount: number, key: string, ref: string, note: string, actor: number | null, payer?: number): Promise<{ r: 'ok' | 'dup' | 'insufficient'; src: 'free' | 'treasury' | 'personal'; fromBank?: number }> {
     if (!(amount > 0)) return { r: 'ok', src: 'free' }; const cfg = await this.cfg(); const ps = await this.paySet(c.id); const personal = cfg.personalPay && ps.consent && ps.by === c.leaderId && ps.method !== 'treasury';
     const per = async () => { const r = await this.clans.debitWalletUnlocked(c.leaderId, amount, `aihire:${key}`); return { r, src: 'personal' as const }; };
     if (ps.method === 'personal' && personal) return per();
     const t = await this.clans.debitPublic(c, amount, key, ref, note, { reserve: false, actor }); if (t === 'ok' || t === 'dup') return { r: t, src: 'treasury' };
     if (ps.method === 'treasury_first' && personal) return per();
     /* V4.3.33: kasa yetmiyorsa, YALNIZ işlemi başlatan oyuncunun o işlem için verdiği açık onayla kendi bakiyesinden (başkasından asla) */
-    if (payer && payer > 0) { const r = await this.clans.debitWalletUnlocked(payer, amount, `aihire:${key}:p${payer}`); return { r, src: 'personal' }; }
+    if (payer && payer > 0) { const r = await this.clans.debitPersonalUnlocked(payer, amount, `aihire:${key}:p${payer}`); return { r: r.r, src: 'personal', fromBank: r.fromBank }; }
     return { r: 'insufficient', src: 'treasury' };
   }
   private async mig(): Promise<void> {
@@ -153,7 +153,7 @@ export class AiHire {
     const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const t = await this.team(n); if (!t || !t.active) return { error: 'not_found' }; const cfg = await this.cfg();
     return { n: t.n, name: t.name, logo: t.logo, level: t.level, power: t.power, tier: t.tier, tierName: TIER_TR[t.tier], style: t.style, styleName: STYLE_TR[t.style], cost: cfg.price[t.tier], w: t.w, d: t.d, l: t.l, played: t.w + t.d + t.l, winPct: t.w + t.d + t.l ? Math.round((t.w / (t.w + t.d + t.l)) * 100) : null, recent: ((await this.store.kvGet(`aihire:log:${n}`)) as any[]) || [], note: 'Sonuçlar sistem simülasyon maçlarından derlenir; kazanma garantisi yoktur.' };
   }
-  async hire(uid: number, n: number, confirm: boolean, payPersonal = false): Promise<{ ok: true; hire: Hire } | Err> {
+  async hire(uid: number, n: number, confirm: boolean, payPersonal = false): Promise<{ ok: true; hire: Hire; fromBank?: number } | Err> {
     return this.clans.run(async () => {
       await this.mig(); const cfg = await this.cfg(); if (!cfg.enabled) return { error: 'disabled' }; const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'war')) return { error: 'forbidden' }; if (confirm !== true) return { error: 'confirm_required' };
       const t = await this.team(n); if (!t || !t.active) return { error: 'not_found' }; const x = await this.ctx(c); const owner = (await this.store.kvGet(`aihire:own:${n}`)) as number | undefined; const why = this.reason(t, x, c, owner); if (why) return { error: why };
@@ -163,11 +163,11 @@ export class AiHire {
       if (r.r === 'insufficient') { await this.store.kvDel(`aihire:own:${n}`); return { error: !payPersonal && (await this.paySet(c.id)).method === 'treasury' ? 'insufficient_treasury' : 'insufficient_funds' }; }
       const h: Hire = { n, uid: t.uid, name: t.name, logo: t.logo, tier: t.tier, power: t.power, style: t.style, cost, hiredAt: now, hiredBy: uid, lastPaid: now, nextDue: now + cfg.periodDays * DAY, status: 'active', slot: sl.slot, src: r.src };
       d.hires.push(h); if (cost > 0) { d.pay.push({ at: now, n, name: t.name, amount: cost, kind: 'first', ok: true, src: r.src }); d.spent += cost; } (d.hist = d.hist || []).push({ at: now, kind: 'hire', n, name: t.name, by: uid }); d.hist = d.hist.slice(-200); await this.put(c.id, d);
-      this.audit({ method: 'GAME', path: 'aihire.hire', actorUid: uid, target: c.id, after: { n, name: t.name, cost, src: r.src }, status: 200 }); return { ok: true as const, hire: h };
+      this.audit({ method: 'GAME', path: 'aihire.hire', actorUid: uid, target: c.id, after: { n, name: t.name, cost, src: r.src }, status: 200 }); return { ok: true as const, hire: h, fromBank: r.fromBank || 0 };
     });
   }
   /** Takımı değiştir: eski takım çıkar (maaşı kesilir, iade yok), yeni takım aynı kadro yerine girer; o yer için bekleme süresi başlar. */
-  async swap(uid: number, oldUid: number, newN: number, confirm: boolean, payPersonal = false): Promise<{ ok: true; hire: Hire; retryAt: number } | Err> {
+  async swap(uid: number, oldUid: number, newN: number, confirm: boolean, payPersonal = false): Promise<{ ok: true; hire: Hire; retryAt: number; fromBank?: number } | Err> {
     return this.clans.run(async () => {
       await this.mig(); const cfg = await this.cfg(); if (!cfg.enabled) return { error: 'disabled' }; const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'war')) return { error: 'forbidden' }; if (confirm !== true) return { error: 'confirm_required' };
       const d = await this.doc(c.id); const old = d.hires.find((h) => h.uid === oldUid); if (!old) return { error: 'not_found' }; const busy = (await this.busy?.(c.id).catch(() => [])) || []; if (old.status === 'ending' || busy.includes(old.uid)) return { error: 'in_war' };
@@ -178,7 +178,7 @@ export class AiHire {
       d.hires = d.hires.filter((h) => h.n !== old.n); d.ended.push({ n: old.n, name: old.name, at: now, reason: 'swapped' }); await this.store.kvDel(`aihire:own:${old.n}`);
       const h: Hire = { n: t.n, uid: t.uid, name: t.name, logo: t.logo, tier: t.tier, power: t.power, style: t.style, cost, hiredAt: now, hiredBy: uid, lastPaid: now, nextDue: now + cfg.periodDays * DAY, status: 'active', slot: old.slot, src: r.src }; d.hires.push(h);
       const retryAt = now + cfg.cooldownMin * HMIN; d.slotUntil = { ...(d.slotUntil || {}), [old.slot || 0]: retryAt }; if (cost > 0) { d.pay.push({ at: now, n: t.n, name: t.name, amount: cost, kind: 'swap', ok: true, src: r.src }); d.spent += cost; }
-      (d.hist = d.hist || []).push({ at: now, kind: 'swap', n: t.n, name: t.name, from: old.name, by: uid }); d.hist = d.hist.slice(-200); await this.put(c.id, d); this.audit({ method: 'GAME', path: 'aihire.swap', actorUid: uid, target: c.id, after: { from: old.n, to: t.n, cost }, status: 200 }); return { ok: true as const, hire: h, retryAt };
+      (d.hist = d.hist || []).push({ at: now, kind: 'swap', n: t.n, name: t.name, from: old.name, by: uid }); d.hist = d.hist.slice(-200); await this.put(c.id, d); this.audit({ method: 'GAME', path: 'aihire.swap', actorUid: uid, target: c.id, after: { from: old.n, to: t.n, cost }, status: 200 }); return { ok: true as const, hire: h, retryAt, fromBank: r.fromBank || 0 };
     });
   }
   /** Gerçek oyuncu önceliği: klan doluyken lider onayıyla bir YZ takımı çıkarılıp başvuran kabul edilir. */
@@ -212,9 +212,9 @@ export class AiHire {
       rows: d.hires.map((h) => ({ name: h.name, weekly: h.cost, lastPaid: h.lastPaid, nextDue: h.cost > 0 ? h.nextDue : 0, status: h.status, free: h.cost === 0 })), history: [...d.pay].reverse().slice(0, 60), changes: [...(d.hist || [])].reverse().slice(0, 40) };
   }
   /** Lider ödeme bekleyen takımlar için ödemeyi hemen dener (bakiye eklendiyse). */
-  async payNow(uid: number, payPersonal = false): Promise<{ ok: true; paid: number; pending: number } | Err> {
+  async payNow(uid: number, payPersonal = false): Promise<{ ok: true; paid: number; pending: number; fromBank?: number } | Err> {
     const c0 = await this.clans.clanOf(uid); if (!c0) return { error: 'no_clan' }; if (!this.clans.can(c0, uid, 'viewFinance') || !this.clans.can(c0, uid, 'war')) return { error: 'forbidden' };
-    const o = await this.tickClan(c0.id, payPersonal ? uid : undefined); return { ok: true as const, paid: o.charged, pending: o.failed };
+    const o = await this.tickClan(c0.id, payPersonal ? uid : undefined); return { ok: true as const, paid: o.charged, pending: o.failed, fromBank: o.pocket };
   }
   // ── periyodik ücret / pasif durum / 24 saat önce bildirim ──
   async tick(): Promise<{ charged: number; failed: number; ended: number }> {
@@ -222,8 +222,8 @@ export class AiHire {
     for (const e of await this.store.kvList('aihire:clan:')) { const clanId = Number(String(e.key).split(':').pop()); if (!(clanId > 0)) continue; const o = await this.tickClan(clanId); out.charged += o.charged; out.failed += o.failed; out.ended += o.ended; }
     return out;
   }
-  private async tickClan(clanId: number, payer?: number): Promise<{ charged: number; failed: number; ended: number }> {
-    const out = { charged: 0, failed: 0, ended: 0 }; const cfg = await this.cfg(); const now = this.now();
+  private async tickClan(clanId: number, payer?: number): Promise<{ charged: number; failed: number; ended: number; pocket: number }> {
+    const out = { charged: 0, failed: 0, ended: 0, pocket: 0 }; const cfg = await this.cfg(); const now = this.now();
     await this.clans.run(async () => {
       const d = await this.doc(clanId); if (!d.hires.length) return; const c = await this.clans.getPublic(clanId); let dirty = false;
       if (!c) { for (const h of [...d.hires]) { d.hires = d.hires.filter((x) => x !== h); d.ended.push({ n: h.n, name: h.name, at: now, reason: 'clan_closed' }); await this.store.kvDel(`aihire:own:${h.n}`); out.ended++; } await this.put(clanId, d); return; }
@@ -235,7 +235,7 @@ export class AiHire {
         if (h.status === 'active' && h.nextDue > now && h.nextDue - now <= cfg.noticeHours * HHOUR) { const nk = `${h.n}:${h.nextDue}`; d.notified = d.notified || {}; if (!d.notified[nk]) { d.notified[nk] = now; dirty = true; await this.notify?.(c.leaderId, `aihire:soon:${clanId}:${nk}`, 'hireDue', `${h.name} takımının haftalık maaşı (${h.cost} Altın) ${cfg.noticeHours} saat içinde tahsil edilecek.`); } }
         if (h.nextDue > now) continue;
         const key = `aihire:wk:${clanId}:${h.n}:${h.nextDue}`; const r = await this.charge(c, h.cost, key, `aihire:${h.n}`, `Yapay zekâ oyuncusu haftalık ücreti: ${h.name}`, null, payer);
-        if (r.r === 'ok' || r.r === 'dup') { const was = h.status; h.lastPaid = now; h.nextDue += cfg.periodDays * DAY; while (h.nextDue <= now) h.nextDue += cfg.periodDays * DAY; h.status = 'active'; h.src = r.src; if (r.r === 'ok') { d.pay.push({ at: now, n: h.n, name: h.name, amount: h.cost, kind: 'weekly', ok: true, src: r.src }); d.spent += h.cost; out.charged++; } dirty = true; if (was === 'passive') await this.notify?.(c.leaderId, `aihire:back:${clanId}:${key}`, 'hireBack', `${h.name} takımının maaşı ödendi, takım yeniden aktif.`); }
+        if (r.r === 'ok' || r.r === 'dup') { const was = h.status; h.lastPaid = now; h.nextDue += cfg.periodDays * DAY; while (h.nextDue <= now) h.nextDue += cfg.periodDays * DAY; h.status = 'active'; h.src = r.src; if (r.r === 'ok') { d.pay.push({ at: now, n: h.n, name: h.name, amount: h.cost, kind: 'weekly', ok: true, src: r.src }); d.spent += h.cost; out.charged++; out.pocket += r.fromBank || 0; } dirty = true; if (was === 'passive') await this.notify?.(c.leaderId, `aihire:back:${clanId}:${key}`, 'hireBack', `${h.name} takımının maaşı ödendi, takım yeniden aktif.`); }
         else { out.failed++; if (h.status === 'active') { h.status = 'passive'; dirty = true; d.pay.push({ at: now, n: h.n, name: h.name, amount: h.cost, kind: 'failed', ok: false }); await this.notify?.(c.leaderId, `aihire:pend:${clanId}:${key}`, 'hirePending', `${h.name} takımının maaşı ödenemedi (bakiye yetersiz). Takım pasif; ödeme yapılınca yeniden aktif olur. Takım klandan çıkarılmadı.`); } }
       }
       if (dirty) await this.put(clanId, d);

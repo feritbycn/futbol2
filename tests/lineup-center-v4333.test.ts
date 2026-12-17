@@ -32,4 +32,11 @@ describe('V4.3.33 Kadro Kontrol Merkezi + klan alımı ödeme onayı', () => {
     const t2 = (await w.hire.catalog()).find((x) => x.tier === 'strong')!; const wb = await w.svc.wallet(leader); wb.balance = 10; await w.svc.putWallet(leader, wb);
     expect(await w.hire.hire(leader, t2.n, true, true)).toMatchObject({ error: 'insufficient_funds' });
   });
+  it('V4.3.43: online cüzdan boşken senkronlanmış oyun parasından kişisel ödeme; tutar profilden düşer, fromBank döner, aynı bakiye iki kez harcanamaz', async () => {
+    const w = await world(); const cid = w.c.id ?? w.c.clan?.id; const [leader] = w.users;
+    const cl = await w.st.kvGet(`clan:${cid}`); cl.balance = 0; await w.st.kvPut(`clan:${cid}`, cl);
+    const t = (await w.hire.catalog()).find((x) => x.tier === 'mid')!; await w.st.kvPut(`prof:${leader}`, { money: 6_680_000 }); const wal = await w.svc.wallet(leader); wal.balance = 0; await w.svc.putWallet(leader, wal);
+    expect(await w.hire.hire(leader, t.n, true, true)).toMatchObject({ ok: true, fromBank: 1000 }); expect((await w.st.kvGet(`prof:${leader}`)).money).toBe(6_679_000);
+    await w.st.kvPut(`prof:${leader}`, { money: 100 }); const t2 = (await w.hire.catalog()).find((x) => x.tier === 'strong')!; expect(await w.hire.hire(leader, t2.n, true, true)).toMatchObject({ error: 'insufficient_funds' }); expect((await w.st.kvGet(`prof:${leader}`)).money).toBe(100);
+  });
 });

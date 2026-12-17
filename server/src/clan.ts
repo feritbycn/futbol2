@@ -85,6 +85,16 @@ export class ClanService {
     const seen: Record<string, 1> = (await this.store.kvGet(`wkeys:${uid}`)) || {}; if (seen[key]) return 'dup'; const w = await this.wallet(uid); if (!Number.isSafeInteger(amount) || amount <= 0 || w.balance < amount) return 'insufficient';
     w.balance -= amount; w.earned = Math.min(w.earned, w.balance); seen[key] = 1; await this.putWallet(uid, w); await this.store.kvPut(`wkeys:${uid}`, seen); return 'ok';
   }
+  /** Kişisel ödeme (YZ oyuncusu alımı vb.; para yakılır, kasaya/başkasına gitmez): oyuncunun açık onayıyla önce sunucuya senkronlanmış oyun parasından (profil bakiyesi), kalanı online cüzdan bakiyesinden düşer.
+   *  Profil bakiyesi hemen düşürülür (aynı bakiye iki kez harcanamaz); istemci aynı tutarı yerel bakiyesinden düşer. İdempotent anahtar. */
+  async debitPersonalUnlocked(uid: number, amount: number, key: string): Promise<{ r: 'ok' | 'dup' | 'insufficient'; fromBank: number }> {
+    const seen: Record<string, 1> = (await this.store.kvGet(`wkeys:${uid}`)) || {}; if (seen[key]) return { r: 'dup', fromBank: 0 }; if (!Number.isSafeInteger(amount) || amount <= 0) return { r: 'insufficient', fromBank: 0 };
+    const w = await this.wallet(uid); const prof = (await this.store.kvGet(`prof:${uid}`)) as { money?: number } | undefined; const pm = Math.max(0, Math.floor(Number(prof?.money) || 0)); const fromBank = Math.min(amount, pm), fromW = amount - fromBank;
+    if (w.balance < fromW) return { r: 'insufficient', fromBank: 0 };
+    if (fromBank > 0) await this.store.kvUpdate<any>(`prof:${uid}`, (cur) => ({ ...(cur || {}), money: Math.max(0, Math.floor(Number(cur?.money) || 0) - fromBank) }));
+    if (fromW > 0) { w.balance -= fromW; w.earned = Math.min(w.earned, w.balance); await this.putWallet(uid, w); }
+    seen[key] = 1; await this.store.kvPut(`wkeys:${uid}`, seen); return { r: 'ok', fromBank };
+  }
   /** Kazanılmış (turnuva/ödül) oyun TL'si: bağış sayılabilir. Yönetici düzeltmesi 'earned' değildir. */
   async creditWallet(uid: number, amount: number, origin: 'earned' | 'admin', key: string, diamonds = 0) {
     return this.lock(async () => { const seen: Record<string, 1> = (await this.store.kvGet(`wkeys:${uid}`)) || {}; if (seen[key]) return false; const w = await this.wallet(uid); w.balance += amount; if (origin === 'earned') w.earned += Math.max(0, amount); w.diamonds += diamonds; if (w.balance < 0) return false; if (w.earned > w.balance) w.earned = w.balance; seen[key] = 1; await this.store.kvPut(`wkeys:${uid}`, seen); await this.putWallet(uid, w); return true; });
