@@ -28,6 +28,12 @@ export interface RankCfg { disabled: { user: string[]; clan: string[] }; default
 export class GlobalRank {
   private cache = new Map<string, { at: number; rows: Raw[] }>();
   private inflight = new Map<string, Promise<Raw[]>>();
+  private aiCache = new Map<string, { at: number; sig: string; p: Promise<any[]> }>();
+  /** Yapay zekâ satırları her istekte yeniden hesaplanmasın: kısa süreli önbellek + eşzamanlı istek tekilleştirme. */
+  private async aiRowsCached(scope: Scope, ttl: number): Promise<any[]> {
+    const sig = JSON.stringify(await this.ai!.cfg().catch(() => null)); const e = this.aiCache.get(scope); if (e && e.sig === sig && this.now() - e.at < ttl) return e.p;
+    const p = this.ai!.rows(scope).catch(() => [] as any[]); this.aiCache.set(scope, { at: this.now(), sig, p }); return p;
+  }
   ai?: import('./aiRivals').AiRivals;
   pids?: { ensure(uid: number): Promise<string>; byCode(c: string): Promise<number | undefined> };
   constructor(private store: Store, private clans: ClanService, private contrib: ClanContrib, private src: Sources = {}, private now: () => number = Date.now, private ttlMs = 15_000) {}
@@ -38,7 +44,7 @@ export class GlobalRank {
     if (!p.reason || String(p.reason).trim().length < 3) return { ok: false, err: 'reason_required' }; const b = await this.cfg(); const n: RankCfg = { ...b, disabled: { ...b.disabled }, defaultCat: { ...b.defaultCat } };
     for (const sc of ['user', 'clan'] as const) { const all: readonly string[] = sc === 'clan' ? CLAN_CATS : USER_CATS; const d = p.disabled?.[sc]; if (d) { if (!Array.isArray(d) || d.some((x) => !all.includes(x))) return { ok: false, err: 'bad_category' }; n.disabled[sc] = [...new Set(d)]; } const dc = p.defaultCat?.[sc]; if (dc) { if (!all.includes(dc)) return { ok: false, err: 'bad_category' }; n.defaultCat[sc] = dc; } if (!all.some((c) => !n.disabled[sc].includes(c))) return { ok: false, err: 'all_disabled' }; if (n.disabled[sc].includes(n.defaultCat[sc])) n.defaultCat[sc] = all.find((c) => !n.disabled[sc].includes(c))!; }
     if (p.pageSize != null) { if (!Number.isInteger(p.pageSize) || p.pageSize < 5 || p.pageSize > PAGE_MAX) return { ok: false, err: 'bad_page_size' }; n.pageSize = p.pageSize; } if (p.refreshSec != null) { if (!Number.isInteger(p.refreshSec) || p.refreshSec < 5 || p.refreshSec > 3600) return { ok: false, err: 'bad_refresh' }; n.refreshSec = p.refreshSec; }
-    n.updatedAt = this.now(); n.by = actor; await this.store.kvPut('rank:cfg', n); this.cache.clear(); this.audit?.({ method: 'GAME', path: 'rank.cfg', admin: actor, before: { disabled: b.disabled, defaultCat: b.defaultCat, pageSize: b.pageSize, refreshSec: b.refreshSec }, after: { disabled: n.disabled, defaultCat: n.defaultCat, pageSize: n.pageSize, refreshSec: n.refreshSec }, reason: String(p.reason).slice(0, 200), status: 200 }); return { ok: true, cfg: n };
+    n.updatedAt = this.now(); n.by = actor; await this.store.kvPut('rank:cfg', n); this.cache.clear(); this.aiCache.clear(); this.audit?.({ method: 'GAME', path: 'rank.cfg', admin: actor, before: { disabled: b.disabled, defaultCat: b.defaultCat, pageSize: b.pageSize, refreshSec: b.refreshSec }, after: { disabled: n.disabled, defaultCat: n.defaultCat, pageSize: n.pageSize, refreshSec: n.refreshSec }, reason: String(p.reason).slice(0, 200), status: 200 }); return { ok: true, cfg: n };
   }
   isolate?: (uid: number) => Promise<boolean>; // test kariyeri sıralamadan ayrı tutulur
   private async userOk(uid: number) { const u = await this.store.byId(uid); if (!u || u.banned || u.guest) return null; if (this.isolate && (await this.isolate(uid))) return null; return u; }
@@ -112,7 +118,7 @@ export class GlobalRank {
     // Filtreler (Arkadaşlar / Ülke) gerçek global sırayı KORUR; yalnız görünen kümeyi daraltır. Yalnız kullanıcı sıralamasında; veri yoksa süzgeç boş küme döner (sahte sonuç yok).
     let allow: Set<number> | null = null; if (q.scope === 'user' && q.filter === 'friends') allow = new Set([...(this.friendIds ? await this.friendIds(uid) : []), uid]); else if (q.scope === 'user' && q.filter === 'country') { const my = (await this.store.clubOf(uid))?.country; allow = new Set(); if (my) for (const r of all) if ((await this.store.clubOf(r.id))?.country === my) allow.add(r.id); }
     // Aşama 63: simülasyon rakipler YALNIZ haftalık sportif genel görünümde ve süzgeçsiz listelenir. Gerçek sıra/ödül sırası (`all`, `idx`) yalnız gerçek oyunculardan hesaplanır.
-    const aiRows = this.ai && q.ai !== false && per === 'wk' && q.cat === 'sport' && !allow ? await (await this.ai.rows(q.scope).catch(() => [])).filter((r) => q.scope === 'user' || r.score > 0) : [];
+    const aiRows = this.ai && q.ai !== false && per === 'wk' && q.cat === 'sport' && !allow ? (await this.aiRowsCached(q.scope, ttl)).filter((r) => q.scope === 'user' || r.score > 0) : [];
     const gen: Raw[] = aiRows.length ? this.merge(all, aiRows) : all; const gIdx = myId == null ? -1 : gen.findIndex((r) => r.id === myId);
     const base = allow ? all.map((r, i) => ({ r, rank: i + 1 })).filter(({ r }) => allow!.has(r.id)) : gen.map((r, i) => ({ r, rank: i + 1 }));
     const view = term ? base.filter(({ r }) => r.id === pu || r.name.toLocaleLowerCase('tr-TR').includes(term) || (r.tag || '').toLocaleLowerCase('tr-TR') === term || (r.clan?.name || '').toLocaleLowerCase('tr-TR').includes(term)) : base;
@@ -160,7 +166,7 @@ export class GlobalRank {
   async lastWeek(): Promise<{ week: number; closedAt: number; users: any[]; clans: any[] } | null> { await this.closeWeek(); const k = await this.store.kvGet('rank:wkarch:last') as number | undefined; return k ? ((await this.store.kvGet(`rank:wkarch:${k}`)) as any) || null : null; }
   /** Geçmiş haftalar (admin): hafta no, kapanış zamanı, ilk 3. */
   async weekHistory(n = 12) { await this.closeWeek(); const last = ((await this.store.kvGet('rank:wkarch:last')) as number | undefined) || 0; const out: any[] = []; for (let w = last; w > 0 && out.length < n && w > last - 60; w--) { const d: any = await this.store.kvGet(`rank:wkarch:${w}`); if (d) out.push({ week: d.week, closedAt: d.closedAt, users: d.users.slice(0, 3), clans: d.clans.slice(0, 3) }); } return out; }
-  invalidate() { this.cache.clear(); }
+  invalidate() { this.cache.clear(); this.aiCache.clear(); }
 }
 const weekKey = (t: number) => { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); }; // SkorX'in hafta anahtarıyla aynı
 void S; void periodKey;
