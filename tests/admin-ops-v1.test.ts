@@ -48,11 +48,11 @@ describe('admin operasyonları', () => {
     const r: any = await ops.queue(a, 'restore', { ts }, 'geri yükleme', 'adm'); expect(r.ok).toBe(true); expect((await ops.queue(a, 'restore', { ts: 1 }, 'x yy', 'adm') as any).error).toBe('no_snapshot'); expect((await ops.snapshot(a, ts))!.data).toContain('777');
     expect(await ops.snapshot(b, ts)).toBeUndefined();
   });
-  it('profil taşıma: yedek yönergesi + altın + satın alma + seviye + isim geçmişi hedefe gider, kaynak yasaklanır, sebep zorunlu', async () => {
+  it('profil taşıma: yedek yönergesi + altın + satın alma + seviye + isim geçmişi hedefe gider, kaynak yasaklanmaz ama boşaltılır, sebep zorunlu', async () => {
     const { ops, a, b, st } = await mk(); await ops.backup(a, save({ money: 900, managerLevel: 12 })); await st.kvPut(`gold:${a}`, { real: 300, test: 0 }); await st.kvPut('pur:tokenAAAA1', { token: 'tokenAAAA1', userId: String(a), sku: 'gold_300', gold: 300, state: 'granted', test: false, at: 5 }); await st.kvPut(`level:${a}`, 12); await ops.sync(a, undefined, { username: 'Eski', club: 'Eski FK' });
     expect(((await ops.transfer(a, b, '', 'adm')) as any).error).toBe('reason_required'); expect(((await ops.transfer(a, a, 'x yy', 'adm')) as any).error).toBe('same_user');
     const r: any = await ops.transfer(a, b, 'telefon değişikliği', 'adm'); expect(r.ok).toBe(true); expect(r.moved).toEqual(expect.arrayContaining(['kayıt (yedek)', 'altın bakiyesi', '1 satın alma kaydı', 'sunucu seviyesi', 'isim geçmişi']));
-    expect(await st.kvGet(`gold:${b}`)).toEqual({ real: 300, test: 0 }); expect(await st.kvGet(`gold:${a}`)).toEqual({ real: 0, test: 0 }); expect((await st.kvGet('pur:tokenAAAA1')).userId).toBe(String(b)); expect(await st.kvGet(`level:${b}`)).toBe(12); expect((await st.byId(a))!.banned).toBe(true);
+    expect(await st.kvGet(`gold:${b}`)).toEqual({ real: 300, test: 0 }); expect(await st.kvGet(`gold:${a}`)).toEqual({ real: 0, test: 0 }); expect((await st.kvGet('pur:tokenAAAA1')).userId).toBe(String(b)); expect(await st.kvGet(`level:${b}`)).toBe(12); expect((await st.byId(a))!.banned).toBeFalsy(); expect(await st.kvGet(`level:${a}`)).toBe(1);
     expect((await ops.pending(b))[0].type).toBe('restore'); expect((await ops.transfers())[0]).toMatchObject({ from: a, to: b, reason: 'telefon değişikliği' });
   });
   it('cihaz taşıma: kimlik yeni hesaba bağlanır; eski sahipten düşer; sebep ve biçim zorunlu; aynı cihazdaki hesaplar görünür', async () => {

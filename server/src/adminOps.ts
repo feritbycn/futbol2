@@ -177,7 +177,7 @@ export class PlayerOps {
   async sameDevice(uid: number) { const devs = ((await this.store.kvGet(`devh:${uid}`)) as { deviceId: string }[] | undefined) || []; const out = new Set<number>(); for (const d of devs) for (const o of ((await this.store.kvGet(`devidx:${d.deviceId}`)) as number[] | undefined) || []) if (o !== uid) out.add(o); return [...out]; }
 
   // ---------- Cihaz / profil taşıma ----------
-  /** Eski hesabın profilini yeni hesaba taşır: son yedek "restore" yönergesi olarak hedefe gider; satın alımlar, altın bakiyesi, seviye ve klan kilidi taşınır; kaynak devre dışı bırakılır. */
+  /** Eski hesabın profilini yeni hesaba taşır: son yedek "restore" yönergesi olarak hedefe gider; satın alımlar, altın bakiyesi, seviye ve klan kilidi taşınır; kaynak hesap boşaltılır (yasaklanmaz). */
   async transfer(fromUid: number, toUid: number, reason: string, by: string): Promise<{ ok: true; moved: string[]; directive?: string } | { error: string }> {
     if (fromUid === toUid) return { error: 'same_user' }; const a = await this.store.byId(fromUid), b = await this.store.byId(toUid); if (!a || !b) return { error: 'no_user' }; if (!String(reason || '').trim()) return { error: 'reason_required' };
     const moved: string[] = []; const snaps = await this.snapshots(fromUid); let directive: string | undefined;
@@ -188,7 +188,7 @@ export class PlayerOps {
     if (await this.clanUnlocked(fromUid)) await this.store.kvPut(`clanunlock:${toUid}`, true);
     const nm = ((await this.store.kvGet(`nameh:${fromUid}`)) as any[] | undefined) || []; if (nm.length) { const tn = ((await this.store.kvGet(`nameh:${toUid}`)) as any[] | undefined) || []; await this.store.kvPut(`nameh:${toUid}`, [...tn, ...nm.map((x) => ({ ...x, from: fromUid }))].slice(-60)); moved.push('isim geçmişi'); }
     const rec = { at: this.now(), from: fromUid, to: toUid, reason: reason.trim(), by, moved, directive }; await this.store.kvPut(`xfer:${pad(this.now(), 15)}`, rec);
-    await this.store.ban(fromUid, true); moved.push('kaynak hesap yasaklandı'); return { ok: true as const, moved, directive };
+    /* V4.3.49: kaynak hesap yasaklanmaz; veri hedefe TAŞINDIĞI için kaynak boşaltılır (çift kullanım olmaz), hesap açık kalır */ const sq = await this.queue(fromUid, 'patch', { set: { money: 0, diamonds: 0, gold: 0, managerLevel: 1, xp: 0 }, clear: ['cards', 'packs', 'goldItems', 'inventory'] }, `Taşıma sonrası boşaltma (#${fromUid}→#${toUid}): ${reason}`, by); if ('ok' in sq) moved.push('kaynak hesap boşaltıldı (yasaklanmadı)'); await this.store.kvPut(`level:${fromUid}`, 1); return { ok: true as const, moved, directive };
   }
   async transfers() { return (await this.store.kvList('xfer:')).map((x) => x.value).sort((a, b) => b.at - a.at).slice(0, 200); }
   /** Cihaz kimliği taşıma: kimlik başka hesaba bağlanır (kayıt/ban denetiminde "aynı cihaz" ilişkisi için). */
