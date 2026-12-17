@@ -4,6 +4,7 @@ import * as V34 from '../web-app/src/game/v34';
 import * as Cal from '../web-app/src/game/calendar';
 import * as TW from '../web-app/src/game/transferWindow';
 import * as WM from '../web-app/src/game/worldmkt';
+import { transferMode as __tm } from '@fi/shared'; __tm.alwaysOpen = false; // V4.3.47: bu dosya ESKİ dönem mantığını test eder (varsayılan artık 7/24 açık)
 const mk = () => G.newSave({ lang: 'tr', username: 'ScD', guest: true, club: { name: 'Test FK', short: 'TFK', country: 'TR', leagueId: 'M-TR-4', gender: 'M', colors: ['#123456', '#ffcc00'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: 'A', slogan: '' } } as any);
 const openWin = (s: G.Save) => { for (let d = 0; d < 400; d++) { Cal.calOf(s).day = d; if (TW.status(s).open) return; } };
 const pick = (s: G.Save) => { const r = WM.search(s, {} as any); const x = r.find((y) => y.club !== null && V34.candidate(s, y.p.id)?.available); return x!.p.id; };

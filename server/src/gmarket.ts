@@ -5,14 +5,18 @@ import { isValidPrice, GM, POOLS, poolFor, listingPool, refValue, priceBand, com
 export type LStatus = 'checking' | 'waiting' | 'active' | 'sold' | 'expired' | 'cancelled' | 'review';
 export interface Listing { id: string; assetId: string; sellerId: string; pool: Pool; price: number; ref: number; snap: Snap & { name: string; rarity?: string }; status: LStatus; card?: any; createdAt: number; publishAt: number; expiresAt: number; closedAt?: number; buyerId?: string; net?: number; commission?: number; fav?: number }
 export interface Ledger { key: string; userId: string; kind: 'sale' | 'purchase' | 'commission' | 'earn' | 'refund' | 'hold' | 'release' | 'sellon'; amount: number; ref: string; at: number }
-type Err = 'disabled' | 'not_eligible' | 'under_review' | 'price_out_of_band' | 'limit' | 'in_match' | 'locked' | 'not_found' | 'not_active' | 'own_listing' | 'no_funds' | 'wrong_pool' | 'risk' | 'bad_input' | 'rate_limited' | 'already' | 'window_closed' | 'price_step' | 'relation_block' | 'bad_card';
-export interface GmCfg { bandEnabled: boolean; bandMinPct: number; bandMaxPct: number; commissionPct: number; hold24h: boolean; holdHours: number; delayMinMin: number; delayMaxMin: number; valueMinSample: number; valueWindowDays: number; valueRefreshMin: number; relationBlockDays: number; version: number; updatedAt: number; by: string }
-export const GM_CFG_DEFAULTS: GmCfg = { bandEnabled: false, bandMinPct: 70, bandMaxPct: 130, commissionPct: 5, hold24h: false, holdHours: 24, delayMinMin: 5, delayMaxMin: 20, valueMinSample: 5, valueWindowDays: 7, valueRefreshMin: 30, relationBlockDays: 7, version: 1, updatedAt: 0, by: '' };
-export function validateGmCfg(c: Partial<GmCfg>): string[] { const e: string[] = []; const num = (k: keyof GmCfg, lo: number, hi: number) => { const v = c[k] as any; if (v !== undefined && !(typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi)) e.push(String(k)); }; num('bandMinPct', 10, 100); num('bandMaxPct', 100, 500); num('commissionPct', 0, 20); num('holdHours', 1, 168); num('delayMinMin', 0, 60); num('delayMaxMin', 0, 120); num('valueMinSample', 1, 100); num('valueWindowDays', 1, 30); num('valueRefreshMin', 1, 1440); num('relationBlockDays', 0, 60); if (c.delayMinMin !== undefined && c.delayMaxMin !== undefined && c.delayMaxMin < c.delayMinMin) e.push('delayMaxMin'); for (const k of ['bandEnabled', 'hold24h'] as const) if (c[k] !== undefined && typeof c[k] !== 'boolean') e.push(k); return e; }
+type Err = 'disabled' | 'not_eligible' | 'under_review' | 'price_out_of_band' | 'limit' | 'in_match' | 'locked' | 'not_found' | 'not_active' | 'own_listing' | 'no_funds' | 'wrong_pool' | 'risk' | 'bad_input' | 'rate_limited' | 'already' | 'window_closed' | 'price_step' | 'relation_block' | 'bad_card' | 'level_locked';
+export interface GmCfg { minLevel: number; bandEnabled: boolean; bandMinPct: number; bandMaxPct: number; commissionPct: number; hold24h: boolean; holdHours: number; delayMinMin: number; delayMaxMin: number; valueMinSample: number; valueWindowDays: number; valueRefreshMin: number; relationBlockDays: number; version: number; updatedAt: number; by: string }
+export const GM_CFG_DEFAULTS: GmCfg = { minLevel: 5, bandEnabled: false, bandMinPct: 70, bandMaxPct: 130, commissionPct: 5, hold24h: false, holdHours: 24, delayMinMin: 5, delayMaxMin: 20, valueMinSample: 5, valueWindowDays: 7, valueRefreshMin: 30, relationBlockDays: 7, version: 1, updatedAt: 0, by: '' };
+export function validateGmCfg(c: Partial<GmCfg>): string[] { const e: string[] = []; const num = (k: keyof GmCfg, lo: number, hi: number) => { const v = c[k] as any; if (v !== undefined && !(typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi)) e.push(String(k)); }; num('minLevel', 1, 100); num('bandMinPct', 10, 100); num('bandMaxPct', 100, 500); num('commissionPct', 0, 20); num('holdHours', 1, 168); num('delayMinMin', 0, 60); num('delayMaxMin', 0, 120); num('valueMinSample', 1, 100); num('valueWindowDays', 1, 30); num('valueRefreshMin', 1, 1440); num('relationBlockDays', 0, 60); if (c.delayMinMin !== undefined && c.delayMaxMin !== undefined && c.delayMaxMin < c.delayMinMin) e.push('delayMaxMin'); for (const k of ['bandEnabled', 'hold24h'] as const) if (c[k] !== undefined && typeof c[k] !== 'boolean') e.push(k); return e; }
 export class GlobalMarket {
   private chain: Promise<unknown> = Promise.resolve();
   /** Aşama 37: iki hesap arasında görünürlük/satın alma engeli (arkadaş, aynı klan, son N gün içinde biten bağ, bağlı hesap). Tek başına IP kanıt sayılmaz. app.ts bağlar. */
   blocked?: (a: string, b: string) => Promise<boolean>; audit?: (e: any) => void;
+  /** V4.3.47: yönetici seviyesi (sunucu otoritesi). Tanımlı değilse seviye kilidi uygulanmaz (testler). */
+  levelOf?: (uid: string) => Promise<number>;
+  /** Seviye kilidi: Global Pazar minLevel'e (varsayılan 5) kadar kapalıdır; hem liste/satın alma hem gezinme sunucuda reddeder. */
+  async levelGate(uid: string): Promise<{ ok: true } | { ok: false; minLevel: number; level: number }> { const c = await this.cfg(); if (!this.levelOf) return { ok: true }; const lv = Number(await this.levelOf(uid)) || 1; return lv >= c.minLevel ? { ok: true } : { ok: false, minLevel: c.minLevel, level: lv }; }
   constructor(private store: Store, private now: () => number = Date.now, private rnd: () => number = Math.random, private enabled: () => Promise<boolean> = async () => true, private central?: import('./ledger').CentralLedger, private windowOpen: () => Promise<boolean> = async () => true) {}
   async cfg(): Promise<GmCfg> { const c = ((await this.store.kvGet('gm:cfg')) as Partial<GmCfg> | undefined) || {}; return { ...GM_CFG_DEFAULTS, ...c } as GmCfg; }
   async setCfg(p: Partial<GmCfg> & { reason?: string }, by: string): Promise<{ ok: true; cfg: GmCfg } | { ok: false; err: string }> {
@@ -34,6 +38,7 @@ export class GlobalMarket {
   // ---- ilan ----
   async list(uid: string, o: { assetId: string; source: AssetSource | string; snap: Listing['snap']; price: number; inMatch?: boolean; accountCreatedAt?: number; card?: any }): Promise<{ ok: boolean; err?: Err; listing?: Listing }> {
     return this.lock(async () => {
+      if (!(await this.levelGate(uid)).ok) return { ok: false, err: 'level_locked' };
       await this.sweep(); // süresi dolan ilanın kilidi açılmış olsun; aynı futbolcu yeni fiyatla yeniden satışa çıkabilsin
       { const c = o.card; if (!c || typeof c !== 'object' || String(c.id) !== o.assetId || String(c.name) !== String(o.snap?.name) || Number(c.ovr) !== Number(o.snap?.ovr) || String(c.position) !== String(o.snap?.position) || JSON.stringify(c).length > 12_000) return { ok: false, err: 'bad_card' }; } // teslim edilecek kart ilan özetiyle tutarlı olmalı
       if (!(await this.enabled())) return { ok: false, err: 'disabled' };
@@ -59,6 +64,7 @@ export class GlobalMarket {
   // V4.3.44: ilan iptali ve fiyat düzenleme YOKTUR. İlan yalnız satılır ya da süresi dolar (sweep kilidi açar).
   // ---- gezinme (alıcı havuzu sunucudan; satıcı kimliği asla dönmez) ----
   async browse(uid: string, q: { pos?: string; minOvr?: number; maxOvr?: number; minAge?: number; maxAge?: number; country?: string; gender?: string; minPrice?: number; maxPrice?: number; sort?: string; page?: number; size?: number }) {
+    { const g = await this.levelGate(uid); if (!g.ok) return { pool: poolFor(uid), snapshot: 0, total: 0, page: 0, items: [] as any[], locked: true as const, minLevel: g.minLevel, level: g.level }; }
     await this.sweep(); const pool = poolFor(uid); const slot = Math.floor(this.now() / GM.refreshMs) * GM.refreshMs; // 5 dk snapshot: slot başından sonra yayınlananlar sonraki yenilemede görünür
     let rows = (await this.all()).filter((l) => l.status === 'active' && poolFor(l.sellerId) !== pool && l.sellerId !== uid && l.publishAt <= slot); // V4.3.44: ilan yalnız SATICININ kendi havuzundaki alıcılara kapalıdır (kendi/aynı havuz hesabı satın alamaz); diğer tüm uygun alıcılar görür
     if (this.blocked) { const keep: Listing[] = []; for (const l of rows) if (!(await this.blocked(uid, l.sellerId))) keep.push(l); rows = keep; } /* arkadaş/klan/bağlı hesap ilanını görmez */
@@ -70,6 +76,7 @@ export class GlobalMarket {
   // ---- satın alma: tek atomik adım ----
   async buy(uid: string, id: string, quoted?: number): Promise<{ ok: boolean; err?: Err; assetId?: string; paid?: number }> {
     return this.lock(async () => {
+      if (!(await this.levelGate(uid)).ok) return { ok: false, err: 'level_locked' };
       if (!(await this.enabled())) return { ok: false, err: 'disabled' };
       if (!(await this.windowOpen())) return { ok: false, err: 'window_closed' }; // V4.0.3: kapalı dönemde satın alma/tescil sunucuda reddedilir
       await this.sweep(); const l: Listing | undefined = await this.store.kvGet(`gm:l:${id}`); if (!l) return { ok: false, err: 'not_found' }; if (l.status !== 'active') return { ok: false, err: 'not_active' };
@@ -124,6 +131,8 @@ export class GlobalMarket {
       out = { enough: true, n: use.length, value: Math.round(wm), low: sorted[Math.floor(sorted.length * 0.1)].price, high: sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.9) - 1)].price, series, refreshedAt: now, note: 'Satılan benzer oyunculardan tahmin; garanti değildir.' }; }
     await this.store.kvPut(key, out); return out;
   }
+  /** V4.3.47: favori ilanlar (yalnız hâlâ yayında olanlar; satıcı bilgisi dönmez). */
+  async favItems(uid: string) { await this.sweep(); const ids = (await this.store.kvList(`gm:fav:${uid}:`)).filter((r) => r.value).map((r) => r.key.split(':').slice(-1)[0]); const out: any[] = []; for (const id of ids) { const l: Listing | undefined = await this.store.kvGet(`gm:l:${id}`); if (l && l.status === 'active' && l.sellerId !== uid) out.push({ id: l.id, price: l.price, ref: l.ref, snap: l.snap, view: l.card ? { portrait: l.card.portrait, stars: l.card.stars, level: l.card.level } : undefined, expiresAt: l.expiresAt, kind: 'user' as const }); } return { items: out, ids }; }
   async fav(uid: string, id: string, on: boolean) { await this.store.kvPut(`gm:fav:${uid}:${id}`, on ? { at: this.now() } : null); }
 }
 export { POOLS };

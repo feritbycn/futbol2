@@ -477,6 +477,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const gmUser = (q: any) => (q as any).user.id as string;
   gm.audit = (e) => adminAuth.audit(e);
   { const sw = () => { void gm.sweep().catch(() => undefined); }; setInterval(sw, 60_000).unref?.(); } // süresi dolan ilanların kilidi otomatik açılsın
+  gm.levelOf = async (uid) => (((await store.kvGet(`level:${uid}`)) as number | undefined) ?? (await store.byId(Number(uid)))?.managerLevel ?? 1);
   gm.blocked = async (a: string, b: string) => { const A = Number(a), B = Number(b); if (!A || !B || A === B) return false; const c = await gm.cfg(); const now = (cfg.now || Date.now)();
     const fr = await socialSvc?.list(A).then((x: any) => (x.friends || []).some((f: any) => Number(f.id) === B)).catch(() => false); if (fr) return true;
     const ca = await clans.clanOf(A), cb = await clans.clanOf(B); if (ca && cb && ca.id === cb.id) return true;
@@ -505,6 +506,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/admin/market/retention', admin, async (_q, r) => r.json(await mops.retention()));
   app.get('/admin/gm/cfg', admin, async (_q, r) => r.json({ cfg: await gm.cfg() }));
   app.put('/admin/gm/cfg', admin, async (q, r) => { const o = await gm.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/api/gm/favs', auth, async (q, r) => r.json(await gm.favItems(gmUser(q))));
   app.post('/api/gm/fav', auth, async (q, r) => { await gm.fav(gmUser(q), String(q.body?.id || ''), !!q.body?.on); r.json({ ok: true }); });
   app.post('/api/gm/test-credit', auth, async (q, r) => { if (process.env.GM_TEST_MODE !== '1') return r.status(403).json({ ok: false, err: 'test_mode_off' }); r.json({ ok: await gm.earn(gmUser(q), 1_000_000, `test:${gmUser(q)}:${Math.floor((cfg.now || Date.now)() / 86400_000)}`) }); });
   // 27: kurgusal karar PDF'i (kimlik doğrulamalı, sunucuda üretilir; girdi sınırlandırılır)

@@ -5,6 +5,7 @@ import * as TW from '../web-app/src/game/transferWindow';
 import * as WM from '../web-app/src/game/worldmkt';
 import * as Cal from '../web-app/src/game/calendar';
 import { mkSave } from './simlib';
+import { transferMode as __tm } from '@fi/shared'; __tm.alwaysOpen = false; // V4.3.47: bu dosya ESKİ dönem mantığını test eder (varsayılan artık 7/24 açık)
 
 const setDay = (s: G.Save, d: number) => { Cal.calOf(s).day = d; };
 describe('V4.0.3 kariyer: kapalı dönemde serbest oyuncu istisnası', () => {

@@ -13,7 +13,10 @@ export function fmtLeft(ms: number): string { const s = Math.max(0, Math.floor(m
 const dts = (t: number) => new Date(t).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
 export const SCOPE_NOTE = { career: ['Kariyer takvimine bağlı', 'Tied to the career calendar'], online: ['Sunucu takvimi • Pzt 00:00 – Per 00:00', 'Server calendar • Mon–Wed'], clan: ['Sunucu takvimi • klan kasası ve yetkilerle', 'Server calendar • clan treasury & roles'] } as const;
 /** Kompakt dönem durumu kartı (3 alan için ortak). Açık: yeşil/altın; kapalı: sade kilit/kırmızı; son gün: sıcak altın/turuncu (ince, sürekli yanıp sönmez). */
-export function TransferStatusCard({ scope, compact }: { scope: 'career' | 'online' | 'clan'; compact?: boolean }) {
+export function TransferStatusCard({ scope: _scope, compact: _compact }: { scope: 'career' | 'online' | 'clan'; compact?: boolean }) {
+  return null; // V4.3.47: transfer dönemi kaldırıldı (Global Pazar 7/24); geri sayım/uyarı kartı yok
+}
+export function TransferStatusCardLegacy({ scope, compact }: { scope: 'career' | 'online' | 'clan'; compact?: boolean }) {
   const s = useStore((x) => x.save as G.Save | null); const sv = useServerWindows(); const [, tick] = useState(0);
   useEffect(() => { if (scope === 'career') return; const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, [scope]);
   const lang = getLang() === 'tr' ? 'tr' : 'en';

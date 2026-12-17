@@ -159,10 +159,10 @@ export const NAV_ITEMS: [string, string, string][] = [...TABS, FRIENDS_ITEM, ['c
 /** Transfer Pazarı rozeti: kayıttaki bekleyen (işlem bekleyen) transfer bildirimleri. */
 export const transferBadge = (s: any): number => (s ? NL.pending(s).filter((x) => x.cat === 'transfer').length : 0);
 export function Nav() {
-  const sc = useStore((s) => s.screen), root = useStore((s) => s.root), go = useStore((s) => s.go), save = useStore((s) => s.save), openMarket = useStore((s) => s.openMarket);
+  const sc = useStore((s) => s.screen), root = useStore((s) => s.root), go = useStore((s) => s.go), save = useStore((s) => s.save);
   const nb = transferBadge(save); const fb = useFriendsBadge((x) => x.n);
   return (
-    <nav className="nav" aria-label="main"><div className="nav-main">{NAV_ITEMS.map(([id, ic, k]) => <button key={id} className={sc === id || (id === 'center' && sc === 'more') || ROUTE_MAP[sc]?.main === id ? 'on' : ''} onClick={() => (id === 'transfer' ? openMarket() : root(id))} aria-haspopup={id === 'transfer' ? 'dialog' : undefined} aria-label={t(k)}><span className="ni"><Icon name={ic} size={22} />{id === 'transfer' && nb > 0 && <i className="nbadge">{nb > 99 ? '99+' : nb}</i>}{id === 'friends' && fb > 0 && <i className="nbadge">{badgeText(fb)}</i>}</span><span className="nl">{id === 'transfer' ? t('nav.marketShort') : t(k)}</span></button>)}</div>
+    <nav className="nav" aria-label="main"><div className="nav-main">{NAV_ITEMS.map(([id, ic, k]) => <button key={id} className={sc === id || (id === 'center' && sc === 'more') || ROUTE_MAP[sc]?.main === id ? 'on' : ''} onClick={() => (id === 'transfer' ? root('gmarket') : root(id))} aria-label={t(k)}><span className="ni"><Icon name={ic} size={22} />{id === 'transfer' && nb > 0 && <i className="nbadge">{nb > 99 ? '99+' : nb}</i>}{id === 'friends' && fb > 0 && <i className="nbadge">{badgeText(fb)}</i>}</span><span className="nl">{id === 'transfer' ? t('nav.marketShort') : t(k)}</span></button>)}</div>
       <i className="nav-sep" aria-hidden /><button className={`nav-set${sc === 'settings' || ROUTE_MAP[sc]?.main === 'settings' ? ' on' : ''}`} onClick={() => go('settings')} aria-label={t('nav.settings')}><span className="ni"><Icon name="gear" size={20} /></span><span className="nl">{t('nav.settings')}</span></button>
     </nav>
   );

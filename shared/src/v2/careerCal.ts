@@ -18,7 +18,10 @@ export const TRANSFER_WINDOWS: TransferWindow[] = [
   { kind: 'summer', from: dayOf(1, WIN_Y, 6, 1), to: dayOf(1, WIN_Y, 8, 16) - 1 },
   { kind: 'winter', from: dayOf(1, WIN_Y + 1, 0, 1), to: dayOf(1, WIN_Y + 1, 1, 1) - 1 },
 ];
-export const windowOpen = (day: number) => TRANSFER_WINDOWS.some((w) => day >= w.from && day <= w.to);
+/** V4.3.47: transfer dönemi kısıtı yok (Global Pazar 7/24). */
+/** Eski dönem mantığı korunur (veri/geri dönüş); yalnız eski dönem testleri alwaysOpen=false yapar. */
+export const transferMode = { alwaysOpen: true };
+export const windowOpen = (day: number) => transferMode.alwaysOpen || TRANSFER_WINDOWS.some((w) => day >= w.from && day <= w.to);
 export interface MonthCell { day: number | null; y: number; m: number; d: number; inMonth: boolean }
 /** Pazartesi başlangıçlı 6x7 ay ızgarası. */
 export function monthGrid(season: number, y: number, m: number): MonthCell[] {

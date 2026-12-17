@@ -14,7 +14,7 @@ describe('14/20 Transfer Pazarı seçim penceresi', () => {
     expect(mp).toContain('getSess()'); expect(mp).toContain('/api/gm/browse'); expect(mp).toContain("'guest'"); expect(mp).toContain("'offline'");
   });
   it('Nav Transfer pazar penceresini açar, App render eder, store durumu var, görseller mevcut', () => {
-    expect(nav).toContain('openMarket()'); expect(app).toContain('<MarketPicker />'); expect(st).toContain('marketOpen');
+    expect(nav).toContain("root('gmarket')"); /* V4.3.47: Transfer menüsü doğrudan Global Pazar'a gider */ expect(app).toContain('<MarketPicker />'); expect(st).toContain('marketOpen');
     expect(r('web-app/public/assets/market/online_pazar.webp').length).toBeGreaterThan(1000); expect(r('web-app/public/assets/market/kariyer_pazari.webp').length).toBeGreaterThan(1000);
   });
 });

@@ -6,6 +6,7 @@ import * as D from '../web-app/src/game/discipline';
 import * as MS from '../web-app/src/game/matchservice';
 import { useStore } from '../web-app/src/game/store';
 import { simulateMatch } from '@fi/match-engine';
+import { transferMode as __tm } from '@fi/shared'; __tm.alwaysOpen = false; // V4.3.47: bu dosya ESKİ dönem mantığını test eder (varsayılan artık 7/24 açık)
 
 const noCups = (s: any) => { s.cups = { rights: [], eds: [], archive: [] }; return s; }; // lig takvimi testleri kupasız; kupa birleşimi v3-stage11'de
 const mk = () => noCups(G.newSave({ lang: 'tr', username: 'Test', guest: true, club: { name: 'Test FK', short: 'TFK', country: 'TR', leagueId: 'M-TR-4', gender: 'M', colors: ['#123456', '#ffcc00'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: 'A', slogan: '' } }));

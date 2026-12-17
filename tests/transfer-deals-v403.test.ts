@@ -6,6 +6,7 @@ import { TransferWindows } from '../server/src/transferWindows';
 import { GlobalMarket } from '../server/src/gmarket';
 import { TransferDeals, TD, uKey } from '../server/src/transferDeals';
 import { UserWallet } from '../server/src/transferWallets';
+import { transferMode as __tm } from '@fi/shared'; __tm.alwaysOpen = false; // V4.3.47: bu dosya ESKİ dönem mantığını test eder (varsayılan artık 7/24 açık)
 
 const ist = (y: number, m: number, d: number, h = 0, mi = 0) => S.localToUtc(y, m - 1, d, h) + mi * 60_000;
 const snap = (n = 'X', ovr = 75) => ({ name: n, ovr, age: 24, potential: 80, seasonsLeft: 2, position: 'ST', nationality: 'TR', gender: 'M' as const });

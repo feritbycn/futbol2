@@ -6,6 +6,7 @@ import * as WM from '../web-app/src/game/worldmkt';
 import * as Cal from '../web-app/src/game/calendar';
 import * as Ct from '../web-app/src/game/contracts';
 import { mkSave } from './simlib';
+import { transferMode as __tm } from '@fi/shared'; __tm.alwaysOpen = false; // V4.3.47: bu dosya ESKİ dönem mantığını test eder (varsayılan artık 7/24 açık)
 
 const setDay = (s: G.Save, d: number) => { Cal.calOf(s).day = d; };
 const club = (s: G.Save) => s.market.find((p) => ((p as any)._seller ?? WM.ownerOf(s, p.id)) !== null)!;

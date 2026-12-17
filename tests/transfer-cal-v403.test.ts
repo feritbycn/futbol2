@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as S from '@fi/shared';
+import { transferMode as __tm } from '@fi/shared'; __tm.alwaysOpen = false; // V4.3.47: bu dosya ESKİ dönem mantığını test eder (varsayılan artık 7/24 açık)
 
 const ist = (y: number, m: number, d: number, h = 0, mi = 0) => S.localToUtc(y, m - 1, d, h) + mi * 60_000; // İstanbul yerel zamanı → UTC ms
 

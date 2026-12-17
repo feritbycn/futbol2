@@ -32,7 +32,7 @@ export class TransferAlerts {
     return undefined;
   }
   async run(): Promise<{ sent: string[]; logged: string[] }> {
-    const out = { sent: [] as string[], logged: [] as string[] }; const push = this.d.push(); if (!push || !(await this.d.enabled())) return out; const now = this.d.now();
+    const out = { sent: [] as string[], logged: [] as string[] }; if (S.transferMode.alwaysOpen) return out; /* V4.3.47: dönem yok → dönem bildirimi yok */ const push = this.d.push(); if (!push || !(await this.d.enabled())) return out; const now = this.d.now();
     for (const scope of ['online', 'clan'] as Scope[]) {
       const p = await this.period(scope, now); if (!p) continue; const evs = eventsFor(p.openAt, p.closeAt).filter((e) => e.at <= now); if (!evs.length) continue;
       const cur = evs[evs.length - 1]; if (now - cur.at > (cur.type === 'closed' ? 6 * 3600_000 : Math.max(5 * 60_000, Math.min(cur.leftMs / 2, 3600_000)))) { for (const e of evs) await this.d.store.kvPutIfAbsent(`twn:${p.periodId}:${e.type}${e.thr || ''}`, { at: now, sent: false }); continue; } // bayat: yalnız kayda al

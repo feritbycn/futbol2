@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import { MemoryStore } from '../server/src/store';
 import { createApp } from '../server/src/app';
+import { transferMode as __tm } from '@fi/shared'; __tm.alwaysOpen = false; // V4.3.47: bu dosya ESKİ dönem mantığını test eder (varsayılan artık 7/24 açık)
 const AT = { 'x-admin-token': 'boot-token' };
 async function boot() {
   let t = Date.UTC(2026, 11, 16, 12, 0, 0); const st: any = new MemoryStore(); const { server } = createApp(st, { jwtSecret: 'k'.repeat(32), adminToken: 'boot-token', now: () => t } as any) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

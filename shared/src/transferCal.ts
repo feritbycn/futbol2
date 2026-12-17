@@ -2,8 +2,9 @@
 // Üç ayrı alan: 'career' (oyun içi sezon günü), 'online' ve 'clan' (sunucu saati, Europe/Istanbul haftalık dönem).
 // Kariyer takvimi careerCal.ts'tedir; burada yalnız durum/ilerleme/son gün hesabı vardır. İstemci saati HİÇBİR karara girmez:
 // `nowUtc` sunucudan gelir, istemci yalnız görsel geri sayım için kullanır.
-import { TRANSFER_WINDOWS, dateOf } from './v2/careerCal';
+import { TRANSFER_WINDOWS, dateOf, transferMode } from './v2/careerCal';
 
+/** V4.3.47: Transfer dönemi kısıtı KALDIRILDI. Global Pazar 7/24 açık; dönem açılış/kapanış/geri sayım yok. Eski hesaplar geriye uyumluluk için sabit "açık" döner. */
 export type TransferScope = 'career' | 'online' | 'clan';
 export const SCOPES: TransferScope[] = ['career', 'online', 'clan'];
 export const TZ = 'Europe/Istanbul';
@@ -59,6 +60,7 @@ export function weekBounds(utc: number, w: WeeklyCfg = DEFAULT_WEEKLY): { openAt
 }
 /** Sunucu saatine göre online/klan dönem durumu. Yapılandırmadaki ek dönemler açar, engeller kapatır. Sunucu yeniden başlasa da sonuç aynıdır (saf fonksiyon). */
 export function weeklyStatus(scope: 'online' | 'clan', now: number, cfgIn?: ScopeCfg): WinStatus {
+  if (transferMode.alwaysOpen) return { scope, periodId: `${scope}:always`, open: true, source: 'weekly', openAt: null, closeAt: null, nextOpenAt: null, msLeft: 0, msToOpen: 0, progress: 0, lastDay: false, closingSoon: false, last10: false, tz: TZ, now };
   const cfg = cleanCfg(cfgIn); const blocked = cfg.blocks.find((b) => now >= b.from && now < b.to);
   let b = weekBounds(now, cfg.weekly); let open = now >= b.openAt && now < b.closeAt; let source: WinStatus['source'] = open ? 'weekly' : 'none'; let openAt = b.openAt, closeAt = b.closeAt; let id = `${scope}:${isoWeekId(b.openAt)}`;
   const ex = cfg.extra.find((e) => now >= e.from && now < e.to);
@@ -83,6 +85,7 @@ export interface CareerWin { scope: 'career'; periodId: string; kind: 'summer' |
 export const careerPeriodId = (season: number, kind: 'summer' | 'winter') => `career:S${season}-${kind}`;
 /** Oyun günü + sezon → kariyer dönem durumu. Cihaz/sunucu saati ve reklamla hızlandırma bu hesaba GİRMEZ; yalnız oyun günü. */
 export function careerStatus(season: number, day: number): CareerWin {
+  if (transferMode.alwaysOpen) return { scope: 'career', periodId: `career:S${season}-always`, kind: 'none', open: true, day, from: -1, to: -1, daysLeft: 0, lastDay: false, nextOpenIn: null, progress: 0, label: 'Global Pazar 7/24 açık', fromDate: null, toDate: null };
   const W = TRANSFER_WINDOWS; const idx = W.findIndex((w) => day >= w.from && day <= w.to);
   if (idx >= 0) { const w = W[idx]; const len = Math.max(1, w.to - w.from + 1); return { scope: 'career', periodId: careerPeriodId(season, w.kind), kind: w.kind, open: true, day, from: w.from, to: w.to, daysLeft: w.to - day, lastDay: day === w.to, nextOpenIn: null, progress: Math.min(1, Math.max(0, (day - w.from) / len)), label: w.kind === 'summer' ? 'Yaz transfer dönemi' : 'Kış transfer dönemi', fromDate: dateOf(season, w.from), toDate: dateOf(season, w.to) }; }
   const nx = W.findIndex((w) => w.from > day);
