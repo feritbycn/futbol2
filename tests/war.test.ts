@@ -138,19 +138,19 @@ describe('savaş HTTP uçları (gerçek sunucu)', () => {
     // 4) aynı kayıt aynı sonucu verir (herkese eşit, rastgele değil)
     const a = S.evaluateAppeal({ id: 'fixed:1:' + u, kind: 'redNormal', severity: 2, minute: 45, total: 2, matchId: 'fixed' }, { yellow: 0, red: 1 }); expect(S.evaluateAppeal({ id: 'fixed:1:' + u, kind: 'redNormal', severity: 2, minute: 45, total: 2, matchId: 'fixed' }, { yellow: 0, red: 1 })).toBe(a);
   });
-  it('87. aşama: manuel başlat, iki gerçek rakip hazır olunca maç, 10 dk hatırlatma, 5 dk kala otomatik başlatma, sonuç kesinleşir', async () => {
+  it('87. aşama: manuel başlat, iki gerçek rakip hazır olunca maç, 30 dk hatırlatma, 15 dk kala otomatik başlatma, sonuç kesinleşir', async () => {
     const w = await world([6, 6]); const reminded: number[] = []; w.war.onRemind = (_w, u) => { reminded.push(...u); };
     await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5)); await w.war.queueWar(w.clans[1].users[0], 5, w.clans[1].users.slice(0, 5));
     const [id] = await w.war.matchmake(); const war0 = (await w.war.getWar(id))!; const [ua, ub] = war0.pairs![0];
-    expect(await w.war.startMatch(ua, id)).toMatchObject({ ok: true, waiting: true }); expect((await w.war.getWar(id))!.matches.length).toBe(0);
+    const r0: any = await w.war.startMatch(ua, id); expect(r0.ok).toBe(true); expect(r0.waiting).toBeUndefined(); expect((await w.war.getWar(id))!.matches.length).toBe(1); /* V4.3.45: rakip üye beklenmez */
     expect(await w.war.startMatch(w.clans[0].users[5], id)).toEqual({ error: 'not_in_roster' });
-    const r: any = await w.war.startMatch(ub, id); expect(r.ok).toBe(true); expect(r.match.idx).toBe(0); expect(r.replay).toMatchObject({ warId: id, idx: 0 }); expect(r.replay.res.events.length).toBeGreaterThan(10); expect(r.replay.res.score).toEqual([r.match.ga, r.match.gb]); expect(['home', 'away']).toContain(r.replay.mine); expect(await w.war.startMatch(ub, id)).toEqual({ error: 'already_played' });
-    w.clock.t += 51 * 60_000; await w.war.advance(); expect(reminded.length).toBe(8); expect(reminded).not.toContain(ua); expect((await w.war.getWar(id))!.status).toBe('locked');
-    w.clock.t += 4 * 60_000; await w.war.advance(); const fin = (await w.war.getWar(id))!; expect(fin.status).toBe('done'); expect(fin.matches.length).toBe(5); expect(fin.matches.filter((m: any) => m.auto).length).toBe(4);
+    const r: any = r0; expect(r.ok).toBe(true); expect(r.match.idx).toBe(0); expect(r.replay).toMatchObject({ warId: id, idx: 0 }); expect(r.replay.res.events.length).toBeGreaterThan(10); expect(r.replay.res.score).toEqual([r.match.ga, r.match.gb]); expect(['home', 'away']).toContain(r.replay.mine); expect(await w.war.startMatch(ub, id)).toEqual({ error: 'already_played' });
+    w.clock.t += 31 * 60_000; await w.war.advance(); expect(reminded.length).toBe(8); expect(reminded).not.toContain(ua); expect((await w.war.getWar(id))!.status).toBe('locked');
+    w.clock.t += 15 * 60_000; await w.war.advance(); const fin = (await w.war.getWar(id))!; expect(fin.status).toBe('done'); expect(fin.matches.length).toBe(5); expect(fin.matches.filter((m: any) => m.auto).length).toBe(4);
     expect(fin.result!.tablePointsA + fin.result!.tablePointsB).toBeGreaterThanOrEqual(2);
     // aynı oyuncu bir saatlik savaş dönemi bitmeden yeni savaşa giremez
     expect(await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5))).toEqual({ error: 'not_enough_free' });
-    w.clock.t += 6 * 60_000; expect(await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5))).toMatchObject({ ok: true });
+    w.clock.t += 15 * 60_000; expect(await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5))).toMatchObject({ ok: true });
   });
   it('87. aşama: puan 3/1/0, eşit puanda gol averajı, o da eşitse beraberlik', () => {
     const m = (ga: number, gb: number) => ({ a: 1, b: 2, ga, gb, pa: S.matchPoints(ga, gb), pb: S.matchPoints(gb, ga), seed: 'x' });

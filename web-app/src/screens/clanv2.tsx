@@ -62,6 +62,8 @@ function Account({ onDone }: { onDone: () => void }) {
 
 const TAB_NAMES: [CTab, string][] = [['overview', 'Genel Bakış'], ['members', 'Üyeler'], ['apps', 'Başvurular'], ['invite', 'Davet'], ['wars', 'Savaşlar'], ['tournaments', 'Turnuvalar'], ['chat', 'Sohbet'], ['news', 'Haberler'], ['finance', 'Finans'], ['transfer', 'Transfer'], ['manage', 'Yönetim']];
 const tabState: { tab: CTab } = { tab: 'overview' }; // ekran bazlı sekme (geri dönüşte korunur)
+/** V4.3.45: bildirime dokunulunca Klan > Savaşlar sekmesi açılır. */
+export const openClanWars = () => { tabState.tab = 'wars' as CTab; };
 export function ClanHub() {
   const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [sess, setS] = useState(getSess()); const [tab, setTabS] = useState<CTab>(tabState.tab); const [tick, setTick] = useState(0), [aiAuto, setAiAuto] = useState(0);
   const setTab = (x: CTab) => { tabState.tab = x; setTabS(x); };

@@ -604,7 +604,7 @@ export function createApp(store: Store, cfg: Cfg) {
     void c;
   };
   registerClanApply(app, clans, store, auth, { power: async (u: number) => { try { return Math.round(war.official.rating(await war.official.get(u)) * 10) / 10; } catch { return 0; } }, publicUrl: process.env.PUBLIC_URL || 'https://futbol.turkuazads.com', playUrl: process.env.PLAY_URL || undefined, androidPkg: process.env.ANDROID_PKG || 'com.futbolimparatorlugu.app', sha256: (process.env.ANDROID_SHA256 || '').split(',').map((x) => x.trim()).filter(Boolean) });
-  war.onPair = async (w, n) => { for (const [ros, opp] of [[w.rosterA, n.b], [w.rosterB, n.a]] as [number[], string][]) for (const u of ros.filter((x) => x > 0)) await push.notify(u, `pair:${w.id}`, { tpl: 'clanPair', go: 'clan', params: { name: opp } }); };
+  war.onPair = async (w, n) => { for (const [ros, opp] of [[w.rosterA, n.b], [w.rosterB, n.a]] as [number[], string][]) for (const u of ros.filter((x) => x > 0)) await push.notify(u, `pair:${w.id}`, { tpl: 'clanPair', go: 'clan/wars', params: { name: opp } }); };
   war.sims = { list: async () => (await simClans.all()).map((x: any) => ({ sid: x.sid, name: x.name, tag: x.tag, logo: x.logo, level: x.level, members: x.memberCount })) };
   // V4.3.15: klana yapay zekâ oyuncusu alma (klan üye kaydı değişmez; savaşta ek üye olarak görünür)
   const aiHire = new AiHire(store, clans, cfg.now || Date.now); aiHire.audit = (e) => adminAuth.audit(e); aiHire.busy = (cid) => war.busyOf(cid); aiHire.notify = async (u, key, tpl, text) => { await (pushRef as any)?.notify(u, key, { tpl, go: 'clan', params: { name: text } }).catch(() => undefined); };
@@ -618,7 +618,10 @@ export function createApp(store: Store, cfg: Cfg) {
   war.onTeam = async (t, uids) => { for (const u of uids) await push.notify(u, `team:${t.clan.id}:${t.id}`, { tpl: 'clanTeam', go: 'clan', params: { name: t.clan.name, size: t.size } }); };
   { const t = setInterval(() => { void war.seedStep(4).catch(() => undefined); }, 25_000); t.unref?.(); }
   { const t = setInterval(() => { void (async () => { try { await socialSvc?.settleNpc().catch(() => 0); const c = await simClans.cfg(); const ac = await airv.cfg(); await aiHire.tick().catch(() => undefined); await clans.cdTick(async (u) => { await (pushRef as any)?.notify(u, `clancd:${u}:${Date.now()}`, { tpl: 'clanCdEnd', go: 'clan' }); }).catch(() => undefined); await war.autoTick({ enabled: c.autoWar && ac.aiActive !== false, minMin: c.autoWarMinMin, maxMin: c.autoWarMaxMin, size: c.autoWarSize, perDay: c.autoWarPerDay, selectReal: c.autoSelectReal }); } catch (e) { console.error('auto-war', e); } })(); }, 60_000); (t as any).unref?.(); }
-  war.onRemind = async (w, uids) => { for (const u of uids) await push.notify(u, `wrem:${w.id}`, { tpl: 'clanWarRemind', go: 'clan', params: {} }); };
+  war.onRemind = async (w, uids) => { for (const u of uids) await push.notify(u, `wrem:${w.id}`, { tpl: 'clanWarRemind', go: 'clan/wars', params: {} }); };
+  war.onAuto = async (w, uids) => { for (const u of uids) await push.notify(u, `wauto:${w.id}`, { tpl: 'clanWarAuto', go: 'clan/wars', params: {} }); };
+  war.onMatchDone = async (w, m) => { for (const u of [m.a, m.b].filter((x) => x > 0)) await push.notify(u, `wmd:${w.id}:${m.idx ?? 0}:${u}`, { tpl: 'clanMatchDone', go: 'clan/wars', params: {} }); };
+  war.onWarDone = async (w) => { for (const u of new Set([...(w.rosterA || []), ...(w.rosterB || [])].filter((x) => x > 0))) await push.notify(u, `wdone:${w.id}:${u}`, { tpl: 'clanWarDone', go: 'clan/wars', params: {} }); };
   // 63/64 kalıcı olay defteri: ödül olayı → uygulama içi kutu + FCM (olay kimliği anahtarıyla kullanıcı başına tek kez)
   const events = new EventLedger(store, cfg.now || Date.now); clans.events = events;
   events.consumer('push', ['reward'], async (ev) => { for (const u of (ev.data?.uids || []) as number[]) { const r: any = await push.notify(u, `ev:${ev.id}`, { tpl: 'prize', go: 'prizes', params: { name: String(ev.data?.name || '') } }); if (r?.error && r.error !== 'invalid') throw new Error(r.error); } });

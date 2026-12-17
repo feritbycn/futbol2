@@ -2478,3 +2478,11 @@ body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
 .gm-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:auto}.gm-offer{width:96px;min-height:36px}
 .gm-sorts{gap:6px;overflow-x:auto}.gm-badge{align-self:flex-start;border:1px solid;border-radius:999px;padding:2px 10px;font-weight:700;font-size:12px}
 .gm-det{max-width:360px;margin:auto;display:flex;flex-direction:column;gap:8px;align-items:center}
+
+/* V4.3.45 klan savaşı: kompakt ekip kartı ve üye maç satırları */
+.cw-mem{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.cw-mr{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:10px;background:rgba(255,255,255,.04);font-size:12px;min-width:0}
+.cw-mr.me{background:rgba(212,175,55,.12);outline:1px solid rgba(212,175,55,.45)}
+.cw-mr .cw-nm{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cw-mr .cw-sc{font-variant-numeric:tabular-nums}
+.cw-act-card .cw-meta{flex-wrap:wrap;gap:8px 14px}
