@@ -51,7 +51,11 @@ describe('admin operasyonları', () => {
   it('profil taşıma: düzenli yedek yoksa bulut kaydı yedek olur; hiç kayıt yoksa uyarı verir', async () => {
     const { ops, a, b, st } = await mk(); await st.kvPut(`cloud:${a}:main`, { meta: { savedAt: 99 }, env: { data: save({ money: 500, managerLevel: 7 }) } });
     const r: any = await ops.transfer(a, b, 'bulut testi', 'adm'); expect(r.ok).toBe(true); expect(r.moved).toContain('bulut kaydı yedeğe alındı'); expect(r.moved).toContain('kayıt (yedek)'); expect(r.moved.join()).not.toContain('UYARI');
-    const m2 = await mk(); const r2: any = await m2.ops.transfer(m2.a, m2.b, 'kayıt yok', 'adm'); expect(r2.moved.join()).toContain('UYARI');
+    const m2 = await mk(); await m2.st.kvPut(`gold:${m2.a}`, { real: 50, test: 0 }); const r2: any = await m2.ops.transfer(m2.a, m2.b, 'kayıt yok', 'adm'); expect(r2.error).toBe('no_save');
+    expect(await m2.st.kvGet(`gold:${m2.a}`)).toEqual({ real: 50, test: 0 }); expect((await m2.ops.directives(m2.a)).filter((d: any) => d.type === 'backup' && d.status === 'pending')).toHaveLength(1); expect((await m2.ops.directives(m2.a)).some((d: any) => d.type === 'patch')).toBe(false);
+    await m2.ops.transfer(m2.a, m2.b, 'tekrar', 'adm'); expect((await m2.ops.directives(m2.a)).filter((d: any) => d.type === 'backup')).toHaveLength(1); /* aynı istek yinelenmez */
+    // eski hatalı boşaltma talimatı: veri taşınmadığı için uygulanmaz
+    await m2.ops.queue(m2.a, 'patch', { set: { money: 0 } }, `Taşıma sonrası boşaltma (#${m2.a}→#${m2.b}): x`, 'adm'); expect((await m2.ops.pending(m2.a)).some((d: any) => d.type === 'patch')).toBe(false);
   });
   it('profil taşıma: yedek yönergesi + altın + satın alma + seviye + isim geçmişi hedefe gider, kaynak yasaklanmaz ama boşaltılır, sebep zorunlu', async () => {
     const { ops, a, b, st } = await mk(); await ops.backup(a, save({ money: 900, managerLevel: 12 })); await st.kvPut(`gold:${a}`, { real: 300, test: 0 }); await st.kvPut('pur:tokenAAAA1', { token: 'tokenAAAA1', userId: String(a), sku: 'gold_300', gold: 300, state: 'granted', test: false, at: 5 }); await st.kvPut(`level:${a}`, 12); await ops.sync(a, undefined, { username: 'Eski', club: 'Eski FK' });

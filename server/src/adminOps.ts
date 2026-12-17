@@ -18,7 +18,7 @@ export interface EconEv { at: number; k: 'money' | 'diamond' | 'gold' | 'level';
 export interface LogRow { at: number; uid: number; username?: string; cat: string; dir: '' | 'in' | 'out'; title: string; detail?: string; amount?: number; ex?: Explained }
 export interface Suspect { id: string; uid: number; kind: string; detail: string; delta?: number; at: number; status: 'open' | 'clean' | 'confirmed'; note?: string; by?: string }
 export interface BanInfo { until: number | null; reason: string; by: string; at: number; note?: string; caseNo?: string; category?: string }
-export type DirType = 'patch' | 'restore' | 'message';
+export type DirType = 'patch' | 'restore' | 'message' | 'backup';
 export interface Directive { id: string; type: DirType; params: any; reason: string; by: string; at: number; status: 'pending' | 'applied' | 'failed'; appliedAt?: number; result?: string }
 const pad = (n: number, w = 6) => String(n).padStart(w, '0');
 const day = (t: number) => new Date(t + 3 * 3_600_000).toISOString().slice(0, 10); // İstanbul günü
@@ -93,7 +93,14 @@ export class PlayerOps {
   async snapshot(uid: number, ts: number) { return (await this.store.kvGet(`snap:${uid}:${pad(ts, 15)}`)) as { ts: number; by: string; data: string; summary: any } | undefined; }
 
   // ---------- Yönergeler ----------
-  async pending(uid: number): Promise<Omit<Directive, 'by'>[]> { return (((await this.store.kvGet(`dir:${uid}`)) as Directive[] | undefined) || []).filter((d) => d.status === 'pending').map(({ by: _by, ...r }) => r); }
+  /** V4.3.51 güvenlik: veri hedefe taşınmadan kuyruğa girmiş "taşıma sonrası boşaltma" talimatı asla uygulanmaz (oyuncunun verisi kaybolmasın); seviye profildeki değere döner. */
+  private async dropUnsafeWipes(uid: number) {
+    const l = ((await this.store.kvGet(`dir:${uid}`)) as Directive[] | undefined) || []; const bad = l.filter((d) => d.status === 'pending' && d.type === 'patch' && String(d.reason).startsWith('Taşıma sonrası boşaltma')); if (!bad.length) return;
+    const xs = (await this.store.kvList('xfer:')).map((x) => x.value).filter(Boolean); const unsafe = bad.filter((d) => { const m = /#(\d+)→#(\d+)/.exec(d.reason); const to = m ? Number(m[2]) : -1; return !xs.some((x: any) => x.from === uid && x.to === to && x.directive && x.at >= d.at - 5000); });
+    if (!unsafe.length) return; await this.store.kvUpdate<Directive[]>(`dir:${uid}`, (c) => { const a = c || []; for (const d of a) if (unsafe.some((u) => u.id === d.id) && d.status === 'pending') { d.status = 'failed'; d.appliedAt = this.now(); d.result = 'İPTAL: veri hedefe taşınmadan boşaltma uygulanmaz'; } return a; });
+    const prof = (await this.store.kvGet(`prof:${uid}`)) as any; const lv = Number(prof?.level ?? prof?.managerLevel); if (lv > 0) await this.setServerLevel(uid, lv);
+  }
+  async pending(uid: number): Promise<Omit<Directive, 'by'>[]> { await this.dropUnsafeWipes(uid); return (((await this.store.kvGet(`dir:${uid}`)) as Directive[] | undefined) || []).filter((d) => d.status === 'pending').map(({ by: _by, ...r }) => r); }
   async directives(uid: number) { return (((await this.store.kvGet(`dir:${uid}`)) as Directive[] | undefined) || []).slice().reverse(); }
   async ack(uid: number, id: string, ok: boolean, result?: string) { let hit = false; await this.store.kvUpdate<Directive[]>(`dir:${uid}`, (c) => { const l = c || []; const d = l.find((x) => x.id === id && x.status === 'pending'); if (!d) return undefined; hit = true; d.status = ok ? 'applied' : 'failed'; d.appliedAt = this.now(); d.result = String(result || '').slice(0, 300); return l; }); return hit; }
   /** Yönerge kuyruğa girer. Sunucu-otoriter etkileri (seviye kaydı, klan kilidi) hemen uygulanır. */
@@ -101,6 +108,7 @@ export class PlayerOps {
     if (!(await this.store.byId(uid))) return { error: 'no_user' }; if (!String(reason || '').trim() || reason.length > 300) return { error: 'reason_required' };
     if (type === 'patch') { const p = cleanPatch(params); if (!p) return { error: 'bad_patch' }; params = p; if (p.set?.managerLevel !== undefined) await this.setServerLevel(uid, p.set.managerLevel); if (p.clanUnlock !== undefined) await this.store.kvPut(`clanunlock:${uid}`, !!p.clanUnlock); }
     else if (type === 'restore') { const ts = Number(params?.ts); const src = Number.isInteger(params?.fromUid) ? Number(params.fromUid) : uid; const sn = await this.snapshot(src, ts); if (!sn) return { error: 'no_snapshot' }; params = { ts, fromUid: src, size: sn.data.length, summary: sn.summary }; const lv = Number(sn.summary?.level); if (lv > 0) await this.setServerLevel(uid, lv); }
+    else if (type === 'backup') { params = {}; }
     else if (type === 'message') { const m = String(params?.text || '').slice(0, 300); if (!m) return { error: 'bad_message' }; params = { text: m }; } else return { error: 'bad_type' };
     const seq = (await this.store.kvUpdate<number>('dir:seq', (c) => (c ?? 0) + 1)) as number; const d: Directive = { id: `d${pad(seq)}`, type, params, reason: reason.trim(), by, at: this.now(), status: 'pending' };
     await this.store.kvUpdate<Directive[]>(`dir:${uid}`, (c) => [...(c || []), d].slice(-100)); return { ok: true as const, id: d.id };
@@ -183,14 +191,14 @@ export class PlayerOps {
     const moved: string[] = []; let snaps = await this.snapshots(fromUid); let directive: string | undefined;
     /* V4.3.50: düzenli yedek yoksa ya da bulut kaydı daha yeniyse, kaynağın bulut kaydı yedek olarak alınır (aksi halde oyun verisi taşınmaz) */
     try { const cv = (await this.store.kvGet(`cloud:${fromUid}:main`)) as { meta?: { savedAt?: number }; env?: { data?: string } } | undefined; const cd = cv?.env?.data; if (cd && (!snaps[0] || (cv?.meta?.savedAt ?? 0) > snaps[0].ts)) { const bk = await this.backup(fromUid, cd, 'admin'); if ('ok' in bk) { snaps = await this.snapshots(fromUid); moved.push('bulut kaydı yedeğe alındı'); } } } catch { /* yedek yoksa aşağıda uyarılır */ }
+    if (!snaps[0]) { /* oyun verisi sunucuda yok: HİÇBİR şey değiştirmeden dur; kaynak cihazdan yedek iste (hesap oyunu açınca yüklenir), sonra taşıma yeniden denenir */ const pend = (await this.directives(fromUid)).some((d) => d.type === 'backup' && d.status === 'pending'); if (!pend) await this.queue(fromUid, 'backup', {}, `Taşıma için yedek isteği (#${fromUid}→#${toUid})`, by); return { error: 'no_save' }; }
     if (snaps[0]) { const r = await this.queue(toUid, 'restore', { ts: snaps[0].ts, fromUid }, `Taşıma (#${fromUid}→#${toUid}): ${reason}`, by); if ('ok' in r) { directive = r.id; moved.push('kayıt (yedek)'); } }
     const gb = (await this.store.kvGet(`gold:${fromUid}`)) as { real: number; test: number } | undefined; if (gb) { const cur = ((await this.store.kvGet(`gold:${toUid}`)) as { real: number; test: number } | undefined) || { real: 0, test: 0 }; await this.store.kvPut(`gold:${toUid}`, { real: cur.real + gb.real, test: cur.test + gb.test }); await this.store.kvPut(`gold:${fromUid}`, { real: 0, test: 0 }); moved.push('altın bakiyesi'); }
     let n = 0; for (const p of await this.store.kvList('pur:')) { if (String(p.value?.userId) === String(fromUid)) { await this.store.kvPut(p.key, { ...p.value, userId: String(toUid), movedFrom: fromUid }); n++; } } if (n) moved.push(`${n} satın alma kaydı`);
     const lv = (await this.store.kvGet(`level:${fromUid}`)) as number | undefined; if (lv) { await this.setServerLevel(toUid, lv); moved.push('sunucu seviyesi'); }
     if (await this.clanUnlocked(fromUid)) await this.store.kvPut(`clanunlock:${toUid}`, true);
     const nm = ((await this.store.kvGet(`nameh:${fromUid}`)) as any[] | undefined) || []; if (nm.length) { const tn = ((await this.store.kvGet(`nameh:${toUid}`)) as any[] | undefined) || []; await this.store.kvPut(`nameh:${toUid}`, [...tn, ...nm.map((x) => ({ ...x, from: fromUid }))].slice(-60)); moved.push('isim geçmişi'); }
-    if (!snaps[0]) moved.push('UYARI: kaynak hesapta oyun kaydı (yedek/bulut) bulunamadı; kadro ve kartlar taşınmadı');
-    const rec = { at: this.now(), from: fromUid, to: toUid, reason: reason.trim(), by, moved, directive }; await this.store.kvPut(`xfer:${pad(this.now(), 15)}`, rec);
+        const rec = { at: this.now(), from: fromUid, to: toUid, reason: reason.trim(), by, moved, directive }; await this.store.kvPut(`xfer:${pad(this.now(), 15)}`, rec);
     /* V4.3.49: kaynak hesap yasaklanmaz; veri hedefe TAŞINDIĞI için kaynak boşaltılır (çift kullanım olmaz), hesap açık kalır */ const sq = await this.queue(fromUid, 'patch', { set: { money: 0, diamonds: 0, gold: 0, managerLevel: 1, xp: 0 }, clear: ['cards', 'packs', 'goldItems', 'inventory'] }, `Taşıma sonrası boşaltma (#${fromUid}→#${toUid}): ${reason}`, by); if ('ok' in sq) moved.push('kaynak hesap boşaltıldı (yasaklanmadı)'); await this.store.kvPut(`level:${fromUid}`, 1); return { ok: true as const, moved, directive };
   }
   async transfers() { return (await this.store.kvList('xfer:')).map((x) => x.value).sort((a, b) => b.at - a.at).slice(0, 200); }

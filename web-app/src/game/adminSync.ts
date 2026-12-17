@@ -39,6 +39,7 @@ async function runDirective(d: any): Promise<{ ok: boolean; result: string }> {
       await api('POST', '/api/me/ops/backup', { data: JSON.stringify(useStore.getState().save), pre: true }); // geri yüklemeden önce mevcut durum sunucuda saklanır
       const sv = JSON.parse(p.data.data) as Save; const cur: any = useStore.getState().save; if (cur?.settings?.serverUrl && sv.settings) sv.settings.serverUrl = cur.settings.serverUrl; useStore.getState().setSave(sv); return { ok: true, result: 'kayıt geri yüklendi' };
     }
+    if (d.type === 'backup') { const ok = await backupNow(true); return { ok, result: ok ? 'yedek yüklendi' : 'yedek yüklenemedi' }; }
     if (d.type === 'message') { useStore.getState().notify(String(d.params?.text || '').slice(0, 300)); return { ok: true, result: 'gösterildi' }; }
   } catch (e) { return { ok: false, result: String((e as any)?.message || e).slice(0, 200) }; }
   return { ok: false, result: 'bilinmeyen tür' };
