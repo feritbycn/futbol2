@@ -1,3 +1,4 @@
+import './gmcardpatch';
 import { describe, it, expect } from 'vitest';
 import { CentralLedger } from '../server/src/ledger';
 import { GlobalMarket } from '../server/src/gmarket';

@@ -1,3 +1,4 @@
+import './gmcardpatch';
 import { describe, it, expect } from 'vitest';
 import * as S from '@fi/shared';
 import { MemoryStore } from '../server/src/store';

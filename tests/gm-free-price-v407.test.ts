@@ -1,10 +1,11 @@
+import './gmcardpatch';
 import { describe, it, expect } from 'vitest';
 import { GlobalMarket } from '../server/src/gmarket';
 import { MemoryStore } from '../server/src/store';
 import { isValidPrice, priceStep, nearestValid, poolFor, GM, refValue } from '@fi/shared';
 const snap = { name: 'X', ovr: 75, age: 24, potential: 80, seasonsLeft: 2, position: 'ST', nationality: 'TR', gender: 'M' as const };
 function mk() { let t = 1_700_000_000_000; const st = new MemoryStore() as any; const g = new GlobalMarket(st, () => t, () => 0.5); return { g, st, adv: (ms: number) => { t += ms; } }; }
-const buyerIn = (pool: string, not: string[] = []) => { for (let i = 0; i < 500; i++) { const u = `b${i}`; if (poolFor(u) === pool && !not.includes(u)) return u; } throw new Error('x'); };
+const buyerIn = (pool: string, not: string[] = []) => { for (let i = 0; i < 500; i++) { const u = `b${i}`; if (poolFor(u) !== poolFor('s1') && !not.includes(u)) return u; /* V4.3.44: satıcının havuzu dışındaki herkes görür */ void pool; } throw new Error('x'); };
 describe('Aşama 36: serbest fiyat basamakları', () => {
   it('basamak tablosu: 11.000 ve 12.000 geçerli; 11.000,10 ve 11.007 geçersiz; sınırlar', () => {
     for (const p of [100, 150, 950, 1000, 1500, 9500, 10_000, 11_000, 12_000, 95_000, 100_000, 105_000, 995_000, 1_000_000, 1_025_000, 9_975_000, 10_000_000, 10_100_000]) expect(isValidPrice(p), String(p)).toBe(true);

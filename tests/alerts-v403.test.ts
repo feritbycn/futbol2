@@ -1,3 +1,4 @@
+import './gmcardpatch';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { classify, raise, nextAlert, ack, snooze, wake, expire, setOwner, useAlerts, routeNotify, syncServer, careerAlerts, _reset } from '../web-app/src/game/alerts';
 

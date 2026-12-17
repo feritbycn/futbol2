@@ -5,6 +5,7 @@
 // - Durum kv'de tutulur: sayfa yenilense de sunucu yeniden başlasa da konuşma kaldığı yerden devam eder. Sistem kapalıyken bekleyen mesaj gönderilmez.
 import type { Store } from './store';
 import { normText, similar } from './chatPool';
+import { botCtx, scenarioFits } from './chatCtx';
 export type ConvLine = [number, string];
 export interface Scenario { id: string; topic: string; lines: ConvLine[]; enabled: boolean; custom?: boolean }
 export interface ConvCfg { enabled: boolean; conv: boolean; indep: boolean; global: boolean; clan: boolean; r1: [number, number]; r2: [number, number]; rn: [number, number]; newMin: number; newMax: number; maxLen: number; dailyMax: number; reuseDays: number; recentN: number }
@@ -21,6 +22,7 @@ export function applyStyle(text: string, style: number, seed = 0): string {
   else if (style === 4) { const w = t.split(' '); const i = w.findIndex((x, k) => x.length > 5 && (k + seed) % 2 === 0); if (i >= 0) { const x = w[i]; const j = 2 + (seed % Math.max(1, x.length - 4)); w[i] = x.slice(0, j) + x[j + 1] + x[j] + x.slice(j + 2); t = w.join(' '); } }
   return t.slice(0, 300);
 }
+const st0Asker = (pool: any[], _roles: number[]) => pool[0]?.id;
 export class ChatConv {
   /** builtin: [id, konu, satırlar][] */
   constructor(private store: Store, private builtin: [string, string, [number, string][]][], private now: () => number = Date.now) {}
@@ -81,10 +83,11 @@ export class ChatConv {
     let st = await this.active();
     if (!st) {
       const na = ((await this.store.kvGet('chatconv:newAt')) as number | undefined) || 0; if (t < na) return 'wait'; const ls = await this.last(); if (ls && t - ls.at < 30_000) return 'wait'; /* bağımsız mesajın hemen ardına konuşma başlamaz */
-      const sc = await this.pick(c, t, rows.length); if (!sc) { await this.store.kvPut('chatconv:newAt', t + 5 * 60_000); return 'wait'; }
-      const roles = [...new Set(sc.lines.map((l) => l[0]))]; const pool = [...rows].sort(() => Math.random() - 0.5); if (ls && pool.length > roles.length) { const k = pool.findIndex((r) => r.id === ls.uid); if (k >= 0 && k < roles.length) { const [x] = pool.splice(k, 1); pool.push(x); } } /* son yazan karakter ilk konuşmacı olmaz */ const chars = roles.map((_, i) => pool[i].id); const tok = Math.random().toString(36).slice(2) + t;
+      const pool0 = [...rows].sort(() => Math.random() - 0.5); if (ls && pool0.length > 3) { const k = pool0.findIndex((r) => r.id === ls.uid); if (k >= 0 && k < 3) { const [x] = pool0.splice(k, 1); pool0.push(x); } } /* son yazan ilk 3 konuşmacıdan çıkarılır; doğrulama bu sıraya göre yapılır */ const sc = await this.pick(c, t, rows.length, pool0, rows); if (!sc) { await this.store.kvPut('chatconv:newAt', t + 5 * 60_000); return 'wait'; }
+      const roles = [...new Set(sc.lines.map((l) => l[0]))]; const pool = pool0; if (ls && pool.length > roles.length) { const k = pool.findIndex((r) => r.id === ls.uid); if (k >= 0 && k < roles.length) { const [x] = pool.splice(k, 1); pool.push(x); } } /* son yazan karakter ilk konuşmacı olmaz */ const chars = roles.map((_, i) => pool[i].id); const tok = Math.random().toString(36).slice(2) + t;
       const made = await this.store.kvUpdate<any>('chatconv:state', (cur) => cur || { sid: sc.id, lines: sc.lines.slice(0, c.maxLen), roles, chars, step: 0, next: t, tok, startedAt: t, lease: t + LEASE });
       if (!made || made.tok !== tok) return 'wait'; /* başka işçi başlattı */
+      await this.store.kvUpdate<any>('chatconv:mem', (cur) => { const m = { ...(cur || {}) }; const uid = String(st0Asker(pool, roles)); m[uid] = [...(m[uid] || []).filter((x: any) => t - x.at < DAY), { t: sc.topic, at: t }]; for (const k of Object.keys(m)) if (!m[k].length) delete m[k]; return m; });
       await this.store.kvUpdate<any>('chatconv:used', (cur) => { const m = { ...(cur || {}) }; for (const k of Object.keys(m)) if (t - m[k] > 60 * DAY) delete m[k]; m[sc.id] = t; return m; });
       await this.store.kvUpdate<any>('chatconv:stats', (cur) => ({ ...(cur || {}), started: ((cur || {}).started || 0) + 1 }));
       st = made;
@@ -105,10 +108,11 @@ export class ChatConv {
     else await this.store.kvUpdate<any>('chatconv:state', (cur) => (cur && cur.ctok === tok ? { ...cur, next: this.now() + this.delay(c, idx + 1) } : cur));
     return 'sent';
   }
-  private async pick(c: ConvCfg, t: number, nChars: number): Promise<Scenario | null> {
+  private async pick(c: ConvCfg, t: number, nChars: number, pool: any[] = [], allRows: any[] = []): Promise<Scenario | null> {
+    const mem = ((await this.store.kvGet('chatconv:mem')) as Record<string, { t: string; at: number }[]>) || {}; const ctxs = pool.map((r) => botCtx(r, allRows)); const lastU = await this.last();
     const all = (await this.scenarios()).filter((s) => s.enabled); const used = ((await this.store.kvGet('chatconv:used')) as Record<string, number>) || {}; const rec = await this.recent(); const cut = t - c.reuseDays * DAY;
     let cand = all.filter((s) => !(used[s.id] && used[s.id] > cut) && new Set(s.lines.map((l) => l[0])).size <= nChars);
-    for (let k = 0; k < 60 && cand.length; k++) { const s = cand[Math.floor(Math.random() * cand.length)]; cand = cand.filter((x) => x !== s); const lines = s.lines.slice(0, c.maxLen); if (lines.every((l) => !this.dupe(rec, l[1]))) { const seen = new Set<string>(); let ok = true; for (const l of lines) { const n = normText(l[1]); if (seen.has(n)) ok = false; seen.add(n); } if (ok) return s; } }
+    for (let k = 0; k < 60 && cand.length; k++) { const s = cand[Math.floor(Math.random() * cand.length)]; cand = cand.filter((x) => x !== s); const lines = s.lines.slice(0, c.maxLen); const rl = [...new Set(lines.map((l) => l[0]))]; const fit = !pool.length || scenarioFits(s.topic, lines, rl, rl.map((_, i) => ctxs[i]), rl.map((_, i) => (mem[String(pool[i].id)] || []).filter((m) => t - m.at < DAY).map((m) => m.t))); if (fit !== true && fit.ok === false) continue; if (lines.every((l) => !this.dupe(rec, l[1]))) { const seen = new Set<string>(); let ok = true; for (const l of lines) { const n = normText(l[1]); if (seen.has(n)) ok = false; seen.add(n); } if (ok) return s; } }
     return null; // uygun senaryo yok → spam yapmadan bekle
   }
   async stats() {

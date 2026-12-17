@@ -1,3 +1,4 @@
+import { syncGmInbox } from './game/gmInbox';
 import { StarterScreen } from './screens/starter';
 import { MarketHub } from './screens/market';
 import { setSndFlags } from './ui/sfx';
@@ -140,6 +141,7 @@ export function App() {
   const [guardHit, setGuardHit] = React.useState(() => { try { return AS.blocked(); } catch { return false; } }); // Lucky Patcher/Game Guardian benzeri araç, imza değişikliği, hook: oyun açılmaz
   useEffect(() => { startFriendsLive(); startRankFx(); }, []);
   useEffect(() => { const t = setInterval(() => { try { if (AS.blocked()) setGuardHit(true); } catch { /* */ } }, 15000); return () => clearInterval(t); }, []);
+  useEffect(() => { const run = () => { if (!document.hidden && getSess()) void syncGmInbox(); }; const first = setTimeout(run, 4000); const t = setInterval(run, 45_000); return () => { clearTimeout(first); clearInterval(t); }; }, []); // Global Pazar teslimatı: satılan/alınan futbolcular kayıtlara işlenir
   const ban = React.useSyncExternalStore(subscribeBan, getBan);
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
   useEffect(() => { const run = () => { if (document.hidden || !getSess()) return; void refreshMe().then(() => { const m = useStaff.getState().me; const key = `${m?.role || ''}|${(m?.perms || []).length}`; if ((window as any).__staffKey !== key) { (window as any).__staffKey = key; clearTags(); } }); }; run(); const iv = setInterval(run, 45_000); document.addEventListener('visibilitychange', run); return () => { clearInterval(iv); document.removeEventListener('visibilitychange', run); }; }, []);

@@ -453,6 +453,7 @@
   "transfer.loanLeft": "maç kaldı",
   "transfer.loanReturn": "Kiralama bitti – futbolcu geri döndü.",
   "transfer.listed": "Listede",
+  "transfer.listedLocked": "Futbolcu online pazarda satışta; satış gerçekleşene ya da ilan süresi dolana kadar kullanılamaz.",
   "transfer.minOvr": "Min. genel güç",
   "transfer.maxPrice": "Maks. fiyat",
   "transfer.position": "Mevki",

@@ -1,3 +1,4 @@
+import './gmcardpatch';
 import { nearestValid } from '@fi/shared';
 import { describe, it, expect, vi } from 'vitest';
 import { GlobalMarket } from '../server/src/gmarket';

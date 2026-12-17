@@ -476,15 +476,18 @@ export function createApp(store: Store, cfg: Cfg) {
     const o = b.action === 'weekly' ? await tw.setWeekly(sc, { openDow: Number(b.openDow), closeDow: Number(b.closeDow) }, who, why) : b.action === 'extra' || b.action === 'block' ? await tw.plan(sc, b.action, { id: b.id, from: Number(b.from), to: Number(b.to) }, who, why) : b.action === 'remove' ? await tw.remove(sc, String(b.id || ''), who, why) : b.action === 'extend' ? await tw.extend(sc, Number(b.closeAt), who, why) : { ok: false as const, err: 'bad_action' }; r.status((o as any).ok ? 200 : 400).json(o); });
   const gmUser = (q: any) => (q as any).user.id as string;
   gm.audit = (e) => adminAuth.audit(e);
+  { const sw = () => { void gm.sweep().catch(() => undefined); }; setInterval(sw, 60_000).unref?.(); } // süresi dolan ilanların kilidi otomatik açılsın
   gm.blocked = async (a: string, b: string) => { const A = Number(a), B = Number(b); if (!A || !B || A === B) return false; const c = await gm.cfg(); const now = (cfg.now || Date.now)();
     const fr = await socialSvc?.list(A).then((x: any) => (x.friends || []).some((f: any) => Number(f.id) === B)).catch(() => false); if (fr) return true;
     const ca = await clans.clanOf(A), cb = await clans.clanOf(B); if (ca && cb && ca.id === cb.id) return true;
     const brk = (await store.kvGet(`gm:brk:${A < B ? A + '|' + B : B + '|' + A}`)) as { at: number } | undefined; if (brk && now - brk.at < c.relationBlockDays * 86400_000) return true;
     const dev = await (opsRef as any)?.sameDevice(A).catch(() => [] as number[]) || []; return dev.includes(B); /* bağlı (aynı cihaz) hesap; yalnız IP eşleşmesi engellemez */ };
   app.get('/api/gm/browse', auth, async (q, r) => { if (!(await flags.all()).globalMarket) return r.json({ enabled: false, items: [], total: 0 }); const n = (v: any) => (v === undefined || v === '' ? undefined : Number(v)); const x = q.query as any; r.json({ enabled: true, ...(await gm.browse(gmUser(q), { pos: x.pos, minOvr: n(x.minOvr), maxOvr: n(x.maxOvr), minAge: n(x.minAge), maxAge: n(x.maxAge), country: x.country, gender: x.gender, minPrice: n(x.minPrice), maxPrice: n(x.maxPrice), sort: x.sort, page: n(x.page), size: n(x.size) })) }); });
-  app.post('/api/gm/list', auth, async (q, r) => { const o = await gm.list(gmUser(q), { assetId: String(q.body?.assetId || ''), source: q.body?.source, snap: q.body?.snap, price: Number(q.body?.price), inMatch: !!q.body?.inMatch, accountCreatedAt: (q as any).user.createdAt }); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/gm/list', auth, async (q, r) => { const o = await gm.list(gmUser(q), { assetId: String(q.body?.assetId || ''), source: q.body?.source, snap: q.body?.snap, price: Number(q.body?.price), inMatch: !!q.body?.inMatch, accountCreatedAt: (q as any).user.createdAt, card: q.body?.card }); r.status(o.ok ? 200 : 400).json(o); });
   app.post('/api/gm/buy', auth, async (q, r) => { const o = await gm.buy(gmUser(q), String(q.body?.id || ''), q.body?.price != null ? Number(q.body.price) : undefined); r.status(o.ok ? 200 : 400).json(o); });
-  app.post('/api/gm/cancel', auth, async (q, r) => { const o = await gm.cancel(gmUser(q), String(q.body?.id || '')); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/gm/cancel', auth, async (_q, r) => r.status(410).json({ ok: false, err: 'not_allowed' })); // V4.3.44: ilan iptali/fiyat düzenleme yok
+  app.get('/api/gm/inbox', auth, async (q, r) => r.json(await gm.inbox(gmUser(q))));
+  app.post('/api/gm/inbox/ack', auth, async (q, r) => r.json({ ok: true, n: await gm.ack(gmUser(q), Array.isArray(q.body?.ids) ? q.body.ids.map(String) : []) }));
   app.get('/api/gm/mine', auth, async (q, r) => r.json({ items: await gm.mine(gmUser(q)) }));
   app.get('/api/gm/balance', auth, async (q, r) => r.json({ balance: await gm.balance(gmUser(q)) }));
   app.get('/api/gm/ledger', auth, async (q, r) => r.json({ items: (await gm.ledger(gmUser(q))).slice(0, 100) }));

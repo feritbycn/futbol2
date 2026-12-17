@@ -1,3 +1,4 @@
+import * as GmS from './gmSync';
 import { VC } from './varCfg';
 // Oyun durumu ve kurallar (saf fonksiyonlar). Arayüz bu dosyayı store üzerinden çağırır.
 import { CT } from './careerTime';
@@ -513,6 +514,7 @@ export function salePrice(s: Save, p: Player): number {
 export function sell(s: Save, id: string): { ok: boolean; err?: string; net?: number } {
   const p = s.players.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
   { const g = TW.gate(s, 'sell'); if (!g.ok) return g; } // 57/64
+  if (GmS.isListed(s, id)) return { ok: false, err: 'transfer.listedLocked' }; // V4.3.44: ilan aktifken sistemce satılamaz
   if ((p as any)._loanLeft != null) return { ok: false, err: 'transfer.cantSellLoaned' };
   if (s.players.length <= 16) return { ok: false, err: 'transfer.squadFull' };
   const price = salePrice(s, p), tax = transferTax(price);
@@ -591,6 +593,7 @@ export function genOffers(s: Save) {
 export function acceptOffer(s: Save, id: string): { ok: boolean; err?: string; net?: number } {
   const o = (s.offers || []).find((x) => x.id === id); if (!o) return { ok: false, err: 'common.error' };
   const p = s.players.find((x) => x.id === o.playerId); if (!p) { s.offers = (s.offers || []).filter((x) => x.id !== id); return { ok: false, err: 'common.error' }; }
+  if (GmS.isListed(s, p.id)) return { ok: false, err: 'transfer.listedLocked' };
   { const g = TW.gate(s, 'offer'); if (!g.ok) return g; if (TW.expired(s, o)) { s.offers = (s.offers || []).filter((x) => x.id !== id); return { ok: false, err: 'transfer.offerExpired' }; } } // 57/64
   if (s.players.length <= 16) return { ok: false, err: 'transfer.squadFull' };
   WM.sellTo(s, p.id, o.price); const tax = transferTax(o.price); s.money += o.price - tax; C.onSellPlayer(s, p, o.price - tax); s.players = s.players.filter((x) => x.id !== p.id); delete s.purchases[p.id]; s.offers = (s.offers || []).filter((x) => x.playerId !== p.id); repairLineup(s);

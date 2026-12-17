@@ -2467,3 +2467,14 @@ body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
 .kl-av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#ffffff14;overflow:hidden}
 .kl-tx{display:flex;flex-direction:column;min-width:0;flex:1}.kl-tx b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kl-tx small{font-size:11px;color:var(--mut)}
 .kl-am{font-size:13px;white-space:nowrap}.kl-row.in .kl-am{color:#34d27a}.kl-row.out .kl-am{color:#ff6b6b}
+/* V4.3.44 Global Pazar kartları: telefonda 1–2, tablet/masaüstünde 2–4 sütun */
+.gm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+@media (max-width:480px){.gm-grid{grid-template-columns:minmax(0,1fr)}}
+@media (min-width:720px){.gm-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1100px){.gm-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.gm-card{min-width:0;padding:10px;display:flex;flex-direction:column;gap:6px}
+.gm-top{display:flex;gap:10px;align-items:flex-start}.gm-facts{min-width:0;display:flex;flex-direction:column;gap:2px}.gm-name{font-size:15px;overflow-wrap:anywhere}
+.gm-price{font-size:18px;font-weight:800;color:var(--gold,#e8b923)}
+.gm-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:auto}.gm-offer{width:96px;min-height:36px}
+.gm-sorts{gap:6px;overflow-x:auto}.gm-badge{align-self:flex-start;border:1px solid;border-radius:999px;padding:2px 10px;font-weight:700;font-size:12px}
+.gm-det{max-width:360px;margin:auto;display:flex;flex-direction:column;gap:8px;align-items:center}

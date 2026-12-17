@@ -453,6 +453,7 @@
   "transfer.loanLeft": "matches left",
   "transfer.loanReturn": "Loan ended – player returned.",
   "transfer.listed": "Listed",
+  "transfer.listedLocked": "This player is listed on the online market and cannot be used until sold or the listing expires.",
   "transfer.minOvr": "Min. overall",
   "transfer.maxPrice": "Max. price",
   "transfer.position": "Position",

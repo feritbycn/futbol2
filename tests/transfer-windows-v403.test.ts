@@ -1,3 +1,4 @@
+import './gmcardpatch';
 import { nearestValid } from '@fi/shared';
 import { describe, it, expect } from 'vitest';
 import type { AddressInfo } from 'node:net';
@@ -50,7 +51,7 @@ describe('V4.0.3 online pazar kapalı dönemde sunucuda reddeder', () => {
     const ref = nearestValid(S.refValue(snap)).down; const r = await g.list('s1', { assetId: 'a1', source: 'academy', snap, price: ref }); expect(r.ok).toBe(true);
     t = ist(2026, 12, 17, 1); // Perşembe 00:00 sonrası: kapalı
     expect((await g.list('s1', { assetId: 'a2', source: 'academy', snap, price: ref })).err).toBe('window_closed'); expect((await g.buy('b1', r.listing!.id)).err).toBe('window_closed');
-    expect((await g.browse('b1', {})).total).toBeGreaterThanOrEqual(0); expect((await g.cancel('s1', r.listing!.id)).ok).toBe(true);
+    expect((await g.browse('b1', {})).total).toBeGreaterThanOrEqual(0); expect((g as any).cancel).toBeUndefined();
     t = ist(2026, 12, 22, 12); expect((await g.list('s1', { assetId: 'a2', source: 'academy', snap, price: ref })).ok).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import './gmcardpatch';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { sectionOf } from '../web-app/src/game/sectionTabs';

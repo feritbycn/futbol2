@@ -4,9 +4,9 @@ export const GM = { poolCount: 5, minPct: 0.8, maxPct: 1.2, commission: 0.05, de
 export const POOLS = ['A', 'B', 'C', 'D', 'E'] as const; export type Pool = (typeof POOLS)[number];
 /** Varlık kaynağı: yalnız ücretsiz/kazanılmış kaynaklar global pazara uygun. Bilinmeyen kaynak → incelemeye alınır. */
 export type AssetSource = 'normal_transfer' | 'academy' | 'sports_reward' | 'free_pack' | 'paid_pack' | 'paid_guaranteed' | 'paid_dev' | 'unknown';
-export const ELIGIBLE_SOURCES: AssetSource[] = ['normal_transfer', 'academy', 'sports_reward', 'free_pack'];
+export const ELIGIBLE_SOURCES: AssetSource[] = ['normal_transfer', 'academy', 'sports_reward', 'free_pack', 'paid_pack', 'paid_guaranteed']; // V4.3.44: paketten çıkan geçerli kartlar (bronz/gümüş/altın/özel/diğer) paket kökenli diye dışlanmaz; ücretli GELİŞTİRME (paid_dev) bağlı kalır
 export type Eligibility = 'eligible' | 'career_bound' | 'review';
-export const eligibility = (src: AssetSource | string | undefined): Eligibility => (ELIGIBLE_SOURCES.includes(src as AssetSource) ? 'eligible' : src === 'paid_pack' || src === 'paid_guaranteed' || src === 'paid_dev' ? 'career_bound' : 'review');
+export const eligibility = (src: AssetSource | string | undefined): Eligibility => (ELIGIBLE_SOURCES.includes(src as AssetSource) ? 'eligible' : src === 'paid_dev' ? 'career_bound' : 'review');
 export interface Snap { ovr: number; age: number; potential: number; seasonsLeft: number; position: string; nationality: string; gender: 'M' | 'F'; stars?: number; upg?: { total: number; pts: Record<string, number> } }
 /** Fiyat referansı (sunucu hesaplar; istemci değerine güvenilmez). */
 export const refValue = (p: Snap) => Math.max(1000, Math.round(marketValue(p.ovr, p.age, p.potential, Math.max(1, p.seasonsLeft), 50)));
