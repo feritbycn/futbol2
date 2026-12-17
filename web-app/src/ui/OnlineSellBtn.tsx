@@ -13,7 +13,7 @@ export function OnlineSellBtn({ p, onClose }: { p: Player; onClose: () => void }
   const s = useStore((x) => x.save)!, go = useStore((x) => x.go); const [open, setOpen] = useState<boolean | null>(null);
   const online = !!getSess();
   useEffect(() => { let on = true; if (!online) return; void api('GET', '/api/flags').then((r) => { if (on) setOpen(r.ok ? !!(r.data as any)?.globalMarket : false); }); return () => { on = false; }; }, [online]);
-  const c = M.canList(s, p); const why = !online ? L('Online hesap gerekir', 'Online account needed') : open === false ? L('Yönetimce kapalı', 'Closed by admin') : !c.ok ? (c.err === 'career_bound' ? L('Kariyere bağlı', 'Career-bound') : c.err === 'loaned' ? L('Kirada', 'On loan') : L('Şu an uygun değil', 'Not available now')) : '';
+  const c = M.canList(s, p); const why = !online ? L('Online hesap gerekir', 'Online account needed') : open === false ? L('Yönetimce kapalı', 'Closed by admin') : !c.ok ? (c.err === 'career_bound' ? L('Kariyere bağlı', 'Career-bound') : c.err === 'loaned' ? L('Kirada', 'On loan') : c.err === 'review' ? L('İncelemede', 'Under review') : c.err === 'in_match' ? L('Maçta', 'In match') : L('Şu an uygun değil', 'Not available now')) : '';
   const dis = !!why || open === null;
   return <button className="btn sec" disabled={dis} title={why} onClick={() => { onClose(); go('gmarket', { tab: 'sell', pid: p.id }); }}><Icon name="coin" size={16} /> {L('Online Pazara Koy', 'List on Online Market')}{why ? ` · ${why}` : ''}</button>;
 }

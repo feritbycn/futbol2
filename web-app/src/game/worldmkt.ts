@@ -75,7 +75,7 @@ export function signFrom(s: Save, id: string, price: number, kind: 'buy' | 'free
   { const g = TW.gate(s, own === null ? 'free' : 'buy', id); if (!g.ok) return g; } // 57/64 + V4.0.3: kulüpten alım dönem ister; serbest oyuncu yalnız istisna şartlarıyla
   if (s.money < price) return { ok: false, err: 'transfer.noMoney' }; if (s.players.length >= S.CARD_STORE_MAX) return { ok: false, err: 'transfer.squadFull' };
   const c = claim(s, id, own, MY_ID, { fee: price, kind }); if (!c.ok) return { ok: false, err: c.err === 'player_moved' ? 'transfer.moved' : 'transfer.unknown' }; if (own === null) TW.noteFree(s); const ct = contractOf(s, id)!;
-  s.money -= price; s.players.push({ ...p, contract: { salary: kind === 'free' ? Math.round(S.weeklySalary(value(s, p)) * 1.1) : ct.salary, seasonsLeft: Math.max(2, ct.seasonsLeft) }, fitness: 100 }); (s.purchases ||= {} as any)[p.id] = { cost: price, value: p.marketValue }; return { ok: true };
+  s.money -= price; s.players.push({ ...p, contract: { salary: kind === 'free' ? Math.round(S.weeklySalary(value(s, p)) * 1.1) : ct.salary, seasonsLeft: Math.max(2, ct.seasonsLeft) }, fitness: 100, ...({ _src: 'normal_transfer' } as object) }); (s.purchases ||= {} as any)[p.id] = { cost: price, value: p.marketValue }; return { ok: true };
 }
 /** Takas: kendi oyuncu(lar)ım + nakit ↔ hedef oyuncu. Kabul: değerler toplamı ≥ hedef×1.05; iki geçiş de CAS ile (biri başarısızsa hiçbiri uygulanmaz). */
 export function swap(_s: Save, _myId: string, _targetId: string, _cash = 0): { ok: boolean; err?: string } { return { ok: false, err: 'transfer.swapRemoved' }; }
@@ -85,7 +85,7 @@ function _swapLegacy(s: Save, myId: string, targetId: string, cash = 0): { ok: b
   if (value(s, mine) + cash < value(s, t) * 1.05) return { ok: false, err: 'transfer.swapRefused' }; if (!reg().players.has(myId) && !(wmOf(s).moves[myId])) { /* başlangıç kadrosu oyuncusu dünya kaydında yok: kayda alınır */ }
   const w = wmOf(s); if (!w.moves[myId] && !reg().players.has(myId)) w.moves[myId] = { club: MY_ID, salary: mine.contract.salary, seasonsLeft: mine.contract.seasonsLeft, v: 0, hist: [] };
   const a = claim(s, targetId, own, MY_ID, { fee: cash, kind: 'swap' }); if (!a.ok) return { ok: false, err: 'transfer.moved' }; const b = claim(s, myId, MY_ID, own, { fee: 0, kind: 'swap' }); if (!b.ok) { const m = w.moves[targetId]; m.club = own; m.hist.pop(); m.v--; return { ok: false, err: 'transfer.moved' }; }
-  s.money -= cash; s.players = s.players.filter((x) => x.id !== myId); s.lineupIds = s.lineupIds.filter((x) => x !== myId); s.benchIds = s.benchIds.filter((x) => x !== myId); delete (s.purchases as any)?.[myId]; s.players.push({ ...t, contract: { ...contractOf(s, targetId)! }, fitness: 100 }); return { ok: true };
+  s.money -= cash; s.players = s.players.filter((x) => x.id !== myId); s.lineupIds = s.lineupIds.filter((x) => x !== myId); s.benchIds = s.benchIds.filter((x) => x !== myId); delete (s.purchases as any)?.[myId]; s.players.push({ ...t, contract: { ...contractOf(s, targetId)! }, fitness: 100, ...({ _src: 'normal_transfer' } as object) }); return { ok: true };
 }
 /** Satış/serbest bırakma: oyuncu bir bot kulübe (tohumlu) veya serbest pazara geçer; kayıt güncellenir. */
 export function sellTo(s: Save, id: string, fee: number) { const own = ownerOf(s, id); const w = wmOf(s); const p = s.players.find((x) => x.id === id); if (!p) return; if (!reg().players.has(id) && !w.moves[id]) w.moves[id] = { club: MY_ID, salary: p.contract.salary, seasonsLeft: p.contract.seasonsLeft, v: 0, hist: [] };

@@ -51,7 +51,7 @@ export function rollover(s: Save, expiredBefore: Player[]) {
   for (const pc of cs.pre.filter((x) => x.season === s.season)) { const own = WM.ownerOf(s, pc.id); const pl = WM.playerOf(s, pc.id);
     const ok = pl && own === pc.from && own !== MY_ID && s.players.length < 40 && // kulüp değiştirdiyse ön sözleşme geçersiz (prim iade)
        WM.claim(s, pc.id, own === undefined ? null : own, MY_ID, { kind: 'free', fee: pc.bonus, salary: pc.salary, seasonsLeft: pc.seasons }).ok;
-    if (ok && pl) { s.players.push({ ...pl, contract: { salary: pc.salary, seasonsLeft: pc.seasons }, fitness: 100 }); (s.purchases ||= {} as any)[pc.id] = { cost: pc.bonus, value: pl.marketValue }; news(s, 'news.preSigned', 'pos', { name: pl.name }, `pre:${s.season}:${pc.id}`); }
+    if (ok && pl) { s.players.push({ ...pl, contract: { salary: pc.salary, seasonsLeft: pc.seasons }, fitness: 100, ...({ _src: 'normal_transfer' } as object) }); (s.purchases ||= {} as any)[pc.id] = { cost: pc.bonus, value: pl.marketValue }; news(s, 'news.preSigned', 'pos', { name: pl.name }, `pre:${s.season}:${pc.id}`); }
     else { C.book(s, { cat: 'transfers', amt: pc.bonus, key: `prefund:${pc.id}:${s.season}`, note: 'precontract refund' }); news(s, 'news.preFailed', 'neu', { name: pl?.name || pc.id }, `prefail:${s.season}:${pc.id}`); } }
   cs.pre = cs.pre.filter((x) => x.season > s.season);
   // botlar: son sezonundaki oyuncuların ~%10'u yenilenmez → serbest pazar

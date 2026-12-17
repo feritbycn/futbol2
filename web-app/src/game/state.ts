@@ -557,9 +557,13 @@ export function upgradeFacility(s: Save, f: string) {
   const l = s.facilities[f] || 0; if (l >= 10) return false; const c = Math.round(20000 * Math.pow(1.9, l)); if (s.money < c) return false; C.book(s, { cat: 'upgrades', amt: -c, note: f }); s.facilities[f] = l + 1; return true;
 }
 
+/** Geriye dönük düzeltme: satın alma kaydı (`purchases`) olan ama kaynağı (`_src`) boş oyunculara 'normal_transfer' atanır.
+ *  Yalnız boş alan doldurulur; mevcut `_src`, kiralık ve diğer veriler değişmez. Başlangıç/otomatik doldurma oyuncuları (satın alma kaydı yok) etkilenmez. */
+export function backfillPurchaseSrc(s: Save): number { let n = 0; const pu = (s.purchases || {}) as Record<string, unknown>; for (const p of s.players || []) { const a = p as any; if (!a._src && pu[p.id] && !a._loanId && a._loanLeft == null) { a._src = 'normal_transfer'; n++; } } return n; }
 export function load(): Save | null {
   try {
     SG.init(); const r = SG.read(); if (!r) return null; const sv = JSON.parse(r.json) as Save;
+    try { backfillPurchaseSrc(sv); } catch { /* */ }
     try { C.ensureEco(sv); C.ensureSales(sv); } catch { /* göç başarısızsa eski kayıt aynen açılır */ }
     if (r.from === 'legacy') SG.write(r.json, { force: true }); // eski düz kayıt zarfa taşınır (migration), eski anahtar yedek olarak kalır
     return sv;

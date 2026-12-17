@@ -40,3 +40,17 @@ describe('33/64 kalıcı dünya pazarı', () => {
     for (const c of G.world().clubs.filter((x) => x.gender === 'M')) for (const id of WM.squadIds(s, c.id)) expect(owners.get(id) === undefined || owners.get(id) === c.id).toBe(true); expect(new Set(s.market.map((p) => p.id)).size).toBe(s.market.length);
   });
 });
+
+describe('Online Pazara Koy uygunluğu: satın alınan oyuncular', () => {
+  it('dünya pazarı alımı/takas/ön sözleşme ve geriye dönük düzeltme → eligible; kiralık ve ücretli paket hâlâ satılamaz', async () => {
+    const M = await import('../web-app/src/game/gm'); const s = mkSave('M-TR-1'); const free = WM.search(s, { free: true, limit: 50 })[0];
+    if (free) { s.money = 1e12; const r = WM.signFrom(s, free.p.id, 1000, 'free'); expect(r.ok).toBe(true); { const p = s.players.find((x) => x.id === free.p.id)!; expect(M.eligOf(p)).toBe('eligible'); expect(M.canList(s, p).ok).toBe(true); } }
+    const a: any = { ...s.players[0], id: 'OLD-1' }; delete a._src; s.players.push(a); (s.purchases as any)['OLD-1'] = { cost: 1, value: 1 };
+    const b: any = { ...s.players[1], id: 'STARTER-LIKE' }; delete b._src; s.players.push(b);
+    const l: any = { ...s.players[2], id: 'LOAN-1', _loanId: 'x' }; delete l._src; s.players.push(l); (s.purchases as any)['LOAN-1'] = { cost: 1, value: 1 };
+    const n = G.backfillPurchaseSrc(s); expect(n).toBe(1); expect(M.eligOf(s.players.find((x) => x.id === 'OLD-1')!)).toBe('eligible');
+    expect(M.eligOf(s.players.find((x) => x.id === 'STARTER-LIKE')!)).toBe('review'); // satın alma kaydı yok → dokunulmaz
+    expect(M.eligOf(s.players.find((x) => x.id === 'LOAN-1')!)).toBe('career_bound'); expect(M.canList(s, s.players.find((x) => x.id === 'LOAN-1')!).ok).toBe(false);
+    const pk: any = { ...s.players[3], id: 'PK-1', _src: 'paid_pack' }; expect(M.eligOf(pk)).toBe('career_bound'); expect(G.backfillPurchaseSrc(s)).toBe(0); // ikinci çalıştırma değişiklik yapmaz
+  });
+});
