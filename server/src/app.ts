@@ -141,6 +141,8 @@ interface Live { home: TeamSetup; away: TeamSetup; id: string; engine: MatchEngi
 
 export function createApp(store: Store, cfg: Cfg) {
   const app = express();
+  /* Ters vekil (nginx/Cloudflare) arkasında gerçek istemci IP'si: hız sınırları herkesi tek IP saymasın. Varsayılan 1 sıçrama; TRUST_PROXY=0 ile kapatılır, sayı ile ayarlanır. */
+  { const tp = process.env.TRUST_PROXY; const n = tp === undefined || tp === '' ? 1 : Number(tp); app.set('trust proxy', Number.isFinite(n) && n >= 0 ? n : 1); }
   app.use(helmet()); app.use(cors()); app.use((q, r, n) => (q.path.startsWith('/api/cloudsave') || (q.method === 'POST' && (q.path === '/api/feedback' || q.path === '/api/me/ops/backup')) /* kendi daha büyük gövde sınırları var */ ? n() : express.json({ limit: /^\/admin\/lf\/team\/[^/]+\/crest$/.test(q.path) || q.path === '/admin/sponsor/image' ? '600kb' : '50kb' })(q, r, n)));
   app.use('/api', rateLimit({ windowMs: 60_000, limit: cfg.apiLimit ?? 1200, standardHeaders: true, legacyHeaders: false })); // genel API hız sınırı (IP başına)
   const server = http.createServer(app);
