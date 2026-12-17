@@ -8,6 +8,7 @@ import { BUNDLES } from '../game/shop';
 import { CARD_STORE_MAX, PACK_TYPES, PACKS, type PackType, type Player } from '@fi/shared';
 import { Page } from './main';
 import { Modal, PlayerCard, money } from '../ui/common';
+import { askConfirm } from '../ui/confirmBox';
 import { asset } from '../ui/card';
 import { PackCinematic, ResultCard, CLASS_TR } from './packOpen';
 import { cardClass } from '@fi/shared';
@@ -29,6 +30,9 @@ export function PacksScreen() {
   const pOpen = useStore((x) => (x.params as any)?.open) as string | undefined; const doneOpen = useRef('');
   useEffect(() => { if (pOpen && doneOpen.current !== pOpen) { doneOpen.current = pOpen; open(pOpen); } }, [pOpen]); // eslint-disable-line
   const pc = P.compareTo(s, res?.player || ({} as any)); const curTxt = (c: P.Cur, n: number) => (c === 'money' ? `${money(n)} Altın` : c === 'gold' ? `${money(n)} ${L('altın', 'gold')}` : `${money(n)} ${L('elmas', 'diamonds')}`);
+  const busyBuy = useRef(false);
+  /** Al ve Aç: önce fiyatı gösteren onay; onaydan sonra mevcut satın alma + açılış akışı (animasyon, kadroya ekleme) çalışır. Çift dokunuş tek işlem sayılır. */
+  const buyAndOpen = async (ty: PackType) => { if (busyBuy.current) return; busyBuy.current = true; try { const cur = P.packCur(ty), price = P.packPrice(ty, cur); if (P.balanceOf(s, cur) < price) { notify(L(...ERR[cur === 'diamond' ? 'no_diamond' : cur === 'gold' ? 'no_gold' : 'no_money'])); return; } const ok = await askConfirm(L(`${L(...NAME[ty])} paket ${curTxt(cur, price)} karşılığında satın alınıp açılsın mı?`, `Buy and open the ${L(...NAME[ty])} pack for ${curTxt(cur, price)}?`), { ok: L('Al ve Aç', 'Buy & Open'), no: L('Vazgeç', 'Cancel') }); if (ok) buyPack(ty, true); } finally { busyBuy.current = false; } };
   const buyPack = (ty: PackType, openNow: boolean) => { const cur = P.packCur(ty), price = P.packPrice(ty, cur); const r = mut((x: G.Save) => P.buy(x, ty, 'store', price, cur)); if (!r.ok) { notify(L(...(ERR[r.err || ''] || ['Başarısız', 'Failed']))); return; } if (openNow) open(r.pack!.id); else notify(L('Envantere eklendi', 'Added to inventory')); };
   return <Page title={L('Futbolcu paketleri', 'Player packs')} back>
     <div className="card sm"><div className="pk-wallet"><b>{money(s.money)} Altın</b><span>|</span><b>{money(s.diamonds)} {L('elmas', 'diamonds')}</b></div><div className="mut">{L('Her paket 1 futbolcu verir. Olasılıklar sabit ve herkes için aynıdır; garanti, gizli oran ve harcamaya bağlı ayar yoktur. Her paketin fiyatı kendi para biriminde gösterilir ve yalnızca o bakiyeden düşer. Altın/elmas gerçek paraya çevrilemez/aktarılamaz; bu sürümde mağaza ödemesi kapalıdır.', 'Each pack gives 1 player. Odds are fixed and identical for everyone; no guarantees, hidden odds or spend-based tuning. Gold cannot be cashed out or transferred; store payments are off in this build.')}</div></div>
@@ -42,8 +46,8 @@ export function PacksScreen() {
           <div className="sm mut">GEN {dd.ovr[0]}–{dd.ovr[1]} • 1 {L('futbolcu', 'player')}{dd.positions ? ` • ${dd.positions.join('/')}` : ''}{dd.age ? ` • ${L('yaş', 'age')} ${dd.age[0]}–${dd.age[1]}` : ''}</div>
           <div className="pk-price">{curTxt(cur, price)}</div>
           {miss > 0 && <div className="sm pk-miss">{L('Eksik', 'Missing')}: {curTxt(cur, miss)}</div>}
-          <button className="btn sec sm" style={{ minHeight: 40 }} onClick={() => setSel(t2)}>{L('İçerik ve olasılıklar', 'Contents & odds')}</button>
-          <div className="row" style={{ gap: 6 }}><button className="btn sm sp" style={{ minHeight: 44 }} disabled={miss > 0} title={miss > 0 ? L('Bakiye yetersiz', 'Insufficient balance') : ''} onClick={() => buyPack(t2, false)}>{L('Satın al', 'Buy')}</button><button className="btn sec sm sp" style={{ minHeight: 44 }} disabled={miss > 0} title={miss > 0 ? L('Bakiye yetersiz', 'Insufficient balance') : ''} onClick={() => buyPack(t2, true)}>{L('Al ve aç', 'Buy & open')}</button></div>
+          <button className="btn sec sm pk-info-btn" onClick={() => setSel(t2)}>{L('İçerik ve olasılıklar', 'Contents & odds')}</button>
+          <button className="btn sm pk-go" disabled={miss > 0} title={miss > 0 ? L('Bakiye yetersiz', 'Insufficient balance') : ''} onClick={() => void buyAndOpen(t2)}>{L('Al ve Aç', 'Buy & Open')}</button>
         </div>; })}</div>
       {sel && (() => { const dd = PACKS[sel], cur = P.packCur(sel), price = P.packPrice(sel, cur), bal = P.balanceOf(s, cur); return <Modal onClose={() => setSel(null)}><div><h3>{L(...NAME[sel])} {L('Paket', 'Pack')} — {L('içerik ve olasılıklar', 'contents & odds')}</h3>
         <div className="sm mut">{L('Olasılık tablosu', 'Odds table')} v{P.info(sel).version} • GEN {dd.ovr[0]}–{dd.ovr[1]} • 1 {L('futbolcu', 'player')}{dd.positions ? ` • ${L('mevki', 'positions')}: ${dd.positions.join('/')}` : ` • ${L('tüm mevkiler', 'all positions')}`}{dd.age ? ` • ${L('yaş', 'age')} ${dd.age[0]}–${dd.age[1]}` : ` • ${L('yaş', 'age')} 20–31`}</div>

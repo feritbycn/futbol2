@@ -1680,9 +1680,9 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 
 /* Aşama 11: modern paket mağazası */
 .pk-wallet{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:15px}.pk-wallet span{opacity:.4}
-.pk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.pk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}@media (min-width:640px){.pk-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (min-width:1000px){.pk-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .pk-card{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;padding:12px;border-radius:16px;background:linear-gradient(180deg,#14224a,#0c1736);border:1px solid #2a3c75}
-.pk-card .btn{width:100%}.pk-img{object-fit:contain;filter:drop-shadow(0 8px 10px #0008);transition:transform .2s}.pk-card:hover .pk-img{transform:translateY(-3px) rotate(-1.5deg)}
+.pk-card{min-width:0;padding:10px}.pk-card .btn{width:100%}.pk-img{max-width:100%;height:auto}.pk-go{min-height:44px;font-weight:800;color:#2a1c00;background:linear-gradient(180deg,#ffd75e,#e9a91e);border:1px solid #ffe08a;box-shadow:0 2px 10px #f4c54255}.pk-go:disabled{opacity:.5;filter:grayscale(.4)}.pk-info-btn{min-height:30px;padding:2px 10px;font-size:12px}.pk-img{object-fit:contain;filter:drop-shadow(0 8px 10px #0008);transition:transform .2s}.pk-card:hover .pk-img{transform:translateY(-3px) rotate(-1.5deg)}
 .pk-name{font-size:16px}.pk-price{font-size:20px;font-weight:800;color:#f4c542}.pk-miss{color:#ff8a7a}
 .pk-premium{border-color:#8b5cf6}.pk-gold{border-color:#d9a21b}.pk-silver{border-color:#8fa0b8}.pk-bronze{border-color:#b0703a}
 .pk-open{text-align:center;padding:24px;position:relative;overflow:hidden}
