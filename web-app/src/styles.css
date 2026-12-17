@@ -2499,3 +2499,19 @@ body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
 @media (orientation:landscape) and (max-height:620px){.pw-sum{flex-wrap:wrap;row-gap:2px}.pw-sum .stars{flex:0 1 auto;min-width:0}.pw-sum .stars i{font-size:11px}}
 .gm-sorts{flex-wrap:wrap;overflow:visible}
 .seg button{flex:1 0 auto}.seg.scroll button{flex:none}
+/* V4.3.47 Global Pazar V2 */
+.gm-head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:2px 0 6px}.gm-wallet{display:inline-flex;gap:4px;align-items:center;font-weight:700;color:var(--gold,#e8b923)}.gm-note{flex:1 1 180px;min-width:0}
+.gm-tabs{margin-bottom:6px}.gm-tabs button{white-space:nowrap}
+.gm-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}.gm-sort{min-height:36px;max-width:180px}.gm-count{margin-left:auto}.gm-cd{display:inline-flex;gap:3px;align-items:center;color:var(--gold,#e8b923)}
+.gm-filters{display:flex;flex-direction:column;gap:6px;padding:8px;margin-bottom:6px}.gm-frow{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.gm-fl{font-size:11px;opacity:.75;min-width:44px}
+.gm-f{min-height:34px;width:78px;min-width:0;flex:1 1 70px;max-width:130px;padding:4px 6px;font-size:13px}.gm-fname{max-width:none;width:100%;flex:1 1 100%}.gm-ferr{color:#f87171;font-size:12px;font-weight:600}
+.gm-flip{width:100%;min-width:0}.gm-flip .flip-wrap{align-items:stretch}.gm-flip .flip-hint{display:none}.gm-flip .flip-btn{right:0;top:0;width:30px;height:30px}.gm-flip .flip-face{width:100%}
+.gm-back{display:flex;flex-direction:column;align-items:center;gap:4px;zoom:.85}.gm-backinfo{zoom:1.15;text-align:center}
+.gm-sys{align-self:flex-start;border:1px solid #60a5fa;color:#93c5fd;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700}
+.gm-aucrow{display:flex;justify-content:space-between;gap:6px;align-items:baseline;flex-wrap:wrap}.gm-auc .gm-fav{position:absolute;top:8px;right:8px}.gm-auc{position:relative}
+.gm-bidbox{display:flex;flex-direction:column;gap:6px;margin-top:4px}.gm-bidrow{display:flex;align-items:center;gap:6px}.gm-bidrow .btn{min-width:44px;min-height:40px;font-size:20px;line-height:1;padding:0}.gm-bidval{flex:1;min-width:0;text-align:center;border:1px solid var(--edge);border-radius:10px;padding:2px 4px;background:#0b1530}.gm-bidval small{display:block;font-size:10px;opacity:.7}.gm-bidval b{font-size:16px;color:var(--gold,#e8b923)}
+.gm-sellbtns{display:flex;flex-wrap:wrap;gap:6px}.gm-sellbtns .btn{flex:1 1 90px;white-space:normal;line-height:1.1;min-height:38px}
+.gm-sell{display:flex;flex-direction:column;gap:8px;min-width:0}.gm-sell h3{margin:0}.gm-durs{display:flex;gap:6px;flex-wrap:wrap}.gm-durs .btn{flex:1 1 56px}
+.gm-lock{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:18px}
+@media (orientation:landscape) and (max-height:620px){.gm-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}}
+.gm-root{grid-column:1/-1;min-width:0;width:100%;display:flex;flex-direction:column;gap:8px}

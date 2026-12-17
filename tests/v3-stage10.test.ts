@@ -2,7 +2,7 @@ import './gmcardpatch';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { sectionOf } from '../web-app/src/game/sectionTabs';
-const gm = readFileSync(new URL('../web-app/src/screens/gmarket.tsx', import.meta.url), 'utf8');
+const gm = readFileSync(new URL('../web-app/src/screens/gmV2.tsx', import.meta.url), 'utf8');
 const mp = readFileSync(new URL('../web-app/src/ui/MarketPicker.tsx', import.meta.url), 'utf8');
 describe('V3 Aşama 10: Transfer Pazarı birleşimi', () => {
   it('Online Pazar sekmeleri: Satılık, Tekliflerim, İlanlarım, Geçmiş; teklif sistemi sahte aktif değil', () => {

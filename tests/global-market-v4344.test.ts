@@ -58,7 +58,7 @@ describe('V4.3.44 Global Pazar', () => {
     const t: any = { players: [] }; markListed(t, 'q', Date.now() + 5000); expect(isListed(t, 'q')).toBe(true); expect(isListed(t, 'q', Date.now() + 9000)).toBe(false);
   });
   it('arayüz: iptal/düzenle yok, onay metni ve düğmeler, Altın dışı para birimi yok', () => {
-    const ui = read('../web-app/src/screens/gmarket.tsx'); expect(ui).not.toMatch(/Fiyatı Düzenle|İlanı Kaldır|gm\/cancel/);
+    const ui = read('../web-app/src/screens/gmV2.tsx'); expect(ui).not.toMatch(/Fiyatı Düzenle|İlanı Kaldır|gm\/cancel/);
     expect(ui).toContain('Futbolcunuzu satışa çıkardıktan sonra ilan fiyatını değiştiremez veya ilanı geri çekemezsiniz. Satış gerçekleşene ya da ilan süresi dolana kadar beklemeniz gerekmektedir.');
     expect(ui).toMatch(/Satışa Çıkar/); expect(ui).toMatch(/Vazgeç/); expect(ui).not.toMatch(/₺|€|\bTL\b|USD|EUR|\$\s?\d|\(\$\)/); expect(ui).not.toMatch(/confirm\(/);
     expect(read('../web-app/src/styles.css')).toMatch(/\.gm-grid/);
