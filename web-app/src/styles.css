@@ -2381,7 +2381,7 @@ body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
 .team3.pp-on{padding-bottom:min(46vh,300px)}
 .team3 .pp-btns{grid-template-columns:repeat(3,1fr)}
 @media (orientation:landscape) and (max-height:620px){
-  .team3 .pp{position:static;max-height:none;box-shadow:none}.team3.pp-on{padding-bottom:0}
+  .team3 .pp{position:relative;max-height:none;box-shadow:none}.team3.pp-on{padding-bottom:0}
   .team3 .pp-top{flex-direction:column;align-items:center;padding-right:0;padding-top:20px;gap:4px;text-align:center}.team3 .pp-info{align-items:center;width:100%}.team3 .pp-tags,.team3 .pp-row{justify-content:center}
   .team3 .pp-btns{grid-template-columns:1fr}.team3 .pp-b{min-height:34px;padding:3px 7px;font-size:11.5px}.team3 .pp{padding:8px;gap:6px}
   .team3 .pp-card .pc{width:68px!important}
@@ -2487,6 +2487,18 @@ body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
 .cw-mr .cw-sc{font-variant-numeric:tabular-nums}
 .cw-act-card .cw-meta{flex-wrap:wrap;gap:8px 14px}
 
+/* V4.3.46 telefon kontrol turu düzeltmeleri */
+.mtc-btns{grid-template-columns:repeat(2,minmax(0,1fr))}.mtc-btns .btn{white-space:normal;line-height:1.15;min-width:0}
+.mtc-stats{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}.mtc-stats small{white-space:normal;overflow-wrap:anywhere;line-height:1.1}
+.nav .nl{word-break:keep-all;overflow-wrap:normal;hyphens:none;line-height:1.05;letter-spacing:-.2px}
+@media (orientation:landscape) and (max-height:620px){
+  .app:has(>.nav)>.nav .nav-main{-webkit-mask-image:linear-gradient(#000 calc(100% - 16px),transparent);mask-image:linear-gradient(#000 calc(100% - 16px),transparent);padding-bottom:10px}
+}
+@media (orientation:landscape) and (max-height:420px){.app:has(>.nav)>.nav .nl{font-size:8.5px}.app:has(>.nav)>.nav button{min-height:38px;overflow:visible}}
+@media (orientation:landscape) and (max-height:420px){.app:has(>.nav)>.nav .nl{font-size:8px;letter-spacing:-.3px}.app:has(>.nav)>.nav button{padding-left:1px;padding-right:1px}}
+@media (orientation:landscape) and (max-height:620px){.pw-sum{flex-wrap:wrap;row-gap:2px}.pw-sum .stars{flex:0 1 auto;min-width:0}.pw-sum .stars i{font-size:11px}}
+.gm-sorts{flex-wrap:wrap;overflow:visible}
+.seg button{flex:1 0 auto}.seg.scroll button{flex:none}
 /* V4345 mobil QA: mevcut oyun kuralları ve öğe sırası değiştirilmez. */
 .content > .gm-sorts{grid-column:1/-1;min-width:0;width:100%;flex-wrap:wrap;overflow:visible}
 .gm-sorts .btn{flex:0 0 auto;white-space:nowrap}
