@@ -43,7 +43,7 @@ describe('V4.3.113 moderatör başvurusu yenileme', () => {
     const m = readFileSync('web-app/src/screens/modApply.tsx', 'utf8');
     for (const x of ['Moderatör Ekibimize Katıl', 'Oyun topluluğumuza katkı sağla, performansına göre ödül kazan.', 'Ödül, performansa ve yönetim onayına bağlıdır.', 'Alım Açık', 'Alım Kapalı', 'Moderatör alımları şu anda kapalı.', 'koşul tamamlandı', 'Henüz başvuruya uygun değilsin.', 'başvuru formun açılacak', 'Başvuruya Uygun', 'Günlük ayırabileceğin süre', 'Neden moderatör olmak istiyorsun?', 'Eklemek istediğin not', '18 yaş ve üzerindeyim.', 'Moderatörlük kurallarını okudum ve kabul ediyorum.', 'Başvuruyu Gönder', 'Kuralları oku', 'Ret gerekçesi'] ) expect(m).toContain(x);
     expect(m).toContain('mp-grid'); expect(m).toContain('mp-ff'); expect(m).toContain("/api/me/level"); expect(m).not.toMatch(/phone|telefon numar|adres|kimlik/i);
-    const css = readFileSync('web-app/src/styles.css', 'utf8'); expect(css).toContain('@media (max-width:760px){.mp-grid{grid-template-columns:minmax(0,1fr)}}'); expect(css).toContain('env(safe-area-inset-bottom)');
+    const css = readFileSync('web-app/src/styles.css', 'utf8'); expect(css).toContain('.content>.mp-wrap.span2{grid-column:1/-1'); expect(css).toContain('grid-template-columns:minmax(0,.45fr) minmax(0,.55fr)'); expect(css).toContain('@media (max-width:720px){.mp-grid{grid-template-columns:minmax(0,1fr)}'); const tsx = readFileSync('web-app/src/screens/modApply.tsx', 'utf8'); expect(tsx).toContain('mp-wrap span2'); expect(tsx).not.toContain('Formda onaylanır'); expect(css).toContain('env(safe-area-inset-bottom)');
     expect(readFileSync('web-app/src/App.tsx', 'utf8')).toContain('/api/me/level');
   });
 });

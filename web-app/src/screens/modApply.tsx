@@ -29,13 +29,18 @@ const valOf = (c: any) => (c.key === 'level' ? `${c.cur}/${c.req}` : c.key === '
 const LABEL: Record<string, string> = { registered: 'Kayıtlı hesap', level: 'Menajer seviyesi', age: 'Hesap yaşı', active: 'Son 7 günde aktiflik', penalty: 'Ceza durumu' };
 
 export function ModApplyScreen() {
-  const save = useStore((s) => s.save as any); const club = save?.club; const [m, setM] = useState<any>(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [rep, setRep] = useState(''); const [rulesOpen, setRulesOpen] = useState(false);
-  const [f, setF] = useState({ daily: '2 saat', exp: '', why: '', note: '', adult: false, rules: false }); const sub = useRef(false);
+  const save = useStore((s) => s.save as any); const [m, setM] = useState<any>(null); const [err, setErr] = useState('');
   const load = async (sync = false) => {
     if (sync && save && getSess()) await api('POST', '/api/me/level', { level: save.managerLevel, xp: save.xp ?? 0 }); // sunucu doğrulamalı seviye güncel olsun
     const r = await api<any>('GET', '/api/modapp/me'); if (r.ok) { setM(r.data); setErr(''); } else setErr(r.status === 401 || !getSess() ? L('Başvuru için çevrimiçi hesapla giriş yapmalısın.', 'Sign in with an online account to apply.') : L('Başvuru bilgisi alınamadı.', 'Could not load.'));
   };
   useEffect(() => { void load(true); const i = setInterval(() => { if (!document.hidden) void load(false); }, 30_000); const v = () => { if (!document.hidden) void load(false); }; document.addEventListener('visibilitychange', v); return () => { clearInterval(i); document.removeEventListener('visibilitychange', v); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Page title={L('Moderatör Başvurusu', 'Moderator Application')} back><ModApplyView m={m} err={err} load={load} /></Page>;
+}
+/** Sayfa gövdesi (saf görünüm; veri üst bileşenden gelir). */
+export function ModApplyView({ m, err: err0, load }: { m: any; err: string; load: (sync?: boolean) => Promise<void> }) {
+  const save = useStore((s) => s.save as any); const club = save?.club; const [err1, setErr] = useState(''); const err = err1 || err0; const [busy, setBusy] = useState(false); const [rep, setRep] = useState(''); const [rulesOpen, setRulesOpen] = useState(false);
+  const [f, setF] = useState({ daily: '2 saat', exp: '', why: '', note: '', adult: false, rules: false }); const sub = useRef(false);
   const checks: any[] = m?.checks || []; const done = checks.filter((c) => c.ok).length; const left = checks.length - done; const pub = m?.pub; const cur = m?.current; const last = m?.last; const open = !!pub?.open; const eligible = !!m?.eligible; const acct = m?.acct || {};
   const noteMax = Math.min(500, pub?.noteMax || 500); const canSend = open && eligible && !cur && !(m?.reapplyAt > Date.now()) && f.why.trim().length >= 10 && f.adult && f.rules;
   const send = async () => { if (busy || sub.current || !canSend) return; sub.current = true; setBusy(true); setErr(''); const r = await api<any>('POST', '/api/modapp/apply', f); setBusy(false); sub.current = false; if (r.ok) { setF({ ...f, exp: '', why: '', note: '' }); void load(false); } else setErr(ERRS[r.data?.error] || L('Başvuru gönderilemedi.', 'Could not submit.')); };
@@ -48,20 +53,19 @@ export function ModApplyScreen() {
     {active && a.state === 'info' && <div className="col" style={{ gap: 6 }}><textarea className="mda-in" rows={2} maxLength={600} value={rep} onChange={(e) => setRep(e.target.value)} placeholder={L('Yanıtını yaz', 'Write your reply')} /><button className="btn sm" onClick={() => void reply(a.id)}>{L('Yanıtı Gönder', 'Send reply')}</button></div>}
     {active && <button className="btn sec sm" style={{ minHeight: 40, marginTop: 8 }} onClick={() => void cancel(a.id)}>{L('Başvuruyu Geri Çek', 'Withdraw')}</button>}</div>;
   const reward = pub?.maxReward > 0 ? `${L('Haftalık', 'Up to')} ${Number(pub.maxReward).toLocaleString('tr-TR')} ${L('Altına kadar', 'Gold weekly')}` : '';
-  return <Page title={L('Moderatör Başvurusu', 'Moderator Application')} back>
-    <div className="mp-wrap">
-      <div className="mp-hero"><img className="mp-logo" src={MOD_LOGO} alt="" width={64} height={64} />
+  return (
+    <div className="mp-wrap span2">
+      <div className="mp-hero"><img className="mp-logo" src={MOD_LOGO} alt="" width={48} height={48} />
         <div className="mp-ht"><b>{L('Moderatör Ekibimize Katıl', 'Join our moderator team')}</b><span>{L('Oyun topluluğumuza katkı sağla, performansına göre ödül kazan.', 'Support our community and earn rewards for your performance.')}</span>
-          {reward && <em>{reward}</em>}<small>{L('Ödül, performansa ve yönetim onayına bağlıdır.', 'Rewards depend on performance and management approval.')}</small></div>
+          <span className="mp-rw">{reward && <em>{reward}</em>}<small>{L('Ödül, performansa ve yönetim onayına bağlıdır.', 'Rewards depend on performance and management approval.')}</small></span></div>
         {m && !m.isMod && <span className={`mp-pill ${open ? 'on' : 'off'}`}><i />{open ? L('Alım Açık', 'Open') : L('Alım Kapalı', 'Closed')}</span>}</div>
       {err && <div className="mp-card"><p className="sm" style={{ color: '#ff8b84', margin: 0 }}>{err}</p></div>}
       {!m && !err && <p className="mut">…</p>}
       {m?.isMod && <><div className="mp-card"><p style={{ margin: 0 }}><b>{L('Moderatörsün.', 'You are a moderator.')}</b> {L('Yönetim ekibine hoş geldin; haftalık performansın aşağıda.', 'Welcome to the team.')}</p></div><Duty /></>}
       {m && !m.isMod && <div className="mp-grid">
-        <div className="mp-card mp-req"><div className="mp-rh"><b>{L('Başvuru koşulları', 'Requirements')}</b><span>{done}/{checks.length} {L('koşul tamamlandı', 'met')}</span></div>
+        <div className="mp-card mp-req"><div className="mp-rh"><b>{L('Başvuru Koşulları', 'Requirements')}</b><span aria-label={`${done}/${checks.length} ${L('koşul tamamlandı', 'met')}`}>{done}/{checks.length}</span></div>
           <div className="mp-bar" role="progressbar" aria-valuemin={0} aria-valuemax={checks.length} aria-valuenow={done}><i style={{ width: `${checks.length ? Math.round((done / checks.length) * 100) : 0}%` }} /></div>
           {checks.map((c) => <div key={c.key} className="mp-row"><Tick ok={c.ok} /><span className="mp-rl">{LABEL[c.key] || c.label}</span><b className={c.ok ? 'ok' : 'no'}>{valOf(c)}</b></div>)}
-          <div className="mp-row"><span className="mp-dot" /><span className="mp-rl">{L('18 yaş ve üzeri', '18 or older')}</span><b className="mut">{L('Formda onaylanır', 'In the form')}</b></div>
           {(() => { const lv = checks.find((c) => c.key === 'level'); return lv && save && Number(save.managerLevel) !== Number(lv.cur) ? <p className="sm mut mp-lvn">{L(`Başvuruda sunucu doğrulamalı seviyen (${lv.cur}) kullanılır; üst çubuktaki seviye cihazındaki kayıttır (${save.managerLevel}). Senkron günlük sınırla yapılır.`, 'The server-verified level is used.')}</p> : null; })()}
         </div>
         <div className="mp-side">
@@ -86,5 +90,5 @@ export function ModApplyScreen() {
       </div>}
       {rulesOpen && <Modal onClose={() => setRulesOpen(false)}><h3 className="gold" style={{ marginTop: 0 }}>{L('Moderatörlük kuralları', 'Moderator rules')}</h3><ol className="mp-rules">{(pub?.rules || []).map((x: string, i: number) => <li key={i}>{x}</li>)}</ol><button className="btn full" onClick={() => setRulesOpen(false)}>{L('Tamam', 'OK')}</button></Modal>}
     </div>
-  </Page>;
+  );
 }
