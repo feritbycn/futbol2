@@ -51,3 +51,4 @@ export * from './academyCfg';
 export * from './careerEvents';
 export * from './sponsor';
 export * from './cardUpgrade';
+export * from './adpack';

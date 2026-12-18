@@ -58,6 +58,8 @@ import { registerClanStadium } from './clanStadiumRoutes';
 import { registerWar } from './warRoutes';
 import { DiscService } from './disc';
 import { registerDisc } from './discRoutes';
+import { AdPackService } from './adpack';
+import { registerAdPack } from './adpackRoutes';
 import { CareerService, registerCareer } from './career';
 import { StadiumCfgService, registerStadiumCfg } from './stadiumCfg';
 import { VarCfgService, registerVarCfg } from './varCfg';
@@ -167,7 +169,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.120' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.121' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -259,6 +261,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const disc = new DiscService(store, cfg.now || Date.now, async (uid) => { const c = await clans.clanOf(uid); if (!c) return false; return (await war.listWars(c.id)).some((w: any) => w.status !== 'done' && ((w.rosterA || []).includes(uid) || (w.rosterB || []).includes(uid))); }, (f) => clans.run(f)); { const cloud = new CloudSave(store, cfg.now || Date.now); cloud.onSaved = (u, d) => { void clanStats.fromSave(u, d).catch(() => undefined); }; registerCloud(app, cloud, auth); }
   const shop = new ShopService(store, () => disc.cfg(), cfg.now || Date.now, cfg.playVerifier); registerShop(app, shop, auth, admin);
   registerDisc(app, disc, auth, admin, { testMode: process.env.DISC_ADS_TEST === '1' || !!cfg.discTest });
+  const adpack = new AdPackService(store, cfg.now || Date.now); registerAdPack(app, adpack, auth, admin, { testMode: process.env.ADPACK_TEST === '1' });
   registerCareer(app, new CareerService(store, cfg.now || Date.now), disc, auth, admin);
   registerStadiumCfg(app, new StadiumCfgService(store), admin);
   registerVarCfg(app, new VarCfgService(store), admin);
@@ -898,7 +901,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/oauth/resolve', auth, async (q, r) => { const c = q.body?.choice === 'keep_server' ? 'keep_server' : q.body?.choice === 'keep_device' ? 'keep_device' : null; if (!c) return r.status(400).json({ error: 'bad_choice' }); const o = await oauth.resolve((q as any).user.id, String(q.body?.poll || ''), c); r.status('error' in o ? 400 : 200).json(o); });
   app.get('/api/me/identities', auth, async (q, r) => r.json({ identities: (await oauth.identitiesOf((q as any).user.id)).map((i) => ({ provider: i.provider, email: i.email, name: i.name, at: i.at })), summary: await summaryOf((q as any).user.id) }));
   registerAdminOps(app, ops, auth, admin, { roles, testAcc: tacc, directBan: !!cfg.legacyDirectBan, oauth, support, clans, central, store, kick, ulog, audit: async (n) => (await adminAuth.auditList(undefined, n)).items });
-  registerClan(app, clans, auth, admin, { vd, keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '', disc });
+  registerClan(app, clans, auth, admin, { vd, keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '', disc, adpack });
 
   // --- Canlı maç (sunucu otoriter) ---
   const queue: { sock: Socket; uid: number; at: number }[] = [];
@@ -987,5 +990,5 @@ export function createApp(store: Store, cfg: Cfg) {
     });
     sock.on('disconnect', () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) queue.splice(i, 1); /* maç sunucuda devam eder; yeniden bağlanınca match:resume */ });
   });
-  return { app, server, io, roles, td, ct, talerts, lf, lm, lives, clans, war, tourney, disc, shop, push, contrib, events, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
+  return { app, server, io, adpack, roles, td, ct, talerts, lf, lm, lives, clans, war, tourney, disc, shop, push, contrib, events, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
 }

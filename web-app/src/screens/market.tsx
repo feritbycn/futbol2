@@ -10,6 +10,7 @@ import { Page } from './main';
 import { ProductPanel } from './productPanel';
 import { askConfirm } from '../ui/confirmBox';
 import { Modal } from '../ui/common';
+import { AdPackCard } from '../ui/AdPackCard';
 import { SponsorStrip } from '../ui/SponsorStrip';
 import { BAL_ICON, onIconErr } from '../ui/balIcons';
 import imAltin from '../ui/mkimg/altin.webp'; import imElmas from '../ui/mkimg/elmas.webp'; import imPara from '../ui/mkimg/para.webp'; import imPaket from '../ui/mkimg/paketler.webp'; import imTakviye from '../ui/mkimg/takviyeler.webp';
@@ -61,7 +62,7 @@ export function MarketHub() {
       <div className="mk-grid">{CLUB_MONEY.map((o) => { const dc = P.dCost(o.gold); const lock = s.managerLevel < o.minLevel, cap = CM.cmOf(s).bought + o.money > CLUB_MONEY_WEEKLY_CAP, poor = dia < dc; const why = lock ? L(`Seviye ${o.minLevel} gerekir`, `Level ${o.minLevel} needed`) : cap ? L('Haftalık sınır', 'Weekly limit') : poor ? L('Elmas yetersiz', 'Not enough diamonds') : '';
         return <div key={o.money} className="card mk-prod"><img className="mk-pi" src={BAL_ICON.gold} alt="" onError={onIconErr} /><b>{num(o.money)} Altın</b><div className="sm gold">{num(dc)} {L('Elmas', 'Diamonds')}</div><button className="btn sm full" style={{ minHeight: 44, marginTop: 6 }} disabled={!!why} title={why} onClick={() => buyCM(o)}>{why || L('Satın al', 'Buy')}</button></div>; })}</div></>}
     {tab === 'elmas' && <DiamondShop />}
-    {tab === 'paketler' && <><div className="card row" style={{ gap: 8 }}><b className="sp">{L('Paketlerim', 'My packs')}: {mine.length}</b><button className="btn sm" style={{ minHeight: 44 }} onClick={() => go('packs')}>{L('Aç / Gör', 'Open / View')}</button></div>
+    {tab === 'paketler' && <><AdPackCard /><div className="card row" style={{ gap: 8 }}><b className="sp">{L('Paketlerim', 'My packs')}: {mine.length}</b><button className="btn sm" style={{ minHeight: 44 }} onClick={() => go('packs')}>{L('Aç / Gör', 'Open / View')}</button></div>
       <div className="mk-grid mk-packs">{PACK_TYPES.map((t) => { const cur = P.packCur(t), price = P.packPrice(t, cur); const have = P.balanceOf(s, cur); const short = have < price; const tgt: MTab = cur === 'money' ? 'altin' : 'elmas';
         return <div key={t} className="card mk-pk"><img className="mk-pkimg" src={`./assets/packs/${t}.webp`} alt={PACK_TR[t] || t} loading="lazy" width={120} height={150} /><b>{(PACK_TR[t] || t).toUpperCase()}</b><div className="sm mut">1 {L('Futbolcu', 'Player')}</div><div className="sm gold"><b>{priceTxt(cur, price)}</b></div>
           <button className="btn sm full" style={{ minHeight: 44 }} onClick={() => (short ? setTab(tgt) : setBuyT(t))}>{short ? L('Bakiye yetersiz — Market\'e git', 'Not enough — open Market tab') : L('SATIN AL', 'BUY')}</button></div>; })}</div></>}

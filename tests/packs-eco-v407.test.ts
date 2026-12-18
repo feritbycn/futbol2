@@ -36,7 +36,7 @@ describe('Aşama 11-12: paketler ve cüzdan', () => {
   });
   it('11 paket türünün her biri için optimize görsel var ve küçük (WebP < 40 KB); kaynakta üretici betik mevcut', () => {
     for (const t of PACK_TYPES) { const sz = statSync(new URL(`../web-app/public/assets/packs/${t}.webp`, import.meta.url)).size; expect(sz).toBeGreaterThan(1000); expect(sz).toBeLessThan(40_000); }
-    expect(readdirSync(new URL('../web-app/public/assets/packs/', import.meta.url)).length).toBe(PACK_TYPES.length); expect(rd('tools/gen_pack_art.py')).toContain('FUTBOL');
+    expect(readdirSync(new URL('../web-app/public/assets/packs/', import.meta.url)).length).toBe(PACK_TYPES.length + 1); /* + adfree.webp (V4.3.121 reklamlı paket) */ expect(rd('tools/gen_pack_art.py')).toContain('FUTBOL');
   });
   it('kart deposu doluyken açılış reddedilir ve paket kaybolmaz', () => {
     const s = mkSave('M-TR-4'); s.money = 50_000; const pk = P.buy(s, 'bronze').pack!; const base = s.players[0]; while (s.players.length < 400) s.players.push({ ...base, id: `fill${s.players.length}` });

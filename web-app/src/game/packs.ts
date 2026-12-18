@@ -7,7 +7,7 @@ import * as C from './club';
 import { ECO } from './ecoCfg';
 
 export type Cur = 'money' | 'gold' | 'diamond';
-export interface Pack { id: string; type: PackType; probVersion: number; source: string; boughtAt: number; cost: number; cur?: Cur; bal0?: number; bal1?: number; opened?: boolean }
+export interface Pack { id: string; type: PackType; probVersion: number; source: string; boughtAt: number; cost: number; cur?: Cur; bal0?: number; bal1?: number; opened?: boolean; ad?: { id: string; gen: number; seed: string; gender: 'M' | 'F' } }
 export interface OpenRec { txId: string; packId: string; type: PackType; at: number; cost: number; source: string; cur?: Cur; playerId: string; name: string; position: string; nation: string; ovr0: number; rarity: Rarity; probVersion: number }
 export interface PackRec { inv: Pack[]; hist: OpenRec[]; seq: number; results: Record<string, OpenRec> }
 export const pOf = (s: Save): PackRec => { const a = s as any; return (a.packs ||= { inv: [], hist: [], seq: 0, results: {} } as PackRec); };
@@ -37,10 +37,13 @@ export function buy(s: Save, type: PackType, source = 'store', quotedCost?: numb
   p.seq++; const pk: Pack = { id, type, probVersion: PACK_PROB_VERSION, source, boughtAt: Date.now(), cost, cur, bal0: have, bal1: balanceOf(s, cur) }; p.inv.push(pk); return { ok: true, pack: pk };
 }
 /** Ücretsiz kaynaktan paket (görev ödülü vb.). */
+/** V4.3.121 — Reklamlı Futbolcu Paketi: SUNUCUNUN seçtiği bant/GEN ile paket envantere girer (kimlik grant.id: tekrar eklenmez). Kart hesaba bağlıdır (AR-). */
+export function grantAdPack(s: Save, g: { id: string; gen: number; seed: string; gender: 'M' | 'F' }): Pack { const p = pOf(s); const ex = p.inv.find((x) => x.ad?.id === g.id) || Object.values(p.results).find((r) => r.packId === `ADP-${g.id}`); if (ex && 'type' in ex && (ex as Pack).ad) return ex as Pack; const pk: Pack = { id: `ADP-${g.id}`, type: 'silver', probVersion: PACK_PROB_VERSION, source: 'adreward', boughtAt: Date.now(), cost: 0, ad: { id: g.id, gen: g.gen, seed: g.seed, gender: g.gender } }; if (!p.results[pk.id]) p.inv.push(pk); return pk; }
+export const isBound = (p: { id?: string } | undefined | null) => !!p && typeof p.id === 'string' && p.id.startsWith('AR-');
 export function grantPack(s: Save, type: PackType, source: string) { const p = pOf(s); const pk: Pack = { id: `PK-${s.username}-${++p.seq}`, type, probVersion: PACK_PROB_VERSION, source, boughtAt: Date.now(), cost: 0 }; p.inv.push(pk); return pk; }
 /** Sonuç yalnız paket kimliğine bağlı tohumdan: tekrar açma/uygulamayı kapatma aynı futbolcuyu verir. */
 export function preview(s: Save, pk: Pack): { ovr: number; position: string; age: number } {
-  const d = PACKS[pk.type]; const r = createRng(`pack:${s.username}:${pk.id}:${pk.probVersion}`); const ovr = rollOvr(d, r.next(), r.next());
+  const d = PACKS[pk.type]; const r = createRng(`pack:${s.username}:${pk.id}:${pk.probVersion}`); const ovr0 = rollOvr(d, r.next(), r.next()); const ovr = pk.ad ? pk.ad.gen : ovr0;
   const position = d.positions ? d.positions[r.int(0, d.positions.length - 1)] : (r.weighted(['GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST'], [7, 14, 7, 7, 9, 14, 9, 8, 8, 17]) as string);
   const age = d.age ? r.int(d.age[0], d.age[1]) : r.int(20, 31); return { ovr, position, age };
 }
@@ -48,8 +51,8 @@ export function open(s: Save, packId: string): { ok: boolean; err?: string; rec?
   const p = pOf(s); const done = p.results[packId]; if (done) return { ok: true, rec: done, player: s.players.find((x) => x.id === done.playerId), again: true }; // çift açma/çoğaltma yok
   const pk = p.inv.find((x) => x.id === packId && !x.opened); if (!pk) return { ok: false, err: 'not_found' };
   if (s.players.length >= CARD_STORE_MAX) return { ok: false, err: 'squad_full' };
-  const pv = preview(s, pk); const r = createRng(`packgen:${s.username}:${pk.id}`);
-  const pl = generatePlayer(r, { gender: s.club.gender, ovr: pv.ovr, position: pv.position as any, age: pv.age, index: p.seq + 500, seedKey: pk.id }); pl.id = `PP-${pk.id}`; pl.form = Math.max(pl.form, 60); (pl as any)._src = pk.source === 'store' ? 'paid_pack' : 'free_pack'; (pl as any)._ovr0 = pv.ovr;
+  const pv = preview(s, pk); const r = createRng(pk.ad ? `adgen:${pk.ad.seed}:${pk.ad.id}` : `packgen:${s.username}:${pk.id}`);
+  const pl = generatePlayer(r, { gender: pk.ad ? pk.ad.gender : s.club.gender, ovr: pv.ovr, position: pv.position as any, age: pv.age, index: p.seq + 500, seedKey: pk.id }); pl.id = pk.ad ? `AR-${pk.ad.id}` : `PP-${pk.id}`; pl.form = Math.max(pl.form, 60); (pl as any)._src = pk.ad ? 'adreward' : pk.source === 'store' ? 'paid_pack' : 'free_pack'; if (pk.ad) (pl as any)._bound = true; (pl as any)._ovr0 = pv.ovr;
   if (pk.type === 'youth') pl.potential = Math.max(pl.potential, Math.min(95, pv.ovr + 12));
   pl.contract = { ...pl.contract, seasonsLeft: Math.max(2, pl.contract.seasonsLeft) };
   s.players.push(pl); pk.opened = true; p.inv = p.inv.filter((x) => x.id !== packId);

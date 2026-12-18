@@ -520,6 +520,7 @@ export function buy(s: Save, id: string): { ok: boolean; err?: string } {
   addXp(s, 5); repairLineup(s); Press.onBuy(s, p); return { ok: true };
 }
 export function salePrice(s: Save, p: Player): number {
+  if (p.id.startsWith('AR-')) return 0; // V4.3.121: hesaba bağlı reklam ödülü kartı satılamaz; yalnız serbest bırakılır (ödül yok)
   const rec = s.purchases[p.id];
   if (!rec) return p.marketValue; // akademi / başlangıç kadrosu: piyasa değeri
   return Math.min(p.marketValue, maxSalePrice(rec.cost, p.marketValue, rec.value));
@@ -530,6 +531,7 @@ export function sell(s: Save, id: string): { ok: boolean; err?: string; net?: nu
   if (GmS.isListed(s, id)) return { ok: false, err: 'transfer.listedLocked' }; // V4.3.44: ilan aktifken sistemce satılamaz
   if ((p as any)._loanLeft != null) return { ok: false, err: 'transfer.cantSellLoaned' };
   if (s.players.length <= 16) return { ok: false, err: 'transfer.squadFull' };
+  if (p.id.startsWith('AR-')) { s.players = s.players.filter((x) => x.id !== id); delete s.purchases[id]; repairLineup(s); return { ok: true, net: 0 }; } // serbest bırakma: Altın/devredilebilir ödül yok
   const price = salePrice(s, p), tax = transferTax(price);
   WM.sellTo(s, id, price); s.money += price - tax; s.players = s.players.filter((x) => x.id !== id); delete s.purchases[id]; repairLineup(s);
   C.onSellPlayer(s, p, price - tax, tax);

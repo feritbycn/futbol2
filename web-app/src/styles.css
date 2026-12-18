@@ -2705,3 +2705,8 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .dm-badge{position:absolute;top:-8px;left:50%;transform:translateX(-50%);white-space:nowrap;font-style:normal;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:linear-gradient(180deg,#ffd873,#e0a823);color:#1b1300}
 .dm-ic{width:40px;height:40px;object-fit:contain}.dm-q{font-size:17px;line-height:1.1}.dm-p{font-size:13px;font-weight:700;color:var(--gold);min-height:18px}.dm-a{font-size:11px;color:#6fe3a0;min-height:14px}
 .dm-buy{min-height:34px;padding:0 14px;width:auto;margin-top:2px;background:linear-gradient(180deg,#ffd873,#e0a823);color:#1b1300;font-weight:800}.dm-buy:disabled{opacity:.45;filter:grayscale(.4)}
+
+/* V4.3.121: Ücretsiz Futbolcu Paketi kartı */
+.adp-card{display:flex;align-items:center;gap:10px;padding:8px 10px;border-color:#e0b24a}.adp-img{width:48px;height:64px;object-fit:contain;flex:none}.adp-t{flex:1;min-width:0}.adp-t b{display:block;line-height:1.15}.adp-why{color:#ffd27a;margin-top:2px}
+.adp-btn{min-height:44px;padding:0 14px;flex:none;background:linear-gradient(180deg,#ffd873,#e0a823);color:#1b1300;font-weight:800}.adp-btn:disabled{opacity:.45;filter:grayscale(.4)}
+.adp-mod{max-width:420px}.adp-odds{border:1px solid #1d3a7a;border-radius:10px;padding:6px 10px;margin:6px 0}
