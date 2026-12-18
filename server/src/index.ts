@@ -6,6 +6,7 @@ import { pumpWarNotices } from './push';
 import { MemoryStore, PgStore, Store } from './store';
 import { bootPlan } from './boot';
 
+process.on('unhandledRejection', (e: any) => console.error('[unhandledRejection]', e?.message || e)); process.on('uncaughtException', (e: any) => { console.error('[uncaughtException]', e?.message || e); setTimeout(() => process.exit(1), 100); }); // beklenmeyen hata: günlükle, süreç yeniden başlatılsın (docker restart)
 const secret = process.env.JWT_SECRET || '';
 const plan = bootPlan(process.env);
 if (plan.mode === 'fail') { console.error('BAŞLATILMADI (fail-closed): ' + plan.reason); process.exit(1); }

@@ -1005,5 +1005,10 @@ export function createApp(store: Store, cfg: Cfg) {
     });
     sock.on('disconnect', () => { const i = queue.findIndex((q) => q.uid === uid); if (i >= 0) queue.splice(i, 1); /* maç sunucuda devam eder; yeniden bağlanınca match:resume */ });
   });
+  // V4.3.125 Aşama 9: son hata yakalayıcı — istemciye ASLA yığın izi/iç mesaj sızmaz; ayrıntı yalnız sunucu günlüğüne. Geçersiz JSON/büyük gövde temiz 4xx döner.
+  app.use((err: any, q: express.Request, r: express.Response, _n: express.NextFunction) => {
+    const st = Number(err?.status || err?.statusCode) || 500; const code = st >= 400 && st < 500 ? (err?.type === 'entity.too.large' ? 'payload_too_large' : err?.type === 'entity.parse.failed' ? 'invalid_json' : 'bad_request') : 'server_error';
+    if (st >= 500) console.error('[hata]', q.method, q.path, err?.message || err); if (!r.headersSent) r.status(st >= 400 && st < 600 ? st : 500).json({ error: code });
+  });
   return { app, server, io, adpack, roles, td, ct, talerts, lf, lm, lives, clans, war, tourney, disc, shop, push, contrib, events, recoverLives, worker, stop: () => { for (const l of lives.values()) clearInterval(l.timer); io.close(); } };
 }
