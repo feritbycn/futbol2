@@ -84,3 +84,16 @@ export function speech(s: Save, id: (typeof SPEECHES)[number]): { ok: boolean; e
   const st = pressOf(s); if (s.round - ((st.last as any).speech ?? -99) < SPEECH_COOLDOWN) return { ok: false, err: 'cooldown' }; (st.last as any).speech = s.round;
   const g = moraleBump(s, id === 'motivate' ? 3 : id === 'praise' ? 2 : id === 'calm' ? 2 : 1); if (id === 'praise') bump(s, 'coach', 1); if (id === 'fight') s.tactical = S.clamp(s.tactical + 1, 0, 100); return { ok: true, gained: g };
 }
+
+/** V4.3.126: seçeneklerin OYUNDAKİ gerçek etkileri (answer() ile birebir; takım morali haftalık tavana tabidir: 4 turda en fazla +6). [tr, en] */
+export const EFFECT_TEXT: Record<string, [string, string]> = {
+  'striker:promise': ['Söz (21 gün): Transfer güveni +3, halk memnuniyeti +1. Tutulmazsa: yönetim -5, transfer güveni -4, takım morali -2', 'Promise (21d): transfer trust +3, public satisfaction +1. If broken: board -5, transfer -4, team morale -2'],
+  'striker:deny': ['Takım morali +2, transfer güveni -2', 'Team morale +2, transfer trust -2'],
+  'striker:deflect': ['Transfer güveni -0,5', 'Transfer trust -0.5'],
+  'youth:promise': ['Genç oyuncu morali +8, teknik adam güveni +2. Söz (28 gün, 3 maç) tutulmazsa ceza', 'Youngster morale +8, coach trust +2. Penalty if the promise is broken'],
+  'youth:refuse': ['Genç oyuncu morali -4', 'Youngster morale -4'],
+  'discount:d10': ['Bilet %10 indirim (3 ev maçı); halk memnuniyeti artar, gelir düşer', 'Tickets -10% for 3 home games'], 'discount:d20': ['Bilet %20 indirim (3 ev maçı); halk memnuniyeti daha çok artar, gelir daha çok düşer', 'Tickets -20% for 3 home games'],
+  'discount:no': ['Bilet güveni -1; memnuniyet düşükse halk memnuniyeti -0,5', 'Ticket trust -1; low satisfaction drops further'],
+  'staff:promise': ['Yönetim güveni +2. Söz (21 gün) tutulmazsa yönetim -5, transfer -4, takım morali -2', 'Board trust +2. If broken: board -5, transfer -4, team morale -2'], 'staff:no': ['Yönetim güveni -1', 'Board trust -1'],
+  'resign:defend': ['Takım morali +2, yönetim güveni -2', 'Team morale +2, board trust -2'], 'resign:accept': ['Yönetim güveni +3, takım morali -1', 'Board trust +3, team morale -1'], 'resign:fight': ['Teknik adam güveni +2, yönetim güveni -1', 'Coach trust +2, board trust -1'],
+};

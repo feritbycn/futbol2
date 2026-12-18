@@ -9,12 +9,12 @@ describe('V4.3.115 Takımım yerleşimi', () => {
     const mid = main.slice(m, main.indexOf('<div className="tc-r')); expect(mid).not.toContain('tc-ctrl');
   });
   it('Disiplin Merkezi başlık satırında (cezalı sayısı dinamik, aynı görünürlük koşulu), eski kopya yalnız dikey ekranda', () => {
-    expect(main).toMatch(/right=\{<>\{s\.players\.some\(\(p\) => p\.suspension > 0\) && <button className="btn sm sec o-disc thead-disc"/);
-    expect(main).toContain("cezalı)"); expect(main).toContain("onClick={() => go('discipline')}");
+    expect(main).toContain('right={<>{discBtn}'); expect(main).toContain('const discBtn = (nSus > 0 || nInj > 0)'); // V4.3.126: tek birleşik düğme
+    expect(main).toContain('cezalı'); expect(main).toContain("go('discipline')");
     expect(css).toContain('.tc-m .btn.o-disc:not(.thead-disc){display:none}');
   });
   it('saha büyütüldü: "Kartlar küçük" uyarısı yalnız çok küçük kartta; tam ekran saha korunur', () => {
-    expect(main).toContain('L.cw < 34 && <button type="button" className="pit-more"'); expect(main).toContain('team-fsv'); expect(main).toContain('pit-fs');
-    expect(css).toContain('minmax(0,25fr) minmax(0,56fr) minmax(0,19fr)'); expect(css).toContain('.o-pitch .bench-i .pc{width:clamp(44px,3.4vw,56px)!important}');
+    expect(main).not.toContain('Kartlar küçük'); expect(main).toContain('team-fsv'); expect(main).toContain('pit-fs');
+    expect(css).toContain('minmax(0,25fr) minmax(0,56fr) minmax(0,19fr)'); expect(css).toContain('.o-pitch .bench-i .pc{width:var(--pit-cw,clamp(44px,3.4vw,56px))!important}');
   });
 });

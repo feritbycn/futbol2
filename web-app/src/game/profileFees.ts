@@ -37,13 +37,15 @@ export async function commitServer(s: Save, kind: Kind, value: string, price: nu
   const d: any = r.data || {}; return { ok: false, err: d.err || d.error || 'error', prices: d.prices };
 }
 /** 2) Yerel uygulama: düşüm + değişiklik + geçmiş tek işlemde. Aynı opId ikinci kez para düşmez (defter anahtarı). */
-export function applyLocal(s: Save, kind: Kind, value: string, price: number, opId: string): { ok: boolean; err?: string } {
+export const SHORT_RE = /^[A-Za-zÇĞİÖŞÜçğıöşü0-9]{2,4}$/;
+/** V4.3.126: kulüp adı değişirken kısa ad (etiket) de değişebilir; EK ÜCRET YOK (ücret yalnız ad değişiminden). */
+export function applyLocal(s: Save, kind: Kind, value: string, price: number, opId: string, shortTag?: string): { ok: boolean; err?: string } {
   if (price < 0 || !Number.isFinite(price)) return { ok: false, err: 'bad_price' };
   const hist: any[] = ((s as any).profileHist ||= []); if (hist.some((h) => h.id === opId)) return { ok: true };
   if (price > 0 && s.money < price) return { ok: false, err: 'noMoney' };
   const from = kind === 'managerName' ? s.username : kind === 'clubName' ? s.club.name : kind === 'avatar' ? s.avatar || '' : s.club.logo || '';
   if (price > 0 && !C.book(s, { cat: 'other', amt: -price, key: `pf:${opId}`, note: kind })) return { ok: false, err: 'book' };
-  if (kind === 'managerName') s.username = value; else if (kind === 'clubName') s.club.name = value; else if (kind === 'avatar') { s.avatar = value; s.avatarChanges = (s.avatarChanges || 0) + (price > 0 ? 1 : 0); } else { s.club.logo = value; s.logoChanges = (s.logoChanges || 0) + (price > 0 ? 1 : 0); }
+  if (kind === 'managerName') s.username = value; else if (kind === 'clubName') { s.club.name = value; if (shortTag && SHORT_RE.test(shortTag)) s.club.short = shortTag.toUpperCase().slice(0, 4); } else if (kind === 'avatar') { s.avatar = value; s.avatarChanges = (s.avatarChanges || 0) + (price > 0 ? 1 : 0); } else { s.club.logo = value; s.logoChanges = (s.logoChanges || 0) + (price > 0 ? 1 : 0); }
   hist.unshift({ id: opId, at: Date.now(), kind, from, to: value, price }); if (hist.length > 50) hist.length = 50; return { ok: true };
 }
 

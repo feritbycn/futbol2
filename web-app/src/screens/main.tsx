@@ -4,7 +4,7 @@ import * as TX from '../game/tactics';
 import * as TR from '../game/train';
 import { fatLevel, effFatigue, FAT_COLOR } from '@fi/shared';
 import { FormationMini } from '../ui/FormationMini';
-import { BenchStrip } from '../ui/BenchStrip';
+import { BenchStrip, setPitchCw } from '../ui/BenchStrip';
 import * as MDY from '../game/matchday';
 import * as TW from '../game/transferWindow';
 import * as WM from '../game/worldmkt';
@@ -195,11 +195,10 @@ export function PitchLineup({ s, selected, onTap, fill, onExpand }: { s: G.Save;
     const m = () => { setW(el.clientWidth || 340); setMaxH((land() || fill) && par ? Math.max(0, par.clientHeight - 4) : 0); };
     const ro = new ResizeObserver(m); ro.observe(el); if (par) ro.observe(par); m(); return () => ro.disconnect(); }, [fill]);
   const f = getFormation(s.formationId), byId = new Map(s.players.map((p) => [p.id, p]));
-  const L = useMemo(() => layoutLineup(f.slots, W, maxH || undefined, true), [f.id, W, maxH]);
+  const L = useMemo(() => layoutLineup(f.slots, W, maxH || undefined, true), [f.id, W, maxH]); useEffect(() => { setPitchCw(L.cw); }, [L.cw]);
   return (
     <div className="pitch" ref={ref} style={{ height: L.H }}>
       <PitchBg />
-      {onExpand && L.cw < 34 && <button type="button" className="pit-more" onClick={onExpand}>{getLang() === 'tr' ? 'Kartlar küçük: sahayı genişlet' : 'Cards are small: expand pitch'}</button>}
       {L.cells.map((c) => { const p = byId.get(s.lineupIds[c.i]); if (!p) return null; const sl = f.slots[c.i];
         return <div key={p.id} className="pslot" data-pid={p.id} style={{ left: c.x, top: c.y }}><i className="fatdot" title={fatLevel(effFatigue(p))} style={{ background: FAT_COLOR[fatLevel(effFatigue(p))] }} /><PlayerCard p={p} variant="mini" width={L.cw} pos={sl.pos} warnPos={wrongPos(p, sl.pos)} bad={!isAvailable(p)} selected={selected === p.id} onClick={() => onTap(p.id)} /></div>; })}
     </div>
@@ -309,11 +308,14 @@ export function Team() {
   const [fixOpen, setFixOpen] = useState(false); const [mgrOpen, setMgrOpen] = useState(false); const [fs, setFs] = useState(false);
   useEffect(() => { if (!fs) return; const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setFs(false); }; window.addEventListener('keydown', esc); document.body.classList.add('team-fs'); return () => { window.removeEventListener('keydown', esc); document.body.classList.remove('team-fs'); }; }, [fs]);
   const warn = s.lineupIds.some((id) => byId.get(id)?.injury) ? t('team.warnInjured') : s.lineupIds.some((id) => (byId.get(id)?.suspension || 0) > 0) ? t('team.warnSuspended') : '';
+  /** V4.3.126: tek "Disiplin Merkezi" düğmesi — cezalı + sakat sayısı; iki tür varsa önce seçim, tek tür kaldıysa doğrudan o çözüm açılır. */
+  const nSus = s.players.filter((p) => p.suspension > 0).length, nInj = s.lineupIds.filter((id) => byId.get(id)?.injury).length; const [pickFix, setPickFix] = useState(false);
+  const discBtn = (nSus > 0 || nInj > 0) ? <button className={`btn sm sec o-disc thead-disc${nInj > 0 ? ' thead-warn' : ''}`} onClick={() => (nSus > 0 && nInj > 0 ? setPickFix(true) : nInj > 0 ? setFixOpen(true) : go('discipline'))}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${[nSus ? `${nSus} cezalı` : '', nInj ? `${nInj} sakat` : ''].filter(Boolean).join(' · ')})` : `Discipline Center (${[nSus ? `${nSus} suspended` : '', nInj ? `${nInj} injured` : ''].filter(Boolean).join(' · ')})`}</button> : null;
   const box = (ic: string, title: string, info: string | undefined, to: string, span: number, params?: any) => <button key={to + title} className="mbox" style={{ gridColumn: `span ${span}` }} onClick={() => go(to, params)}><Icon name={ic} size={26} /><b>{title}</b>{info && <small>{info}</small>}</button>;
   const ppP = panelId ? byId.get(panelId) : undefined;
   const ppEl = ppP ? <PlayerActionPanel p={ppP} swapping={!!swapFrom} locked={locked} onClose={closePanel} onSwap={() => setSwapFrom((f) => (f ? null : ppP.id))} onInfo={() => { setDetailTab('gen'); setDetail(ppP); }} onDev={() => { setDetailTab('act'); setDetail(ppP); }} /> : null;
   return (
-    <Page title={t('team.title')} nav right={<>{s.players.some((p) => p.suspension > 0) && <button className="btn sm sec o-disc thead-disc" onClick={() => go('discipline')}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${s.players.filter((p) => p.suspension > 0).length} cezalı)` : `Discipline Center (${s.players.filter((p) => p.suspension > 0).length} suspended)`}</button>}{warn && <button className="btn sm sec o-disc thead-disc thead-warn" onClick={() => setFixOpen(true)}><Icon name="warn" size={14} /> {(() => { const inj = s.lineupIds.filter((id) => byId.get(id)?.injury).length, sus = s.lineupIds.filter((id) => (byId.get(id)?.suspension || 0) > 0).length; return getLang() === 'tr' ? (inj ? `Sakat Oyuncu (${inj})` : `Cezalı Oyuncu (${sus})`) : (inj ? `Injured (${inj})` : `Suspended (${sus})`); })()}</button>}<span className="fbs thead-l5" aria-label={t('team.last5')}><FormBadges res={FORM5(s)} /></span><button className="btn sec sm" onClick={() => go('tactics')}><Icon name="tactics" size={15} /> {t('tactic.title')}</button></>}>
+    <Page title={t('team.title')} nav right={<>{discBtn}<span className="fbs thead-l5" aria-label={t('team.last5')}><FormBadges res={FORM5(s)} /></span><button className="btn sec sm" onClick={() => go('tactics')}><Icon name="tactics" size={15} /> {t('tactic.title')}</button></>}>
       <div className={`team3${panelId && byId.get(panelId) ? ' pp-on' : ''}`}>
         <div className="tc-l">
           <div className="o-coach"><TeamCoachStrip /></div>
@@ -332,8 +334,8 @@ export function Team() {
         </div>
         <div className="tc-m">
           <div className="card row2 o-last5"><b className="sp">{t('team.last5')}</b><span className="fbs lg"><FormBadges res={FORM5(s)} /></span></div>
-      <div className="o-warn">{warn && <p className="sm o-warnp" style={{ color: 'var(--red)', margin: '0 0 8px' }}><Icon name="warn" size={14} /> {warn} <button className="btn sm" style={{ minHeight: 44, marginLeft: 6 }} onClick={() => setFixOpen(true)}>{getLang() === 'tr' ? 'Çöz' : 'Fix'}</button></p>}{fixOpen && <LineupFix onClose={() => setFixOpen(false)} />}
-      {s.players.some((p) => p.suspension > 0) && <button className="btn sm sec o-disc" onClick={() => go('discipline')}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${s.players.filter((p) => p.suspension > 0).length} cezalı)` : `Discipline Center (${s.players.filter((p) => p.suspension > 0).length} suspended)`}</button>}
+      <div className="o-warn">{fixOpen && <LineupFix onClose={() => setFixOpen(false)} />}{pickFix && <Modal onClose={() => setPickFix(false)}><h3 style={{ marginTop: 0 }}>{getLang() === 'tr' ? 'Önce hangisini çözmek istersin?' : 'Which one to resolve first?'}</h3><button className="btn full" style={{ minHeight: 44 }} onClick={() => { setPickFix(false); go('discipline'); }}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Cezalı oyuncular (${nSus})` : `Suspended players (${nSus})`}</button><button className="btn full" style={{ minHeight: 44, marginTop: 6 }} onClick={() => { setPickFix(false); setFixOpen(true); }}><Icon name="warn" size={14} /> {getLang() === 'tr' ? `Sakat oyuncular (${nInj})` : `Injured players (${nInj})`}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setPickFix(false)}>{getLang() === 'tr' ? 'İptal' : 'Cancel'}</button></Modal>}
+      {discBtn}
       {riskP && <Modal onClose={() => setRiskP(null)}><h3 style={{ marginTop: 0, color: '#ef4444' }}><Icon name="warn" size={18} /> {getLang() === 'tr' ? 'YÜKSEK SAKATLIK RİSKİ' : 'HIGH INJURY RISK'}</h3><p className="sm"><b>{riskP.p.name}</b> · {getLang() === 'tr' ? 'Kondisyon' : 'Fitness'} %{Math.round(riskP.p.fitness)}</p><p className="sm mut">{getLang() === 'tr' ? 'Bu futbolcu son dönemde çok yoruldu; yorgun şekilde oynarsa sakatlanma ihtimali belirgin artar. Dinlendirilmesi öneriliyor.' : 'This player is exhausted; playing tired raises injury risk sharply. Rest is recommended.'}</p><div className="row" style={{ gap: 8 }}><button className="btn" onClick={() => { const id = riskP.p.id; mut((x: G.Save) => TR.startRest(x, [id])); setRiskP(null); }}>{getLang() === 'tr' ? 'Dinlendir' : 'Rest'}</button><button className="btn sec" onClick={() => { const r = riskP; setRiskOk((o) => new Set(o).add(r.p.id)); setRiskP(null); swap(r.a, r.b); }}>{getLang() === 'tr' ? 'Yine de devam et' : 'Continue anyway'}</button></div></Modal>}
       {block && <Modal onClose={() => setBlock(null)}><h3 style={{ marginTop: 0 }}>{getLang() === 'tr' ? 'Cezalı futbolcu' : 'Suspended player'}</h3><p className="sm">{block.name}: {getLang() === 'tr' ? 'Bu futbolcu kart cezası nedeniyle karşılaşmada forma giyemez.' : 'This player cannot play because of a card suspension.'}</p><button className="btn full" onClick={() => { setBlock(null); go('discipline', { focus: block.id }); }}>{getLang() === 'tr' ? 'Disiplin Merkezine Git' : 'Go to Discipline Center'}</button><button className="btn full" style={{ marginTop: 6 }} onClick={() => { mut((x: G.Save) => G.autoPick(x)); setBlock(null); }}>{getLang() === 'tr' ? 'Uygun Yedek Oyuncu Seç' : 'Pick eligible replacement'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setBlock(null)}>{getLang() === 'tr' ? 'İptal' : 'Cancel'}</button></Modal>}
       </div>

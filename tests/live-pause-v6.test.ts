@@ -13,7 +13,7 @@ describe('duraklatma kuralları (saf)', () => {
   it('süreler: gol/kırmızı 2 sn, penaltı süreci 6 sn, sakatlık 1,5 sn; sarı/ofsayt/değişiklik duraklatmaz', () => {
     expect(holdFor([{ type: 'goal' }])).toEqual({ ms: 2000, kind: 'goal' }); expect(holdFor([{ type: 'red' }])?.ms).toBe(2000); expect(holdFor([{ type: 'secondYellow' }])?.kind).toBe('red');
     expect(holdFor([{ type: 'penaltyAwarded' }])?.ms).toBe(6000); /* karar 2 + hazırlık 1 + vuruş 1 + sonuç 2 */ expect(holdFor([{ type: 'injury' }])?.ms).toBe(1500);
-    for (const t of ['yellow', 'offside', 'sub', 'foul', 'corner', 'shot']) expect(holdFor([{ type: t }])).toBeNull();
+    for (const t of ['yellow', 'offside', 'foul', 'corner', 'shot']) expect(holdFor([{ type: t }])).toBeNull(); expect(holdFor([{ type: 'sub' }])).toEqual({ ms: 2000, kind: 'sub' }); // V4.3.126: değişiklik dakikayı kısa durdurur
   });
   it('aynı tick: toplanmaz, en uzun; VAR inceleme süresi kadar; admin ayarı geçerli; 0 = kapalı', () => {
     expect(holdFor([{ type: 'penaltyAwarded' }, { type: 'penaltyScored' }])?.ms).toBe(6000);

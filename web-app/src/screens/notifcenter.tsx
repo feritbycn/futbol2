@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { PressEffects } from './press';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
@@ -92,7 +93,7 @@ export function Notifications() {
         {list.length > shown && <button className="btn sm sec" style={{ margin: '8px auto', display: 'block' }} onClick={() => setShown(shown + PAGE)}>{T('Daha fazla göster', 'Show more')}</button>}
       </div>
       {wide && <div className="ndet">{curAnn ? <AnnDetail a={curAnn} /> : cur ? <><div className="ndt"><span className="ni" style={{ color: iconOf(cur).col, borderColor: iconOf(cur).col }}><Icon name={iconOf(cur).name} size={22} /></span><div><b>{NL.title(cur)}</b><small>{new Date(cur.at).toLocaleString(tr ? 'tr-TR' : 'en-GB')}</small></div></div>
-        {cur.body && <p>{cur.body}</p>}{cur.pend && <p className="npend">{T('Bu işlem çözülene kadar uyarı korunur.', 'This stays until the action is resolved.')}</p>}
+        {cur.body && <p>{cur.body}</p>}{cur.go === 'press' && <PressEffects />}{cur.pend && <p className="npend">{T('Bu işlem çözülene kadar uyarı korunur.', 'This stays until the action is resolved.')}</p>}
         <div className="row" style={{ gap: 8 }}>{cur.go && <button className="btn sm" onClick={() => go(String(cur.go).split('/')[0], cur.params)}>{T('Git', 'Open')}</button>}{!cur.pend && <button className="btn sm sec" onClick={() => { mut((x: G.Save) => NL.archive(x, cur.id)); setSel(null); }}>{T('Arşivle', 'Archive')}</button>}</div></> : <div className="mut center" style={{ padding: 24 }}>{T('Detay için bir bildirim seçin.', 'Select a notification.')}</div>}</div>}
     </div>
     {open && <Modal onClose={() => setOpen(false)}><h3 style={{ marginTop: 0 }}>{T('Bildirim tercihleri', 'Notification preferences')}</h3>

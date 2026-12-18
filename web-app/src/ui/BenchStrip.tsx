@@ -9,8 +9,12 @@ type Drag = { id: string; x: number; y: number; sx: number; sy: number; moved: b
 const THRESH = 8;
 
 /** Sürükleme: pointer capture + eşik (tık/sürükle ayrımı); hedef = altındaki `.pslot[data-pid]`. Geçersiz bırakma geri döner; Esc iptal eder. */
+/** V4.3.126: yedek kartları, sahadaki ilk 11 kartıyla AYNI genişlikte olsun (saha hesapladığı genişliği yayınlar). */
+let pitchCw = 0; const subs = new Set<() => void>();
+export const setPitchCw = (n: number) => { const v = Math.round(n); if (v !== pitchCw) { pitchCw = v; try { document.documentElement.style.setProperty('--pit-cw', `${v}px`); } catch { /* */ } subs.forEach((f) => f()); } };
+function useBenchW() { const [w, setW] = useState(pitchCw); React.useEffect(() => { const f = () => setW(pitchCw); subs.add(f); f(); return () => { subs.delete(f); }; }, []); return w >= 36 ? Math.min(w, 96) : 72; }
 export function BenchStrip({ bench, selected, onPick, onDropOn, locked }: { bench: Player[]; selected: string | null; onPick: (id: string) => void; onDropOn: (benchId: string, pitchId: string) => void; locked?: boolean }) {
-  const tr = getLang() === 'tr'; const [drag, setDrag] = useState<Drag>(null); const ref = useRef<Drag>(null); const set = (d: Drag) => { ref.current = d; setDrag(d); };
+  const bw = useBenchW(); const tr = getLang() === 'tr'; const [drag, setDrag] = useState<Drag>(null); const ref = useRef<Drag>(null); const set = (d: Drag) => { ref.current = d; setDrag(d); };
   const hit = (x: number, y: number) => { const el = document.elementFromPoint(x, y)?.closest?.('.pslot') as HTMLElement | null; return el?.dataset.pid || null; };
   const clearHl = () => document.querySelectorAll('.pslot.dt').forEach((e) => e.classList.remove('dt'));
   const down = (e: React.PointerEvent, id: string) => { if (e.button > 0) return; try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* */ } set({ id, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, over: null }); };
@@ -24,9 +28,9 @@ export function BenchStrip({ bench, selected, onPick, onDropOn, locked }: { benc
     <div className="bench-row">{bench.length === 0 ? <span className="sm mut">{tr ? 'Yedek oyuncu yok. Kadro ekranından yedek ekleyebilirsin.' : 'No substitutes. Add some from the squad screen.'}</span> : bench.map((p) => { const fl = fatLevel(effFatigue(p)); const out = !!p.injury || p.suspension > 0;
       return <div key={p.id} className={`bench-i${selected === p.id ? ' sel' : ''}${drag?.id === p.id && drag.moved ? ' dragging' : ''}`} role="button" tabIndex={0} aria-pressed={selected === p.id} aria-label={`${p.name} ${p.ovr}`} data-bid={p.id}
         onPointerDown={(e) => down(e, p.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { set(null); clearHl(); }} onKeyDown={(e) => key(e, p.id)}>
-        <PlayerCard p={p} variant="mini" width={72} selected={selected === p.id} bad={out} />
+        <PlayerCard p={p} variant="mini" width={bw} selected={selected === p.id} bad={out} />
         <div className="bench-fit" title={`${Math.round(p.fitness)}%`}><i style={{ width: `${Math.max(4, Math.min(100, p.fitness))}%`, background: FAT_COLOR[fl] }} /></div>
       </div>; })}</div>
-    {dp && drag && <div className="bench-ghost" style={{ left: drag.x, top: drag.y }}><PlayerCard p={dp} variant="mini" width={72} /></div>}
+    {dp && drag && <div className="bench-ghost" style={{ left: drag.x, top: drag.y }}><PlayerCard p={dp} variant="mini" width={bw} /></div>}
   </div>;
 }
