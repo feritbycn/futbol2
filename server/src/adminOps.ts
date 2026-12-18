@@ -199,7 +199,11 @@ export class PlayerOps {
     if (await this.clanUnlocked(fromUid)) await this.store.kvPut(`clanunlock:${toUid}`, true);
     const nm = ((await this.store.kvGet(`nameh:${fromUid}`)) as any[] | undefined) || []; if (nm.length) { const tn = ((await this.store.kvGet(`nameh:${toUid}`)) as any[] | undefined) || []; await this.store.kvPut(`nameh:${toUid}`, [...tn, ...nm.map((x) => ({ ...x, from: fromUid }))].slice(-60)); moved.push('isim geçmişi'); }
         const rec = { at: this.now(), from: fromUid, to: toUid, reason: reason.trim(), by, moved, directive }; await this.store.kvPut(`xfer:${pad(this.now(), 15)}`, rec);
-    if (!snaps[0]) moved.push('KISMİ taşıma: oyun kaydı (kadro/kartlar) yok; kaynak hesap boşaltılmadı');
+    if (!snaps[0]) { moved.push('KISMİ taşıma: oyun kaydı (kadro/kartlar) yok; kaynak hesap boşaltılmadı');
+      /* sunucudaki son eşitleme özeti (para, Elmas, seviye, XP) hedefin oyununa yazılır; üst sınır 1 trilyon (yönerge güvenlik sınırı) */
+      const pf = (await this.store.kvGet(`prof:${fromUid}`)) as Profile | undefined; const cap = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(Math.trunc(v), 1e12) : undefined);
+      const set: Record<string, number> = {}; for (const [k, v] of [['money', cap(pf?.money)], ['diamonds', cap(pf?.diamonds)], ['managerLevel', cap(pf?.level)], ['xp', cap(pf?.xp)]] as [string, number | undefined][]) if (v !== undefined && !(k === 'managerLevel' && v < 1)) set[k] = v;
+      if (Object.keys(set).length) { const q = await this.queue(toUid, 'patch', { set }, `Profil taşıma özeti (#${fromUid}→#${toUid}): ${reason}`, by); if ('ok' in q) moved.push(`özet değerler hedefe yazılacak (${Object.entries(set).map(([k, v]) => `${k}=${v}`).join(', ')}) — hedef hesap oyunu açınca uygulanır`); } }
     else { /* V4.3.49: kaynak hesap yasaklanmaz; veri hedefe TAŞINDIĞI için kaynak boşaltılır (çift kullanım olmaz), hesap açık kalır */ const sq = await this.queue(fromUid, 'patch', { set: { money: 0, diamonds: 0, gold: 0, managerLevel: 1, xp: 0 }, clear: ['cards', 'packs', 'goldItems', 'inventory'] }, `Taşıma sonrası boşaltma (#${fromUid}→#${toUid}): ${reason}`, by); if ('ok' in sq) moved.push('kaynak hesap boşaltıldı (yasaklanmadı)'); await this.store.kvPut(`level:${fromUid}`, 1); } return { ok: true as const, moved, directive };
   }
   async transfers() { return (await this.store.kvList('xfer:')).map((x) => x.value).sort((a, b) => b.at - a.at).slice(0, 200); }

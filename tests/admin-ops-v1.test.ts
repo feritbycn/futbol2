@@ -100,5 +100,6 @@ describe('V4.3.52 kısmi taşıma', () => {
     expect(((await ops.transfer(a, b, 'kısmi test', 'adm')) as any).error).toBe('no_save');
     const r: any = await ops.transfer(a, b, 'kısmi test', 'adm', true); expect(r.ok).toBe(true); expect(r.moved.join()).toContain('KISMİ');
     expect((await ops.directives(a)).some((d: any) => d.type === 'patch')).toBe(false); expect(await st.kvGet(`level:${a}`)).toBe(12);
+    await ops.sync(a, undefined, { money: 5000, diamonds: 40, level: 9 } as any); const r2: any = await ops.transfer(a, b, 'özet testi', 'adm', true); expect(r2.moved.join()).toContain('özet değerler'); const pd = (await ops.directives(b)).find((d: any) => d.type === 'patch'); expect(pd?.params.set).toMatchObject({ money: 5000, diamonds: 40, managerLevel: 9 });
   });
 });
