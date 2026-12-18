@@ -14,6 +14,9 @@ describe('V4.3.97 şampiyonluk videosu', () => {
     for (const g of ['M', 'F'] as const) { const q = CV.CV_CFG[g]; expect(q.h).toBeGreaterThan(0.12); expect(q.maxW).toBeGreaterThan(0.6); expect(q.cy + (q.h * 0.727) / 2).toBeLessThanOrEqual(1); }
     const c = rd('web-app/src/ui/ChampionVideo.tsx'); expect(c).toContain("toLocaleUpperCase('tr')"); expect(c).toContain('lineHeight: 1,'); expect((c.match(/className="cv-name"/g) || []).length).toBe(1);
   });
+  it('V4.3.103: tarayıcının kendi atla/medya düğmesi kapalı (yalnız "Kutlamayı Atla" kalır)', () => {
+    const c = rd('web-app/src/ui/ChampionVideo.tsx'); expect(c).toContain('disableRemotePlayback'); expect(c).toContain("pointerEvents: 'none'"); expect(c).toContain("'nexttrack'"); expect(c).toContain('webkit-media-controls'); expect((c.match(/Kutlamayı Atla/g) || []).length).toBe(1);
+  });
   it('video dosyaları özgün (içerik/süre/ses değiştirilmedi): bayt bayt aynı', () => {
     expect(existsSync('web-app/public/videos/erkek.mp4') && existsSync('web-app/public/videos/kadin.mp4')).toBe(true);
     expect(sha('web-app/public/videos/erkek.mp4')).toBe('3f996cf59eb636d01552e791d74cc286056ecd600010eab1019459af7d586825' /* kullanıcının gönderdiği özgün erkek.mp4 */);
