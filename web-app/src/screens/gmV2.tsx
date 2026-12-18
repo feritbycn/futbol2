@@ -214,7 +214,7 @@ function MyListing({ l, pct, onDetail }: { l: any; pct: number; onDetail: () => 
 const DURS = [12, 24, 48, 72];
 /** V4.3.85: alış fiyatı ve (varsa) kâr/zarar satırı */
 function CostLine({ cost, net }: { cost?: number; net?: number }) {
-  if (!cost) return null; const d = net == null ? null : net - cost;
+  if (!cost) return <div className="sm mut" style={{ marginTop: 2 }}>{L('Alış fiyatı kayıtlı değil (eski alım, paket veya başlangıç oyuncusu)', 'Purchase price not recorded')}</div>; const d = net == null ? null : net - cost;
   return <div className="sm" style={{ marginTop: 2 }}>{L('Alış fiyatı', 'Bought for')}: <b>{money(cost)} Altın</b>{d == null ? null : <> · {d >= 0 ? L('Kâr', 'Profit') : L('Zarar', 'Loss')}: <b style={{ color: d >= 0 ? '#34d399' : '#f87171' }}>{d >= 0 ? '+' : '−'}{money(Math.abs(d))} Altın</b></>}</div>;
 }
 function SellList({ s, pid, onDone }: { s: G.Save; pid?: string; onDone: () => void }) {
