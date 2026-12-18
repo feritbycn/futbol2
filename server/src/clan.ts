@@ -1,4 +1,5 @@
 import { screen as screenMsg } from './chatSafety';
+import { levelOf } from './levelSource';
 import { spendableGold, adjustTrust } from './trust';
 import { createHash, randomBytes } from 'node:crypto';
 import * as S from '@fi/shared';
@@ -264,7 +265,7 @@ export class ClanService {
   }
   /** Menajer seviyesi: istemci yerel XP'sini bildirir; sunucu günlük en fazla `levelSyncDaily` XP'lik artışı kabul eder (anında yüksek seviye bildirimi etkisiz). */
   async syncLevel(uid: number, level: number, xp: number): Promise<{ level: number; accepted: number; gained: number }> {
-    const reported = S.totalXpToReach(level) + Math.max(0, xp); const cfg = await this.cfg(); const day = S.istDay(this.now()); let gained = 0;
+    const reported = Math.min(S.totalXpToReach(level) + Math.max(0, xp), S.totalXpToReach(level + 1) - 1 > S.totalXpToReach(level) ? S.totalXpToReach(level + 1) - 1 : S.totalXpToReach(level)); /* XP bildirilen seviyenin bandında kalır */ const cfg = await this.cfg(); const day = S.istDay(this.now()); let gained = 0;
     const r = await this.store.kvUpdate(`mxp:${uid}`, (cur: any) => { const v = cur || { accepted: 0, day, dayGain: 0 }; if (v.day !== day) { v.day = day; v.dayGain = 0; } const room = Math.max(0, cfg.levelSyncDaily - v.dayGain); const add = Math.max(0, Math.min(reported - v.accepted, room)); gained = add; return { ...v, accepted: v.accepted + add, dayGain: v.dayGain + add }; });
     let lv = 1; while (S.totalXpToReach(lv + 1) <= (r as any).accepted) lv++; await this.store.kvPut(`level:${uid}`, lv); return { level: lv, accepted: (r as any).accepted, gained };
   }
@@ -288,7 +289,7 @@ export class ClanService {
     }
     return out;
   }
-  async levelOf(uid: number): Promise<number> { return ((await this.store.kvGet(`level:${uid}`)) as number | undefined) ?? 1; }
+  async levelOf(uid: number): Promise<number> { return levelOf(this.store, uid); }
   async createClan(uid: number, uname0: string, p: { name: string; tag: string; desc?: string; crest?: string; joinMode?: Clan['joinMode'] }): Promise<Clan | Err> {
     const uname = this.names ? await this.names.name(uid, uname0) : uname0;
     return this.lock(async () => {

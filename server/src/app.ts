@@ -93,6 +93,7 @@ import { PlayerOps } from './adminOps';
 import { readFileSync as fsRead, existsSync as fsHas } from 'node:fs';
 import { resolve as pathRes } from 'node:path';
 import { registerAdminOps } from './adminOpsRoutes';
+import { levelOf } from './levelSource';
 import { eraseAccount } from './accountErase';
 import { deletePage } from './deletePage';
 import { OAuth, callbackPage, type Provider } from './oauth';
@@ -496,7 +497,7 @@ export function createApp(store: Store, cfg: Cfg) {
   gm.audit = (e) => adminAuth.audit(e);
   { const sw = () => { void gm.sweep().catch(() => undefined); }; setInterval(sw, 60_000).unref?.(); } // süresi dolan ilanların kilidi otomatik açılsın
   gm.systemListings = true; gm.strictCards = true; // üretimde kart tutarlılık denetimi açık
-  gm.levelOf = async (uid) => (((await store.kvGet(`level:${uid}`)) as number | undefined) ?? (await store.byId(Number(uid)))?.managerLevel ?? 1);
+  gm.levelOf = async (uid) => levelOf(store, Number(uid));
   gm.blockedWhy = async (a: string, b: string): Promise<string | null> => { const A = Number(a), B = Number(b); if (!A || !B || A === B) return null; const c = await gm.cfg(); const now = (cfg.now || Date.now)();
     const fr = await socialSvc?.list(A).then((x: any) => (x.friends || []).some((f: any) => Number(f.id) === B)).catch(() => false); if (fr) return 'friends';
     const ca = await clans.clanOf(A), cb = await clans.clanOf(B); if (ca && cb && ca.id === cb.id) return 'same_clan';
@@ -664,7 +665,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/rankings/rewards/claim/:id', auth, async (q, r) => { const o = await wrew.claim((q as any).user.id, String(q.params.id)); if ('error' in o) return r.status(o.error === 'unknown' ? 404 : 409).json(o); r.json({ ok: true, reward: o.item }); });
   // V4.3.21: Moderatör başvurusu + haftalık performans ödülü (rol = mevcut MODERATÖR; ödül = mevcut ödül alma sistemi, otomatik yatırılmaz)
   const modApp = new ModApply(store, roles, {
-    level: async (uid) => (((await store.kvGet(`level:${uid}`)) as number | undefined) ?? (await store.byId(uid))?.managerLevel ?? 1),
+    level: async (uid) => levelOf(store, uid),
     activeDays: async (uid, from, to) => { const l = (((await store.kvGet(`ulog:${uid}`)) as { at: number }[] | undefined) || []).filter((e) => e && e.at >= from && e.at < to); return new Set(l.map((e) => S.istDay(e.at))).size; },
     sanctionsSince: async (uid, from) => (await casesRef!.history(uid)).filter((x: any) => x.startAt >= from).length,
     reportStats: async (uid, from, to) => { const me = (await store.byId(uid))?.username; const isMe = (by: any) => by !== undefined && by !== null && (String(by) === String(uid) || (!!me && String(by) === me)); const l = (((await store.kvGet('soc:reports')) as any[]) || []); let reviewed = 0, mismatches = 0, available = 0;
@@ -902,7 +903,7 @@ export function createApp(store: Store, cfg: Cfg) {
   // --- Google / Facebook girişi + hesap bağlama (anahtarlar yalnız sunucu ortamında) ---
   const env = process.env; const oauthCfg = cfg.oauth || { google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET } : undefined, facebook: env.FACEBOOK_APP_ID && env.FACEBOOK_APP_SECRET ? { id: env.FACEBOOK_APP_ID, secret: env.FACEBOOK_APP_SECRET } : undefined, publicUrl: env.PUBLIC_URL };
   const summaryOf = async (uid: number) => { const u = await store.byId(uid); const p = (await store.kvGet(`prof:${uid}`)) as any; const cm = (await store.kvGet(`cloud:${uid}:main`)) as any; const clan = await clans.clanOf(uid).catch(() => undefined); const sn = await ops.snapshots(uid); const seen = ((await store.kvGet(`seen:${uid}`)) as number | undefined) ?? 0;
-    return { id: uid, username: u?.username || '', level: p?.level ?? u?.managerLevel, money: p?.money, diamonds: p?.diamonds, gold: p?.gold, club: p?.club, clan: clan?.name, lastBackup: Math.max(cm?.meta?.savedAt ?? 0, sn[0]?.ts ?? 0) || undefined, lastSeen: Math.max(p?.at ?? 0, seen) || undefined, createdAt: u?.createdAt, guest: !!u?.guest, banned: !!u?.banned }; };
+    return { id: uid, username: u?.username || '', level: await levelOf(store, uid), money: p?.money, diamonds: p?.diamonds, gold: p?.gold, club: p?.club, clan: clan?.name, lastBackup: Math.max(cm?.meta?.savedAt ?? 0, sn[0]?.ts ?? 0) || undefined, lastSeen: Math.max(p?.at ?? 0, seen) || undefined, createdAt: u?.createdAt, guest: !!u?.guest, banned: !!u?.banned }; };
   const oauth = new OAuth({ store, now: cfg.now || Date.now, sign, randomHash: async () => bcrypt.hash(randomBytes(24).toString('hex'), 10), summary: summaryOf, banInfo: (id) => ops.banInfo(id), sid: (id) => support.sid(id) }, { ...oauthCfg, fetch: oauthCfg.fetch });
   const originOf = (q: express.Request) => `${String(q.headers['x-forwarded-proto'] || q.protocol).split(',')[0]}://${String(q.headers['x-forwarded-host'] || q.get('host')).split(',')[0]}`;
   const provOf = (v: unknown): Provider | null => (v === 'google' || v === 'facebook' ? v : null);

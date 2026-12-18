@@ -1,5 +1,6 @@
 // Kariyer zamanı (sunucu): günlük ücretsiz maç-tarihine-git hakları (Türkiye saati 00:00'da yenilenir, SUNUCU saati esas), yönetim paneli zaman ayarları.
 // Haklar hesap başınadır; oyun içi tarih, cihaz saati, takım değişimi veya yeniden kurulum yeni hak vermez. Aynı istek anahtarı iki kez hak düşürmez.
+import { levelOf } from './levelSource';
 import express from 'express';
 import * as S from '@fi/shared';
 import type { Store } from './store';
@@ -20,7 +21,7 @@ export class CareerService {
   async setCfg(o: any): Promise<CareerCfg> { const c = mergeCareerCfg({ ...(await this.cfg()), ...(o || {}) }); await this.store.kvPut('careercfg', c); return c; }
   private async load(uid: number): Promise<J> { const j = (await this.store.kvGet(`cjump:${uid}`)) as J | undefined; const d = S.istDay(this.now()); return j && j.day === d ? j : { day: d, used: 0, keys: [] }; }
   /** V4.3.33: seviye bazlı günlük hak. Seviye ≤ unlimitedUntil: sınırsız; ≤ midUntil: midJumps; üstü: freeJumps. Seviye sunucu kaydından okunur (sezon değişimi etkilemez). */
-  async levelOf(uid: number): Promise<number> { const v = (await this.store.kvGet(`level:${uid}`)) as number | undefined; return Math.max(1, Math.floor(v ?? (await this.store.byId(uid))?.managerLevel ?? 1)); }
+  async levelOf(uid: number): Promise<number> { return levelOf(this.store, uid); }
   async limitOf(uid: number, c?: CareerCfg): Promise<{ unlimited: boolean; max: number; level: number }> { const cfg = c || (await this.cfg()), level = await this.levelOf(uid); if (level <= cfg.unlimitedUntil) return { unlimited: true, max: 999999, level }; return { unlimited: false, max: level <= cfg.midUntil ? cfg.midJumps : cfg.freeJumps, level }; }
   async state(uid: number) { const c = await this.cfg(), j = await this.load(uid), lim = await this.limitOf(uid, c); return { now: this.now(), day: j.day, resetInMs: S.resetInMs(this.now()), cfg: c, jumps: { used: lim.unlimited ? 0 : j.used, max: lim.max, left: lim.unlimited ? lim.max : Math.max(0, lim.max - j.used), unlimited: lim.unlimited } }; }
   async jump(uid: number, key: string): Promise<{ ok: true; dup: boolean; used: number; left: number; max: number } | Err> {
