@@ -69,6 +69,7 @@ import { registerShop } from './shopRoutes';
 import { PushService, type FcmSender } from './push';
 import { registerPush } from './pushRoutes';
 import { FeedbackService } from './feedback';
+import { AnnouncementService, registerAnnouncements } from './announcements';
 import { registerFeedback } from './feedbackRoutes';
 import { FlagService } from './flags';
 import { TransferWindows } from './transferWindows';
@@ -166,7 +167,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.111' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.112' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -665,6 +666,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/modapp/cancel', auth, mlim, async (q, r) => { const o = await modApp.cancel((q as any).user.id, String(q.body?.id || '')); r.status('error' in o ? 400 : 200).json(o); });
   app.post('/api/modapp/reply', auth, mlim, async (q, r) => { const o = await modApp.reply((q as any).user.id, String(q.body?.id || ''), String(q.body?.text || '')); r.status('error' in o ? 400 : 200).json(o); });
   app.get('/api/modapp/duty', auth, mlim, async (q, r) => { const o = await modApp.duty((q as any).user.id); r.status('error' in o ? 403 : 200).json(o); });
+  const annSvc = new AnnouncementService(store, cfg.now || Date.now); annSvc.audit = (e) => adminAuth.audit(e); annSvc.modOpen = async () => (await modApp.pub()).open; registerAnnouncements(app, annSvc, auth, admin);
   app.get('/admin/modapp', admin, async (_q, r) => { const c = await modApp.cfg(); r.json({ cfg: c, counts: await modApp.counts(), maxReward: modApp.maxReward(c), wk: S.weekKey(Date.now()) }); });
   app.put('/admin/modapp/cfg', admin, async (q, r) => { const o = await modApp.setCfg({ ...(q.body || {}) }, who(q)); r.status('error' in o ? 400 : 200).json(o); });
   app.get('/admin/modapp/list', admin, async (q, r) => r.json({ items: await modApp.list(q.query.state ? String(q.query.state) : undefined) }));

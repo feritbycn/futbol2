@@ -12,6 +12,7 @@ import { nextUserMatch } from '../game/fixtureHub';
 import type { CupKind } from '@fi/shared';
 import { CompPicker, CupStandings } from './compStandings';
 import { HomeMatchCard } from '../ui/HomeMatchCard';
+import { HomeAnnounce } from '../ui/HomeAnnounce';
 import { nextCardVM } from '../game/nextMatchCard';
 import { NextCupBar, nextIsCup } from '../ui/NextCupBar';
 import { sectionOf, TAB_LABEL } from '../game/sectionTabs';
@@ -97,6 +98,7 @@ export function Home() {
           </div>
           <button className="btn full" onClick={() => { const sv = MS.get(); if (lvm.source === 'manual' && sv) go('live', { fixtureId: sv.fixtureId }); else go('matchsummary', { i: 0 }); }}>{t('match.resume')} ›</button></div></div>
       : <HomeMatchCard />}
+      <HomeAnnounce />
         </div>
         <div className="hcol hcol-r">
       <div className="grid3 hstats"><div className="kpi"><b className="gold">{pw.effective}</b><small>{t('home.power')}</small></div><div className="kpi"><b>{G.myRank(s)}.</b><small>{t('home.rank')}</small></div><div className="kpi"><b>%{Math.round(s.morale)}</b><small>{t('home.morale')}</small></div></div>

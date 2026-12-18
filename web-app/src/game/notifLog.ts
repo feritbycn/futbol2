@@ -13,7 +13,7 @@ export const NLOG_MAX = 400;
 export const NC = { retentionDays: 30 };
 export async function syncNotifCfg() { try { const { api } = await import('./online'); const r = await api('GET', '/api/notif/config'); if (r.ok && r.data?.cfg?.retentionDays) NC.retentionDays = Math.max(1, Math.min(365, Number(r.data.cfg.retentionDays) || 30)); } catch { /* çevrimdışı: varsayılan */ } }
 /** Süresi dolan OKUNMUŞ veya arşivlenmiş ve İŞLEM BEKLEMEYEN kayıtlar silinir; okunmamış/bekleyen kayıtlar korunur. */
-export function prune(s: Save, now = Date.now(), days = NC.retentionDays): number { const L = ((s as any).nlog || []) as NEntry[]; const cut = now - days * 86_400_000; const keep = L.filter((x) => !(x.at < cut && !x.pend && (x.read || x.arch))); const n = L.length - keep.length; if (n) { L.length = 0; L.push(...keep); } return n; }
+export function prune(s: Save, now = Date.now(), days = NC.retentionDays): number { const L = ((s as any).nlog || []) as NEntry[]; const cut = now - days * 86_400_000; const keep = L.filter((x) => !(x.at < cut && !x.pend && (x.read || x.arch) && !(x.id.startsWith('ann:') && !x.arch))); const n = L.length - keep.length; if (n) { L.length = 0; L.push(...keep); } return n; }
 const ACTION = new Set(['notif.offers', 'notif.wageReq', 'notif.contractWarn', 'notif.suspended', 'notif.injured', 'notif.starReady', 'notif.pressOpen', 'notif.cupDue', 'notif.away', 'notif.seasonEnd']);
 const log = (s: Save): NEntry[] => ((s as any).nlog ||= []) as NEntry[];
 
@@ -67,8 +67,8 @@ export const unreadTotal = (s: Save) => unreadByCat(s).all;
 export function markRead(s: Save, ids: string[]): number { const set = new Set(ids); let c = 0; for (const x of log(s)) if (set.has(x.id) && !x.read) { x.read = 1; c++; } return c; }
 export function markAll(s: Save, cat?: NCat) { let c = 0; for (const x of log(s)) if (!x.read && !x.arch && (!cat || x.cat === cat)) { x.read = 1; c++; } return c; }
 /** Okunmuş ve işlem beklemeyen kayıtları temizler (arşivler); bekleyen işlem kayıtları korunur. */
-export function clearRead(s: Save): number { let c = 0; for (const x of log(s)) if (x.read && !x.pend && !x.arch) { x.arch = 1; c++; } return c; }
-export function archive(s: Save, id: string): boolean { const x = log(s).find((y) => y.id === id); if (!x || x.pend) return false; x.arch = 1; x.read = 1; return true; }
+export function clearRead(s: Save): number { let c = 0; for (const x of log(s)) if (x.read && !x.pend && !x.arch && !x.id.startsWith('ann:')) { x.arch = 1; c++; } return c; }
+export function archive(s: Save, id: string): boolean { const x = log(s).find((y) => y.id === id); if (!x || x.pend || x.id.startsWith('ann:')) return false; x.arch = 1; x.read = 1; return true; }
 export function pending(s: Save) { return log(s).filter((x) => x.pend && !x.arch); }
 export function title(e: NEntry): string { return e.title || (e.key ? t(e.key, e.p) : ''); }
 export function ago(at: number, now = Date.now(), tr = true): string {

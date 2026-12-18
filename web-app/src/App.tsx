@@ -6,6 +6,7 @@ import { MatchToast } from './ui/MatchToast';
 import { TierBanner } from './screens/stadiumTier';
 import React, { useEffect } from 'react';
 import { getSess } from './game/online';
+import { loadAnn, annList, needsSync, syncLog } from './game/announce';
 import { ChatScreen } from './screens/chat';
 import { useStaff, refreshMe, clearTags } from './game/staffRoles';
 import { useStore } from './game/store';
@@ -149,6 +150,7 @@ export function App() {
   const ban = React.useSyncExternalStore(subscribeBan, getBan);
   const screen = useStore((s) => s.screen), toast = useStore((s) => s.toast), save = useStore((s) => s.save);
   useEffect(() => { const run = () => { if (document.hidden || !getSess()) return; void refreshMe().then(() => { const m = useStaff.getState().me; const key = `${m?.role || ''}|${(m?.perms || []).length}`; if ((window as any).__staffKey !== key) { (window as any).__staffKey = key; clearTags(); } }); }; run(); const iv = setInterval(run, 45_000); document.addEventListener('visibilitychange', run); return () => { clearInterval(iv); document.removeEventListener('visibilitychange', run); }; }, []);
+  useEffect(() => { const run = async () => { if (document.hidden || !getSess()) return; if (!(await loadAnn())) return; const st = useStore.getState(); if (st.save && needsSync(st.save as any, annList())) st.mutate((x: any) => { syncLog(x, annList()); }); }; const first = setTimeout(() => void run(), 2500); const i = setInterval(() => void run(), 120_000); const v = () => { if (!document.hidden) void run(); }; document.addEventListener('visibilitychange', v); return () => { clearTimeout(first); clearInterval(i); document.removeEventListener('visibilitychange', v); }; }, [!!save]); // V4.3.112: duyurular → bildirim günlüğü (tek seferlik)
   const [, force] = React.useReducer((x) => x + 1, 0);
   useEffect(() => { if (save) AS.start(); }, [!!save]); // profil eşitleme/yedek köprüsü (oturum yoksa sessiz misafir hesabı açılır)
   useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => m.setupPush(save.lang || 'tr')); }); }, [!!save]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)

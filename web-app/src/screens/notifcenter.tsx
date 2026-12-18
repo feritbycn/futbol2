@@ -8,6 +8,8 @@ import { Icon, Modal } from '../ui/common';
 import { Page } from './main';
 import { EventsCard } from './events';
 import { useWide } from '../ui/useWide';
+import { AnnIcon } from '../ui/AnnIcon';
+import { useAnn, forNotif, annKey, isAnnEntry, loadAnn, AnnItem } from '../game/announce';
 
 const useSave = () => useStore((s) => s.save as G.Save);
 const PAGE = 30;
@@ -39,7 +41,13 @@ export function Notifications() {
     const add = inb.filter((n: any) => !NL.visible(s).concat([]).some((x) => x.id === `srv:${n.id}`) && !((s as any).nlog || []).some((x: NL.NEntry) => x.id === `srv:${n.id}`));
     if (add.length) mut((x: G.Save) => { for (const n of add) NL.addEntry(x, { id: `srv:${n.id}`, at: n.at || Date.now(), cat: SRV_CAT[n.cat] || 'system', icon: 'bell', title: n.title, body: n.body, go: n.go, params: n.params, ...(n.read ? { read: 1 as const } : {}) }); });
   }); }, []);
-  const all = useMemo(() => NL.visible(s).filter((x) => (tab === 'all' || x.cat === tab)).sort((a, b) => b.at - a.at), [s, tab]);
+  const anns = useAnn(); useEffect(() => { void loadAnn(); }, []);
+  const all = useMemo(() => NL.visible(s).filter((x) => !isAnnEntry(x.id) && (tab === 'all' || x.cat === tab)).sort((a, b) => b.at - a.at), [s, tab]);
+  // V4.3.112: aktif duyurular otomatik olarak listenin en üstünde (Tümü + Sistem); süresi dolan veya kapatılan kalkar
+  const pinned = useMemo(() => (tab === 'all' || tab === 'system' ? forNotif(anns).map((a) => ({ a, e: NL.visible(s).find((x) => x.id === annKey(a)) })).filter((x): x is { a: AnnItem; e: NL.NEntry } => !!x.e) : []), [anns, s, tab]);
+  const [annM, setAnnM] = useState<AnnItem | null>(null);
+  const openAnn = (a: AnnItem, e: NL.NEntry) => { setSel(e.id); if (!e.read) mut((x: G.Save) => NL.markRead(x, [e.id])); if (!wide) setAnnM(a); };
+  const curAnn = sel && isAnnEntry(sel) ? pinned.find((x) => x.e.id === sel)?.a : undefined;
   const list = all.filter((x) => !unreadOnly || !x.read || fresh.has(x.id));
   const page = list.slice(0, shown);
   const counts = NL.unreadByCat(s);
@@ -53,6 +61,7 @@ export function Notifications() {
   const now = Date.now(); const pend = NL.pending(s);
   const open1 = (e: NL.NEntry) => { setSel(e.id); if (!wide || !e.go) { /* dar ekran: doğrudan git */ } if (e.go && !wide) go(String(e.go).split('/')[0], e.params); };
   const cur = sel ? NL.visible(s).find((x) => x.id === sel) : undefined;
+  const AnnDetail = ({ a }: { a: AnnItem }) => <div className="ann-det"><div className="ann-dh"><AnnIcon icon={a.icon} image={a.image} size={64} /><div><b>{a.title}</b>{a.kind === 'mod' && <span className="ann-open">{T('AÇIK', 'OPEN')}</span>}</div></div><hr className="adv-hr" /><p>{a.detail || a.short}</p><button className="ann-cta" onClick={() => { setAnnM(null); go(a.route); }}>{a.labelNotif || a.label} <span aria-hidden="true">›</span></button></div>;
   const groups: [string, NL.NEntry[]][] = [['today', []], ['yesterday', []], ['older', []]]; for (const e of page) groups[['today', 'yesterday', 'older'].indexOf(NL.dayGroup(e.at, now))][1].push(e);
   const GL: Record<string, string> = { today: T('Bugün', 'Today'), yesterday: T('Dün', 'Yesterday'), older: T('Önceki Günler', 'Earlier') };
   const setCat = async (c: P.PushCat, v: boolean) => { const r = await P.savePrefs({ cats: { [c]: v } }); if (r) setPrefs(r as any); else notify(T('Tercihler için çevrimiçi hesap gerekir.', 'An online account is needed for preferences.')); };
@@ -73,14 +82,16 @@ export function Notifications() {
           {tab !== 'all' && <button onClick={() => mut((x: G.Save) => NL.markAll(x, tab as NL.NCat))}>{T('Seçili kategoriyi okundu yap', 'Mark category read')}</button>}
           <button onClick={() => { const n = ((s as any).nlog || []).filter((x: NL.NEntry) => x.read && !x.pend && !x.arch).length; mut((x: G.Save) => NL.clearRead(x)); notify(T(`${n} okunmuş bildirim temizlendi (bekleyen işlemler korunur).`, `${n} read notifications cleared (pending actions kept).`)); }}>{T('Okunmuşları temizle', 'Clear read')}</button>
           <button onClick={() => setOpen(true)}>{T('Bildirim tercihleri', 'Preferences')}</button></div>}</div></div>
+    {annM && <Modal onClose={() => setAnnM(null)}><AnnDetail a={annM} /></Modal>}
     {pend.length > 0 && tab === 'all' && !unreadOnly && <div className="npendbar span2"><Icon name="warn" size={13} /> {T(`${pend.length} işlem bekliyor`, `${pend.length} actions pending`)}</div>}
     <div ref={wref} className={`span2${wide ? ' nsplit' : ''}`}>
       <div className="nlist">
         {page.length === 0 && <div className="mut center" style={{ padding: 24 }}>{T('Bildirim yok.', 'No notifications.')}</div>}
+        {pinned.map(({ a, e }) => <div key={e.id} className={`nrow npin${sel === e.id ? ' on' : ''}`} role="button" tabIndex={0} onClick={() => openAnn(a, e)} onKeyDown={(ev) => { if (ev.key === 'Enter') openAnn(a, e); }}><AnnIcon icon={a.icon} image={a.image} size={40} /><span className="nm"><b>{a.title}</b><small>{T('Sistem duyurusu', 'System announcement')} · {NL.ago(a.publishedAt, now, tr)}</small></span>{!e.read && <span className="nr"><i className="ndot" /></span>}</div>)}
         {groups.map(([g, es]) => es.length > 0 && <div key={g}><div className="nday">{GL[g]}</div>{es.map((e) => <Row key={e.id} e={e} />)}</div>)}
         {list.length > shown && <button className="btn sm sec" style={{ margin: '8px auto', display: 'block' }} onClick={() => setShown(shown + PAGE)}>{T('Daha fazla göster', 'Show more')}</button>}
       </div>
-      {wide && <div className="ndet">{cur ? <><div className="ndt"><span className="ni" style={{ color: iconOf(cur).col, borderColor: iconOf(cur).col }}><Icon name={iconOf(cur).name} size={22} /></span><div><b>{NL.title(cur)}</b><small>{new Date(cur.at).toLocaleString(tr ? 'tr-TR' : 'en-GB')}</small></div></div>
+      {wide && <div className="ndet">{curAnn ? <AnnDetail a={curAnn} /> : cur ? <><div className="ndt"><span className="ni" style={{ color: iconOf(cur).col, borderColor: iconOf(cur).col }}><Icon name={iconOf(cur).name} size={22} /></span><div><b>{NL.title(cur)}</b><small>{new Date(cur.at).toLocaleString(tr ? 'tr-TR' : 'en-GB')}</small></div></div>
         {cur.body && <p>{cur.body}</p>}{cur.pend && <p className="npend">{T('Bu işlem çözülene kadar uyarı korunur.', 'This stays until the action is resolved.')}</p>}
         <div className="row" style={{ gap: 8 }}>{cur.go && <button className="btn sm" onClick={() => go(String(cur.go).split('/')[0], cur.params)}>{T('Git', 'Open')}</button>}{!cur.pend && <button className="btn sm sec" onClick={() => { mut((x: G.Save) => NL.archive(x, cur.id)); setSel(null); }}>{T('Arşivle', 'Archive')}</button>}</div></> : <div className="mut center" style={{ padding: 24 }}>{T('Detay için bir bildirim seçin.', 'Select a notification.')}</div>}</div>}
     </div>
