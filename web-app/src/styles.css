@@ -2646,6 +2646,7 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 @media (orientation:landscape) and (max-height:620px){
   .thead-disc.btn.o-disc{display:inline-flex;align-items:center;gap:5px;margin:0;min-height:30px;padding:0 10px;font-size:11.5px;white-space:nowrap;flex:0 1 auto;min-width:0;max-width:100%}
   .tc-m .btn.o-disc:not(.thead-disc){display:none}
+  .o-warnp{display:none}.thead-warn{border-color:#e5484d!important;color:#ffb4b4}
   .thead .right,.thead>div:last-child{min-width:0}
   .team3 .tc-l .o-ctrl{display:block;flex:none;margin:0}
   .team3 .tc-l .o-ctrl .tc-h{display:none}
