@@ -7,7 +7,7 @@ import * as MS from '../game/matchservice';
 import * as AB from '../game/autoBanner';
 import { headerVM } from '../game/headerState';
 import { clubDef, MY_ID } from '../game/state';
-import { SL_CRESTS, teamLogoPath, emblemSvg, jerseySvg, xpForNextLevel, effectForRank, ANIMATED } from '@fi/shared';
+import { SL_CRESTS, teamLogoPath, isKnownLogo, emblemSvg, jerseySvg, xpForNextLevel, effectForRank, ANIMATED } from '@fi/shared';
 import { t, fmt, getLang } from '../i18n';
 import { useStore } from '../game/store';
 import { Icon } from './icons';
@@ -21,7 +21,7 @@ export const ALL_LOGOS: [string, string][] = [];
 export const TEAM_LOGOS: [string, string][] = [['01', 'Altın Aslan'], ['02', 'Gümüş Kartal'], ['03', 'Spartalı'], ['04', 'Zümrüt Kurt'], ['05', 'Deniz Feneri'], ['06', 'Altın Kale'], ['07', 'Mavi Ejderha'], ['08', 'Ateş Ankası'], ['09', 'Kraliyet Tacı'], ['10', 'Kırmızı Boğa'], ['11', 'Kaplan'], ['12', 'Buz Ankası'], ['13', 'Yelkenli'], ['14', 'Gölge Şövalye'], ['15', 'Hayat Ağacı'], ['16', 'Kobra'], ['17', 'Deniz Çapası'], ['18', 'Pegasus'], ['19', 'Deniz Zirkini'], ['20', 'Ay Kurdu']];
 ALL_LOGOS.push(...TEAM_LOGOS, ...SL_LOGOS);
 export const TEAM_LOGO_COST = 25000;
-export const Emblem = ({ club, size = 40 }: { club: { colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; logo?: string }; size?: number }) => club.logo ? (
+export const Emblem = ({ club, size = 40 }: { club: { colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; logo?: string }; size?: number }) => club.logo && isKnownLogo(club.logo) ? (
   <img src={asset(teamLogoPath(club.logo))} width={size} height={size} alt="" style={{ objectFit: 'contain', flex: 'none', filter: 'drop-shadow(0 2px 4px #0008)' }} />
 ) : (
   <span style={{ display: 'inline-block', width: size, height: size, flex: 'none' }} dangerouslySetInnerHTML={{ __html: emblemSvg({ ...club.emblem, c1: club.colors[0], c2: club.colors[1], size }) }} />

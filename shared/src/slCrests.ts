@@ -225,6 +225,8 @@ export const slCrest = (id: string | null | undefined): SlCrest | undefined => (
 /** Sunucu allowlist'i: eski 01–20 simgeler + 18 temsili arma. */
 export const isTeamLogoId = (id: string): boolean => LEGACY_LOGO_IDS.includes(id) || SL_BY_ID.has(id);
 /** Tek çözücü: logo kimliği → göreli varlık yolu (asset base ile birleştirilir). */
+/** Bilinen logo kimliği mi (Süper Lig arması ya da 01–20 katalog logosu)? Bilinmeyen kimlik 404 yerine çizilmiş amblemle gösterilir. */
+export const isKnownLogo = (id: string): boolean => SL_BY_ID.has(id) || /^\d{2}$/.test(id);
 export const teamLogoPath = (id: string): string => { const c = SL_BY_ID.get(id); return c ? `super-lig-crests/${c.file}` : `team-logos/${id}.png`; };
 /** Favori takım / canlı maç eşlemesi: gerçek ad veya v405 tohum adı → temsili arma (yalnız eşleştirme). */
 export const slCrestByRef = (name: string | null | undefined): SlCrest | undefined => { const n = String(name || '').toLocaleLowerCase('tr').trim(); return n ? SL_CRESTS.find((c) => c.ref.toLocaleLowerCase('tr') === n || c.name.toLocaleLowerCase('tr') === n) : undefined; };
