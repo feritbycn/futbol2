@@ -8,7 +8,7 @@ describe('V4.3.26 sabitlenmiş canlı skor şeridi', () => {
     expect(live).toContain('openLive'); expect(live).not.toContain('hl-date');
   });
   it('kompakt boyut, parlama animasyonu, otomatik sığdırma (kısaltma → boşluk), üst menü yüksekliği artmaz, rozet tekrarı gizli', () => {
-    for (const k of ['.hlive-sm .hl-ldot', '@keyframes hldot', '@keyframes hgoal', 'height:26px', '.hdr .hlive-sm.c1 .hl-short{display:none}', '.hdr .hlive-sm.c2', '.hdr .hdr-club .rtp~.rtp{display:none}', 'prefers-reduced-motion']) expect(css).toContain(k);
+    for (const k of ['.hlive-sm .hl-ldot', '@keyframes hldot', '@keyframes hgoal', 'height:26px', '.hdr .hlive-sm.c2 .hl-short{display:none}', '.hdr .hlive-sm.c2', '.hdr .hdr-club .rtp~.rtp{display:none}', 'prefers-reduced-motion']) expect(css).toContain(k);
     expect(src).toContain("classList.add('c1')"); expect(src).toContain("classList.add('c2')"); expect(src).toContain('hl-score'); expect(src).toContain("key={L.score[0] + '-' + L.score[1]}");
   });
 });

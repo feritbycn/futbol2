@@ -2271,8 +2271,9 @@ body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
 @media (prefers-reduced-motion:reduce){.hlive-sm .hl-ldot,.hlive-sm .hl-score{animation:none}}
 /* dar: önce iç boşluk, sonra takım kısaltmaları; logo/dakika/skor kalır */
 @media (max-width:560px){.hdr .hlive-sm{padding:0 5px;gap:4px}}
-.hdr .hlive-sm.c1 .hl-short{display:none}
-.hdr .hlive-sm.c2{padding:0 4px;gap:3px;min-width:max-content}.hdr .hlive-sm.c2 .hl-arrow{display:none}.hdr .hlive-sm.c2 .hl-ldot{width:6px;height:6px}
+/* V4.3.117: sığmazsa önce ok/“Sonucu Gör” yazısı ve boşluklar küçülür (c1), takım kısaltmaları EN SON gizlenir (c2) */
+.hdr .hlive-sm.c1{padding:0 4px;gap:3px}.hdr .hlive-sm.c1 .hl-arrow,.hdr .hlive-sm.c1 .hl-ctxt{display:none}.hdr .hlive-sm.c1 .hl-main{gap:3px}.hdr .hlive-sm.c1 .hl-short{font-size:10px;letter-spacing:0}.hdr .hlive-sm.c1 .hl-score{padding:0 4px;font-size:13px}.hdr .hlive-sm.c1 .hl-crest svg,.hdr .hlive-sm.c1 .hl-crest img{width:12px!important;height:12px!important}
+.hdr .hlive-sm.c2 .hl-short{display:none}.hdr .hlive-sm.c2{min-width:max-content}.hdr .hlive-sm.c2 .hl-ldot{width:6px;height:6px}
 /* büyük ekranlar: yazılar küçültülmez */
 @media (min-width:1100px){.hdr .hlive.hlive-sm{height:30px;max-height:30px}.hlive-sm .hl-clock,.hlive-sm .hl-short{font-size:12.5px}.hlive-sm .hl-score{font-size:16px}.hlive-sm .hl-crest svg,.hlive-sm .hl-crest img{width:17px!important;height:17px!important}}
 /* üst menü öncelikleri: kulüp/klan adı gereksiz kısalmaz, canlı skor kalan alana sığar ve hiçbir şeyin üstüne binmez */
@@ -2689,3 +2690,6 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .fr-act{display:flex;align-items:center;gap:10px;flex:none}.fr-eq{flex:1;min-width:0;font-size:11px;color:#9db3de;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fr-go{min-height:42px;white-space:nowrap}
 @media (max-width:640px){.fr-cols{grid-template-columns:minmax(0,1fr)}.fr-ov{overflow-y:auto}.fr-col{min-height:200px}}
 @media (orientation:landscape) and (max-height:460px){.fr-ov{gap:4px}.fr-club{padding:3px 10px}.fr-row{min-height:26px;padding:1px 4px}.fr-det{top:78px;bottom:92px}.fr-go{min-height:36px}.fr-up{font-size:10.5px}}
+
+/* V4.3.117: ana sayfa lig tablosu — sıkı satırlar, tüm takımlar kaydırarak görünür; başlık sabit */
+.hpan .lt-r{min-height:0!important;margin:1px 0}.hpan .lt-head{position:sticky;top:-6px;background:var(--panel,#0f1b3a);z-index:1;padding-top:2px}

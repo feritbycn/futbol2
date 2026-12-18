@@ -66,13 +66,18 @@ export const EXIT_MS = 260, STALE_MS = 12_000, MAX_Q = 6;
 /** Kritik işlem açık mı (satın alma/onay penceresi, .modal veya data-critical). Testte değiştirilebilir. */
 export let isHeld = (): boolean => typeof document !== 'undefined' && !!document.querySelector('.modal,[data-critical="1"]');
 export const setHeldProbe = (f: () => boolean) => { isHeld = f; };
-export function reset() { timers.forEach(clearTimeout); timers = []; q = []; cur = null; leaving = false; seen.clear(); bump(); }
+export function reset() { ended = false; timers.forEach(clearTimeout); timers = []; q = []; cur = null; leaving = false; seen.clear(); bump(); }
 /** Maç saati kaynakları (canlı motor / otomatik şerit): bildirim bu saatten 2 oyun dakikasından eskiyse canlı kuyruğa girmez (maç geçmişinde zaten saklıdır). */
 const clocks: (() => number | undefined)[] = []; export const STALE_MIN = 2;
 export const addClock = (f: () => number | undefined) => { if (!clocks.includes(f)) clocks.push(f); };
 export const gameMinute = (): number | undefined => { for (const f of clocks) { const v = f(); if (typeof v === 'number') return v; } return undefined; };
 const staleByClock = (t: { m: number; kind?: MKind }) => { const g = gameMinute(); return g !== undefined && t.m < g - STALE_MIN; };
+/** Maç bitti bayrağı: düdükten sonra geç kalan küçük bildirimler (değişiklik, sarı kart vb.) gösterilmez; yeni maç başlayınca sıfırlanır. */
+let ended = false; export const matchEnded = () => ended;
 export function push(t: Omit<MToast, 'id' | 'at'>, now = Date.now()): boolean {
+  if (t.kind === 'start') ended = false;
+  if (ended && t.kind !== 'fulltime' && !t.big) return false;
+  if (t.kind === 'fulltime') { ended = true; q = q.filter((x) => x.big && x.kind !== 'fulltime'); if (cur && !cur.big && cur.kind !== 'fulltime' && !leaving) { const cid = cur.id; leaving = true; bump(); timers.push(setTimeout(() => { if (cur?.id !== cid) return; cur = null; leaving = false; bump(); pump(); }, EXIT_MS)); } }
   if (seen.has(t.key)) return false; seen.add(t.key); if (staleByClock(t)) return false; if (seen.size > 600) { const it = seen.values().next().value as string; seen.delete(it); }
   if (q.length >= MAX_Q) { const i = q.findIndex((x) => !x.big); if (i >= 0) q.splice(i, 1); else if (!t.big) return false; else q.shift(); }
   const nt = { ...t, id: ++seq, at: now };
@@ -83,7 +88,7 @@ export function push(t: Omit<MToast, 'id' | 'at'>, now = Date.now()): boolean {
 }
 function pump() {
   if (cur) return; if (isHeld()) { timers.push(setTimeout(pump, 500)); return; }
-  const now = Date.now(); let n: MToast | undefined; while ((n = q.shift())) { if (staleByClock(n) || (!n.big && now - n.at > STALE_MS)) continue; break; } if (!n) return;
+  const now = Date.now(); let n: MToast | undefined; while ((n = q.shift())) { if ((ended && !n.big && n.kind !== 'fulltime') || staleByClock(n) || (!n.big && now - n.at > STALE_MS)) continue; break; } if (!n) return;
   cur = n; leaving = false; bump(); const id = n.id;
   timers.push(setTimeout(() => { if (cur?.id !== id) return; leaving = true; bump(); timers.push(setTimeout(() => { if (cur?.id !== id) return; cur = null; leaving = false; bump(); pump(); }, EXIT_MS)); }, n.dur));
 }
