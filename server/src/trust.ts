@@ -18,20 +18,20 @@ export async function spendableGold(store: Store, uid: number | string): Promise
 export async function adjustTrust(store: Store, uid: number | string, delta: number): Promise<void> {
   if (!Number.isSafeInteger(delta) || delta === 0) return; await store.kvUpdate<Trust>(key(uid), (c) => (c ? { ...c, money: Math.max(0, c.money + delta), lastM: Math.max(0, c.lastM + delta) } : undefined));
 }
-export interface SyncResult { trusted: number; quarantined: number; newExcess: number }
+export interface SyncResult { trusted: number; quarantined: number; newExcess: number; gainAccepted: number }
 /** Eşitleme: istemci bakiyesi (bekleyen sunucu kayıtları normalize edilerek) güvenle karşılaştırılır. `sus` yönetici güvenlik kaydı yazar. */
 export async function applySync(store: Store, uid: number, claimed: number, prev: { money?: number } | undefined, now: number, openJumpDelta: number, lim = TRUST_DEFAULTS): Promise<SyncResult> {
-  const pend = await pendingGold(store, uid); const m = Math.max(0, claimed + pend); const out: SyncResult = { trusted: 0, quarantined: 0, newExcess: 0 };
+  const pend = await pendingGold(store, uid); const m = Math.max(0, claimed + pend); const out: SyncResult = { trusted: 0, quarantined: 0, newExcess: 0, gainAccepted: 0 };
   await store.kvUpdate<Trust>(key(uid), (c0) => {
     const d = dayOf(now); let t: Trust;
     if (!c0) { // GEÇİŞ: eski hesaplar kaybolmaz — önceki kabul edilmiş bakiye korunur; açık para-sıçraması şüphelerinin tutarı karantinaya ayrılır
       const base = prev?.money !== undefined ? Math.max(0, Math.floor(prev.money) + pend) : Math.min(m, lim.maxGainPerSync); const money = Math.min(m, Math.max(0, base - Math.max(0, openJumpDelta)));
-      t = { money, lastM: m, day: d, dayGain: 0, quar: Math.max(0, m - money), v: 1 }; out.newExcess = prev?.money === undefined ? t.quar : 0; out.trusted = t.money; out.quarantined = t.quar; return t;
+      t = { money, lastM: m, day: d, dayGain: 0, quar: Math.max(0, m - money), v: 1 }; out.newExcess = prev?.money === undefined ? t.quar : 0; out.gainAccepted = prev?.money === undefined ? money : 0; out.trusted = t.money; out.quarantined = t.quar; return t;
     }
     t = { ...c0 }; if (t.day !== d) { t.day = d; t.dayGain = 0; }
     const delta = m - t.lastM;
     if (delta < 0) { const spent = -delta, fromQ = Math.min(t.quar, spent); t.quar -= fromQ; t.money = Math.max(0, t.money - (spent - fromQ)); } // harcama önce karantinadan düşer; hiçbir zaman reddedilmez
-    else if (delta > 0) { const room = Math.max(0, Math.min(lim.maxGainPerSync, lim.maxGainPerDay - t.dayGain)); const acc = Math.min(delta, room); t.money += acc; t.dayGain += acc; const ex = delta - acc; t.quar += ex; out.newExcess = ex; }
+    else if (delta > 0) { const room = Math.max(0, Math.min(lim.maxGainPerSync, lim.maxGainPerDay - t.dayGain)); const acc = Math.min(delta, room); t.money += acc; t.dayGain += acc; out.gainAccepted = acc; const ex = delta - acc; t.quar += ex; out.newExcess = ex; }
     t.lastM = m; t.money = Math.min(t.money, m); out.trusted = t.money; out.quarantined = t.quar; return t;
   });
   return out;

@@ -93,6 +93,8 @@ import { PlayerOps } from './adminOps';
 import { readFileSync as fsRead, existsSync as fsHas } from 'node:fs';
 import { resolve as pathRes } from 'node:path';
 import { registerAdminOps } from './adminOpsRoutes';
+import { eraseAccount } from './accountErase';
+import { deletePage } from './deletePage';
 import { OAuth, callbackPage, type Provider } from './oauth';
 import { Support } from './support';
 import { registerSupport } from './supportRoutes';
@@ -203,9 +205,21 @@ export function createApp(store: Store, cfg: Cfg) {
     if (!u || !h || u.banned || h.length !== given.length || !timingSafeEqual(Buffer.from(h), Buffer.from(given))) return res.status(401).json({ error: 'bad_recovery' });
     await store.setPass(u.id, await bcrypt.hash(p.data.newPassword, 10)); await store.kvPut(`tv:${u.id}`, (await tvOf(u.id)) + 1); kick(u.id); res.json({ ok: true, token: await sign(u.id), recoveryCode: await newRecovery(u.id) }); // kod tek kullanımlık, yenisi verilir
   });
+  // V4.3.125 Aşama 6: hesap silme — şifre VEYA (Google/Facebook ile açılmış hesaplar için) taze sağlayıcı doğrulaması + "SİL" onayı. Kalıcı; kapsamlı temizlik accountErase.ts.
+  const doErase = async (uid: number) => { const r = await eraseAccount({ store, clans, gm }, uid); if ('error' in r) return r; kick(uid); await store.kvPut(`erased:${uid}`, { at: (cfg.now || Date.now)() }); return r; };
   app.delete('/api/account', auth, authLimit, async (req, res) => {
-    const u = (req as any).user; const p = z.object({ password: z.string() }).safeParse(req.body); if (!p.success || !(await bcrypt.compare(p.data.password, u.passHash))) return res.status(401).json({ error: 'bad_credentials' });
-    const r: any = await clans.deleteAccountData(u.id); if (r.error) return res.status(409).json(r); await store.delUser(u.id); kick(u.id); for (const k of [`tv:${u.id}`, `rec:${u.id}`, `level:${u.id}`, `warxp:${u.id}`]) await store.kvDel(k); res.json({ ok: true });
+    const u = (req as any).user; const p = z.object({ password: z.string().optional(), reauth: z.boolean().optional(), confirm: z.string().optional() }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' });
+    if (p.data.confirm !== undefined && p.data.confirm.trim().toUpperCase() !== 'SİL' && p.data.confirm.trim().toUpperCase() !== 'SIL' && p.data.confirm.trim().toUpperCase() !== 'DELETE') return res.status(400).json({ error: 'confirm_required' });
+    const ok = p.data.reauth ? await oauth.consumeReauth(u.id) : !!p.data.password && (await bcrypt.compare(p.data.password, u.passHash));
+    if (!ok) return res.status(401).json({ error: p.data.reauth ? 'reauth_required' : 'bad_credentials' });
+    const r: any = await doErase(u.id); if (r.error) return res.status(409).json(r); res.json({ ok: true, removed: r.removed, leaderTransferred: !!r.clan?.newLeader });
+  });
+  // Dış web silme talebi sayfası (Google Play "hesap silme URL'si"): uygulamaya erişemeyen kullanıcı kullanıcı adı + şifre ile silebilir.
+  app.get('/hesap-sil', (_q, r) => { r.setHeader('Cache-Control', 'no-store'); r.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"); r.type('html').send(deletePage()); });
+  app.post('/api/account/delete-web', authLimit, async (q, r) => {
+    const p = z.object({ username: z.string().min(1).max(60), password: z.string().min(1).max(200), confirm: z.string() }).safeParse(q.body); if (!p.success || !['SİL', 'SIL', 'DELETE'].includes(p.data.confirm.trim().toUpperCase())) return r.status(400).json({ error: 'invalid' });
+    const u = await byLogin(p.data.username); if (!u || !(await bcrypt.compare(p.data.password, u.passHash))) return r.status(401).json({ error: 'bad_credentials' });
+    const x: any = await doErase(u.id); if (x.error) return r.status(409).json(x); r.json({ ok: true });
   });
   // 11/64 otomatik TD kuralları: kullanıcıya ait, sunucuda doğrulanır; çevrimiçi maçta bu kurallar uygulanır (bağlantı kopsa da).
   const RuleBody = z.object(Object.fromEntries(AUTO_RULE_KEYS.map((k) => [k, z.boolean()])) as Record<string, z.ZodBoolean>).partial().strict();
@@ -893,8 +907,8 @@ export function createApp(store: Store, cfg: Cfg) {
   const originOf = (q: express.Request) => `${String(q.headers['x-forwarded-proto'] || q.protocol).split(',')[0]}://${String(q.headers['x-forwarded-host'] || q.get('host')).split(',')[0]}`;
   const provOf = (v: unknown): Provider | null => (v === 'google' || v === 'facebook' ? v : null);
   app.get('/api/oauth/providers', (_q, r) => r.json(oauth.enabled()));
-  app.post('/api/oauth/start', authLimit, async (q, r) => { const p = provOf(q.body?.provider); const intent = q.body?.intent === 'link' ? 'link' : 'login'; if (!p) return r.status(400).json({ error: 'bad_provider' });
-    let uid: number | undefined; if (intent === 'link') { try { const tk = (q.headers.authorization || '').replace('Bearer ', ''); const t = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(t.id); if (!u || u.banned || (t.tv ?? 0) !== (await tvOf(t.id))) return r.status(401).json({ error: 'unauthorized' }); uid = u.id; } catch { return r.status(401).json({ error: 'unauthorized' }); } }
+  app.post('/api/oauth/start', authLimit, async (q, r) => { const p = provOf(q.body?.provider); const intent = q.body?.intent === 'link' ? 'link' : q.body?.intent === 'reauth' ? 'reauth' : 'login'; if (!p) return r.status(400).json({ error: 'bad_provider' });
+    let uid: number | undefined; if (intent !== 'login') { try { const tk = (q.headers.authorization || '').replace('Bearer ', ''); const t = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(t.id); if (!u || u.banned || (t.tv ?? 0) !== (await tvOf(t.id))) return r.status(401).json({ error: 'unauthorized' }); uid = u.id; } catch { return r.status(401).json({ error: 'unauthorized' }); } }
     const x = await oauth.start(p, intent, String(q.body?.poll || ''), originOf(q), uid); 'error' in x ? r.status(400).json(x) : r.json(x); });
   app.get('/auth/:provider/callback', async (q, r) => { const p = provOf(q.params.provider); r.setHeader('Cache-Control', 'no-store'); r.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"); if (!p || !q.query.code || !q.query.state) return r.status(400).type('html').send(callbackPage(false)); const x = await oauth.callback(p, String(q.query.code), String(q.query.state), originOf(q)); r.type('html').send(callbackPage(x.ok)); });
   app.post('/api/oauth/poll', async (q, r) => r.json(await oauth.poll(String(q.body?.poll || ''))));

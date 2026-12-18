@@ -13,6 +13,7 @@ export type Outcome =
   | { kind: 'login'; created: boolean; token: string; user: { id: number; username: string }; summary: Summary; banned?: boolean; ban?: unknown; sid?: string | null }
   | { kind: 'linked'; provider: Provider; email?: string; already?: boolean }
   | { kind: 'conflict'; provider: Provider; email?: string; other: Summary; mine: Summary }
+  | { kind: 'reauth'; provider: Provider }
   | { kind: 'error'; error: string };
 export interface Deps { store: Store; now: () => number; sign: (uid: number) => Promise<string>; randomHash: () => Promise<string>; summary: (uid: number) => Promise<Summary>; banInfo?: (uid: number) => Promise<unknown>; sid?: (uid: number) => Promise<string>; onLinked?: (uid: number, provider: Provider) => Promise<void> }
 const TTL = 10 * 60_000;
@@ -29,8 +30,8 @@ export class OAuth {
   redirectUri(p: Provider, origin: string) { return `${(this.cfg.publicUrl || origin).replace(/\/$/, '')}/auth/${p}/callback`; }
 
   /** Giriş/bağlama başlat. poll = yalnız uygulamanın bildiği gizli anahtar. */
-  async start(p: Provider, intent: 'login' | 'link', poll: string, origin: string, uid?: number): Promise<{ url: string } | { error: string }> {
-    if (!this.enabled()[p]) return { error: 'provider_disabled' }; if (!/^[A-Za-z0-9_-]{24,80}$/.test(poll)) return { error: 'bad_poll' }; if (intent === 'link' && !uid) return { error: 'auth_required' };
+  async start(p: Provider, intent: 'login' | 'link' | 'reauth', poll: string, origin: string, uid?: number): Promise<{ url: string } | { error: string }> {
+    if (!this.enabled()[p]) return { error: 'provider_disabled' }; if (!/^[A-Za-z0-9_-]{24,80}$/.test(poll)) return { error: 'bad_poll' }; if (intent !== 'login' && !uid) return { error: 'auth_required' };
     const state = rnd(16); await this.d.store.kvPut(`oauth:n:${state}`, { p, intent, uid: uid ?? null, ph: h(poll), at: this.d.now() });
     const c = this.conf(p)!; const ru = encodeURIComponent(this.redirectUri(p, origin));
     const url = p === 'google'
@@ -70,7 +71,7 @@ export class OAuth {
   }
   /** Sağlayıcı dönüşü: sonucu poll anahtarının özeti altında saklar. HTML döndürmek route'un işi. */
   async callback(p: Provider, code: string, state: string, origin: string): Promise<{ ok: boolean }> {
-    const n = (await this.d.store.kvGet(`oauth:n:${state}`)) as { p: Provider; intent: 'login' | 'link'; uid: number | null; ph: string; at: number } | undefined; if (!n || n.p !== p) return { ok: false };
+    const n = (await this.d.store.kvGet(`oauth:n:${state}`)) as { p: Provider; intent: 'login' | 'link' | 'reauth'; uid: number | null; ph: string; at: number } | undefined; if (!n || n.p !== p) return { ok: false };
     await this.d.store.kvDel(`oauth:n:${state}`); const put = (o: Outcome) => this.d.store.kvPut(`oauth:r:${n.ph}`, { o, at: this.d.now() });
     if (this.d.now() - n.at > TTL) { await put({ kind: 'error', error: 'expired' }); return { ok: false }; }
     const ex = await this.exchange(p, code, origin); if ('error' in ex) { await put({ kind: 'error', error: ex.error }); return { ok: false }; }
@@ -81,12 +82,17 @@ export class OAuth {
       const nu = await this.newUser(ex.name, ex.email); if (!nu) { await put({ kind: 'error', error: 'create_failed' }); return { ok: false }; }
       await this.link(nu.id, ident); await put({ kind: 'login', created: true, token: await this.d.sign(nu.id), user: nu, summary: await this.d.summary(nu.id) }); return { ok: true };
     }
+    if (n.intent === 'reauth') { // V4.3.125: hesap silme için yeniden doğrulama — sağlayıcı kimliği bu hesaba bağlı olmalı; 5 dk geçerli, tek kullanımlık
+      if (owner !== n.uid) { await put({ kind: 'error', error: 'reauth_mismatch' }); return { ok: false } }
+      await this.d.store.kvPut(`reauth:${n.uid}`, { p, at: this.d.now() }); await put({ kind: 'reauth', provider: p }); return { ok: true }; }
     const uid = n.uid as number; const mine = await this.identitiesOf(uid); const have = mine.find((i) => i.provider === p);
     if (have && have.sub !== ex.sub) { await put({ kind: 'error', error: 'provider_already_linked' }); return { ok: false }; }
     if (!owner) { await this.link(uid, ident); await put({ kind: 'linked', provider: p, email: ident.email }); return { ok: true }; }
     if (owner === uid) { await put({ kind: 'linked', provider: p, email: ident.email, already: true }); return { ok: true }; }
     await put({ kind: 'conflict', provider: p, email: ident.email, other: await this.d.summary(owner), mine: await this.d.summary(uid) }); await this.d.store.kvPut(`oauth:c:${n.ph}`, { p, sub: ex.sub, ident, uid, owner, at: this.d.now() }); return { ok: true };
   }
+  /** Silme gibi hassas işlemler için taze sağlayıcı doğrulaması var mı (tek kullanımlık, 5 dk). */
+  async consumeReauth(uid: number): Promise<boolean> { const r = (await this.d.store.kvGet(`reauth:${uid}`)) as { at: number } | undefined; if (!r) return false; await this.d.store.kvDel(`reauth:${uid}`); return this.d.now() - r.at <= 5 * 60_000; }
   /** Uygulama yoklaması. Giriş/bağlandı sonucu bir kez okunur; çakışma karar verilene kadar kalır. */
   async poll(poll: string): Promise<{ status: 'pending' } | { status: 'done'; outcome: Outcome }> {
     const k = `oauth:r:${h(poll)}`; const r = (await this.d.store.kvGet(k)) as { o: Outcome; at: number } | undefined; if (!r) return { status: 'pending' };

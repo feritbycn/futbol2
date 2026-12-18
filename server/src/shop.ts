@@ -19,7 +19,7 @@ interface Grant { id: string; diamonds: number; claimed: boolean; reason: string
 export class ShopService {
   private chain: Promise<unknown> = Promise.resolve();
   constructor(private store: Store, private cfg: () => Promise<S.DiscCfg>, private now: () => number = Date.now, private verifier?: PlayVerifier) {}
-  private lock<T>(f: () => Promise<T>): Promise<T> { const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; }
+  private lock<T>(f: () => Promise<T>): Promise<T> { if (this.store.withLock) return this.store.withLock('shop', f); const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; } /* V4.3.125: süreçler arası kilit */
   private async load(uid: number): Promise<Shop> {
     const cur = (await this.store.kvGet(`shop:${uid}`)) as Shop | undefined; if (cur) return cur;
     // Tek seferlik güvenli migration: sunucuda hesap envanteri yokken eski (doğrulanmamış) istemci yedeği ürün başına SEED_CAP ile alınır ve

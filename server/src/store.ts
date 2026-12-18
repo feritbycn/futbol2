@@ -9,6 +9,8 @@ export interface Store {
   saveClub(c: ClubRec): Promise<void>; clubOf(userId: number): Promise<ClubRec | undefined>;
   /** Giriş adını değiştirir (kullanıcı ID'si, oturumlar ve ilişkiler sabit kalır). Başka hesapta varsa 'taken'. */
   rename(id: number, username: string): Promise<true | 'taken' | 'not_found'>;
+  /** V4.3.125 Aşama 4: ad bazlı karşılıklı dışlama. Bellek: süreç içi sıra; PostgreSQL: süreç içi sıra + pg_advisory_lock (birden çok sunucu süreci arasında da tek işlem). Yeniden girişli DEĞİL. */
+  withLock?<T>(name: string, fn: () => Promise<T>): Promise<T>;
   listUsers(): Promise<User[]>;
   /** V4.3.125: sınırsız ve verimli kullanıcı erişimi — anahtar kümeli (id) sayfalama, doğru toplamlar. */
   listUsersPage(o: { afterId?: number; limit?: number }): Promise<User[]>; countUsers(): Promise<{ total: number; banned: number; guests: number }>; ban(id: number, v: boolean): Promise<void>; setPass(id: number, passHash: string): Promise<void>; delUser(id: number): Promise<void>;
@@ -19,6 +21,8 @@ export interface Store {
   kvUpdate<T = any>(key: string, fn: (cur: T | undefined) => T | undefined | Promise<T | undefined>): Promise<T | undefined>;
 }
 export class MemoryStore implements Store {
+  private lockChains = new Map<string, Promise<unknown>>();
+  withLock<T>(name: string, fn: () => Promise<T>): Promise<T> { const prev = this.lockChains.get(name) || Promise.resolve(); const r = prev.then(fn, fn); this.lockChains.set(name, r.catch(() => undefined)); return r; }
   users = new Map<number, User>(); clubs = new Map<number, ClubRec>(); next = 1;
   async createUser(u: Omit<User, 'id' | 'createdAt' | 'banned'>) {
     if ([...this.users.values()].some((x) => x.username.toLowerCase() === u.username.toLowerCase())) return 'taken' as const;
@@ -50,6 +54,9 @@ export class MemoryStore implements Store {
 /** PostgreSQL deposu (sql/schema.sql ile). DATABASE_URL tanımlıysa kullanılır. */
 export class PgStore implements Store {
   pool: pg.Pool;
+  private lockChains = new Map<string, Promise<unknown>>();
+  /** Önce süreç içi sıra (süreç başına en çok 1 bekleyen havuz bağlantısı tutar → havuz tükenmesi/kilitlenme yok), sonra veritabanı danışma kilidi (süreçler arası). Bağlantı koparsa kilit otomatik düşer. */
+  withLock<T>(name: string, fn: () => Promise<T>): Promise<T> { const prev = this.lockChains.get(name) || Promise.resolve(); const run = async () => { const c = await this.pool.connect(); try { await c.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [name]); try { return await fn(); } finally { await c.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [name]).catch(() => undefined); } } finally { c.release(); } }; const r = prev.then(run, run); this.lockChains.set(name, r.catch(() => undefined)); return r; }
   constructor(url: string) { this.pool = new pg.Pool({ connectionString: url }); }
   async init(schemaSql: string) { await this.pool.query(schemaSql); }
   /** Sürümlü migration: sıra numarasına göre, advisory lock altında, tek transaction'da; uygulanmış dosya değiştiyse DURUR. */
@@ -84,7 +91,8 @@ export class PgStore implements Store {
   async countUsers() { const r = await this.pool.query('SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE banned)::int AS banned, COUNT(*) FILTER (WHERE is_guest)::int AS guests FROM users'); const x = r.rows[0]; return { total: x.total, banned: x.banned, guests: x.guests }; }
   async ban(id: number, v: boolean) { await this.pool.query('UPDATE users SET banned=$2 WHERE id=$1', [id, v]); }
   async setPass(id: number, h: string) { await this.pool.query('UPDATE users SET pass_hash=$2 WHERE id=$1', [id, h]); }
-  async delUser(id: number) { await this.pool.query('DELETE FROM clubs WHERE user_id=$1', [id]); await this.pool.query('DELETE FROM users WHERE id=$1', [id]); }
+  /** V4.3.125: tek işlemde — çocuk kayıtlar temizlenir/anonimleştirilir (sohbet mesajlarında ad silinir; rapor yapan kimliği boşaltılır), sonra kullanıcı silinir. */
+  async delUser(id: number) { const c = await this.pool.connect(); try { await c.query('BEGIN'); await c.query('DELETE FROM clubs WHERE user_id=$1', [id]); await c.query('DELETE FROM friends WHERE user_id=$1 OR friend_id=$1', [id]); await c.query('DELETE FROM clan_members WHERE user_id=$1', [id]); await c.query('DELETE FROM invite_codes WHERE owner_id=$1', [id]); await c.query("UPDATE chat_messages SET username='Silinmiş hesap' WHERE user_id=$1", [id]); await c.query('UPDATE reports SET reporter_id=NULL WHERE reporter_id=$1', [id]); await c.query('DELETE FROM users WHERE id=$1', [id]); await c.query('COMMIT'); } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); } }
   async kvGet(k: string) { const r = await this.pool.query('SELECT value FROM kv WHERE key=$1', [k]); return r.rows[0]?.value; }
   async kvPut(k: string, v: any) { await this.pool.query('INSERT INTO kv(key,value) VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2, updated_at=now()', [k, JSON.stringify(v)]); }
   async kvDel(k: string) { await this.pool.query('DELETE FROM kv WHERE key=$1', [k]); }

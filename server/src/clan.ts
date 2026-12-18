@@ -56,7 +56,7 @@ export class ClanService {
     return { type: 'personal', inviterId: inv.issuer, inviterName: m.name, invId: inv.id };
   }
   /** Tüm değiştiren işlemler tek kuyrukta (atomik, çakışma yok). */
-  private lock<T>(fn: () => Promise<T>): Promise<T> { const r = this.chain.then(fn, fn); this.chain = r.catch(() => undefined); return r; }
+  private lock<T>(fn: () => Promise<T>): Promise<T> { if (this.store.withLock) return this.store.withLock('clan', fn); const r = this.chain.then(fn, fn); this.chain = r.catch(() => undefined); return r; } /* V4.3.125: süreçler arası kilit */
   run<T>(fn: () => Promise<T>) { return this.lock(fn); }
 
   async cfg(): Promise<S.ClanCfg> { return S.mergeClanCfg(await this.store.kvGet('cfg:clan')); }
@@ -541,7 +541,7 @@ export class ClanService {
   /** Kişi başına bugünkü ve bu haftaki bağış toplamı (sunucu sayacı; gün/hafta değişince kendiliğinden sıfırlanır). */
   async donUse(uid: number) { const t = this.now(), dayKey = S.istDay(t), wkKey = S.weekKey(t); const x = (await this.store.kvGet(`donuse:${uid}`)) as { day: number; wk: number; d: number; w: number } | undefined; return { dayKey, wkKey, day: x && x.day === dayKey ? x.d : 0, week: x && x.wk === wkKey ? x.w : 0 }; }
   /** V4.3.35: meşru oyun gelirinden (maç/bilet/sponsor/satış/ödül/görev…) bağışlanabilir havuz; son eşitlenen bakiyeyle sınırlı. Yönetici/test kaynakları havuza girmez. */
-  async donBank(uid: number): Promise<{ legit: number; used: number; avail: number }> { const b = ((await this.store.kvGet(`donbank:${uid}`)) as DonBank | undefined) || { legit: 0, used: 0 }; const prof = (await this.store.kvGet(`prof:${uid}`)) as { money?: number } | undefined; const raw = Math.max(0, b.legit - b.used); return { legit: b.legit, used: b.used, avail: Math.max(0, Math.min(raw, Math.floor(Number(prof?.money) || 0))) }; }
+  async donBank(uid: number): Promise<{ legit: number; used: number; avail: number }> { const b = ((await this.store.kvGet(`donbank:${uid}`)) as DonBank | undefined) || { legit: 0, used: 0 }; const sp = await spendableGold(this.store, uid); /* V4.3.125: karantinadaki Altın bağışlanamaz */ const raw = Math.max(0, b.legit - b.used); return { legit: b.legit, used: b.used, avail: Math.max(0, Math.min(raw, sp)) }; }
   /** Bağış: önce meşru gelir havuzundan, kalan kısım kişisel ONLINE hesaptaki KAZANILMIŞ bakiyeden; bağışın kendisi kasaya girer, hedef ödülü sistemden (döngüsel transfer yok). */
   async donate(uid: number, amount: number, reqKey?: string): Promise<{ ok: true; entry: string; replay?: boolean; fromBank?: number } | Err> {
     return this.lock(async () => {
@@ -554,9 +554,9 @@ export class ClanService {
       const bank = await this.donBank(uid); const fromBank = Math.min(amount, bank.avail), fromW = amount - fromBank;
       if (w.earned < fromW || w.balance < fromW) return { error: 'insufficient_earned' };
       // tek işlem: önce havuz/cüzdan düş (niyet kaydı), sonra defter; defter reddederse ikisi de geri alınır
-      if (fromBank > 0) await this.store.kvUpdate<DonBank>(`donbank:${uid}`, (cur) => ({ legit: cur?.legit || 0, used: (cur?.used || 0) + fromBank }));
+      if (fromBank > 0) { await this.store.kvUpdate<DonBank>(`donbank:${uid}`, (cur) => ({ legit: cur?.legit || 0, used: (cur?.used || 0) + fromBank })); await adjustTrust(this.store, uid, -fromBank); }
       if (fromW > 0) { w.balance -= fromW; w.earned -= fromW; await this.putWallet(uid, w); }
-      const r = await this.post(c, { dir: 'in', source: 'donation', amount, actor: uid, ref: `donation:${uid}`, key, note: 'Bağış' }); if (typeof r === 'string') { if (fromBank > 0) await this.store.kvUpdate<DonBank>(`donbank:${uid}`, (cur) => ({ legit: cur?.legit || 0, used: Math.max(0, (cur?.used || 0) - fromBank) })); if (fromW > 0) { w.balance += fromW; w.earned += fromW; await this.putWallet(uid, w); } return { error: r }; }
+      const r = await this.post(c, { dir: 'in', source: 'donation', amount, actor: uid, ref: `donation:${uid}`, key, note: 'Bağış' }); if (typeof r === 'string') { if (fromBank > 0) { await this.store.kvUpdate<DonBank>(`donbank:${uid}`, (cur) => ({ legit: cur?.legit || 0, used: Math.max(0, (cur?.used || 0) - fromBank) })); await adjustTrust(this.store, uid, fromBank); } if (fromW > 0) { w.balance += fromW; w.earned += fromW; await this.putWallet(uid, w); } return { error: r }; }
       await this.store.kvPut(`donuse:${uid}`, { day: du.dayKey, wk: du.wkKey, d: du.day + amount, w: du.week + amount });
       c.day.donation += amount; if (!c.day.donationPaid && c.day.donation >= cfg.tasks.donation.goal) { c.day.donationPaid = true; await this.taskReward(c, cfg.tasks.donation.reward, `donation_goal:${c.id}:${c.day.key}`, `donation:${c.day.key}`, 'Bağış hedefi'); }
       await this.putClan(c); await this.hooks.donate?.(uid, amount, r.id); if (amount >= 10_000) await this.news(c.id, 'big_donation', { uid, amount }); return { ok: true as const, entry: r.id, fromBank };
@@ -789,7 +789,13 @@ export class ClanService {
     const out = [...l].reverse().map((r) => { const cur = !r.leftAt && c && c.id === r.clanId; return { clanId: r.clanId, name: cur ? c!.name : r.name, tag: cur ? c!.tag : r.tag, crest: cur ? c!.crest : r.crest, role: cur ? c!.members[uid]?.role || r.role : r.role, joinedAt: r.joinedAt, leftAt: r.leftAt || 0, reason: r.reason || '', pts: r.pts || 0, clanWins: cur ? Math.max(0, (c!.stats?.wins || 0) - (r.winsAt || 0)) : r.clanWins || 0, current: !!cur }; });
     return { list: out, current: c ? c.id : 0 };
   }
-  async deleteAccountData(uid: number) { return this.lock(async () => { const c = await this.clanOf(uid); if (c) { if (c.leaderId === uid && Object.keys(c.members).length > 1) return { error: 'transfer_leadership_first' } as Err; delete c.members[uid]; await this.putClan(c); } for (const k of [`userclan:${uid}`, `wallet:${uid}`, `effects:${uid}`, `blocks:${uid}`, `adday:${uid}`, `claimday:${uid}`, `wkeys:${uid}`]) await this.store.kvDel(k); return { ok: true as const }; }); }
+  /** V4.3.125 Aşama 6: hesap silme klan tarafı — lider ise liderlik otomatik devredilir (silmeyi ENGELLEMEZ); tek üyeyse klan kaldırılır; başvuru/bekleyen kayıtlar temizlenir. */
+  async deleteAccountData(uid: number) { return this.lock(async () => { const c = await this.clanOf(uid); let info: { clanId?: number; newLeader?: number; disbanded?: boolean } = {};
+    if (c) { const rest = Object.keys(c.members).map(Number).filter((m) => m !== uid && m > 0); info.clanId = c.id;
+      if (c.leaderId === uid) { if (rest.length) { rest.sort((a, b) => (S.ROLE_RANK[c.members[b].role as S.Role] - S.ROLE_RANK[c.members[a].role as S.Role]) || ((c.members[a] as any).joinedAt - (c.members[b] as any).joinedAt)); const nl = rest[0]; c.members[nl].role = 'leader'; c.leaderId = nl; info.newLeader = nl; } else info.disbanded = true; }
+      delete c.members[uid]; c.applications = (c.applications || []).filter((a: any) => a.userId !== uid);
+      if (info.disbanded) { await this.store.kvDel(`clan:${c.id}`); } else await this.putClan(c); }
+    for (const k of [`userclan:${uid}`, `wallet:${uid}`, `effects:${uid}`, `blocks:${uid}`, `adday:${uid}`, `claimday:${uid}`, `wkeys:${uid}`, `clanhist:${uid}`, `donbank:${uid}`, `donuse:${uid}`, `userweek:${uid}`, `contrib:${uid}`, `contrib:hist:${uid}`, `clancd:u:${uid}`, `clanunlock:${uid}`, `clancard:${uid}`, `appl:${uid}`, `appmine:${uid}`, `leftat:${uid}`, `cjump:${uid}`]) await this.store.kvDel(k); return { ok: true as const, ...info }; }); }
 }
 function emptyDay(key: number): DayState { return { key, eligible: [], login: [], loginPaid: false, wins: 0, winsPaid: false, practice: [], practicePaid: false, donation: 0, donationPaid: false, winIds: [], taskPaid: 0 }; }
 function deepMerge(a: any, b: any): any { if (b && typeof b === 'object' && !Array.isArray(b)) { const r = { ...(a && typeof a === 'object' ? a : {}) }; for (const k of Object.keys(b)) r[k] = deepMerge(r[k], b[k]); return r; } return b; }

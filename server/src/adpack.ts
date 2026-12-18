@@ -17,7 +17,7 @@ export const isBoundId = (id: unknown) => typeof id === 'string' && id.startsWit
 export class AdPackService {
   private chain: Promise<unknown> = Promise.resolve();
   constructor(private store: Store, private now: () => number = Date.now, private rnd: () => number = () => randomBytes(6).readUIntBE(0, 6) / 2 ** 48) {}
-  private lock<T>(f: () => Promise<T>): Promise<T> { const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; }
+  private lock<T>(f: () => Promise<T>): Promise<T> { if (this.store.withLock) return this.store.withLock('adpack', f); const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; } /* V4.3.125: süreçler arası kilit */
   async cfg(): Promise<S.AdPackCfg> { const o = await this.store.kvGet('adpack:cfg'); const v = S.validateAdPack(o); return v.ok ? v.cfg : { ...S.ADPACK_DEFAULT }; }
   async history() { return ((await this.store.kvGet('adpack:hist')) as any[]) || []; }
   /** Yönetici kaydı: doğrulanmamış yapılandırma ASLA kaydedilmez (etkinleştirilemez). Gerekçe + önce/sonra denetim kaydı. */

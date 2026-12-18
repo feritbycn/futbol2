@@ -7,6 +7,7 @@ import * as CS from '../game/cloudsave';
 import { Icon, Modal } from '../ui/common';
 import { Page } from './main';
 import { api, getSess, setSess } from '../game/online';
+import * as OA from '../game/oauthClient';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const fmt = (t: number) => new Date(t).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB', { timeZone: 'Europe/Istanbul', hour12: false });
@@ -52,12 +53,21 @@ export function SaveCenter() {
 }
 
 function AccountActions() {
-  const notify = useStore((x) => x.notify); const [pw, setPw] = useState(''), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
-  const sess = getSess(); if (!sess) return null;
+  const notify = useStore((x) => x.notify); const [pw, setPw] = useState(''), [conf, setConf] = useState(''), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [prov, setProv] = useState<{ google: boolean; facebook: boolean }>({ google: false, facebook: false }), [idents, setIdents] = useState<string[]>([]), [reauth, setReauth] = useState(false);
+  const sess = getSess(); useEffect(() => { if (!open || !sess) return; void OA.providers().then(setProv); void OA.identities().then((r) => setIdents((r?.identities || []).map((i) => i.provider))); }, [open]);
+  if (!sess) return null;
   const outAll = async () => { setBusy(true); const r = await api('POST', '/api/logout-all'); setBusy(false); if (r.ok) { setSess(null); notify(L('Tüm cihazlardaki oturumlar kapatıldı', 'Signed out on all devices')); } else notify(L('İşlem başarısız', 'Failed')); };
-  const del = async () => { setBusy(true); const r = await api('DELETE', '/api/account', { password: pw }); setBusy(false); if (r.ok) { setSess(null); setOpen(false); notify(L('Çevrimiçi hesap silindi; yerel kayıt cihazında duruyor', 'Online account deleted; local save stays on this device')); } else notify(r.data?.error === 'transfer_leadership_first' ? L('Önce klan liderliğini devret', 'Transfer clan leadership first') : r.data?.error === 'bad_credentials' ? L('Şifre yanlış', 'Wrong password') : L('İşlem başarısız', 'Failed')); };
+  const okConf = ['SİL', 'SIL', 'DELETE'].includes(conf.trim().toUpperCase());
+  const finish = (r: { ok: boolean; data?: any }) => { setBusy(false); if (r.ok) { setSess(null); setOpen(false); notify(L('Çevrimiçi hesabın ve verilerin silindi; yerel kayıt cihazında duruyor', 'Online account and data deleted; local save stays on this device')); } else notify(r.data?.error === 'bad_credentials' ? L('Şifre yanlış', 'Wrong password') : r.data?.error === 'reauth_required' ? L('Önce Google/Facebook doğrulaması yap', 'Verify with Google/Facebook first') : L('Silinemedi', 'Could not delete')); };
+  const del = async () => { setBusy(true); finish(await api('DELETE', '/api/account', { password: pw, confirm: conf })); };
+  const viaProvider = async (p: 'google' | 'facebook') => { setBusy(true); const r = await OA.run(p, 'reauth', { v: false }); if (r.kind !== 'reauth') { setBusy(false); notify(L('Doğrulama tamamlanmadı', 'Verification not completed')); return; } setReauth(true); finish(await api('DELETE', '/api/account', { reauth: true, confirm: conf })); };
+  const social = (['google', 'facebook'] as const).filter((p) => idents.includes(p) && prov[p]);
   return (<div className="card"><b>{L('Çevrimiçi hesap', 'Online account')}</b>
     <button className="btn sec full" style={{ marginTop: 6, minHeight: 44 }} disabled={busy} onClick={outAll}>{L('Tüm cihazlardan çıkış', 'Sign out everywhere')}</button>
     <button className="btn sec full" style={{ marginTop: 6, minHeight: 44, color: 'var(--red)' }} onClick={() => setOpen(true)}>{L('Hesabı sil', 'Delete account')}</button>
-    {open && <Modal onClose={() => setOpen(false)}><b>{L('Hesabı kalıcı sil', 'Delete account permanently')}</b><p className="sm mut">{L('Sunucudaki hesap, klan üyeliği ve bulut kaydı silinir. Bu cihazdaki yerel kayıt silinmez. Geri alınamaz.', 'Server account, clan membership and cloud save are deleted. The local save on this device is kept. This cannot be undone.')}</p><input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={L('Şifre', 'Password')} /><div className="row" style={{ gap: 6, marginTop: 8 }}><button className="btn sec" style={{ minHeight: 44 }} onClick={() => setOpen(false)}>{L('Vazgeç', 'Cancel')}</button><button className="btn" style={{ minHeight: 44 }} disabled={busy || pw.length < 1} onClick={del}>{L('Sil', 'Delete')}</button></div></Modal>}</div>);
+    {open && <Modal onClose={() => setOpen(false)}><b>{L('Hesabı kalıcı sil', 'Delete account permanently')}</b><p className="sm mut">{L('Sunucudaki hesap, bulut kaydı ve yedekler, klan üyeliği, arkadaşlar ve pazar ilanların silinir. Klan lideriysen liderlik en yüksek rütbeli üyeye devredilir. Mali/güvenlik kayıtları kişisel ad olmadan anonim saklanır. Bu cihazdaki yerel kayıt silinmez. Geri alınamaz.', 'Server account, cloud saves and backups, clan membership, friends and market listings are deleted. Clan leadership passes to the highest-ranked member. Financial/security records are kept anonymously. The local save stays. This cannot be undone.')}</p>
+      <input value={conf} onChange={(e) => setConf(e.target.value)} placeholder={L('Onay için SİL yazın', 'Type DELETE to confirm')} />
+      <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={L('Şifre (Google/Facebook hesabıysan boş bırak)', 'Password (leave empty for Google/Facebook)')} style={{ marginTop: 6 }} />
+      {social.map((p) => <button key={p} className="btn sec full" style={{ marginTop: 6, minHeight: 44 }} disabled={busy || !okConf || reauth} onClick={() => viaProvider(p)}>{L(p === 'google' ? 'Google ile doğrula ve sil' : 'Facebook ile doğrula ve sil', p === 'google' ? 'Verify with Google and delete' : 'Verify with Facebook and delete')}</button>)}
+      <div className="row" style={{ gap: 6, marginTop: 8 }}><button className="btn sec" style={{ minHeight: 44 }} onClick={() => setOpen(false)}>{L('Vazgeç', 'Cancel')}</button><button className="btn" style={{ minHeight: 44 }} disabled={busy || pw.length < 1 || !okConf} onClick={del}>{L('Sil', 'Delete')}</button></div></Modal>}</div>);
 }

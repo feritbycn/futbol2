@@ -39,7 +39,7 @@ export class GlobalMarket {
   /** Bekletme açıksa satıcı net tutarı yayın süresi dolunca bakiyeye geçer (kâra bağlı değil, tek ayar). */
   private async settle(uid: string) { const now = this.now(); for (const r of await this.store.kvList(`gm:pend:${uid}:`)) { const h = r.value as { amount: number; ref: string; at: number }; if (now >= h.at) { if (await this.store.kvPutIfAbsent(`gm:pend:done:${uid}:${h.ref}`, 1)) await this.post(uid, 'release', h.amount, h.ref); await this.store.kvDel(`gm:pend:${uid}:${h.ref}`); } } }
   async pending(uid: string): Promise<{ ref: string; amount: number; releaseAt: number }[]> { return (await this.store.kvList(`gm:pend:${uid}:`)).map((r) => ({ ref: (r.value as any).ref, amount: (r.value as any).amount, releaseAt: (r.value as any).at })); }
-  private lock<T>(fn: () => Promise<T>): Promise<T> { const r = this.chain.then(fn, fn); this.chain = r.catch(() => undefined); return r; }
+  private lock<T>(fn: () => Promise<T>): Promise<T> { if (this.store.withLock) return this.store.withLock('gm', fn); const r = this.chain.then(fn, fn); this.chain = r.catch(() => undefined); return r; } /* V4.3.125: süreçler arası kilit */
   // ---- bakiye (yalnız sunucuda doğrulanmış, nakde çevrilemeyen oyun TL'si; doğrudan gönderim yok) ----
   async balance(uid: string): Promise<number> { await this.settle(uid); return (await this.store.kvGet(`gm:bal:${uid}`)) ?? 0; }
   private async post(uid: string, kind: Ledger['kind'], amount: number, ref: string) { await this.store.kvPut(`gm:bal:${uid}`, (await this.balance(uid)) + amount); const at = this.now(); await this.store.kvPut(`gm:led:${uid}:${at}:${ref}:${kind}`, { key: `${ref}:${kind}`, userId: uid, kind, amount, ref, at } as Ledger);
@@ -74,6 +74,17 @@ export class GlobalMarket {
   private async setOwner(assetId: string, owner: string, from: string, ref: string, card?: any): Promise<void> {
     await this.store.kvPut(`gm:own:${assetId}`, { owner, at: this.now(), from }); const k = `cardreg:${assetId}`; const now = this.now();
     await this.store.kvUpdate<any>(k, (c) => { if (c) return { ...c, owner, hist: [...(c.hist || []), { ev: from, to: owner, at: now, ref }].slice(-50) }; if (!card) return undefined; return { owner, src: from, ovr0: Number(card.ovr), name: String(card.name), pos: String(card.position), pid: V2.identityOf(card), at: now, legacy: false, hist: [{ ev: from, to: owner, at: now, ref }] }; });
+  }
+  /** V4.3.125 Aşama 6: hesap silinirken pazar temizliği — aktif ilanlar kapatılır (kilit açılır, en yüksek teklifçiye emanet iade), kullanıcının tuttuğu teklif emanetleri iade edilir (çift iade yok), kişisel pazar kayıtları silinir. */
+  async purgeUser(uid: string): Promise<{ listings: number; holds: number }> {
+    return this.lock(async () => { let nl = 0, nh = 0;
+      for (const l of (await this.all()) as Listing[]) {
+        if (l.sellerId === uid && ['checking', 'waiting', 'active', 'review'].includes(l.status)) { if (l.top && l.top.uid !== uid) { const ph = (await this.store.kvGet(`gm:bidhold:${l.top.uid}:${l.id}`)) as { amount: number; done?: string } | undefined; if (ph && !ph.done) { await this.post(l.top.uid, 'release', ph.amount, `acctdel:${l.id}`); await this.store.kvPut(`gm:bidhold:${l.top.uid}:${l.id}`, { amount: ph.amount, done: 'refunded' }); } } l.status = 'cancelled'; l.closedAt = this.now(); await this.store.kvPut(`gm:l:${l.id}`, l); await this.store.kvDel(`gm:lock:${l.assetId}`); nl++; }
+        else if (l.top?.uid === uid && l.status === 'active') { l.top = undefined; l.bids = Math.max(0, (l.bids || 1) - 1); await this.store.kvPut(`gm:l:${l.id}`, l); }
+      }
+      for (const h of await this.store.kvList(`gm:bidhold:${uid}:`)) { const v = h.value as { amount: number; done?: string }; if (v && !v.done) { await this.post(uid, 'release', v.amount, `acctdel:${h.key}`); nh++; } await this.store.kvDel(h.key); }
+      for (const pre of [`gm:inb:${uid}:`, `gm:fav:${uid}:`, `gm:mybid:${uid}:`, `gm:led:${uid}:`, `gm:pend:${uid}:`, `gm:rate:${uid}:`, `gm:instday:${uid}:`, `gm:hold:${uid}:`, `gm:ext:${uid}:`]) for (const x of await this.store.kvList(pre)) await this.store.kvDel(x.key);
+      await this.store.kvDel(`gm:bal:${uid}`); return { listings: nl, holds: nh }; });
   }
   async cardRecord(assetId: string): Promise<any | undefined> { return this.store.kvGet(`cardreg:${assetId}`); }
   // ---- ilan ----

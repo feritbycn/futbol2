@@ -37,3 +37,18 @@ describe('V4.3.125 Aşama 2: doğrulanmamış istemci Altın\'ı harcanamaz (kar
     const { st, ops } = mk(); const u = buyerUid(); await sync(ops, u, 9_000_000_000); expect(await spendableGold(st, u)).toBe(5_000_000);
   });
 });
+import { ClanService } from '../server/src/clan';
+describe('V4.3.125 Aşama 5: klan bağışı — doğrulanmamış kazanç bağışlanamaz', () => {
+  const T0 = Date.UTC(2026, 0, 5) - S.TZ_OFFSET_MS + 3600_000;
+  const world = async () => { const st = new MemoryStore(); const svc = new ClanService(st as any, () => T0); const u: any = await st.createUser({ username: 'dn1', passHash: 'x', guest: false } as any); await svc.createClan(u.id, 'dn1', { name: 'Bağış Klan', tag: 'BGX' } as any); return { st, svc, uid: u.id as number, ops: new PlayerOps(st as any, () => T0) }; };
+  it('uydurma "kazanç" bildirimi: aşırı tutar bağış havuzuna girmez; aynı eşitlemenin tekrarı havuzu büyütmez', async () => {
+    const { svc, uid, ops } = await world(); await ops.sync(uid, undefined, { money: 100_000, earn: { match: 1000 } } as any); expect((await svc.donBank(uid)).legit).toBe(1000);
+    await ops.sync(uid, undefined, { money: 100_000, earn: { match: 900_000_000 } } as any); expect((await svc.donBank(uid)).legit).toBe(1000); // bakiye artmadı: kazanç doğrulanamaz
+    await ops.sync(uid, undefined, { money: 100_000, earn: { match: 1000 } } as any); expect((await svc.donBank(uid)).legit).toBe(1000); // tekrar
+    await ops.sync(uid, undefined, { money: 104_000, earn: { match: 4000 } } as any); expect((await svc.donBank(uid)).legit).toBe(5000); // gerçek artış kabul
+  });
+  it('bağış harcanabilir (doğrulanmış) bakiyeyi aşamaz ve güveni düşürür; çift istek anahtarı tek bağış sayılır', async () => {
+    const { svc, st, uid, ops } = await world(); await ops.sync(uid, undefined, { money: 100_000, earn: { match: 20_000 } } as any); const before = await spendableGold(st as any, uid);
+    const r1: any = await svc.donate(uid, 1000, 'key-bbbb-0001'); expect(r1).toMatchObject({ ok: true }); const r2: any = await svc.donate(uid, 1000, 'key-bbbb-0001'); expect(r2.replay).toBe(true); expect(await spendableGold(st as any, uid)).toBe(before - 1000);
+  });
+});
