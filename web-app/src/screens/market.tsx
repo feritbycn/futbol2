@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { GOLD_IAP, DIAMOND_IAP, CLUB_MONEY, CLUB_MONEY_WEEKLY_CAP, PACK_TYPES, PACKS, type IapProduct } from '@fi/shared';
+import * as PB from '../game/playBilling';
+import { GOLD_IAP, DIAMOND_IAP, diamondAdvantage, DIAMOND_BADGE, CLUB_MONEY, CLUB_MONEY_WEEKLY_CAP, PACK_TYPES, PACKS, type IapProduct } from '@fi/shared';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
@@ -28,6 +29,21 @@ const TABS: [MTab, string, string][] = [['altin', 'ALTIN', 'GOLD'], ['elmas', 'E
 const num = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-US');
 const ERR: Record<string, [string, string]> = { level: ['Menajer seviyen yetmiyor.', 'Manager level too low.'], weekly_cap: ['Haftalık alım sınırına ulaştın.', 'Weekly purchase limit reached.'], no_gold: ['Yeterli altın yok.', 'Not enough gold.'], unknown: ['İşlem yapılamadı.', 'Could not complete.'], no_money: ['Yetersiz bakiye.', 'Not enough money.'], no_diamond: ['Yeterli elmas yok.', 'Not enough diamonds.'], no_gold2: ['Yeterli altın yok.', 'Not enough gold.'] };
 /** Tek modern Market: üstteki bakiye alanlarına dokunarak açılır (dolar→PARA, altın→ALTIN, elmas→ELMAS). Her sekmenin kendi görseli vardır; bakiye/fiyat/miktar canlı metindir. */
+
+function DiamondShop() {
+  const notify = useStore((x) => x.notify); const mut = useStore((x) => x.mutate); const [pr, setPr] = useState<Record<string, PB.PlayPrice> | null>(null); const [busy, setBusy] = useState<string | null>(null); const [ready, setReady] = useState(false);
+  useEffect(() => { let live = true; void PB.prices(DIAMOND_IAP.map((p) => p.id)).then((r) => { if (live) { setPr(r); setReady(true); } }); return () => { live = false; }; }, []);
+  const can = ready && !!pr && PB.available(); const adv = diamondAdvantage(pr ? Object.fromEntries(Object.entries(pr).map(([k, v]) => [k, v.micros])) : null);
+  const buy = async (id: string) => { if (busy || !can) return; setBusy(id); const r = await PB.buy(id); setBusy(null);
+    if (r.ok) { mut((x: G.Save) => { x.diamonds += r.diamonds; }); notify(L(`${num(r.diamonds)} Elmas hesabına eklendi`, `${num(r.diamonds)} Diamonds added`)); }
+    else notify(r.err === 'cancelled' ? L('Satın alma iptal edildi', 'Purchase cancelled') : r.err === 'pending' ? L('Ödeme beklemede; onaylanınca Elmas eklenecek', 'Payment pending; Diamonds will be added once confirmed') : r.err === 'offline' ? L('Bağlantı yok; satın alma tamamlanmadı', 'Offline; purchase not completed') : L('Satın alma tamamlanamadı', 'Purchase could not be completed')); };
+  return <><div className="card sm mut dm-note">{can ? L('Fiyatlar Google Play tarafından yerel para biriminde gösterilir.', 'Prices are shown by Google Play in your local currency.') : L('Google Play Faturalandırma şu an hazır değil; hazır olana kadar satın alma kapalıdır.', 'Google Play Billing is not ready; purchases are disabled until it is.')}</div>
+    <div className="dm-grid">{DIAMOND_IAP.map((p) => { const b = DIAMOND_BADGE[p.id], a = adv[p.id], q = pr?.[p.id];
+      return <div key={p.id} className={`dm-card${b ? ' ' + b : ''}`}>{b && <i className={`dm-badge ${b}`}>{b === 'recommended' ? L('Önerilen', 'Recommended') : L('En Avantajlı Paket', 'Best Value')}</i>}
+        <img className="dm-ic" src={BAL_ICON.diamond} alt="" onError={onIconErr} /><b className="dm-q">{num(p.amount)}</b>
+        <div className="dm-p">{q ? q.text : '—'}</div><div className="dm-a">{a ? L(`%${a} avantaj`, `${a}% better`) : '\u00a0'}</div>
+        <button className="btn sm dm-buy" disabled={!can || !!busy} onClick={() => void buy(p.id)}>{busy === p.id ? '…' : L('Satın Al', 'Buy')}</button></div>; })}</div></>;
+}
 export function MarketHub() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), notify = useStore((x) => x.notify), mut = useStore((x) => x.mutate); const prm = (useStore((x) => x.params) || {}) as { tab?: MTab };
   const [tab, setTab] = useState<MTab>(TABS.some((t) => t[0] === prm.tab) ? (prm.tab as MTab) : 'paketler'); const bar = useRef<HTMLDivElement>(null); const [buyT, setBuyT] = useState<string | null>(null); const gold = P.goldOf(s); const dia = s.diamonds;
@@ -44,7 +60,7 @@ export function MarketHub() {
     {tab === 'altin' && <><div className="card sm mut">{L(`ALTIN, oyun içi normal paradır; ELMAS ile alınır (gerçek para değil). Altın elmasa veya gerçek paraya çevrilemez, başkasına gönderilemez. Haftalık sınır: ${num(CLUB_MONEY_WEEKLY_CAP)} Altın · bu hafta kalan: ${num(CM.cmLeft(s))} Altın. Seçenekler menajer seviyene göre açılır.`, `ALTIN is the normal in-game currency, bought with DIAMONDS (not real money). It cannot be converted back or sent. Weekly limit: ${num(CLUB_MONEY_WEEKLY_CAP)} Altın · left this week: ${num(CM.cmLeft(s))} Altın. Options unlock by manager level.`)}</div>
       <div className="mk-grid">{CLUB_MONEY.map((o) => { const dc = P.dCost(o.gold); const lock = s.managerLevel < o.minLevel, cap = CM.cmOf(s).bought + o.money > CLUB_MONEY_WEEKLY_CAP, poor = dia < dc; const why = lock ? L(`Seviye ${o.minLevel} gerekir`, `Level ${o.minLevel} needed`) : cap ? L('Haftalık sınır', 'Weekly limit') : poor ? L('Elmas yetersiz', 'Not enough diamonds') : '';
         return <div key={o.money} className="card mk-prod"><img className="mk-pi" src={BAL_ICON.gold} alt="" onError={onIconErr} /><b>{num(o.money)} Altın</b><div className="sm gold">{num(dc)} {L('Elmas', 'Diamonds')}</div><button className="btn sm full" style={{ minHeight: 44, marginTop: 6 }} disabled={!!why} title={why} onClick={() => buyCM(o)}>{why || L('Satın al', 'Buy')}</button></div>; })}</div></>}
-    {tab === 'elmas' && <><div className="card sm mut">{L('ELMAS gerçek parayla alınır; takviye, paket ve ALTIN alımında kullanılır. Fiyat Google Play tarafından cihazına göre yerel para biriminde gösterilir.', 'DIAMONDS are bought with real money and used for boosts, packs and buying ALTIN. Price is shown by Google Play in your local currency.')}</div><div className="mk-grid">{DIAMOND_IAP.map((p) => iap(p, L('Elmas', 'Diamonds'), BAL_ICON.diamond))}</div></>}
+    {tab === 'elmas' && <DiamondShop />}
     {tab === 'paketler' && <><div className="card row" style={{ gap: 8 }}><b className="sp">{L('Paketlerim', 'My packs')}: {mine.length}</b><button className="btn sm" style={{ minHeight: 44 }} onClick={() => go('packs')}>{L('Aç / Gör', 'Open / View')}</button></div>
       <div className="mk-grid mk-packs">{PACK_TYPES.map((t) => { const cur = P.packCur(t), price = P.packPrice(t, cur); const have = P.balanceOf(s, cur); const short = have < price; const tgt: MTab = cur === 'money' ? 'altin' : 'elmas';
         return <div key={t} className="card mk-pk"><img className="mk-pkimg" src={`./assets/packs/${t}.webp`} alt={PACK_TR[t] || t} loading="lazy" width={120} height={150} /><b>{(PACK_TR[t] || t).toUpperCase()}</b><div className="sm mut">1 {L('Futbolcu', 'Player')}</div><div className="sm gold"><b>{priceTxt(cur, price)}</b></div>

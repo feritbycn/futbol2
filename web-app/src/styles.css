@@ -2693,3 +2693,15 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 
 /* V4.3.117: ana sayfa lig tablosu — sıkı satırlar, tüm takımlar kaydırarak görünür; başlık sabit */
 .hpan .lt-r{min-height:0!important;margin:1px 0}.hpan .lt-head{position:sticky;top:-6px;background:var(--panel,#0f1b3a);z-index:1;padding-top:2px}
+
+/* V4.3.120: başlangıç hediyesi bildirimi */
+.sg-card h3{margin:6px 0 4px;color:var(--gold)}.sg-card .sg-ic{color:var(--gold);display:grid;place-items:center;margin-bottom:2px}.sg-card .row .btn{min-height:44px;padding:0 18px}
+
+/* V4.3.120: Elmas market — kompakt, duyarlı, navy+gold */
+.dm-note{margin:0 0 6px;padding:6px 10px}.dm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (min-width:900px){.dm-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}@media (max-width:360px){.dm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dm-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 6px 8px;border-radius:14px;border:1px solid #1d3a7a;background:linear-gradient(180deg,#0e2250,#0a1838);text-align:center;min-width:0}
+.dm-card.recommended{border-color:#f3c14b;box-shadow:0 0 0 1px #f3c14b55}.dm-card.best{border-color:#f3c14b;background:linear-gradient(180deg,#14275a,#0b1a3d)}
+.dm-badge{position:absolute;top:-8px;left:50%;transform:translateX(-50%);white-space:nowrap;font-style:normal;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:linear-gradient(180deg,#ffd873,#e0a823);color:#1b1300}
+.dm-ic{width:40px;height:40px;object-fit:contain}.dm-q{font-size:17px;line-height:1.1}.dm-p{font-size:13px;font-weight:700;color:var(--gold);min-height:18px}.dm-a{font-size:11px;color:#6fe3a0;min-height:14px}
+.dm-buy{min-height:34px;padding:0 14px;width:auto;margin-top:2px;background:linear-gradient(180deg,#ffd873,#e0a823);color:#1b1300;font-weight:800}.dm-buy:disabled{opacity:.45;filter:grayscale(.4)}

@@ -78,9 +78,28 @@ export class ShopService {
     return this.lock(async () => { const s = await this.load(uid), t = s.tx[txId]; if (!t || t.type !== 'use') return { error: 'unknown_tx' }; if (t.status === 'cancelled') return { ok: true, inv: s.inv }; if (t.status === 'done') return { error: 'already_done' }; s.inv[t.product] = (s.inv[t.product] || 0) + 1; t.status = 'cancelled'; await this.hist(uid, s, { ty: 'cancel', tx: txId, product: t.product, verified: true }); await this.save(uid, s); return { ok: true, inv: s.inv }; });
   }
   // ---- Google Play Billing (gerçek anahtar gelene kadar kapalı)
-  async skus(): Promise<Record<string, number>> { return ((await this.store.kvGet('shopskus')) || {}) as Record<string, number>; }
+  async skus(): Promise<Record<string, number>> { const v = (await this.store.kvGet('shopskus')) as Record<string, number> | undefined; return v && Object.keys(v).length ? v : Object.fromEntries(S.DIAMOND_IAP.map((p) => [p.id, p.amount + p.bonus])); /* varsayılan: Elmas ürün kimlikleri */ }
   async setSkus(o: Record<string, number>) { const c: Record<string, number> = {}; for (const [k, v] of Object.entries(o || {})) if (/^[a-z0-9_.]{3,60}$/.test(k) && Number.isInteger(v) && v > 0 && v <= 100000) c[k] = v; await this.store.kvPut('shopskus', c); return c; }
   billingReady() { return !!this.verifier; }
+  /** V4.3.120 — Başlangıç hediyesi: etkin her takviye çeşidinden 7 adet, hesap başına BİR KEZ. Kalıcı talep kaydı `starter:{uid}`; tek kilit altında
+   *  envanter + kayıt birlikte yazılır (atomik). Yalnız "starterSince" (sunucunun bu özelliği ilk açtığı an) sonrasında açılan hesaplar uygun; eski hesaplara geriye dönük verilmez. */
+  static readonly STARTER_QTY = 7;
+  private sinceP?: Promise<number>;
+  private since(): Promise<number> { return (this.sinceP ||= (async () => { const v = (await this.store.kvGet('shop:starterSince')) as number | undefined; if (typeof v === 'number') return v; const n = this.now(); await this.store.kvPut('shop:starterSince', n); return n; })()); }
+  userOf(uid: number) { return this.store.byId(uid); }
+  async starterState(uid: number) { return ((await this.store.kvGet(`starter:${uid}`)) as { at: number; items: Record<string, number> } | undefined) || null; }
+  async claimStarter(uid: number, createdAt: number, guest = false): Promise<{ ok: true; granted: boolean; eligible: boolean; items?: Record<string, number>; inv?: Inv } | Err> {
+    const since = await this.since();
+    return this.lock(async () => {
+      const rec = await this.starterState(uid); if (rec) return { ok: true, granted: false, eligible: true, items: rec.items };
+      if (guest || !(createdAt >= since)) return { ok: true, granted: false, eligible: false };
+      const c = await this.cfg(), s = await this.load(uid), items: Record<string, number> = {};
+      for (const id of Object.keys(S.DISC_PRODUCTS) as S.ProductId[]) { if (c.enabled[id] === false) continue; items[id] = ShopService.STARTER_QTY; s.inv[id] = (s.inv[id] || 0) + ShopService.STARTER_QTY; }
+      await this.store.kvPut(`starter:${uid}`, { at: this.now(), items });
+      for (const [k, n] of Object.entries(items)) await this.hist(uid, s, { ty: 'migrate', product: k, after: s.inv[k], effect: `starter+${n}`, verified: true });
+      await this.save(uid, s); return { ok: true, granted: true, eligible: true, items, inv: s.inv };
+    });
+  }
   async iapVerify(uid: number, o: { sku: string; token: string; orderId: string }): Promise<{ ok: true; diamonds: number; grantId: string; replay?: boolean } | Err> {
     if (!this.verifier) return { error: 'billing_not_configured' };
     return this.lock(async () => {

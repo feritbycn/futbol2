@@ -14,6 +14,7 @@ export function registerShop(app: express.Express, svc: ShopService, auth: expre
   R.post('/use', async (q, res) => { const b = P.safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.use(uid(q), b.data.tx, b.data.product)); });
   R.post('/use/confirm', async (q, res) => { const b = z.object({ tx: id }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.confirm(uid(q), b.data.tx, q.body?.meta || {})); });
   R.post('/use/cancel', async (q, res) => { const b = z.object({ tx: id }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.cancel(uid(q), b.data.tx)); });
+  R.post('/starter', async (q, res) => { const u = await svc.userOf(uid(q)); if (!u) return res.status(404).json({ error: 'no_user' }); send(res, await svc.claimStarter(u.id, u.createdAt, !!u.guest)); });
   R.get('/history', async (q, res) => res.json(await svc.history(uid(q), { before: Number(q.query.before) || undefined, limit: Number(q.query.limit) || undefined })));
   R.get('/ads', async (q, res) => res.json(await svc.adLog(uid(q))));
   R.post('/offline', async (q, res) => { const b = z.object({ list: z.array(z.object({ tx: id, product: z.string().max(30), price: z.number().int().min(0).max(100000).optional() })).max(40) }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.syncOffline(uid(q), b.data.list)); });
