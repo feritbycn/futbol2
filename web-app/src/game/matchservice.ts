@@ -132,6 +132,7 @@ function advance0(now: number) {
   const s = svc; if (!s || s.finished) return; flushLate(s, now);
   if (s.holdUntil !== undefined) { if (now < s.holdUntil) return; /* duraklama: motor adımı ve yeni pozisyon üretimi yok; bitince kaldığı yerden */ s.lastWall = Math.max(s.lastWall, s.holdUntil); s.holdUntil = undefined; s.holdKind = undefined; bump(); }
   const wall = Math.max(0, now - s.lastWall); const fgMs = (s.cfg as any) && quiet ? wall : CK.fgCredit(s.lastWall, now, CT.matchOpenMin / CT.matchClosedMin); const dt = fgMs / 1000; CK.dev({ at: now, src: 'match', realMs: wall, fgMs, note: s.id }); s.lastWall = now;
+  if (s.speed !== 1 && useStore.getState().screen !== 'live') { s.speed = 1; LIVE.speed = 1; } /* V4.3.91: arka planda 2x/4x hız olmaz */
   if (s.paused || s.panelPause) return;
   const rate = s.tps * s.speed; s.acc += Math.min(dt, 3600) * rate; let n = 0; const evs: MatchEvent[] = [];
   while (s.acc >= 1 && !s.engine.done && n < 4000) { s.acc -= 1; const r = s.engine.step(); s.prev = s.cur; s.cur = r.frame; n++;
@@ -168,7 +169,7 @@ export function setPaused(p: boolean) { if (svc && !svc.finished) { svc.paused =
 export function setPanel(open: boolean) { if (svc && !svc.finished) { svc.panelPause = open; svc.lastWall = Date.now(); bump(); } }
 export function setSpeed(x: number) { if (svc) { svc.speed = x; LIVE.speed = x; persist(true); bump(); } }
 /** Çıkış seçenekleri */
-export const background = () => { if (svc && !svc.finished) { svc.paused = false; svc.panelPause = false; svc.lastWall = Date.now(); persist(true); bump(); } };
+export const background = () => { if (svc && !svc.finished) { svc.speed = 1; LIVE.speed = 1; svc.paused = false; svc.panelPause = false; svc.lastWall = Date.now(); persist(true); bump(); } };
 export function handoff() { const s = svc; if (!s || s.finished) return false; (s.engine.sides[s.side].setup as any).mode = 'auto'; s.handedOff = true; s.handoffAt = s.engine.tick; background(); return true; }
 export function quick(now = Date.now()) { const s = svc; if (!s || s.finished) return null; s.engine.runToEnd(); s.lastWall = now; finalize(); return s.result!; }
 /** Rapor açıldıktan sonra servis temizlenir (sonuç zaten uygulanmıştır). */

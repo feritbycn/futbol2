@@ -40,7 +40,7 @@ describe('4/64 canlı maç arka planda', () => {
   });
   it('duraklatma/panel ilerlemeyi durdurur, arka planda devam yeniden başlatır; hız çarpanı uygulanır', () => {
     const sv = MS.start(fxOf().id, T0).svc!; MS.advance(T0 + 10_000); const t1 = sv.engine.tick; MS.setPaused(true); MS.advance(T0 + 20_000); expect(sv.engine.tick).toBe(t1);
-    MS.background(); const base = sv.lastWall; MS.advance(base + 10_000); expect(sv.engine.tick).toBe(t1 + 40); MS.setSpeed(2); MS.advance(base + 20_000); expect(sv.engine.tick).toBe(t1 + 40 + 80);
+    MS.background(); const base = sv.lastWall; MS.advance(base + 10_000); expect(sv.engine.tick).toBe(t1 + 40); useStore.setState({ screen: 'live' }); MS.setSpeed(2); MS.advance(base + 20_000); expect(sv.engine.tick).toBe(t1 + 40 + 80); /* V4.3.91: canlı ekran dışında hız 1x'e döner */ useStore.setState({ screen: 'home' }); const tk = sv.engine.tick; MS.setSpeed(4); MS.advance(base + 30_000); expect(sv.speed).toBe(1); expect(sv.engine.tick).toBe(tk + 40);
     MS.setPanel(true); const t2 = sv.engine.tick; MS.advance(base + 30_000); expect(sv.engine.tick).toBe(t2); MS.setPanel(false);
   });
   it('çıkış seçenekleri: teknik ekibe devret (otomatik mod, maç sürer); mevcut durumdan hızlı sonuç (tek kez)', () => {
