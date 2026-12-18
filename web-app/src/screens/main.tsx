@@ -83,7 +83,7 @@ export function Home() {
   useSyncExternalStore(MS.subscribe, MS.version);
   const vmh = headerVM(s); const lvm = vmh.mode === 'live' ? vmh.live : undefined;
   return (
-    <Page title={s.club.name} nav right={<span className="badge-demo">{t('home.demoBadge')}</span>}>
+    <Page title={s.club.name} nav>
       <div className="home2">
         <div className="hcol hcol-l">
       <GuideCard /><SponsorStrip slot="homeBanner" /><StarterCard />
@@ -630,16 +630,21 @@ function TodayList({ all = true }: { all?: boolean }) {
 /** V3.2/9: ana sayfa sağ alt paneli — sekmeler: Bugün · Maçlar · Görevler · Haberler · Asistan. Hepsi gerçek veriden; uzun sütun yok. */
 function HomePanels() {
   const s = useSave(), go = useStore((x) => x.go), mut = useStore((x) => x.mutate); const tr = getLang() === 'tr';
-  const [tab, setTab] = useState<'today' | 'matches' | 'tasks' | 'news' | 'asst'>('today'); const [more, setMore] = useState(false);
+  const [tab, setTab] = useState<'today' | 'table' | 'matches' | 'tasks' | 'news' | 'asst'>('today'); const [more, setMore] = useState(false);
   const e = C.ensureEco(s); const hist = (s.history || []).slice(0, more ? 8 : 3);
   const done = MISSIONS.filter((m) => m.f(s) >= m.goal), claimable = MISSIONS.filter((m) => m.f(s) >= m.goal && !s.claimed.includes(m.id));
   const asst = assistantMsgs(s);
   const ordered = [...MISSIONS].sort((a, b) => (Number(s.claimed.includes(a.id)) - Number(s.claimed.includes(b.id))) || (Number(b.f(s) >= b.goal) - Number(a.f(s) >= a.goal)) || (b.f(s) / b.goal - a.f(s) / a.goal));
-  const tabs: [typeof tab, string, string?][] = [['today', tr ? 'Bugün' : 'Today'], ['matches', tr ? 'Maçlar' : 'Matches'], ['tasks', tr ? 'Görevler' : 'Tasks', `${done.length}/${MISSIONS.length}`], ['news', tr ? 'Haberler' : 'News'], ['asst', tr ? 'Asistan' : 'Assistant', asst.length ? String(asst.length) : undefined]];
+  const rows = G.standings(s); const myRank = rows.findIndex((r) => r.id === G.MY_ID) + 1; const tabs: [typeof tab, string, string?][] = [['today', tr ? 'Bugün' : 'Today'], ['table', tr ? 'Lig' : 'League', myRank ? `${myRank}.` : undefined], ['matches', tr ? 'Maçlar' : 'Matches'], ['tasks', tr ? 'Görevler' : 'Tasks', `${done.length}/${MISSIONS.length}`], ['news', tr ? 'Haberler' : 'News'], ['asst', tr ? 'Asistan' : 'Assistant', asst.length ? String(asst.length) : undefined]];
   return <div className="hpan card">
     <div className="hpan-t" role="tablist">{tabs.map(([k, l, n]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setMore(false); }}>{l}{n ? <i>{n}</i> : null}{k === 'tasks' && claimable.length > 0 ? <b className="hpan-dot" aria-label="claim" /> : null}</button>)}</div>
     <div className="hpan-b">
       {tab === 'today' && <><div className="hpan-h"><b>{tr ? 'Kulübünde bugün' : 'Your club today'}</b><button className="lnk" onClick={() => setMore(!more)}>{more ? (tr ? 'Daha az' : 'Less') : (tr ? 'Tümünü gör' : 'See all')} ›</button></div><TodayList all={more} /></>}
+      {tab === 'table' && <><div className="hpan-h"><b>{G.leagueOf(s.leagueId) ? leagueName(G.leagueOf(s.leagueId), getLang()) : (tr ? 'Lig sıralaması' : 'League table')}</b><button className="lnk" onClick={() => setMore(!more)}>{more ? (tr ? 'Daha az' : 'Less') : (tr ? 'Tümünü gör' : 'See all')} ›</button></div>
+        <div className="sm mut" style={{ display: 'grid', gridTemplateColumns: '28px 1fr 34px 40px 40px', gap: 6, padding: '0 4px 4px' }}><span>#</span><span>{tr ? 'Takım' : 'Team'}</span><span style={{ textAlign: 'end' }}>{tr ? 'O' : 'P'}</span><span style={{ textAlign: 'end' }}>{tr ? 'AV' : 'GD'}</span><span style={{ textAlign: 'end' }}>{tr ? 'Puan' : 'Pts'}</span></div>
+        {rows.map((r, i) => ({ r, i })).filter(({ i }) => more || i < 3 || Math.abs(i + 1 - myRank) <= 1).map(({ r, i }, k, arr) => { const mine = r.id === G.MY_ID, cd = G.clubDef(s, r.id), gap = k > 0 && i - arr[k - 1].i > 1;
+          return <React.Fragment key={r.id}>{gap && <div className="sm mut" style={{ textAlign: 'center', lineHeight: '8px' }}>⋯</div>}<button className="trow2" onClick={() => go('league')} style={{ display: 'grid', gridTemplateColumns: '28px 1fr 34px 40px 40px', gap: 6, alignItems: 'center', width: '100%', padding: '6px 4px', background: mine ? '#f3c14b22' : undefined, borderRadius: 10, border: mine ? '1px solid #f3c14b66' : '1px solid transparent' }}><b>{i + 1}</b><span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}><Emblem club={cd} size={20} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: mine ? 700 : 500 }}>{cd.short}</span></span><span style={{ textAlign: 'end' }}>{r.played}</span><span style={{ textAlign: 'end' }}>{r.gd > 0 ? `+${r.gd}` : r.gd}</span><b style={{ textAlign: 'end' }}>{r.points}</b></button></React.Fragment>; })}
+        <div className="hpan-h"><span className="mut sm">{myRank ? (tr ? `Sıran: ${myRank}. / ${rows.length}` : `Your rank: ${myRank} / ${rows.length}`) : ''}</span><button className="lnk" onClick={() => go('league')}>{tr ? 'Lig ekranı' : 'League'} ›</button></div></>}
       {tab === 'matches' && <>{hist.length === 0 && <p className="sm mut">{tr ? 'Henüz oynanmış maç yok.' : 'No matches played yet.'}</p>}{hist.map((h, i) => <button key={i} className="trow2" onClick={() => go('matches')}><b className="sp">{G.clubDef(s, h.opp).short}</b><span className="big">{h.gf} - {h.ga}</span><Tag c={h.gf > h.ga ? 'g' : h.gf < h.ga ? 'r' : 'y'}>{t(h.gf > h.ga ? 'result.win' : h.gf < h.ga ? 'result.loss' : 'result.draw')}</Tag></button>)}<div className="hpan-h"><span className="mut sm">{tr ? 'Yaklaşan maç ana kartta.' : 'Next match is on the main card.'}</span><button className="lnk" onClick={() => go('fixtures')}>{tr ? 'Fikstür' : 'Fixtures'} ›</button></div></>}
       {tab === 'tasks' && <>{(more ? ordered : ordered.slice(0, 3)).map((m) => { const v = Math.min(m.f(s), m.goal), ok = v >= m.goal, got = s.claimed.includes(m.id);
         return <div key={m.id} className="plist"><div className="sp"><div className="sm">{t(m.k)}</div><Bar v={v} max={m.goal} kind="g" /></div><span className="sm mut">{v}/{m.goal}</span><button className="btn sm" disabled={!ok || got} onClick={() => mut((x: G.Save) => { if (x.claimed.includes(m.id)) return; x.claimed.push(m.id); G.addXp(x, m.xp); x.money += m.xp * 100; })}>{got ? t('mission.claimed') : ok ? `+${m.xp}XP` : `${m.xp}XP`}</button></div>; })}
