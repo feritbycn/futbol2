@@ -109,18 +109,20 @@ export function Home() {
   );
 }
 
-function assistantMsgs(s: G.Save): string[] {
-  const msgs: string[] = [];
+/** V4.3.95: her öneri ilgili sayfaya gider (to) ve ne yapılacağını söyler (hint). */
+type AMsg = { text: string; to: string; hint: string };
+function assistantMsgs(s: G.Save): AMsg[] {
+  const msgs: AMsg[] = []; const tr0 = getLang() === 'tr'; const A = (text: string, to: string, hintTr: string, hintEn: string) => msgs.push({ text, to, hint: tr0 ? hintTr : hintEn });
   const my = G.mySetup(s);
   const tired = my.lineup.filter((l) => l.player.fitness < 70);
-  if (tired[0]) msgs.push(t('assistant.lowFitness', { player: tired[0].player.name }));
-  const inj = s.players.filter((p) => p.injury).length; if (inj) msgs.push(t('assistant.injured', { n: inj }));
-  const sus = s.players.filter((p) => p.suspension > 0).length; if (sus) msgs.push(t('assistant.suspended', { n: sus }));
-  if (s.tactics.press === 'high' || s.tactics.press === 'full') msgs.push(t('assistant.pressTired'));
-  if (s.chemistry < 50) msgs.push(t('assistant.chem'));
-  const gks = s.players.filter((p) => p.position === 'GK'); if (gks.length && Math.max(...gks.map((g) => g.ovr)) < G.leagueOf(s.leagueId).baseOvr - 6) msgs.push(t('assistant.keeper'));
-  const wages = C.wageBill(s); if (wages * 8 > s.money) msgs.push(t('assistant.wage'));
-  const bf = s.players.find((p) => !s.lineupIds.includes(p.id) && p.position === 'ST' && p.form > 70); if (bf) msgs.push(t('assistant.benchForm'));
+  if (tired[0]) A(t('assistant.lowFitness', { player: tired[0].player.name }), 'fitness', 'Kondisyon merkezine git', 'Open fitness center');
+  const inj = s.players.filter((p) => p.injury).length; if (inj) A(t('assistant.injured', { n: inj }), 'health', 'Sakatlığı gider: Sağlık Merkezi', 'Heal injuries: Health Center');
+  const sus = s.players.filter((p) => p.suspension > 0).length; if (sus) A(t('assistant.suspended', { n: sus }), 'discipline', 'Cezayı kaldır: Disiplin', 'Remove suspensions: Discipline');
+  if (s.tactics.press === 'high' || s.tactics.press === 'full') A(t('assistant.pressTired'), 'tactics', 'Taktikleri düzenle', 'Edit tactics');
+  if (s.chemistry < 50) A(t('assistant.chem'), 'training', 'Antrenmana git', 'Go to training');
+  const gks = s.players.filter((p) => p.position === 'GK'); if (gks.length && Math.max(...gks.map((g) => g.ovr)) < G.leagueOf(s.leagueId).baseOvr - 6) A(t('assistant.keeper'), 'transfer', 'Transfer ekranına git', 'Open transfers');
+  const wages = C.wageBill(s); if (wages * 8 > s.money) A(t('assistant.wage'), 'bank', 'Banka / finans ekranına git', 'Open bank');
+  const bf = s.players.find((p) => !s.lineupIds.includes(p.id) && p.position === 'ST' && p.form > 70); if (bf) A(t('assistant.benchForm'), 'team', 'Kadroyu düzenle', 'Edit squad');
   return msgs;
 }
 
@@ -661,7 +663,7 @@ function HomePanels() {
         return <div key={m.id} className="plist"><div className="sp"><div className="sm">{t(m.k)}</div><Bar v={v} max={m.goal} kind="g" /></div><span className="sm mut">{v}/{m.goal}</span><button className="btn sm" disabled={!ok || got} onClick={() => mut((x: G.Save) => { if (x.claimed.includes(m.id)) return; x.claimed.push(m.id); G.addXp(x, m.xp); x.money += m.xp * 100; })}>{got ? t('mission.claimed') : ok ? `+${m.xp}XP` : `${m.xp}XP`}</button></div>; })}
         <div className="hpan-h"><span className="mut sm">{done.length}/{MISSIONS.length} {tr ? 'tamamlandı' : 'done'}</span><button className="lnk" onClick={() => setMore(!more)}>{more ? (tr ? 'Daha az' : 'Less') : (tr ? 'Tüm görevler' : 'All tasks')} ›</button></div></>}
       {tab === 'news' && <>{e.news.length === 0 ? <><ModAnnounce /><p className="sm mut">{t('news.none')}</p></> : <NewsList limit={more ? 8 : 3} />}<div className="hpan-h"><span /><button className="lnk" onClick={() => (e.news.length > 3 && !more ? setMore(true) : go('news'))}>{e.news.length > 3 && !more ? (tr ? 'Daha fazla' : 'More') : (tr ? 'Haber merkezi' : 'News center')} ›</button></div></>}
-      {tab === 'asst' && (asst.length ? asst.slice(0, 4).map((m, i) => <p key={i} className="sm" style={{ margin: '4px 0' }}>• {m}</p>) : <p className="sm mut">{tr ? 'Şu an öneri yok.' : 'No suggestions right now.'}</p>)}
+      {tab === 'asst' && (asst.length ? asst.slice(0, 4).map((m, i) => <button key={i} className="trow2 asst-row" onClick={() => go(m.to)} style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 8, padding: '8px 6px', textAlign: 'start', background: 'transparent', border: 0, borderBottom: '1px solid #ffffff14', color: 'inherit', cursor: 'pointer' }}><span className="sp" style={{ minWidth: 0 }}><span className="sm">• {m.text}</span><small className="gold" style={{ display: 'block' }}>{m.hint} ›</small></span></button>) : <p className="sm mut">{tr ? 'Şu an öneri yok.' : 'No suggestions right now.'}</p>)}
     </div></div>;
 }
 
