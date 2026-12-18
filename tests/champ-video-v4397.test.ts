@@ -10,6 +10,10 @@ const rd = (p: string) => readFileSync(p, 'utf8'); const sha = (p: string) => cr
 const sv = (g: any, lg = 'M-TR-1') => ({ club: { name: 'Yeni FK', gender: g }, leagueId: lg } as any);
 beforeEach(() => { CV.finish('error'); });
 describe('V4.3.97 şampiyonluk videosu', () => {
+  it('V4.3.102: kulüp adı ŞAMPİYON ile aynı boyda, büyük harf, iki videoda aynı efekt', () => {
+    for (const g of ['M', 'F'] as const) { const q = CV.CV_CFG[g]; expect(q.h).toBeGreaterThan(0.12); expect(q.maxW).toBeGreaterThan(0.6); expect(q.cy + (q.h * 0.727) / 2).toBeLessThanOrEqual(1); }
+    const c = rd('web-app/src/ui/ChampionVideo.tsx'); expect(c).toContain("toLocaleUpperCase('tr')"); expect(c).toContain('lineHeight: 1,'); expect((c.match(/className="cv-name"/g) || []).length).toBe(1);
+  });
   it('video dosyaları özgün (içerik/süre/ses değiştirilmedi): bayt bayt aynı', () => {
     expect(existsSync('web-app/public/videos/erkek.mp4') && existsSync('web-app/public/videos/kadin.mp4')).toBe(true);
     expect(sha('web-app/public/videos/erkek.mp4')).toBe('3f996cf59eb636d01552e791d74cc286056ecd600010eab1019459af7d586825' /* kullanıcının gönderdiği özgün erkek.mp4 */);
