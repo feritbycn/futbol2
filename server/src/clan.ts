@@ -166,6 +166,24 @@ export class ClanService {
       return { info: { ...info, moved: true }, note: `klan: [${c.tag}] ${c.name} (Sv ${c.centerLevel}, ${info.members} üye) — ${info.wasLeader ? 'başkanlık' : 'üyelik'} #${toUid} hesabına aktarıldı` };
     });
   }
+  /** V4.3.58: yönetici klan gelişim/arma düzeltmesi. Merkez seviyesi düşürülürse üye sayısı yeni kapasiteyi aşamaz; her değişiklik sebep + önce/sonra ile denetim kaydına yazılır. */
+  async adminSetStats(by: string, clanId: number, p: { centerLevel?: number; xp?: number; prestige?: number; crest?: string }, reason: string): Promise<{ ok: true; diff: Record<string, [unknown, unknown]> } | Err> {
+    if (!reason || reason.trim().length < 3) return { error: 'reason_required' };
+    return this.lock(async () => { const c = await this.getClan(clanId); if (!c) return { error: 'not_found' }; const cfg = await this.cfg(); const diff: Record<string, [unknown, unknown]> = {};
+      if (p.centerLevel !== undefined && p.centerLevel !== c.centerLevel) { const lv = p.centerLevel; if (!Number.isInteger(lv) || lv < 1 || lv > cfg.center.maxLevel) return { error: 'invalid' }; if (Object.keys(c.members).length > S.memberCap(lv, cfg)) return { error: 'over_capacity' }; diff.centerLevel = [c.centerLevel, lv]; c.centerLevel = lv; }
+      if (p.xp !== undefined && p.xp !== c.xp) { if (!Number.isSafeInteger(p.xp) || p.xp < 0 || p.xp > 1e9) return { error: 'invalid' }; diff.xp = [c.xp, p.xp]; c.xp = p.xp; }
+      if (p.prestige !== undefined && p.prestige !== c.prestige) { if (!Number.isSafeInteger(p.prestige) || p.prestige < 0 || p.prestige > 1e9) return { error: 'invalid' }; diff.prestige = [c.prestige, p.prestige]; c.prestige = p.prestige; }
+      if (p.crest !== undefined && p.crest !== c.crest) { if (!/^(0[1-9]|1[0-9]|20)$/.test(p.crest)) return { error: 'invalid_crest' }; diff.crest = [c.crest, p.crest]; c.crest = p.crest; }
+      if (!Object.keys(diff).length) return { error: 'no_change' }; await this.putClan(c); await this.audit(by, 'admin_clan_stats', { clanId, diff, reason: reason.slice(0, 200) }); return { ok: true as const, diff }; });
+  }
+  /** V4.3.58: yönetici, klansız bir oyuncuyu klana ekler (kapasite ve tek-klan kuralı korunur). */
+  async adminAddMember(by: string, clanId: number, uid: number, role: S.Role, reason: string): Promise<{ ok: true } | Err> {
+    if (!reason || reason.trim().length < 3) return { error: 'reason_required' }; if (!['deputy', 'officer', 'member'].includes(role)) return { error: 'invalid' };
+    const u: any = await this.store.byId(uid); if (!u) return { error: 'no_user' };
+    return this.lock(async () => { const c = await this.getClan(clanId); if (!c) return { error: 'not_found' }; if (await this.clanIdOf(uid)) return { error: 'already_in_clan' }; if (Object.keys(c.members).length >= S.memberCap(c.centerLevel, await this.cfg())) return { error: 'full' };
+      const nm = this.names ? await this.names.name(uid, String(u.username || u.name || `#${uid}`)) : String(u.username || u.name || `#${uid}`); c.members[uid] = { userId: uid, name: nm, role, joinedAt: this.now(), lastActive: this.now() }; await this.store.kvPut(`userclan:${uid}`, c.id); await this.putClan(c);
+      await this.audit(by, 'admin_clan_add', { clanId, uid, role, reason: reason.slice(0, 200) }); await this.news(c.id, 'member_join', { uid }); return { ok: true as const }; });
+  }
   /** Lider devri: yeni lider MEVCUT üye olmalı; eski lider yardımcı olur; tek lider kuralı korunur. */
   async adminSetLeader(by: string, clanId: number, target: number, reason: string): Promise<{ ok: true; before: number; after: number } | Err> {
     if (!reason || reason.trim().length < 3) return { error: 'reason_required' };
