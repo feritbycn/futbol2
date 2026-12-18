@@ -68,12 +68,18 @@ describe('V4.3.47 Global Pazar V2 sunucu', () => {
   });
   it('Hemen Sat: Altın verilir, kart kaldırılır, aynı kart ikinci kez satılamaz ve listelenemez, değer piyasa değerinin %60ından az, günlük sınır', async () => {
     const { g } = mk(); const p = rngp(80, 7); const q: any = await g.instantQuote('s1', { assetId: p.id, source: 'paid_pack', snap: snapOf(p) as any, card: p }); expect(q.ok).toBe(true); expect(q.value).toBeLessThanOrEqual(Math.floor(q.ref * 0.6) + 1); expect(q.value).toBeGreaterThan(0);
-    const s1: any = await g.instantSell('s1', { assetId: p.id, source: 'paid_pack', snap: snapOf(p) as any, card: p, quoted: q.value }); expect(s1.ok).toBe(true); expect(await g.balance('s1')).toBe(q.value); expect((await g.inbox('s1')).remove[0].assetId).toBe(p.id);
-    expect((await g.instantSell('s1', { assetId: p.id, source: 'paid_pack', snap: snapOf(p) as any, card: p })).err).toBe('dead_card'); expect(((await L(g, p)) as any).err).toBe('dead_card'); expect(await g.balance('s1')).toBe(q.value);
+    const s1: any = await g.instantSell('s1', { assetId: p.id, source: 'paid_pack', snap: snapOf(p) as any, card: p, quoted: q.value }); expect(s1.ok).toBe(true); expect(await g.balance('s1')).toBe(q.value); const ib1: any = await g.inbox('s1'); expect(ib1.remove[0].assetId).toBe(p.id); /* V4.3.56: kazanç üst çubuktaki Altın'a aktarılır */ expect(ib1.gold.reduce((a: number, x: any) => a + x.amount, 0)).toBe(q.value); expect(await g.balance('s1')).toBe(0);
+    expect((await g.instantSell('s1', { assetId: p.id, source: 'paid_pack', snap: snapOf(p) as any, card: p })).err).toBe('dead_card'); expect(((await L(g, p)) as any).err).toBe('dead_card'); expect(await g.balance('s1')).toBe(0);
     await g.setCfg({ instant: { ...(await g.cfg()).instant, dailyCap: 1000 }, reason: 'cap' }, 'a'); const p2 = rngp(85, 8); expect((await g.instantSell('s1', { assetId: p2.id, source: 'paid_pack', snap: snapOf(p2) as any, card: p2 })).err).toBe('daily_cap');
   });
   it('uydurma/şişirilmiş kart reddedilir (GEN özelliklerle uyuşmaz); gelişim satın alma kaynaklı kart satılamaz', async () => {
     const { g } = mk(); const p = rngp(70, 9); const fake = { ...p, id: 'fk', ovr: 99, potential: 99 }; expect((await g.instantQuote('s1', { assetId: 'fk', source: 'paid_pack', snap: snapOf(fake) as any, card: fake })).err).toBe('bad_card');
     expect((await g.instantQuote('s1', { assetId: p.id, source: 'paid_dev', snap: snapOf(p) as any, card: p })).err).toBe('not_eligible');
+  });
+  it('V4.3.56: satın alma üst çubuktaki Altın\'dan düşer (cüzdan yok); yetersizse reddedilir; satış neti Altın\'a döner', async () => {
+    const { g, adv } = mk(); g.systemListings = true; await g.setCfg({ sysTarget: 8, reason: 't' }, 'a'); const b = other(['s1']); adv(310_000); const it: any = (await g.browse(b, {})).items.find((x: any) => x.kind !== 'auction') || (await g.browse(b, {})).items[0];
+    expect((await g.buy(b, it.id)).err).toBe('no_funds'); const st: any = (g as any).store; await st.kvPut(`prof:${b}`, { money: it.price + 500 });
+    const r: any = await g.buy(b, it.id); expect(r.ok).toBe(true); expect(((await st.kvGet(`prof:${b}`)) as any).money).toBe(500);
+    const ib: any = await g.inbox(b); expect(ib.receive.length).toBe(1); expect(ib.gold.reduce((a: number, x: any) => a + x.amount, 0)).toBe(-it.price); expect(await g.balance(b)).toBe(0);
   });
 });

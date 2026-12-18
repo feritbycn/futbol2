@@ -14,6 +14,7 @@ import { FlipBox } from '../ui/FlipBox';
 import { askConfirm } from '../ui/confirmBox';
 import { markListed, isListed } from '../game/gmSync';
 import { syncGmInbox } from '../game/gmInbox';
+import { syncNow } from '../game/adminSync';
 import { friendlyErr } from '../game/errText';
 import { TransferDealsPanel } from '../ui/TransferDeals';
 
@@ -21,7 +22,7 @@ const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const money = (n: number) => Number(n || 0).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB');
 const ERR: Record<string, [string, string]> = {
   price_step: ['Fiyat geçerli basamakta değil (örn. 11.000 ya da 12.000).', 'Price is not on a valid step (e.g. 11,000 or 12,000).'], relation_block: ['Bu ilan sana gösterilemez.', 'This listing is not available to you.'],
-  disabled: ['Global Pazar şu an kapalı.', 'Global Market is closed.'], no_funds: ['Pazar cüzdanında yeterli Altın yok.', 'Not enough Altın in your market wallet.'], own_listing: ['Kendi ilanına işlem yapamazsın.', 'You cannot act on your own listing.'],
+  disabled: ['Global Pazar şu an kapalı.', 'Global Market is closed.'], no_funds: ['Yeterli Altın yok.', 'Not enough Altın.'], own_listing: ['Kendi ilanına işlem yapamazsın.', 'You cannot act on your own listing.'],
   not_active: ['Bu ilan artık yayında değil.', 'This listing is no longer live.'], already: ['Bu ilan başkası tarafından alındı.', 'Someone else just bought this listing.'], locked: ['Bu futbolcu zaten satışta.', 'This player is already listed.'],
   level_locked: ['Global Pazar 5. seviyede açılır.', 'The Global Market unlocks at level 5.'], bad_duration: ['Geçersiz ilan süresi.', 'Invalid listing duration.'], is_auction: ['Bu ilan açık artırma: teklif ver.', 'This is an auction: place a bid.'],
   not_auction: ['Bu ilan açık artırma değil.', 'This is not an auction.'], bid_too_low: ['Teklif, asgari geçerli tutarın altında.', 'Bid is below the minimum.'], self_top: ['En yüksek teklif zaten senin.', 'You already hold the highest bid.'],
@@ -117,11 +118,11 @@ export function GlobalMarketScreen() {
   const clear = () => { setF(F0); setApplied(F0); setFerr(null); };
   const buy = async (it: any) => {
     if (busy) return; const ok = await askConfirm(L(`${it.snap.name} (GEN ${it.snap.ovr}) için ${money(it.price)} Altın ödenecek. Onaylıyor musun?`, `Pay ${money(it.price)} Altın for ${it.snap.name} (OVR ${it.snap.ovr})?`), { ok: L('Satın Al', 'Buy'), no: L('Vazgeç', 'Cancel') }); if (!ok) return;
-    setBusy(true); try { const r = await api('POST', '/api/gm/buy', { id: it.id, price: it.price }); const d: any = r.data; notify(d?.ok ? L('Satın alındı; futbolcu kadrona eklenecek.', 'Purchased; the player joins your squad.') : errMsg(d?.err)); if (d?.ok) await syncGmInbox(); } finally { setBusy(false); void load(); }
+    setBusy(true); try { await syncNow(); const r = await api('POST', '/api/gm/buy', { id: it.id, price: it.price }); const d: any = r.data; notify(d?.ok ? L('Satın alındı; futbolcu kadrona eklenecek.', 'Purchased; the player joins your squad.') : errMsg(d?.err)); if (d?.ok) await syncGmInbox(); } finally { setBusy(false); void load(); }
   };
   const bid = async (it: any, amount: number) => {
     if (busy) return; const ok = await askConfirm(L(`${it.snap.name} için ${money(amount)} Altın teklif verilecek. Tutar teklif geçilene ya da müzayede bitene kadar emanette tutulur. Onaylıyor musun?`, `Bid ${money(amount)} Altın for ${it.snap.name}? The amount is held in escrow until you are outbid or the auction ends.`), { ok: L('Teklif Ver', 'Place bid'), no: L('Vazgeç', 'Cancel') }); if (!ok) return;
-    setBusy(true); try { const r = await api('POST', '/api/gm/bid', { id: it.id, amount }); const d: any = r.data; if (d?.ok) notify(L('Teklifin alındı.', 'Bid placed.')); else notify(d?.err === 'bid_too_low' && d?.min ? L(`Teklif güncel değil. Yeni asgari teklif: ${money(d.min)} Altın.`, `Outdated bid. New minimum: ${money(d.min)} Altın.`) : errMsg(d?.err)); } finally { setBusy(false); void load(); }
+    setBusy(true); try { await syncNow(); const r = await api('POST', '/api/gm/bid', { id: it.id, amount }); const d: any = r.data; if (d?.ok) { notify(L('Teklifin alındı.', 'Bid placed.')); await syncGmInbox(); } else notify(d?.err === 'bid_too_low' && d?.min ? L(`Teklif güncel değil. Yeni asgari teklif: ${money(d.min)} Altın.`, `Outdated bid. New minimum: ${money(d.min)} Altın.`) : errMsg(d?.err)); } finally { setBusy(false); void load(); }
   };
   const toggleFav = async (id: string, on: boolean) => { await api('POST', '/api/gm/fav', { id, on }); await load(); };
   const sortVal = sort || (tab === 'auction' ? 'ending' : (Object.values(applied).some((v) => v !== '') ? 'cheap' : 'new'));
@@ -130,7 +131,7 @@ export function GlobalMarketScreen() {
 
   return <Page title={L('Global Pazar', 'Global Market')} back><div className="gm-root">
     {enabled === false && <div className="card" style={{ borderColor: '#f59e0b' }}>{L('Global Pazar özelliği henüz yönetim tarafından açılmadı. İlanlar, özellik açılana kadar görünmez.', 'The Global Market feature has not been enabled by the admin yet. Listings stay hidden until then.')}</div>}
-    <div className="gm-head"><span className="gm-wallet"><Icon name="coin" size={14} /> {L('Pazar cüzdanı', 'Market wallet')}: <b>{money(bal)} Altın</b></span><span className="sm mut gm-note">{L('Satıcı kimliği, klan ve ilan kodu gösterilmez.', 'Seller identity, clan and listing codes are hidden.')} {L(`Komisyon %${pct}`, `Commission ${pct}%`)}</span></div>
+    <div className="gm-head"><span className="gm-wallet"><Icon name="coin" size={14} /> {L('Ödeme: üst çubuktaki Altın', 'Pay with your Altın')}</span><span className="sm mut gm-note">{L('Satıcı kimliği, klan ve ilan kodu gösterilmez.', 'Seller identity, clan and listing codes are hidden.')} {L(`Komisyon %${pct}`, `Commission ${pct}%`)}</span></div>
     <div className="seg scroll gm-tabs" role="tablist">{TABS.map(([k, a, b]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setSelling(false); setItems([]); }}>{tr ? a : b}</button>)}</div>
     {(tab === 'sale' || tab === 'auction') && <>
       <div className="row gm-bar"><button className={`btn sm ${showF ? '' : 'sec'}`} onClick={() => setShowF(!showF)} aria-expanded={showF}><Icon name="filter" size={14} /> {L('Filtre', 'Filters')}</button>
@@ -154,7 +155,7 @@ export function GlobalMarketScreen() {
 }
 
 // ---------------------------------------------------------------- kartlar
-const SysTag = ({ sys }: { sys: boolean }) => (sys ? <span className="gm-sys" title={L('Sistem tarafından listelendi', 'Listed by the system')}>{L('Sistem', 'System')}</span> : null);
+const SysTag = (_: { sys: boolean }) => null; /* V4.3.56: sistem ilanları oyuncu ilanından ayırt edilmez */
 function SaleCard({ it, busy, onBuy, onFav }: { it: any; busy: boolean; onBuy: (it: any) => void; onFav: (id: string, on: boolean) => void }) {
   return <div className="card gm-card"><Face snap={it.snap} view={it.view} id={it.id} /><SysTag sys={!!it.system} /><div className="gm-price">{money(it.price)} Altın</div><div className="sm mut"><Reference snap={it.snap} /> · {L('Kalan süre', 'Time left')}: {left(it.expiresAt)}</div>
     <div className="gm-actions"><button className="btn sm pk-go" disabled={busy} onClick={() => onBuy(it)}>{L('Satın Al', 'Buy')}</button><button className="btn sm sec gm-fav" aria-pressed={!!it.fav} aria-label={L('Favori', 'Favorite')} onClick={() => onFav(it.id, !it.fav)}><Icon name="star" size={14} /></button></div></div>;

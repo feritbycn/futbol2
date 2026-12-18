@@ -6,8 +6,10 @@ import { useStore } from './store';
 import { listedMap } from './gmSync';
 
 /** V4.3.44: Global Pazar teslimat senkronu. Sunucu kutusu: alıcıya KART teslimi, satıcıdan KALDIRMA emri. İdempotent uygulanır ve ack edilir. */
-export const applyInbox = (s: Save, box: { receive: { id: string; assetId: string; card: Player }[]; remove: { id: string; assetId: string }[] }): { got: number; gone: number; ack: string[] } => {
+export const applyInbox = (s: Save, box: { receive: { id: string; assetId: string; card: Player }[]; remove: { id: string; assetId: string }[]; gold?: { id: string; amount: number }[] }): { got: number; gone: number; ack: string[] } => {
   let got = 0, gone = 0; const ack: string[] = [];
+  /* V4.3.56: pazar işlemlerinin Altın farkı (alım/teklif = eksi, satış/iade = artı) üst çubuktaki Altın'a işlenir; ack'lenene kadar sunucuda kalır */
+  for (const g of box.gold || []) { const a = Math.trunc(Number(g.amount)); if (Number.isFinite(a) && a !== 0) { const a2: any = s; a2.money = Math.max(0, Math.floor(Number(a2.money) || 0) + a); } ack.push(g.id); }
   for (const r of box.remove) { const i = s.players.findIndex((p) => p.id === r.assetId); if (i >= 0) { s.players.splice(i, 1); delete (s.purchases || {})[r.assetId]; gone++; } delete listedMap(s)[r.assetId]; ack.push(r.id); }
   for (const r of box.receive) { if (r.card && r.card.id === r.assetId && !s.players.some((p) => p.id === r.assetId)) { const c = { ...r.card, fitness: 100, injury: null, suspension: 0, ...({ _src: 'normal_transfer' } as object) } as Player; s.players.push(c); got++; } if (r.card && r.card.id === r.assetId) ack.push(r.id); }
   if (gone || got) G.repairLineup(s); return { got, gone, ack };
@@ -16,7 +18,7 @@ let busy = false;
 export async function syncGmInbox(): Promise<void> {
   if (busy || !getSess()) return; busy = true;
   try {
-    const r = await api('GET', '/api/gm/inbox'); const box: any = r.data; if (!r.ok || !box || (!box.receive?.length && !box.remove?.length)) return;
+    const r = await api('GET', '/api/gm/inbox'); const box: any = r.data; if (!r.ok || !box || (!box.receive?.length && !box.remove?.length && !box.gold?.length)) return;
     let ack: string[] = []; useStore.getState().mutate((x: Save) => { ack = applyInbox(x, box).ack; });
     if (ack.length) await api('POST', '/api/gm/inbox/ack', { ids: ack });
   } catch { /* ağ hatası: sonraki turda yeniden denenir; kayıt değişmedi */ } finally { busy = false; }
