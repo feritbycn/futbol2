@@ -6,7 +6,17 @@ import * as P from './packs';
 export const stOf = (s: Save): { applied: Record<string, 1> } => ((s as any).starterApplied ||= { applied: {} });
 export interface SState { loaded: boolean; enabled: boolean; days: StarterDay[]; claimed: number; done: boolean; canClaim: boolean; nextDay: number | null; missedDays: number; giftCan: boolean; giftMoney: number; resetAt: number; pending: { rid: string; day: number; reward: any }[] }
 export const SS: SState = { loaded: false, enabled: true, days: [], claimed: 0, done: false, canClaim: false, nextDay: 1, missedDays: 0, giftCan: false, giftMoney: 0, resetAt: 0, pending: [] };
-export async function syncStarter(): Promise<void> { try { const { api, getSess } = await import('./online'); if (!getSess()) return; const r = await api('GET', '/api/starter/state'); if (!r.ok) return; const d: any = r.data; Object.assign(SS, { loaded: true, enabled: d.enabled !== false, days: d.days || [], claimed: d.claimed || 0, done: !!d.done, canClaim: !!d.canClaim, nextDay: d.nextDay ?? null, missedDays: d.missedDays || 0, giftCan: !!d.gift?.canClaim, giftMoney: d.gift?.money || 0, resetAt: d.resetAt || 0, pending: d.pending || [] }); } catch { /* çevrimdışı */ } }
+const subs = new Set<() => void>(); let ver = 0;
+/** Başlık hediye düğmesi gibi dinleyiciler için: durum her güncellendiğinde sürüm artar. */
+export const subSS = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+export const verSS = () => ver;
+const bumpSS = () => { ver++; subs.forEach((f) => f()); };
+/** Başlık düğmesinin durumu: takvim bitmediyse ilerleme "n/7", alınabilir ödül sayısı (takvim + günlük hediye) rozet olur. */
+export function giftState(): { show: boolean; done: boolean; progress: string; badge: number } {
+  if (!SS.loaded || !SS.enabled) return { show: false, done: false, progress: '', badge: 0 };
+  return { show: true, done: SS.done, progress: SS.done ? '' : `${SS.claimed}/7`, badge: (!SS.done && SS.canClaim ? 1 : 0) + (SS.giftCan ? 1 : 0) };
+}
+export async function syncStarter(): Promise<void> { try { const { api, getSess } = await import('./online'); if (!getSess()) return; const r = await api('GET', '/api/starter/state'); if (!r.ok) return; const d: any = r.data; Object.assign(SS, { loaded: true, enabled: d.enabled !== false, days: d.days || [], claimed: d.claimed || 0, done: !!d.done, canClaim: !!d.canClaim, nextDay: d.nextDay ?? null, missedDays: d.missedDays || 0, giftCan: !!d.gift?.canClaim, giftMoney: d.gift?.money || 0, resetAt: d.resetAt || 0, pending: d.pending || [] }); bumpSS(); } catch { /* çevrimdışı */ } }
 /** Ödülü kaydeder; aynı rid ikinci kez uygulanmaz. */
 export function applyReward(s: Save, rid: string, r: StarterDay | { kind: 'money'; amount: number }): { ok: boolean; err?: string; text?: string } {
   const st = stOf(s); if (st.applied[rid]) return { ok: true, text: '' };

@@ -64,6 +64,7 @@ import * as EL from '../game/errlog';
 import { FxName } from './FxName';
 import { RoleTag } from './RoleTag';
 import { getSess } from '../game/online';
+import * as ST from '../game/starter';
 import { useFriendsBadge, badgeText } from '../game/friendsLive';
 function HeaderCaps() {
   const s = useStore((x) => x.save)!, go = useStore((x) => x.go); useSyncExternalStore(MS.subscribe, MS.version); useSyncExternalStore(AB.subscribe, AB.version);
@@ -107,6 +108,18 @@ function FeedbackButton() {
   useEffect(() => { void pollFb(true); const i = setInterval(() => void pollFb(false), 60_000); const v = () => { if (!document.hidden) void pollFb(false); }; document.addEventListener('visibilitychange', v); return () => { clearInterval(i); document.removeEventListener('visibilitychange', v); }; }, []);
   return <button className="rbtn hdr-fb" onClick={() => go('feedback')} aria-label={n > 0 ? `Hata & Öneri (${n})` : 'Hata & Öneri'}><img src="./assets/icons/feedback-emblem.webp" alt="" width={24} height={24} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`}>{n > 99 ? '99+' : n}</i>}{n === 0 && uc > 0 && <i className="fb-gdot" aria-label="Ödül hazır" />}</button>;
 }
+/** V4.3.100: Başlıktaki hediye düğmesi (eski ana ekran "Yeni Menajer Takvimi" bandının yerine). Takvim bitene kadar "n/7"; takvim bitince ilerleme kalkar, düğme günlük hediye için kalır. */
+function GiftButton() {
+  const go = useStore((x) => x.go), guest = !!(useStore((x) => x.save) as any)?.guest, scr = useStore((x) => x.screen);
+  useSyncExternalStore(ST.subSS, ST.verSS);
+  useEffect(() => { if (guest) return; void ST.syncStarter(); const i = setInterval(() => void ST.syncStarter(), 60_000); const v = () => { if (!document.hidden) void ST.syncStarter(); }; document.addEventListener('visibilitychange', v); return () => { clearInterval(i); document.removeEventListener('visibilitychange', v); }; }, [guest]);
+  useEffect(() => { if (!guest && scr !== 'starter') void ST.syncStarter(); }, [scr, guest]);
+  const g = ST.giftState(); if (guest || !g.show) return null; const tr = getLang() === 'tr';
+  const label = g.done ? (tr ? 'Günlük Hediyeler' : 'Daily Gifts') : (tr ? 'Yeni Menajer Takvimi' : 'New manager calendar');
+  return <button className={`rbtn hdr-gift${g.badge > 0 ? ' has' : ''}`} onClick={() => go('starter')} aria-label={`${label}${g.progress ? ' ' + g.progress : ''}${g.badge > 0 ? (tr ? ` · ${g.badge} alınabilir ödül` : ` · ${g.badge} reward(s) ready`) : ''}`}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v8a1 1 0 01-1 1H5a1 1 0 01-1-1v-8M2 8h20v4H2zM12 8v13M12 8H8.5a2.5 2.5 0 110-5C11 3 12 8 12 8zm0 0h3.5a2.5 2.5 0 100-5C13 3 12 8 12 8z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    {g.progress && <small className="hg-p">{g.progress}</small>}{g.badge > 0 && <i className="dot" aria-hidden="true">{g.badge}</i>}</button>;
+}
 function ChatButton() {
   const cfg = useChat((x) => x.cfg), un = useChat((x) => x.unread);
   useEffect(() => { void pollChat(); const i = setInterval(() => void pollChat(), 30_000); return () => clearInterval(i); }, []);
@@ -131,6 +144,7 @@ export function ProfileBar() {
       <HeaderCaps />
       <div className="hdr-bal"><Capsule kind="gold" icon="coin" img={BAL_ICON.gold} label="Altın" value={compactGem(s.money)} full={`${fullNum(s.money)} Altın`} onOpen={() => go('market', { tab: 'altin' })} /><Capsule kind="gem" icon="gem" img={BAL_ICON.diamond} label="Elmas" value={compactGem(s.diamonds)} full={`${fullNum(s.diamonds)} Elmas`} onOpen={() => go('market', { tab: 'elmas' })} /></div>
       {(() => { const pn = V34.activeCount(s); return <button className="rbtn hdr-proc" onClick={() => go('processes')} aria-label={tr0(s) ? `İşlemler (${pn})` : `Processes (${pn})`}><Icon name="clock" size={18} />{pn > 0 && <i className="dot dot-b">{pn > 99 ? '99+' : pn}</i>}</button>; })()}
+      <GiftButton />
       <FeedbackButton />
       <ChatButton />
       <button className="rbtn hdr-bell" onClick={() => go('notifications')} aria-label={tr0(s) ? 'Bildirimler' : 'Notifications'}><Icon name="bell" size={18} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`} aria-label={`${n}`}>{n > 99 ? '99+' : n}</i>}</button>

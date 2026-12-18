@@ -2541,3 +2541,11 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .cw-res-w{color:#22c55e;background:#22c55e22;border-color:#22c55e}.cw-res-l{color:#fff;background:#dc2626;border-color:#fca5a5}.cw-res-d{color:#facc15;background:#facc1522;border-color:#facc15}
 .cw-mr.res-l{background:linear-gradient(90deg,rgba(220,38,38,.55),rgba(185,28,28,.38));outline:1px solid #ef4444;box-shadow:0 0 12px rgba(239,68,68,.35)}
 .cw-mr.res-l.me{outline:2px solid #fbbf24}
+
+/* V4.3.100 başlık hediye düğmesi: 36px kare (başlık yüksekliği artmaz), ekran genişliğine göre küçülür, dokunma alanı ::before ile 44px */
+.rbtn.hdr-gift{flex:none;margin-left:2px;order:4;width:clamp(30px,9vw,36px);height:clamp(30px,9vw,36px);overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;color:#ffd978;border-color:rgba(232,185,35,.55);background:linear-gradient(180deg,#1a2c58,#0b1634)}
+.hdr-gift::before{content:'';position:absolute;inset:-4px}
+.hdr-gift svg{width:clamp(14px,4.2vw,17px);height:clamp(14px,4.2vw,17px);display:block}
+.hdr-gift .hg-p{font-size:clamp(8px,2.4vw,9.5px);line-height:1;font-weight:800;color:#ffe9a8;font-variant-numeric:tabular-nums;margin-top:1px}
+.hdr-gift.has{box-shadow:0 0 8px rgba(245,197,66,.45),inset 0 1px 0 #ffffff25}
+@media (max-width:420px) and (orientation:portrait){.rbtn.hdr-gift{order:3}}

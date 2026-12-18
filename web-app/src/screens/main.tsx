@@ -47,7 +47,6 @@ import { headerVM } from '../game/headerState';
 import * as Guide from '../game/guide';
 import * as Watch from '../game/watch';
 import { GuideCard } from './guide';
-import { StarterCard } from './starter';
 import { EventsCard } from './events';
 import { RankCard } from './rankCard';
 import { SponsorStrip } from '../ui/SponsorStrip';
@@ -87,7 +86,7 @@ export function Home() {
     <Page title={s.club.name} nav>
       <div className="home2">
         <div className="hcol hcol-l">
-      <GuideCard /><SponsorStrip slot="homeBanner" /><StarterCard />
+      <GuideCard /><SponsorStrip slot="homeBanner" />
       {s.pendingClub && <div className="card" style={{ borderColor: 'var(--gold)' }}><b>{t('club.pendingTitle')}</b><p className="sm mut">{t('club.pendingBody')}</p><button className="btn full" onClick={() => go('team')}>{t('club.pendingBtn')}</button></div>}
       {lvm ? <div className="hero hero-live" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.78) 0%,rgba(5,11,34,.42) 38%,rgba(5,11,34,.6) 64%,#050b22 100%),url(${asset('branding/stadyum-son-seviye-532.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center 60%' }}>
         <div className="hero-body hl-body"><div className="hl-top"><small className="green">● {t('home.liveMatch').toUpperCase()}</small>{(() => { const c = nextCardVM(s, getLang() === 'tr'); return c ? <small className={`hm-livorg hm-${c.theme}`}> · {c.org} · {c.sub}</small> : null; })()}<small className="mut hl-clk">{lvm.clock}</small></div>
