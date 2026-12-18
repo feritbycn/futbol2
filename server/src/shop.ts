@@ -12,7 +12,7 @@ interface Shop { inv: Inv; tx: Record<string, Tx>; spent: number; order: string[
 export interface HistEntry { n: number; t: number; tx?: string; ty: 'buy' | 'use' | 'pack' | 'cancel' | 'migrate' | 'offline'; product: string; price?: number; target?: string; before?: number; after?: number; effect?: string; verified: boolean }
 const HPAGE = 50; const SEED_CAP = 20;
 export interface PlayVerdict { valid: boolean; state: 'purchased' | 'pending' | 'canceled' | 'refunded' }
-export interface PlayVerifier { verify(sku: string, token: string): Promise<PlayVerdict>; acknowledge(token: string): Promise<void>; consume(token: string): Promise<void> }
+export interface PlayVerifier { verify(sku: string, token: string): Promise<PlayVerdict>; acknowledge(token: string, sku?: string): Promise<void>; consume(token: string, sku?: string): Promise<void> }
 interface Purchase { token: string; uid: number; sku: string; orderId: string; diamonds: number; state: 'granted' | 'acknowledged' | 'consumed' | 'refunded'; grantId: string; t: number }
 interface Grant { id: string; diamonds: number; claimed: boolean; reason: string; t: number }
 
@@ -117,7 +117,7 @@ export class ShopService {
     return this.lock(async () => {
       const l = await this.grants(uid), g = l.find((x) => x.id === grantId); if (!g) return { error: 'unknown_grant' }; if (g.claimed) return { ok: true, diamonds: g.diamonds, replay: true };
       g.claimed = true; await this.store.kvPut(`grants:${uid}`, l);
-      if (g.diamonds > 0) { const pu = (await this.store.kvList('iap:')).map((x) => x.value as Purchase).find((p) => p.uid === uid && p.grantId === grantId); if (pu && pu.state === 'granted') { await this.verifier?.acknowledge(pu.token); pu.state = 'acknowledged'; await this.verifier?.consume(pu.token); pu.state = 'consumed'; await this.store.kvPut(`iap:${pu.token}`, pu); } }
+      if (g.diamonds > 0) { const pu = (await this.store.kvList('iap:')).map((x) => x.value as Purchase).find((p) => p.uid === uid && p.grantId === grantId); if (pu && pu.state === 'granted') { await this.verifier?.acknowledge(pu.token, pu.sku); pu.state = 'acknowledged'; await this.verifier?.consume(pu.token, pu.sku); pu.state = 'consumed'; await this.store.kvPut(`iap:${pu.token}`, pu); } }
       return { ok: true, diamonds: g.diamonds };
     });
   }
