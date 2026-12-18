@@ -1,6 +1,6 @@
 import {
   AttrKey, Position, Tactics, Player, createRng, Rng, clamp, positionFit, getRole, roleEffect, skillBonus,
-  FORMATIONS, getFormation, fullMatchInjury, hazardFor, pickInjury, DEFAULT_TACTICS, RoleId, posGroup,
+  FORMATIONS, getFormation, fullMatchInjury, hazardFor, pickInjury, injuryStrengthK, recoveryAgeK, DEFAULT_TACTICS, RoleId, posGroup,
 } from '@fi/shared';
 import { TUNING } from './tuning';
 import { REF as RF, RULE_VERSION, makeReferee, Referee, Incident } from './rules';
@@ -275,13 +275,13 @@ export class MatchEngine {
         l.fit = Math.max(0, l.fit - f * act * (1.35 - st / 100) * endu);
         l.heat[0] += 0; // no-op
         const total = Math.max(1, this.halfLen * 2); const P0 = fullMatchInjury(l.p); // V3.5: tablo (90 dk) → tik başına tehlike, tik sayısından bağımsız
-        const pInj = hazardFor(P0, 90 / total) * (1 + Math.max(0, l.p.fitness - l.fit) / 400) * (this.sides[other(sd)].tactics.tackling === 'aggressive' ? 1.1 : 1) * (l.pos === 'GK' ? 0.4 : 1) * (l.injured ? 0 : 1);
+        const pInj = hazardFor(P0, 90 / total) * (1 + Math.max(0, l.p.fitness - l.fit) / 400) * (this.sides[other(sd)].tactics.tackling === 'aggressive' ? 1.25 : 0.92) * TUNING.injuryScale * injuryStrengthK(l.p.ovr) * (l.pos === 'GK' ? 0.4 : 1) * (l.injured ? 0 : 1);
         if (this.rng.next() < pInj) this.injure(s, l);
       }
     }
   }
   private injure(s: SideState, l: Live) {
-    const pk = pickInjury(this.rng.next(), this.rng.next()); const type = pk.legacy; const matches = Math.max(1, Math.min(36, Math.round(pk.minutes / 120)));
+    const pk = pickInjury(this.rng.next(), this.rng.next()); const type = pk.legacy; const rk = recoveryAgeK(l.p.age); pk.minutes = Math.round(pk.minutes * rk); const matches = Math.max(1, Math.min(36, Math.round(pk.minutes / 120)));
     l.injured = true;
     this.injuries.push({ playerId: l.p.id, side: s.side, type, matches, minutes: pk.minutes, kind: pk.kind, sev: pk.sev });
     this.emit('injury', s.side, { ...this.nm(l), data: { type, matches, minutes: pk.minutes, kind: pk.kind, sev: pk.sev } });
@@ -517,7 +517,7 @@ export class MatchEngine {
     const inBox = this.depth > 0.9;
     this.emit('foul', Q.side, { ...this.nm(fouler), otherId: victim?.p.id, otherName: victim?.p.name, x: this.ball.x, y: this.ball.y });
     // kart
-    const cardMul = this.ref.strictness * (Q.tactics.tackling === 'aggressive' ? 1.25 : 0.9) * (this.tick < Q.calmUntil ? 0.8 : 1) * (Q.tactics.timeWasting ? 1.1 : 1) * (1 - skillBonus(fouler.p, 'calmUnderPressure') * 1.2);
+    const cardMul = this.ref.strictness * (Q.tactics.tackling === 'aggressive' ? TUNING.cardAggr : TUNING.cardCareful) * (this.tick < Q.calmUntil ? 0.8 : 1) * (Q.tactics.timeWasting ? 1.1 : 1) * (1 - skillBonus(fouler.p, 'calmUnderPressure') * 1.2);
     const rr = this.rng.next();
     // kart gerekçesi (itiraz için kayıt): rastgelelik TÜKETMEZ; eşiğe göre ağırlık, bölge, taktik ve mağdur bilgisi
     const redT = TUNING.redPerFoul * cardMul; this.foulCtx = { reason: inBox ? 'box' : this.depth > 0.7 ? 'attack' : 'midfield', severity: rr < redT * 0.35 ? 3 : rr < redT * 0.7 ? 2 : 1, aggressive: Q.tactics.tackling === 'aggressive', victim: victim?.p.name || '', inBox, dangerous: fouler.dep < 0.5 };

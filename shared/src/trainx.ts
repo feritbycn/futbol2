@@ -131,3 +131,8 @@ export function pickInjury(r1: number, r2: number): { kind: string; sev: InjSeve
 }
 /** Maç dakikalarına dağıtılan sakatlık olasılığı: 90 dk'lık risk P için d dakikalık parça 1-(1-P)^(d/90) (tik sayısından bağımsız). */
 export const hazardFor = (P: number, minutes: number) => 1 - Math.pow(1 - Math.min(0.99, Math.max(0, P)), minutes / 90);
+
+/** V4.3.65: güçlü (yüksek GEN) oyuncunun maçta sakatlanma riski düşer: GEN 50→x1.10, 70→x0.925, 90→x0.75 (sınır 0.70–1.15). */
+export const injuryStrengthK = (ovr: number) => clamp(1.1 - (ovr - 50) * 0.00875, 0.7, 1.15);
+/** V4.3.65: yaşa göre iyileşme süresi çarpanı: genç (≤24) hızlı, 30+ belirgin uzun (en fazla x1.8). */
+export const recoveryAgeK = (age: number) => (age <= 24 ? 0.9 : age <= 29 ? 1 : Math.min(1.8, 1 + 0.06 * (age - 29)));

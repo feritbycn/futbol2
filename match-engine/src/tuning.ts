@@ -10,7 +10,10 @@ export const TUNING = {
   chanceExp: 1.5,
   offsideBase: 0.012,
   foulBase: 0.027,
-  yellowPerFoul: 0.19,
+  yellowPerFoul: 0.15,
+  cardAggr: 1.75, // agresif müdahale: kart riski belirgin yüksek
+  cardCareful: 0.7, // dikkatli müdahale: kart riski düşük
+  injuryScale: 0.75, // genel sakatlık sıklığı ayarı (V4.3.65)
   redPerFoul: 0.002,
   injuryBase: 1.8e-5, // eski model (kullanılmıyor; geriye uyum)
   injuryTicks: 800, // tam maçtaki ortalama tik: sakatlık riski (yorgunluk tablosu) buna bölünerek oynanan süreye dağıtılır

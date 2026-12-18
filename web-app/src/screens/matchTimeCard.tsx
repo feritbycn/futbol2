@@ -66,7 +66,7 @@ export function MatchTimeCard() {
       <button className="btn sm sec" onClick={() => go('oppAnalysis', { opp: oppId })}>{L('Rakibi İncele', 'Scout Opponent')}</button>
       <button className="btn sm sec" onClick={() => go('team')}>{L('Kadroyu Hazırla', 'Prepare Squad')}</button>
     </div>
-    {js && !unl && js.left <= 0 && <p className="sm mut" style={{ margin: '6px 0 0' }}>{L('Ücretsiz haklar yenilenmesine', 'Free jumps renew in')} {fmtMs(js.resetMs)} {js.source === 'local' ? L('(yerel demo: sunucu bağlantısı yok)', '(local demo: no server)') : ''}</p>}
+    {js && !unl && js.left <= 0 && <p className="sm mut" style={{ margin: '6px 0 0' }}>{L('Ücretsiz haklar yenilenmesine', 'Free jumps renew in')} {fmtMs(js.resetMs)}</p>}
     {ad && ad.left <= 0 && <p className="sm mut" style={{ margin: '4px 0 0' }}>{L('Reklam hakkı yenilenmesine', 'Ad rights renew in')} {fmtMs(js?.resetMs ?? 0)}</p>}
   </div>;
 }
