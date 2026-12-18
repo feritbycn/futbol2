@@ -166,7 +166,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.79' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.80' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -479,11 +479,13 @@ export function createApp(store: Store, cfg: Cfg) {
   { const sw = () => { void gm.sweep().catch(() => undefined); }; setInterval(sw, 60_000).unref?.(); } // süresi dolan ilanların kilidi otomatik açılsın
   gm.systemListings = true; gm.strictCards = true; // üretimde kart tutarlılık denetimi açık
   gm.levelOf = async (uid) => (((await store.kvGet(`level:${uid}`)) as number | undefined) ?? (await store.byId(Number(uid)))?.managerLevel ?? 1);
-  gm.blocked = async (a: string, b: string) => { const A = Number(a), B = Number(b); if (!A || !B || A === B) return false; const c = await gm.cfg(); const now = (cfg.now || Date.now)();
-    const fr = await socialSvc?.list(A).then((x: any) => (x.friends || []).some((f: any) => Number(f.id) === B)).catch(() => false); if (fr) return true;
-    const ca = await clans.clanOf(A), cb = await clans.clanOf(B); if (ca && cb && ca.id === cb.id) return true;
-    const brk = (await store.kvGet(`gm:brk:${A < B ? A + '|' + B : B + '|' + A}`)) as { at: number } | undefined; if (brk && now - brk.at < c.relationBlockDays * 86400_000) return true;
-    const dev = await (opsRef as any)?.sameDevice(A).catch(() => [] as number[]) || []; return dev.includes(B); /* bağlı (aynı cihaz) hesap; yalnız IP eşleşmesi engellemez */ };
+  gm.blockedWhy = async (a: string, b: string): Promise<string | null> => { const A = Number(a), B = Number(b); if (!A || !B || A === B) return null; const c = await gm.cfg(); const now = (cfg.now || Date.now)();
+    const fr = await socialSvc?.list(A).then((x: any) => (x.friends || []).some((f: any) => Number(f.id) === B)).catch(() => false); if (fr) return 'friends';
+    const ca = await clans.clanOf(A), cb = await clans.clanOf(B); if (ca && cb && ca.id === cb.id) return 'same_clan';
+    const brk = (await store.kvGet(`gm:brk:${A < B ? A + '|' + B : B + '|' + A}`)) as { at: number } | undefined; if (brk && now - brk.at < c.relationBlockDays * 86400_000) return 'relation_block_days';
+    const dev = await (opsRef as any)?.sameDevice(A).catch(() => [] as number[]) || []; return dev.includes(B) ? 'same_device' : null; /* bağlı (aynı cihaz) hesap; yalnız IP eşleşmesi engellemez */ };
+  gm.blocked = async (a: string, b: string) => !!(await gm.blockedWhy!(a, b));
+  app.get('/admin/gm/why', admin, async (q, r) => r.json(await gm.explain(String(q.query.viewer || ''), String(q.query.q || ''))));
   app.get('/api/gm/browse', auth, async (q, r) => { if (!(await flags.all()).globalMarket) return r.json({ enabled: false, items: [], total: 0 }); const n = (v: any) => (v === undefined || v === '' ? undefined : Number(v)); const t = (v: any) => (v === undefined || v === '' ? undefined : String(v)); const x = q.query as any; const o: any = await gm.browse(gmUser(q), { name: t(x.name), pos: t(x.pos), minOvr: n(x.minOvr), maxOvr: n(x.maxOvr), minAge: n(x.minAge), maxAge: n(x.maxAge), minPot: n(x.minPot), maxPot: n(x.maxPot), country: t(x.country), gender: t(x.gender), minPrice: n(x.minPrice), maxPrice: n(x.maxPrice), minLevel: n(x.minLevel), maxLevel: n(x.maxLevel), stars: n(x.stars), skill: t(x.skill), kind: t(x.kind), maxLeftH: n(x.maxLeftH), tab: t(x.tab), sort: t(x.sort), page: n(x.page), size: n(x.size) }); r.json({ enabled: true, ...o }); });
   app.post('/api/gm/list', auth, async (q, r) => { const o = await gm.list(gmUser(q), { assetId: String(q.body?.assetId || ''), source: q.body?.source, snap: q.body?.snap, price: Number(q.body?.price), inMatch: !!q.body?.inMatch, accountCreatedAt: (q as any).user.createdAt, card: q.body?.card, kind: q.body?.kind === 'auction' ? 'auction' : 'fixed', buyNow: q.body?.buyNow === undefined || q.body?.buyNow === null || q.body?.buyNow === '' ? undefined : Number(q.body.buyNow), hours: q.body?.hours === undefined ? undefined : Number(q.body.hours) }); r.status(o.ok ? 200 : 400).json(o); });
   app.post('/api/gm/buy', auth, async (q, r) => { const o = await gm.buy(gmUser(q), String(q.body?.id || ''), q.body?.price != null ? Number(q.body.price) : undefined); r.status(o.ok ? 200 : 400).json(o); });

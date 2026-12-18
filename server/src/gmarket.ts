@@ -16,7 +16,7 @@ export function validateGmCfg(c: Partial<GmCfg>): string[] { const e: string[] =
 export class GlobalMarket {
   private chain: Promise<unknown> = Promise.resolve(); private seq = 0;
   /** Aşama 37: iki hesap arasında görünürlük/satın alma engeli (arkadaş, aynı klan, son N gün içinde biten bağ, bağlı hesap). Tek başına IP kanıt sayılmaz. app.ts bağlar. */
-  blocked?: (a: string, b: string) => Promise<boolean>; audit?: (e: any) => void;
+  blocked?: (a: string, b: string) => Promise<boolean>; blockedWhy?: (a: string, b: string) => Promise<string | null>; audit?: (e: any) => void;
   /** V4.3.47: yönetici seviyesi (sunucu otoritesi). Tanımlı değilse seviye kilidi uygulanmaz (testler). */
   levelOf?: (uid: string) => Promise<number>;
   /** Kart tutarlılık denetimi (GEN↔özellikler). Üretimde açık; eski testlerin sahte kartları için kapatılabilir. */
@@ -98,6 +98,13 @@ export class GlobalMarket {
   }
   // V4.3.44: ilan iptali ve fiyat düzenleme YOKTUR. İlan yalnız satılır ya da süresi dolar (sweep kilidi açar).
   // ---- gezinme (alıcı havuzu sunucudan; satıcı kimliği asla dönmez) ----
+  /** V4.3.80 (yalnız admin): bir hesabın belirli bir ilanı neden göremediğini açıklar (havuz, arkadaş/klan/aynı cihaz, seviye, durum). */
+  async explain(viewer: string, q: string): Promise<{ viewer: string; pool: string; level: unknown; matches: { id: string; name: string; kind: string; status: string; seller: string; sellerPool: string; visible: boolean; reasons: string[] }[] }> {
+    await this.sweep(); const cf = await this.cfg(); const now = this.now(); const pool = poolFor(viewer); const lg = await this.levelGate(viewer); const needle = q.trim().toLowerCase();
+    const rows = needle ? (await this.all()).filter((l) => l.id === q.trim() || String(l.snap?.name || '').toLowerCase().includes(needle)).slice(0, 8) : [];
+    const matches = []; for (const l of rows) { const reasons: string[] = []; if (!lg.ok) reasons.push('level_locked(min ' + (lg as any).minLevel + ')'); if (l.status !== 'active') reasons.push('status=' + l.status + (l.status === 'waiting' ? ' (yayın bekliyor)' : '')); if (l.expiresAt && l.expiresAt <= now) reasons.push('expired'); if (l.publishAt && l.publishAt > now) reasons.push('not_published_yet'); if (l.sellerId === viewer) reasons.push('own_listing'); if (!l.system && poolFor(l.sellerId) === pool) reasons.push('same_pool(' + pool + ')');
+      if (!l.system && this.blockedWhy) { const w = await this.blockedWhy(viewer, l.sellerId); if (w) reasons.push(w); } matches.push({ id: l.id, name: String(l.snap?.name || ''), kind: l.kind || 'fixed', status: l.status, seller: l.sellerId, sellerPool: poolFor(l.sellerId), visible: reasons.length === 0, reasons }); }
+    void cf; return { viewer, pool, level: lg.ok ? 'ok' : lg, matches }; }
   async browse(uid: string, q: V2.BrowseQ & { page?: number; size?: number; tab?: string }) {
     { const g = await this.levelGate(uid); if (!g.ok) return { pool: poolFor(uid), snapshot: 0, total: 0, page: 0, items: [] as any[], locked: true as const, minLevel: g.minLevel, level: g.level }; }
     const v = V2.validateQuery(q); if (!v.ok) return { pool: poolFor(uid), snapshot: 0, total: 0, page: 0, items: [] as any[], invalid: v };
