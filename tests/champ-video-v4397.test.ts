@@ -12,8 +12,8 @@ beforeEach(() => { CV.finish('error'); });
 describe('V4.3.97 şampiyonluk videosu', () => {
   it('video dosyaları özgün (içerik/süre/ses değiştirilmedi): bayt bayt aynı', () => {
     expect(existsSync('web-app/public/videos/erkek.mp4') && existsSync('web-app/public/videos/kadin.mp4')).toBe(true);
-    expect(sha('web-app/public/videos/erkek.mp4')).toBe(createHash('sha256').update(readFileSync('/mnt/user-data/uploads/9e7cb4dc-erkek.mp4')).digest('hex'));
-    expect(sha('web-app/public/videos/kadin.mp4')).toBe(createHash('sha256').update(readFileSync('/mnt/user-data/uploads/1e5d6c77-kadin.mp4')).digest('hex'));
+    expect(sha('web-app/public/videos/erkek.mp4')).toBe('3f996cf59eb636d01552e791d74cc286056ecd600010eab1019459af7d586825' /* kullanıcının gönderdiği özgün erkek.mp4 */);
+    expect(sha('web-app/public/videos/kadin.mp4')).toBe('4424a6e52d1d03ee8aa5e9dd67b7927751eda754e875036bf26ec5014ade032f' /* kullanıcının gönderdiği özgün kadin.mp4 */);
   });
   it('cinsiyete göre otomatik seçim; eski kayıtlarda lig kimliğinden; bilinmiyorsa HİÇ video yok (yanlış video asla)', () => {
     expect(CV.genderOf(sv('M'))).toBe('M'); expect(CV.genderOf(sv('F'))).toBe('F'); expect(CV.cvSrc('M')).toContain('erkek.mp4'); expect(CV.cvSrc('F')).toContain('kadin.mp4');
