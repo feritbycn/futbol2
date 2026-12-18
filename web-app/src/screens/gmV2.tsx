@@ -138,7 +138,7 @@ export function GlobalMarketScreen() {
   };
   const toggleFav = async (id: string, on: boolean) => { await api('POST', '/api/gm/fav', { id, on }); await load(); };
   const sortVal = sort || (tab === 'auction' ? 'ending' : (Object.values(applied).some((v) => v !== '') ? 'cheap' : 'new'));
-  const TABS: [Tab, string, string][] = [['sale', 'Satılık', 'For sale'], ['auction', 'Açık Artırma', 'Auctions'], ['mine', 'İlanlarım', 'My listings'], ['bids', 'Tekliflerim', 'My bids'], ['favs', 'Favoriler', 'Favorites'], ['hist', 'Geçmiş', 'History']];
+  const TABS: [Tab, string, string][] = [['sale', 'Satılık', 'For sale'], ['auction', 'Açık Artırma', 'Auctions'], ['mine', 'İlanlarım', 'My listings'], ['bids', 'Tekliflerim', 'My bids'], ['favs', 'Favoriler', 'Favorites']];
   const pct = 5;
 
   return <Page title={L('Global Pazar', 'Global Market')} back><div className="gm-root">
@@ -195,9 +195,10 @@ function BidCard({ b, inc, busy, onBid, onBuyNow }: { b: any; inc: number; busy:
     {b.status === 'outbid' && <BidBox min={b.minNext} inc={inc} busy={busy} onSubmit={(a) => onBid({ id: b.id, snap: b.snap }, a)} />}{b.buyNow && (b.status === 'outbid' || b.status === 'leading') ? <button className="btn sm full" style={{ marginTop: 6 }} disabled={busy} onClick={() => onBuyNow?.({ id: b.id, snap: b.snap, price: b.buyNow })}>{L('Hemen Al', 'Buy now')} — {money(b.buyNow)} Altın</button> : null}</div>;
 }
 function MyListing({ l, pct, onDetail }: { l: any; pct: number; onDetail: () => void }) {
-  const tr = getLang() === 'tr'; const st = listStatus(l); const c = SCOL[st] || '#9ca3af'; const com = Math.round((l.price * pct) / 100);
+  const tr = getLang() === 'tr'; const mySave = useStore((x) => x.save); const cost = mySave ? M.buyCostOf(mySave, l.assetId) : undefined; const cur = l.top?.amount ?? l.price; const st = listStatus(l); const c = SCOL[st] || '#9ca3af'; const com = Math.round((l.price * pct) / 100);
   return <div className="card gm-card" style={{ borderColor: c }}><Face snap={l.snap} view={l.card} id={l.assetId} /><div className="gm-badge" style={{ background: c + '33', color: c, borderColor: c }}>{(tr ? STATUS_TR : STATUS_EN)[st] || st}{l.kind === 'auction' ? ` · ${L('Açık artırma', 'Auction')}` : ''}</div>
     <div className="gm-price">{money(l.top?.amount ?? l.price)} Altın{l.kind === 'auction' ? <small> {L('(güncel)', '(current)')}</small> : null}</div><div className="sm">{L('Komisyon', 'Fee')} %{pct}: {money(com)} · {L('Net kazanç', 'Net')}: <b>{money(l.price - com)} Altın</b></div>
+    <CostLine cost={cost} net={cur - Math.round((cur * pct) / 100)} />
     {l.kind === 'auction' && <div className="sm" style={{ marginTop: 4, display: 'grid', gap: 2 }}>
       <div>{L('Başlangıç fiyatı', 'Start price')}: <b>{money(l.startPrice ?? l.price)}</b>{l.buyNow ? <> · {L('Hemen Al', 'Buy now')}: <b>{money(l.buyNow)}</b></> : null}</div>
       <div>{L('Toplam teklif', 'Total bids')}: <b>{l.bids || 0}</b>{l.bidders ? <> · {L('Teklif veren', 'Bidders')}: <b>{l.bidders}</b></> : null}{l.top ? <> · {L('En yüksek teklif', 'Highest bid')}: <b>{money(l.top.amount)} Altın</b></> : null}</div>
@@ -210,18 +211,24 @@ function MyListing({ l, pct, onDetail }: { l: any; pct: number; onDetail: () => 
 
 // ---------------------------------------------------------------- satış (Hemen Sat / Sabit Fiyat / Açık Artırma)
 const DURS = [12, 24, 48, 72];
+/** V4.3.85: alış fiyatı ve (varsa) kâr/zarar satırı */
+function CostLine({ cost, net }: { cost?: number; net?: number }) {
+  if (!cost) return null; const d = net == null ? null : net - cost;
+  return <div className="sm" style={{ marginTop: 2 }}>{L('Alış fiyatı', 'Bought for')}: <b>{money(cost)} Altın</b>{d == null ? null : <> · {d >= 0 ? L('Kâr', 'Profit') : L('Zarar', 'Loss')}: <b style={{ color: d >= 0 ? '#34d399' : '#f87171' }}>{d >= 0 ? '+' : '−'}{money(Math.abs(d))} Altın</b></>}</div>;
+}
 function SellList({ s, pid, onDone }: { s: G.Save; pid?: string; onDone: () => void }) {
   const [pick, setPick] = useState<{ p: any; mode: 'fixed' | 'auction' | 'instant' } | null>(null);
   const sellable = s.players.filter((p) => (pid ? p.id === pid : M.canList(s, p).ok && !isListed(s, p.id))); /* V4.3.78: 'Futbolcu sat' listesinde yalnız satılabilir oyuncular (belirli oyuncu açıldıysa gerekçesiyle gösterilir) */
   if (!pid && sellable.length === 0) return <p className="sm mut" style={{ padding: 12 }}>{L('Şu an satılabilir futbolcun yok. İlk 11 ve ilanda olanlar listelenmez.', 'No sellable players right now. Starting XI and listed players are hidden.')}</p>;
   return <div className="gm-grid">{sellable.map((p) => { const c = M.canList(s, p); const listed = isListed(s, p.id);
     return <div className="card gm-card" key={p.id}><Face snap={M.snapOf(p)} view={{ stars: p.stars, level: p.level, portrait: p.portrait, attrs: p.attrs, skills: p.skills, altPositions: p.altPositions, foot: p.foot, weakFoot: p.weakFoot, heightCm: p.heightCm, form: p.form }} id={p.id} />
+      <CostLine cost={M.buyCostOf(s, p.id)} />
       {listed ? <div className="sm mut">{L('Bu futbolcu şu an ilanda.', 'Already listed.')}</div> : c.ok ? <div className="gm-sellbtns"><button className="btn sm pk-go" onClick={() => setPick({ p, mode: 'instant' })}>{L('Hemen Sat', 'Instant Sell')}</button><button className="btn sm" onClick={() => setPick({ p, mode: 'fixed' })}>{L('Sabit Fiyatla Sat', 'Fixed price')}</button><button className="btn sm sec" onClick={() => setPick({ p, mode: 'auction' })}>{L('Açık Artırmaya Koy', 'Auction')}</button></div>
         : <div className="sm mut">{c.err === 'review' ? L('Kaynağı bilinmeyen kayıt incelemeye alınır; otomatik uygun sayılmaz.', 'Unknown source: reviewed, never auto-eligible.') : c.err === 'loaned' ? L('Kiralık oyuncu satılamaz.', 'Loaned players cannot be sold.') : c.err === 'in_xi' ? L('İlk 11\'de oynuyor: önce kadrodan çıkar (yedeğe al), sonra satışa koy.', 'In your starting XI: remove them from the lineup first.') : L('Bu kart satışa uygun değil (kariyere bağlı).', 'This card is not eligible (career-bound).')}</div>}</div>; })}
     {pick && <SellModal p={pick.p} mode={pick.mode} onClose={() => setPick(null)} onDone={() => { setPick(null); onDone(); }} />}</div>;
 }
 function SellModal({ p, mode, onClose, onDone }: { p: any; mode: 'fixed' | 'auction' | 'instant'; onClose: () => void; onDone: () => void }) {
-  const notify = useStore((x) => x.notify); const base = nearestValid(M.refOf(p)).down; const [price, setPrice] = useState(String(base)); const [bnow, setBnow] = useState(''); const [hours, setHours] = useState(24); const [busy, setBusy] = useState(false); const [quote, setQuote] = useState<{ value: number; capLeft: number } | null>(null); const [qerr, setQerr] = useState('');
+  const notify = useStore((x) => x.notify); const cost = M.buyCostOf(useStore.getState().save!, p.id); const base = nearestValid(M.refOf(p)).down; const [price, setPrice] = useState(String(base)); const [bnow, setBnow] = useState(''); const [hours, setHours] = useState(24); const [busy, setBusy] = useState(false); const [quote, setQuote] = useState<{ value: number; capLeft: number } | null>(null); const [qerr, setQerr] = useState('');
   const body = () => ({ assetId: p.id, source: M.sourceOf(p), snap: M.snapOf(p), card: p });
   useEffect(() => { if (mode !== 'instant') return; let ok = true; void api('POST', '/api/gm/instant/quote', body()).then((r) => { const d: any = r.data; if (!ok) return; if (d?.ok) setQuote({ value: d.value, capLeft: d.capLeft }); else setQerr(errMsg(d?.err || d?.error, (r as any).status)); }); return () => { ok = false; }; }, []);
   const n = Number(price); const bn = Number(bnow); const bnOk = mode !== 'auction' || bnow === '' || (isValidPrice(bn) && bn > n); const valid = isValidPrice(n) && bnOk; const com = valid ? Math.round(n * 0.05) : 0;
@@ -233,7 +240,7 @@ function SellModal({ p, mode, onClose, onDone }: { p: any; mode: 'fixed' | 'auct
   };
   return <Modal onClose={onClose}><div className="gm-sell"><b>{p.name}</b> · GEN {p.ovr}
     {mode === 'instant' ? <>
-      <h3>{L('Hemen Sat', 'Instant Sell')}</h3>{qerr ? <div className="gm-ferr">{qerr}</div> : !quote ? <div className="sm mut">…</div> : <><div className="gm-price">{money(quote.value)} Altın</div><div className="sm mut">{L('Sisteme anında satış değeri (net). İlan oluşturulmaz; kart kadronuzdan çıkar.', 'Net instant-sale value. No listing is created; the card leaves your squad.')} {L(`Bugün kalan limit: ${money(quote.capLeft)} Altın.`, `Daily limit left: ${money(quote.capLeft)} Altın.`)}</div>
+      <h3>{L('Hemen Sat', 'Instant Sell')}</h3>{qerr ? <div className="gm-ferr">{qerr}</div> : !quote ? <div className="sm mut">…</div> : <><div className="gm-price">{money(quote.value)} Altın</div><CostLine cost={cost} net={quote.value} /><div className="sm mut">{L('Sisteme anında satış değeri (net). İlan oluşturulmaz; kart kadronuzdan çıkar.', 'Net instant-sale value. No listing is created; the card leaves your squad.')} {L(`Bugün kalan limit: ${money(quote.capLeft)} Altın.`, `Daily limit left: ${money(quote.capLeft)} Altın.`)}</div>
         <div className="gm-actions"><button className="btn sm pk-go" disabled={busy || quote.value > quote.capLeft} onClick={confirmInstant}>{L('Onayla ve Sat', 'Confirm & sell')}</button><button className="btn sm sec" onClick={onClose}>{L('Vazgeç', 'Cancel')}</button></div></>}</>
     : <>
       <h3>{mode === 'auction' ? L('Açık Artırmaya Koy', 'Start an auction') : L('Sabit Fiyatla Sat', 'Sell at a fixed price')}</h3>
@@ -241,6 +248,7 @@ function SellModal({ p, mode, onClose, onDone }: { p: any; mode: 'fixed' | 'auct
       {mode === 'auction' && <label className="sm">{L('Hemen Al fiyatı (Altın, isteğe bağlı)', 'Buy-now price (Altın, optional)')}<input className="inp" inputMode="numeric" placeholder={L('Boş bırak: yalnız açık artırma', 'Empty: auction only')} value={bnow} onChange={(e) => setBnow(e.target.value.replace(/[^0-9]/g, ''))} />{bnow !== '' && !bnOk && <span className="gm-ferr">{L('Başlangıç fiyatından yüksek ve geçerli basamakta olmalı.', 'Must be above the start price and a valid step.')}</span>}{bnow !== '' && bnOk && <span className="mut">{L(`Alıcı bu fiyatı ödeyerek açık artırmayı beklemeden alabilir. Net kazanç: ${money(bn - Math.round(bn * 0.05))} Altın`, `A buyer can pay this price to skip the auction. Net: ${money(bn - Math.round(bn * 0.05))} Altın`)}</span>}</label>}
       <div className="sm mut"><SellRef p={p} /></div>
       <div className="gm-durs" role="radiogroup" aria-label={L('İlan süresi', 'Duration')}>{DURS.map((h) => <button key={h} role="radio" aria-checked={hours === h} className={`btn sm ${hours === h ? '' : 'sec'}`} onClick={() => setHours(h)}>{h} {L('saat', 'h')}</button>)}</div>
+      <CostLine cost={cost} net={valid ? n - com : undefined} />
       <div className="sm">{valid ? <>{L('Komisyon', 'Fee')} %5: {money(com)} · {L('Net kazanç', 'Net')}: <b>{money(n - com)} Altın</b></> : <span className="gm-ferr">{L('Geçerli bir fiyat gir (örn. 11.000).', 'Enter a valid price (e.g. 11,000).')}</span>}</div>
       <div className="sm mut">{L('Fiyat ve süre sonradan değiştirilemez; ilan geri çekilemez. Süre ilan yayınlandığında başlar (5 dk yayın döngüsü).', 'Price and duration cannot be changed and the listing cannot be withdrawn. The timer starts at publication (5-minute cycle).')}</div>
       <div className="gm-actions"><button className="btn sm pk-go" disabled={busy || !valid} onClick={confirmList}>{L('Satışa Çıkar', 'List')}</button><button className="btn sm sec" onClick={onClose}>{L('Vazgeç', 'Cancel')}</button></div></>}</div></Modal>;

@@ -6,12 +6,12 @@ import { useStore } from './store';
 import { listedMap } from './gmSync';
 
 /** V4.3.44: Global Pazar teslimat senkronu. Sunucu kutusu: alıcıya KART teslimi, satıcıdan KALDIRMA emri. İdempotent uygulanır ve ack edilir. */
-export const applyInbox = (s: Save, box: { receive: { id: string; assetId: string; card: Player }[]; remove: { id: string; assetId: string }[]; gold?: { id: string; amount: number }[] }): { got: number; gone: number; ack: string[] } => {
+export const applyInbox = (s: Save, box: { receive: { id: string; assetId: string; card: Player; price?: number; at?: number }[]; remove: { id: string; assetId: string }[]; gold?: { id: string; amount: number }[] }): { got: number; gone: number; ack: string[] } => {
   let got = 0, gone = 0; const ack: string[] = [];
   /* V4.3.56: pazar işlemlerinin Altın farkı (alım/teklif = eksi, satış/iade = artı) üst çubuktaki Altın'a işlenir; ack'lenene kadar sunucuda kalır */
   for (const g of box.gold || []) { const a = Math.trunc(Number(g.amount)); if (Number.isFinite(a) && a !== 0) { const a2: any = s; a2.money = Math.max(0, Math.floor(Number(a2.money) || 0) + a); } ack.push(g.id); }
-  for (const r of box.remove) { const i = s.players.findIndex((p) => p.id === r.assetId); if (i >= 0) { s.players.splice(i, 1); delete (s.purchases || {})[r.assetId]; gone++; } delete listedMap(s)[r.assetId]; ack.push(r.id); }
-  for (const r of box.receive) { if (r.card && r.card.id === r.assetId && !s.players.some((p) => p.id === r.assetId)) { const c = { ...r.card, fitness: 100, injury: null, suspension: 0, ...({ _src: 'normal_transfer' } as object) } as Player; s.players.push(c); got++; } if (r.card && r.card.id === r.assetId) ack.push(r.id); }
+  for (const r of box.remove) { const i = s.players.findIndex((p) => p.id === r.assetId); if (i >= 0) { s.players.splice(i, 1); delete (s.purchases || {})[r.assetId]; gone++; } delete ((s as any).gmCost || {})[r.assetId]; delete listedMap(s)[r.assetId]; ack.push(r.id); }
+  for (const r of box.receive) { if (r.card && r.card.id === r.assetId && !s.players.some((p) => p.id === r.assetId)) { const c = { ...r.card, fitness: 100, injury: null, suspension: 0, ...({ _src: 'normal_transfer' } as object) } as Player; s.players.push(c); got++; const pr = Math.trunc(Number(r.price)); if (Number.isFinite(pr) && pr > 0) ((s as any).gmCost ||= {})[r.assetId] = { price: pr, at: Number(r.at) || Date.now() }; /* V4.3.85: Pazar alış fiyatı (kart içinde değil; satıcının fiyatı alıcıya sızmaz) */ } if (r.card && r.card.id === r.assetId) ack.push(r.id); }
   if (gone || got) G.repairLineup(s); return { got, gone, ack };
 };
 let busy = false;
