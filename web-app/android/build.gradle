@@ -4,6 +4,7 @@ buildscript {
     
     repositories {
         google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } // V4.3.125: Maven Central 429 hız sınırına karşı Google yansısı (önce denenir)
         mavenCentral()
     }
     dependencies {
@@ -20,6 +21,7 @@ apply from: "variables.gradle"
 allprojects {
     repositories {
         google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } // V4.3.125: Maven Central 429 hız sınırına karşı Google yansısı (önce denenir)
         mavenCentral()
     }
 }
