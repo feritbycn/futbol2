@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import express from 'express';
 import http from 'node:http';
 import * as CV from '../web-app/src/game/champVideo';
-import { fitFont, videoRect } from '../web-app/src/ui/ChampionVideo';
+import { fitFont, videoRect, coverRect } from '../web-app/src/ui/ChampionVideo';
 import { registerRoles } from '../server/src/rolesRoutes';
 const rd = (p: string) => readFileSync(p, 'utf8'); const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex');
 const sv = (g: any, lg = 'M-TR-1') => ({ club: { name: 'Yeni FK', gender: g }, leagueId: lg } as any);
@@ -34,10 +34,11 @@ describe('V4.3.97 şampiyonluk videosu', () => {
   });
   it('kulüp adı: gerçek görüntü dikdörtgenine göre; uzun ad taşmadan küçülür; her ekran oranında yatay ortalı', () => {
     for (const [cw, ch] of [[1280, 720], [2400, 1080], [800, 360], [1024, 1366], [640, 640]]) { const r = videoRect(cw, ch, 1280, 720); expect(r.w / r.h).toBeCloseTo(16 / 9, 3); expect(r.x).toBeGreaterThanOrEqual(0); expect(r.y).toBeGreaterThanOrEqual(0); expect(r.x + r.w).toBeLessThanOrEqual(cw + 1e-6); expect(r.y + r.h).toBeLessThanOrEqual(ch + 1e-6); expect(r.x + r.w / 2).toBeCloseTo(cw / 2, 3); }
+    for (const [cw, ch] of [[2576, 1160], [1280, 720], [800, 600], [1024, 1366]]) { for (const g of ['M', 'F'] as const) { const q = CV.CV_CFG[g]; const r = coverRect(cw, ch, 1280, 720, q.cx, q.cy); expect(r.x).toBeLessThanOrEqual(1e-6); expect(r.y).toBeLessThanOrEqual(1e-6); expect(r.x + r.w).toBeGreaterThanOrEqual(cw - 1e-6); expect(r.y + r.h).toBeGreaterThanOrEqual(ch - 1e-6); const ty = r.y + r.h * q.cy, tx = r.x + r.w * q.cx; expect(ty).toBeGreaterThan(0); expect(ty).toBeLessThan(ch); expect(tx).toBeGreaterThan(0); expect(tx).toBeLessThan(cw); } }
     const r = videoRect(1280, 720, 1280, 720); const base = r.h * 0.05; const maxW = r.w * 0.52; expect(fitFont('FK', base, maxW)).toBe(base); const long = 'Anadolu Yıldızları Spor Kulübü Gençlik ve Gelecek Derneği'; const f = fitFont(long, base, maxW); expect(f).toBeLessThan(base); expect(f).toBeGreaterThanOrEqual(8);
   });
   it('oynatıcı: sesli başlatma, "Kutlamayı Atla" + hızlı ileri ikonu, ayrı ses aç/kapa, güvenli alan, kaydırma kilidi, ses geri yükleme', () => {
-    const c = rd('web-app/src/ui/ChampionVideo.tsx'); expect(c).toContain('Kutlamayı Atla'); expect(c).toContain('M3 5v14l8.5-7L3 5zm9 0v14l8.5-7L12 5z'); expect(c).toContain('cv-mute'); expect(c).toContain('v.muted = false'); expect(c).not.toMatch(/<video[^>]*\smuted[\s>=]/); expect(c).toContain('max(8px, env(safe-area-inset-${side}'); expect(c).toContain("b.style.overflow = 'hidden'"); expect(c).toContain('holdSfx(true)'); expect(c).toContain('holdSfx(false)'); expect(c).toContain("objectFit: 'contain'"); expect(c).toContain("o.lock('landscape')");
+    const c = rd('web-app/src/ui/ChampionVideo.tsx'); expect(c).toContain('Kutlamayı Atla'); expect(c).toContain('M3 5v14l8.5-7L3 5zm9 0v14l8.5-7L12 5z'); expect(c).toContain('cv-mute'); expect(c).toContain('v.muted = false'); expect(c).not.toMatch(/<video[^>]*\smuted[\s>=]/); expect(c).toContain('max(8px, env(safe-area-inset-${side}'); expect(c).toContain("b.style.overflow = 'hidden'"); expect(c).toContain('holdSfx(true)'); expect(c).toContain('holdSfx(false)'); expect(c).toContain("objectFit: 'fill'"); expect(c).not.toContain('cv-tap'); expect(c).toContain('onPlaying'); expect(c).toContain('poster='); expect(c).toContain("o.lock('landscape')");
     expect(c).toContain('cfg.at + CV.NAME_DELAY'); expect(c).toContain('@keyframes cvNameIn'); expect(c).toContain('@keyframes cvNameShine'); expect(c).toContain('linear-gradient(100deg'); expect(CV.NAME_DELAY).toBeGreaterThan(0.3);
     expect(c.indexOf('cv-mute')).toBeLessThan(c.indexOf('cv-skip')); // ses düğmesi atla düğmesinin soluna
   });
