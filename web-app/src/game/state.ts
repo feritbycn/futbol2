@@ -629,7 +629,7 @@ export function notifications(s: Save): Notif[] {
   const injL = s.players.filter((p) => p.injury), inj = injL.length; if (inj) out.push({ icon: 'injury', key: 'notif.injured', p: { n: inj }, go: inj === 1 ? 'roster' : 'team', params: inj === 1 ? { pid: injL[0].id } : undefined });
   const susL = s.players.filter((p) => p.suspension > 0), sus = susL.length; if (sus) out.push({ icon: 'redcard', key: 'notif.suspended', p: { n: sus }, go: sus === 1 ? 'roster' : 'team', params: sus === 1 ? { pid: susL[0].id } : undefined });
   const ret = s.players.filter((p) => p.suspension === 1).length; if (ret) out.push({ icon: 'redcard', key: 'notif.discReturn', p: { n: ret }, go: 'discipline' });
-  if (s.offers?.length) out.push({ icon: 'swap', key: 'notif.offers', p: { n: s.offers.length }, go: 'transfer' });
+  if (s.offers?.length) out.push({ icon: 'swap', key: 'notif.offers', p: { n: s.offers.length }, go: 'gmarket' });
   const dev = s.players.filter((p) => canStarUp(p).ok).length; if (dev) out.push({ icon: 'star', key: 'notif.starReady', p: { n: dev }, go: 'development' });
   const f = myFixture(s); if (f) { const oid = f.home === MY_ID ? f.away : f.home; out.push({ icon: 'ball', key: 'notif.match', p: { opp: clubDef(s, oid)?.name || oid, round: f.round, ha: f.home === MY_ID ? 'İç saha' : 'Deplasman', left: etaTxt(s) }, go: 'matches', sig: `match:${f.id}` }); }
   if (seasonOver(s)) out.push({ icon: 'trophy', key: 'notif.seasonEnd', go: 'seasonEnd' });

@@ -1,7 +1,7 @@
 // V4.3.47 — Global Pazar V2 arayüzü: Satılık / Açık Artırma / İlanlarım / Tekliflerim / Favoriler / Geçmiş.
 // Tüm kararlar sunucudadır (fiyat, süre, teklif, emanet, iade); burası yalnız gösterir ve açık onayla istek gönderir. Kartı çevirmek ASLA satın alma/teklif tetiklemez.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { NATIONALITIES, countryName, isValidPrice, nearestValid, type Player } from '@fi/shared';
+import { NATIONALITIES, countryName, isValidPrice, nearestValid, transferTax, type Player } from '@fi/shared';
 import { getLang, t } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
@@ -89,6 +89,17 @@ const listStatus = (l: any) => (l.status === 'active' && l.kind === 'auction' &&
 const BID_TR: Record<string, string> = { leading: 'En Yüksek Teklif Senin', outbid: 'Geçildin', won: 'Kazandın', lost: 'Kaybettin', expired: 'Süresi Doldu' };
 const BID_EN: Record<string, string> = { leading: 'You hold the top bid', outbid: 'Outbid', won: 'You won', lost: 'You lost', expired: 'Expired' };
 
+/** V4.3.60: Transfer rozeti "gelen teklif" sayar; teklifler artık Global Pazar'ın en üstünde görünür ve oradan kabul/red edilir. */
+function IncomingOffers() {
+  const s = useStore((x) => x.save as G.Save); const mut = useStore((x) => x.mutate); const notify = useStore((x) => x.notify); const celebrate = useStore((x) => x.celebrate);
+  const list = ((s as any)?.offers || []).filter((o: any) => s.players.some((p) => p.id === o.playerId)); if (!list.length) return null;
+  const accept = async (o: any, p: Player) => { if (!(await askConfirm(L(`${p.name} ${o.club} kulübüne ${money(o.price)} Altın karşılığında satılsın mı? (Vergi: ${money(transferTax(o.price))} Altın). Bu işlem geri alınamaz.`, `Sell ${p.name} to ${o.club} for ${money(o.price)}? This cannot be undone.`), { ok: L('Sat', 'Sell'), no: L('Vazgeç', 'Cancel') }))) return; const r = mut((x: G.Save) => G.acceptOffer(x, o.id)); if (r.ok) celebrate({ kind: 'sell', title: 'fx.sell', sub: `+${money(r.net)}` }); else notify(t(r.err || 'common.error')); };
+  return <div className="card gm-offers" role="region" aria-label={L('Gelen transfer teklifleri', 'Incoming transfer offers')}>
+    <div className="row" style={{ gap: 8, alignItems: 'center' }}><Icon name="swap" size={18} /><b className="gold">{L('Gelen transfer teklifleri', 'Incoming transfer offers')} ({list.length})</b></div>
+    {list.map((o: any) => { const p = s.players.find((x) => x.id === o.playerId) as Player; return <div className="gm-off" key={o.id}><div className="sp" style={{ minWidth: 0 }}><b>{p.name}</b><div className="sm mut">{p.position} · GEN {p.ovr} · {o.club}</div></div><div className="gm-offp"><b className="gold">{money(o.price)} Altın</b><small className="mut">{L('Vergi', 'Tax')}: {money(transferTax(o.price))}</small></div><div className="row" style={{ gap: 6 }}><button className="btn sm green" onClick={() => accept(o, p)}>{L('Kabul', 'Accept')}</button><button className="btn sm sec" onClick={() => mut((x: G.Save) => G.declineOffer(x, o.id))}>{L('Reddet', 'Decline')}</button></div></div>; })}
+  </div>;
+}
+
 export function GlobalMarketScreen() {
   const params = useStore((x) => x.params) as any; const s = useStore((x) => x.save)!, notify = useStore((x) => x.notify); const online = !!getSess(); const tr = getLang() === 'tr';
   const [tab, setTab] = useState<Tab>('sale'); const [selling, setSelling] = useState<boolean>(params?.tab === 'sell'); const [f, setF] = useState<F>(F0); const [applied, setApplied] = useState<F>(F0); const [ferr, setFerr] = useState<string | null>(null); const [showF, setShowF] = useState(false);
@@ -130,6 +141,7 @@ export function GlobalMarketScreen() {
   const pct = 5;
 
   return <Page title={L('Global Pazar', 'Global Market')} back><div className="gm-root">
+    <IncomingOffers />
     {enabled === false && <div className="card" style={{ borderColor: '#f59e0b' }}>{L('Global Pazar özelliği henüz yönetim tarafından açılmadı. İlanlar, özellik açılana kadar görünmez.', 'The Global Market feature has not been enabled by the admin yet. Listings stay hidden until then.')}</div>}
     <div className="gm-head"><span className="gm-wallet"><Icon name="coin" size={14} /> {L('Ödeme: üst çubuktaki Altın', 'Pay with your Altın')}</span><span className="sm mut gm-note">{L('Satıcı kimliği, klan ve ilan kodu gösterilmez.', 'Seller identity, clan and listing codes are hidden.')} {L(`Komisyon %${pct}`, `Commission ${pct}%`)}</span></div>
     <div className="seg scroll gm-tabs" role="tablist">{TABS.map(([k, a, b]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setSelling(false); setItems([]); }}>{tr ? a : b}</button>)}</div>
