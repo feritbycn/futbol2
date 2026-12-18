@@ -96,6 +96,7 @@ import { registerAdminOps } from './adminOpsRoutes';
 import { levelOf } from './levelSource';
 import { eraseAccount } from './accountErase';
 import { deletePage } from './deletePage';
+import { privacyPage, termsPage } from './legal';
 import { OAuth, callbackPage, type Provider } from './oauth';
 import { Support } from './support';
 import { registerSupport } from './supportRoutes';
@@ -215,6 +216,8 @@ export function createApp(store: Store, cfg: Cfg) {
     if (!ok) return res.status(401).json({ error: p.data.reauth ? 'reauth_required' : 'bad_credentials' });
     const r: any = await doErase(u.id); if (r.error) return res.status(409).json(r); res.json({ ok: true, removed: r.removed, leaderTransferred: !!r.clan?.newLeader });
   });
+  app.get('/gizlilik', (_q, r) => { r.setHeader('Cache-Control', 'public, max-age=300'); r.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"); r.type('html').send(privacyPage()); });
+  app.get('/kosullar', (_q, r) => { r.setHeader('Cache-Control', 'public, max-age=300'); r.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"); r.type('html').send(termsPage()); });
   // Dış web silme talebi sayfası (Google Play "hesap silme URL'si"): uygulamaya erişemeyen kullanıcı kullanıcı adı + şifre ile silebilir.
   app.get('/hesap-sil', (_q, r) => { r.setHeader('Cache-Control', 'no-store'); r.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"); r.type('html').send(deletePage()); });
   app.post('/api/account/delete-web', authLimit, async (q, r) => {

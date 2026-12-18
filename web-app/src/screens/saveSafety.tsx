@@ -6,7 +6,7 @@ import * as SG from '../game/saveguard';
 import * as CS from '../game/cloudsave';
 import { Icon, Modal } from '../ui/common';
 import { Page } from './main';
-import { api, getSess, setSess } from '../game/online';
+import { api, getSess, setSess, serverUrl } from '../game/online';
 import * as OA from '../game/oauthClient';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -47,11 +47,19 @@ export function SaveCenter() {
     {conf && <Modal onClose={() => setConf(null)}><b>{L('İki cihaz çakışması', 'Two-device conflict')}</b><div className="sm" style={{ margin: '6px 0' }}>{L('Bulutta bu cihazdan farklı bir kayıt var. Hangisini tutmak istiyorsun? Diğeri yedeklenir, silinmez.', 'The cloud holds a different save than this device. Which to keep? The other is backed up, not deleted.')}</div>
       {conf.remote && <div className="sm mut">{L('Bulut', 'Cloud')}: rev {conf.remote.rev} · {fmt(conf.remote.savedAt)} | {L('Bu cihaz', 'This device')}: rev {st.rev} · {st.lastOkAt ? fmt(st.lastOkAt) : '-'}</div>}
       <div className="row" style={{ gap: 6, marginTop: 8 }}><button className="btn" disabled={busy} onClick={pull}>{L('Bulutu al', 'Use cloud')}</button><button className="btn sec" disabled={busy} onClick={() => push(true)}>{L('Bu cihazı tut', 'Keep this device')}</button></div></Modal>}
+    <LegalLinks />
     <AccountActions />
     {showImp && <Modal onClose={() => setShowImp(false)}><b>{L('Kaydı içe aktar', 'Import save')}</b><textarea className="input" style={{ width: '100%', minHeight: 120 }} value={imp} onChange={(e) => setImp(e.target.value)} placeholder={L('Dışa aktarılan JSON metnini yapıştır', 'Paste exported JSON')} /><button className="btn" style={{ marginTop: 6 }} onClick={doImport}>{L('İçe aktar', 'Import')}</button></Modal>}
   </Page>);
 }
 
+function LegalLinks() {
+  const base = serverUrl(); const go = (p: string) => OA.openExternal(`${base}${p}`);
+  return (<div className="card"><b>{L('Yasal', 'Legal')}</b>
+    <button className="btn sec full" style={{ marginTop: 6, minHeight: 44 }} disabled={!base} onClick={() => go('/gizlilik')}>{L('Gizlilik Politikası', 'Privacy Policy')}</button>
+    <button className="btn sec full" style={{ marginTop: 6, minHeight: 44 }} disabled={!base} onClick={() => go('/kosullar')}>{L('Kullanım Koşulları ve Topluluk Kuralları', 'Terms and Community Rules')}</button>
+    <button className="btn sec full" style={{ marginTop: 6, minHeight: 44 }} disabled={!base} onClick={() => go('/hesap-sil')}>{L('Hesap Silme Sayfası (web)', 'Account Deletion Page (web)')}</button></div>);
+}
 function AccountActions() {
   const notify = useStore((x) => x.notify); const [pw, setPw] = useState(''), [conf, setConf] = useState(''), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [prov, setProv] = useState<{ google: boolean; facebook: boolean }>({ google: false, facebook: false }), [idents, setIdents] = useState<string[]>([]), [reauth, setReauth] = useState(false);
   const sess = getSess(); useEffect(() => { if (!open || !sess) return; void OA.providers().then(setProv); void OA.identities().then((r) => setIdents((r?.identities || []).map((i) => i.provider))); }, [open]);
