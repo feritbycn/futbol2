@@ -58,7 +58,7 @@ async function pushClub(api: any, s: Save) {
     const c: any = s.club; if (!c || (s as any).pendingClub || !c.name || !c.colors || !c.emblem) return;
     const body = { name: String(c.name).slice(0, 28), short: String(c.short || c.name).slice(0, 4).padEnd(2, 'X'), country: String(c.country || 'TR').slice(0, 2), gender: c.gender === 'F' ? 'F' : 'M', colors: [c.colors[0], c.colors[1]], emblem: { shape: +c.emblem.shape || 0, icon: +c.emblem.icon || 0, pattern: +c.emblem.pattern || 0 } };
     const cr = { colors: body.colors, emblem: body.emblem, ...(c.logo ? { logo: String(c.logo) } : {}) }; const cs = JSON.stringify(cr); if (cs !== lastCrestSig) { const k = await api('PUT', '/api/me/crest', cr); if (k.ok) lastCrestSig = cs; } // logo, takım adı kaydından bağımsız: ad çakışsa da sohbette logo görünür
-    const sig = JSON.stringify(body); if (sig === lastClubSig) return; const r = await api('POST', '/api/club', body); if (r.ok) lastClubSig = sig;
+    const sig = JSON.stringify(body); if (sig === lastClubSig) return; const r = await api('POST', '/api/club', body); if (r.ok || (r as any).status === 409) lastClubSig = sig; /* 409: kulüp adı başkasında; aynı istek tekrar tekrar denenmez (ad değişince yeniden denenir) */
   } catch { /* sessiz: bir sonraki eşitlemede yeniden denenir */ }
 }
 export async function syncNow(): Promise<boolean> {
