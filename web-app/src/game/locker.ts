@@ -19,7 +19,7 @@ export const satOf = (s: Save, id: string): PSat => { const l = lOf(s); return (
 /** Beklenen rol: kadro OVR sırasına göre ilk 11 = ilk 11 bekler, 12–16 rotasyon, kalanı yedek. */
 export function roleOf(s: Save, id: string): 'star' | 'rot' | 'fringe' { const r = [...s.players].sort((a, b) => b.ovr - a.ovr).findIndex((x) => x.id === id); return r < 11 ? 'star' : r < 16 ? 'rot' : 'fringe'; }
 /** Maaş memnuniyeti: mevcut maaş / oyuncunun bugünkü talebi (1.0 → 85, 0.7 → 40, ≥1.2 → 100). */
-export function wageSat(s: Save, p: Player) { const need = Math.max(1, S.weeklySalaryLegacy(p.marketValue) * K.perfFactor(p)); /* V4.3.116: tatmin ölçüsü eski maaş ölçeğinde kalır (imzalı sözleşmeler geriye dönük değişmez) */ return Math.round(clamp(85 + (p.contract.salary / need - 1) * 150)); }
+export function wageSat(s: Save, p: Player) { const need = Math.max(1, S.weeklySalary(p.marketValue) * K.perfFactor(p)); /* V4.3.116: tatmin, yeni (GEN bazlı) maaş ölçeğine göre; eski imzalı sözleşmeler yüksek olduğundan memnun kalır */ return Math.round(clamp(85 + (p.contract.salary / need - 1) * 150)); }
 export const moodOf = (s: Save, p: Player) => Math.round(clamp(satOf(s, p.id).play * 0.45 + wageSat(s, p) * 0.25 + p.morale * 0.3));
 export function reasonOf(s: Save, p: Player): Reason { const sat = satOf(s, p.id), w = wageSat(s, p); const m = moodOf(s, p); if (m >= 70) return 'ok'; if (sat.play < 50 && roleOf(s, p.id) !== 'fringe') return 'bench'; if (w < 55) return 'wage'; if (sat.play < 60) return 'play'; return 'morale'; }
 /** Temel sorun: maaş memnuniyetsizliği, kadro dışı kalma, açık ayrılma isteği veya bu sezon bozulan söz. Ürün/reklam morali bu durumda en fazla CORE_MORALE_CAP'e çıkarır (sorunu örtmez). */
