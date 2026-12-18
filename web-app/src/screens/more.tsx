@@ -63,7 +63,7 @@ export function Finance() {
   return (
     <Page title={t('finance.title')} back>
       <div className="card center"><div className="sm mut">{t('finance.balance')}</div><div className="big gold">{s.money.toLocaleString()} Altın</div>{wages * 8 > s.money && <p style={{ color: 'var(--red)' }} className="sm"><Icon name="warn" size={13} /> {t('finance.warn')}</p>}</div>
-      <div className="card"><h3>{t('finance.weekly')} ({t('finance.matchday')})</h3>{row('finance.tv', tv)}{row('finance.sponsors', sponsor)}{row('finance.tickets', Math.round(STADIUM_STAGES[s.stadiumStage] * 0.4 * s.ticketPrice))}{row('finance.wages', -wages)}{row('finance.staffWages', -staff)}{row('finance.upkeep', -upkeep)}</div>
+      <div className="card"><h3>{t('finance.weekly')} ({t('finance.matchday')})</h3>{row('finance.tv', tv)}{row('finance.sponsors', sponsor)}{row('finance.tickets', Math.round(STADIUM_STAGES[s.stadiumStage] * 0.4 * s.ticketPrice))}{row('finance.staffWages', -staff)}{row('finance.upkeep', -upkeep)}</div>
       <p className="sm mut">{t('finance.safeguard')}</p>
     </Page>
   );

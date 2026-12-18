@@ -268,7 +268,7 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
     book(s, { cat: 'jerseys', amt: shop.kits, key: `kits:${s.season}:${R}` }); book(s, { cat: 'merch', amt: shop.goods, key: `goods:${s.season}:${R}` }); }
   for (const b of BIZ) if (b.weekly) { const r = bizWeekly(e, b, { fans: e.fans, sat: e.sat, tier: lg.tier, rep: e.rep }); if (r.lvl) { book(s, { cat: bizCat(b.id), amt: r.gross, key: `bizw:${b.id}:${s.season}:${R}` }); book(s, { cat: 'biz', amt: -(r.staff + r.maint), key: `bizwc:${b.id}:${s.season}:${R}` }); } }
   const wages = wageBill(s), staff = Math.round(S.crewWages(s) * cfg.costMult.staff * (e.austerity ? 0.85 : 1));
-  book(s, { cat: 'wages', amt: -wages, key: `wages:${s.season}:${R}` }); if (staff) book(s, { cat: 'staff', amt: -staff, key: `staff:${s.season}:${R}` });
+  /* V4.3.106: oyuncu maaşı HAFTALIK düşülmez; ödeme yalnız sözleşme yenilemede (imza primi, contracts.offer). `wages` değeri kredi limiti/kriz hesabı için kalır. */ void wages; if (staff) book(s, { cat: 'staff', amt: -staff, key: `staff:${s.season}:${R}` });
   const run = stadiumRunCosts(e, s.stadiumStage, lg.tier, myHome); book(s, { cat: 'maint', amt: -run.total, key: `run:${s.season}:${R}` });
   if (e.debt) { const pay = Math.min(e.debt.per, e.debt.left); book(s, { cat: 'loans', amt: -pay, key: `debt:${s.season}:${R}` }); e.debt.left -= pay; if (e.debt.left <= 0) e.debt = null; }
   Bank.collect(s); // 55/64: banka taksitleri (anahtarlı tek düşüm)

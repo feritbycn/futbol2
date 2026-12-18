@@ -289,7 +289,7 @@ export function FinanceCenter() {
   const wages = C.wageBill(s);
   const sums = (cats: readonly string[], sign: number) => cats.map((c) => [c, ledgerSum(e, (x) => x.season === s.season && x.cat === c && Math.sign(x.amt) === sign)] as const).map(([c, r]) => [c, sign > 0 ? r.inc : r.exp] as const).filter(([, v]) => v > 0);
   const inc = sums(INCOME_CATS, 1), exp = sums(EXPENSE_CATS, -1), incMax = Math.max(1, ...inc.map(([, v]) => v)), expMax = Math.max(1, ...exp.map(([, v]) => v));
-  const upcoming = [[t('fin.up.wages'), -wages], [t('fin.up.stadium'), -run], [t('fin.up.staff'), -Object.values(s.staff).reduce((a, b) => a + b * 150, 0)], [t('fin.up.sponsor'), e.sponsors.active.reduce((a, x) => a + sponsorPayment(x), 0)], [t('fin.up.tv'), lg.tvIncome]] as [string, number][];
+  const upcoming = [[t('fin.up.stadium'), -run], [t('fin.up.staff'), -Object.values(s.staff).reduce((a, b) => a + b * 150, 0)], [t('fin.up.sponsor'), e.sponsors.active.reduce((a, x) => a + sponsorPayment(x), 0)], [t('fin.up.tv'), lg.tvIncome]] as [string, number][];
   const expected = (() => { const nh = C.nextHome(s); return nh ? C.ticketForecast(s, nh).revenue : 0; })();
   return (
     <Page title={t('menu.finance')} back>
