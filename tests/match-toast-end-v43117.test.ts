@@ -25,3 +25,9 @@ describe('V4.3.117 maç sonu bildirimleri', () => {
     const m = fs.readFileSync('web-app/src/screens/main.tsx', 'utf8'); expect(m).not.toMatch(/more \|\| i < 3 \|\| Math\.abs\(i \+ 1 - myRank\)/); expect(m).toMatch(/lt-r/);
   });
 });
+describe('V4.3.117 finans raporu test bölümü', () => {
+  it('şampiyonluk test ekranında 1./2./3. örnek finans raporu düğmeleri var ve gerçek kayda yazmaz', () => {
+    const c = fs.readFileSync('web-app/src/screens/champTest.tsx', 'utf8');
+    expect(c).toContain('SeasonFinanceReport'); expect(c).toContain('[1, 2, 3] as const'); expect(c).toContain('readOnly'); expect(c).not.toMatch(/mutate|finHist|sealSeason/);
+  });
+});
