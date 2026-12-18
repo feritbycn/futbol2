@@ -9,6 +9,8 @@ export const CV_CFG: Record<CVGender, { file: string; at: number; cx: number; cy
   M: { file: 'erkek.mp4', at: 8.65, cx: 0.495, cy: 0.962, h: 0.05, maxW: 0.52 },
   F: { file: 'kadin.mp4', at: 9.75, cx: 0.508, cy: 0.905, h: 0.05, maxW: 0.52 },
 };
+/** Kulüp adı, "ŞAMPİYON" yazısı göründükten bu kadar saniye sonra efektle gelir. */
+export const NAME_DELAY = 0.75;
 export const cvSrc = (g: CVGender) => `./videos/${CV_CFG[g].file}`;
 /** Kayıtlı takım cinsiyeti (kulüp oluştururken seçilen). Eski kayıtlarda alan yoksa lig kimliğinden (M-/F-) okunur; ikisi de yoksa null → video OYNATILMAZ (yanlış video asla). */
 export function genderOf(s: Save | null | undefined): CVGender | null {

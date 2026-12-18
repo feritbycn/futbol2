@@ -38,6 +38,7 @@ describe('V4.3.97 şampiyonluk videosu', () => {
   });
   it('oynatıcı: sesli başlatma, "Kutlamayı Atla" + hızlı ileri ikonu, ayrı ses aç/kapa, güvenli alan, kaydırma kilidi, ses geri yükleme', () => {
     const c = rd('web-app/src/ui/ChampionVideo.tsx'); expect(c).toContain('Kutlamayı Atla'); expect(c).toContain('M3 5v14l8.5-7L3 5zm9 0v14l8.5-7L12 5z'); expect(c).toContain('cv-mute'); expect(c).toContain('v.muted = false'); expect(c).not.toMatch(/<video[^>]*\smuted[\s>=]/); expect(c).toContain('max(8px, env(safe-area-inset-${side}'); expect(c).toContain("b.style.overflow = 'hidden'"); expect(c).toContain('holdSfx(true)'); expect(c).toContain('holdSfx(false)'); expect(c).toContain("objectFit: 'contain'"); expect(c).toContain("o.lock('landscape')");
+    expect(c).toContain('cfg.at + CV.NAME_DELAY'); expect(c).toContain('@keyframes cvNameIn'); expect(c).toContain('@keyframes cvNameShine'); expect(c).toContain('linear-gradient(100deg'); expect(CV.NAME_DELAY).toBeGreaterThan(0.3);
     expect(c.indexOf('cv-mute')).toBeLessThan(c.indexOf('cv-skip')); // ses düğmesi atla düğmesinin soluna
   });
   it('tetikleyiciler: lig (sezon sonu) + kupa/turnuva; oynarken eski kutlama beklemeye alınır; test ekranı kayıt yazmaz', () => {
