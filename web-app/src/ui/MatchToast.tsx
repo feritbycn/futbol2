@@ -3,19 +3,22 @@ import * as MT from '../game/matchToasts';
 import { useStore } from '../game/store';
 import { VarIcon, VarReasonIcon } from './VarIcon';
 import { Whistle, type WhistleTone } from './Whistle';
-import { playEvent } from './sfx';
+import { playEvent, setSfxEnabled, setCrowdEnabled, setVolumes } from './sfx';
 import { VC } from '../game/varCfg';
 import { SubCard } from './SubBanner';
 
 const TONE: Partial<Record<MT.MKind, WhistleTone>> = { start: 'green', secondHalf: 'green', halftime: 'gold', fulltime: 'metal' };
 const SND: Partial<Record<MT.MKind, string>> = { start: 'kickoff', secondHalf: 'kickoff', halftime: 'halftime', fulltime: 'fulltime' };
+/** V4.3.88: maç arka planda (başka ekrandayken) oynanırken gol/kart/penaltı/sakatlık sesleri de çalar; canlı maç ekranı bunları kendisi çalar (çift ses olmasın). */
+const EVSND = new Set(['goal', 'penaltyScored', 'penaltyAwarded', 'penaltySaved', 'penaltyMissed', 'yellow', 'secondYellow', 'red', 'offside', 'injury', 'goalDisallowed']);
 function Count({ until }: { until: number }) { const [, f] = useState(0); useEffect(() => { const i = setInterval(() => f((n) => n + 1), 250); return () => clearInterval(i); }, []); const sec = Math.max(0, Math.ceil((until - Date.now()) / 1000)); return <b className="mt-cd">{String(Math.floor(sec / 60)).padStart(2, '0')}:{String(sec % 60).padStart(2, '0')}</b>; }
 const GLYPH: Record<MT.MKind, string> = { goal: '⚽', conceded: '⚽', yellow: '', red: '', offside: '⚑', varReview: 'VAR', varDecision: 'VAR', penalty: 'P', injury: '✚', sub: '⇄', halftime: 'II', fulltime: '■', start: '', secondHalf: '', phase: '▶' };
 /** Maç bildirim kapsülü: sabit konumlu, pointer-events:none, odak almaz, modal/karartma yok. Skor şeridinin hemen altında 36–44 px yüksekliğinde tek kapsül. */
 export function MatchToast() {
   useSyncExternalStore(MT.subscribe, MT.version); const t = MT.current(), out = MT.isLeaving(); const [top, setTop] = useState(8); const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!t) return; const h = document.querySelector('.hdr, .lv-top') as HTMLElement | null; if (h) setTop(Math.round(h.getBoundingClientRect().bottom) + 4); }, [t?.id]);
-  useEffect(() => { if (t && SND[t.kind] && !document.hidden) playEvent(SND[t.kind]!, 'notif'); }, [t?.id]);
+  const screenNow = useStore((x) => x.screen);
+  useEffect(() => { if (!t || document.hidden) return; const k = SND[t.kind] ?? (screenNow !== 'live' && t.snd && EVSND.has(t.snd) ? t.snd : undefined); if (!k) return; const st = useStore.getState().save?.settings as any; if (st) { setSfxEnabled(!!st.sound); setCrowdEnabled(st.crowd !== false); if (st.vol) setVolumes(st.vol); } playEvent(k, 'notif'); }, [t?.id]);
   const sv = useStore((x) => x.save); const mineP = t?.pid && sv ? (sv as any).players?.some((q: any) => q.id === t.pid) : false; const canOpen = !!mineP; const go = useStore((x) => x.go);
   const openP = () => { if (t?.pid) { MT.dismissCurrent(); go('roster', { pid: t.pid }); } };
   if (!t) return null;

@@ -10,7 +10,7 @@ export interface RawEv { sub?: SubInfo; oid?: string; pid?: string; until?: numb
 export interface Ctx { mySide: 'home' | 'away'; home: string; away: string; tr: boolean }
 import { varView, type VarView } from './varView';
 import { VC } from './varCfg';
-export interface MToast { sub?: SubInfo; pid?: string; until?: number; m: number; vv?: VarView;  id: number; key: string; kind: MKind; min: string; who: string; label: string; extra?: string; score?: [number, number]; home: string; away: string; dur: number; big: boolean; at: number; rid?: string }
+export interface MToast { snd?: string; sub?: SubInfo; pid?: string; until?: number; m: number; vv?: VarView;  id: number; key: string; kind: MKind; min: string; who: string; label: string; extra?: string; score?: [number, number]; home: string; away: string; dur: number; big: boolean; at: number; rid?: string }
 
 const IMPORTANT = new Set<MKind>(['start', 'secondHalf', 'phase', 'halftime', 'goal', 'conceded', 'red', 'penalty', 'varDecision', 'injury', 'fulltime']);
 const COMPACT = new Set<MKind>([...IMPORTANT, 'yellow', 'varReview', 'halftime', 'sub']);
@@ -54,7 +54,7 @@ export function toastFromEvent(e: RawEv, c: Ctx, mode: MNMode): Omit<MToast, 'id
   if (vv && kind === 'varReview') { label = `VAR · ${min}`; extra = vv.title; } if (vv && kind === 'varDecision') { label = `VAR · ${vv.decision}`; extra = [vv.title, vv.reason].filter(Boolean).join(' · '); }
   const key2 = e.type === 'shootoutKick' ? `${e.key.split(':')[0]}:soStart` : e.key;
   const pid = ['yellow', 'secondYellow', 'red', 'injury', 'goal', 'penaltyScored', 'penaltyAwarded', 'penaltyMissed', 'penaltySaved'].includes(e.type) ? e.pid : undefined;
-  return { pid, until: e.until, m: e.minute, vv, key: key2, kind, min, who, label, extra, score, home: c.home, away: c.away, dur: durOf(kind), big: kind !== 'sub' && durOf(kind) >= 4000, rid, sub: kind === 'sub' ? e.sub : undefined };
+  return { snd: e.type, pid, until: e.until, m: e.minute, vv, key: key2, kind, min, who, label, extra, score, home: c.home, away: c.away, dur: durOf(kind), big: kind !== 'sub' && durOf(kind) >= 4000, rid, sub: kind === 'sub' ? e.sub : undefined };
 }
 
 // ---- kuyruk: aynı anda tek bildirim; kritik işlem (modal/onay) sırasında bekler; eski küçük olaylar atılır
