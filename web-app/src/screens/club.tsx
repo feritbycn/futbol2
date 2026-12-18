@@ -1,3 +1,5 @@
+import * as FINR from '../game/finReport';
+import { SeasonFinanceReport } from '../ui/SeasonFinanceReport';
 import { ModAnnounce } from '../ui/ModApplyUi';
 import * as V36 from '../game/v36';
 import { askConfirm } from '../ui/confirmBox';
@@ -283,7 +285,7 @@ export function NewsCenter() {
 // ------------------------------------------------------------------ Finans merkezi
 export function FinanceCenter() {
   const { s, e, lg } = useEco(); const mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go);
-  const R = s.round, last = Math.max(1, R - 1), wk = ledgerSum(e, (x) => x.season === s.season && x.round === last), mo = ledgerSum(e, (x) => x.season === s.season && x.round > last - 4 && x.round <= last), se = ledgerSum(e, (x) => x.season === s.season);
+  const [finRep, setFinRep] = React.useState<FINR.FinReport | null>(null); const R = s.round, last = Math.max(1, R - 1), wk = ledgerSum(e, (x) => x.season === s.season && x.round === last), mo = ledgerSum(e, (x) => x.season === s.season && x.round > last - 4 && x.round <= last), se = ledgerSum(e, (x) => x.season === s.season);
   const series = roundSeries(e, s.season, last, 10), mx = Math.max(1, ...series.flatMap((r) => [r.inc, r.exp]));
   const cs = C.crisisOf(s), run = stadiumRunCosts(e, s.stadiumStage, lg.tier, true).total;
   const wages = C.wageBill(s);
@@ -310,7 +312,14 @@ export function FinanceCenter() {
       <div className="card"><h3>{t('fin.chart')}</h3><div className="chartbars">{series.map((r) => <div key={r.r}><i className="in" style={{ height: `${(r.inc / mx) * 46}%` }} /><i className="out" style={{ height: `${(r.exp / mx) * 46}%` }} /></div>)}</div><div className="row sm mut" style={{ marginTop: 4 }}><span className="sp">{series[0]?.r ?? ''}</span><span>{series[series.length - 1]?.r ?? ''}</span></div></div>
       <div className="card"><h3>{t('fin.income')}</h3>{inc.map(([c, v]) => <div key={c} style={{ marginBottom: 5 }}><div className="row sm"><span>{t(`ledger.${c}`)}</span><span className="sp" /><b style={{ color: 'var(--green)' }}>+{money(v)}</b></div><Bar v={v} max={incMax} kind="g" /></div>)}</div>
       <div className="card"><h3>{t('fin.expense')}</h3>{exp.map(([c, v]) => <div key={c} style={{ marginBottom: 5 }}><div className="row sm"><span>{t(`ledger.${c}`)}</span><span className="sp" /><b style={{ color: 'var(--red)' }}>-{money(v)}</b></div><Bar v={v} max={expMax} kind="r" /></div>)}</div>
+      {(() => { const su = FINR.sustainability(s), up = FINR.upcomingRenewals(s), tr = getLang() === 'tr'; return <div className="card"><h3>{tr ? 'Sözleşme Bütçesi' : 'Contract Budget'}</h3>
+        <div className="row sm plist"><span className="sp">{tr ? 'Yaklaşan yenilemeler (ödenmemiş tahmin)' : 'Upcoming renewals (unpaid estimate)'}</span><b>{up.n} {tr ? 'oyuncu' : 'players'} · ~{money(up.total)} Altın</b></div>
+        <div className="row sm plist"><span className="sp">{tr ? 'Yinelenen yıllık kadro sözleşme maliyeti' : 'Recurring yearly squad contract cost'}</span><b>~{money(su.annual)} Altın</b></div>
+        {su.income > 0 && <div className="row sm plist"><span className="sp">{su.basis === 'last' ? (tr ? 'Geçen sezon geliri' : 'Last season income') : (tr ? 'Bu sezon şimdiye kadar gelir' : 'Income so far')}</span><b style={{ color: 'var(--green)' }}>{money(su.income)} Altın</b></div>}
+        {su.warn && <div className="warnbox" style={{ marginTop: 6 }}><b><Icon name="warn" size={14} /> {tr ? `Kadro sözleşme maliyetin gelirinin %${Math.round(su.ratio * 100)}'ine ulaşıyor.` : `Squad contract cost is ${Math.round(su.ratio * 100)}% of income.`}</b><p className="sm" style={{ margin: '4px 0 0' }}>{tr ? 'Stadyum/sponsor gelirini geliştir ya da kadroyu gözden geçir. Bu yalnızca bir uyarıdır; hiçbir kesinti yapılmaz.' : 'Grow stadium/sponsor income or review the squad. Warning only; nothing is deducted.'}</p></div>}</div>; })()}
       <div className="card"><h3>{t('fin.upcoming')}</h3>{upcoming.map(([k, v]) => <div key={k} className="row sm plist"><span className="sp">{k}</span><b style={{ color: v >= 0 ? 'var(--green)' : 'var(--red)' }}>{sgn(v)}</b></div>)}{e.debt && <div className="row sm plist"><span className="sp">{t('fin.up.debt')}</span><b style={{ color: 'var(--red)' }}>-{money(Math.min(e.debt.per, e.debt.left))}</b></div>}</div>
+      {(() => { const hist = FINR.reports(s); return hist.length > 0 && <div className="card"><h3>{getLang() === 'tr' ? 'Sezon Raporları' : 'Season Reports'}</h3>{[...hist].reverse().map((r) => <button key={r.season} type="button" className="row sm plist" style={{ width: '100%', background: 'none', border: 0, color: 'inherit', textAlign: 'left', minHeight: 40 }} onClick={() => setFinRep(r)}><span className="sp">{r.season}. {getLang() === 'tr' ? 'sezon' : 'season'} · {r.rank}. {getLang() === 'tr' ? 'sıra' : 'place'}</span><b style={{ color: r.net >= 0 ? 'var(--green)' : 'var(--red)' }}>{sgn(r.net)}</b></button>)}</div>; })()}
+      {finRep && <SeasonFinanceReport rep={finRep} save={s} readOnly onClose={() => setFinRep(null)} />}
       <div className="card"><h3>{t('fin.history')}</h3>{[...e.ledger].reverse().slice(0, 40).map((x) => <div key={x.id} className="row sm plist"><span className="sp">{t(`ledger.${x.cat}`)} <small className="mut">· {t('tix.week', { n: x.round })}</small></span><b style={{ color: x.amt >= 0 ? 'var(--green)' : 'var(--red)' }}>{sgn(x.amt)}</b></div>)}</div>
       <p className="sm mut">{t('finance.safeguard')}</p>
     </Page>

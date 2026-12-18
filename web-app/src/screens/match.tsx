@@ -1,3 +1,5 @@
+import * as FIN from '../game/finReport';
+import { SeasonFinanceReport } from '../ui/SeasonFinanceReport';
 import { SponsorStrip } from '../ui/SponsorStrip';
 import * as MD from '../game/matchday';
 import * as V36A from '../game/v36';
@@ -349,22 +351,28 @@ export function SeasonEnd() {
   const sum = useMemo(() => (res ? (res as any) : G.endSeason(structuredClone(s))), [res?.season]);
   const close = () => { if (busy.current) return; busy.current = true; mut((x: G.Save) => { const had = !!SF.seasonRes(x); const r = SF.closeSeason(x); if (!had && r.champion) void import('../game/push').then((m) => m.relayEvent('champion', `s${x.season}`, { name: `${x.club.name} — ${getLang() === 'en' ? `Season ${x.season} champions` : `Sezon ${x.season} şampiyonu`}` })); }); busy.current = false; };
   const [gateOpen, setGateOpen] = React.useState(false);
+  const [finOpen, setFinOpen] = React.useState(false); const finRep = res ? FIN.reportOf(s, res.season) : undefined;
   const doBegin = () => { if (busy.current) return; busy.current = true; const ok = mut((x: G.Save) => SF.beginNextSeason(x)) as boolean; if (ok) setFx({ season: useStore.getState().save!.season, club: s.club.name }); root('home'); };
   const begin = () => setGateOpen(true);
   const first = res && !res.celebSeen && auto ? res.ach[0] : null; const items = res ? PF.checklist(s) : []; const ni = res ? PF.nextInfo(s) : null; const lgn = (n: { tr: string; en: string }) => n[getLang() === 'en' ? 'en' : 'tr'];
   /* V4.3.97: resmî lig şampiyonluğu → cinsiyete uygun şampiyonluk videosu (bir kez); bitince/atlanınca mevcut kutlama + sonuç ekranı */
   const cvKey = first && first.kind === 'champion' ? `league:${first.season}` : null; const cvBusy = useSyncExternalStore(CV.subscribe, CV.version) >= 0 && !!CV.current(); const cvPending = !!cvKey && !CV.played(s, cvKey) && !!CV.genderOf(s);
   useEffect(() => { if (cvKey && cvPending) CV.playReal(s, cvKey, (fn) => mut(fn as any)); }, [cvKey, cvPending]);
+  /* V4.3.116: sezon sonu finans raporu — şampiyonluk videosu/kutlamasından SONRA otomatik, bir kez; sonra sekmeden tekrar açılabilir */
+  const celebDone = !!res && (!first || !!res.celebSeen) && !cvPending && !cvBusy;
+  useEffect(() => { if (celebDone && finRep && !(res as any).finSeen) setFinOpen(true); }, [celebDone, !!finRep]);
+  const closeFin = () => { setFinOpen(false); mut((x: G.Save) => { const r = SF.seasonRes(x) as any; if (r) r.finSeen = true; }); };
   const card = <div className="card center"><div className="big gold">{sum.rank}.</div>{sum.champion && <h2><Icon name="trophy" size={22} /> {t('league.champion')}</h2>}{sum.promoted && <h3 style={{ color: 'var(--green)' }}>{t('league.promoted')}</h3>}{sum.relegated && <h3 style={{ color: 'var(--red)' }}>{t('league.relegated')}</h3>}
     <p>{L2(sum.champion ? 'Şampiyonluk Ödülü' : 'Lig Ödülü', sum.champion ? 'Championship Prize' : 'League Prize')}: <Icon name="coin" size={14} /> {sum.prize.toLocaleString()}{res ? <b style={{ color: 'var(--green)' }}> · {L2('Hesaba aktarıldı', 'Credited')}</b> : <span className="mut sm"> · {L2('Sezonu tamamlayınca hesaba geçer', 'credited when you finish the season')}</span>}</p></div>;
   return (
     <Page title={t('league.seasonEnd')}>
+      {finOpen && finRep && <SeasonFinanceReport rep={finRep} save={s} onClose={closeFin} onContinue={() => { closeFin(); begin(); }} />}
       {first && !cvPending && !cvBusy && <SeasonCelebration ach={first} credited onDone={() => { setAuto(false); mut((x: G.Save) => { SF.markCelebSeen(x); }); }} />}
       {replay && <SeasonCelebration ach={replay} credited replay onDone={() => setReplay(null)} />}
       {!res ? <>{card}{G.pendingUserDay(s) !== undefined && <><div className="card sm" style={{ borderColor: 'var(--gold)' }}>{L2('Lig bitti ama kupa maçların sürüyor: yeni sezona geçmeden önce kalan kupa maçlarını oyna.', 'The league is over but your cup run continues: play your remaining cup matches first.')}</div><NextCupBar /></>}<button className="btn full" disabled={G.pendingUserDay(s) !== undefined} onClick={close}>{L2('Sezonu Tamamla ve Ödülleri Al', 'Finish season & collect rewards')}</button></> :
       <><div className="pp3">
         <div className="pp-l">{card}
-          <div className="sef-tabs">{(['sum', 'stats', 'stars'] as const).map((k) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} onClick={() => setTab(k)}>{L2(({ sum: 'Özet', stats: 'İstatistik', stars: 'Yıldızlar' } as any)[k], ({ sum: 'Summary', stats: 'Statistics', stars: 'Stars' } as any)[k])}</button>)}</div>
+          <div className="sef-tabs">{finRep && <button className="btn sm sec" onClick={() => setFinOpen(true)}>{L2('Finans Raporu', 'Finance Report')}</button>}{(['sum', 'stats', 'stars'] as const).map((k) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} onClick={() => setTab(k)}>{L2(({ sum: 'Özet', stats: 'İstatistik', stars: 'Yıldızlar' } as any)[k], ({ sum: 'Summary', stats: 'Statistics', stars: 'Stars' } as any)[k])}</button>)}</div>
           {tab === 'sum' && <div className="card sm">{res.ach.map((a) => <div key={a.id} className="row2" style={{ margin: '3px 0' }}><span>{L2(({ champion: 'Şampiyonluk', second: 'İkincilik', third: 'Üçüncülük', promoted: 'Yükselme', mid: 'Sezon tamamlandı', relegated: 'Düşme' } as any)[a.kind], ({ champion: 'Champions', second: 'Runners-up', third: 'Third place', promoted: 'Promoted', mid: 'Season complete', relegated: 'Relegated' } as any)[a.kind])}{a.prize > 0 ? ` · ${L2(a.prizeType === 'championPrize' ? 'Şampiyonluk Ödülü' : 'Lig Ödülü', a.prizeType === 'championPrize' ? 'Championship Prize' : 'League Prize')} ${a.prize.toLocaleString('tr-TR')} Altın` : ''}</span><button className="btn sec sm" onClick={() => setReplay(a)}>{L2('Tekrar izle', 'Replay')}</button></div>)}<button className="btn sec sm" style={{ marginTop: 4 }} onClick={() => go('cupMuseum')}>{L2('Müze', 'Museum')} ›</button></div>}
           {tab === 'stats' && <SeasonStatsPanel s={s} />}
           {tab === 'stars' && res.awards && <Ceremony set={res.awards} instant />}

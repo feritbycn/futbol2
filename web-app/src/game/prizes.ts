@@ -21,9 +21,10 @@ export function setPrizeCfg(o: Partial<PrizeCfg> | undefined | null) {
 /** Lig seviyesi katsayısı: mevcut ekonomiyle aynı ölçek (prizeFirst = 60000·0.5^tier) → 60k tüm liglere sabit uygulanmaz. */
 export const tierCoef = (s: Save) => leagueOf(s.leagueId).prizeFirst / 60000;
 /** V4.3.96: lig ödülü. 1. sıra 100.000–200.000 Altın (üst lig 200.000, alt liglerde 100.000'e yaklaşır); son sıra bile en az 50.000; aradaki sıralar doğrusal azalır. */
-export const LEAGUE_PRIZE_MIN = 50000;
-export const leagueFirstPrize = (s: Save) => Math.round(100000 + 100000 * Math.min(1, tierCoef(s) * 2));
-export const leagueRankPrize = (s: Save, rank: number, teams: number) => { const first = leagueFirstPrize(s), n = Math.max(2, teams), r = Math.min(n, Math.max(1, rank)); return Math.round(LEAGUE_PRIZE_MIN + (first - LEAGUE_PRIZE_MIN) * ((n - r) / (n - 1))); };
+/** V4.3.116: lig ödülü merkezi dengeden (ecoBalance.prize): lig seviyesi × sıralama eğrisi; şampiyon belirgin fazla, son sıra oynanabilir taban alır. */
+export const LEAGUE_PRIZE_MIN = 0;
+export const leagueFirstPrize = (s: Save) => S.leaguePrizeBy(leagueOf(s.leagueId).tier, 1, leagueOf(s.leagueId).teams);
+export const leagueRankPrize = (s: Save, rank: number, teams: number) => S.leaguePrizeBy(leagueOf(s.leagueId).tier, rank, teams);
 export const placementAmount = (s: Save, comp: Comp, place: 1 | 2 | 3) => comp === 'league' ? leagueRankPrize(s, place, leagueOf(s.leagueId).teams) : Math.round(PRIZE.cfg.table[comp][place - 1] * tierCoef(s));
 /** Sıralama ödülü: (hesap, organizasyon-sürüm, olay) başına tek. Eski kayıtlarla anahtar çakışmaz. */
 export function payPlacement(s: Save, comp: Comp, place: 1 | 2 | 3, ref: string, note: string): number {

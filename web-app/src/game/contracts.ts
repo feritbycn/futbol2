@@ -23,12 +23,14 @@ const mood = (p: Player) => (p.morale >= 70 ? 0.98 : p.morale >= 45 ? 1.04 : 1.1
 /** Maaş talebi: piyasa değerine göre haftalık maaş × moral çarpanı × (oyuncu iyi performans gösterdiyse) form çarpanı; asla mevcut maaşın %90'ının altında olmaz. */
 /** Performans çarpanı (0.88–1.30): 5+ maçta sezon ortalama puanı ve gol+asist katkısı; az oynadıysa form. İyi oynayan pahalılaşır, kötü oynayan ucuzlar. */
 export function perfFactor(p: Player) { const st = p.stats; if (st && st.apps >= 5) { const avg = st.ratingSum / st.apps; const inv = (st.goals + st.assists) / st.apps; return Math.max(0.88, Math.min(1.3, Math.round((1 + (avg - 6.5) * 0.12 + (inv >= 0.5 ? 0.05 : 0)) * 100) / 100)); } return p.form >= 70 ? 1.06 : p.form < 40 ? 0.95 : 1; }
-export function demand(s: Save, p: Player, seasons = 2) { const base = S.weeklySalary(p.marketValue) * mood(p) * perfFactor(p) * (seasons >= 3 ? 1.03 : 1); return Math.max(Math.round(base / 10) * 10, Math.round(p.contract.salary * 0.9)); }
+export function demand(s: Save, p: Player, seasons = 2) { const dev = 1 + S.BALANCE.contract.devStep * Math.min(5, Math.max(0, (p as any).stars || 0)); const base = S.weeklySalary(p.marketValue) * mood(p) * perfFactor(p) * dev; return Math.max(Math.round(base / 10) * 10, Math.round(p.contract.salary * 0.9)); }
+/** İmza bedeli (onaydan ÖNCE ekranda gösterilen tam tutar): haftalık maaş × süreye göre katsayı. 1/2/3/4 sezon farklı fiyatlıdır; maaş ayrıca haftalık düşülmez (çift tahsilat yok). */
+export const fee = (salary: number, seasons: number) => S.contractFee(salary, seasons);
 export function offer(s: Save, id: string, o: { salary: number; seasons: number }): { status: 'accepted' | 'counter' | 'refused'; salary?: number; err?: string } {
   const p = s.players.find((x) => x.id === id); if (!p || (p as any)._loanLeft != null) return { status: 'refused', err: 'common.error' }; const seasons = Math.min(MAX_YEARS, Math.max(1, Math.round(o.seasons))); if (p.contract.seasonsLeft + seasons > 5) return { status: 'refused', err: 'detail.contractMax' };
   const need = demand(s, p, seasons); if (o.salary < need * 0.97) return { status: 'counter', salary: need };
-  const bonus = Math.round(o.salary * 2); if (s.money < bonus) return { status: 'refused', err: 'transfer.noMoney' };
-  C.book(s, { cat: 'other', amt: -bonus, key: `renew:${id}:${s.season}:${s.round}:${p.contract.seasonsLeft}`, note: 'renew' }); // imza primi, tek ödeme
+  const bonus = fee(Math.round(o.salary), seasons); if (s.money < bonus) return { status: 'refused', err: 'transfer.noMoney' };
+  C.book(s, { cat: 'contracts', amt: -bonus, key: `renew:${id}:${s.season}:${s.round}:${p.contract.seasonsLeft}`, note: 'renew' }); // imza primi, tek ödeme
   p.contract = { salary: Math.round(o.salary), seasonsLeft: p.contract.seasonsLeft + seasons }; p.marketValue = S.marketValue(p.ovr, p.age, p.potential, p.contract.seasonsLeft, p.form); const w = WM.wmOf(s); const m = w.moves[id]; if (m) { m.salary = p.contract.salary; m.seasonsLeft = p.contract.seasonsLeft; }
   cOf(s).log.unshift({ id, name: p.name, season: s.season, round: s.round, kind: 'renew', salary: p.contract.salary, seasons: p.contract.seasonsLeft }); C.onExtend(s, p); return { status: 'accepted', salary: p.contract.salary };
 }

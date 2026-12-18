@@ -1183,7 +1183,8 @@
   "avatar.done": "Profile logo updated",
   "avatar.same": "You already use this logo",
   "ledger.other": "Other",
-  "logo.title": "Team emblem",  "logo.inspired": "Crests inspired by team colors",
+  "logo.title": "Team emblem",
+  "logo.inspired": "Crests inspired by team colors",
   "clan.lockedLevel": "Clan section is locked. Manager level {n} is required (you are {me}).",
   "clan.locked": "Clan locked",
   "clan.needLevel": "Menager level {n} is required to create a clan (you are {me}).",
@@ -2269,5 +2270,6 @@
   "fin.bc.pop": "Popularity share",
   "fin.bc.term": "Term",
   "transfer.freeAfterClose": "This player became free after the window closed; make a pre-agreement for the next window.",
-  "transfer.freeQuota": "The closed-window free-agent quota is full."
+  "transfer.freeQuota": "The closed-window free-agent quota is full.",
+  "ledger.contracts": "Contract renewals"
 }

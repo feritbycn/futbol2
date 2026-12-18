@@ -9,7 +9,7 @@ import {
   adUse, adLeft, dayKey, jobsDone, seasonRounds, stadiumCapacity, usableFrac, forecast, recommendedPrices, CatId, BizId, ProdId, Sponsor, CouponLeg, newSkx, NewsItem, DemandIn, curPrice, CATS, catRef,
 } from '@fi/shared';
 import { PRED_TYPES, validPick, judge, summarize, skxLevel, MatchSummary } from '@fi/match-engine';
-import { kitConflict } from '@fi/shared';
+import { kitConflict, ticketMultOf } from '@fi/shared';
 import type { Save } from './state';
 import * as S from './state';
 import * as Goals from './goals';
@@ -25,6 +25,7 @@ export function ensureEco(s: Save): Eco {
   if (!e || e.v !== 1) {
     const lg = S.leagueOf(s.leagueId);
     e = newEco({ tier: lg.tier, teams: lg.teams, baseOvr: lg.baseOvr, money: s.money, sponsorPot: lg.sponsorPotential, stage: s.stadiumStage, season: s.season });
+    (e as any).opens = { [s.season]: s.money }; // V4.3.116: sezon açılış bakiyesi (finans raporu)
     if (s.fans && s.stats.played > 0) { e.fans = Math.max(100, Math.round(s.fans)); e.hist = [e.fans]; e.seasonStart.fans = e.fans; }
     e.sat = 68;
     s.eco = e;
@@ -52,12 +53,14 @@ function openCombine(s: Save, e: Eco) {
 }
 
 // ------------------------------------------------------------------ para / defter
+/** V4.3.116: sezon raporu mühürlendikten sonraki hareketler (sezon sonu yenilemeleri vb.) SONRAKİ sezonun defterine yazılır; rapor sonradan değişmez. */
+const ledgerSeason = (s: Save, e: Eco) => ((e as any).sealed === s.season ? s.season + 1 : s.season);
 export function book(s: Save, f: Flow): boolean {
   const e = ensureEco(s); if (!f.amt) return false;
-  if (!ledgerAdd(e, f, s.season, s.round)) return false; s.money += f.amt; noteEarn(String(f.cat), f.amt); return true;
+  if (!ledgerAdd(e, f, ledgerSeason(s, e), s.round)) return false; s.money += f.amt; noteEarn(String(f.cat), f.amt); return true;
 }
 /** Para zaten değiştirilmişse yalnızca deftere işler. */
-export function note(s: Save, f: Flow) { const e = ensureEco(s); if (f.amt) { ledgerAdd(e, f, s.season, s.round); noteEarn(String(f.cat), f.amt); } }
+export function note(s: Save, f: Flow) { const e = ensureEco(s); if (f.amt) { ledgerAdd(e, f, ledgerSeason(s, e), s.round); noteEarn(String(f.cat), f.amt); } }
 /** Maaş yükü: ilk 30 (en yüksek maaşlı) oyuncu ödenir; 30 üstü depodaki kartlar maaş yaratmaz (stok kartı biriktirmek maliyetsiz, en iyi 30 hep ödenir). */
 export const WAGE_SLOTS = 30;
 export const wageBill = (s: Save) => s.players.map((p) => p.contract.salary).sort((a, b) => b - a).slice(0, WAGE_SLOTS).reduce((a, b) => a + b, 0);
@@ -235,8 +238,8 @@ export function onBuyPlayer(s: Save, p: { id: string; ovr: number }, price: numb
   const e = ensureEco(s); note(s, { cat: 'transfers', amt: -price }); starHype(e, p, s.round, false); pushNews(e, { tone: 'pos', icon: 'swap', key: 'news.transferIn', p: { name: (p as any).name || '', fee: price }, cat: 'transfer', go: 'transfer', ev: `tr:in:${s.season}:${s.round}:${p.id}` }, s.season, s.round, true); // 30/64: salt gösterim
   if (p.ovr >= 60 && transferTone(s, p)) { e.trust.transfer = Math.min(100, e.trust.transfer + 6); applySat(e, 'transferGood', s.round, p.ovr >= 80 ? 1.4 : 0.8); pushNews(e, { tone: 'pos', icon: 'swap', key: p.ovr >= 80 ? 'news.starSigned' : 'news.signed', p: { ovr: p.ovr } }, s.season, s.round, false); }
 }
-export function onSellPlayer(s: Save, p: { id: string; ovr: number; age: number }, net: number) {
-  const e = ensureEco(s); note(s, { cat: 'sales', amt: net }); starHype(e, p, s.round, true); pushNews(e, { tone: 'neu', icon: 'swap', key: 'news.transferOut', p: { name: (p as any).name || '', fee: net }, cat: 'transfer', go: 'transfer', ev: `tr:out:${s.season}:${s.round}:${p.id}` }, s.season, s.round, true);
+export function onSellPlayer(s: Save, p: { id: string; ovr: number; age: number }, net: number, tax = 0) {
+  const e = ensureEco(s); note(s, { cat: 'sales', amt: net, note: 'sale' }); if (tax > 0) { const c = ((e as any).comm ||= {}) as Record<number, number>; c[ledgerSeason(s, e)] = (c[ledgerSeason(s, e)] || 0) + tax; } starHype(e, p, s.round, true); pushNews(e, { tone: 'neu', icon: 'swap', key: 'news.transferOut', p: { name: (p as any).name || '', fee: net }, cat: 'transfer', go: 'transfer', ev: `tr:out:${s.season}:${s.round}:${p.id}` }, s.season, s.round, true);
   if (p.ovr >= 75 && s.players.filter((x) => x.ovr > p.ovr).length < 4) { e.trust.transfer = Math.max(0, e.trust.transfer - 8); applySat(e, 'sellStar', s.round, 1); pushNews(e, { tone: 'neg', icon: 'swap', key: 'news.starSold' }, s.season, s.round, false); }
 }
 export function onExtend(s: Save, p: { ovr: number }) { const e = ensureEco(s); if (transferTone(s, p)) applySat(e, 'extend', s.round); }
@@ -249,7 +252,7 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
   if (myHome) {
     const rec = (e.tickets[f.id] ||= newSale()); if (!rec.closed) closeSales(e, rec, saleCtx(s, f)); att = rec.att; s.lastAttendance = att;
     if (!rec.settled) {
-      rec.settled = true; ticketRev = Math.round(rec.rev); book(s, { cat: 'tickets', amt: ticketRev, key: `tix:${f.id}`, note: String(att) }); book(s, { cat: 'stadiumStaff', amt: -Math.round(rec.svc), key: `tixsvc:${f.id}` });
+      rec.settled = true; ticketRev = Math.round(rec.rev * ticketMultOf(lg.tier)); book(s, { cat: 'tickets', amt: ticketRev, key: `tix:${f.id}`, note: String(att) }); book(s, { cat: 'stadiumStaff', amt: -Math.round(rec.svc), key: `tixsvc:${f.id}` });
       { const st: any = (s as any).stt; if (st && !(e as any).tierEco?.[f.id]) { const te = tierMatchEconomy(st.level, att, e.sat, TC.cfg); ((e as any).tierEco ||= {})[f.id] = 1; if (te.income) book(s, { cat: 'stadiumStaff', amt: te.income, key: `tier:in:${f.id}`, note: 'stadium-tier' }); if (te.upkeep) book(s, { cat: 'upgrades', amt: -te.upkeep, key: `tier:up:${f.id}`, note: 'stadium-tier-upkeep' }); } }
       const vipSold = (rec.sold.vip || 0) + (rec.sold.box || 0);
       for (const b of BIZ) { if (b.weekly) continue; const r = bizMatchDay(e, b, { att, sat: e.sat, tier: lg.tier, fans: e.fans, vipSold, rep: e.rep }); if (!r.lvl) continue;
@@ -512,5 +515,5 @@ export function terminateSponsor(s: Save, id: string): { ok: boolean; err?: stri
 /** V3/12: kupa iç saha maçı bilet geliri (yalnız bilet + hizmet gideri; haftalık lig ekonomisi/maaş çalışmaz). fixtureId başına tek sefer. */
 export function settleCupGate(s: Save, f: { id: string; home: string; away: string }): number {
   if (f.home !== S.MY_ID) return 0; const e = ensureEco(s); const rec = (e.tickets[f.id] ||= newSale()); if (!rec.closed) closeSales(e, rec, saleCtx(s, f)); if (rec.settled) return 0;
-  rec.settled = true; const rev = Math.round(rec.rev); book(s, { cat: 'tickets', amt: rev, key: `tix:${f.id}`, note: String(rec.att) }); book(s, { cat: 'stadiumStaff', amt: -Math.round(rec.svc), key: `tixsvc:${f.id}` }); return rev;
+  rec.settled = true; const rev = Math.round(rec.rev * ticketMultOf(S.leagueOf(s.leagueId).tier)); book(s, { cat: 'tickets', amt: rev, key: `tix:${f.id}`, note: String(rec.att) }); book(s, { cat: 'stadiumStaff', amt: -Math.round(rec.svc), key: `tixsvc:${f.id}` }); return rev;
 }

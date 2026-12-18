@@ -4,6 +4,7 @@ export * from './ratings';
 export * from './formations';
 export * from './roles';
 export * from './economy';
+export * from './ecoBalance';
 export * from './names';
 export * from './generator';
 export * from './training';

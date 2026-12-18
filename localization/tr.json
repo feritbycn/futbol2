@@ -1183,7 +1183,8 @@
   "avatar.done": "Profil logosu güncellendi",
   "avatar.same": "Zaten bu logoyu kullanıyorsun",
   "ledger.other": "Diğer",
-  "logo.title": "Takım simgesi",  "logo.inspired": "Takım renklerinden ilham alan armalar",
+  "logo.title": "Takım simgesi",
+  "logo.inspired": "Takım renklerinden ilham alan armalar",
   "clan.lockedLevel": "Klan bölümü kilitli. Menajer seviyesi {n} gerekir (şu an {me}).",
   "clan.locked": "Klan kilitli",
   "clan.needLevel": "Klan kurmak için menajer seviyesi {n} gerekir (şu an {me}).",
@@ -2269,5 +2270,6 @@
   "fin.bc.pop": "Popülerlik payı",
   "fin.bc.term": "Süre",
   "transfer.freeAfterClose": "Bu oyuncu dönem kapandıktan sonra serbest kaldı; sonraki dönem için ön anlaşma yapabilirsin.",
-  "transfer.freeQuota": "Kapalı dönemdeki serbest oyuncu kontenjanı doldu."
+  "transfer.freeQuota": "Kapalı dönemdeki serbest oyuncu kontenjanı doldu.",
+  "ledger.contracts": "Sözleşme yenileme"
 }

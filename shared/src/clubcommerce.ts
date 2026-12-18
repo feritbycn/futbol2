@@ -1,3 +1,4 @@
+import { sponsorMultOf } from './ecoBalance';
 // Bilet, kombine, stadyum işletmeleri, kulüp mağazası, sponsor, taraftar etkinlikleri, reklam ödülleri. Saf fonksiyonlar.
 import { clamp, createRng, hashString } from './rng';
 import { Eco, SaleRec, CatId, BizId, ProdId, SlotId, Sponsor, SponsorCond, Job, Flow, clubCfg, satCoef, repMult, DAYS_PER_ROUND } from './clubeco';
@@ -192,7 +193,9 @@ export const SLOTS: { id: SlotId; w: number; stage: number }[] = [
   { id: 'tribune', w: 0.07, stage: 2 }, { id: 'broadcast', w: 0.1, stage: 3 }, { id: 'champion', w: 0.05, stage: 2 },
 ];
 export const seasonRounds = (teams: number) => (teams - 1) * 2;
-export function sponsorBase(sponsorPot: number, slot: SlotId) { return sponsorPot * 18 * (SLOTS.find((s) => s.id === slot)?.w || 0.05) * clubCfg().sponsorMult; }
+/** V4.3.116: sponsor gelirinin lig seviyesine göre dengeli çarpanı (merkezi: ecoBalance.sponsorMult); seviye, sponsor potansiyelinden (100·0,6^seviye) çıkarılır. */
+const tierOfPot = (pot: number) => Math.max(1, Math.min(4, Math.round(Math.log(Math.max(1, pot) / 100) / Math.log(0.6)) + 1));
+export function sponsorBase(sponsorPot: number, slot: SlotId) { return sponsorPot * 18 * (SLOTS.find((s) => s.id === slot)?.w || 0.05) * clubCfg().sponsorMult * sponsorMultOf(tierOfPot(sponsorPot)); }
 /** 27/64: teklif değeri taraftar/prestij (repMult), stadyum kalitesi, kapasite (isim hakkı) ve yayın sistemi (yayın sponsoru) ile ölçeklenir. Sponsorlar spor gücü SATIN ALMAZ. */
 export interface OfferExtra { quality?: number; capacity?: number; broadcast?: number }
 export function slotFactor(slot: SlotId, x: OfferExtra = {}) { const q = 0.85 + Math.min(100, Math.max(0, x.quality ?? 50)) / 100 * 0.3; if (slot === 'stadium') return q * Math.min(1.8, Math.max(0.6, Math.sqrt((x.capacity ?? 10000) / 10000))); if (slot === 'broadcast') return q * Math.min(2, Math.max(0.5, x.broadcast ?? 1)); if (slot === 'tribune' || slot === 'digital') return q; return 1; }

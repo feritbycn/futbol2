@@ -24,7 +24,7 @@ describe('34/64 sözleşme merkezi', () => {
   });
   it('maaş talebi/karşı teklif: düşük teklif reddedilip talep bildirilir, yeterli teklif kabul ve imza primi tek ödeme; ön uyarı ve takvim olayı', () => {
     const s = mkSave('M-TR-1'); s.money = 5e6; const p = s.players[0]; p.contract.seasonsLeft = 1; const need = K.demand(s, p, 2); const low = K.offer(s, p.id, { salary: Math.round(need * 0.5), seasons: 2 }); expect(low).toMatchObject({ status: 'counter', salary: need }); const m0 = s.money;
-    expect(K.offer(s, p.id, { salary: need, seasons: 2 }).status).toBe('accepted'); expect(s.money).toBe(m0 - need * 2); expect(p.contract.salary).toBe(need); expect(K.cOf(s).log[0]).toMatchObject({ kind: 'renew', id: p.id });
+    expect(K.offer(s, p.id, { salary: need, seasons: 2 }).status).toBe('accepted'); expect(s.money).toBe(m0 - K.fee(need, 2)); /* V4.3.116: imza bedeli süreye göre merkezi katsayıyla */ expect(p.contract.salary).toBe(need); expect(K.cOf(s).log[0]).toMatchObject({ kind: 'renew', id: p.id });
     const q = s.players[3]; q.contract.seasonsLeft = 1; const rounds = Math.max(...s.fixtures.map((f) => f.round)); const end = S.seasonEndDay(rounds); calOf(s).day = end - 29; expect(K.statusOf(s, q)).toBe('warn'); expect(K.expiring(s).some((x) => x.id === q.id)).toBe(true); calOf(s).day = end - 5; expect(K.statusOf(s, q)).toBe('urgent');
     expect(eventsOn(s, end - 30, (x) => x).some((e) => e.kind === 'contract' && e.go === 'contracts')).toBe(true); expect(G.notifications(s).some((n: any) => n.key === 'notif.contractWarn')).toBe(true);
   });

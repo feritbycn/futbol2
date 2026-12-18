@@ -36,6 +36,7 @@ export function applyXp(level: number, xp: number, gain: number, cfg = DEFAULT_E
 
 // ---- Piyasa değeri ----
 const ANCHORS: [number, number][] = [[35, 400], [40, 600], [50, 2000], [60, 10000], [70, 50000], [80, 250000], [85, 1_000_000], [90, 5_000_000], [95, 25_000_000], [99, 150_000_000]];
+import { BALANCE, annualCostByOvr } from './ecoBalance';
 export function baseValueForOvr(ovr: number): number {
   const o = clamp(ovr, 35, 99);
   for (let i = 0; i < ANCHORS.length - 1; i++) {
@@ -59,7 +60,12 @@ export function roundNice(v: number): number {
   if (v < 1_000_000) return Math.round(v / 1000) * 1000;
   return Math.round(v / 10_000) * 10_000;
 }
-export const weeklySalary = (value: number) => Math.max(40, Math.round((value * 0.004) / 10) * 10);
+/** Eski (V4.3.115 ve öncesi) haftalık maaş: değerin %0,4'ü. Yalnızca imzalı eski sözleşmelerle karşılaştırma için. */
+export const weeklySalaryLegacy = (value: number) => Math.max(40, Math.round((value * 0.004) / 10) * 10);
+/** Piyasa değerinin (yaş/potansiyel/form dahil) eşdeğer GEN'ini bulur. */
+function ovrEqOfValue(value: number): number { let lo = 35, hi = 99; const v = Math.max(1, value); for (let i = 0; i < 28; i++) { const m = (lo + hi) / 2; if (baseValueForOvr(m) < v) lo = m; else hi = m; } return (lo + hi) / 2; }
+/** V4.3.116: haftalık maaş = (GEN eğrisine göre sezonluk maliyet) / 23 (2 sezonluk sözleşme = 46 haftalık bedel). Doğrulanmış piyasa değeri üzerinden hesaplanır; bakiye/yönetici seviyesinden bağımsızdır. */
+export const weeklySalary = (value: number) => Math.max(40, Math.round(annualCostByOvr(ovrEqOfValue(value)) / (BALANCE.contract.feeWeeks[2] / 2) / 10) * 10);
 
 /**
  * Satış üst sınırı: doğrulanmış alım maliyetinin en fazla %50 üstü; özellikler gerçekten değişmişse

@@ -61,7 +61,7 @@ export function renewCoach(s: Save, seasons: 1 | 2): { ok: boolean; err?: string
 /** Toplu yenileme önizlemesi: "yenilemeyeceğim" işaretlenmeyen ayrılacaklar, 2 sezonluk talep + imza primi (maaşın 2 katı). */
 export function renewAllPlan(s: Save) {
   const list = leavers(s).filter((p) => stateOf(s, p.id) !== 'leaving' && p.contract.seasonsLeft + 2 <= 5).sort((a, b) => b.ovr - a.ovr);
-  const rows = list.map((p) => { const salary = K.demand(s, p, 2); return { p, salary, fee: Math.round(salary * 2) }; });
+  const rows = list.map((p) => { const salary = K.demand(s, p, 2); return { p, salary, fee: K.fee(salary, 2) }; });
   return { rows, total: rows.reduce((a, r) => a + r.fee, 0), weekly: rows.reduce((a, r) => a + r.salary, 0) };
 }
 /** Toplu yenileme: en yüksek GEN'den başlayarak talep edilen maaşla 2 sezon; bakiye yetmeyen oyuncuda durur (kalanlar ayrılacak listesinde kalır). Her oyuncu tek ödeme (anahtarlı). */

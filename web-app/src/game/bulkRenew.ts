@@ -13,7 +13,7 @@ export const eligible = (s: Save) => K.renewalList(s).map((r) => r.p);
 /** Zam yüzdesi: talep edilen YENİ haftalık maaşın MEVCUT maaşa oranı (zam bir kez; talep zaten nihai yeni maaştır). */
 export function quote(s: Save, id: string, seasons = bs()): Quote | null {
   const p = s.players.find((x) => x.id === id); if (!p) return null; const cur = p.contract.salary, req = K.demand(s, p, seasons);
-  return { id, cur, req, pct: cur > 0 ? Math.round((req / cur - 1) * 100) : 0, seasons, sign: Math.round(req * 2) };
+  return { id, cur, req, pct: cur > 0 ? Math.round((req / cur - 1) * 100) : 0, seasons, sign: K.fee(req, seasons) };
 }
 export interface Preview { n: number; curTotal: number; newTotal: number; diff: number; signTotal: number; yearly: number; seasons: number; afford: boolean }
 export function preview(s: Save, ids: string[], seasons = bs()): Preview {

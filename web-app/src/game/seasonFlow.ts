@@ -21,7 +21,7 @@ export const statsStore = (s: G.Save) => ((s as any).seasonStats ||= {}) as Reco
 export function snapshotStats(s: G.Save, rank: number): SeasonStats {
   const st = statsStore(s); if (st[s.season]) return st[s.season];
   const r = s.table[G.MY_ID]; const e = (s as any).eco as { ledger: { season: number; amt: number }[] } | undefined; const rows = (e?.ledger || []).filter((x) => x.season === s.season);
-  const net = rows.reduce((a, x) => a + x.amt, 0); const partial = !!e && e.ledger.length >= 500 && e.ledger[0]?.season === s.season; const b = (s as any).seasonStart as { season: number; lvl: number; fans: number; power: number } | undefined; const b0 = b && b.season === s.season ? b : null;
+  const net = rows.reduce((a, x) => a + x.amt, 0); const partial = !!e && e.ledger.length >= 1500 && e.ledger[0]?.season === s.season; const b = (s as any).seasonStart as { season: number; lvl: number; fans: number; power: number } | undefined; const b0 = b && b.season === s.season ? b : null;
   const played = r?.played || 0; const out: SeasonStats = { season: s.season, rank, teams: G.leagueOf(s.leagueId).teams, points: r?.points || 0, played, won: r?.won || 0, drawn: r?.drawn || 0, lost: r?.lost || 0, gf: r?.gf || 0, ga: r?.ga || 0, gd: (r?.gf || 0) - (r?.ga || 0), winPct: played ? Math.round(((r?.won || 0) / played) * 100) : 0, net, netPartial: partial, fans: s.fans, power: G.lineupPower(s), lvl: s.managerLevel, dFans: b0 ? s.fans - b0.fans : null, dPower: b0 ? Math.round((G.lineupPower(s) - b0.power) * 10) / 10 : null, dLvl: b0 ? s.managerLevel - b0.lvl : null };
   st[s.season] = out; return out;
 }

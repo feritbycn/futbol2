@@ -72,7 +72,7 @@ export function ContractDetail({ id, onClose }: { id: string; onClose: () => voi
     <div className="sm" style={{ margin: '6px 0' }}>{L('Ort. reyting', 'Avg rating')} {avg} • {L('Moral', 'Morale')} {Math.round(p.morale)} • {L('Mevcut maaş', 'Current wage')} {nf(p.contract.salary)} Altın/{L('hf.', 'wk')} • {L('Kalan', 'Left')} {K.daysLeft(s, p)} {L('gün', 'days')}</div>
     {elig ? <>
       <div className="row2" style={{ gap: 6 }}>{[1, 2, 3].map((y) => <button key={y} className={`btn sm ${yrs === y ? '' : 'sec'}`} style={{ minHeight: 44 }} onClick={() => pick(y)}>{y} {L('sezon', 'season')}<br /><small>{nf(K.demand(s, p, y))} Altın/{L('hf.', 'wk')}</small></button>)}</div>
-      <div className="sm" style={{ margin: '6px 0' }}>{L('Talep', 'Request')}: <b>{nf(need)}</b> • {L('İmza parası', 'Signing fee')}: <b>{nf(Math.round(sal * 2))} Altın</b> (+%{p.contract.salary ? Math.round((need / p.contract.salary - 1) * 100) : 0})</div>
+      <div className="sm" style={{ margin: '6px 0' }}>{L('Talep', 'Request')}: <b>{nf(need)}</b> • {L('İmza parası', 'Signing fee')}: <b>{nf(K.fee(sal, yrs))} Altın</b> (+%{p.contract.salary ? Math.round((need / p.contract.salary - 1) * 100) : 0})</div>
       <input className="inp" type="number" style={{ minHeight: 44, width: '100%' }} value={sal} onChange={(e) => setSal(Number(e.target.value))} aria-label={L('Haftalık maaş teklifi', 'Weekly wage offer')} />
       <button className="btn full" style={{ minHeight: 44, marginTop: 6 }} disabled={st === 'renewed'} onClick={send}>{L('Sözleşme Teklif Et', 'Offer contract')}</button>
       {msg && <div className="sm gold" style={{ marginTop: 6 }}>{msg}</div>}

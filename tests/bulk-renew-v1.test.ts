@@ -1,3 +1,4 @@
+import * as K from '../web-app/src/game/contracts';
 import { describe, it, expect } from 'vitest';
 import * as G from '../web-app/src/game/state';
 import * as B from '../web-app/src/game/bulkRenew';
@@ -6,7 +7,7 @@ const mk = () => { const s = G.newSave({ lang: 'tr', username: 'u', guest: true,
 describe('17/20 toplu sözleşme yenileme', () => {
   it('uygun liste yalnız son sözleşme sezonundakiler; teklif yüzdesi mevcut maaşa göre tek kez', () => {
     const s = mk(); const el = B.eligible(s); expect(el.length).toBe(5);
-    const q = B.quote(s, el[0].id)!; expect(q.pct).toBe(Math.round((q.req / q.cur - 1) * 100)); expect(q.sign).toBe(q.req * 2);
+    const q = B.quote(s, el[0].id)!; expect(q.pct).toBe(Math.round((q.req / q.cur - 1) * 100)); expect(q.sign).toBe(K.fee(q.req, q.seasons));
     expect(B.quote(s, el[0].id)!.req).toBe(q.req); // tekrar hesap aynı (zam birikmez)
   });
   it('özet toplamları seçilenlerden gerçek', () => {

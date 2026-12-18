@@ -49,6 +49,7 @@ import * as WN from './worldNews';
 import * as Press from './press';
 import * as Away from './away';
 import * as WM from './worldmkt';
+import * as FinR from './finReport';
 import * as Contracts from './contracts';
 import * as CF from './contractFlow';
 import * as Academy from './academy';
@@ -162,6 +163,7 @@ export function newSave(o: NewGameOpts): Save {
 /** İlk 11 ortalama GEN (takım gücü göstergesi; yalnız istatistik için). */
 export function lineupPower(s: Save): number { const xi = s.players.filter((p) => s.lineupIds.includes(p.id)); return xi.length ? Math.round((xi.reduce((a, p) => a + p.ovr, 0) / xi.length) * 10) / 10 : 0; }
 export function startSeason(s: Save) {
+  try { FinR.recordOpenIfMissing(s); } catch { /* */ }
   const lg = leagueOf(s.leagueId);
   let ids = world().clubs.filter((c) => c.leagueId === lg.id).map((c) => c.id);
   if (!s.clubsInLeague.length) ids = [...ids.slice(0, ids.length - 1), MY_ID]; // en zayıf bot yerine oyuncu
@@ -365,16 +367,17 @@ export function endSeason(s: Save): SeasonSummary {
   const promoted = lg.tier > 1 && rank <= lg.upSpots;
   const relegated = lg.downSpots > 0 && rank > lg.teams - lg.downSpots;
   const prize = Prz.leaguePrize(s, rank, lg.teams);
-  C.book(s, { cat: 'prizes', amt: prize, key: `prize:${s.season}` }); if (champion) { s.titles++; s.trophies++; addXp(s, 120); Cel.noteLeagueTitle(s); Prep.payChampPrime(s); Packs.grantPack(s, 'gold', `title:${s.season}`); } addXp(s, 40); Coach.onSeasonEnd(s, !!champion); WR.onSeasonEnd(s);
+  C.book(s, { cat: 'prizes', amt: prize, key: `prize:${s.season}`, note: 'league' }); if (champion) { s.titles++; s.trophies++; addXp(s, 120); Cel.noteLeagueTitle(s); Prep.payChampPrime(s); Packs.grantPack(s, 'gold', `title:${s.season}`); } addXp(s, 40); Coach.onSeasonEnd(s, !!champion); WR.onSeasonEnd(s);
   let newLeagueId = s.leagueId;
   if (promoted) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier - 1}`;
   else if (relegated) newLeagueId = `${lg.gender}-${lg.country}-${lg.tier + 1}`;
   if (!world().leagues.some((l) => l.id === newLeagueId)) newLeagueId = s.leagueId;
   Board.settleSeason(s, rank); const awards = Awards.settle(s, rank); Legends.refresh(s); C.onSeasonEnd(s, { rank, champion, promoted, relegated }); Cups.grantRights(s); Cups.recordLeague(s, champion);
+  try { const r = s.table[MY_ID]; FinR.sealSeason(s, { rank, teams: lg.teams, champion, played: r?.played || 0, won: r?.won || 0, drawn: r?.drawn || 0, lost: r?.lost || 0 }); } catch { /* rapor üretilemezse sezon sonu etkilenmez */ }
   return { awards, rank, champion, promoted, relegated, prize, newLeagueId };
 }
 export function startNextSeason(s: Save, sum: SeasonSummary) {
-  s.leagueId = sum.newLeagueId; s.season++; s.clubsInLeague = [];
+  s.leagueId = sum.newLeagueId; s.season++; s.clubsInLeague = []; try { FinR.carryOpen(s); } catch { /* */ }
   const expired = s.players.filter((p) => (p as any)._loanLeft == null && p.contract.seasonsLeft <= 1); // 34/64: süresi biten gerçekten ayrılır (1'de kilitlenmez)
   for (const p of expired) Career.onLeave(s, p); s.players = s.players.filter((p) => !expired.includes(p)); s.lineupIds = s.lineupIds.filter((id) => !expired.some((e) => e.id === id)); s.benchIds = s.benchIds.filter((id) => !expired.some((e) => e.id === id));
   for (const p of s.players) { p.age += 1; if ((p as any)._loanLeft == null) p.contract.seasonsLeft = p.contract.seasonsLeft - 1;
@@ -529,7 +532,7 @@ export function sell(s: Save, id: string): { ok: boolean; err?: string; net?: nu
   if (s.players.length <= 16) return { ok: false, err: 'transfer.squadFull' };
   const price = salePrice(s, p), tax = transferTax(price);
   WM.sellTo(s, id, price); s.money += price - tax; s.players = s.players.filter((x) => x.id !== id); delete s.purchases[id]; repairLineup(s);
-  C.onSellPlayer(s, p, price - tax);
+  C.onSellPlayer(s, p, price - tax, tax);
   return { ok: true, net: price - tax };
 }
 export function loanIn(s: Save, id: string, term: LoanTerm): { ok: boolean; err?: string } {

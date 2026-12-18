@@ -1,6 +1,7 @@
 // Ekonomi ayarları (yönetim paneli): TD fiyatları/satışı, paket para birimi, gözlemci reklam hızlandırma, genel ekonomi katsayıları.
 // Tüm değerler doğrulanır ve sınırlanır; değişiklik gerekçeli, önce/sonra farkıyla ve denetim kaydıyla yapılır. Mevcut bakiyeleri/sözleşmeleri GERİYE DÖNÜK değiştirmez.
 import type { Store } from './store';
+import { sanitizeBalance, type Balance } from '@fi/shared';
 export interface TdCfg { star: Record<'1' | '2' | '3' | '4' | '5', [number, number]>; specCoef: number; levelCoef: number; expCoef: number; salaryRate: number; severanceMatches: number; sellMinPct: number; sellMaxPct: number; sellFeePct: number; sellPerSeason: number }
 export type Cur = 'money' | 'gold' | 'diamond';
 export interface PackCfg { bronze: Cur; silver: Cur; gold: Cur; premium: Cur; special: Cur }
@@ -9,7 +10,7 @@ export interface GenCfg { startBudget: number; incomeMult: number; transferMult:
 /** Futbolcu paketi açılış efektleri: 6 GEN kademesi (alt sınır = min), süre (sn), ışık ve parçacık yoğunluğu (0-100). Efekt yalnız GÖRSELDİR; olasılıkları/sonucu değiştirmez. */
 export interface FxTierCfg { min: number; secs: number; light: number; particles: number }
 export interface PackFxCfg { enabled: boolean; sound: boolean; stadium: boolean; fireworks: boolean; postFx: boolean; tiers: FxTierCfg[] }
-export interface EcoCfg { v: number; td: TdCfg; packs: PackCfg; obs: ObsCfg; gen: GenCfg; packFx: PackFxCfg; updatedAt?: number; by?: string }
+export interface EcoCfg { v: number; td: TdCfg; packs: PackCfg; obs: ObsCfg; gen: GenCfg; packFx: PackFxCfg; balance?: Balance; updatedAt?: number; by?: string }
 export const ECO_DEFAULTS: EcoCfg = {
   v: 1,
   td: { star: { '1': [10_000, 30_000], '2': [40_000, 100_000], '3': [150_000, 350_000], '4': [500_000, 1_500_000], '5': [2_500_000, 10_000_000] }, specCoef: 0.03, levelCoef: 0.01, expCoef: 0.1, salaryRate: 0.002, severanceMatches: 4, sellMinPct: 50, sellMaxPct: 70, sellFeePct: 5, sellPerSeason: 5 },
@@ -35,6 +36,7 @@ export function mergeEco(base: EcoCfg, o: any): { ok: true; cfg: EcoCfg } | { ok
       for (let i = 1; i < 6; i++) if (tiers[i].min <= tiers[i - 1].min) return { ok: false, err: 'fx_range_order' }; // GEN aralıkları çakışamaz, artan olmalı
     }
     out.packFx = { enabled: bool(f.enabled, b0.enabled), sound: bool(f.sound, b0.sound), stadium: bool(f.stadium, b0.stadium), fireworks: bool(f.fireworks, b0.fireworks), postFx: bool(f.postFx, b0.postFx), tiers }; }
+  if (x.balance) out.balance = sanitizeBalance(x.balance);
   return { ok: true, cfg: out };
 }
 /** İki ayar arasındaki farkı düz listeye çevirir (önce/sonra önizlemesi). */
