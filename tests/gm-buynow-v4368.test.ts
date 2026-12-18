@@ -43,3 +43,12 @@ describe('V4.3.68 arayüz ve logo', () => {
     expect(S.isKnownLogo('sl')).toBe(false); expect(S.isKnownLogo('07')).toBe(true); expect(S.isKnownLogo(S.SL_CRESTS[0].id)).toBe(true);
   });
 });
+
+describe('V4.3.70 eski sistem açık artırmalarına türetilmiş Hemen Al', () => {
+  it('kayıtlı buyNow olmayan sistem açık artırması Hemen Al sunar ve satın alınabilir', async () => {
+    const { g, adv } = mk(); const [b1] = others(); g.systemListings = true; await g.setCfg({ sysTarget: 20, reason: 't' }, 'a'); adv(310_000);
+    const st: any = (g as any).store; for (const r of await st.kvList('gm:l:')) { const l: any = r.value; if (l.kind === 'auction') { delete l.buyNow; await st.kvPut(`gm:l:${l.id}`, l); } }
+    const it: any = (((await g.browse(b1, { tab: 'auction', size: 50 })) as any).items as any[]).find((x) => x.buyNow); expect(it).toBeTruthy(); expect(it.buyNow).toBeGreaterThan(it.price);
+    await g.earn(b1, 900_000_000, 'f'); const r: any = await g.buy(b1, it.id, it.buyNow); expect(r.ok).toBe(true); expect(r.paid).toBe(it.buyNow);
+  });
+});
