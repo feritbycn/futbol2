@@ -2535,3 +2535,9 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 
 /* V4.3.96: sezon sonu 'Yeni sezonu başlat' düğmesi her zaman görünür (ekranın altına yapışık) */
 .pp-start{position:sticky;bottom:max(8px,env(safe-area-inset-bottom));z-index:20;padding:8px 0 4px;margin-top:8px;background:linear-gradient(180deg,transparent,#081226 40%)}.pp-start .btn{min-height:52px;box-shadow:0 6px 18px #000a,0 0 14px #f3c14b44}
+
+/* V4.3.99: klan savaşı satırı sonucu: G/Y/B rozeti; yenilgide belirgin kırmızı zemin */
+.cw-res{min-width:26px;height:24px;padding:0 7px;border-radius:999px;display:inline-grid;place-items:center;font-weight:900;font-size:13px;letter-spacing:.3px;border:1.5px solid}
+.cw-res-w{color:#22c55e;background:#22c55e22;border-color:#22c55e}.cw-res-l{color:#fff;background:#dc2626;border-color:#fca5a5}.cw-res-d{color:#facc15;background:#facc1522;border-color:#facc15}
+.cw-mr.res-l{background:linear-gradient(90deg,rgba(220,38,38,.55),rgba(185,28,28,.38));outline:1px solid #ef4444;box-shadow:0 0 12px rgba(239,68,68,.35)}
+.cw-mr.res-l.me{outline:2px solid #fbbf24}
