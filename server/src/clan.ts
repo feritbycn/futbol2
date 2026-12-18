@@ -152,6 +152,20 @@ export class ClanService {
       ledger: doc.entries.slice(-20).reverse().map((e) => ({ id: e.id, ts: e.ts, dir: e.dir, source: e.source, amount: e.amount, prev: e.prev, next: e.next, actor: e.actor, note: e.note })) };
   }
   async adminClanAudit(clanId: number): Promise<any[]> { return (await this.auditLog()).filter((a: any) => a?.detail?.clanId === clanId || a?.clanId === clanId).slice(-50).reverse(); }
+  /** V4.3.56: profil taşımada kaynağın klan üyeliği (başkansa başkanlık) hedef hesaba geçer; kaynak klandan çıkar. Hedef başka klandaysa dokunulmaz. */
+  async adminTransferMembership(by: string, fromUid: number, toUid: number, toName: string, reason: string): Promise<{ note?: string; info?: any } | undefined> {
+    return this.lock(async () => {
+      const id = await this.clanIdOf(fromUid); if (!id) return undefined; const c = await this.getClan(id); if (!c || !c.members[fromUid]) return undefined; const m0 = c.members[fromUid];
+      const info = { clanId: c.id, name: c.name, tag: c.tag, level: c.centerLevel, members: Object.keys(c.members).length, role: m0.role, wasLeader: c.leaderId === fromUid, fromName: m0.name };
+      const tc = await this.clanIdOf(toUid); if (tc && tc !== c.id) return { info: { ...info, moved: false }, note: `klan: [${c.tag}] ${c.name} (Sv ${c.centerLevel}) aktarılamadı — hedef hesap başka bir klanda` };
+      if (!tc) { c.members[toUid] = { userId: toUid, name: toName, role: m0.role, joinedAt: m0.joinedAt, lastActive: this.now() }; await this.store.kvPut(`userclan:${toUid}`, c.id); }
+      else if (c.members[toUid]) c.members[toUid].role = S.ROLE_RANK[c.members[toUid].role] >= S.ROLE_RANK[m0.role] ? c.members[toUid].role : m0.role;
+      if (c.leaderId === fromUid) { c.leaderId = toUid; c.members[toUid].role = 'leader'; }
+      delete c.members[fromUid]; await this.store.kvDel(`userclan:${fromUid}`); await this.putClan(c);
+      await this.audit(by, 'admin_clan_transfer', { clanId: c.id, from: fromUid, to: toUid, leader: info.wasLeader, reason: reason.slice(0, 200) }); await this.news(c.id, info.wasLeader ? 'leader_changed' : 'role_change', { uid: toUid });
+      return { info: { ...info, moved: true }, note: `klan: [${c.tag}] ${c.name} (Sv ${c.centerLevel}, ${info.members} üye) — ${info.wasLeader ? 'başkanlık' : 'üyelik'} #${toUid} hesabına aktarıldı` };
+    });
+  }
   /** Lider devri: yeni lider MEVCUT üye olmalı; eski lider yardımcı olur; tek lider kuralı korunur. */
   async adminSetLeader(by: string, clanId: number, target: number, reason: string): Promise<{ ok: true; before: number; after: number } | Err> {
     if (!reason || reason.trim().length < 3) return { error: 'reason_required' };
