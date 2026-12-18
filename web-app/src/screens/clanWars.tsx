@@ -101,12 +101,13 @@ export function ClanWars({ clan, onChange }: { clan: any; onChange: () => void }
   const loadMore = async () => { const last = hist[hist.length - 1]; if (!last || busy) return; setBusy(true); try { const r = await api<any>('GET', `/api/war/history?n=20&before=${last.at}`); if (r.ok) setOlder((o) => ({ items: [...(o?.items || []), ...r.data.items], more: r.data.more })); } finally { setBusy(false); } };
   const setAuto = (on: boolean) => run(api('PUT', '/api/war/prefs', { autoPick: on }), on ? L('Otomatik ekiplere seçilebilirsin.', 'You can be picked automatically.') : L('Otomatik ekiplere seçilmeyeceksin.', 'You will not be picked automatically.'));
   const mineFirst = [...actives].sort((a, b) => Number((b.pairs || []).some((p: number[]) => p.includes(me))) - Number((a.pairs || []).some((p: number[]) => p.includes(me))));
-  const TABS: [typeof tab, string][] = [...(d.canManage ? [['start', L('Savaş Başlat', 'Start')] as [typeof tab, string]] : []), ['act', `${L('Aktif Savaşlar', 'Active')}${actives.length ? ` (${actives.length})` : ''}`], ['hist', L('Savaş Geçmişi', 'History')], ['stats', L('İstatistikler', 'Stats')]];
-  const tab = !d.canManage && tab0 === 'start' ? 'act' : tab0; const autoOn = !!d.auto?.on;
+  const TABS: [typeof tab, string][] = [['start', L('Savaş Başlat', 'Start')], ['act', `${L('Aktif Savaşlar', 'Active')}${actives.length ? ` (${actives.length})` : ''}`], ['hist', L('Savaş Geçmişi', 'History')], ['stats', L('İstatistikler', 'Stats')]];
+  const tab = tab0; const autoOn = !!d.auto?.on;
   return <div className="cw">
     <div className="row" style={{ alignItems: 'center', gap: 8 }}><h3 className="sp" style={{ margin: 0 }}><Ic d={P.swords} s={20} /> {L('Klan Savaşları', 'Clan wars')}</h3><button className="cw-ic" onClick={() => setInfo(true)} aria-label={L('Bilgi', 'Info')}><Ic d={P.info} s={18} /></button></div>
     <div className="cw-tabs" role="tablist">{TABS.map(([k, lb]) => <button key={k} role="tab" aria-selected={tab === k} className={`cw-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{lb}</button>)}</div>
     {tab === 'start' && <>
+      {!d.canManage && <div className="cw-card"><b>{L('Savaş Ara', 'Find war')}</b><p className="sm mut">{L('Savaş başlatma ve rakip arama yetkisi klan başkanında ve savaş yetkisi verilen üyelerdedir. Yetkin yok; klan başkanından “Savaş” yetkisi isteyebilirsin. Aktif savaşlarda sıran geldiğinde maçını yine oynayabilirsin.', 'Starting wars and searching for rivals belongs to the clan leader and members granted the war permission. Ask your leader for it.')}</p><button className="btn full" disabled>{L('Savaş Ara (yetkin yok)', 'Find war (no permission)')}</button></div>}
       {d.canManage ? <div className="cw-card">
         <b>{L('Savaş Ara', 'Find war')}</b>
         <p className="sm mut">{L('Uygun üyeler otomatik olarak 5’er kişilik ekiplere ayrılır; her ekip bağımsız rakip arar ve eş zamanlı savaşır. Eksik kalan üyeler bir sonraki ekip için bekler.', 'Eligible members are split into teams of 5 automatically; each team searches on its own.')}</p>
