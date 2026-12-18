@@ -2562,3 +2562,16 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .sel-l>button,.sel-b{color:#eef3ff;-webkit-text-fill-color:#eef3ff}
 :root[data-theme=light] .sel-l>button,:root[data-theme=light] .sel-b{color:#0b1430;-webkit-text-fill-color:#0b1430}
 .sel-l>button.on{color:var(--gold);-webkit-text-fill-color:var(--gold)}
+
+/* V4.3.111: Önerilen taktik butonu + paneli */
+.lv-bar .mb-adv{position:relative;border-color:#f3c14b;color:#f3c14b}
+.lv-bar .mb-adv .mb-bang{position:absolute;top:-6px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#ff5a4d;color:#fff;font-style:normal;font-weight:800;font-size:12px;display:grid;place-items:center;box-shadow:0 0 0 1.5px #071334;animation:fbHintPulse 1.8s ease-in-out infinite}
+.adv-p{display:flex;flex-direction:column;gap:6px;max-height:80vh;overflow-y:auto}
+.adv-h{display:flex;align-items:center;gap:10px;margin:0 0 4px}
+.adv-why{font-size:16px;line-height:1.6;margin:4px 0}
+.adv-hr{border:0;border-top:1px solid #2a3f6e;margin:8px 0;width:100%}
+.adv-r{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;font-size:15px}.adv-r span{color:#9db4e8}.adv-r b{font-weight:800;text-align:right}
+.adv-w{display:flex;gap:10px;align-items:flex-start;color:#c9d6f5;font-size:14px;line-height:1.5}.adv-w svg{flex:none;color:#f3c14b;margin-top:2px}
+.adv-n{margin:2px 0 6px}
+.adv-ok{background:linear-gradient(180deg,#f0c14b,#e3a92c);color:#2a1a00;font-weight:800;min-height:48px}
+@media (prefers-reduced-motion:reduce){.lv-bar .mb-adv .mb-bang{animation:none}}
