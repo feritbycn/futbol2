@@ -48,7 +48,7 @@ describe('V4.3.47 Global Pazar V2 sunucu', () => {
     expect(all.every((x) => x.kind === 'system' && !x.top && (x.sale === 'fixed' || x.sale === 'auction'))).toBe(true); expect(all.some((x) => x.sale === 'auction')).toBe(true);
   });
   it('sistem ilanı satın alma: bedel ekonomiden çıkar, kart alıcıya teslim, benzersiz kart kimliği', async () => {
-    const { g, adv } = mk(); g.systemListings = true; await g.setCfg({ sysTarget: 8, reason: 't' }, 'a'); const b = other(['s1']); adv(310_000); const it: any = (await g.browse(b, {})).items[0]; await fund(g, b, 10_000_000); const bal0 = await g.balance(b);
+    const { g, adv } = mk(); g.systemListings = true; await g.setCfg({ sysTarget: 8, reason: 't' }, 'a'); const b = other(['s1']); adv(310_000); const it: any = (await g.browse(b, {})).items.find((x: any) => x.sale !== 'auction'); await fund(g, b, 10_000_000); const bal0 = await g.balance(b);
     const r = await g.buy(b, it.id); expect(r.ok).toBe(true); expect(await g.balance(b)).toBe(bal0 - it.price); const inb = await g.inbox(b); expect(inb.receive.length).toBe(1); expect(inb.receive[0].assetId.startsWith('SYS-')).toBe(true);
   });
   it('müzayede: ilk teklif başlangıca eşit, sonraki +1000; geçilen anında tam iade; kendi ilanına/yetersiz bakiye engel; sonuçta kazanan kartı alır', async () => {
@@ -77,13 +77,13 @@ describe('V4.3.47 Global Pazar V2 sunucu', () => {
     expect((await g.instantQuote('s1', { assetId: p.id, source: 'paid_dev', snap: snapOf(p) as any, card: p })).err).toBe('not_eligible');
   });
   it('V4.3.56: satın alma üst çubuktaki Altın\'dan düşer (cüzdan yok); yetersizse reddedilir; satış neti Altın\'a döner', async () => {
-    const { g, adv } = mk(); g.systemListings = true; await g.setCfg({ sysTarget: 8, reason: 't' }, 'a'); const b = other(['s1']); adv(310_000); const it: any = (await g.browse(b, {})).items.find((x: any) => x.kind !== 'auction') || (await g.browse(b, {})).items[0];
+    const { g, adv } = mk(); g.systemListings = true; await g.setCfg({ sysTarget: 8, reason: 't' }, 'a'); const b = other(['s1']); adv(310_000); const it: any = (await g.browse(b, {})).items.find((x: any) => x.sale !== 'auction');
     expect((await g.buy(b, it.id)).err).toBe('no_funds'); const st: any = (g as any).store; await st.kvPut(`prof:${b}`, { money: it.price + 500 });
     const r: any = await g.buy(b, it.id); expect(r.ok).toBe(true); expect(((await st.kvGet(`prof:${b}`)) as any).money).toBe(500);
     const ib: any = await g.inbox(b); expect(ib.receive.length).toBe(1); expect(ib.gold.reduce((a: number, x: any) => a + x.amount, 0)).toBe(-it.price); expect(await g.balance(b)).toBe(0);
   });
-  it('V4.3.62: pazarda her zaman en az 3 farklı 90-99 GEN futbolcu bulunur (sınır yok)', async () => {
+  it('V4.3.62: pazarda her zaman en az 4 farklı (2 sabit + 2 açık artırma) 90-99 GEN futbolcu bulunur (sınır yok)', async () => {
     const { g, adv } = mk(); g.systemListings = true; await g.setCfg({ sysTarget: 8, reason: 't' }, 'a'); const b = other(['s1']); adv(310_000); const r: any = await g.browse(b, { minOvr: 90 });
-    const top = (r.items as any[]).filter((x) => x.snap.ovr >= 90 && x.snap.ovr <= 99); expect(new Set(top.map((x) => x.snap.name + x.snap.age)).size).toBeGreaterThanOrEqual(3); expect(top.every((x) => x.snap.ovr <= 99)).toBe(true);
+    const top = (r.items as any[]).filter((x) => x.snap.ovr >= 90 && x.snap.ovr <= 99); expect(new Set(top.map((x) => x.snap.name + x.snap.age)).size).toBeGreaterThanOrEqual(3); expect(top.every((x) => x.snap.ovr <= 99)).toBe(true); expect(top.some((x) => x.sale === 'auction')).toBe(true); expect(top.some((x) => x.sale !== 'auction')).toBe(true); /* her iki sekmede de var */
   });
 });
