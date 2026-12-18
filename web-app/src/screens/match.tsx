@@ -9,6 +9,7 @@ import * as KC from '../game/coach';
 import { varLine } from '../game/varView';
 import { NextCupBar, nextIsCup } from '../ui/NextCupBar';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import * as CV from '../game/champVideo';
 import { MatchEngine, MatchConfig, MatchEvent, MatchResult, Side, Frame, HEAT_COLS, HEAT_ROWS } from '@fi/match-engine';
 import { Tactics, getFormation, FORMATIONS } from '@fi/shared';
 import { FormationMini } from '../ui/FormationMini';
@@ -336,11 +337,14 @@ export function SeasonEnd() {
   const doBegin = () => { if (busy.current) return; busy.current = true; const ok = mut((x: G.Save) => SF.beginNextSeason(x)) as boolean; if (ok) setFx({ season: useStore.getState().save!.season, club: s.club.name }); root('home'); };
   const begin = () => setGateOpen(true);
   const first = res && !res.celebSeen && auto ? res.ach[0] : null; const items = res ? PF.checklist(s) : []; const ni = res ? PF.nextInfo(s) : null; const lgn = (n: { tr: string; en: string }) => n[getLang() === 'en' ? 'en' : 'tr'];
+  /* V4.3.97: resmî lig şampiyonluğu → cinsiyete uygun şampiyonluk videosu (bir kez); bitince/atlanınca mevcut kutlama + sonuç ekranı */
+  const cvKey = first && first.kind === 'champion' ? `league:${first.season}` : null; const cvBusy = useSyncExternalStore(CV.subscribe, CV.version) >= 0 && !!CV.current(); const cvPending = !!cvKey && !CV.played(s, cvKey) && !!CV.genderOf(s);
+  useEffect(() => { if (cvKey && cvPending) CV.playReal(s, cvKey, (fn) => mut(fn as any)); }, [cvKey, cvPending]);
   const card = <div className="card center"><div className="big gold">{sum.rank}.</div>{sum.champion && <h2><Icon name="trophy" size={22} /> {t('league.champion')}</h2>}{sum.promoted && <h3 style={{ color: 'var(--green)' }}>{t('league.promoted')}</h3>}{sum.relegated && <h3 style={{ color: 'var(--red)' }}>{t('league.relegated')}</h3>}
     <p>{L2(sum.champion ? 'Şampiyonluk Ödülü' : 'Lig Ödülü', sum.champion ? 'Championship Prize' : 'League Prize')}: <Icon name="coin" size={14} /> {sum.prize.toLocaleString()}{res ? <b style={{ color: 'var(--green)' }}> · {L2('Hesaba aktarıldı', 'Credited')}</b> : <span className="mut sm"> · {L2('Sezonu tamamlayınca hesaba geçer', 'credited when you finish the season')}</span>}</p></div>;
   return (
     <Page title={t('league.seasonEnd')}>
-      {first && <SeasonCelebration ach={first} credited onDone={() => { setAuto(false); mut((x: G.Save) => { SF.markCelebSeen(x); }); }} />}
+      {first && !cvPending && !cvBusy && <SeasonCelebration ach={first} credited onDone={() => { setAuto(false); mut((x: G.Save) => { SF.markCelebSeen(x); }); }} />}
       {replay && <SeasonCelebration ach={replay} credited replay onDone={() => setReplay(null)} />}
       {!res ? <>{card}{G.pendingUserDay(s) !== undefined && <><div className="card sm" style={{ borderColor: 'var(--gold)' }}>{L2('Lig bitti ama kupa maçların sürüyor: yeni sezona geçmeden önce kalan kupa maçlarını oyna.', 'The league is over but your cup run continues: play your remaining cup matches first.')}</div><NextCupBar /></>}<button className="btn full" disabled={G.pendingUserDay(s) !== undefined} onClick={close}>{L2('Sezonu Tamamla ve Ödülleri Al', 'Finish season & collect rewards')}</button></> :
       <><div className="pp3">

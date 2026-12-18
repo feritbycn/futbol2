@@ -1,0 +1,58 @@
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import * as CV from '../game/champVideo';
+import { holdSfx } from './sfx';
+
+/** V4.3.97 — Tam ekran yatay şampiyonluk videosu. Video oranı korunur (contain, kırpma/uzatma yok); kulüp adı videonun GERÇEK görüntü dikdörtgenine göre
+ *  "ŞAMPİYON" yazısının altına konur; denetimler güvenli alana saygılıdır. Dikey tutulan telefonda ekran kilidi denenir, olmazsa sahne 90° döndürülür. */
+const FONT = '"Inter Variable","Inter",system-ui,sans-serif';
+let mctx: CanvasRenderingContext2D | null = null;
+function textW(t: string, px: number): number { try { mctx ||= document.createElement('canvas').getContext('2d'); if (!mctx) return t.length * px * 0.6; mctx.font = `900 ${px}px ${FONT}`; return mctx.measureText(t).width + t.length * px * 0.04; } catch { return t.length * px * 0.6; } }
+/** Verilen genişliğe sığan en büyük yazı boyutu (uzun adlar küçülür, taşmaz/kırpılmaz). */
+export function fitFont(text: string, base: number, maxW: number, floor = 8): number { if (!text) return base; const w = textW(text, base); if (w <= maxW) return base; return Math.max(floor, Math.floor(base * (maxW / w) * 100) / 100); }
+/** Videonun kapsayıcı içindeki gerçek görüntü dikdörtgeni (contain). */
+export function videoRect(cw: number, ch: number, vw: number, vh: number) { const sc = Math.min(cw / vw, ch / vh); const w = vw * sc, h = vh * sc; return { x: (cw - w) / 2, y: (ch - h) / 2, w, h }; }
+
+export function ChampionVideoHost() {
+  useSyncExternalStore(CV.subscribe, CV.version); const req = CV.current();
+  return req ? <Player key={`${req.mode}:${req.key || 'test'}:${CV.version()}`} req={req} /> : null;
+}
+
+function Player({ req }: { req: CV.CVReq }) {
+  const cfg = CV.CV_CFG[req.gender]; const vref = useRef<HTMLVideoElement>(null); const stage = useRef<HTMLDivElement>(null); const done = useRef(false);
+  const [size, setSize] = useState({ w: 0, h: 0 }); const [meta, setMeta] = useState({ w: 1280, h: 720 }); const [muted, setMuted] = useState(false); const [needTap, setNeedTap] = useState(false); const [showName, setShowName] = useState(false);
+  const [rot, setRot] = useState(() => typeof window !== 'undefined' && window.innerHeight > window.innerWidth);
+  const end = useCallback((why: 'ended' | 'skipped' | 'error') => { if (done.current) return; done.current = true; const v = vref.current; if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch { /* */ } } CV.finish(why); }, []);
+  // ses ve ekran durumu: oyun sesleri susturulur, kaydırma kilitlenir, yatay kilit denenir; çıkışta hepsi geri alınır
+  useEffect(() => {
+    holdSfx(true); const b = document.body, oldOv = b.style.overflow; b.style.overflow = 'hidden'; let locked = false;
+    try { const o: any = (screen as any).orientation; if (o?.lock) void o.lock('landscape').then(() => { locked = true; }).catch(() => undefined); } catch { /* */ }
+    const onR = () => setRot(window.innerHeight > window.innerWidth); window.addEventListener('resize', onR); window.addEventListener('orientationchange', onR);
+    return () => { holdSfx(false); b.style.overflow = oldOv; window.removeEventListener('resize', onR); window.removeEventListener('orientationchange', onR); try { const o: any = (screen as any).orientation; if (locked && o?.unlock) o.unlock(); } catch { /* */ } };
+  }, []);
+  useLayoutEffect(() => { const el = stage.current; if (!el) return; const f = () => setSize({ w: el.clientWidth, h: el.clientHeight }); f(); const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(f) : null; ro?.observe(el); window.addEventListener('resize', f); return () => { ro?.disconnect(); window.removeEventListener('resize', f); }; }, [rot]);
+  // sesli otomatik başlatma: sessiz BAŞLATILMAZ; tarayıcı engellerse "dokun" katmanı çıkar (dokununca sesle başlar)
+  useEffect(() => { const v = vref.current; if (!v) return; v.muted = false; v.volume = 1; const p = v.play(); if (p && typeof (p as any).catch === 'function') (p as Promise<void>).catch(() => setNeedTap(true)); }, []);
+  useEffect(() => { const v = vref.current; if (v) v.muted = muted; }, [muted]);
+  // kulüp adı: yazı ile eşzamanlı belirir
+  useEffect(() => { let raf = 0; const tick = () => { const v = vref.current; if (v) { const on = v.currentTime >= cfg.at; setShowName((p) => (p === on ? p : on)); } raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf); }, [cfg.at]);
+  const rect = videoRect(size.w || 1, size.h || 1, meta.w, meta.h); const name = String(req.club || ''); const base = rect.h * cfg.h; const fs = fitFont(name, base, rect.w * cfg.maxW);
+  const cw = typeof window !== 'undefined' ? window.innerWidth : 0, ch = typeof window !== 'undefined' ? window.innerHeight : 0;
+  const sa = (side: 'top' | 'right' | 'bottom' | 'left') => `max(8px, env(safe-area-inset-${side}, 0px))`;
+  // dikey tutulduğunda sahne 90° döner: çerçevenin üstü = cihazın sağı, sağı = altı, altı = solu, solu = üstü
+  const pad = rot ? { paddingTop: sa('right'), paddingRight: sa('bottom'), paddingBottom: sa('left'), paddingLeft: sa('top') } : { paddingTop: sa('top'), paddingRight: sa('right'), paddingBottom: sa('bottom'), paddingLeft: sa('left') };
+  const frame: React.CSSProperties = rot ? { position: 'fixed', top: 0, left: ch ? 0 : 0, width: ch, height: cw, transform: `translateX(${cw}px) rotate(90deg)`, transformOrigin: 'top left' } : { position: 'fixed', inset: 0 };
+  const ctl = Math.max(26, Math.min(40, (rot ? cw : ch) * 0.085));
+  const fast = <svg width={ctl * 0.5} height={ctl * 0.5} viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14l8.5-7L3 5zm9 0v14l8.5-7L12 5z" fill="currentColor" /></svg>;
+  const spk = muted ? <svg width={ctl * 0.55} height={ctl * 0.55} viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" /><path d="M16 9l5 6m0-6l-5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg> : <svg width={ctl * 0.55} height={ctl * 0.55} viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" /><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
+  return <div className="cv-root" role="dialog" aria-modal="true" aria-label="Şampiyonluk kutlaması" data-testid="champ-video" data-gender={req.gender} data-mode={req.mode} style={{ position: 'fixed', inset: 0, zIndex: 100000, background: '#000', overflow: 'hidden', touchAction: 'none' }}>
+    <div ref={stage} className="cv-stage" style={{ ...frame, ...pad, boxSizing: 'border-box', background: '#000' }}>
+      <video ref={vref} className="cv-video" src={CV.cvSrc(req.gender)} playsInline preload="auto" disablePictureInPicture controlsList="nodownload noplaybackrate" onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth) setMeta({ w: v.videoWidth, h: v.videoHeight }); }} onEnded={() => end('ended')} onError={() => end('error')} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', objectFit: 'contain', background: '#000' }} />
+      {showName && name && <div className="cv-name" data-testid="champ-club" style={{ position: 'absolute', left: rect.x + rect.w * cfg.cx, top: rect.y + rect.h * cfg.cy, transform: 'translate(-50%,-50%)', fontSize: fs, lineHeight: 1.1, maxWidth: rect.w * cfg.maxW, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'center', fontFamily: FONT, fontWeight: 900, letterSpacing: '.04em', color: '#fff4cf', textShadow: '0 0 12px #ffcf4a99, 0 2px 4px #000c, 0 0 2px #000', pointerEvents: 'none' }}>{name}</div>}
+      <div className="cv-bar" style={{ position: 'absolute', top: pad.paddingTop as any, right: pad.paddingRight as any, display: 'flex', alignItems: 'center', gap: Math.round(ctl * 0.25), zIndex: 3 }}>
+        <button type="button" className="cv-mute" aria-label={muted ? 'Sesi aç' : 'Sesi kapat'} aria-pressed={muted} onClick={() => setMuted((m) => !m)} style={{ width: ctl, height: ctl, borderRadius: ctl, display: 'grid', placeItems: 'center', background: 'rgba(8,14,32,.55)', border: '1px solid rgba(212,175,55,.55)', color: '#fff', padding: 0, cursor: 'pointer' }}>{spk}</button>
+        <button type="button" className="cv-skip" onClick={() => end('skipped')} style={{ height: ctl, padding: `0 ${Math.round(ctl * 0.4)}px`, borderRadius: ctl, display: 'inline-flex', alignItems: 'center', gap: Math.round(ctl * 0.18), background: 'rgba(8,14,32,.55)', border: '1px solid rgba(212,175,55,.55)', color: '#fff', fontSize: Math.max(11, Math.round(ctl * 0.38)), fontWeight: 700, whiteSpace: 'nowrap', cursor: 'pointer', fontFamily: FONT }}>{fast}Kutlamayı Atla</button>
+      </div>
+      {needTap && <button type="button" className="cv-tap" onClick={() => { const v = vref.current; if (!v) return; v.muted = muted; void v.play().then(() => setNeedTap(false)).catch(() => end('error')); }} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.55)', color: '#fff4cf', border: 0, fontSize: Math.max(16, Math.round(ctl * 0.6)), fontWeight: 800, fontFamily: FONT, cursor: 'pointer', zIndex: 2 }}>▶ Kutlamayı başlatmak için dokun</button>}
+    </div>
+  </div>;
+}

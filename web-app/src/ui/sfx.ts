@@ -11,7 +11,7 @@ export const getSndFlags = () => flags;
 export const setSfxEnabled = (v: boolean) => { enabled = v; };
 function ac(): AudioContext | null {
   try {
-    if (!ctx) { const C = (window as any).AudioContext || (window as any).webkitAudioContext; if (!C) return null; ctx = new C(); master = ctx!.createGain(); master.gain.value = 0.8; master.connect(ctx!.destination); }
+    if (!ctx) { const C = (window as any).AudioContext || (window as any).webkitAudioContext; if (!C) return null; ctx = new C(); master = ctx!.createGain(); master.gain.value = held ? 0 : 0.8; master.connect(ctx!.destination); }
     if (ctx!.state === 'suspended') void ctx!.resume();
     return ctx;
   } catch { return null; }
@@ -52,9 +52,11 @@ function noise(c: AudioContext, dur: number) {
 export const SOUND_CREDITS = [{ id: 'whistle', kind: 'sentez', note: 'Sinüs taşıyıcı + trill + nefes gürültüsü (özgün)' }, { id: 'crowd', kind: 'sentez', note: 'Bant geçiren gürültü zarfı (özgün)' }, { id: 'chant', kind: 'sentez', note: 'Ritmik gürültü vuruşları, derbi tezahüratı (özgün, söz yok)' }, { id: 'boo', kind: 'sentez', note: 'Alçak bant gürültü, deplasman ıslığı (özgün)' }, { id: 'cupMusic', kind: 'sentez', note: 'Dört notalık özgün jingle (telif yok)' }];
 export interface Vols { master: number; crowd: number; fx: number; music: number }
 let vols: Vols = { master: 0.8, crowd: 1, fx: 1, music: 0.7 }; let occ = 0.7;
-export const setVolumes = (v: Partial<Vols>) => { vols = { ...vols, ...v }; if (master) master.gain.value = bg ? 0 : vols.master; };
+let held = false; /** V4.3.97: şampiyonluk videosu sürerken oyun sesleri (WebAudio) geçici susturulur; bitince eski seviyeye döner. */
+export const holdSfx = (v: boolean) => { held = v; if (master) master.gain.value = bg || held ? 0 : vols.master; };
+export const setVolumes = (v: Partial<Vols>) => { vols = { ...vols, ...v }; if (master) master.gain.value = bg || held ? 0 : vols.master; };
 export const setOccupancy = (o: number) => { occ = Math.max(0, Math.min(1, o)); };
-let bg = false; if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { bg = document.visibilityState === 'hidden'; if (master) master.gain.value = bg ? 0 : vols.master; });
+let bg = false; if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { bg = document.visibilityState === 'hidden'; if (master) master.gain.value = bg || held ? 0 : vols.master; });
 const occK = () => 0.5 + 0.8 * occ;
 let crowdOn = true; export const setCrowdEnabled = (v: boolean) => { crowdOn = v; };
 function crowd(dur: number, vol = 0.35, peak = 0.25) {
