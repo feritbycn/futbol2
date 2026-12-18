@@ -82,4 +82,8 @@ describe('V4.3.47 Global Pazar V2 sunucu', () => {
     const r: any = await g.buy(b, it.id); expect(r.ok).toBe(true); expect(((await st.kvGet(`prof:${b}`)) as any).money).toBe(500);
     const ib: any = await g.inbox(b); expect(ib.receive.length).toBe(1); expect(ib.gold.reduce((a: number, x: any) => a + x.amount, 0)).toBe(-it.price); expect(await g.balance(b)).toBe(0);
   });
+  it('V4.3.62: pazarda her zaman en az 3 farklı 90-99 GEN futbolcu bulunur (sınır yok)', async () => {
+    const { g, adv } = mk(); g.systemListings = true; await g.setCfg({ sysTarget: 8, reason: 't' }, 'a'); const b = other(['s1']); adv(310_000); const r: any = await g.browse(b, { minOvr: 90 });
+    const top = (r.items as any[]).filter((x) => x.snap.ovr >= 90 && x.snap.ovr <= 99); expect(new Set(top.map((x) => x.snap.name + x.snap.age)).size).toBeGreaterThanOrEqual(3); expect(top.every((x) => x.snap.ovr <= 99)).toBe(true);
+  });
 });

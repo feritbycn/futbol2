@@ -11,7 +11,4 @@ describe('V4.3.56 Global Pazar: Altın ve arayüz', () => {
   it('arayüz: Pazar cüzdanı ve "Sistem" etiketi yok; satın alma/teklif öncesi Altın eşitlenir', () => {
     const u = readFileSync('web-app/src/screens/gmV2.tsx', 'utf8'); expect(u).not.toContain('Pazar cüzdanı'); expect(u).not.toContain("{L('Sistem', 'System')}"); expect(u).toContain('await syncNow()');
   });
-  it('sunucu: sistem ilanlarında GEN 90+ üretilmez ve mevcutlar kaldırılır', () => {
-    const g = readFileSync('server/src/gmarket.ts', 'utf8'); expect(g).toContain('Math.min(89, V2.pickOvr'); expect(g).toContain('Number(l.snap?.ovr) >= 90');
-  });
 });
