@@ -16,7 +16,7 @@ export interface ApiRes<T = any> { ok: boolean; status: number; data: T }
 const DEMO_DENY = /^\/api\/(gm\/buy|shop\/buy|cloud|me\/level)/;
 const DEMO_OK = /^\/api\/(auth|login|register|logout|notif|push\/(register|unregister)|flags|oauth|me\/(ops|identities)|support|feedback|chat|social|cases|complaints|community|war|rankings|modapp|trainxfer|clan$|clan\/(sim|join|leave|approve|invite|kick|role|settings|tag|announce|chat|apply|applications|vote))/;
 export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: any, urlOverride?: string): Promise<ApiRes<T>> {
-  if (demoBlocked() && method !== 'GET' && DEMO_DENY.test(path) && !DEMO_OK.test(path)) return { ok: false, status: 403, data: { error: 'demo_blocked' } as any }; // demo/test kaydı resmi sisteme yazamaz
+  /* V4.3.69: demo kaydı da normal işlem yapabilir (eski demo_blocked engeli kaldırıldı); yetki ve doğrulama sunucudadır. */ void demoBlocked;
   const base = (urlOverride ?? serverUrl()); if (!base) return { ok: false, status: 0, data: { error: 'no_server' } as any };
   try {
     const sess = getSess(); const r = await fetch(base + path, { cache: 'no-store', method, headers: { 'content-type': 'application/json', ...(sess ? { authorization: `Bearer ${sess.token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });

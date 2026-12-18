@@ -29,9 +29,9 @@ describe('V3 Aşama 03: üretim/test ayrımı ve sunucu otoritesi', () => {
     const wf = fs.readFileSync(new URL('../.github/workflows/android.yml', import.meta.url), 'utf8'); expect(wf).not.toContain('VITE_ENABLE_DEV');
     const s: any = mk(); s.demo = true; expect(isDemo(s)).toBe(true);
   });
-  it('istemci: demo kayıt resmi yazma uçlarına gidemez, giriş/bildirim izinli', async () => {
+  it('istemci (V4.3.69): demo kayıt da normal işlem yapabilir; demo_blocked üretilmez', async () => {
     vi.resetModules(); const dg = await import('../web-app/src/game/devGate'); const on = await import('../web-app/src/game/online'); dg.setDemoActive(true);
-    for (const p of ['/api/gm/buy', '/api/shop/buy', '/api/cloud', '/api/me/level']) { const r = await on.api('POST', p, {}); expect(r.status).toBe(403); expect((r.data as any).error).toBe('demo_blocked'); }
+    for (const p of ['/api/gm/buy', '/api/shop/buy', '/api/cloud', '/api/me/level']) { const r = await on.api('POST', p, {}); expect((r.data as any)?.error).not.toBe('demo_blocked'); }
     expect((await on.api('POST', '/api/auth/login', {})).status).not.toBe(403); dg.setDemoActive(false); setDemoActive(false);
   });
 });
