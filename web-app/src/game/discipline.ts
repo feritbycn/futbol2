@@ -61,10 +61,10 @@ export function useProduct(s: Save, product: S.ProductId, playerId: string, now 
 /** Mağaza işlem kimliği: aynı tx ID ikinci kez uygulanmaz (çift tıklama / yeniden deneme / sunucu tekrarı). */
 export const txSeen = (s: Save, tx?: string) => !!tx && ((disc(s) as any).txDone ||= []).includes(tx); export const txMark = (s: Save, tx?: string) => { if (tx) { const l: string[] = ((disc(s) as any).txDone ||= []); l.push(tx); if (l.length > 300) l.splice(0, l.length - 300); } };
 export const newTx = () => `tx${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-export function buyProduct(s: Save, product: S.ProductId, tx?: string): R {
+export function buyProduct(s: Save, product: S.ProductId, tx?: string, qty = 1): R {
   if (txSeen(s, tx)) return { ok: true, info: { replay: true } };
-  const cfg = cfgOf(s); if (!cfg.enabled[product]) return { ok: false, err: 'disabled' }; const price = cfg.prices[product]; if (s.diamonds < price) return { ok: false, err: 'common.insufficient' };
-  s.diamonds -= price; const iv = disc(s).inv; iv[product] = (iv[product] || 0) + 1; txMark(s, tx); log(s, { ty: 'buy', msg: product, diamonds: price, p: { price } }); return { ok: true, info: { price } };
+  const cfg = cfgOf(s); if (!cfg.enabled[product]) return { ok: false, err: 'disabled' }; const n = Math.min(99, Math.max(1, Math.floor(qty) || 1)); const unit = cfg.prices[product]; const price = unit * n; if (s.diamonds < price) return { ok: false, err: 'common.insufficient' };
+  s.diamonds -= price; const iv = disc(s).inv; iv[product] = (iv[product] || 0) + n; txMark(s, tx); log(s, { ty: 'buy', msg: n > 1 ? `${product} x${n}` : product, diamonds: price, p: { price, qty: n } }); return { ok: true, info: { price, qty: n } };
 }
 export function openPack(s: Save, tx?: string): R {
   if (txSeen(s, tx)) return { ok: true, info: { replay: true } }; const d = disc(s); if (d.inv.disciplinePack <= 0) return { ok: false, err: 'none_owned' }; d.inv.disciplinePack--; txMark(s, tx); for (const [k, n] of Object.entries(S.PACK_CONTENT)) d.inv[k as S.ProductId] = (d.inv[k as S.ProductId] || 0) + (n as number); log(s, { ty: 'pack', msg: 'open' }); return { ok: true };
@@ -142,11 +142,11 @@ export async function restoreBackup(): Promise<boolean> {
 }
 
 /** Mağaza ağ katmanı: oturum varsa fiyat/stok SUNUCUDA doğrulanır; sunucu reddederse yerel işlem YAPILMAZ. Oturum/ağ yoksa yerel kural (çevrimdışı) geçerlidir. */
-export async function shopTx(kind: 'buy' | 'use' | 'pack', product: S.ProductId, doLocal: (tx: string) => R, price?: number): Promise<R> {
+export async function shopTx(kind: 'buy' | 'use' | 'pack', product: S.ProductId, doLocal: (tx: string) => R, price?: number, qty = 1): Promise<R> {
   const tx = newTx(); let srv: any = null;
-  try { const { api, getSess } = await on(); if (getSess()) { if (kind !== 'buy') await pushBackup().catch(() => false); const path = kind === 'pack' ? '/api/shop/pack' : kind === 'buy' ? '/api/shop/buy' : '/api/shop/use'; srv = await api('POST', path, kind === 'pack' ? { tx } : kind === 'buy' ? { tx, product, price } : { tx, product }); if (!srv.ok && srv.status && srv.status < 500 && srv.status !== 401) return { ok: false, err: (srv.data && srv.data.error) || 'server_rejected' }; if (!srv.ok) srv = null; } } catch { srv = null; }
+  try { const { api, getSess } = await on(); if (getSess()) { if (kind !== 'buy') await pushBackup().catch(() => false); const path = kind === 'pack' ? '/api/shop/pack' : kind === 'buy' ? '/api/shop/buy' : '/api/shop/use'; srv = await api('POST', path, kind === 'pack' ? { tx } : kind === 'buy' ? { tx, product, price, ...(qty > 1 ? { qty } : {}) } : { tx, product }); if (!srv.ok && srv.status && srv.status < 500 && srv.status !== 401) return { ok: false, err: (srv.data && srv.data.error) || 'server_rejected' }; if (!srv.ok) srv = null; } } catch { srv = null; }
   const r = doLocal(tx);
-  if (!srv && r.ok && kind === 'buy' && !(r.info && r.info.replay)) { const { useStore } = await import('./store'); useStore.getState().mutate((x: Save) => { const l: any[] = (((disc(x) as any).offlineBuys) ||= []); if (!l.some((o) => o.tx === tx)) l.push({ tx, product, price }); }); } // çevrimdışı alım: bağlanınca ID'siyle sunucuya işlenir
+  if (!srv && r.ok && kind === 'buy' && !(r.info && r.info.replay)) { const { useStore } = await import('./store'); useStore.getState().mutate((x: Save) => { const l: any[] = (((disc(x) as any).offlineBuys) ||= []); for (let i = 0; i < Math.max(1, qty); i++) { const t2 = i === 0 ? tx : `${tx}:${i}`; if (!l.some((o) => o.tx === t2)) l.push({ tx: t2, product, price }); } }); } // çevrimdışı alım: bağlanınca ID'siyle sunucuya işlenir
   if (srv && kind === 'use') { try { const { api } = await on(); await api('POST', r.ok ? '/api/shop/use/confirm' : '/api/shop/use/cancel', { tx, meta: r.ok ? { target: r.info?.name, before: r.info?.before, after: r.info?.after, effect: product } : undefined }); } catch { /* sunucu bekleyen kaydı sonra düzeltilir */ } }
   return r;
 }

@@ -9,7 +9,7 @@ export function registerShop(app: express.Express, svc: ShopService, auth: expre
   R.use(auth);
   R.get('/me', async (q, res) => res.json(await svc.me(uid(q))));
   const P = z.object({ tx: id, product: z.string().min(1).max(30) });
-  R.post('/buy', async (q, res) => { const b = P.extend({ price: z.number().int().optional() }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.buy(uid(q), b.data.tx, b.data.product, b.data.price)); });
+  R.post('/buy', async (q, res) => { const b = P.extend({ price: z.number().int().optional(), qty: z.number().int().min(1).max(99).optional() }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.buy(uid(q), b.data.tx, b.data.product, b.data.price, b.data.qty)); });
   R.post('/pack', async (q, res) => { const b = z.object({ tx: id }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.openPack(uid(q), b.data.tx)); });
   R.post('/use', async (q, res) => { const b = P.safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.use(uid(q), b.data.tx, b.data.product)); });
   R.post('/use/confirm', async (q, res) => { const b = z.object({ tx: id }).safeParse(q.body); if (!b.success) return res.status(400).json({ error: 'invalid' }); send(res, await svc.confirm(uid(q), b.data.tx, q.body?.meta || {})); });

@@ -50,11 +50,11 @@ export class ShopService {
   async me(uid: number) { const s = await this.load(uid); return { inv: s.inv, spent: s.spent }; }
   private async replay(s: Shop, id: string, type: Tx['type'], product: string): Promise<{ ok: true; replay: true; tx: Tx } | Err | null> { const t = s.tx[id]; if (!t) return null; if (t.type !== type || t.product !== product) return { error: 'tx_conflict' }; return { ok: true, replay: true, tx: t }; }
   /** Satın alma: fiyatı SUNUCU belirler; istemcinin bildirdiği fiyat farklıysa reddedilir. Aynı tx ID ikinci kez stok/harcama eklemez. */
-  async buy(uid: number, txId: string, product: string, claimedPrice?: number): Promise<{ ok: true; price: number; inv: Inv; replay?: boolean } | Err> {
+  async buy(uid: number, txId: string, product: string, claimedPrice?: number, qty = 1): Promise<{ ok: true; price: number; inv: Inv; replay?: boolean } | Err> {
     return this.lock(async () => {
       if (!this.known(product)) return { error: 'unknown_product' }; const c = await this.cfg(), s = await this.load(uid), r = await this.replay(s, txId, 'buy', product); if (r) return 'error' in r ? r : { ok: true, price: r.tx.price!, inv: s.inv, replay: true };
-      if (!c.enabled[product]) return { error: 'disabled' }; const price = c.prices[product]; if (claimedPrice !== undefined && claimedPrice !== price) return { error: 'price_mismatch' };
-      s.inv[product] = (s.inv[product] || 0) + 1; s.spent += price; s.tx[txId] = { id: txId, type: 'buy', product, price, status: 'done', t: this.now() }; s.order.push(txId); await this.hist(uid, s, { ty: 'buy', tx: txId, product, price, after: s.inv[product], verified: true }); await this.save(uid, s); return { ok: true, price, inv: s.inv };
+      if (!c.enabled[product]) return { error: 'disabled' }; const unit = c.prices[product]; if (claimedPrice !== undefined && claimedPrice !== unit) return { error: 'price_mismatch' }; const n = Math.min(99, Math.max(1, Math.floor(Number(qty) || 1))); const price = unit * n; /* V4.3.71: adet seçimi (1–99); fiyat = birim × adet */
+      s.inv[product] = (s.inv[product] || 0) + n; s.spent += price; s.tx[txId] = { id: txId, type: 'buy', product, price, status: 'done', t: this.now() }; s.order.push(txId); await this.hist(uid, s, { ty: 'buy', tx: txId, product, price, after: s.inv[product], verified: true }); await this.save(uid, s); return { ok: true, price, inv: s.inv };
     });
   }
   /** Paket açma: Disiplin Paketi 1 adet düşer, içeriği eklenir (tek tx). */
