@@ -32,7 +32,7 @@ const subs = new Set<() => void>(); const evSubs = new Set<(evs: MatchEvent[]) =
 /** Şu an aktif duraklama (ikon için). */
 export const holdNow = (now = Date.now()): HoldKind | undefined => (svc && svc.holdUntil !== undefined && now < svc.holdUntil ? svc.holdKind : undefined);
 /** Devre arası vb. beklemeyi atla (kişisel maç: 'İkinci Yarıya Başla'). Yalnız devre arası atlanır; olay duraklamaları atlanmaz. */
-export function skipHalftime(now = Date.now()): boolean { if (svc && svc.holdKind === 'ht' && svc.holdUntil !== undefined && now < svc.holdUntil) { svc.holdUntil = now; bump(); return true; } return false; }
+export function skipHalftime(now = Date.now()): boolean { if (svc && svc.holdKind === 'ht' && svc.holdUntil !== undefined && now < svc.holdUntil) { svc.holdUntil = now; { const c = MT.current(); if (c && c.kind === 'halftime') MT.dismissCurrent(); } /* V4.3.93: ikinci yarıya başlanınca devre arası geri sayımı kalkar */ bump(); return true; } return false; }
 /** Kişisel maçta devre arasında taktik/diziliş/değişiklik yapılırken kontrollü ek süre (toplam en çok 20 sn). */
 export function extendHalftime(ms: number, now = Date.now()): boolean { const x = svc as any; if (!x || x.holdKind !== 'ht' || x.holdUntil === undefined || now >= x.holdUntil) return false; const used = x.htExt || 0, add = Math.min(ms, 20000 - used); if (add <= 0) return false; x.htExt = used + add; x.holdUntil += add; x.htTotal = (x.htTotal || 0) + add; bump(); return true; }
 export const holdLeftMs = (now = Date.now()) => (svc && svc.holdUntil !== undefined ? Math.max(0, svc.holdUntil - now) : 0);
