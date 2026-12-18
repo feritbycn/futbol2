@@ -2549,3 +2549,7 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .hdr-gift .hg-p{font-size:clamp(8px,2.4vw,9.5px);line-height:1;font-weight:800;color:#ffe9a8;font-variant-numeric:tabular-nums;margin-top:1px}
 .hdr-gift.has{box-shadow:0 0 8px rgba(245,197,66,.45),inset 0 1px 0 #ffffff25}
 @media (max-width:420px) and (orientation:portrait){.rbtn.hdr-gift{order:3}}
+/* V4.3.104: galibiyet satırı da yeşil zeminli (yenilgideki kırmızının karşılığı) */
+.cw-mr.res-w{background:linear-gradient(90deg,rgba(22,163,74,.55),rgba(21,128,61,.38));outline:1px solid #22c55e;box-shadow:0 0 12px rgba(34,197,94,.35)}
+.cw-mr.res-w.me{outline:2px solid #fbbf24}
+.cw-res-w{color:#fff;background:#16a34a;border-color:#86efac}

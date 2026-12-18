@@ -5,3 +5,6 @@ it('klan savaşı satırı: G/Y/B (W/L/D), yenilgide kırmızı zemin', () => {
   expect(s).toContain('const gm = m ? (flip ? m.gb : m.ga) : 0'); // benim klanım açısından
   const c = readFileSync('web-app/src/styles.css', 'utf8'); expect(c).toContain('.cw-mr.res-l{background:linear-gradient(90deg,rgba(220,38,38,.55)');
 });
+import { readFileSync as rfs } from 'node:fs';
+import { it as it2, expect as ex2 } from 'vitest';
+it2('V4.3.104: galibiyet satırı yeşil zeminli', () => { const css = rfs('web-app/src/styles.css', 'utf8'); ex2(css).toContain('.cw-mr.res-w{background:linear-gradient(90deg,rgba(22,163,74'); });
