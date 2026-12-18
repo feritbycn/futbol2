@@ -217,7 +217,7 @@ export class GlobalMarket {
     await this.sweep(); const cf = await this.cfg(); const out: any[] = [];
     for (const r of await this.store.kvList(`gm:mybid:${uid}:`)) { const m = r.value as { id: string; last: number }; const l: Listing | undefined = await this.store.kvGet(`gm:l:${m.id}`); if (!l) continue;
       const h = (await this.store.kvGet(`gm:bidhold:${uid}:${m.id}`)) as { amount: number; done?: string } | undefined; const lead = l.top?.uid === uid; const st = l.status === 'active' ? (lead ? 'leading' : 'outbid') : l.status === 'sold' ? (l.buyerId === uid ? 'won' : 'lost') : l.status === 'expired' ? 'expired' : 'lost';
-      out.push({ id: l.id, status: st, last: m.last, top: l.top?.amount ?? l.price, bids: l.bids || 0, expiresAt: l.expiresAt, reserved: h && !h.done ? h.amount : 0, minNext: V2.minNextBid(l.startPrice ?? l.price, l.top?.amount, cf.minBidInc), snap: l.snap, view: this.viewOf(l.card) }); }
+      out.push({ id: l.id, buyNow: l.status === 'active' ? (() => { const b = this.buyNowOf(l); return b && (!l.top || l.top.amount < b) ? b : undefined; })() : undefined, status: st, last: m.last, top: l.top?.amount ?? l.price, bids: l.bids || 0, expiresAt: l.expiresAt, reserved: h && !h.done ? h.amount : 0, minNext: V2.minNextBid(l.startPrice ?? l.price, l.top?.amount, cf.minBidInc), snap: l.snap, view: this.viewOf(l.card) }); }
     return out.sort((a, b) => a.expiresAt - b.expiresAt);
   }
   /** Rakibe yansıyan kart görünümü: kimlik/satıcı yok; kartın ön/arka yüzü için gerçek mevcut veriler. */

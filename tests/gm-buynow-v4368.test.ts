@@ -52,3 +52,18 @@ describe('V4.3.70 eski sistem açık artırmalarına türetilmiş Hemen Al', () 
     await g.earn(b1, 900_000_000, 'f'); const r: any = await g.buy(b1, it.id, it.buyNow); expect(r.ok).toBe(true); expect(r.paid).toBe(it.buyNow);
   });
 });
+
+describe('V4.3.72 Tekliflerim Hemen Al + paket Sat seçenekleri', () => {
+  it('myBids aktif açık artırmada buyNow döner; satıldıktan sonra dönmez', async () => {
+    const { g, adv } = mk(); const [b1, b2] = others(); await L(g, rngp(75, 21), { buyNow: 300_000 }); adv(310_000); await g.earn(b1, 1_000_000, 'f1'); await g.earn(b2, 1_000_000, 'f2');
+    const id = (((await g.browse(b1, { tab: 'auction' })) as any).items[0] as any).id; await g.bid(b1, id, 120_000);
+    const m1: any = (await g.myBids(b1))[0]; expect(m1.buyNow).toBe(300_000); expect(m1.status).toBe('leading');
+    await g.bid(b2, id, 130_000); const m2: any = (await g.myBids(b1))[0]; expect(m2.status).toBe('outbid'); expect(m2.buyNow).toBe(300_000);
+    expect(((await g.buy(b1, id, 300_000)) as any).ok).toBe(true); const m3: any = (await g.myBids(b1))[0]; expect(m3.status).toBe('won'); expect(m3.buyNow).toBeUndefined();
+  });
+  it('arayüz: Tekliflerim kartında Hemen Al; paket sonucunda Sat seçenek penceresi (hemen sat / pazara koy); satış sekmesi açılır', () => {
+    const g = readFileSync('web-app/src/screens/gmV2.tsx', 'utf8'); const p = readFileSync('web-app/src/screens/packs.tsx', 'utf8');
+    expect(g).toContain("onBuyNow={(x: any) => void buy(x)}"); expect(g).toContain("params?.tab === 'sell' ? 'mine' : 'sale'");
+    expect(p).toContain('Nasıl satmak istersin?'); expect(p).toContain('<OnlineSellBtn'); expect(p).toContain('Sisteme Hemen Sat');
+  });
+});
