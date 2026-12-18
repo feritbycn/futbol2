@@ -31,12 +31,13 @@ describe('hesap güvenliği (50: 8, 9, 10)', () => {
     expect((await a.call('GET', '/api/me', undefined, r.j.token)).s).toBe(401); expect((await a.call('POST', '/api/login', { username: 'lostuser', password: 'yeniparola1' })).s).toBe(200);
     expect((await a.call('POST', '/api/recover', { username: 'lostuser', recoveryCode: code, newPassword: 'baska12345' })).s).toBe(401); a.close();
   });
-  it('hesap silme parola ister; kullanıcı ve klan üyeliği silinir; kalabalık klanın lideri önce devretmeli; finans kayıtları korunur', async () => {
+  it('hesap silme parola ister; kullanıcı ve klan üyeliği silinir; kalabalık klanın lideri silinirse liderlik otomatik devredilir (V4.3.125); finans kayıtları korunur', async () => {
     const a = await boot(); const u1 = await a.call('POST', '/api/register', { username: 'delone', password: 'sifre1234' }); const u2 = await a.call('POST', '/api/register', { username: 'deltwo', password: 'sifre1234' });
     const c: any = await a.clans.createClan(u1.j.user.id, 'delone', { name: 'SilKlan', tag: 'SLK', joinMode: 'open' }); await a.clans.join(u2.j.user.id, 'deltwo', c.id);
     const cl = await a.st.kvGet(`clan:${c.id}`); await (a.clans as any).post(cl, { dir: 'in', source: 'admin', amount: 500, actor: null, ref: 'x', key: 'x1' });
-    expect((await a.call('DELETE', '/api/account', { password: 'yanlis' }, u1.j.token)).s).toBe(401); expect((await a.call('DELETE', '/api/account', { password: 'sifre1234' }, u1.j.token)).s).toBe(409);
+    expect((await a.call('DELETE', '/api/account', { password: 'yanlis' }, u1.j.token)).s).toBe(401); expect((await a.call('DELETE', '/api/account', { password: 'sifre1234' }, u1.j.token)).s).toBe(200); // lider silmeyi artık engellemez
+    expect((await a.st.kvGet(`clan:${c.id}`)).leaderId).toBe(u2.j.user.id); expect((await a.st.kvGet(`clan:${c.id}`)).members[u2.j.user.id].role).toBe('leader'); expect(await a.st.byId(u1.j.user.id)).toBeUndefined();
     const d = await a.call('DELETE', '/api/account', { password: 'sifre1234' }, u2.j.token); expect(d.s).toBe(200); expect(await a.st.byId(u2.j.user.id)).toBeUndefined(); expect((await a.call('POST', '/api/login', { username: 'deltwo', password: 'sifre1234' })).s).toBe(401);
-    expect(Object.keys((await a.st.kvGet(`clan:${c.id}`)).members)).toEqual([String(u1.j.user.id)]); expect((await a.clans.verifyLedger(c.id)).ok).toBe(true); expect((await a.st.kvGet(`clan:${c.id}`)).balance).toBe(500); a.close();
+    expect(await a.st.kvGet(`clan:${c.id}`)).toBeUndefined(); /* son üye de silindi → klan kaldırıldı */ expect(((await a.st.kvList(`clanledger:${c.id}`)) || []).length).toBeGreaterThan(0); /* finans/defter kayıtları KORUNUR */ a.close();
   });
 });
