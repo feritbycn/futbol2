@@ -49,7 +49,7 @@ export function PacksScreen() {
           <div className="sm mut">GEN {dd.ovr[0]}–{dd.ovr[1]} • 1 {L('futbolcu', 'player')}{dd.positions ? ` • ${dd.positions.join('/')}` : ''}{dd.age ? ` • ${L('yaş', 'age')} ${dd.age[0]}–${dd.age[1]}` : ''}</div>
           <div className="pk-price">{curTxt(cur, price)}</div>
           {miss > 0 && <div className="sm pk-miss">{L('Eksik', 'Missing')}: {curTxt(cur, miss)}</div>}
-          <button className="btn sec sm pk-info-btn" onClick={() => setSel(t2)}>{L('İçerik ve olasılıklar', 'Contents & odds')}</button>
+          <button className="btn sec sm pk-info-btn" onClick={() => setSel(t2)} aria-label={L('İçerik ve olasılıklar', 'Contents & odds')}>{L('İçerik', 'Contents')}</button>
           <button className="btn sm pk-go" disabled={miss > 0} title={miss > 0 ? L('Bakiye yetersiz', 'Insufficient balance') : ''} onClick={() => void buyAndOpen(t2)}>{L('Al ve Aç', 'Buy & Open')}</button>
         </div>; })}</div>
       {sel && (() => { const dd = PACKS[sel], cur = P.packCur(sel), price = P.packPrice(sel, cur), bal = P.balanceOf(s, cur); return <Modal onClose={() => setSel(null)}><div><h3>{L(...NAME[sel])} {L('Paket', 'Pack')} — {L('içerik ve olasılıklar', 'contents & odds')}</h3>
