@@ -6,7 +6,11 @@ import type { Store } from './store';
 import { Roles } from './roles';
 
 export type AppState = 'pending' | 'reviewing' | 'info' | 'accepted' | 'rejected' | 'cancelled';
-export const STATE_TR: Record<AppState, string> = { pending: 'İnceleme bekliyor', reviewing: 'İnceleniyor', info: 'Ek bilgi bekleniyor', accepted: 'Kabul edildi', rejected: 'Reddedildi', cancelled: 'İptal edildi' };
+export const STATE_TR: Record<AppState, string> = { pending: 'Başvurun Alındı', reviewing: 'İnceleniyor', info: 'Ek bilgi bekleniyor', accepted: 'Kabul Edildi', rejected: 'Reddedildi', cancelled: 'Geri Çekildi' };
+/** Başvuru formundaki günlük süre seçenekleri (sunucu yalnız bunları kabul eder). */
+export const DAILY_OPTS = ['30 dakika', '1 saat', '2 saat', '3 saat', '4 saat ve üzeri'] as const;
+/** Moderatör kuralları (başvuru onayından önce okunur). */
+export const MOD_RULES = ['Tarafsız ve adil davran; kişisel çıkar veya arkadaşlık yüzünden karar verme.', 'Oyuncu bilgilerini, şikâyet içeriklerini ve yönetim kararlarını üçüncü kişilerle paylaşma.', 'Yetkini kendin veya bir arkadaşın lehine kullanma; hesap, altın veya elmas konusunda ayrıcalık isteme.', 'Küfür, hakaret, taciz ve spam gibi ihlallerde kuralları herkese aynı şekilde uygula.', 'Emin olmadığın durumları yönetime ilet; ceza kararlarını kanıta dayandır.', 'Moderatör olduğunu kötüye kullanmak veya kuralları ihlal etmek yetkinin kaldırılmasına neden olur.'];
 const ACTIVE: AppState[] = ['pending', 'reviewing', 'info'];
 export interface ModReq { minLevel: number; minAgeDays: number; activeDays: number; noPenaltyDays: number; adult: boolean; registered: boolean }
 export interface RewardTier { min: number; max: number; gold: number }
@@ -15,8 +19,8 @@ export const MOD_DEFAULTS: ModCfg = { version: 1, open: false, quota: 5, req: { 
   rewards: [{ min: 0, max: 49, gold: 0 }, { min: 50, max: 69, gold: 25_000 }, { min: 70, max: 84, gold: 50_000 }, { min: 85, max: 94, gold: 100_000 }, { min: 95, max: 100, gold: 150_000 }], neutralPct: 80, reviewTarget: 5, activeTarget: 4 };
 export const COMPS = [['support', 'Yardımcı destek', 30], ['review', 'Adil şikâyet inceleme', 25], ['accuracy', 'Moderasyon doğruluğu', 25], ['duty', 'Düzenli görev / aktiflik', 10], ['rules', 'Kural uyumu', 10]] as const;
 export type CompKey = (typeof COMPS)[number][0];
-export interface AppRec { id: string; n: number; uid: number; username: string; team: string; playerId?: string; level: number; ageDays: number; state: AppState; at: number; updatedAt: number; ans: { daily: string; exp: string; why: string; handling: string; note: string; adult: boolean }; snap: { checks: Check[] }; infoReq?: { at: number; text: string; reply?: string; replyAt?: number }[]; notes: { at: number; by: string; text: string }[]; hist: { at: number; by: string; state: AppState; text?: string }[]; reason?: string; closedAt?: number }
-export interface Check { key: string; label: string; ok: boolean; have: string; need: string }
+export interface AppRec { id: string; n: number; uid: number; username: string; team: string; playerId?: string; level: number; ageDays: number; state: AppState; at: number; updatedAt: number; ans: { daily: string; exp: string; why: string; handling: string; note: string; adult: boolean; rules?: boolean }; snap: { checks: Check[] }; infoReq?: { at: number; text: string; reply?: string; replyAt?: number }[]; notes: { at: number; by: string; text: string }[]; hist: { at: number; by: string; state: AppState; text?: string }[]; reason?: string; closedAt?: number }
+export interface Check { key: string; label: string; ok: boolean; have: string; need: string; cur?: number; req?: number }
 export interface Metrics { reviewed: number; reportsAvailable: number; mismatches: number; opened: number; casesApproved: number; casesRejected: number; appealsWon: number; activeDays: number; sanctions: number }
 export interface PerfRec { wk: number; uid: number; username: string; auto: Record<CompKey, number>; metrics: Metrics; over: Partial<Record<CompKey, number>>; abuse: boolean; note: string; score: number; gold: number; state: 'draft' | 'approved' | 'closed'; at: number; by?: string; decidedAt?: number; reason?: string }
 export interface ModSrc { level(uid: number): Promise<number>; activeDays(uid: number, from: number, to: number): Promise<number>; sanctionsSince(uid: number, from: number): Promise<number>; reportStats(uid: number, from: number, to: number): Promise<{ reviewed: number; available: number; mismatches: number }>; caseStats(uid: number, from: number, to: number): Promise<{ opened: number; approved: number; rejected: number; appealsWon: number }>; playerId?(uid: number): Promise<string | undefined>; team?(uid: number, fallback: string): Promise<string> }
@@ -28,7 +32,7 @@ const txt = (v: any, lo: number, hi: number) => { const s = String(v ?? '').repl
 export class ModApply {
   private chain: Promise<unknown> = Promise.resolve();
   audit?: (e: Record<string, any>) => void | Promise<void>;
-  notify?: (uid: number, key: string, tpl: 'modAccepted' | 'modReward', p: Record<string, string | number>) => Promise<void>;
+  notify?: (uid: number, key: string, tpl: 'modAccepted' | 'modRejected' | 'modReward', p: Record<string, string | number>) => Promise<void>;
   grantReward?: (uid: number, it: { wk: number; gold: number; score: number }) => Promise<boolean>;
   constructor(private store: Store, private roles: Roles, private src: ModSrc, private now: () => number = Date.now) {}
   private lock<T>(f: () => Promise<T>): Promise<T> { const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; }
@@ -52,15 +56,15 @@ export class ModApply {
   maxReward(c: ModCfg) { return Math.max(0, ...c.rewards.map((x) => x.gold)); }
   goldFor(c: ModCfg, score: number) { return c.rewards.find((x) => score >= x.min && score <= x.max)?.gold ?? 0; }
   /** Oyuncuya açık bilgi: yalnız duyuru için gereken alanlar. */
-  async pub() { const c = await this.cfg(); return { open: c.open && c.quota > 0, quota: c.quota, maxReward: c.rewardOn ? this.maxReward(c) : 0, req: c.req, noteMax: c.noteMax }; }
+  async pub() { const c = await this.cfg(); return { open: c.open && c.quota > 0, quota: c.quota, maxReward: c.rewardOn ? this.maxReward(c) : 0, req: c.req, noteMax: c.noteMax, rules: MOD_RULES, dailyOpts: DAILY_OPTS }; }
 
   // ---------------------------------------------------------------- uygunluk
   async eligibility(uid: number): Promise<Check[]> {
     const c = await this.cfg(), u = await this.store.byId(uid), t = this.now(); const out: Check[] = []; const r = c.req;
     out.push({ key: 'registered', label: 'Kayıtlı hesap', ok: !!u && !u.guest && !u.banned, have: !u ? '—' : u.banned ? 'Yasaklı' : u.guest ? 'Misafir' : 'Kayıtlı', need: 'Kayıtlı hesap' });
-    const lv = await this.src.level(uid); out.push({ key: 'level', label: 'Menajer seviyesi', ok: lv >= r.minLevel, have: String(lv), need: `En az ${r.minLevel}` });
-    const age = u ? Math.floor((t - u.createdAt) / DAY) : 0; out.push({ key: 'age', label: 'Hesap yaşı', ok: age >= r.minAgeDays, have: `${age} gün`, need: `En az ${r.minAgeDays} gün` });
-    const ad = await this.src.activeDays(uid, t - 7 * DAY, t); out.push({ key: 'active', label: 'Son 7 günde aktif gün', ok: ad >= r.activeDays, have: `${ad} gün`, need: `En az ${r.activeDays} gün` });
+    const lv = await this.src.level(uid); out.push({ key: 'level', label: 'Menajer seviyesi', ok: lv >= r.minLevel, have: String(lv), need: `En az ${r.minLevel}`, cur: lv, req: r.minLevel });
+    const age = u ? Math.floor((t - u.createdAt) / DAY) : 0; out.push({ key: 'age', label: 'Hesap yaşı', ok: age >= r.minAgeDays, have: `${age} gün`, need: `En az ${r.minAgeDays} gün`, cur: age, req: r.minAgeDays });
+    const ad = await this.src.activeDays(uid, t - 7 * DAY, t); out.push({ key: 'active', label: 'Son 7 günde aktif gün', ok: ad >= r.activeDays, have: `${ad} gün`, need: `En az ${r.activeDays} gün`, cur: ad, req: r.activeDays });
     const pen = r.noPenaltyDays > 0 ? await this.src.sanctionsSince(uid, t - r.noPenaltyDays * DAY) : 0; out.push({ key: 'penalty', label: `Son ${r.noPenaltyDays} günde ceza`, ok: pen === 0, have: pen ? `${pen} ceza` : 'Yok', need: 'Ceza almamış olmak' });
     if (!r.registered) { const x = out.find((y) => y.key === 'registered')!; x.ok = !!u && !u.banned; }
     return out;
@@ -74,19 +78,20 @@ export class ModApply {
   async me(uid: number) {
     const c = await this.cfg(), role = await this.roles.roleOf(uid); const list: AppRec[] = []; for (const id of (await this.idx(uid)).slice(-10)) { const a = await this.get(id); if (a) list.push(a); }
     const cur = list.find((a) => ACTIVE.includes(a.state)); const last = [...list].sort((a, b) => b.at - a.at)[0];
-    return { pub: await this.pub(), isMod: role === 'mod', role, checks: await this.eligibility(uid), current: cur ? this.view(cur) : null, last: last && !cur ? this.view(last) : null, reapplyAt: last && last.state === 'rejected' ? last.updatedAt + c.reapplyDays * DAY : 0, history: list.slice().reverse().map((a) => this.view(a)) };
+    const u = await this.store.byId(uid); const checks = await this.eligibility(uid); const lvC = checks.find((x) => x.key === 'level'); const agC = checks.find((x) => x.key === 'age');
+    return { pub: await this.pub(), isMod: role === 'mod', role, checks, eligible: checks.every((x) => x.ok), acct: { team: this.src.team && u ? await this.src.team(uid, u.username) : u?.username || '', level: lvC?.cur ?? 0, ageDays: agC?.cur ?? 0 }, current: cur ? this.view(cur) : null, last: last && !cur ? this.view(last) : null, reapplyAt: last && last.state === 'rejected' ? last.updatedAt + c.reapplyDays * DAY : 0, history: list.slice().reverse().map((a) => this.view(a)) };
   }
   async apply(uid: number, b: any): Promise<{ ok: true; app: any } | Err> {
     const c = await this.cfg(); if (!c.open || c.quota <= 0) return { error: 'closed' }; const u = await this.store.byId(uid); if (!u || u.guest || u.banned) return { error: 'not_eligible' };
     const role = await this.roles.roleOf(uid); if (role) return { error: 'already_staff' };
-    const daily = txt(b?.daily, 1, 80), exp = txt(b?.exp, 0, 400), why = txt(b?.why, 20, 700), handling = txt(b?.handling, 20, 700), note = txt(b?.note || '', 0, c.noteMax);
-    if (!daily) return { error: 'invalid:daily' }; if (exp === null) return { error: 'invalid:exp' }; if (!why) return { error: 'invalid:why' }; if (!handling) return { error: 'invalid:handling' }; if (note === null) return { error: 'invalid:note' };
-    if (c.req.adult && b?.adult !== true) return { error: 'adult_required' };
+    const daily = (DAILY_OPTS as readonly string[]).includes(String(b?.daily)) ? String(b.daily) : null, exp = txt(b?.exp || '', 0, 500), why = txt(b?.why, 10, 1000), handling = txt(b?.handling || '', 0, 700), note = txt(b?.note || '', 0, Math.min(500, c.noteMax));
+    if (!daily) return { error: 'invalid:daily' }; if (exp === null) return { error: 'invalid:exp' }; if (!why) return { error: 'invalid:why' }; if (handling === null) return { error: 'invalid:handling' }; if (note === null) return { error: 'invalid:note' };
+    if (c.req.adult && b?.adult !== true) return { error: 'adult_required' }; if (b?.rules !== true) return { error: 'rules_required' };
     const checks = await this.eligibility(uid); if (checks.some((x) => !x.ok)) return { error: 'not_eligible' };
     return this.lock(async () => {
       const ids = await this.idx(uid); for (const id of ids.slice(-10)) { const a = await this.get(id); if (!a) continue; if (ACTIVE.includes(a.state)) return { error: 'already_applied' } as Err; if (a.state === 'rejected' && this.now() < a.updatedAt + c.reapplyDays * DAY) return { error: 'reapply_wait' } as Err; }
       const n = (((await this.store.kvGet('modapp:seq')) as number | undefined) || 0) + 1; await this.store.kvPut('modapp:seq', n); const t = this.now();
-      const lv = await this.src.level(uid); const a: AppRec = { id: `ma${n}`, n, uid, username: u.username, team: this.src.team ? await this.src.team(uid, u.username) : u.username, playerId: this.src.playerId ? await this.src.playerId(uid) : undefined, level: lv, ageDays: Math.floor((t - u.createdAt) / DAY), state: 'pending', at: t, updatedAt: t, ans: { daily, exp, why, handling, note, adult: !!b?.adult }, snap: { checks }, notes: [], hist: [{ at: t, by: 'oyuncu', state: 'pending' }] };
+      const lv = await this.src.level(uid); const a: AppRec = { id: `ma${n}`, n, uid, username: u.username, team: this.src.team ? await this.src.team(uid, u.username) : u.username, playerId: this.src.playerId ? await this.src.playerId(uid) : undefined, level: lv, ageDays: Math.floor((t - u.createdAt) / DAY), state: 'pending', at: t, updatedAt: t, ans: { daily, exp, why, handling, note, adult: !!b?.adult, rules: true }, snap: { checks }, notes: [], hist: [{ at: t, by: 'oyuncu', state: 'pending' }] };
       await this.store.kvPut(`modapp:a:${a.id}`, a); await this.store.kvPut(`modapp:idx:${uid}`, [...ids, a.id].slice(-30)); this.au('modapp.apply', u.username, a.id, 'başvuru', null, { state: 'pending' }); return { ok: true as const, app: this.view(a) };
     });
   }
@@ -108,7 +113,7 @@ export class ModApply {
   review(id: string, by: string) { return this.mutate(id, by, (a, t) => { if (!ACTIVE.includes(a.state)) return { error: 'not_active' }; a.state = 'reviewing'; a.hist.push({ at: t, by, state: 'reviewing' }); return null; }, 'modapp.review', 'incelemeye alındı'); }
   requestInfo(id: string, by: string, text: string) { const s = txt(text, 5, 600); if (!s) return Promise.resolve({ error: 'invalid:text' } as Err); return this.mutate(id, by, (a, t) => { if (!ACTIVE.includes(a.state)) return { error: 'not_active' }; (a.infoReq ||= []).push({ at: t, text: s }); a.state = 'info'; a.hist.push({ at: t, by, state: 'info', text: s }); return null; }, 'modapp.info', s); }
   addNote(id: string, by: string, text: string) { const s = txt(text, 2, 800); if (!s) return Promise.resolve({ error: 'invalid:text' } as Err); return this.mutate(id, by, (a, t) => { a.notes.push({ at: t, by, text: s }); return null; }, 'modapp.note', s); }
-  reject(id: string, by: string, reason: string) { const s = txt(reason, 3, 400); if (!s) return Promise.resolve({ error: 'reason_required' } as Err); return this.mutate(id, by, (a, t) => { if (!ACTIVE.includes(a.state)) return { error: 'not_active' }; a.state = 'rejected'; a.reason = s; a.closedAt = t; a.hist.push({ at: t, by, state: 'rejected', text: s }); return null; }, 'modapp.reject', s); }
+  reject(id: string, by: string, reason: string) { const s = txt(reason || '', 0, 400); if (s === null) return Promise.resolve({ error: 'invalid:reason' } as Err); return this.mutate(id, by, (a, t) => { if (!ACTIVE.includes(a.state)) return { error: 'not_active' }; a.state = 'rejected'; a.reason = s; a.closedAt = t; a.hist.push({ at: t, by, state: 'rejected', text: s }); return null; }, 'modapp.reject', s || 'gerekçesiz ret').then(async (o) => { if ('ok' in o) { try { await this.notify?.((o.app as any).uid, `modrej:${id}`, 'modRejected', { reason: s ? `Gerekçe: ${s}` : 'Başvurunu Moderatör Başvurusu ekranından görebilirsin.' }); } catch { /* bildirim hatası ret kararını bozmaz */ } } return o; }); }
   /** Kabul: mevcut MODERATÖR rolü atanır (deneme rolü yok); yalnız moderatör yetkisi. Rol bildirimi yerine tek özel bildirim gönderilir. */
   async accept(id: string, by: string, reason: string): Promise<{ ok: true; app: any } | Err> {
     const s = txt(reason, 3, 400); if (!s) return { error: 'reason_required' };

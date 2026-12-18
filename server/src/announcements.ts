@@ -79,9 +79,9 @@ export class AnnouncementService {
   /** Otomatik moderatör alımı duyurusu (kayıt yok; alım ayarından türetilir). */
   private async modAnn(): Promise<Ann | null> {
     const open = (await this.modOpen?.().catch(() => false)) || false; const st = (await this.store.kvGet('ann:modstate')) as { open: boolean; at: number } | undefined; const t = this.now();
-    if (!st || st.open !== open) { await this.store.kvPut('ann:modstate', { open, at: t }); await this.log('sistem', open ? 'auto-activate' : 'auto-deactivate', { id: MOD_ANN_ID, title: 'Moderatör alımları açıldı!' }); }
+    if (!st || st.open !== open) { await this.store.kvPut('ann:modstate', { open, at: t }); await this.log('sistem', open ? 'auto-activate' : 'auto-deactivate', { id: MOD_ANN_ID, title: 'Moderatör Alımları Başladı!' }); }
     if (!open) return null; const at = ((await this.store.kvGet('ann:modstate')) as { at: number }).at;
-    return { id: MOD_ANN_ID, kind: 'mod', title: 'Moderatör alımları açıldı!', short: 'Başvuru koşullarını incele.', detail: 'Topluluğumuza katılmak için başvuru koşullarını incele.', icon: 'modshield', image: '', label: 'Başvur', labelNotif: 'Başvuruya Git', route: 'modApply', startAt: at, endAt: 0, priority: 2, home: true, notif: true, active: true, publishedAt: at, rev: 1, createdAt: at, updatedAt: at, by: 'sistem', auto: true };
+    return { id: MOD_ANN_ID, kind: 'mod', title: 'Moderatör Alımları Başladı!', short: 'Başvuru koşullarını incele.', detail: 'Topluluğumuza katılmak için başvuru koşullarını incele.', icon: 'modshield', image: '', label: 'Başvuru Yap', labelNotif: 'Başvuruya Git', route: 'modApply', startAt: at, endAt: 0, priority: 2, home: true, notif: true, active: true, publishedAt: at, rev: 1, createdAt: at, updatedAt: at, by: 'sistem', auto: true };
   }
   /** Oyuncuya görünen aktif duyurular (sunucu saatiyle), öncelik sonra yayın zamanı sırasıyla. */
   async active(): Promise<{ now: number; items: Omit<Ann, 'by'>[] }> {

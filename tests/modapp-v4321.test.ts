@@ -15,7 +15,7 @@ describe('V4.3.21 moderatör başvurusu + haftalık ödül', () => {
         const log = []; for (let i = 0; i < active; i++) log.push({ at: Date.now() - i * DAY - 3600_000, ev: 'api', path: '/api/x' }); await st.kvPut(`ulog:${id}`, log); return { id, h: { authorization: `Bearer ${r.d.token || r.d.tok}` } }; };
       const A = await reg('modAday', 25, 40, 6), LOW = await reg('modLow', 5, 40, 6), NEW = await reg('modNew', 25, 3, 6), IDLE = await reg('modIdle', 25, 40, 1);
       expect((await j('GET', '/api/modapp/me')).status).toBe(401); expect((await j('GET', '/admin/modapp')).status).toBe(401);
-      const form = { daily: '2 saat', exp: 'Yok', why: 'Topluluğa yardımcı olmak istiyorum, kuralları iyi biliyorum.', handling: 'Önce uyarır, kanıtı toplar, kararı yönetime iletirim.', note: '', adult: true };
+      const form = { daily: '2 saat', exp: 'Yok', why: 'Topluluğa yardımcı olmak istiyorum, kuralları iyi biliyorum.', handling: 'Önce uyarır, kanıtı toplar, kararı yönetime iletirim.', note: '', adult: true, rules: true };
       expect((await j('POST', '/api/modapp/apply', form, A.h)).d.error).toBe('closed'); // alım kapalı
       const me0 = await j('GET', '/api/modapp/me', undefined, A.h); expect(me0.d.pub.open).toBe(false); expect(me0.d.pub.maxReward).toBe(150000);
       expect((await j('PUT', '/admin/modapp/cfg', { open: true, quota: 2 }, ADM)).d.error).toBe('reason_required');
@@ -26,7 +26,7 @@ describe('V4.3.21 moderatör başvurusu + haftalık ödül', () => {
       expect((await j('POST', '/api/modapp/apply', { ...form, adult: false }, A.h)).d.error).toBe('adult_required');
       expect((await j('POST', '/api/modapp/apply', { ...form, why: 'kısa' }, A.h)).d.error).toBe('invalid:why');
       expect((await j('POST', '/api/modapp/apply', { ...form, note: 'x'.repeat(501) }, A.h)).d.error).toBe('invalid:note');
-      const ap = await j('POST', '/api/modapp/apply', form, A.h); expect(ap.status).toBe(200); expect(ap.d.app.stateTr).toBe('İnceleme bekliyor');
+      const ap = await j('POST', '/api/modapp/apply', form, A.h); expect(ap.status).toBe(200); expect(ap.d.app.stateTr).toBe('Başvurun Alındı');
       expect((await j('POST', '/api/modapp/apply', form, A.h)).d.error).toBe('already_applied'); // aynı anda ikinci başvuru yok
       const id = ap.d.app.id; const det = await j('GET', `/admin/modapp/detail/${id}`, undefined, ADM); expect(det.d.level).toBe(25); expect(det.d.penalties.last30).toBe(0);
       expect((await j('POST', `/admin/modapp/review/${id}`, {}, ADM)).d.app.stateTr).toBe('İnceleniyor');
@@ -68,8 +68,8 @@ describe('V4.3.21 moderatör başvurusu + haftalık ödül', () => {
     try {
       const r = await j('POST', '/api/register', { username: 'redci', password: 'secret12' }); const id = r.d.user?.id ?? r.d.id; const usr: any = await st.byId(id); usr.createdAt = Date.now() - 50 * DAY; await st.kvPut(`level:${id}`, 30); await st.kvPut(`ulog:${id}`, [0, 1, 2, 3, 4, 5].map((i) => ({ at: Date.now() - i * DAY - 3600_000, ev: 'api' }))); const h = { authorization: `Bearer ${r.d.token || r.d.tok}` };
       await j('PUT', '/admin/modapp/cfg', { open: true, quota: 3, reason: 'test' }, ADM);
-      const form = { daily: '1 saat', exp: '', why: 'Oyunu seviyorum ve topluluğa katkı vermek istiyorum.', handling: 'Kuralları hatırlatır, ihlalde kanıtla yönetime bildiririm.', adult: true };
-      const a1 = await j('POST', '/api/modapp/apply', form, h); expect((await j('POST', '/api/modapp/cancel', { id: a1.d.app.id }, h)).status).toBe(200); expect((await j('GET', '/api/modapp/me', undefined, h)).d.history[0].stateTr).toBe('İptal edildi');
+      const form = { daily: '1 saat', exp: '', why: 'Oyunu seviyorum ve topluluğa katkı vermek istiyorum.', handling: 'Kuralları hatırlatır, ihlalde kanıtla yönetime bildiririm.', adult: true, rules: true };
+      const a1 = await j('POST', '/api/modapp/apply', form, h); expect((await j('POST', '/api/modapp/cancel', { id: a1.d.app.id }, h)).status).toBe(200); expect((await j('GET', '/api/modapp/me', undefined, h)).d.history[0].stateTr).toBe('Geri Çekildi');
       const a2 = await j('POST', '/api/modapp/apply', form, h); expect(a2.status).toBe(200); const rj = await j('POST', `/admin/modapp/reject/${a2.d.app.id}`, { reason: 'Aktiflik yetersiz' }, ADM); expect(rj.d.app.stateTr).toBe('Reddedildi');
       expect((await j('POST', '/api/modapp/apply', form, h)).d.error).toBe('reapply_wait'); const me = await j('GET', '/api/modapp/me', undefined, h); expect(me.d.last.reason).toBe('Aktiflik yetersiz'); expect(me.d.reapplyAt).toBeGreaterThan(Date.now());
       // ceza geçmişi koşulu

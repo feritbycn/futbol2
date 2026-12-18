@@ -39,7 +39,7 @@ describe('V4.3.112 duyuru yönetimi (sunucu)', () => {
   });
   it('moderatör alımı otomatik: açılınca duyuru gelir, kapanınca kalkar; kayıt tutulur', async () => {
     const { s, setOpen } = mk(); expect((await s.active()).items).toHaveLength(0);
-    setOpen(true); const a = (await s.active()).items[0]; expect(a).toMatchObject({ id: MOD_ANN_ID, title: 'Moderatör alımları açıldı!', short: 'Başvuru koşullarını incele.', label: 'Başvur', labelNotif: 'Başvuruya Git', route: 'modApply', icon: 'modshield', home: true, notif: true });
+    setOpen(true); const a = (await s.active()).items[0]; expect(a).toMatchObject({ id: MOD_ANN_ID, title: 'Moderatör Alımları Başladı!', short: 'Başvuru koşullarını incele.', label: 'Başvuru Yap', labelNotif: 'Başvuruya Git', route: 'modApply', icon: 'modshield', home: true, notif: true });
     setOpen(false); expect((await s.active()).items).toHaveLength(0);
     const log = (await s.logs()).map((x) => x.action); expect(log).toContain('auto-activate'); expect(log).toContain('auto-deactivate');
   });

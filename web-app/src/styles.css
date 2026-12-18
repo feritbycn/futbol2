@@ -2596,3 +2596,28 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .ann-det p{font-size:15px;line-height:1.55;margin:4px 0}
 .ann-cta{background:linear-gradient(180deg,#f0c14b,#e3a92c);color:#2a1a00;font-weight:800;border:0;border-radius:14px;min-height:48px;font:inherit;font-weight:800;cursor:pointer;width:100%}
 @media (max-width:420px){.ann-btn{padding:8px 10px}.ann-card{gap:8px;padding:8px 10px}}
+
+/* V4.3.113: Moderatör başvurusu — kompakt iki sütunlu düzen */
+.mp-wrap{display:flex;flex-direction:column;gap:10px;min-width:0}
+.mp-hero{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:16px;border:1.5px solid #f3c14b66;background:linear-gradient(180deg,#0b1d46,#08163a);flex-wrap:wrap}
+.mp-logo{object-fit:contain;flex:none}.mp-ht{display:flex;flex-direction:column;gap:2px;flex:1 1 260px;min-width:0}.mp-ht b{font-size:clamp(17px,2.4vw,22px);color:#f3c14b}.mp-ht span{font-size:14px;color:#dbe6ff}.mp-ht em{font-style:normal;color:#ffd24a;font-weight:800;font-size:15px}.mp-ht small{color:#9db4e8;font-size:12px}
+.mp-pill{display:inline-flex;align-items:center;gap:6px;border-radius:16px;padding:6px 14px;font-weight:800;font-size:13px;border:1px solid}.mp-pill i{width:9px;height:9px;border-radius:50%;background:currentColor}.mp-pill.on{color:#4cc38a;border-color:#4cc38a;background:#4cc38a1f}.mp-pill.off{color:#9aa7bd;border-color:#9aa7bd;background:#9aa7bd1f}
+.mp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px;align-items:start}
+@media (max-width:760px){.mp-grid{grid-template-columns:minmax(0,1fr)}}
+.mp-card{border:1px solid #2a56b8;border-radius:14px;background:#0a1a42;padding:12px 14px;min-width:0}
+.mp-rh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.mp-rh span{font-size:13px;color:#9db4e8}
+.mp-bar{height:7px;border-radius:4px;background:#ffffff1a;overflow:hidden;margin-bottom:6px}.mp-bar i{display:block;height:100%;background:linear-gradient(90deg,#f0c14b,#4cc38a)}
+.mp-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #ffffff12;font-size:14px;min-height:36px}.mp-rl{flex:1;min-width:0}.mp-row b.ok{color:#4cc38a}.mp-row b.no{color:#ff8b84}.mp-dot{width:18px;height:18px;border-radius:50%;border:1.5px solid #9aa7bd;flex:none;box-sizing:border-box}
+.mp-lvn{margin:6px 0 0;font-size:12px}
+.mp-lock{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 14px;color:#f3c14b}.mp-lock b{color:#fff;font-size:16px}.mp-lock .btn{margin-top:6px;opacity:.6}
+.mp-form{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.mp-fh{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #ffffff12}.mp-ok{color:#4cc38a;border:1px solid #4cc38a;background:#4cc38a1f;border-radius:12px;padding:2px 10px;font-size:12px;font-weight:800}
+.mp-fb{display:flex;flex-direction:column;gap:10px;padding:12px 14px;overflow-y:auto;max-height:min(58vh,460px);overscroll-behavior:contain}
+.mp-fb .mda-l{scroll-margin:80px}
+.mp-auto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mp-auto span{background:#ffffff0d;border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;min-width:0}.mp-auto small{color:#9db4e8;font-size:11px}.mp-auto b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-ff{padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #ffffff12;background:#08163a}
+.mp-send{width:100%;min-height:44px;border:0;border-radius:12px;background:linear-gradient(180deg,#f0c14b,#e3a92c);color:#2a1a00;font:inherit;font-weight:800;cursor:pointer}.mp-send:disabled{opacity:.45;cursor:not-allowed}
+.mp-link{background:none;border:0;color:#f3c14b;text-decoration:underline;font:inherit;cursor:pointer;padding:0 0 0 4px}
+.mp-rules{padding-left:20px;line-height:1.55;font-size:14px}
+.mp-sth{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+@media (max-height:520px){.mp-fb{max-height:44vh}.mp-hero{padding:8px 12px}}
