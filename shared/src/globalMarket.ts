@@ -16,7 +16,7 @@ export const netOf = (price: number) => price - commissionOf(price);
 /** İlan yayın gecikmesi 5–15 dk (u∈[0,1) sunucu rastgelesi). */
 export const publishDelay = (u: number) => GM.delayMinMs + Math.floor(Math.min(0.999999, Math.max(0, u)) * (GM.delayMaxMs - GM.delayMinMs));
 /** Alıcıya havuz: sunucu atar (kimlikten deterministik), elle değiştirilemez. */
-export function poolFor(userId: string): Pool { let h = 2166136261; for (let i = 0; i < userId.length; i++) { h ^= userId.charCodeAt(i); h = Math.imul(h, 16777619); } return POOLS[(h >>> 0) % POOLS.length]; }
+export function poolFor(userIdRaw: string | number): Pool { const userId = String(userIdRaw); /* V4.3.83: sunucuda kullanıcı ID'si sayıdır; metne çevrilmezse herkes aynı havuza düşüyordu */ let h = 2166136261; for (let i = 0; i < userId.length; i++) { h ^= userId.charCodeAt(i); h = Math.imul(h, 16777619); } return POOLS[(h >>> 0) % POOLS.length]; }
 /** Satıcıya görünmeyen/gösterilmeyen havuz: ilan, satıcının havuzundan farklı bir havuza yerleşir. */
 export function listingPool(sellerId: string, listingId: string): Pool { const sp = poolFor(sellerId); let h = 2166136261; for (let i = 0; i < listingId.length; i++) { h ^= listingId.charCodeAt(i); h = Math.imul(h, 16777619); } const others = POOLS.filter((p) => p !== sp); return others[(h >>> 0) % others.length]; }
 export const refreshSlot = (now: number) => Math.floor(now / GM.refreshMs);
