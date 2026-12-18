@@ -186,6 +186,27 @@ export class ClanService {
       if (tag !== undefined) { const t = normTag(tag); if (!/^[A-Z0-9]{2,5}$/.test(t)) return { error: 'invalid' }; if (all.some((x) => x.id !== id && tagSkeleton(x.tag) === tagSkeleton(t))) return { error: 'tag_taken' }; c.tag = t; }
       await this.putClan(c); await this.store.kvPut(`clanrename:${this.now()}:${id}`, { id, name: c.name, tag: c.tag, by, reason, at: this.now() }); return { ok: true as const }; });
   }
+  /** Klan adı/etiketi/arması: başkan Altın karşılığı değiştirir (sunucuda doğrulanır, ücret oyuncunun kendi bakiyesinden düşer). */
+  async rebrandInfo(uid: number) { const c = await this.clanOf(uid); const last = c ? (((await this.store.kvGet(`clanbrand:${c.id}`)) as { at: number } | undefined)?.at || 0) : 0; return { ...Clan_REBRAND(), nextAt: last ? last + Clan_REBRAND().cooldownMs : 0, now: this.now() }; }
+  async rebrand(uid: number, p: { name?: string; tag?: string; crest?: string }): Promise<{ ok: true; cost: number; fromBank: number } | Err> {
+    return this.lock(async () => {
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (c.leaderId !== uid) return { error: 'forbidden' };
+      const R = Clan_REBRAND(); const last = ((await this.store.kvGet(`clanbrand:${c.id}`)) as { at: number } | undefined)?.at || 0; if (last && this.now() - last < R.cooldownMs) return { error: 'rebrand_cooldown' };
+      const all = await this.listClans(); let cost = 0; const next = { name: c.name, tag: c.tag, crest: c.crest };
+      const nm = p.name !== undefined ? p.name.trim() : undefined; const tg = p.tag !== undefined ? normTag(p.tag) : undefined;
+      if ((nm !== undefined && nm !== c.name) || (tg !== undefined && tg !== c.tag)) {
+        if (nm !== undefined && nm !== c.name) { if (!/^[\p{L}\p{N} _.-]{3,24}$/u.test(nm)) return { error: 'invalid' }; if (all.some((x) => x.id !== c.id && x.name.toLowerCase() === nm.toLowerCase())) return { error: 'name_taken' }; next.name = nm; }
+        if (tg !== undefined && tg !== c.tag) { const tc = tagCheck(tg); if (tc !== 'ok') return { error: tc === 'invalid' ? 'invalid' : 'tag_' + tc }; if (all.some((x) => x.id !== c.id && tagSkeleton(x.tag) === tagSkeleton(tg))) return { error: 'tag_taken' }; next.tag = tg; }
+        cost += R.nameCost;
+      }
+      if (p.crest !== undefined && p.crest !== c.crest) { if (!/^(0[1-9]|1[0-9]|20)$/.test(p.crest)) return { error: 'invalid_crest' }; next.crest = p.crest; cost += R.crestCost; }
+      if (cost <= 0) return { error: 'no_change' };
+      const d = await this.debitPersonalUnlocked(uid, cost, `rebrand:${c.id}:${this.now()}`); if (d.r !== 'ok') return { error: 'insufficient' };
+      c.name = next.name; c.tag = next.tag; c.crest = next.crest; await this.putClan(c); await this.store.kvPut(`clanbrand:${c.id}`, { at: this.now() });
+      await this.store.kvPut(`clanrename:${this.now()}:${c.id}`, { id: c.id, name: c.name, tag: c.tag, by: `leader#${uid}`, reason: 'Altın karşılığı değişiklik', at: this.now(), cost });
+      return { ok: true as const, cost, fromBank: d.fromBank };
+    });
+  }
   async listClans(): Promise<Clan[]> { return (await this.store.kvList('clan:')).map((x) => x.value as Clan).filter((c) => c && c.id); }
   private async ledgerDoc(id: number): Promise<LedgerDoc> { return (await this.store.kvGet(`clanledger:${id}`)) || { entries: [], keys: {} }; }
 
@@ -740,3 +761,4 @@ export class ClanService {
 function emptyDay(key: number): DayState { return { key, eligible: [], login: [], loginPaid: false, wins: 0, winsPaid: false, practice: [], practicePaid: false, donation: 0, donationPaid: false, winIds: [], taskPaid: 0 }; }
 function deepMerge(a: any, b: any): any { if (b && typeof b === 'object' && !Array.isArray(b)) { const r = { ...(a && typeof a === 'object' ? a : {}) }; for (const k of Object.keys(b)) r[k] = deepMerge(r[k], b[k]); return r; } return b; }
 export { ok };
+function Clan_REBRAND() { return { nameCost: 2_000_000, crestCost: 1_000_000, cooldownMs: 7 * 24 * 3600 * 1000 }; }
