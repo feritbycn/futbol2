@@ -7,8 +7,8 @@ const mk = () => G.newSave({ lang: 'tr', username: 'p14', guest: true, club: { n
 describe('V3 Aşama 14: ödüller', () => {
   it('1/2/3 tablo değerleri (üst lig katsayı 1) ve diğer sıralar 3.yi geçmez', () => {
     const s = mk(); expect(P.tierCoef(s)).toBeGreaterThan(0); const k = P.tierCoef(s);
-    expect(P.placementAmount(s, 'champions', 1)).toBe(Math.round(300000 * k)); expect(P.placementAmount(s, 'world', 3)).toBe(Math.round(150000 * k)); expect(P.placementAmount(s, 'league', 2)).toBe(Math.round(40000 * k));
-    for (let r = 4; r <= 20; r++) expect(P.leaguePrize(s, r, 20)).toBeLessThanOrEqual(P.placementAmount(s, 'league', 3));
+    expect(P.placementAmount(s, 'champions', 1)).toBe(Math.round(300000 * k)); expect(P.placementAmount(s, 'world', 3)).toBe(Math.round(150000 * k)); expect(P.placementAmount(s, 'league', 2)).toBe(P.leagueRankPrize(s, 2, 20)); /* V4.3.96: lig ödülü 50k–200k */
+    for (let r = 4; r <= 20; r++) expect(P.leaguePrize(s, r, 20)).toBeLessThanOrEqual(P.leaguePrize(s, 3, 20));
     expect(P.leaguePrize(s, 1, 20)).toBeGreaterThan(P.leaguePrize(s, 2, 20));
   });
   it('alt lig katsayısı: sabit 60k tüm liglere uygulanmaz', () => { const a = mk(); const b = G.newSave({ lang: 'tr', username: 'p14b', guest: true, club: { name: 'T', short: 'TFK', country: 'TR', leagueId: 'M-TR-4', gender: 'M', colors: ['#111111', '#ffffff'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: 'A', slogan: '' } } as any) as G.Save; expect(P.placementAmount(b, 'league', 1)).toBeLessThan(P.placementAmount(a, 'league', 1)); });

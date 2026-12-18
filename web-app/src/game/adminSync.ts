@@ -33,7 +33,7 @@ export function applyPatch(s: Save, p: any): string[] {
 async function runDirective(d: any): Promise<{ ok: boolean; result: string }> {
   const { api } = await on(); const { useStore } = await store();
   try {
-    if (d.type === 'patch') { let r: string[] = []; useStore.getState().mutate((x: Save) => { r = applyPatch(x, d.params); }); return { ok: true, result: r.join(', ').slice(0, 280) }; }
+    if (d.type === 'patch') { let r: string[] = []; let dm = 0, dd = 0; useStore.getState().mutate((x: Save) => { const m0 = Number((x as any).money) || 0, d0 = Number((x as any).diamonds) || 0; r = applyPatch(x, d.params); dm = (Number((x as any).money) || 0) - m0; dd = (Number((x as any).diamonds) || 0) - d0; }); if (dm > 0 || dd > 0) void import('./goldFx').then((m) => m.announceCredit(dm, dd, 'Yönetim', String(d.id))).catch(() => undefined); /* V4.3.96 */ return { ok: true, result: r.join(', ').slice(0, 280) }; }
     if (d.type === 'restore') {
       const p = await api<any>('GET', `/api/me/ops/directives/${d.id}/payload`); if (!p.ok || typeof p.data?.data !== 'string') return { ok: false, result: 'yedek alınamadı' };
       await api('POST', '/api/me/ops/backup', { data: JSON.stringify(useStore.getState().save), pre: true }); // geri yüklemeden önce mevcut durum sunucuda saklanır
@@ -100,6 +100,6 @@ let timer: any = 0;
 /** Girişten sonra bir kez başlatılır: açılışta eşitle, sonra 5 dk'da bir; yedek 30 dk'da bir; gizlenince hemen. */
 export function start() {
   if (timer || typeof window === 'undefined') return; void ensureAccount().then(() => syncNow()).then(() => backupNow(true)); setTimeout(() => void backupNow(true), 45_000); // açılışta hemen, 45 sn sonra tekrar (ilk deneme ağ yüzünden düşmüşse)
-  timer = setInterval(() => { void syncNow(); void backupNow(); }, 2 * 60_000);
-  try { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { void syncNow(); void backupNow(); } }); } catch { /* */ }
+  timer = setInterval(() => { void syncNow(); void backupNow(); }, 2 * 60_000); setInterval(() => { try { if (!document.hidden) void syncNow(); } catch { /* */ } }, 20_000); /* V4.3.96: ekran açıkken 20 sn'de bir yönerge (Altın yükleme) kontrolü */
+  try { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { void syncNow(); void backupNow(); } else void syncNow(); /* geri dönünce hemen */ }); } catch { /* */ }
 }

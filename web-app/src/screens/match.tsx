@@ -343,7 +343,7 @@ export function SeasonEnd() {
       {first && <SeasonCelebration ach={first} credited onDone={() => { setAuto(false); mut((x: G.Save) => { SF.markCelebSeen(x); }); }} />}
       {replay && <SeasonCelebration ach={replay} credited replay onDone={() => setReplay(null)} />}
       {!res ? <>{card}{G.pendingUserDay(s) !== undefined && <><div className="card sm" style={{ borderColor: 'var(--gold)' }}>{L2('Lig bitti ama kupa maçların sürüyor: yeni sezona geçmeden önce kalan kupa maçlarını oyna.', 'The league is over but your cup run continues: play your remaining cup matches first.')}</div><NextCupBar /></>}<button className="btn full" disabled={G.pendingUserDay(s) !== undefined} onClick={close}>{L2('Sezonu Tamamla ve Ödülleri Al', 'Finish season & collect rewards')}</button></> :
-      <div className="pp3">
+      <><div className="pp3">
         <div className="pp-l">{card}
           <div className="sef-tabs">{(['sum', 'stats', 'stars'] as const).map((k) => <button key={k} className={`btn sm ${tab === k ? '' : 'sec'}`} onClick={() => setTab(k)}>{L2(({ sum: 'Özet', stats: 'İstatistik', stars: 'Yıldızlar' } as any)[k], ({ sum: 'Summary', stats: 'Statistics', stars: 'Stars' } as any)[k])}</button>)}</div>
           {tab === 'sum' && <div className="card sm">{res.ach.map((a) => <div key={a.id} className="row2" style={{ margin: '3px 0' }}><span>{L2(({ champion: 'Şampiyonluk', second: 'İkincilik', third: 'Üçüncülük', promoted: 'Yükselme', mid: 'Sezon tamamlandı', relegated: 'Düşme' } as any)[a.kind], ({ champion: 'Champions', second: 'Runners-up', third: 'Third place', promoted: 'Promoted', mid: 'Season complete', relegated: 'Relegated' } as any)[a.kind])}{a.prize > 0 ? ` · ${L2(a.prizeType === 'championPrize' ? 'Şampiyonluk Ödülü' : 'Lig Ödülü', a.prizeType === 'championPrize' ? 'Championship Prize' : 'League Prize')} ${a.prize.toLocaleString('tr-TR')} Altın` : ''}</span><button className="btn sec sm" onClick={() => setReplay(a)}>{L2('Tekrar izle', 'Replay')}</button></div>)}<button className="btn sec sm" style={{ marginTop: 4 }} onClick={() => go('cupMuseum')}>{L2('Müze', 'Museum')} ›</button></div>}
@@ -354,9 +354,9 @@ export function SeasonEnd() {
         <div className="pp-r">
           <div className="card pp-box"><h4>{L2('Hazırlık kontrol listesi', 'Preparation checklist')}</h4><div className="pp-chk">{items.map((it) => <button key={it.id} className="pp-it" onClick={() => go(it.go)}><b>{L2(it.tr, it.en)}{it.note && <small>{L2(it.note.tr, it.note.en)}</small>}</b><span className={`pp-st ${it.status}`} style={{ borderColor: 'currentColor' }}>{L2(...PF.PSTATUS_TXT[it.status])}</span><span className="mut">›</span></button>)}</div></div>
           {ni && <div className="card pp-box sm"><h4>{L2('Gelecek sezon', 'Next season')}</h4><div>{lgn(ni.names)} • {ni.teams} {L2('takım', 'teams')} ({ni.changed === 'promoted' ? L2('yükselme', 'promotion') : ni.changed === 'relegated' ? L2('düşme', 'relegation') : L2('aynı lig', 'same league')})</div>{ni.rights.length > 0 && <div>{L2('Kupa hakları', 'Cup rights')}: {ni.rights.map((c) => Cups.CUP_NAME_TR[c as keyof typeof Cups.CUP_NAME_TR] || c).join(', ')}</div>}<div className="mut">{L2(`Tahmini beklenen sıra: ${ni.expectedRank}. Yönetim hedefleri yeni sezon başında belirlenir.`, `Estimated expected rank: ${ni.expectedRank}. Board goals are set when the season starts.`)}</div></div>}
-          <button className="btn full" onClick={begin}>{t('league.newSeason')}</button>
         </div>
-      </div>}
+      </div>
+      <div className="pp-start"><button className="btn full" onClick={begin}>{t('league.newSeason')}</button></div></>}
       {gateOpen && <BeginGate onClose={() => setGateOpen(false)} onGo={() => setGateOpen(false)} onStart={() => { setGateOpen(false); doBegin(); }} />}
     </Page>
   );

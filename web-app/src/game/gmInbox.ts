@@ -21,5 +21,6 @@ export async function syncGmInbox(): Promise<void> {
     const r = await api('GET', '/api/gm/inbox'); const box: any = r.data; if (!r.ok || !box || (!box.receive?.length && !box.remove?.length && !box.gold?.length)) return;
     let ack: string[] = []; useStore.getState().mutate((x: Save) => { ack = applyInbox(x, box).ack; });
     if (ack.length) await api('POST', '/api/gm/inbox/ack', { ids: ack });
+    { const gg = (box.gold || []).reduce((a: number, g: any) => a + Math.max(0, Math.trunc(Number(g.amount)) || 0), 0); if (gg > 0) void import('./goldFx').then((m) => m.announceCredit(gg, 0, 'Pazar', String(box.gold[0]?.id || Date.now()))).catch(() => undefined); } /* V4.3.96 */
   } catch { /* ağ hatası: sonraki turda yeniden denenir; kayıt değişmedi */ } finally { busy = false; }
 }

@@ -13,6 +13,7 @@ export interface GmCfg { publishMin: number; durations: number[]; defaultHours: 
 export const SYS_POS_MIN = 8; export const SYS_TOP_FIXED = 24; export const SYS_TOP_AUCTION = 12; const SYS_SLOT_MAX = 160; const TOP_POS = ['GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'ST', 'CF'] as const; const TOP_OVR_W = [24, 18, 5, 15, 13, 7, 7, 4, 2, 1]; /* 90..99: 92 az, çeşit çok */
 export const GM_CFG_DEFAULTS: GmCfg = { publishMin: 5, durations: [12, 24, 48, 72], defaultHours: 24, maxHours: 72, minBidInc: 1000, sysTarget: 240, sysEquiv: 4, sysDist: V2.SYS_DIST_DEFAULT, instant: V2.INSTANT_DEFAULT, minLevel: 5, bandEnabled: false, bandMinPct: 70, bandMaxPct: 130, commissionPct: 5, hold24h: false, holdHours: 24, delayMinMin: 5, delayMaxMin: 20, valueMinSample: 5, valueWindowDays: 7, valueRefreshMin: 30, relationBlockDays: 7, version: 1, updatedAt: 0, by: '' };
 export function validateGmCfg(c: Partial<GmCfg>): string[] { const e: string[] = []; const num = (k: keyof GmCfg, lo: number, hi: number) => { const v = c[k] as any; if (v !== undefined && !(typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi)) e.push(String(k)); }; num('minLevel', 1, 100); num('publishMin', 1, 60); num('maxHours', 1, 72); num('defaultHours', 1, 72); num('minBidInc', 1, 10_000_000); num('sysTarget', 0, 2000); num('sysEquiv', 1, 10); if (c.durations !== undefined && !(Array.isArray(c.durations) && c.durations.length > 0 && c.durations.length <= 8 && c.durations.every((h) => Number.isInteger(h) && h >= 1 && h <= (c.maxHours ?? 72)))) e.push('durations'); if (c.sysDist !== undefined && !V2.validDist(c.sysDist)) e.push('sysDist'); if (c.instant !== undefined) e.push(...V2.validInstantCfg(c.instant).map((k) => 'instant.' + k)); num('bandMinPct', 10, 100); num('bandMaxPct', 100, 500); num('commissionPct', 0, 20); num('holdHours', 1, 168); num('delayMinMin', 0, 60); num('delayMaxMin', 0, 120); num('valueMinSample', 1, 100); num('valueWindowDays', 1, 30); num('valueRefreshMin', 1, 1440); num('relationBlockDays', 0, 60); if (c.delayMinMin !== undefined && c.delayMaxMin !== undefined && c.delayMaxMin < c.delayMinMin) e.push('delayMaxMin'); for (const k of ['bandEnabled', 'hold24h'] as const) if (c[k] !== undefined && typeof c[k] !== 'boolean') e.push(k); return e; }
+const BOT_UID = 'SYSTEM-BOT';
 export class GlobalMarket {
   private chain: Promise<unknown> = Promise.resolve(); private seq = 0;
   /** Aşama 37: iki hesap arasında görünürlük/satın alma engeli (arkadaş, aynı klan, son N gün içinde biten bağ, bağlı hesap). Tek başına IP kanıt sayılmaz. app.ts bağlar. */
@@ -85,12 +86,25 @@ export class GlobalMarket {
   private async all(): Promise<Listing[]> { return (await this.store.kvList('gm:l:')).map((r) => r.value as Listing); }
   async mine(uid: string): Promise<any[]> { await this.sweep(); const cf = await this.cfg(); const rows = (await this.all()).filter((l) => l.sellerId === uid).sort((a, b) => b.createdAt - a.createdAt); const bl = new Map<string, any[]>(); for (const l of rows) if (l.kind === 'auction' && (l.bids || 0) > 0) { const lg = (await this.store.kvList(`gm:bidlog:${l.id}:`)).map((x: any) => x.value).filter(Boolean).sort((a: any, b: any) => b.n - a.n).slice(0, 20).map((x: any) => ({ n: x.n, amount: x.amount, at: x.at })); bl.set(l.id, lg); } /* V4.3.79: satıcı teklif geçmişini (kimliksiz) görür */ return rows.map((l) => ({ ...l, bidList: bl.get(l.id), minBid: l.kind === 'auction' && l.status === 'active' ? V2.minNextBid(l.startPrice ?? l.price, l.top?.amount, cf.minBidInc) : undefined, card: l.card ? { portrait: l.card.portrait, stars: l.card.stars, level: l.card.level, attrs: l.card.attrs, skills: l.card.skills, altPositions: l.card.altPositions, foot: l.card.foot, weakFoot: l.card.weakFoot, heightCm: l.card.heightCm, form: l.card.form } : undefined, top: l.top ? { amount: l.top.amount } : undefined })); }
   /** Zaman geçişleri: yayın, süre dolumu (kilit açılır). Yenileme 5 dk anlık görüntüsü dışında veri açmaz (browse snapshot slotuna bağlı). */
+  /** V4.3.96: sistem açık artırmasında gerçek oyuncu teklif verince bot belirli aralıkla (20–90 sn) karşı teklif verir; fiyat bot sınırına (piyasa değerinin %90–97'si) gelince vazgeçer, böylece oyuncu piyasa değerinin biraz altında alabilir. Bot önde bitirirse kart sistemde kalır (satış yok, Altın hareketi yok). */
+  static botCap(l: Listing): number { let h = 2166136261; for (const c of l.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return Math.round(l.ref * (0.90 + (h % 8) / 100)); }
+  static botDelay(l: Listing, n: number): number { let h = 2166136261; for (const c of `${l.id}:${n}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 20_000 + (h % 71) * 1000; }
+  private async botCounter(l0: Listing, cf: GmCfg, now: number): Promise<void> {
+    const top0 = l0.top!; if (now < top0.at + GlobalMarket.botDelay(l0, l0.bids || 0)) return;
+    const l: Listing | undefined = await this.store.kvGet(`gm:l:${l0.id}`); if (!l || l.status !== 'active' || !l.top || l.top.uid === BOT_UID || l.top.at !== top0.at) return;
+    const min = V2.minNextBid(l.startPrice ?? l.price, l.top.amount, cf.minBidInc); const cap = GlobalMarket.botCap(l); if (min > cap) return; /* vazgeçti */
+    const extra = Math.floor(((l.bids || 0) * 7 + (l.top.amount % 5)) % 3) * cf.minBidInc; const amt = Math.min(cap, min + extra);
+    const prev = l.top; const ph = (await this.store.kvGet(`gm:bidhold:${prev.uid}:${l.id}`)) as { amount: number; done?: string } | undefined;
+    if (ph && !ph.done) { await this.post(prev.uid, 'release', ph.amount, `outbid:${l.id}`); await this.store.kvPut(`gm:bidhold:${prev.uid}:${l.id}`, { amount: ph.amount, done: 'refunded' }); }
+    l.top = { uid: BOT_UID, amount: amt, at: now }; l.bids = (l.bids || 0) + 1; l.price = amt; await this.store.kvPut(`gm:l:${l.id}`, l); await this.store.kvPut(`gm:bidlog:${l.id}:${now}:${l.bids}`, { n: l.bids, amount: amt, at: now });
+  }
   async sweep(): Promise<void> {
     const now = this.now(); const cf = await this.cfg();
     for (const l of await this.all()) {
       let ch = false;
       if (!l.card && ['checking', 'waiting', 'active', 'review'].includes(l.status)) { l.status = 'expired'; l.closedAt = now; await this.store.kvDel(`gm:lock:${l.assetId}`); await this.store.kvPut(`gm:l:${l.id}`, l); continue; } /* teslim edilebilir kartı olmayan eski ilan: futbolcu kaybolmasın diye kapanır */
       if (l.status === 'waiting' && now >= l.publishAt) { l.status = 'active'; ch = true; } // yayın slotu geldi: süre bu andan (publishAt) itibaren işler
+      if (l.status === 'active' && l.system && l.kind === 'auction' && l.top && l.top.uid !== BOT_UID && now < l.expiresAt) { await this.botCounter(l, cf, now); continue; } /* V4.3.96 */
       if ((l.status === 'active' || l.status === 'waiting') && now >= l.expiresAt) { if (l.kind === 'auction' && l.top) { await this.settleAuction(l, cf); continue; } l.status = 'expired'; l.closedAt = now; await this.store.kvDel(`gm:lock:${l.assetId}`); ch = true; }
       if (ch) await this.store.kvPut(`gm:l:${l.id}`, l);
     }
@@ -199,7 +213,8 @@ export class GlobalMarket {
   }
   /** Süresi dolan müzayede: en yüksek geçerli teklif sahibi kartı alır, satıcı komisyon sonrası net kazanır; tek atomik adım; geçmişe yazılır. Teklif yoksa kilit açılır. */
   private async settleAuction(l: Listing, cf: GmCfg): Promise<void> {
-    const now = this.now(); const top = l.top!; if (!(await this.store.kvPutIfAbsent(`gm:sold:${l.id}`, { buyer: top.uid, at: now }))) return;
+    const now = this.now(); const top = l.top!; if (top.uid === BOT_UID) { l.status = 'expired'; l.closedAt = now; await this.store.kvPut(`gm:l:${l.id}`, l); await this.store.kvDel(`gm:lock:${l.assetId}`); return; } /* bot önde bitirdi: sistem kazandı, kart satılmadı */
+    if (!(await this.store.kvPutIfAbsent(`gm:sold:${l.id}`, { buyer: top.uid, at: now }))) return;
     const com = this.comOf(top.amount, cf), net = top.amount - com; if (!l.system) { if (cf.hold24h) await this.store.kvPut(`gm:pend:${l.sellerId}:${l.id}`, { amount: net, ref: l.id, at: now + cf.holdHours * 3600_000 }); else await this.post(l.sellerId, 'sale', net, l.id); }
     await this.store.kvPut(`gm:bidhold:${top.uid}:${l.id}`, { amount: top.amount, done: 'captured' }); await this.store.kvPut(`gm:com:${l.id}`, { amount: com, at: now });
     l.status = 'sold'; l.buyerId = top.uid; l.price = top.amount; l.net = net; l.commission = com; l.closedAt = now; await this.store.kvPut(`gm:l:${l.id}`, l); await this.store.kvPut(`gm:own:${l.assetId}`, { owner: top.uid, at: now, from: 'auction' }); await this.deliver(l, top.uid); await this.store.kvDel(`gm:lock:${l.assetId}`);

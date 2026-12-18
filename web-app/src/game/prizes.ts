@@ -20,7 +20,11 @@ export function setPrizeCfg(o: Partial<PrizeCfg> | undefined | null) {
 }
 /** Lig seviyesi katsayısı: mevcut ekonomiyle aynı ölçek (prizeFirst = 60000·0.5^tier) → 60k tüm liglere sabit uygulanmaz. */
 export const tierCoef = (s: Save) => leagueOf(s.leagueId).prizeFirst / 60000;
-export const placementAmount = (s: Save, comp: Comp, place: 1 | 2 | 3) => Math.round(PRIZE.cfg.table[comp][place - 1] * tierCoef(s));
+/** V4.3.96: lig ödülü. 1. sıra 100.000–200.000 Altın (üst lig 200.000, alt liglerde 100.000'e yaklaşır); son sıra bile en az 50.000; aradaki sıralar doğrusal azalır. */
+export const LEAGUE_PRIZE_MIN = 50000;
+export const leagueFirstPrize = (s: Save) => Math.round(100000 + 100000 * Math.min(1, tierCoef(s) * 2));
+export const leagueRankPrize = (s: Save, rank: number, teams: number) => { const first = leagueFirstPrize(s), n = Math.max(2, teams), r = Math.min(n, Math.max(1, rank)); return Math.round(LEAGUE_PRIZE_MIN + (first - LEAGUE_PRIZE_MIN) * ((n - r) / (n - 1))); };
+export const placementAmount = (s: Save, comp: Comp, place: 1 | 2 | 3) => comp === 'league' ? leagueRankPrize(s, place, leagueOf(s.leagueId).teams) : Math.round(PRIZE.cfg.table[comp][place - 1] * tierCoef(s));
 /** Sıralama ödülü: (hesap, organizasyon-sürüm, olay) başına tek. Eski kayıtlarla anahtar çakışmaz. */
 export function payPlacement(s: Save, comp: Comp, place: 1 | 2 | 3, ref: string, note: string): number {
   const amt = placementAmount(s, comp, place); return C.book(s, { cat: 'prizes', amt, key: `prz:${comp}:${ref}:p${place}`, note }) ? amt : 0;
@@ -31,6 +35,4 @@ export function payChampEvent(s: Save, edId: string, ev: 'entry' | 'win' | 'draw
   return C.book(s, { cat: 'prizes', amt, key, note: `UCL ${ev}` }) ? amt : 0;
 }
 /** Lig sezon sonu: 1/2/3 tablodan, diğer sıralar 3.'den aşağı doğru azalır (3.'yi geçmez). */
-export function leaguePrize(s: Save, rank: number, teams: number): number {
-  if (rank <= 3) return placementAmount(s, 'league', rank as 1 | 2 | 3); const third = placementAmount(s, 'league', 3); return Math.round(third * Math.max(0.05, 1 - (rank - 3) / Math.max(1, teams - 2)));
-}
+export function leaguePrize(s: Save, rank: number, teams: number): number { return leagueRankPrize(s, rank, teams); }

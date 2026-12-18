@@ -2532,3 +2532,6 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .gm-offers{display:flex;flex-direction:column;gap:8px;border-color:#EAC34E88;background:linear-gradient(165deg,#16306e,#0a1a45)}
 .gm-off{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;border:1px solid #2a4a96;background:#0d1d4a}
 .gm-off .sp{flex:1 1 150px}.gm-offp{display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:110px}
+
+/* V4.3.96: sezon sonu 'Yeni sezonu başlat' düğmesi her zaman görünür (ekranın altına yapışık) */
+.pp-start{position:sticky;bottom:max(8px,env(safe-area-inset-bottom));z-index:20;padding:8px 0 4px;margin-top:8px;background:linear-gradient(180deg,transparent,#081226 40%)}.pp-start .btn{min-height:52px;box-shadow:0 6px 18px #000a,0 0 14px #f3c14b44}
