@@ -26,7 +26,7 @@ describe('V4.3.105 klan savaşı canlı ekranda oynar', () => {
     Object.assign((useStore as any).getInitialState(), { params: { cfg: rp.res.cfg, side: 'home' } }); /* SSR başlangıç durumunu okur */ const html = renderToString(createElement(WarLive)); expect(html).toContain('data-testid="war-live"'); expect(html).toContain('İstatistikler'); expect(html).toContain('Topa sahip olma'); expect(html).toContain('big lv-sc'); expect(html).toContain('Olay Akışı'); // normal canlı ekran düzeniyle açılır
   });
   it('istemci: Maçını Oyna / Canlı İzle canlı ekrana gider, biten maç eski tekrar ekranında; ekran kayıtlı; lig canlı servisine dokunmaz', () => {
-    const c = rd('web-app/src/screens/clanWars.tsx'); expect(c).toContain("go('warLive'"); expect(c).toContain('WL.warCfgOk'); expect(c).toContain("matchState(myM, now) !== 'done'"); expect(c).toContain("go('replay', { key })");
+    const c = rd('web-app/src/screens/clanWars.tsx'); expect(c).toContain("go('warLive'"); expect(c).toContain('WL.warCfgOk'); expect(c).toContain("matchState(myM, now) !== 'done'"); expect(c).toContain("go('replay', { key })"); expect(c).toContain('liveOpened'); expect(c).toContain("m && liveOpened ? L('Maç başladı.'");
     expect(rd('web-app/src/App.tsx')).toContain('warLive: WarLive');
     const w = rd('web-app/src/screens/warLive.tsx'); expect(w).not.toContain('matchservice'); expect(w).not.toMatch(/mutate\(|persist\(|finishMyMatch/); expect(w).toContain('İstatistikler'); expect(w).toContain('Olay Akışı'); expect(w).toContain('startRenderLoop');
     expect(rd('server/src/war.ts')).toContain('yalnız elle oynanan maçta saklanır');
