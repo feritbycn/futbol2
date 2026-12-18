@@ -41,7 +41,7 @@ describe('V4.3.47 Global Pazar V2 sunucu', () => {
     expect(V2.defaultSort('auction', false)).toBe('ending'); expect(V2.defaultSort('sale', true)).toBe('cheap'); expect(V2.defaultSort('sale', false)).toBe('new');
   });
   it('sistem ilanları: Sistem etiketli, GEN dağılımı dengeli ve 95+ nadir, eşdeğer kopyalar, kendi kendine müzayede teklifi yok', async () => {
-    const { g, adv } = mk(); g.systemListings = true; await g.setCfg({ sysTarget: 200, reason: 'test' }, 'a'); const b = other(['s1']); adv(310_000); const br: any = await g.browse(b, { size: 50 }); expect(br.total).toBe(200);
+    const { g, adv } = mk(); g.systemListings = true; await g.setCfg({ sysTarget: 200, reason: 'test' }, 'a'); const b = other(['s1']); adv(310_000); await g.browse(b, { size: 5 }); adv(310_000); const br: any = await g.browse(b, { size: 50 }); expect(br.total).toBe(200); /* V4.3.75: slot başına en çok 160 ilan, ikinci slotta tamamlanır */
     const all: any[] = []; for (let pg = 0; pg < 4; pg++) all.push(...((await g.browse(b, { size: 50, page: pg })) as any).items); expect(all.every((x) => x.system)).toBe(true);
     const hi = all.filter((x) => x.snap.ovr >= 95).length, lo = all.filter((x) => x.snap.ovr < 70).length; expect(lo).toBeGreaterThan(hi * 5); expect(hi).toBeLessThan(10);
     const names = new Map<string, number>(); for (const x of all) names.set(x.snap.name + x.snap.ovr, (names.get(x.snap.name + x.snap.ovr) || 0) + 1); expect(Math.max(...names.values())).toBe(1); /* V4.3.65: aynı futbolcu tekrarlanmaz */
@@ -88,7 +88,7 @@ describe('V4.3.47 Global Pazar V2 sunucu', () => {
   });
   it('V4.3.65: her ilan ayrı futbolcu; 90+ çeşitli (farklı mevki ve GEN), karışık cinsiyet', async () => {
     const { g, adv } = mk(); g.systemListings = true; await g.setCfg({ sysTarget: 30, reason: 't' }, 'a'); const b = other(['s1']); adv(310_000); const r: any = await g.browse(b, { size: 50 });
-    const items: any[] = [...r.items, ...(((await g.browse(b, { size: 50, page: 1 })) as any).items)]; const ids = items.map((x) => x.snap.name + x.snap.age + x.snap.position); expect(new Set(ids).size).toBe(ids.length);
+    const items: any[] = [...r.items]; for (let pg = 1; pg < 4; pg++) items.push(...(((await g.browse(b, { size: 50, page: pg })) as any).items)); const ids = items.map((x) => x.snap.name + x.snap.age + x.snap.position); expect(new Set(ids).size).toBe(ids.length);
     const top = items.filter((x) => x.snap.ovr >= 90); expect(top.length).toBeGreaterThanOrEqual(8); expect(new Set(top.map((x) => x.snap.position)).size).toBeGreaterThanOrEqual(5); expect(new Set(top.map((x) => x.snap.ovr)).size).toBeGreaterThanOrEqual(3);
     expect(new Set(items.map((x) => x.snap.gender)).size).toBe(2);
   });
