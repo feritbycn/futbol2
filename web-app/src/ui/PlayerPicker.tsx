@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Select } from './Select';
 import type { Player } from '@fi/shared';
 import { getLang } from '../i18n';
 import { Modal, Flag, Bar, Icon } from './common';
@@ -6,7 +7,7 @@ import { PlayerCard } from './card';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const POS = ['GK', 'DEF', 'MID', 'FWD'] as const; const GRP: Record<string, string> = { GK: 'GK', CB: 'DEF', LB: 'DEF', RB: 'DEF', LWB: 'DEF', RWB: 'DEF', CDM: 'MID', CM: 'MID', CAM: 'MID', LM: 'MID', RM: 'MID', LW: 'FWD', RW: 'FWD', ST: 'FWD', CF: 'FWD' };
 
-/** Modern oyuncu seçici: kapalıyken seçili oyuncunun kartı + özet, dokununca arama/mevkî filtreli kartlı liste. Yerel <select> yerine. */
+/** Modern oyuncu seçici: kapalıyken seçili oyuncunun kartı + özet, dokununca arama/mevkî filtreli kartlı liste. Yerel <Select> yerine. */
 export function PlayerPicker({ players, value, onChange, label }: { players: Player[]; value: string; onChange: (id: string) => void; label?: string }) {
   const [open, setOpen] = useState(false), [q, setQ] = useState(''), [pos, setPos] = useState<string>(''), [sort, setSort] = useState<'ovr' | 'pot' | 'age' | 'name'>('ovr');
   const cur = players.find((p) => p.id === value) || players[0];

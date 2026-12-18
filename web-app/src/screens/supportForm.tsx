@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Select } from '../ui/Select';
 import { getLang } from '../i18n';
 import { api } from '../game/online';
 import { collectDevice, composeBody, mailtoUrl, telegramUrl } from '../game/deviceInfo';
@@ -52,7 +53,7 @@ export function SupportForm({ banned }: { banned: boolean }) {
       <div className="sf-id"><code>{sid}</code><button className="sf-btn sf-sec" onClick={async () => { if (await copyText(sid)) flash('sid'); }}>{copied === 'sid' ? '✓ ' + L('Kopyalandı', 'Copied') : '📋 ' + L('Kopyala', 'Copy')}</button></div>
       <p className="sf-hint">{L('Destekle yazışırken bu kimliği paylaş; hesabını bununla buluruz. Başkasına verme.', 'Quote this ID when contacting support.')}</p></div>
     <div className="sf-card"><span className="sf-lb">{banned ? L('Destek talebi / itiraz', 'Support request / appeal') : L('Destek talebi', 'Support request')}</span>
-      {!banned && <select className="sf-in" value={cat} onChange={(e) => setCat(e.target.value)} aria-label={L('Konu', 'Topic')}><option value="account">{L('Hesap sorunu', 'Account')}</option><option value="payment">{L('Ödeme / satın alma', 'Payment')}</option><option value="bug">{L('Hata bildir', 'Bug')}</option><option value="other">{L('Diğer', 'Other')}</option></select>}
+      {!banned && <Select className="sf-in" value={cat} onChange={(e) => setCat(e.target.value)} aria-label={L('Konu', 'Topic')}><option value="account">{L('Hesap sorunu', 'Account')}</option><option value="payment">{L('Ödeme / satın alma', 'Payment')}</option><option value="bug">{L('Hata bildir', 'Bug')}</option><option value="other">{L('Diğer', 'Other')}</option></Select>}
       <textarea className="sf-in" rows={5} maxLength={2000} placeholder={banned ? L('Notun: neden haksız olduğunu düşündüğünü yaz…', 'Your note…') : L('Sorununu anlat…', 'Describe your problem…')} value={note} onChange={(e) => setNote(e.target.value)} aria-label={L('Not', 'Note')} />
       <div className="sf-row" style={{ gridTemplateColumns: '1fr' }}><input className="sf-in" type="email" inputMode="email" placeholder={L('Geri dönüş e-postan (isteğe bağlı)', 'Reply email (optional)')} value={em} onChange={(e) => setEm(e.target.value)} /><input className="sf-in" placeholder={L('Telegram kullanıcı adın (isteğe bağlı)', 'Telegram username (optional)')} value={tg} onChange={(e) => setTg(e.target.value)} /></div>
       <div className="sf-seg" role="radiogroup" aria-label={L('Yanıt nereden gelsin?', 'Where should we reply?')}><span>{L('Yanıt nereden gelsin?', 'Reply via')}</span>{([['app', L('Uygulama içi', 'In-app')], ['email', 'E-posta'], ['telegram', 'Telegram']] as const).map(([k, l]) => <button key={k} role="radio" aria-checked={prefer === k} className={prefer === k ? 'on' : ''} onClick={() => setPrefer(k)}>{l}</button>)}</div>

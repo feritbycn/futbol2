@@ -1,5 +1,6 @@
 // V4.0.6 — Ceza talebi formu. Kanıt (sohbet mesajı) sunucuda gerçek kayıtla doğrulanır; talep yalnız "Onay bekliyor" vakası açar, ceza uygulamaz.
 import { useEffect, useState } from 'react';
+import { Select } from './Select';
 import { getLang } from '../i18n';
 import { api } from '../game/online';
 import { Modal } from './common';
@@ -19,7 +20,7 @@ export function CaseRequest({ target, name, mid, onClose }: { target: number; na
   return <Modal onClose={onClose}><h3 style={{ marginTop: 0 }}>{tr ? 'Ceza talebi' : 'Penalty request'} — {name}</h3>
     {!types.length ? <p className="sm mut">{tr ? 'Ceza talebi açma yetkin yok.' : 'You cannot open penalty requests.'}</p> : <>
       <div className="seg">{types.map((t) => <button key={t} className={type === t ? 'on' : ''} onClick={() => setType(t)}>{t === 'warn' ? (tr ? 'Uyarı' : 'Warn') : t === 'mute' ? (tr ? 'Sohbet susturma' : 'Mute') : (tr ? 'Oyun yasağı' : 'Game ban')}</button>)}</div>
-      <label className="sm">{tr ? 'İhlal kategorisi' : 'Category'}</label><select value={cat} onChange={(e) => setCat(e.target.value)} style={{ width: '100%', minHeight: 40 }}>{Object.entries(CAT_TR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+      <label className="sm">{tr ? 'İhlal kategorisi' : 'Category'}</label><Select value={cat} onChange={(e) => setCat(e.target.value)} style={{ width: '100%', minHeight: 40 }}>{Object.entries(CAT_TR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
       {type !== 'warn' && <><label className="sm">{tr ? 'Süre' : 'Duration'}</label><div className="seg" style={{ flexWrap: 'wrap' }}>{DUR.map(([m, a, b]) => <button key={m} className={!perm && !custom && min === m ? 'on' : ''} onClick={() => { setMin(m); setCustom(''); setPerm(false); }}>{tr ? a : b}</button>)}{type === 'ban' && <button className={perm ? 'on' : ''} onClick={() => setPerm(true)} title={tr ? 'Yüksek riskli: yalnız kurucu kararıyla' : 'High risk'}>{tr ? 'Kalıcı ⚠' : 'Permanent ⚠'}</button>}</div>
         <input type="number" min={1} max={8760} value={custom} onChange={(e) => { setCustom(e.target.value); setPerm(false); }} placeholder={tr ? 'Özel süre (saat)' : 'Custom (hours)'} style={{ minHeight: 40, width: '100%', marginTop: 6 }} /></>}
       <label className="sm">{tr ? 'Ayrıntılı gerekçe (zorunlu)' : 'Reason (required)'}</label><textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} maxLength={1500} style={{ width: '100%' }} />

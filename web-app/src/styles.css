@@ -2553,3 +2553,12 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .cw-mr.res-w{background:linear-gradient(90deg,rgba(22,163,74,.55),rgba(21,128,61,.38));outline:1px solid #22c55e;box-shadow:0 0 12px rgba(34,197,94,.35)}
 .cw-mr.res-w.me{outline:2px solid #fbbf24}
 .cw-res-w{color:#fff;background:#16a34a;border-color:#86efac}
+
+/* V4.3.110: Hata & Öneri düğmesinde ilk kez görenler için "!" işareti */
+.hdr-fb .fb-hint{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:8px;background:#ffd24a;color:#2a1a00;font-size:11px;font-style:normal;font-weight:900;display:grid;place-items:center;box-shadow:0 0 0 1.5px #071334,0 0 8px #ffd24a99;animation:fbHintPulse 1.8s ease-in-out infinite}
+@keyframes fbHintPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+@media (prefers-reduced-motion:reduce){.hdr-fb .fb-hint{animation:none}}
+/* V4.3.110: telefonun karanlık modunda seçim listesi yazıları her zaman okunur (sabit açık renk; açık temada koyu) */
+.sel-l>button,.sel-b{color:#eef3ff;-webkit-text-fill-color:#eef3ff}
+:root[data-theme=light] .sel-l>button,:root[data-theme=light] .sel-b{color:#0b1430;-webkit-text-fill-color:#0b1430}
+.sel-l>button.on{color:var(--gold);-webkit-text-fill-color:var(--gold)}

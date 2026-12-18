@@ -104,9 +104,17 @@ export function ErrLogButton() {
 }
 /** Aşama 88: "Loglar" düğmesi üst menüden tamamen kaldırıldı; Hata & Öneri düğmesi var. */
 function FeedbackButton() {
-  const go = useStore((x) => x.go), un = useFb((x) => x.unread), uc = useFb((x) => x.unclaimed), n = un;
+  const go = useStore((x) => x.go), un = useFb((x) => x.unread), uc = useFb((x) => x.unclaimed), n = un; const tr = getLang() === 'tr';
+  /** V4.3.110: ilk kez görenler için "!" işareti; dokununca kısa açıklama (hata/öneri bildir, doğrulanan katkılar altınla ödüllendirilir). Görülünce bir daha çıkmaz (cihazda, hesap başına). */
+  const hk = `fi.fbHint.${getSess()?.id ?? 'guest'}`; const [seen, setSeen] = React.useState(() => { try { return localStorage.getItem(hk) === '1'; } catch { return true; } }); const [info, setInfo] = React.useState(false);
+  const mark = () => { setSeen(true); try { localStorage.setItem(hk, '1'); } catch { /* */ } };
   useEffect(() => { void pollFb(true); const i = setInterval(() => void pollFb(false), 60_000); const v = () => { if (!document.hidden) void pollFb(false); }; document.addEventListener('visibilitychange', v); return () => { clearInterval(i); document.removeEventListener('visibilitychange', v); }; }, []);
-  return <button className="rbtn hdr-fb" onClick={() => go('feedback')} aria-label={n > 0 ? `Hata & Öneri (${n})` : 'Hata & Öneri'}><img src="./assets/icons/feedback-emblem.webp" alt="" width={24} height={24} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`}>{n > 99 ? '99+' : n}</i>}{n === 0 && uc > 0 && <i className="fb-gdot" aria-label="Ödül hazır" />}</button>;
+  return <><button className="rbtn hdr-fb" onClick={() => (seen ? go('feedback') : setInfo(true))} aria-label={n > 0 ? `Hata & Öneri (${n})` : 'Hata & Öneri'}><img src="./assets/icons/feedback-emblem.webp" alt="" width={24} height={24} />{n > 0 && <i className={`dot${n > 99 ? ' dot3' : n > 9 ? ' dot2' : ''}`}>{n > 99 ? '99+' : n}</i>}{n === 0 && uc > 0 && <i className="fb-gdot" aria-label="Ödül hazır" />}{!seen && n === 0 && uc === 0 && <i className="fb-hint" aria-hidden="true">!</i>}</button>
+    {info && <Modal onClose={() => { setInfo(false); mark(); }}><h3 style={{ marginTop: 0 }}>{tr ? 'Hata & Öneri' : 'Bugs & Ideas'}</h3>
+      <p className="sm">{tr ? 'Oyunda bir hata mı gördün ya da bir fikrin mi var? Buradan bize bildir.' : 'Found a bug or have an idea? Tell us here.'}</p>
+      <p className="sm mut">{tr ? 'Gerçek, yararlı ve doğrulanan bildirimler altınla ödüllendirilir. Her başvuru ödül kazanmaz.' : 'Real, useful and verified reports are rewarded with gold. Not every report earns a reward.'}</p>
+      <button className="btn full" onClick={() => { setInfo(false); mark(); go('feedback'); }}>{tr ? 'Hata / Öneri Gönder' : 'Send a report'}</button>
+      <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => { setInfo(false); mark(); }}>{tr ? 'Tamam' : 'Got it'}</button></Modal>}</>;
 }
 /** V4.3.100: Başlıktaki hediye düğmesi (eski ana ekran "Yeni Menajer Takvimi" bandının yerine). Takvim bitene kadar "n/7"; takvim bitince ilerleme kalkar, düğme günlük hediye için kalır. */
 function GiftButton() {

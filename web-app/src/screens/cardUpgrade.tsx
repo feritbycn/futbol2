@@ -1,5 +1,6 @@
 // KART GELİŞTİRME EKRANI: hedef kart + malzeme kartları (1–10) → XP → seçilen özellik grubu.
 import { useEffect, useMemo, useState } from 'react';
+import { Select } from '../ui/Select';
 import { GROUP_TR, groupsFor, groupValue, maxAffordable, planUpgrade, xpOfGen, upgOf, capacity, MATERIAL_BLOCK_TR, type UpgGroup, type Player } from '@fi/shared';
 import { useStore } from '../game/store';
 import type { Save } from '../game/state';
@@ -36,8 +37,8 @@ export function CardUpgrade({ target, onClose }: { target: Player; onClose: () =
       <div>Seçilen malzeme: <b>{mats.length}/{cfg.maxCards}</b> · Toplam puan: <b>{mxp}</b> (+{u.xp} birikmiş)</div><div>Geliştirme maliyeti: <b>{plan?.ok ? money(plan.gold) : 0} Altın</b> · Kalan kapasite: <b>{cap}</b></div>
       <div className="row2" style={{ gap: 6, marginTop: 6 }}><button className="btn sec" disabled={n <= 1} onClick={() => setPts(n - 1)}>−</button><b style={{ minWidth: 40, textAlign: 'center' }}>+{n}</b><button className="btn sec" disabled={n >= best} onClick={() => setPts(n + 1)}>+</button>
         <button className="btn" style={{ flex: 1 }} disabled={!plan?.ok || busy} onClick={go}>{busy ? '…' : 'Geliştir'}</button></div>{best === 0 && <small className="mut">{cap === 0 ? 'Bu özellik sınıra ulaştı.' : 'Puan veya Altın yetersiz: daha fazla kart seç.'}</small>}</div>
-    <div className="row2" style={{ gap: 6, margin: '8px 0' }}><select className="inp" value={gen} onChange={(e) => setGen(e.target.value)}><option value="all">Tüm GEN</option><option value="40">GEN &lt;60</option><option value="60">GEN 60–79</option><option value="80">GEN 80+</option></select>
-      <select className="inp" value={pos} onChange={(e) => setPos(e.target.value)}><option value="all">Tüm mevkiler</option>{poss.map((q) => <option key={q} value={q}>{q}</option>)}</select></div>
+    <div className="row2" style={{ gap: 6, margin: '8px 0' }}><Select className="inp" value={gen} onChange={(e) => setGen(e.target.value)}><option value="all">Tüm GEN</option><option value="40">GEN &lt;60</option><option value="60">GEN 60–79</option><option value="80">GEN 80+</option></Select>
+      <Select className="inp" value={pos} onChange={(e) => setPos(e.target.value)}><option value="all">Tüm mevkiler</option>{poss.map((q) => <option key={q} value={q}>{q}</option>)}</Select></div>
     <div style={{ display: 'grid', gap: 4 }}>{rows.length === 0 && <div className="card sm mut">Malzeme olarak kullanılabilecek kart yok.</div>}{rows.map(({ x, why }) => { const on = sel.includes(x.id); return <button key={x.id} className="card row2 sm" disabled={!!why} onClick={() => toggle(x.id, why)} style={{ minHeight: 44, textAlign: 'left', opacity: why ? 0.5 : 1, outline: on ? '2px solid var(--gold,#e3b341)' : 'none' }}>
       <span style={{ flex: 1 }}>{on ? '✓ ' : ''}<b>{x.name}</b> · {x.position} · GEN {x.ovr}</span><span className="mut">{why ? MATERIAL_BLOCK_TR[why] : `+${xpOfGen(cfg, x.ovr)} puan`}</span></button>; })}</div>
     <small className="mut">Seçilen kartlar kalıcı olarak silinir. Kilitli, ilk 11, yedek, kiralık ve pazardaki kartlar kullanılamaz.</small>

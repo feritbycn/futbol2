@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Select } from '../ui/Select';
 import { posGroup, T_AREAS, AREA_ATTRS, TC, TRAININGS, effFatigue, fatLevel, FAT_COLOR, restEtaMin, sessionPower, needFor, type TArea, type Intensity, type AttrKey, type Player, INTENSITIES } from '@fi/shared';
 import { t, getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -129,7 +130,7 @@ export function Training() {
     <header className="tc-ch"><h3>{T('Futbolcular', 'Players')}</h3><span>{s.players.length} {T('oyuncu', 'players')}</span></header>
     <div className="tc-tools">
       <label className="tc-search"><Icon name="search" size={15} /><input value={UI.q} onChange={(e) => { UI.q = e.target.value; rerender(); }} placeholder={T('Oyuncu ara…', 'Search player…')} aria-label={T('Oyuncu ara', 'Search player')} /></label>
-      <select className="tc-sel" value={UI.st} onChange={(e) => { UI.st = e.target.value as any; rerender(); }} aria-label={T('Durum filtresi', 'Status filter')}>{([['all', T('Durum: hepsi', 'Any status')], ['ready', T('Hazır', 'Ready')], ['tired', T('Yorgun', 'Tired')], ['busy', T('Antrenmanda / dinlenmede', 'Training / resting')], ['injured', T('Sakat', 'Injured')]] as const).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      <Select className="tc-sel" value={UI.st} onChange={(e) => { UI.st = e.target.value as any; rerender(); }} aria-label={T('Durum filtresi', 'Status filter')}>{([['all', T('Durum: hepsi', 'Any status')], ['ready', T('Hazır', 'Ready')], ['tired', T('Yorgun', 'Tired')], ['busy', T('Antrenmanda / dinlenmede', 'Training / resting')], ['injured', T('Sakat', 'Injured')]] as const).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
       <div className="tc-chips">{(['all', 'xi', 'bench', 'pos'] as const).map((k) => <button key={k} className={`tc-chip${UI.filt === k ? ' on' : ''}`} onClick={() => { UI.filt = k; rerender(); }}>{k === 'all' ? T('Tümü', 'All') : k === 'xi' ? T('İlk 11', 'XI') : k === 'bench' ? T('Yedek', 'Bench') : T('Mevki', 'Position')}</button>)}</div>
       {UI.filt === 'pos' && <div className="tc-chips">{(['GK', 'DEF', 'MID', 'ATT'] as const).map((g) => <button key={g} className={`tc-chip${UI.posG === g ? ' on' : ''}`} onClick={() => { UI.posG = g; rerender(); }}>{g}</button>)}</div>}
       <div className="tc-selbar"><label><input type="checkbox" checked={list.length > 0 && list.every((q) => UI.sel.has(q.id))} onChange={(e) => { list.forEach((q) => (e.target.checked ? UI.sel.add(q.id) : UI.sel.delete(q.id))); rerender(); }} aria-label={T('Görünenlerin hepsini seç', 'Select all shown')} /> {T('Tümü', 'All')}</label><span>{T('Seçili', 'Selected')}: <b>{selected.length}</b>{hidden > 0 && <em> ({hidden} {T('filtre dışında', 'hidden by filter')})</em>}</span>{selected.length > 0 && <button className="tc-link" onClick={() => { UI.sel.clear(); rerender(); }}>{T('Temizle', 'Clear')}</button>}</div>

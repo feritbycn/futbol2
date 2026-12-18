@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Select } from '../ui/Select';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
@@ -23,7 +24,7 @@ export function Replays() {
   return <Page title={L('Tekrar Arşivi', 'Replay archive')} back>
     <div className="row span2" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
       {kinds.map(([k, t]) => <button key={k} className={`btn sm${kind === k ? '' : ' sec'}`} onClick={() => { setKind(k); setN(20); }}>{t}</button>)}
-      <select value={season ?? ''} onChange={(e) => { setSeason(e.target.value ? Number(e.target.value) : undefined); setN(20); }} aria-label="season"><option value="">{L('Tüm sezonlar', 'All seasons')}</option>{seasons.map((x) => <option key={x} value={x}>{L('Sezon', 'Season')} {x}</option>)}</select>
+      <Select value={season ?? ''} onChange={(e) => { setSeason(e.target.value ? Number(e.target.value) : undefined); setN(20); }} aria-label="season"><option value="">{L('Tüm sezonlar', 'All seasons')}</option>{seasons.map((x) => <option key={x} value={x}>{L('Sezon', 'Season')} {x}</option>)}</Select>
       <label className="sm"><input type="checkbox" checked={spoil} onChange={(e) => { RP.setSpoiler(e.target.checked); setSpoil(e.target.checked); }} /> {L('Sonucu gizle', 'Hide results')}</label></div>
     {q.rows.length === 0 && <div className="card span2 center mut sm">{L('Bu filtrede tekrar kaydı yok. Kayıt, bu güncellemeden sonra oynanan maçlar için tutulur; eski maçlarda yalnız Maç Özeti bulunur.', 'No replay records for this filter. Records are kept for matches played after this update; older matches only have a Match Summary.')}</div>}
     {q.rows.map((r) => <div key={r.key} className="card span2 row" style={{ gap: 8, alignItems: 'center' }}>

@@ -10,6 +10,7 @@
         <item name="android:statusBarColor">@color/gameNavy</item>
         <item name="android:navigationBarColor">@color/gameNavy</item>
         <item name="android:windowFullscreen">true</item>
+        <item name="android:forceDarkAllowed">false</item><!-- V4.3.110: telefonun zorla karartması oyunun kendi koyu temasını bozmasın -->
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>

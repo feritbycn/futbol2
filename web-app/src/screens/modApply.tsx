@@ -1,5 +1,6 @@
 // V4.3.21 — Ayarlar > Moderatör Başvurusu ekranı ve moderatör görev ekranı.
 import React, { useEffect, useState } from 'react';
+import { Select } from '../ui/Select';
 import { getLang } from '../i18n';
 import { api, getSess } from '../game/online';
 import { useStore } from '../game/store';
@@ -50,7 +51,7 @@ export function ModApplyScreen() {
       {!cur && last && <div className="card"><div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}><b>{L('Son başvurum', 'Last application')} #{last.n}</b><span className="mda-badge" style={{ color: STATE_COL[last.state], borderColor: STATE_COL[last.state] }}>{last.stateTr}</span></div>{last.reason && <p className="sm" style={{ margin: '4px 0' }}>{L('Yönetim notu', 'Staff note')}: {last.reason}</p>}{m.reapplyAt > Date.now() && <p className="sm mut" style={{ margin: 0 }}>{L('Yeniden başvuru tarihi', 'You can reapply on')}: {fd(m.reapplyAt)}</p>}</div>}
       {pub?.open && !cur && <div className="card mda-form"><b className="gold">{L('Başvuru formu', 'Application form')}</b>
         <div className="mda-auto"><span><small>{L('Takım', 'Team')}</small><b>{club?.name || '—'}</b></span><span><small>{L('Menajer seviyesi', 'Manager level')}</small><b>{lvl || '—'}</b></span><span><small>{L('Hesap yaşı', 'Account age')}</small><b>{age || '—'}</b></span></div>
-        <label className="mda-l">{L('Günlük aktif süre', 'Daily active time')}<select className="mda-in" value={f.daily} onChange={(e) => setF({ ...f, daily: e.target.value })}>{['1 saat', '2 saat', '3 saat', '4 saat', '5+ saat'].map((x) => <option key={x}>{x}</option>)}</select></label>
+        <label className="mda-l">{L('Günlük aktif süre', 'Daily active time')}<Select className="mda-in" value={f.daily} onChange={(e) => setF({ ...f, daily: e.target.value })}>{['1 saat', '2 saat', '3 saat', '4 saat', '5+ saat'].map((x) => <option key={x}>{x}</option>)}</Select></label>
         <label className="mda-l">{L('Daha önce moderatörlük deneyimin var mı? (isteğe bağlı)', 'Previous moderator experience? (optional)')}<input className="mda-in" maxLength={400} value={f.exp} onChange={(e) => setF({ ...f, exp: e.target.value })} /></label>
         <label className="mda-l">{L('Neden moderatör olmak istiyorsun?', 'Why do you want to be a moderator?')}<textarea className="mda-in" rows={3} maxLength={700} value={f.why} onChange={(e) => setF({ ...f, why: e.target.value })} /></label>
         <label className="mda-l">{L('İhlalleri nasıl ele alırsın?', 'How would you handle violations?')}<textarea className="mda-in" rows={3} maxLength={700} value={f.handling} onChange={(e) => setF({ ...f, handling: e.target.value })} /></label>

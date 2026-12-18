@@ -1,6 +1,7 @@
 // V4.3.47 — Global Pazar V2 arayüzü: Satılık / Açık Artırma / İlanlarım / Tekliflerim / Favoriler / Geçmiş.
 // Tüm kararlar sunucudadır (fiyat, süre, teklif, emanet, iade); burası yalnız gösterir ve açık onayla istek gönderir. Kartı çevirmek ASLA satın alma/teklif tetiklemez.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Select } from '../ui/Select';
 import { NATIONALITIES, countryName, isValidPrice, nearestValid, transferTax, type Player } from '@fi/shared';
 import { getLang, t } from '../i18n';
 import { useStore } from '../game/store';
@@ -69,13 +70,13 @@ function Filters({ f, setF, onApply, onClear, err }: { f: F; setF: (f: F) => voi
     <div className="gm-frow"><span className="gm-fl">{L('GEN', 'OVR')}</span><Num v={f.minOvr} set={s('minOvr')} ph={L('En az', 'Min')} /><Num v={f.maxOvr} set={s('maxOvr')} ph={L('En çok', 'Max')} /><span className="gm-fl">{L('Fiyat', 'Price')}</span><Num v={f.minPrice} set={s('minPrice')} ph={L('En az', 'Min')} /><Num v={f.maxPrice} set={s('maxPrice')} ph={L('En çok', 'Max')} /></div>
     <div className="gm-frow"><span className="gm-fl">{L('Yaş', 'Age')}</span><Num v={f.minAge} set={s('minAge')} ph={L('En az', 'Min')} /><Num v={f.maxAge} set={s('maxAge')} ph={L('En çok', 'Max')} /><span className="gm-fl">{L('Potansiyel', 'Potential')}</span><Num v={f.minPot} set={s('minPot')} ph={L('En az', 'Min')} /><Num v={f.maxPot} set={s('maxPot')} ph={L('En çok', 'Max')} /></div>
     <div className="gm-frow"><span className="gm-fl">{L('Gelişim', 'Dev')}</span><Num v={f.minLevel} set={s('minLevel')} ph={L('En az', 'Min')} /><Num v={f.maxLevel} set={s('maxLevel')} ph={L('En çok', 'Max')} />
-      <select className="inp gm-f" value={f.pos} onChange={(e) => s('pos')(e.target.value)} aria-label={L('Mevki', 'Position')}><option value="">{L('Mevki', 'Position')}</option>{POS.map((p) => <option key={p} value={p}>{p}</option>)}</select>
-      <select className="inp gm-f" value={f.country} onChange={(e) => s('country')(e.target.value)} aria-label={L('Uyruk', 'Nationality')}><option value="">{L('Uyruk', 'Nationality')}</option>{NATIONALITIES.map((c) => <option key={c} value={c}>{countryName(c, getLang() === 'tr' ? 'tr' : 'en')}</option>)}</select></div>
+      <Select className="inp gm-f" value={f.pos} onChange={(e) => s('pos')(e.target.value)} aria-label={L('Mevki', 'Position')}><option value="">{L('Mevki', 'Position')}</option>{POS.map((p) => <option key={p} value={p}>{p}</option>)}</Select>
+      <Select className="inp gm-f" value={f.country} onChange={(e) => s('country')(e.target.value)} aria-label={L('Uyruk', 'Nationality')}><option value="">{L('Uyruk', 'Nationality')}</option>{NATIONALITIES.map((c) => <option key={c} value={c}>{countryName(c, getLang() === 'tr' ? 'tr' : 'en')}</option>)}</Select></div>
     <div className="gm-frow">
-      <select className="inp gm-f" value={f.stars} onChange={(e) => s('stars')(e.target.value)} aria-label={L('Kart nadirliği', 'Rarity')}><option value="">{L('Nadirlik', 'Rarity')}</option>{[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{'★'.repeat(n)}</option>)}</select>
-      <select className="inp gm-f" value={f.skill} onChange={(e) => s('skill')(e.target.value)} aria-label={L('Özel yetenek', 'Special ability')}><option value="">{L('Yetenek', 'Ability')}</option>{SKILLS.map((k) => <option key={k} value={k}>{t(`skill.${k}`)}</option>)}</select>
-      <select className="inp gm-f" value={f.kind} onChange={(e) => s('kind')(e.target.value)} aria-label={L('Satış türü', 'Sale type')}><option value="">{L('Satış türü', 'Sale type')}</option><option value="fixed">{L('Sabit fiyat', 'Fixed price')}</option><option value="auction">{L('Açık artırma', 'Auction')}</option></select>
-      <select className="inp gm-f" value={f.maxLeftH} onChange={(e) => s('maxLeftH')(e.target.value)} aria-label={L('Kalan süre', 'Time left')}><option value="">{L('Kalan süre', 'Time left')}</option>{[1, 6, 12, 24, 48].map((h) => <option key={h} value={h}>{L(`≤ ${h} saat`, `≤ ${h} h`)}</option>)}</select></div>
+      <Select className="inp gm-f" value={f.stars} onChange={(e) => s('stars')(e.target.value)} aria-label={L('Kart nadirliği', 'Rarity')}><option value="">{L('Nadirlik', 'Rarity')}</option>{[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{'★'.repeat(n)}</option>)}</Select>
+      <Select className="inp gm-f" value={f.skill} onChange={(e) => s('skill')(e.target.value)} aria-label={L('Özel yetenek', 'Special ability')}><option value="">{L('Yetenek', 'Ability')}</option>{SKILLS.map((k) => <option key={k} value={k}>{t(`skill.${k}`)}</option>)}</Select>
+      <Select className="inp gm-f" value={f.kind} onChange={(e) => s('kind')(e.target.value)} aria-label={L('Satış türü', 'Sale type')}><option value="">{L('Satış türü', 'Sale type')}</option><option value="fixed">{L('Sabit fiyat', 'Fixed price')}</option><option value="auction">{L('Açık artırma', 'Auction')}</option></Select>
+      <Select className="inp gm-f" value={f.maxLeftH} onChange={(e) => s('maxLeftH')(e.target.value)} aria-label={L('Kalan süre', 'Time left')}><option value="">{L('Kalan süre', 'Time left')}</option>{[1, 6, 12, 24, 48].map((h) => <option key={h} value={h}>{L(`≤ ${h} saat`, `≤ ${h} h`)}</option>)}</Select></div>
     {err && <div className="gm-ferr" role="alert">{err}</div>}
     <div className="gm-frow"><button className="btn sm pk-go" onClick={onApply}><Icon name="check" size={14} /> {L('Tamam', 'Done')}</button><button className="btn sm sec" onClick={onClear}>{L('Temizle', 'Clear')}</button></div>
   </div>;
@@ -150,7 +151,7 @@ export function GlobalMarketScreen() {
     {(tab === 'sale' || tab === 'auction') && <>
       <div className="row gm-bar"><button className={`btn sm ${showF ? '' : 'sec'}`} onClick={() => setShowF(!showF)} aria-expanded={showF}><Icon name="filter" size={14} /> {L('Filtre', 'Filters')}</button>
         <button className={`btn sm pk-go${JSON.stringify(f) !== JSON.stringify(applied) ? ' gm-dirty' : ''}`} onClick={apply} aria-label={L('Ara', 'Search')}><Icon name="search" size={14} /> {L('Ara', 'Search')}</button>
-        <select className="inp gm-sort" value={sortVal} onChange={(e) => setSort(e.target.value)} aria-label={L('Sıralama', 'Sort')}>{SORTS.map(([k, a, b]) => <option key={k} value={k}>{tr ? a : b}</option>)}</select>
+        <Select className="inp gm-sort" value={sortVal} onChange={(e) => setSort(e.target.value)} aria-label={L('Sıralama', 'Sort')}>{SORTS.map(([k, a, b]) => <option key={k} value={k}>{tr ? a : b}</option>)}</Select>
         <span className="gm-count sm mut">{total} {L('ilan', 'listings')}</span>{next > 0 && <span className="gm-cd sm" title={L('Yeni ilanlar bu sayaç bitince yayınlanır', 'New listings go live when this ends')}><Icon name="clock" size={12} /> {L('Yenilenmesine', 'Refresh in')} {mmss(next - Date.now())}</span>}</div>
       {showF && <Filters f={f} setF={setF} onApply={() => { const e = checkRanges(f); setFerr(e); if (!e) setShowF(false); }} onClear={clear} err={ferr} />}
       {!showF && ferr && <div className="gm-ferr" role="alert">{ferr}</div>}
