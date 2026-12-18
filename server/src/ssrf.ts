@@ -27,13 +27,13 @@ export function safeGet(rawUrl: string, o: { allowedHosts: string[]; timeoutMs?:
   const v = validateUrl(rawUrl, o.allowedHosts, o.ports); const t0 = Date.now(); if (!v.ok) return Promise.resolve({ ok: false, status: 0, ms: 0, body: '', contentType: '', err: v.err });
   const lk: Lookup = o.lookup || ((h, cb) => dnsLookup(h, (e, a, f) => cb(e, a, f)));
   return new Promise((res) => {
-    const done = (r: Partial<Fetched>) => res({ ok: false, status: 0, ms: Date.now() - t0, body: '', contentType: '', ...r }); let fin = false; const once = (r: Partial<Fetched>) => { if (!fin) { fin = true; done(r); } };
+    const done = (r: Partial<Fetched>) => res({ ok: false, status: 0, ms: Date.now() - t0, body: '', contentType: '', ...r }); let fin = false; let blocked = false; const once = (r: Partial<Fetched>) => { if (!fin) { fin = true; done(r); } };
     const req = request({ protocol: 'https:', hostname: v.url.hostname, port: 443, path: v.url.pathname + v.url.search, method: 'GET', timeout: o.timeoutMs ?? 8000, headers: { 'user-agent': 'FutbolImparatorlugu-LiveScore/1.0', accept: 'application/json,text/html;q=0.8', ...(o.headers || {}) },
-      lookup: ((host: string, _opts: any, cb: any) => lk(host, (e, a, f) => { if (e || !a) return cb(e || new Error('dns')); if (isPrivateIp(a)) return cb(new Error('private_ip')); cb(null, a, f || (isIP(a) === 6 ? 6 : 4)); })) as any }, (rs) => {
+      lookup: ((host: string, opts: any, cb: any) => lk(host, (e, a, f) => { if (e || !a) return cb(e || new Error('dns')); if (isPrivateIp(a)) { blocked = true; return cb(new Error('private_ip')); } const fam = f || (isIP(a) === 6 ? 6 : 4); if (opts && opts.all) return cb(null, [{ address: a, family: fam }]); cb(null, a, fam); })) as any }, (rs) => {
       const st = rs.statusCode || 0; const ra = Number(rs.headers['retry-after']) || undefined; if (st >= 300 && st < 400) { rs.resume(); return once({ status: st, err: 'redirect_blocked', retryAfter: ra }); }
       const max = o.maxBytes ?? 512_000; let n = 0; const chunks: Buffer[] = []; let trunc = false; rs.on('data', (c: Buffer) => { n += c.length; if (n > max) { trunc = true; req.destroy(); return; } chunks.push(c); });
       rs.on('end', () => once({ ok: st >= 200 && st < 300, status: st, body: Buffer.concat(chunks).toString('utf8'), contentType: String(rs.headers['content-type'] || ''), err: st >= 200 && st < 300 ? undefined : `http_${st}`, retryAfter: ra }));
       rs.on('close', () => { if (trunc) once({ status: st, err: 'too_large', truncated: true, body: Buffer.concat(chunks).toString('utf8') }); }); });
-    req.on('timeout', () => { req.destroy(); once({ err: 'timeout' }); }); req.on('error', (e) => once({ err: /private_ip/.test(String(e.message)) ? 'private_host' : 'network' })); req.end();
+    req.on('timeout', () => { req.destroy(); once({ err: 'timeout' }); }); req.on('error', (e) => once({ err: blocked || /private_ip/.test(String(e.message)) || /private_ip/.test(String((e as any).errors?.[0]?.message || '')) ? 'private_host' : 'network' })); req.end();
   });
 }

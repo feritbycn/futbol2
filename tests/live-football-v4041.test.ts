@@ -48,7 +48,7 @@ describe('V4.0.4.1 SSRF ve kaynak güvenliği', () => {
     for (const ip of ['127.0.0.1', '10.1.1.1', '172.16.0.1', '172.31.255.255', '192.168.0.1', '169.254.1.1', '0.0.0.0', '100.64.0.1', '::1', 'fe80::1', 'fc00::1', '::ffff:127.0.0.1']) expect(isPrivateIp(ip), ip).toBe(true); expect(isPrivateIp('93.184.216.34')).toBe(false);
   });
   it('DNS rebinding: onaylı alan adı özel IP\'ye çözülürse bağlantı kurulmaz', async () => {
-    const r = await safeGet('https://api.example.com/x', { allowedHosts: A, lookup: (_h, cb) => cb(null, '10.0.0.8', 4) }); expect(r.ok).toBe(false); expect(['private_host', 'network']).toContain(r.err);
+    const r = await safeGet('https://api.example.com/x', { allowedHosts: A, lookup: (_h, cb) => cb(null, '10.0.0.8', 4) }); expect(r.ok).toBe(false); expect(r.err).toBe('private_host'); // V4.3.125: kesin sonuç (Node çoklu adres modunda da özel IP engeli doğru raporlanır)
     expect((await safeGet('https://evil.com/x', { allowedHosts: A })).err).toBe('host_not_allowed');
   });
   it('kaynak kaydı: URL alan adı onaylı olmalı; yönetici prototip/kod içeren alan yolu giremez; 15 sn yalnız kaynak izin verirse; izin onayı yoksa yayınlanamaz', async () => {
