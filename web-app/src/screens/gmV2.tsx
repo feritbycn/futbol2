@@ -76,7 +76,7 @@ function Filters({ f, setF, onApply, onClear, err }: { f: F; setF: (f: F) => voi
       <select className="inp gm-f" value={f.kind} onChange={(e) => s('kind')(e.target.value)} aria-label={L('Satış türü', 'Sale type')}><option value="">{L('Satış türü', 'Sale type')}</option><option value="fixed">{L('Sabit fiyat', 'Fixed price')}</option><option value="auction">{L('Açık artırma', 'Auction')}</option></select>
       <select className="inp gm-f" value={f.maxLeftH} onChange={(e) => s('maxLeftH')(e.target.value)} aria-label={L('Kalan süre', 'Time left')}><option value="">{L('Kalan süre', 'Time left')}</option>{[1, 6, 12, 24, 48].map((h) => <option key={h} value={h}>{L(`≤ ${h} saat`, `≤ ${h} h`)}</option>)}</select></div>
     {err && <div className="gm-ferr" role="alert">{err}</div>}
-    <div className="gm-frow"><button className="btn sm pk-go" onClick={onApply}><Icon name="search" size={14} /> {L('Ara', 'Search')}</button><button className="btn sm sec" onClick={onClear}>{L('Temizle', 'Clear')}</button></div>
+    <div className="gm-frow"><button className="btn sm pk-go" onClick={onApply}><Icon name="check" size={14} /> {L('Tamam', 'Done')}</button><button className="btn sm sec" onClick={onClear}>{L('Temizle', 'Clear')}</button></div>
   </div>;
 }
 
@@ -135,9 +135,10 @@ export function GlobalMarketScreen() {
     <div className="seg scroll gm-tabs" role="tablist">{TABS.map(([k, a, b]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setSelling(false); setItems([]); }}>{tr ? a : b}</button>)}</div>
     {(tab === 'sale' || tab === 'auction') && <>
       <div className="row gm-bar"><button className={`btn sm ${showF ? '' : 'sec'}`} onClick={() => setShowF(!showF)} aria-expanded={showF}><Icon name="filter" size={14} /> {L('Filtre', 'Filters')}</button>
+        <button className={`btn sm pk-go${JSON.stringify(f) !== JSON.stringify(applied) ? ' gm-dirty' : ''}`} onClick={apply} aria-label={L('Ara', 'Search')}><Icon name="search" size={14} /> {L('Ara', 'Search')}</button>
         <select className="inp gm-sort" value={sortVal} onChange={(e) => setSort(e.target.value)} aria-label={L('Sıralama', 'Sort')}>{SORTS.map(([k, a, b]) => <option key={k} value={k}>{tr ? a : b}</option>)}</select>
         <span className="gm-count sm mut">{total} {L('ilan', 'listings')}</span>{next > 0 && <span className="gm-cd sm" title={L('Yeni ilanlar bu sayaç bitince yayınlanır', 'New listings go live when this ends')}><Icon name="clock" size={12} /> {L('Yenilenmesine', 'Refresh in')} {mmss(next - Date.now())}</span>}</div>
-      {showF && <Filters f={f} setF={setF} onApply={apply} onClear={clear} err={ferr} />}
+      {showF && <Filters f={f} setF={setF} onApply={() => { const e = checkRanges(f); setFerr(e); if (!e) setShowF(false); }} onClear={clear} err={ferr} />}
       {!showF && ferr && <div className="gm-ferr" role="alert">{ferr}</div>}
       {items.length === 0 && <div className="card sm mut">{Object.values(applied).some((v) => v !== '') ? L('Bu filtrelere uyan ilan yok.', 'No listings match these filters.') : L('Şu an uygun ilan yok. Yeni ilanlar 5 dakikalık yayın döngüsüyle görünür.', 'No listings right now. New listings appear every 5 minutes.')}</div>}
       <div className="gm-grid">{items.map((it) => it.sale === 'auction' || it.kind === 'auction' ? <AuctionCard key={it.id} it={it} inc={minInc} busy={busy} onBid={bid} onFav={toggleFav} /> : <SaleCard key={it.id} it={it} busy={busy} onBuy={buy} onFav={toggleFav} />)}</div></>}

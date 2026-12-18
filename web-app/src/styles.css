@@ -2520,3 +2520,11 @@ body.reduce .hlive-sm .hl-ldot,body.reduce .hlive-sm .hl-score{animation:none}
 .cl3-split.cl3-news{grid-template-columns:minmax(0,1fr) minmax(220px,300px)}
 .cl3-ago{white-space:nowrap;flex:0 0 auto;writing-mode:horizontal-tb}
 @media (max-width:760px){.cl3-split.cl3-news{grid-template-columns:minmax(0,1fr)}}
+
+/* V4.3.60: Global Pazar kart ön yüzü çevrilen arka yüzün yüksekliğine göre uzamaz (kart ile fiyat arası boşluk yok) */
+.gm-flip .flip-in{position:relative}.gm-flip .flip-face.back{position:absolute;inset:0;overflow:hidden;align-items:center}.gm-back{zoom:.72}.gm-backinfo{zoom:1.2}
+.gm-dirty{box-shadow:0 0 0 2px #EAC34E88,0 0 12px #EAC34E66}
+/* V4.3.60: modern açılır liste oku (tarayıcının gri okunun yerine altın ok) */
+select:not([multiple]):not([size]){-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-inline-end:38px;background-repeat:no-repeat;background-position:right 14px center;background-size:14px 14px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23EAC34E' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");cursor:pointer;transition:border-color .15s,box-shadow .15s}
+select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([multiple]):not([size]):focus{outline:none;border-color:#EAC34E;box-shadow:0 0 0 3px #EAC34E33}
+[dir=rtl] select:not([multiple]):not([size]){background-position:left 14px center;padding-inline-start:38px}
