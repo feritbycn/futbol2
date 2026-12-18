@@ -105,14 +105,15 @@ export function Stars({ n, max = 7, small }: { n: number; max?: number; small?: 
 }
 export const Flag = ({ cc }: { cc: string }) => <span className="flag" title={cc}>{flag(cc)}</span>;
 function TrainTick({ end }: { end: number }) { const [n, setN] = React.useState(Date.now()); React.useEffect(() => { const id = setInterval(() => setN(Date.now()), 1000); return () => clearInterval(id); }, []); const q = Math.max(0, Math.ceil((end - n) / 1000)); const f = (x: number) => String(x).padStart(2, '0'); return <b className="trtick">{f(Math.floor(q / 3600))}:{f(Math.floor((q % 3600) / 60))}:{f(q % 60)}</b>; }
-export function StatusIcons({ p, warnPos }: { p: Player; warnPos?: boolean }) {
+export function StatusIcons({ p, warnPos, warnTip }: { p: Player; warnPos?: boolean; warnTip?: string }) {
+  const tr = getLang() === 'tr';
   return (
     <span className="sti">
-      {(p as any).trainBusy > 1 && <span className="st trn" style={{ color: '#f59e0b' }}><Icon name="dumbbell" size={12} /><TrainTick end={(p as any).trainBusy} /></span>}
-      {p.injury && <span className="st inj"><Icon name="injury" size={12} /></span>}
-      {p.suspension > 0 && <span className="st red"><Icon name="redcard" size={12} /></span>}
-      {p.fitness < 60 && !p.injury && <span className="st fit"><Icon name="battery" size={12} /></span>}
-      {warnPos && <span className="st wp"><Icon name="warn" size={12} /></span>}
+      {(p as any).trainBusy > 1 && <span className="st trn" title={tr ? 'Antrenmanda' : 'In training'} style={{ color: '#f59e0b' }}><Icon name="dumbbell" size={12} /><TrainTick end={(p as any).trainBusy} /></span>}
+      {p.injury && <span className="st inj" title={tr ? 'Sakat' : 'Injured'}><Icon name="injury" size={12} /></span>}
+      {p.suspension > 0 && <span className="st red" title={tr ? 'Cezalı (kırmızı kart)' : 'Suspended'}><Icon name="redcard" size={12} /></span>}
+      {p.fitness < 60 && !p.injury && <span className="st fit" title={tr ? 'Kondisyon düşük (%60 altı)' : 'Low fitness (<60)'}><Icon name="battery" size={12} /></span>}
+      {warnPos && <span className="st wp" title={warnTip || (tr ? 'Mevki dışı oynuyor' : 'Out of position')}><Icon name="warn" size={12} /></span>}
     </span>
   );
 }
@@ -157,7 +158,7 @@ export const PlayerCard = React.memo(function PlayerCard({ p, variant, small, se
       <div className="pc-ovr" style={{ color: cls.text }}>{p.ovr}{boost ? <b className="boost">+{boost}</b> : null}</div>
       <div className="pc-pos">{t(`pos.${pos || p.position}`)}</div>
       {v !== 'mini' && <div className="pc-flag"><Flag cc={p.nationality} /></div>}
-      {!hideStatus && <StatusIcons p={p} warnPos={warnPos} />}
+      {!hideStatus && <StatusIcons p={p} warnPos={warnPos} warnTip={warnPos && pos ? posWarnText(p, pos) : undefined} />}
       {v === 'large' ? <FitName text={p.name} className="pc-name pc-name-fit" /> : <div className="pc-name">{last}</div>}
       {v === 'large' && <div className="pc-rar" style={{ color: et ? et.aura2 : cls.accent }}>{et ? (getLang() === 'tr' ? et.nameTr : et.nameEn) : t(cls.nameKey)}</div>}
       <div className="pc-stars" style={{ ['--n' as any]: Math.max(1, v === 'mini' ? p.stars : 7) }}><Stars n={p.stars} max={v === 'mini' ? p.stars : 7} small /></div>
@@ -197,4 +198,6 @@ export function LargeCard({ p, boost, upgrade }: { p: Player; boost?: number; up
   );
 }
 export function wrongPos(p: Player, slot: string) { return positionFit(p, slot as any) < 0.9; }
+/** Mevki dışı uyarısının açıklaması: doğal mevki, oynadığı mevki ve tahmini performans kaybı. */
+export function posWarnText(p: Player, slot: string): string { const loss = Math.max(1, Math.round((1 - positionFit(p, slot as any)) * 100)); return getLang() === 'tr' ? `Mevki dışı: doğal mevkisi ${p.position}, ${slot} olarak diziliyor (yaklaşık %${loss} performans kaybı)` : `Out of position: natural ${p.position}, placed at ${slot} (about ${loss}% weaker)`; }
 export { isAvailable };
