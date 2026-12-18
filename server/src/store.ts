@@ -9,7 +9,9 @@ export interface Store {
   saveClub(c: ClubRec): Promise<void>; clubOf(userId: number): Promise<ClubRec | undefined>;
   /** Giriş adını değiştirir (kullanıcı ID'si, oturumlar ve ilişkiler sabit kalır). Başka hesapta varsa 'taken'. */
   rename(id: number, username: string): Promise<true | 'taken' | 'not_found'>;
-  listUsers(): Promise<User[]>; ban(id: number, v: boolean): Promise<void>; setPass(id: number, passHash: string): Promise<void>; delUser(id: number): Promise<void>;
+  listUsers(): Promise<User[]>;
+  /** V4.3.125: sınırsız ve verimli kullanıcı erişimi — anahtar kümeli (id) sayfalama, doğru toplamlar. */
+  listUsersPage(o: { afterId?: number; limit?: number }): Promise<User[]>; countUsers(): Promise<{ total: number; banned: number; guests: number }>; ban(id: number, v: boolean): Promise<void>; setPass(id: number, passHash: string): Promise<void>; delUser(id: number): Promise<void>;
   kvGet(key: string): Promise<any | undefined>; kvPut(key: string, value: any): Promise<void>; kvList(prefix: string): Promise<{ key: string; value: any }[]>; kvDel(key: string): Promise<void>;
   /** Benzersiz olay anahtarı: yalnız ilk yazan true alır (idempotent ödül/olay). */
   kvPutIfAbsent(key: string, value: any): Promise<boolean>;
@@ -28,6 +30,8 @@ export class MemoryStore implements Store {
   async rename(id: number, n: string) { const u = this.users.get(id); if (!u) return 'not_found' as const; if ([...this.users.values()].some((x) => x.id !== id && x.username.toLowerCase() === n.toLowerCase())) return 'taken' as const; u.username = n; return true as const; }
   async clubOf(id: number) { return this.clubs.get(id); }
   async listUsers() { return [...this.users.values()]; }
+  async listUsersPage(o: { afterId?: number; limit?: number }) { const lim = Math.max(1, Math.min(5000, o.limit || 500)); return [...this.users.values()].filter((u) => o.afterId === undefined || u.id < o.afterId).sort((a, b) => b.id - a.id).slice(0, lim); }
+  async countUsers() { const a = [...this.users.values()]; return { total: a.length, banned: a.filter((u) => u.banned).length, guests: a.filter((u) => u.guest).length }; }
   async ban(id: number, v: boolean) { const u = this.users.get(id); if (u) u.banned = v; }
   async setPass(id: number, h: string) { const u = this.users.get(id); if (u) u.passHash = h; }
   async delUser(id: number) { this.users.delete(id); this.clubs.delete(id); }
@@ -74,7 +78,10 @@ export class PgStore implements Store {
   async rename(id: number, n: string) { try { const r = await this.pool.query('UPDATE users SET username=$2 WHERE id=$1', [id, n]); return r.rowCount ? (true as const) : ('not_found' as const); } catch (e: any) { if (e.code === '23505') return 'taken' as const; throw e; } }
   async saveClub(c: ClubRec) { await this.pool.query('DELETE FROM clubs WHERE user_id=$1', [c.userId]); await this.pool.query('INSERT INTO clubs(user_id,name,short,country,gender,colors,emblem,seed) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', [c.userId, c.name, c.short, c.country, c.gender, JSON.stringify(c.colors), JSON.stringify(c.emblem), c.seed]); }
   async clubOf(id: number) { const r = await this.pool.query('SELECT * FROM clubs WHERE user_id=$1', [id]); const x = r.rows[0]; return x ? { userId: id, name: x.name, short: x.short, country: x.country, gender: x.gender, colors: x.colors, emblem: x.emblem, seed: x.seed } : undefined; }
-  async listUsers() { return (await this.pool.query('SELECT * FROM users ORDER BY id DESC LIMIT 500')).rows.map((r) => this.row(r)); }
+  /** V4.3.125: ESKİ HATA — LIMIT 500 en eski hesapları sıralama/istatistik/duyuru kapsamından sessizce çıkarıyordu. Artık tüm kullanıcılar, id'ye göre anahtar kümeli sayfalarla (bellek patlatmadan) okunur. */
+  async listUsers() { const out: User[] = []; let after: number | undefined; for (;;) { const pg = await this.listUsersPage({ afterId: after, limit: 2000 }); if (!pg.length) break; out.push(...pg); after = pg[pg.length - 1].id; if (pg.length < 2000) break; } return out; }
+  async listUsersPage(o: { afterId?: number; limit?: number }) { const lim = Math.max(1, Math.min(5000, Math.floor(o.limit || 500))); const r = o.afterId === undefined ? await this.pool.query('SELECT * FROM users ORDER BY id DESC LIMIT $1', [lim]) : await this.pool.query('SELECT * FROM users WHERE id < $1 ORDER BY id DESC LIMIT $2', [o.afterId, lim]); return r.rows.map((x) => this.row(x)); }
+  async countUsers() { const r = await this.pool.query('SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE banned)::int AS banned, COUNT(*) FILTER (WHERE is_guest)::int AS guests FROM users'); const x = r.rows[0]; return { total: x.total, banned: x.banned, guests: x.guests }; }
   async ban(id: number, v: boolean) { await this.pool.query('UPDATE users SET banned=$2 WHERE id=$1', [id, v]); }
   async setPass(id: number, h: string) { await this.pool.query('UPDATE users SET pass_hash=$2 WHERE id=$1', [id, h]); }
   async delUser(id: number) { await this.pool.query('DELETE FROM clubs WHERE user_id=$1', [id]); await this.pool.query('DELETE FROM users WHERE id=$1', [id]); }

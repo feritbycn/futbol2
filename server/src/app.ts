@@ -169,7 +169,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.124' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.125' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -224,7 +224,7 @@ export function createApp(store: Store, cfg: Cfg) {
 
   // --- Admin ---
   const adminAuth = new AdminAuth(store, cfg.jwtSecret, cfg.adminToken, cfg.now || Date.now, cfg.adminLegacy !== false); const admin = adminAuth.middleware(); // RBAC + denetim kaydı (ADMIN_TOKEN yalnız acil/ilk kurulum, kapatılabilir)
-  app.get('/admin/users', admin, async (_q, r) => r.json((await store.listUsers()).map((u) => ({ id: u.id, username: u.username, banned: u.banned, guest: u.guest, createdAt: u.createdAt }))));
+  app.get('/admin/users', admin, async (q, r) => { /* V4.3.125: sayfalı (limit ≤ 1000, after=id imleci) + doğru toplam; parametre yoksa eski davranış gibi tümü */ const lim = q.query.limit === undefined ? 0 : Math.max(1, Math.min(1000, Number(q.query.limit) || 100)); const rows = lim ? await store.listUsersPage({ afterId: q.query.after ? Number(q.query.after) : undefined, limit: lim }) : await store.listUsers(); const c = await store.countUsers(); r.json(lim ? { total: c.total, items: rows.map((u) => ({ id: u.id, username: u.username, banned: u.banned, guest: u.guest, createdAt: u.createdAt })), next: rows.length === lim ? rows[rows.length - 1].id : null } : rows.map((u) => ({ id: u.id, username: u.username, banned: u.banned, guest: u.guest, createdAt: u.createdAt }))); });
   app.post('/admin/ban/:id', admin, async (q, r) => { if (!cfg.legacyDirectBan) return r.status(409).json({ error: 'case_required', hint: 'Hesap yasağı yalnız kurucu onaylı ceza vakasıyla uygulanır.' }); await store.ban(Number(q.params.id), !!q.body?.banned); if (q.body?.banned) kick(Number(q.params.id)); r.json({ ok: true }); });
   // ---- yönetici hesapları (RBAC): giriş, roller, hesap yönetimi, denetim geçmişi
   const admErr = (r: any) => (r && r.error ? ({ locked: 429, bad_credentials: 401, exists: 409, not_found: 404 } as Record<string, number>)[r.error] || 400 : 200);
@@ -251,7 +251,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/admin/ledger/export.csv', admin, async (q, r) => { const o = await central.query({ accountId: q.query.account ? String(q.query.account) : undefined, category: q.query.category ? String(q.query.category) : undefined, limit: 200 }); r.setHeader('Content-Type', 'text/csv; charset=utf-8'); r.setHeader('Content-Disposition', 'attachment; filename="ledger.csv"'); r.send(CentralLedger.csv(o.items)); });
   app.post('/admin/ledger/reverse', admin, async (q, r) => { const o = await central.reverse(String(q.body?.ledgerId || ''), (q as any).admin?.name || 'admin', String(q.body?.reason || '')); r.status(o.ok ? 200 : 400).json(o); });
   app.get('/admin/ledger/reconcile', admin, async (q, r) => r.json(await central.reconcile(String(q.query.account || ''))));
-  app.get('/admin/overview', admin, async (_q, r) => { const us = await store.listUsers(); r.json({ users: us.length, banned: us.filter((u) => u.banned).length, guests: us.filter((u) => u.guest).length, disc: await disc.stats(), auditEntries: (await adminAuth.auditList(undefined, 1)).total }); });
+  app.get('/admin/overview', admin, async (_q, r) => { const us = await store.countUsers(); r.json({ users: us.total, banned: us.banned, guests: us.guests, disc: await disc.stats(), auditEntries: (await adminAuth.auditList(undefined, 1)).total }); });
   app.get('/admin/release-status', admin, async (_q, r) => { const dc = await disc.cfg(); r.json({ fcm: !!cfg.fcmSender, admobUnit: !!(cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID), ssvKeys: true, billing: !!cfg.playVerifier, testAds: !!(cfg.discTest || process.env.DISC_ADS_TEST === '1'), adsEnabled: dc.adsEnabled, legacyAdminToken: cfg.adminLegacy !== false }); });
 
   registerSkorx(app, store, auth, admin, cfg.now || Date.now);
@@ -343,7 +343,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const central = new CentralLedger(store, cfg.now || Date.now);
   const risk = new RiskEngine(store, central, cfg.now || Date.now);
   const tw = new TransferWindows(store, cfg.now || Date.now);
-  const gm = new GlobalMarket(store, cfg.now || Date.now, Math.random, async () => !!(await flags.all()).globalMarket, central, async () => (await tw.gate('online')).ok);
+  const gm = new GlobalMarket(store, cfg.now || Date.now, Math.random, async () => !!(await flags.all()).globalMarket, central);
   // V4.0.3: transfer dönemleri (online/klan; sunucu saati). İstemci yalnız görüntüler; işlem anında sunucu yeniden kontrol eder.
   const ct = new ClanTransfer(store, cfg.now || Date.now, clans);
   const vd = new VerbalDeals(store, cfg.now || Date.now);

@@ -1,4 +1,5 @@
 import { screen as screenMsg } from './chatSafety';
+import { spendableGold, adjustTrust } from './trust';
 import { createHash, randomBytes } from 'node:crypto';
 import * as S from '@fi/shared';
 import { Store } from './store';
@@ -89,9 +90,9 @@ export class ClanService {
    *  Profil bakiyesi hemen düşürülür (aynı bakiye iki kez harcanamaz); istemci aynı tutarı yerel bakiyesinden düşer. İdempotent anahtar. */
   async debitPersonalUnlocked(uid: number, amount: number, key: string): Promise<{ r: 'ok' | 'dup' | 'insufficient'; fromBank: number }> {
     const seen: Record<string, 1> = (await this.store.kvGet(`wkeys:${uid}`)) || {}; if (seen[key]) return { r: 'dup', fromBank: 0 }; if (!Number.isSafeInteger(amount) || amount <= 0) return { r: 'insufficient', fromBank: 0 };
-    const w = await this.wallet(uid); const prof = (await this.store.kvGet(`prof:${uid}`)) as { money?: number } | undefined; const pm = Math.max(0, Math.floor(Number(prof?.money) || 0)); const fromBank = Math.min(amount, pm), fromW = amount - fromBank;
+    const w = await this.wallet(uid); const pm = await spendableGold(this.store, uid); /* V4.3.125: karantinadaki Altın bağışlanamaz */ const fromBank = Math.min(amount, pm), fromW = amount - fromBank;
     if (w.balance < fromW) return { r: 'insufficient', fromBank: 0 };
-    if (fromBank > 0) await this.store.kvUpdate<any>(`prof:${uid}`, (cur) => ({ ...(cur || {}), money: Math.max(0, Math.floor(Number(cur?.money) || 0) - fromBank) }));
+    if (fromBank > 0) { await this.store.kvUpdate<any>(`prof:${uid}`, (cur) => ({ ...(cur || {}), money: Math.max(0, Math.floor(Number(cur?.money) || 0) - fromBank) })); await adjustTrust(this.store, uid, -fromBank); }
     if (fromW > 0) { w.balance -= fromW; w.earned = Math.min(w.earned, w.balance); await this.putWallet(uid, w); }
     seen[key] = 1; await this.store.kvPut(`wkeys:${uid}`, seen); return { r: 'ok', fromBank };
   }

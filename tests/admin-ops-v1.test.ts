@@ -16,7 +16,7 @@ describe('admin operasyonları', () => {
   it('şüpheli: tek eşitlemede üst sınırı aşan artış, mutlak sınır, bütünlük işareti, kaynak üst sınırı', async () => {
     const { ops, a, clock } = await mk(); await ops.setCfg({ maxGainMoney: 10_000 }); await ops.setSourceMax('ad', 150);
     await ops.sync(a, undefined, { money: 1000, level: 3 }); clock.t += 60_000; const r: any = await ops.sync(a, undefined, { money: 20_000, level: 3, earn: { ad: 900 } });
-    expect(r.flagged).toBe(2); const s = await ops.suspects({ uid: a }); expect(s.map((x) => x.kind).sort()).toEqual(['money_jump', 'source_over']); expect(s.find((x) => x.kind === 'money_jump')!.delta).toBe(19_000);
+    expect(r.flagged).toBe(3); const s = await ops.suspects({ uid: a }); expect(s.map((x) => x.kind).sort()).toEqual(['gold_quarantine', 'money_jump', 'source_over']); /* V4.3.125: şüpheli artış artık ayrıca karantinaya alınır */ expect(s.find((x) => x.kind === 'money_jump')!.delta).toBe(19_000);
     await ops.sync(a, undefined, { money: 20_100, flags: ['root'] }); expect((await ops.suspects({ uid: a })).some((x) => x.kind === 'integrity')).toBe(true);
     const c = await ops.cfg(); await ops.setCfg({ maxMoneyAbs: 100 }); await ops.sync(a, undefined, { money: 20_200 }); expect((await ops.suspects({ uid: a })).some((x) => x.kind === 'money_abs')).toBe(true); void c;
     const id = (await ops.suspects({ uid: a }))[0].id; expect(await ops.setSuspect(id, 'confirmed', 'doğrulandı', 'adm')).toBe(true); expect((await ops.suspects({ status: 'confirmed' }))).toHaveLength(1);

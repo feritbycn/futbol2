@@ -46,12 +46,12 @@ describe('V4.0.3 sunucu transfer dönemi yönetimi', () => {
   });
 });
 
-describe('V4.0.3 online pazar kapalı dönemde sunucuda reddeder', () => {
-  it('ilan ve satın alma kapalı dönemde window_closed; iptal ve görüntüleme açık; açılınca çalışır', async () => {
-    let t = ist(2026, 12, 16, 22); const st = new MemoryStore() as any; const tw = new TransferWindows(st, () => t); const g = new GlobalMarket(st, () => t, () => 0.5, async () => true, undefined, async () => (await tw.gate('online')).ok);
+describe('V4.3.125 Global Pazar transfer dönemlerinden bağımsız 7/24 açık (eski V4.0.3 kapalı dönem reddi kaldırıldı; kişisel/kulüp takas dönemleri ayrı sınanır)', () => {
+  it('eski kapalı dönemde de ilan ve satın alma çalışır', async () => {
+    let t = ist(2026, 12, 16, 22); const st = new MemoryStore() as any; const tw = new TransferWindows(st, () => t); const g = new GlobalMarket(st, () => t, () => 0.5, async () => true, undefined);
     const ref = nearestValid(S.refValue(snap)).down; const r = await g.list('s1', { assetId: 'a1', source: 'academy', snap, price: ref }); expect(r.ok).toBe(true);
     t = ist(2026, 12, 17, 1); // Perşembe 00:00 sonrası: kapalı
-    expect((await g.list('s1', { assetId: 'a2', source: 'academy', snap, price: ref })).err).toBe('window_closed'); expect((await g.buy('b1', r.listing!.id)).err).toBe('window_closed');
+    expect((await tw.gate('online')).ok).toBe(false); expect((await g.list('s1', { assetId: 'a2', source: 'academy', snap, price: ref })).err).not.toBe('window_closed'); expect((await g.buy('b1', r.listing!.id)).err).not.toBe('window_closed');
     expect((await g.browse('b1', {})).total).toBeGreaterThanOrEqual(0); expect((g as any).cancel).toBeUndefined();
     t = ist(2026, 12, 22, 12); expect((await g.list('s1', { assetId: 'a2', source: 'academy', snap, price: ref })).ok).toBe(true);
   });
