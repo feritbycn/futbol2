@@ -55,6 +55,7 @@ let vols: Vols = { master: 0.8, crowd: 1, fx: 1, music: 0.7 }; let occ = 0.7;
 let held = false; /** V4.3.97: şampiyonluk videosu sürerken oyun sesleri (WebAudio) geçici susturulur; bitince eski seviyeye döner. */
 export const holdSfx = (v: boolean) => { held = v; if (master) master.gain.value = bg || held ? 0 : vols.master; };
 export const setVolumes = (v: Partial<Vols>) => { vols = { ...vols, ...v }; if (master) master.gain.value = bg || held ? 0 : vols.master; };
+export const getVolumes = (): Vols => ({ ...vols });
 export const setOccupancy = (o: number) => { occ = Math.max(0, Math.min(1, o)); };
 let bg = false; if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { bg = document.visibilityState === 'hidden'; if (master) master.gain.value = bg || held ? 0 : vols.master; });
 const occK = () => 0.5 + 0.8 * occ;

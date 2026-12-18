@@ -2710,3 +2710,17 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .adp-card{display:flex;align-items:center;gap:10px;padding:8px 10px;border-color:#e0b24a}.adp-img{width:48px;height:64px;object-fit:contain;flex:none}.adp-t{flex:1;min-width:0}.adp-t b{display:block;line-height:1.15}.adp-why{color:#ffd27a;margin-top:2px}
 .adp-btn{min-height:44px;padding:0 14px;flex:none;background:linear-gradient(180deg,#ffd873,#e0a823);color:#1b1300;font-weight:800}.adp-btn:disabled{opacity:.45;filter:grayscale(.4)}
 .adp-mod{max-width:420px}.adp-odds{border:1px solid #1d3a7a;border-radius:10px;padding:6px 10px;margin:6px 0}
+/* V4.3.122: paket açılışı — sarsıntı, folyo yırtılması (soldan sağa), iç ışık, Devam Et */
+.pkc-pack{touch-action:pan-y;cursor:pointer}.pkc-pack.arm{animation:pkcShake .5s ease-in-out infinite}
+@keyframes pkcShake{0%,100%{transform:translateY(-10px) rotate(0)}25%{transform:translateY(-10px) rotate(-1.4deg)}75%{transform:translateY(-10px) rotate(1.4deg)}}
+.pkc-hint{position:absolute;left:0;right:0;bottom:-30px;text-align:center;font-size:12px;opacity:.85;animation:pkcPulse 1.2s ease-in-out infinite}@keyframes pkcPulse{50%{opacity:.4}}
+.pkc-foil,.pkc-beam{position:absolute;left:0;right:0;top:0;pointer-events:none;opacity:0}
+.pkc-foil{height:16%;background-image:var(--pimg);background-size:100% auto;background-position:top;transform-origin:left top}
+.pkc-beam{top:13%;height:6%;background:linear-gradient(90deg,transparent,var(--fxc),#fff,var(--fxc),transparent);filter:blur(6px)}
+.pkc-pack.tear{animation:none;transform:translateY(-10px)}
+.pkc-pack.tear .pkc-foil{opacity:1;animation:pkcFoil .8s ease-in both}.pkc-pack.tear .pkc-beam{animation:pkcBeam .8s ease-out both}
+@keyframes pkcFoil{0%{clip-path:inset(0 100% 0 0);transform:none}55%{clip-path:inset(0 0 0 0);transform:rotate(-2deg)}100%{clip-path:inset(0 0 0 0);transform:translate(-30px,-90px) rotate(-28deg);opacity:0}}
+@keyframes pkcBeam{0%{opacity:0;clip-path:inset(0 100% 0 0)}50%{opacity:1;clip-path:inset(0 0 0 0)}100%{opacity:.9}}
+.pkc-pack.tear img{clip-path:polygon(0 16%,12% 14%,25% 17%,40% 14%,55% 17%,70% 14%,85% 17%,100% 15%,100% 100%,0 100%);margin-top:0}
+.pkc-cont{position:absolute;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));min-height:48px;min-width:160px;z-index:3;animation:pkcIn .3s ease both}
+@media (orientation:landscape) and (max-height:520px){.pkc-stage{height:min(78vh,360px)}.pkc-cont{bottom:8px}}
