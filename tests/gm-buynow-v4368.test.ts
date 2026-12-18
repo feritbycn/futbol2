@@ -67,3 +67,10 @@ describe('V4.3.72 Tekliflerim Hemen Al + paket Sat seçenekleri', () => {
     expect(p).toContain('Nasıl satmak istersin?'); expect(p).toContain('<OnlineSellBtn'); expect(p).toContain('Sisteme Hemen Sat');
   });
 });
+
+describe('V4.3.73 mevki kapsamı', () => {
+  it('her mevki filtresinde en az 3 farklı sistem futbolcusu bulunur (ST dahil)', async () => {
+    const { g, adv } = mk(); const [b1] = others(); g.systemListings = true; await g.setCfg({ sysTarget: 60, reason: 't' }, 'a'); adv(310_000);
+    for (const pos of ['ST', 'GK', 'CB', 'CM', 'LW', 'RB', 'CAM']) { const r: any = await g.browse(b1, { pos, size: 50 } as any); const ids = new Set((r.items as any[]).map((x) => x.snap.name + x.snap.age)); expect(r.items.every((x: any) => x.snap.position === pos)).toBe(true); expect(ids.size, pos).toBeGreaterThanOrEqual(3); }
+  });
+});
