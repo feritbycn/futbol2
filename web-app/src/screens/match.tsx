@@ -44,7 +44,7 @@ import { LIVE } from '../game/live';
 import * as MS from '../game/matchservice';
 import * as LR from '../game/liveRender';
 import { userMatches, kindName } from '../game/fixtureHub';
-const evIcon = (ty: string) => ({ goal: '⚽', penaltyScored: '⚽', yellow: '🟨', secondYellow: '🟨', red: '🟥', injury: '🩹', sub: '🔄', substitution: '🔄', varReview: '📺', varDecision: '📺', goalDisallowed: '📺', offside: '🚩' } as Record<string, string>)[ty] || '•';
+export const evIcon = (ty: string) => ({ goal: '⚽', penaltyScored: '⚽', yellow: '🟨', secondYellow: '🟨', red: '🟥', injury: '🩹', sub: '🔄', substitution: '🔄', varReview: '📺', varDecision: '📺', goalDisallowed: '📺', offside: '🚩' } as Record<string, string>)[ty] || '•';
 import * as D from '../game/discipline';
 import * as S from '@fi/shared';
 import * as Cal from '../game/calendar';
@@ -133,7 +133,7 @@ export function VarCard({ events }: { events: MatchEvent[] }) {
     <p className="sm mut" style={{ marginTop: 4 }}>{lbl('replayNote')}</p></div>;
 }
 /** Oyuncu değişikliği satırına neden ve kullanılan hak kalıcı olarak eklenir (olay geçmişi). */
-function commentary(ev: MatchEvent, home: string, away: string): string | null {
+export function commentary(ev: MatchEvent, home: string, away: string): string | null {
   const base = commentary0(ev, home, away); if (!base || ev.type !== 'sub') return base; const d: any = ev.data || {}; const tr = getLang() !== 'en'; const r = SFd.reasonOf(ev, [], ev.data?.auto === undefined ? true : false);
   return `${base} · ${SFd.reasonText(r.key, tr, r.injuryType)}`+`${''}${d.subNo ? ` · ${tr ? 'Değişiklik hakkı' : 'Sub'} ${d.subNo}/${d.max || ''}` : ''}`;
 }
