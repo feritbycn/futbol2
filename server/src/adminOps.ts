@@ -10,7 +10,7 @@ export interface OpsCfg {
   maxGainMoney: number; maxGainDiamond: number; maxGainGold: number; maxLevelJump: number; maxMoneyAbs: number; maxDiamondAbs: number;
   keepDaily: number; keepIntraday: number; backupMinGapMs: number; enforceClanLevel: boolean; clanMinLevel: number; allowedSigs: string[]; maxClockSkewMs: number;
 }
-export const DEFAULT_OPS: OpsCfg = { maxGainMoney: 5_000_000, maxGainDiamond: 5_000, maxGainGold: 3_000, maxLevelJump: 3, maxMoneyAbs: 50_000_000_000, maxDiamondAbs: 100_000_000, keepDaily: 30, keepIntraday: 6, backupMinGapMs: 20 * 60_000, enforceClanLevel: true, clanMinLevel: 5, allowedSigs: [], maxClockSkewMs: 300_000 };
+export const DEFAULT_OPS: OpsCfg = { maxGainMoney: 5_000_000, maxGainDiamond: 5_000, maxGainGold: 3_000, maxLevelJump: 3, maxMoneyAbs: 50_000_000_000, maxDiamondAbs: 100_000_000, keepDaily: 30, keepIntraday: 6, backupMinGapMs: 3 * 60_000, enforceClanLevel: true, clanMinLevel: 5, allowedSigs: [], maxClockSkewMs: 300_000 };
 export interface SyncIn { deviceId?: string; appVersion?: string; platform?: string; username?: string; club?: string; money?: number; diamonds?: number; gold?: number; level?: number; xp?: number; seasonDay?: number; players?: number; flags?: string[]; earn?: Record<string, number>; skewMs?: number; clockJumps?: number }
 export interface Profile extends SyncIn { uid: number; at: number; firstSeen: number }
 import { isLegitSrc, type DonBank } from './donSrc';
@@ -76,7 +76,7 @@ export class PlayerOps {
 
   /** Yedek: JSON kayıt anlık görüntüsü. En fazla keepDaily gün + keepIntraday gün içi; yönetici yedekleri silinmez. */
   async backup(uid: number, data: string, by: 'client' | 'admin' | 'pre-restore' = 'client'): Promise<{ ok: true; ts: number } | { error: string }> {
-    if (typeof data !== 'string' || data.length < 2 || data.length > 6_000_000) return { error: 'bad_size' }; let obj: any; try { obj = JSON.parse(data); } catch { return { error: 'bad_json' }; }
+    if (typeof data !== 'string' || data.length < 2 || data.length > 20_000_000) return { error: 'bad_size' }; let obj: any; try { obj = JSON.parse(data); } catch { return { error: 'bad_json' }; }
     return this.lock(async () => {
       const t = this.now(); const cfg = await this.cfg(); const last = (await this.store.kvGet(`snaplast:${uid}`)) as number | undefined; if (by === 'client' && last && t - last < cfg.backupMinGapMs) return { error: 'too_soon' };
       const sum = S.checksum(data); const prevSum = (await this.store.kvGet(`snapsum:${uid}`)) as string | undefined; if (by === 'client' && prevSum === sum) return { ok: true as const, ts: last || t };
@@ -186,12 +186,12 @@ export class PlayerOps {
 
   // ---------- Cihaz / profil taşıma ----------
   /** Eski hesabın profilini yeni hesaba taşır: son yedek "restore" yönergesi olarak hedefe gider; satın alımlar, altın bakiyesi, seviye ve klan kilidi taşınır; kaynak hesap boşaltılır (yasaklanmaz). */
-  async transfer(fromUid: number, toUid: number, reason: string, by: string): Promise<{ ok: true; moved: string[]; directive?: string } | { error: string }> {
+  async transfer(fromUid: number, toUid: number, reason: string, by: string, partial = false): Promise<{ ok: true; moved: string[]; directive?: string } | { error: string }> {
     if (fromUid === toUid) return { error: 'same_user' }; const a = await this.store.byId(fromUid), b = await this.store.byId(toUid); if (!a || !b) return { error: 'no_user' }; if (!String(reason || '').trim()) return { error: 'reason_required' };
     const moved: string[] = []; let snaps = await this.snapshots(fromUid); let directive: string | undefined;
     /* V4.3.50: düzenli yedek yoksa ya da bulut kaydı daha yeniyse, kaynağın bulut kaydı yedek olarak alınır (aksi halde oyun verisi taşınmaz) */
     try { const cv = (await this.store.kvGet(`cloud:${fromUid}:main`)) as { meta?: { savedAt?: number }; env?: { data?: string } } | undefined; const cd = cv?.env?.data; if (cd && (!snaps[0] || (cv?.meta?.savedAt ?? 0) > snaps[0].ts)) { const bk = await this.backup(fromUid, cd, 'admin'); if ('ok' in bk) { snaps = await this.snapshots(fromUid); moved.push('bulut kaydı yedeğe alındı'); } } } catch { /* yedek yoksa aşağıda uyarılır */ }
-    if (!snaps[0]) { /* oyun verisi sunucuda yok: HİÇBİR şey değiştirmeden dur; kaynak cihazdan yedek iste (hesap oyunu açınca yüklenir), sonra taşıma yeniden denenir */ const pend = (await this.directives(fromUid)).some((d) => d.type === 'backup' && d.status === 'pending'); if (!pend) await this.queue(fromUid, 'backup', {}, `Taşıma için yedek isteği (#${fromUid}→#${toUid})`, by); return { error: 'no_save' }; }
+    if (!snaps[0] && !partial) { /* oyun verisi sunucuda yok: HİÇBİR şey değiştirmeden dur; kaynak cihazdan yedek iste (hesap oyunu açınca yüklenir), sonra taşıma yeniden denenir */ const pend = (await this.directives(fromUid)).some((d) => d.type === 'backup' && d.status === 'pending'); if (!pend) await this.queue(fromUid, 'backup', {}, `Taşıma için yedek isteği (#${fromUid}→#${toUid})`, by); return { error: 'no_save' }; }
     if (snaps[0]) { const r = await this.queue(toUid, 'restore', { ts: snaps[0].ts, fromUid }, `Taşıma (#${fromUid}→#${toUid}): ${reason}`, by); if ('ok' in r) { directive = r.id; moved.push('kayıt (yedek)'); } }
     const gb = (await this.store.kvGet(`gold:${fromUid}`)) as { real: number; test: number } | undefined; if (gb) { const cur = ((await this.store.kvGet(`gold:${toUid}`)) as { real: number; test: number } | undefined) || { real: 0, test: 0 }; await this.store.kvPut(`gold:${toUid}`, { real: cur.real + gb.real, test: cur.test + gb.test }); await this.store.kvPut(`gold:${fromUid}`, { real: 0, test: 0 }); moved.push('altın bakiyesi'); }
     let n = 0; for (const p of await this.store.kvList('pur:')) { if (String(p.value?.userId) === String(fromUid)) { await this.store.kvPut(p.key, { ...p.value, userId: String(toUid), movedFrom: fromUid }); n++; } } if (n) moved.push(`${n} satın alma kaydı`);
@@ -199,7 +199,8 @@ export class PlayerOps {
     if (await this.clanUnlocked(fromUid)) await this.store.kvPut(`clanunlock:${toUid}`, true);
     const nm = ((await this.store.kvGet(`nameh:${fromUid}`)) as any[] | undefined) || []; if (nm.length) { const tn = ((await this.store.kvGet(`nameh:${toUid}`)) as any[] | undefined) || []; await this.store.kvPut(`nameh:${toUid}`, [...tn, ...nm.map((x) => ({ ...x, from: fromUid }))].slice(-60)); moved.push('isim geçmişi'); }
         const rec = { at: this.now(), from: fromUid, to: toUid, reason: reason.trim(), by, moved, directive }; await this.store.kvPut(`xfer:${pad(this.now(), 15)}`, rec);
-    /* V4.3.49: kaynak hesap yasaklanmaz; veri hedefe TAŞINDIĞI için kaynak boşaltılır (çift kullanım olmaz), hesap açık kalır */ const sq = await this.queue(fromUid, 'patch', { set: { money: 0, diamonds: 0, gold: 0, managerLevel: 1, xp: 0 }, clear: ['cards', 'packs', 'goldItems', 'inventory'] }, `Taşıma sonrası boşaltma (#${fromUid}→#${toUid}): ${reason}`, by); if ('ok' in sq) moved.push('kaynak hesap boşaltıldı (yasaklanmadı)'); await this.store.kvPut(`level:${fromUid}`, 1); return { ok: true as const, moved, directive };
+    if (!snaps[0]) moved.push('KISMİ taşıma: oyun kaydı (kadro/kartlar) yok; kaynak hesap boşaltılmadı');
+    else { /* V4.3.49: kaynak hesap yasaklanmaz; veri hedefe TAŞINDIĞI için kaynak boşaltılır (çift kullanım olmaz), hesap açık kalır */ const sq = await this.queue(fromUid, 'patch', { set: { money: 0, diamonds: 0, gold: 0, managerLevel: 1, xp: 0 }, clear: ['cards', 'packs', 'goldItems', 'inventory'] }, `Taşıma sonrası boşaltma (#${fromUid}→#${toUid}): ${reason}`, by); if ('ok' in sq) moved.push('kaynak hesap boşaltıldı (yasaklanmadı)'); await this.store.kvPut(`level:${fromUid}`, 1); } return { ok: true as const, moved, directive };
   }
   async transfers() { return (await this.store.kvList('xfer:')).map((x) => x.value).sort((a, b) => b.at - a.at).slice(0, 200); }
   /** Cihaz kimliği taşıma: kimlik başka hesaba bağlanır (kayıt/ban denetiminde "aynı cihaz" ilişkisi için). */

@@ -93,3 +93,12 @@ describe('süreli yasak', () => {
     expect((await ops.banInfo(b.id))!.until).toBeNull(); await ops.setBan(b.id, false); expect((await st.byId(b.id))!.banned).toBe(false); expect(await ops.banInfo(b.id)).toBeNull();
   });
 });
+
+describe('V4.3.52 kısmi taşıma', () => {
+  it('oyun kaydı yoksa kısmi taşıma: Altın/satın alma/seviye gider, kaynak boşaltılmaz', async () => {
+    const { ops, a, b, st } = await mk(); await st.kvPut(`gold:${a}`, { real: 300, test: 0 }); await st.kvPut(`level:${a}`, 12);
+    expect(((await ops.transfer(a, b, 'kısmi test', 'adm')) as any).error).toBe('no_save');
+    const r: any = await ops.transfer(a, b, 'kısmi test', 'adm', true); expect(r.ok).toBe(true); expect(r.moved.join()).toContain('KISMİ');
+    expect((await ops.directives(a)).some((d: any) => d.type === 'patch')).toBe(false); expect(await st.kvGet(`level:${a}`)).toBe(12);
+  });
+});

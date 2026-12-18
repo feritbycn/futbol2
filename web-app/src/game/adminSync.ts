@@ -72,7 +72,13 @@ export async function syncNow(): Promise<boolean> {
 }
 let lastBackup = 0;
 export async function backupNow(force = false): Promise<boolean> {
-  try { const { api, getSess } = await on(); if (!getSess()) return false; if (!force && Date.now() - lastBackup < 20 * 60_000) return false; const { useStore } = await store(); const { flushSave } = await store(); flushSave(); const s = useStore.getState().save; if (!s) return false; lastBackup = Date.now(); const r = await api('POST', '/api/me/ops/backup', { data: JSON.stringify(s) }); return r.ok; } catch { return false; }
+  try {
+    const { api, getSess } = await on(); if (!getSess()) return false; if (!force && Date.now() - lastBackup < 3 * 60_000) return false;
+    const { useStore, flushSave } = await store(); flushSave(); const s = useStore.getState().save; if (!s) return false;
+    const r = await api('POST', '/api/me/ops/backup', { data: JSON.stringify(s) });
+    if (r.ok) { lastBackup = Date.now(); return true; } // yalnız BAŞARILI yüklemede bekleme süresi başlar; hata olursa kısa sürede yeniden denenir
+    return false;
+  } catch { return false; }
 }
 /** Çevrimiçi hesabı olmayan oyuncu için sessiz misafir hesabı (yalnız gömülü sunucu adresi varsa): yönetici herkesi görebilsin diye.
  *  Parola rastgele üretilir ve yalnız bu cihazda saklanır; kullanıcı sonradan kendi hesabıyla giriş yaparsa o oturum kullanılır. Hata sessizdir. */
@@ -93,7 +99,7 @@ export async function ensureAccount(): Promise<boolean> {
 let timer: any = 0;
 /** Girişten sonra bir kez başlatılır: açılışta eşitle, sonra 5 dk'da bir; yedek 30 dk'da bir; gizlenince hemen. */
 export function start() {
-  if (timer || typeof window === 'undefined') return; void ensureAccount().then(() => syncNow()).then(() => backupNow());
-  timer = setInterval(() => { void syncNow(); void backupNow(); }, 5 * 60_000);
+  if (timer || typeof window === 'undefined') return; void ensureAccount().then(() => syncNow()).then(() => backupNow(true)); setTimeout(() => void backupNow(true), 45_000); // açılışta hemen, 45 sn sonra tekrar (ilk deneme ağ yüzünden düşmüşse)
+  timer = setInterval(() => { void syncNow(); void backupNow(); }, 2 * 60_000);
   try { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { void syncNow(); void backupNow(); } }); } catch { /* */ }
 }
