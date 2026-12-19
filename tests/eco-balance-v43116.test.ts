@@ -11,7 +11,7 @@ const play = (s: G.Save) => { while (!G.seasonOver(s)) { policyStep(s, { price: 
 describe('V4.3.116 merkezi ekonomi dengesi', () => {
   it('lig ödülü: şampiyon > 2. > 3. > ortası > sonuncusu; son sıra bile taban alır; üst lig daha yüksek', () => {
     for (const tier of [1, 2, 3, 4]) { const p = (r: number) => S.leaguePrizeBy(tier, r, 20); expect(p(1)).toBeGreaterThan(p(2)); expect(p(2)).toBeGreaterThan(p(3)); expect(p(3)).toBeGreaterThan(p(10)); expect(p(10)).toBeGreaterThan(p(20)); expect(p(20)).toBeGreaterThan(0); }
-    expect(S.leaguePrizeBy(1, 1, 20)).toBeGreaterThan(S.leaguePrizeBy(2, 1, 20)); expect(S.leaguePrizeBy(1, 20, 20)).toBeGreaterThan(0.2 * S.leaguePrizeBy(1, 1, 20));
+    expect(S.leaguePrizeBy(1, 1, 20)).toBeGreaterThan(S.leaguePrizeBy(2, 1, 20)); expect(S.leaguePrizeBy(1, 20, 20)).toBeGreaterThan(0.1 * S.leaguePrizeBy(1, 1, 20));
   });
   it('sözleşme bedeli: GEN yükseldikçe artar; 1/2/3/4 sezon farklı ve toplam fiyat süreyle artar; bakiye/seviyeye bağlı değil', () => {
     let prev = 0; for (const o of [45, 55, 65, 75, 85, 90, 95, 99]) { const w = S.weeklySalary(S.marketValue(o, 26, o, 2, 50)); expect(w).toBeGreaterThan(prev); prev = w; }

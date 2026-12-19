@@ -3,7 +3,7 @@
 import { TC } from './stadiumTierCfg';
 import { noteEarn } from './earnLog';
 import {
-  tierMatchEconomy, Eco, newEco, Flow, ledgerAdd, applySat, raiseSat, fansTick, fansBump, repUpdate, pushNews, crisisStage, clubCfg, SatKind, satLevel, ledgerSum, DAYS_PER_ROUND,
+  tierMatchEconomy, Eco, newEco, Flow, ledgerAdd, applySat, raiseSat, fansTick, fansBump, repUpdate, pushNews, crisisStage, clubCfg, SatKind, satLevel, ledgerSum, appealOf, crowdFactor, DAYS_PER_ROUND,
   advanceSales, closeSales, newSale, SaleCtx, SaleRec, soldTotal, capacities, combineDemand, combineRefPrice, combineLimit, BIZ, bizOf, bizMatchDay, bizWeekly, bizBuildCost, bizUnlocked, bizCat, BIZ_MAX,
   stadiumRunCosts, maintCost, shopWeek, starHype, orderProduct, prodOf, prodUnitCost, genSponsorOffers, sponsorEligible, sponsorPayment, condMet, SeasonFacts, SLOTS, FAN_EVENTS, fanEventOf, fanEventCost,
   adUse, adLeft, dayKey, jobsDone, seasonRounds, stadiumCapacity, usableFrac, forecast, recommendedPrices, CatId, BizId, ProdId, Sponsor, CouponLeg, newSkx, NewsItem, DemandIn, curPrice, CATS, catRef,
@@ -62,6 +62,8 @@ export function book(s: Save, f: Flow): boolean {
 /** Para zaten değiştirilmişse yalnızca deftere işler. */
 export function note(s: Save, f: Flow) { const e = ensureEco(s); if (f.amt) { ledgerAdd(e, f, ledgerSeason(s, e), s.round); noteEarn(String(f.cat), f.amt); } }
 /** Maaş yükü: ilk 30 (en yüksek maaşlı) oyuncu ödenir; 30 üstü depodaki kartlar maaş yaratmaz (stok kartı biriktirmek maliyetsiz, en iyi 30 hep ödenir). */
+/** V4.3.128: kulüp çekim çarpanı: en iyi 14 oyuncunun GEN ortalaması (bakiyeden bağımsız). */
+export const appealMul = (s: Save) => { const t = s.players.map((p) => p.ovr).sort((a, b) => b - a).slice(0, 14); return t.length ? appealOf(t.reduce((a, b) => a + b, 0) / t.length) : 1; };
 export const WAGE_SLOTS = 30;
 export const wageBill = (s: Save) => s.players.map((p) => p.contract.salary).sort((a, b) => b - a).slice(0, WAGE_SLOTS).reduce((a, b) => a + b, 0);
 export const roundCost = (s: Save) => wageBill(s) + S.crewWages(s);
@@ -252,7 +254,7 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
   if (myHome) {
     const rec = (e.tickets[f.id] ||= newSale()); if (!rec.closed) closeSales(e, rec, saleCtx(s, f)); att = rec.att; s.lastAttendance = att;
     if (!rec.settled) {
-      rec.settled = true; ticketRev = Math.round(rec.rev * ticketMultOf(lg.tier)); book(s, { cat: 'tickets', amt: ticketRev, key: `tix:${f.id}`, note: String(att) }); book(s, { cat: 'stadiumStaff', amt: -Math.round(rec.svc), key: `tixsvc:${f.id}` });
+      rec.settled = true; ticketRev = Math.round(rec.rev * ticketMultOf(lg.tier) * appealMul(s) * crowdFactor(att)); book(s, { cat: 'tickets', amt: ticketRev, key: `tix:${f.id}`, note: String(att) }); book(s, { cat: 'stadiumStaff', amt: -Math.round(rec.svc), key: `tixsvc:${f.id}` });
       { const st: any = (s as any).stt; if (st && !(e as any).tierEco?.[f.id]) { const te = tierMatchEconomy(st.level, att, e.sat, TC.cfg); ((e as any).tierEco ||= {})[f.id] = 1; if (te.income) book(s, { cat: 'stadiumStaff', amt: te.income, key: `tier:in:${f.id}`, note: 'stadium-tier' }); if (te.upkeep) book(s, { cat: 'upgrades', amt: -te.upkeep, key: `tier:up:${f.id}`, note: 'stadium-tier-upkeep' }); } }
       const vipSold = (rec.sold.vip || 0) + (rec.sold.box || 0);
       for (const b of BIZ) { if (b.weekly) continue; const r = bizMatchDay(e, b, { att, sat: e.sat, tier: lg.tier, fans: e.fans, vipSold, rep: e.rep }); if (!r.lvl) continue;
@@ -263,9 +265,9 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
   }
   if (e.promoMatch > 0 && myHome) e.promoMatch--;
   // 2) her tur: yayın, sponsor, mağaza, haftalık işletmeler, giderler
-  book(s, { cat: 'tv', amt: Math.round(lg.tvIncome * sfx(s).broadcastMul), key: `tv:${s.season}:${R}` });
+  book(s, { cat: 'tv', amt: Math.round(lg.tvIncome * sfx(s).broadcastMul * appealMul(s)), key: `tv:${s.season}:${R}` });
   { const up = SH.sysUpkeep((s as any).stad?.model || 'neighborhood', (s as any).stad?.sys || {}); if (up > 0) book(s, { cat: 'maint', amt: -up, key: `sysup:${s.season}:${R}`, note: 'systems' }); }
-  for (const sp of e.sponsors.active) if (sp.seasonsLeft > 0) book(s, { cat: 'sponsor', amt: sponsorPayment(sp), key: `sp:${sp.id}:${s.season}:${R}`, note: sp.brand });
+  for (const sp of e.sponsors.active) if (sp.seasonsLeft > 0) book(s, { cat: 'sponsor', amt: Math.round(sponsorPayment(sp) * appealMul(s)), key: `sp:${sp.id}:${s.season}:${R}`, note: sp.brand });
   const shopKey = `shopwk:${s.season}:${R}`; if (!e.keys[shopKey]) { e.keys[shopKey] = 1; // tur başına mağaza hesabı TEK kez (tekrar kapatmada hypeLeft/stok yeniden tüketilmez)
     const shop = shopWeek(e, { sat: e.sat, tier: lg.tier, rep: e.rep, mgr: s.managerLevel, hasStar: hasStarPlayer(s), round: R, promo: e.shop.hypeLeft > 0 }); if (e.shop.hypeLeft > 0) e.shop.hypeLeft--;
     book(s, { cat: 'jerseys', amt: shop.kits, key: `kits:${s.season}:${R}` }); book(s, { cat: 'merch', amt: shop.goods, key: `goods:${s.season}:${R}` }); }

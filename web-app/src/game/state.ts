@@ -4,7 +4,7 @@ import { VC } from './varCfg';
 import { CT } from './careerTime';
 import {
   Player, Tactics, DEFAULT_TACTICS, RoleId, Gender, buildWorld, ClubDef, LeagueDef, World, generateBotSquad, generatePlayer, createRng, hashString,
-  roundRobin, Fixture, Row, applyResult, sortTable, emptyRow, DEFAULT_ECONOMY, applyXp, marketValue, weeklySalary, maxSalePrice, transferTax, loanFee,
+  roundRobin, Fixture, Row, applyResult, sortTable, emptyRow, DEFAULT_ECONOMY, applyXp, marketValue, weeklySalary, contractFee as S_contractFee, maxSalePrice, transferTax, loanFee,
   LoanTerm, LOAN_MATCHES, STADIUM_STAGES, stadiumUpgradeCost, attendance, getFormation, autoLineup, autoBench, teamStrength, TRAININGS, TrainingId, TC,
   getTraining, applyTraining, canStarUp, ovrAt, isAvailable, posGroup, FORMATIONS, clamp, refreshOvr, emptyStats, COUNTRIES, SkillId, SKILL_FOR_GK, SKILL_FOR_FIELD,
 } from '@fi/shared';
@@ -666,11 +666,13 @@ export function autoSetup(s: Save) {
   }
   if (best) { s.formationId = best.id; s.lineupIds = best.xi.map((a) => a.player.id); s.benchIds = autoBench(pool, best.xi).map((p) => p.id); }
 }
+/** V4.3.128: +1 sezon uzatma bedeli = 1 yıllık sözleşme fiyat tablosu (contractFee) × formül maaşı; eski şişkin maaşın 10 katı alınmaz, imzalı maaş değişmez. */
+export const extendCost = (s: Save, p: { contract: { salary: number }; marketValue: number }) => S_contractFee(Math.min(p.contract.salary, weeklySalary(p.marketValue) * 1.3), 1);
 export function extendContract(s: Save, id: string): { ok: boolean; err?: string } {
   const p = s.players.find((x) => x.id === id); if (!p) return { ok: false, err: 'common.error' };
   if (p.contract.seasonsLeft >= 5) return { ok: false, err: 'detail.contractMax' };
-  const cost = p.contract.salary * 10; if (s.money < cost) return { ok: false, err: 'transfer.noMoney' };
-  C.book(s, { cat: 'other', amt: -cost, note: 'extend' }); p.contract.seasonsLeft++; C.onExtend(s, p); return { ok: true };
+  const cost = extendCost(s, p); if (s.money < cost) return { ok: false, err: 'transfer.noMoney' };
+  C.book(s, { cat: 'contracts', amt: -cost, key: `extend:${id}:${s.season}:${s.round}:${p.contract.seasonsLeft}`, note: 'extend' }); p.contract.seasonsLeft++; C.onExtend(s, p); return { ok: true };
 }
 /** Kadroya ekle: oyuncuyu, kendi mevkisine en uygun yuvadaki en zayıf oyuncunun yerine ilk 11'e koyar. */
 export function addToXI(s: Save, id: string): boolean {

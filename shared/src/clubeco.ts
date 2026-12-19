@@ -75,7 +75,7 @@ export interface SaleRec { sold: Partial<Record<CatId, number>>; rev: number; sv
 export interface SponsorCond { kind: 'top' | 'wins' | 'occupancy' | 'promote' | 'fans' | 'rep' | 'goals'; target: number; bonus: number }
 export interface Sponsor { id: string; slot: SlotId; brand: string; pay: number; seasons: number; seasonsLeft: number; signBonus: number; conds: SponsorCond[]; penalty: number; minRep: number; minFans: number; penaltyMult: number; since: number; condDone?: boolean[] }
 export interface Job { id: string; kind: 'build' | 'maint' | 'kit' | 'event' | 'campaign'; ref: string; doneRound: number; label: string }
-export interface LedgerEntry { id: number; season: number; round: number; cat: string; amt: number; note?: string }
+export interface LedgerEntry { id: number; season: number; round: number; cat: string; amt: number; note?: string; /** V4.3.128: işlem referansı (tekrar tahsilatı önleyen anahtar); eski kayıtlarda yoktur. */ key?: string }
 export type NewsCat = 'club' | 'league' | 'transfer' | 'fans' | 'cups' | 'clan' | 'world';
 /** 30/64: haber = salt GÖSTERİM kaydı. Ekonomik/sportif etki ilgili gerçek olayda bir kez uygulanır; haber ikinci etki yaratmaz. */
 export interface NewsItem { id: number; season: number; round: number; tone: 'pos' | 'neg' | 'neu'; icon: string; key: string; p?: Record<string, string | number>; cat?: NewsCat; go?: string; day?: number; ev?: string; read?: 1; img?: string }
@@ -212,7 +212,7 @@ export const EXPENSE_CATS = ['wages', 'staff', 'transfers', 'loans', 'contracts'
 export interface Flow { cat: string; amt: number; key?: string; note?: string }
 export function ledgerAdd(e: Eco, f: Flow, season: number, round: number): boolean {
   if (f.key) { if (e.keys[f.key]) return false; e.keys[f.key] = round; const ks = Object.keys(e.keys); if (ks.length > 1500) for (const k of ks.slice(0, ks.length - 1000)) delete e.keys[k]; }
-  e.ledger.push({ id: e.nextLedger++, season, round, cat: f.cat, amt: Math.round(f.amt), note: f.note }); if (e.ledger.length > 1800) e.ledger.splice(0, e.ledger.length - 1500);
+  e.ledger.push({ id: e.nextLedger++, season, round, cat: f.cat, amt: Math.round(f.amt), note: f.note, ...(f.key ? { key: String(f.key).slice(0, 60) } : {}) }); if (e.ledger.length > 1800) e.ledger.splice(0, e.ledger.length - 1500);
   return true;
 }
 export function ledgerSum(e: Eco, filter: (x: LedgerEntry) => boolean) { let inc = 0, exp = 0; for (const x of e.ledger) if (filter(x)) { if (x.amt >= 0) inc += x.amt; else exp -= x.amt; } return { inc, exp, net: inc - exp }; }
