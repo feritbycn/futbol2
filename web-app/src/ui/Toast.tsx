@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useToasts, ACCENT, type TCat } from '../game/toastMgr';
 import { useStore } from '../game/store';
 import { GIcon } from './GIcon';
+import { useScoreAnchor } from './toastAnchor';
 
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 export function ToastIcon({ cat, size = 22 }: { cat: TCat; size?: number }) {
@@ -36,6 +37,7 @@ export function ToastView({ t, onClose }: { t: { id: number; at: number; cat: TC
 export function ToastHost() {
   const cur = useToasts((s) => s.cur), dismiss = useToasts((s) => s.dismiss), screen = useStore((s) => s.screen);
   useEffect(() => { useToasts.getState().clearScreen(screen as string); }, [screen]);
+  const anc = useScoreAnchor(cur?.id, 420, !!cur);
   if (!cur) return null;
-  return <div className="tst-layer"><div key={cur.id} className="tst-in"><ToastView t={cur} onClose={() => dismiss(cur.id)} /></div></div>;
+  return <div className="tst-layer" style={anc ? { top: anc.top, left: anc.left, width: 'auto', maxWidth: anc.width } : undefined}><div key={cur.id} className="tst-in"><ToastView t={cur} onClose={() => dismiss(cur.id)} /></div></div>;
 }
