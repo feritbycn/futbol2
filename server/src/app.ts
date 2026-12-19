@@ -173,7 +173,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.130' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.131' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -499,7 +499,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const gmUser = (q: any) => (q as any).user.id as string;
   gm.audit = (e) => adminAuth.audit(e);
   { const sw = () => { void gm.sweep().catch(() => undefined); }; setInterval(sw, 60_000).unref?.(); } // süresi dolan ilanların kilidi otomatik açılsın
-  gm.systemListings = true; gm.strictCards = true; // üretimde kart tutarlılık denetimi açık
+  gm.systemListings = true; gm.strictCards = true; gm.legacyCfg = { perDay: 5, lifetime: 60, holdMs: 24 * 3_600_000, highOvr: 88 }; // üretimde kart tutarlılık denetimi açık
   gm.levelOf = async (uid) => levelOf(store, Number(uid));
   gm.blockedWhy = async (a: string, b: string): Promise<string | null> => { const A = Number(a), B = Number(b); if (!A || !B || A === B) return null; const c = await gm.cfg(); const now = (cfg.now || Date.now)();
     const fr = await socialSvc?.list(A).then((x: any) => (x.friends || []).some((f: any) => Number(f.id) === B)).catch(() => false); if (fr) return 'friends';

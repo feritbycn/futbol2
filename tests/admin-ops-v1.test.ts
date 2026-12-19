@@ -26,7 +26,7 @@ describe('admin operasyonları', () => {
     await ops.setCfg({ allowedSigs: ['AAAABBBBCCCCDDDD', 'zz'] }); await ops.sync(a, undefined, { flags: ['sig:aaaabbbbccccdddd'] }); expect((await ops.suspects({ uid: a }))).toHaveLength(0);
     await ops.sync(a, undefined, { flags: ['sig:1111222233334444', 'patcher:luckypatcher'] }); expect((await ops.suspects({ uid: a })).map((x) => x.kind).sort()).toEqual(['apk_signature', 'integrity']);
   });
-  it('normal artış şüpheli sayılmaz', async () => { const { ops, a, clock } = await mk(); await ops.sync(a, undefined, { money: 1000, level: 3 }); clock.t += 60_000; const r: any = await ops.sync(a, undefined, { money: 3000, level: 4 }); expect(r.flagged).toBe(0); });
+  it('normal (kategorili, sınır içi) artış şüpheli sayılmaz', async () => { const { ops, a, clock } = await mk(); await ops.sync(a, undefined, { money: 1000, level: 3 }); clock.t += 60_000; const r: any = await ops.sync(a, undefined, { money: 3000, level: 4, earn: { match: 2000 } } as any); expect(r.flagged).toBe(0); });
   it('yedek: günde bir kopya + gün içi sınırı; aynı içerik tekrarlanmaz; bozuk JSON reddedilir; yönetici yedeği silinmez', async () => {
     const { ops, a, clock } = await mk(); expect(await ops.backup(a, save({}))).toMatchObject({ ok: true }); expect(await ops.backup(a, save({ money: 2 }))).toMatchObject({ error: 'too_soon' });
     clock.t += 30 * 60_000; expect(await ops.backup(a, save({ money: 2 }))).toMatchObject({ ok: true }); expect(await ops.backup(a, 'not json')).toMatchObject({ error: 'bad_json' });

@@ -9,7 +9,7 @@ export type LStatus = 'checking' | 'waiting' | 'active' | 'sold' | 'expired' | '
 export interface Listing { id: string; assetId: string; sellerId: string; pool: Pool; price: number; ref: number; snap: Snap & { name: string; rarity?: string }; status: LStatus; kind?: V2.SaleKind; hours?: number; system?: boolean; pid?: string; startPrice?: number; buyNow?: number; top?: { uid: string; amount: number; at: number }; bids?: number; bidders?: number; card?: any; createdAt: number; publishAt: number; expiresAt: number; closedAt?: number; buyerId?: string; net?: number; commission?: number; fav?: number }
 export interface Ledger { key: string; userId: string; kind: 'sale' | 'purchase' | 'commission' | 'earn' | 'refund' | 'hold' | 'release' | 'sellon' | 'instant' | 'bid' | 'sysbuy' | 'deposit' | 'withdraw'; amount: number; ref: string; at: number }
 const LEGACY_CLAIMS_PER_DAY = 25, CARD_DEV_CAP = 25;
-type Err = 'disabled' | 'not_eligible' | 'under_review' | 'price_out_of_band' | 'limit' | 'in_match' | 'locked' | 'not_found' | 'not_active' | 'own_listing' | 'no_funds' | 'wrong_pool' | 'risk' | 'bad_input' | 'rate_limited' | 'already' | 'window_closed' | 'price_step' | 'relation_block' | 'bad_card' | 'level_locked' | 'bad_duration' | 'bad_range' | 'is_auction' | 'not_auction' | 'bid_too_low' | 'self_top' | 'daily_cap' | 'dead_card' | 'bad_start' | 'bad_buynow' | 'not_owner' | 'claim_limit';
+type Err = 'disabled' | 'not_eligible' | 'under_review' | 'claim_hold' | 'price_out_of_band' | 'limit' | 'in_match' | 'locked' | 'not_found' | 'not_active' | 'own_listing' | 'no_funds' | 'wrong_pool' | 'risk' | 'bad_input' | 'rate_limited' | 'already' | 'window_closed' | 'price_step' | 'relation_block' | 'bad_card' | 'level_locked' | 'bad_duration' | 'bad_range' | 'is_auction' | 'not_auction' | 'bid_too_low' | 'self_top' | 'daily_cap' | 'dead_card' | 'bad_start' | 'bad_buynow' | 'not_owner' | 'claim_limit';
 export interface GmCfg { publishMin: number; durations: number[]; defaultHours: number; maxHours: number; minBidInc: number; sysTarget: number; sysEquiv: number; sysDist: { lo: number; hi: number; w: number }[]; instant: V2.InstantCfg; minLevel: number; bandEnabled: boolean; bandMinPct: number; bandMaxPct: number; commissionPct: number; hold24h: boolean; holdHours: number; delayMinMin: number; delayMaxMin: number; valueMinSample: number; valueWindowDays: number; valueRefreshMin: number; relationBlockDays: number; version: number; updatedAt: number; by: string }
 /** Pazarda her an bulunması gereken en az farklı 90+ GEN sistem futbolcusu sayısı. */
 export const SYS_POS_MIN = 8; export const SYS_TOP_FIXED = 24; export const SYS_TOP_AUCTION = 12; const SYS_SLOT_MAX = 160; const TOP_POS = ['GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'ST', 'CF'] as const; const TOP_OVR_W = [24, 18, 5, 15, 13, 7, 7, 4, 2, 1]; /* 90..99: 92 az, çeşit çok */
@@ -24,6 +24,8 @@ export class GlobalMarket {
   levelOf?: (uid: string) => Promise<number>;
   /** Kart tutarlılık denetimi (GEN↔özellikler). Üretimde açık; eski testlerin sahte kartları için kapatılabilir. */
   strictCards = false;
+  /** V4.3.131 Aşama 2: sunucuda kaydı olmayan (eski) kartın ilk satış girişimi 'sahiplik talebi' sayılır: günlük/ömür boyu sınır, bekleme süresi, yüksek GEN için yönetici onayı, yönetim panelinde gerekçeli kayıt. Üretimde app.ts sıkılaştırır. */
+  legacyCfg = { perDay: 25, lifetime: 1_000_000, holdMs: 0, highOvr: 100 };
   /** V4.3.125 kart sicili sınırları: kayıtsız (eski) kart beyanı günde en çok bu kadar; geliştirme sınırı: kayıtlı ilk GEN üstü en çok bu kadar. */
   /** Sistem ilanı üretimi (üretimde app.ts açar; testler gerektiğinde açar). */
   systemListings = false;
@@ -61,14 +63,16 @@ export class GlobalMarket {
   async ledger(uid: string): Promise<Ledger[]> { return (await this.store.kvList(`gm:led:${uid}:`)).map((r) => r.value as Ledger).sort((a, b) => b.at - a.at); }
   // ---- V4.3.125 Aşama 3: sunucu kart sicili (sahiplik) ----
   /** Kart sicili: her çevrimiçi kart için tek kayıt (sahip, kaynak, ilk GEN, geçmiş). İstemci beyanı, kayıtlı sahiple çelişirse REDDEDİLİR. */
-  private async cardClaim(uid: string, c: any, source: string): Promise<'ok' | 'not_owner' | 'bad_card' | 'claim_limit'> {
+  private async cardClaim(uid: string, c: any, source: string): Promise<'ok' | 'not_owner' | 'bad_card' | 'claim_limit' | 'claim_hold'> {
     const id = String(c?.id || ''); if (!id) return 'bad_card'; const k = `cardreg:${id}`; const now = this.now();
-    const check = (reg: any) => { if (reg.owner !== uid) return 'not_owner' as const; if (reg.name !== String(c.name) || reg.pos !== String(c.position) || reg.pid !== V2.identityOf(c)) return 'bad_card' as const; if (Number(c.ovr) > Number(reg.ovr0) + CARD_DEV_CAP || Number(c.ovr) < 1) return 'bad_card' as const; return 'ok' as const; };
+    const check = (reg: any) => { if (reg.owner !== uid) return 'not_owner' as const; if (reg.review === 'rejected') return 'bad_card' as const; if (reg.legacy && (reg.holdUntil || 0) > now) return 'claim_hold' as const; if (reg.legacy && Number(reg.ovr0) >= this.legacyCfg.highOvr && reg.review !== 'cleared') return 'claim_hold' as const; if (reg.name !== String(c.name) || reg.pos !== String(c.position) || reg.pid !== V2.identityOf(c)) return 'bad_card' as const; if (Number(c.ovr) > Number(reg.ovr0) + CARD_DEV_CAP || Number(c.ovr) < 1) return 'bad_card' as const; return 'ok' as const; };
     const reg = await this.store.kvGet(k); if (reg) return check(reg);
-    const dk = `cardreg:claims:${uid}:${Math.floor(now / 86_400_000)}`; const n = ((await this.store.kvGet(dk)) ?? 0) as number; if (n >= LEGACY_CLAIMS_PER_DAY) return 'claim_limit';
-    const rec = { owner: uid, src: String(source).slice(0, 30), ovr0: Number(c.ovr), name: String(c.name), pos: String(c.position), pid: V2.identityOf(c), at: now, legacy: true, hist: [{ ev: 'claim', to: uid, at: now }] };
+    const dk = `cardreg:claims:${uid}:${Math.floor(now / 86_400_000)}`; const n = ((await this.store.kvGet(dk)) ?? 0) as number; if (n >= this.legacyCfg.perDay) return 'claim_limit'; const lk = `cardreg:lifetime:${uid}`; const lt = ((await this.store.kvGet(lk)) ?? 0) as number; if (lt >= this.legacyCfg.lifetime) return 'claim_limit'; if (this.strictCards && !V2.cardPlausible(c)) return 'bad_card';
+    const rec = { owner: uid, holdUntil: now + this.legacyCfg.holdMs, review: 'pending' as string, src: String(source).slice(0, 30), ovr0: Number(c.ovr), name: String(c.name), pos: String(c.position), pid: V2.identityOf(c), at: now, legacy: true, hist: [{ ev: 'claim', to: uid, at: now }] };
     if (!(await this.store.kvPutIfAbsent(k, rec))) { const r2 = await this.store.kvGet(k); return r2 ? check(r2) : 'bad_card'; }
-    await this.store.kvPut(dk, n + 1); return 'ok';
+    await this.store.kvPut(dk, n + 1); await this.store.kvPut(lk, lt + 1);
+    { const seq = (await this.store.kvUpdate<number>('susp:seq', (x) => (x ?? 0) + 1)) as number; const id = String(seq).padStart(6, '0'); await this.store.kvPut(`susp:${id}`, { id, uid: Number(uid), kind: 'legacy_card_claim', assetId: String(c.id), detail: `Sunucu sicilinde olmayan kart sahiplik talebi: ${rec.name} (${rec.pos}) GEN ${rec.ovr0}, kaynak ${rec.src}, bekleme ${Math.round(this.legacyCfg.holdMs / 3_600_000)} sa`, delta: rec.ovr0, at: now, status: 'open' }); }
+    return this.legacyCfg.holdMs > 0 || rec.ovr0 >= this.legacyCfg.highOvr ? 'claim_hold' : 'ok';
   }
   /** Sahiplik değişimi: gm:own + sicil (geçmişle). Sicil yoksa teslim edilen karttan doğrulanmış kayıt açılır (sunucu teslimi). */
   private async setOwner(assetId: string, owner: string, from: string, ref: string, card?: any): Promise<void> {
