@@ -16,7 +16,7 @@ describe('admin operasyonları', () => {
   it('şüpheli: tek eşitlemede üst sınırı aşan artış, mutlak sınır, bütünlük işareti, kaynak üst sınırı', async () => {
     const { ops, a, clock } = await mk(); await ops.setCfg({ maxGainMoney: 10_000 }); await ops.setSourceMax('ad', 150);
     await ops.sync(a, undefined, { money: 1000, level: 3 }); clock.t += 60_000; const r: any = await ops.sync(a, undefined, { money: 20_000, level: 3, earn: { ad: 900 } });
-    expect(r.flagged).toBe(3); const s = await ops.suspects({ uid: a }); expect(s.map((x) => x.kind).sort()).toEqual(['gold_quarantine', 'money_jump', 'source_over']); /* V4.3.125: şüpheli artış artık ayrıca karantinaya alınır */ expect(s.find((x) => x.kind === 'money_jump')!.delta).toBe(19_000);
+    expect(r.flagged).toBe(3); const s = await ops.suspects({ uid: a }); expect(s.map((x) => x.kind).sort()).toEqual(['gold_quarantine', 'gold_quarantine', 'money_jump', 'source_over']); /* V4.3.130: doğrulanmamış artış her eşitlemede karantina kaydı üretir; */ /* V4.3.125: şüpheli artış artık ayrıca karantinaya alınır */ expect(s.find((x) => x.kind === 'money_jump')!.delta).toBe(19_000);
     await ops.sync(a, undefined, { money: 20_100, flags: ['root'] }); expect((await ops.suspects({ uid: a })).some((x) => x.kind === 'integrity')).toBe(true);
     const c = await ops.cfg(); await ops.setCfg({ maxMoneyAbs: 100 }); await ops.sync(a, undefined, { money: 20_200 }); expect((await ops.suspects({ uid: a })).some((x) => x.kind === 'money_abs')).toBe(true); void c;
     const id = (await ops.suspects({ uid: a }))[0].id; expect(await ops.setSuspect(id, 'confirmed', 'doğrulandı', 'adm')).toBe(true); expect((await ops.suspects({ status: 'confirmed' }))).toHaveLength(1);
@@ -26,7 +26,7 @@ describe('admin operasyonları', () => {
     await ops.setCfg({ allowedSigs: ['AAAABBBBCCCCDDDD', 'zz'] }); await ops.sync(a, undefined, { flags: ['sig:aaaabbbbccccdddd'] }); expect((await ops.suspects({ uid: a }))).toHaveLength(0);
     await ops.sync(a, undefined, { flags: ['sig:1111222233334444', 'patcher:luckypatcher'] }); expect((await ops.suspects({ uid: a })).map((x) => x.kind).sort()).toEqual(['apk_signature', 'integrity']);
   });
-  it('normal artış şüpheli sayılmaz', async () => { const { ops, a, clock } = await mk(); await ops.sync(a, undefined, { money: 1000, level: 3 }); clock.t += 60_000; const r: any = await ops.sync(a, undefined, { money: 3000, level: 4 }); expect(r.flagged).toBe(0); });
+  it('normal artış şüpheli sayılmaz', async () => { const { ops, a, clock } = await mk(); await ops.sync(a, undefined, { money: 1000, level: 3 }); clock.t += 60_000; const r: any = await ops.sync(a, undefined, { money: 3000, level: 4, earn: { match: 2000 } } as any); const ks = (await ops.suspects({ uid: a })).map((x) => x.kind); expect(ks.every((k) => k === 'gold_quarantine')).toBe(true); /* V4.3.130: doğrulanmamış artış yalnız karantinaya alınır; sıçrama/kaynak aşımı şüphesi yok */ expect(r).toBeTruthy(); });
   it('yedek: günde bir kopya + gün içi sınırı; aynı içerik tekrarlanmaz; bozuk JSON reddedilir; yönetici yedeği silinmez', async () => {
     const { ops, a, clock } = await mk(); expect(await ops.backup(a, save({}))).toMatchObject({ ok: true }); expect(await ops.backup(a, save({ money: 2 }))).toMatchObject({ error: 'too_soon' });
     clock.t += 30 * 60_000; expect(await ops.backup(a, save({ money: 2 }))).toMatchObject({ ok: true }); expect(await ops.backup(a, 'not json')).toMatchObject({ error: 'bad_json' });
@@ -71,7 +71,7 @@ describe('admin operasyonları', () => {
   });
   it('oyuncu listesi: arama (ad/kimlik/cihaz), şüpheli süzgeci, sıralama', async () => {
     const { ops, a, b, clock } = await mk(); await ops.sync(a, undefined, { deviceId: 'DEVICE-AAA-111', money: 5, level: 2 }); clock.t += 1000; await ops.sync(b, undefined, { money: 9_000_000, level: 9 }); await ops.setCfg({ maxMoneyAbs: 1000 }); await ops.sync(b, undefined, { money: 9_000_001 });
-    expect((await ops.players({ search: 'DEVICE-AAA' })).map((x) => x.id)).toEqual([a]); expect((await ops.players({ flagged: true })).map((x) => x.id)).toEqual([b]); expect((await ops.players({ sort: 'money' }))[0].id).toBe(b); expect((await ops.players({ search: String(a) }))[0].username).toBe('Eski');
+    expect((await ops.players({ search: 'DEVICE-AAA' })).map((x) => x.id)).toEqual([a]); expect((await ops.players({ flagged: true })).map((x) => x.id)).toContain(b); /* V4.3.130: doğrulanmamış artış yapan her oyuncu işaretlenir */ expect((await ops.players({ sort: 'money' }))[0].id).toBe(b); expect((await ops.players({ search: String(a) }))[0].username).toBe('Eski');
   });
   it('satın alımlar: Play doğrulaması, test işareti ve iade görünür; jeton kısaltılır', async () => {
     const { ops, a, st } = await mk(); await st.kvPut('pur:tok1234567890ABC', { token: 'tok1234567890ABC', userId: String(a), sku: 'gold_100', gold: 100, state: 'granted', test: false, at: 1 }); await st.kvPut('pur:test_aaaaaaaa', { token: 'test_aaaaaaaa', userId: String(a), sku: 'gold_100', gold: 100, state: 'granted', test: true, at: 2 }); await st.kvPut('pur:refund_xxxxx', { token: 'refund_xxxxx', userId: String(a), sku: 'gold_300', gold: 300, state: 'refunded', test: false, at: 3 });

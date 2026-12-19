@@ -100,7 +100,8 @@ export class TransferDeals {
       if (action === 'reject') { d.status = 'rejected'; await this.wallet.release(d.counter, d.id); await this.put(d); return { ok: true, deal: d }; }
       const g = await this.win.gate(d.scope); if (!g.ok) return { ok: false, err: 'window_closed' };
       if (action === 'counter') { const c = Math.round(Number(counter)); const band = S.priceBand(S.refValue((await this.asset(d.assetId))!.snap as any)); if (!(c > 0) || c < band.min || c > band.max || c <= d.price) return { ok: false, err: 'price_out_of_band' }; d.status = 'countered'; d.terms = { counter: c }; d.expiresAt = Math.min(this.now() + TD.offerMs, g.status.closeAt!); await this.put(d); return { ok: true, deal: d }; }
-      if ((await this.wallet.held(d.counter,d.id)) < d.price || (await this.asset(d.assetId))?.owner !== d.owner) return {ok:false,err:'no_funds'};
+      if ((await this.asset(d.assetId))?.owner !== d.owner) { d.status = 'failed'; d.err = 'asset_moved'; await this.wallet.release(d.counter, d.id); await this.put(d); return { ok: false, err: 'moved' }; } /* oyuncu başka alıcıya geçti: rezerv iade */
+      if ((await this.wallet.held(d.counter,d.id)) < d.price) return {ok:false,err:'no_funds'};
       if (hooks.closeListing && !(await hooks.closeListing(d, d.counter, d.price))) { return { ok: false, err: 'moved' }; }
       const r = await this.settleSale(d, d.counter, d.owner, d.price, d.id, 'offer'); if (!r.ok) { if (r.err === 'moved' || r.err === 'no_funds') { d.status = 'failed'; d.err = r.err; await this.wallet.release(d.counter, d.id); await this.put(d); } return r; } return { ok: true, deal: d };
     });

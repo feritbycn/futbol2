@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { creditVerified } from '../server/src/trust';
 import { MemoryStore } from '../server/src/store';
 import { ClanService } from '../server/src/clan';
 
@@ -13,7 +14,7 @@ describe('V4.3.55 klan adı/arması Altın karşılığı', () => {
     const x = await mk(); const uid = (x.u as any)?.id ?? 1;
     const c: any = await x.clans.createClan(uid, 'Lider', { name: 'Eski Klan', tag: 'ESK', crest: '01' }); expect(c.id).toBeTruthy();
     expect(await x.clans.rebrand(uid, { name: 'Yeni Klan' })).toEqual({ error: 'insufficient' });
-    await x.st.kvPut(`prof:${uid}`, { money: 5_000_000 });
+    await x.st.kvPut(`prof:${uid}`, { money: 5_000_000 }); await creditVerified(x.st, uid, 5_000_000, 'rb-1');
     const r: any = await x.clans.rebrand(uid, { name: 'Yeni Klan', tag: 'YNK', crest: '05' }); expect(r.ok).toBe(true); expect(r.cost).toBe(3_000_000); expect(r.fromBank).toBe(3_000_000);
     expect(((await x.st.kvGet(`prof:${uid}`)) as any).money).toBe(2_000_000);
     const nc: any = await x.clans.getClan(c.id); expect(nc).toMatchObject({ name: 'Yeni Klan', tag: 'YNK', crest: '05' });
@@ -22,7 +23,7 @@ describe('V4.3.55 klan adı/arması Altın karşılığı', () => {
     x.adv(8 * 24 * 3600_000); expect(await x.clans.rebrand(uid, {})).toEqual({ error: 'no_change' });
   });
   it('başkan olmayan reddedilir; geçersiz ad ve geçersiz arma reddedilir, Altın düşmez', async () => {
-    const x = await mk(); const uid = (x.u as any)?.id ?? 1; await x.clans.createClan(uid, 'Lider', { name: 'Klan Bir', tag: 'KLB', crest: '01' }); await x.st.kvPut(`prof:${uid}`, { money: 9_000_000 });
+    const x = await mk(); const uid = (x.u as any)?.id ?? 1; await x.clans.createClan(uid, 'Lider', { name: 'Klan Bir', tag: 'KLB', crest: '01' }); await x.st.kvPut(`prof:${uid}`, { money: 9_000_000 }); await creditVerified(x.st, uid, 9_000_000, 'rb-2');
     expect(await x.clans.rebrand(uid, { name: '!!' })).toEqual({ error: 'invalid' }); expect(await x.clans.rebrand(uid, { crest: '99' })).toEqual({ error: 'invalid_crest' });
     expect(((await x.st.kvGet(`prof:${uid}`)) as any).money).toBe(9_000_000); expect(await x.clans.rebrand(999, { name: 'Baska Klan' })).toEqual({ error: 'no_clan' });
   });

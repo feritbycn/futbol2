@@ -11,7 +11,7 @@ describe('V4.0.3 HTTP: transfer işlemleri uçları', () => {
     const j = (m: string, p: string, b?: any, h: any = {}) => fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined }); const A = { 'x-admin-token': 'bootstrap-token' };
     const u: any = await (await j('POST', '/api/register', { username: 'Td1', password: 'secret1' })).json(); const h = { authorization: `Bearer ${u.token}` };
     expect((await j('POST', '/api/td/offer', { listingId: 'x', price: 1 })).status).toBe(401);
-    const off = await j('POST', '/api/td/offer', { listingId: 'x', price: 1000 }, h); expect(off.status).toBe(403); expect((await off.json() as any).err).toBe('disabled');
+    const off = await j('POST', '/api/td/offer', { listingId: 'x', price: 1000 }, h); expect(off.status).toBe(400); expect((await off.json() as any).err).toBe('not_found'); /* küresel pazar 7/24 açık: bayrak kapatılamaz */
     expect((await j('PUT', '/admin/flags/globalMarket', { on: true, reason: 'test' }, A)).status).toBe(200);
     expect(await (await j('POST', '/api/td/offer', { listingId: 'yok', price: 1000 }, h)).json()).toMatchObject({ ok: false, err: 'not_found' });
     expect(await (await j('POST', '/api/td/offer', { as: 'clan', listingId: 'yok', price: 1000 }, h)).json()).toMatchObject({ ok: false, err: 'no_clan' });
