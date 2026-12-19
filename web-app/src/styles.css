@@ -2797,3 +2797,14 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .rd-sp{font-weight:600}.rd-nx{display:flex;flex-direction:column;gap:2px;font-size:13.5px;color:#cfd9ee}.rd-nx b{color:#ffd76a;font-size:12.5px}
 .rd-ok{flex:none;height:42px;border:0;border-radius:12px;background:linear-gradient(180deg,#ffd76a,#d9a441);color:#1a1204;font-weight:800;font-size:17px;cursor:pointer}
 @media (max-height:460px){.rd{gap:5px;padding:8px 12px}.rd-ic{width:34px;height:34px}.rd-tt{font-size:16px}.rd-body{gap:5px}.rd-box b{font-size:16px}.rd-box{padding:4px 6px}.rd-row,.rd-fr{padding:3px 12px;font-size:13px}.rd-ok{height:36px;font-size:15px}.rd-st,.rd-sp,.rd-li,.rd-rs{font-size:13px}}
+/* V4.3.137: işlem sonucu penceresi – kart görseli, etiketler, çift düğme, açılış animasyonu */
+.rd-ft{display:flex;gap:8px;flex:none}.rd-ft .rd-ok{flex:1;min-width:0}
+.rd-ok.rd-sec{background:#1d3358;color:#e8f0ff;border:1px solid #3b5a92}
+.rd-card{display:flex;justify-content:center;zoom:.72}
+.rd-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.rd-chips span{padding:3px 10px;border-radius:999px;background:#13284f;border:1px solid #2f4f86;font-size:13px;font-weight:700;color:#dbe8ff}
+.rd:has(.rd-card){width:min(560px,100%)}
+@keyframes rd-pop{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+.rd{animation:rd-pop .22s ease-out both}
+@media (prefers-reduced-motion:reduce){.rd{animation:none}}
+@media (max-height:460px){.rd-body:has(.rd-card){display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-content:start}.rd-card{zoom:.5;grid-row:1/span 9}.rd-body:has(.rd-card)>:not(.rd-card){grid-column:2}.rd-ok.rd-sec{font-size:14px}}

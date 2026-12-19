@@ -222,7 +222,7 @@ export class GlobalMarket {
       l.price = P; const com = this.comOf(P, cf), net = P - com; await this.post(uid, 'purchase', -P, id); if (l.system) { /* sistem satıcısı: bedel ekonomiden çıkar (Altın gideri), satıcıya ödeme/komisyon yok */ } else if (cf.hold24h) { await this.store.kvPut(`gm:pend:${l.sellerId}:${id}`, { amount: net, ref: id, at: this.now() + cf.holdHours * 3600_000 }); } else await this.post(l.sellerId, 'sale', net, id); if (!l.system) await this.store.kvPut(`gm:com:${id}`, { amount: com, at: this.now() });
       l.status = 'sold'; l.buyerId = uid; l.net = net; l.commission = com; l.closedAt = this.now(); await this.store.kvPut(`gm:l:${id}`, l); await this.setOwner(l.assetId, uid, 'global', id, l.card); await this.deliver(l, uid); await this.store.kvDel(`gm:lock:${l.assetId}`);
       await this.store.kvPut(`gm:hist:${this.now()}:${id}`, { pos: l.snap.position, ovr: l.snap.ovr, age: l.snap.age, price: P, at: this.now(), flagged: false }); // fiyat modeli için doğrulanmış satış
-      if (!l.system) await this.store.kvPut(`gm:rel:${[uid, l.sellerId].sort().join('|')}:${this.now()}`, { at: this.now() }); return { ok: true, assetId: l.assetId, paid: P };
+      if (!l.system) await this.store.kvPut(`gm:rel:${[uid, l.sellerId].sort().join('|')}:${this.now()}`, { at: this.now() }); return { ok: true, assetId: l.assetId, paid: P, left: await spendableGold(this.store, uid) };
     });
   }
   // ---- V4.0.3: teklif/açık artırma/ön anlaşma için rezerv ve dış satış (TransferDeals kullanır) ----
@@ -308,7 +308,7 @@ export class GlobalMarket {
       const prev = l.top; if (prev && prev.uid !== uid) { const ph = (await this.store.kvGet(`gm:bidhold:${prev.uid}:${id}`)) as { amount: number; done?: string } | undefined; if (ph && !ph.done) { await this.post(prev.uid, 'release', ph.amount, `outbid:${id}`); await this.store.kvPut(`gm:bidhold:${prev.uid}:${id}`, { amount: ph.amount, done: 'refunded' }); } } // geçilen teklif sahibine anında tam iade
       if (!held) l.bidders = (l.bidders || 0) + 1; /* V4.3.79: farklı teklif veren sayısı (kimlik yok) */ l.top = { uid, amount: amt, at: this.now() }; l.bids = (l.bids || 0) + 1; l.price = amt; await this.store.kvPut(`gm:l:${id}`, l);
       await this.store.kvPut(`gm:mybid:${uid}:${id}`, { id, last: amt, at: this.now() }); await this.store.kvPut(`gm:bidlog:${id}:${this.now()}:${l.bids}`, { n: l.bids, amount: amt, at: this.now() }); // geçmişte kimlik yok
-      return { ok: true, top: amt, min: V2.minNextBid(l.startPrice ?? l.price, amt, cf.minBidInc), reserved: amt };
+      return { ok: true, top: amt, min: V2.minNextBid(l.startPrice ?? l.price, amt, cf.minBidInc), reserved: amt, left: await spendableGold(this.store, uid) };
     });
   }
   /** Tekliflerim: kullanıcının girdiği müzayedeler; durum sunucudan hesaplanır. */
