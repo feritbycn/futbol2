@@ -77,7 +77,7 @@ export class PlayerOps {
     });
   }
   private async names(uid: number, kind: 'user' | 'club', value?: string) { if (!value) return; const k = `nameh:${uid}`; const l = ((await this.store.kvGet(k)) as { kind: string; value: string; at: number }[] | undefined) || []; const last = [...l].reverse().find((x) => x.kind === kind); if (last?.value === value) return; l.push({ kind, value, at: this.now() }); await this.store.kvPut(k, l.slice(-40)); }
-  async addSuspect(s: Omit<Suspect, 'id' | 'at' | 'status'>) { const at = this.now(); const seq = (await this.store.kvUpdate<number>('susp:seq', (c) => (c ?? 0) + 1)) as number; const rec: Suspect = { ...s, id: `${pad(seq)}`, at, status: 'open' }; await this.store.kvPut(`susp:${rec.id}`, rec); return rec; }
+  async addSuspect(s: Omit<Suspect, 'id' | 'at' | 'status'>) { const same = (await this.store.kvList('susp:')).map((x) => x.value as Suspect).find((x) => x && x.uid === s.uid && x.kind === s.kind && x.detail === s.detail && x.status === 'open'); if (same) return same; /* aynı açık kayıt her eşitlemede tekrar yazılmaz (yönetici paneli şişmesin) */ const at = this.now(); const seq = (await this.store.kvUpdate<number>('susp:seq', (c) => (c ?? 0) + 1)) as number; const rec: Suspect = { ...s, id: `${pad(seq)}`, at, status: 'open' }; await this.store.kvPut(`susp:${rec.id}`, rec); return rec; }
 
   /** Yedek: JSON kayıt anlık görüntüsü. En fazla keepDaily gün + keepIntraday gün içi; yönetici yedekleri silinmez. */
   async backup(uid: number, data: string, by: 'client' | 'admin' | 'pre-restore' = 'client'): Promise<{ ok: true; ts: number } | { error: string }> {
