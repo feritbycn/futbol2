@@ -9,6 +9,7 @@ import { Icon, Modal, PlayerCard } from '../ui/common';
 import { Page } from './main';
 import { ProductArt } from '../ui/productArt';
 import { ProductPanel } from './productPanel';
+import { AppealResult } from '../ui/AppealResult';
 
 export const useCfgSync = () => { useEffect(() => { void D.syncCfg(); }, []); };
 export const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -97,7 +98,7 @@ export function Discipline() {
       {tab === 'store' && <ProductPanel mode="store" />}
       {tab === 'inv' && <ProductPanel mode="inv" />}
       {tab === 'hist' && <div className="card">{d.hist.length === 0 && <p className="sm mut">{L('Kayıt yok.', 'No records.')}</p>}{d.hist.map((h, i) => <div key={i} className="sm" style={{ padding: '5px 0', borderBottom: '1px solid #ffffff14' }}><b>{h.id || '—'}</b> · {new Date(h.t).toLocaleDateString()} {new Date(h.t).toLocaleTimeString()} · {h.ty}{h.name ? ` · ${h.name}` : ''} · {h.msg}{h.p?.after !== undefined ? ` (${h.p.before}→${h.p.after})` : ''}{h.diamonds ? ` · ${h.diamonds} ${L('elmas', 'gems')}` : ''} · <span className="mut">{h.ver === 'server' ? L('sunucu doğrulamalı', 'server verified') : L('yerel', 'local')}</span></div>)}</div>}
-      {res && <Modal onClose={() => setRes(null)}><h3 style={{ marginTop: 0 }}>{({ accepted: L('İtiraz kabul edildi', 'Appeal accepted'), partial: L('İtiraz kısmen kabul edildi', 'Appeal partly accepted'), rejected: L('İtiraz reddedildi', 'Appeal rejected') } as any)[res.result]}</h3><p className="sm">{res.name}: {res.before} → {res.after} {L('maç', 'match')}</p><div className="sm mut">{L('Değerlendirme etkenleri', 'Factors')}:</div>{res.factors.filter((f: S.Factor) => f.key !== 'base' && f.delta !== 0).map((f: S.Factor) => <div key={f.key} className="sm">{({ severity: L('Olayın ağırlığı', 'Severity'), foul: L('Faul türü ve maç kaydı', 'Foul type / match record'), referee: L('Hakem kararı', 'Referee'), history: L('Disiplin geçmişi', 'Discipline history'), timing: L('Kartın dakikası', 'Timing'), evidence: L('Savunma dosyası', 'Defense file'), random: L('Olay yorumu', 'Interpretation') } as any)[f.key]}: {f.delta > 0 ? '+' : ''}{f.delta}</div>)}</Modal>}
+      {res && <AppealResult info={res} onClose={() => setRes(null)} />}
       {confirm && cp && <Modal onClose={() => setConfirm(null)}><h3 style={{ marginTop: 0 }}>{confirm.kind === 'appeal' ? L('Ücretsiz itiraz', 'Free appeal') : L(PROD[confirm.prod!].tr, PROD[confirm.prod!].en)}</h3>
         <p className="sm">{cp.name} · {cp.suspension} {L('maç ceza', 'match ban')}. {confirm.kind === 'prod' ? L('Ürün envanterinden 1 adet kullanılacak ve ceza 1 maç azalacak. Onaylıyor musun?', '1 item will be used and the ban cut by 1 match. Confirm?') : L('Ceza başına tek hak. Sonuç tamamen kabul, kısmen kabul veya red olabilir. Savunma Dosyası varsa kullanılabilir.', 'One appeal per penalty. Outcome: accepted, partial or rejected.')}</p>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><button className="btn sec" onClick={() => setConfirm(null)}>{L('Vazgeç', 'Cancel')}</button>
