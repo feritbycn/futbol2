@@ -11,5 +11,5 @@ describe('V4.1.2 düzeltmeler', () => {
     expect(f('web-app/src/App.tsx')).toContain('refreshMe');
     const c = f('admin-panel/console.html'); expect(c).toContain('class="rhi"'); expect(c).toContain('h.at||h.ts');
   });
-  it('bildirim kartı biçimli toast', () => { expect(f('web-app/src/App.tsx')).toContain('toast-ic'); });
+  it('bildirim kartı biçimli toast', () => { expect(f('web-app/src/ui/Toast.tsx')).toContain('tst-ic'); expect(f('web-app/src/App.tsx')).toContain('<ToastHost />'); });
 });

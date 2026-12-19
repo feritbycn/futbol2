@@ -1,4 +1,6 @@
 import React, { useEffect, useSyncExternalStore } from 'react';
+import { toastPush } from '../game/toastMgr';
+import { adIncompleteSpec, type TSpec } from '../game/toastSpecs';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
@@ -20,9 +22,9 @@ export function AdOverlay() {
 export function useAdWatch() {
   const mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
   useEffect(() => { void A.resumePending((o) => { const r = mut((x: G.Save) => A.applyReward(x, o)) as D.R; notify(r.ok ? 'OK' : errTxt(r.err)); }); }, []);
-  return async (req: A.AdReq, ok?: (r: D.R) => string): Promise<boolean> => {
+  return async (req: A.AdReq, ok?: (r: D.R) => string | TSpec): Promise<boolean> => {
     const r = await A.playAd(req);
-    if (!r.ok) { notify(r.err === 'verification_pending' ? L('Doğrulama bekleniyor; onaylanınca ödül otomatik uygulanır.', 'Verification pending; the reward applies automatically once confirmed.') : r.err === 'no_fill' ? L('Şu an gösterilecek reklam yok. Hakkın harcanmadı.', 'No ad available. Your quota was not used.') : errTxt(r.err)); return false; }
-    D.setVerified(r.verified); const x = mut((s: G.Save) => A.applyReward(s, req)) as D.R; notify(x.ok ? (ok ? ok(x) : 'OK') : errTxt(x.err)); return x.ok;
+    if (!r.ok) { if (r.err === 'verification_pending') toastPush({ cat: 'warning', title: L('DOĞRULAMA BEKLENİYOR', 'VERIFYING'), msg: L('Onaylanınca ödül otomatik uygulanır.', 'The reward applies automatically once confirmed.'), key: `adv:${req.cat}` }); else if (r.err === 'no_fill') toastPush(adIncompleteSpec(req.cat, r.err, getLang() === 'tr')); else notify(errTxt(r.err)); return false; }
+    D.setVerified(r.verified); const x = mut((s: G.Save) => A.applyReward(s, req)) as D.R; if (x.ok) { const o = ok ? ok(x) : 'OK'; if (typeof o === 'string') notify(o); else toastPush(o); } else notify(errTxt(x.err)); return x.ok;
   };
 }

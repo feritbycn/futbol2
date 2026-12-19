@@ -28,7 +28,7 @@ export function MatchToast() {
     <span className="mt-body"><b className="mt-label">{t.label}</b><span className="mt-x"><VarReasonIcon k={v.reasonIcon} size={13} /> {t.extra}{t.who ? ` · ${t.who}` : ''}</span>{v.phase === 'review' && <span className="vt-st">{v.decision}<i className="vt-dots" /></span>}</span>
     {v.phase === 'review' && <span className="vt-bar"><i /></span>}
   </div></div>; }
-  return <div className="mt-layer" style={{ top }} aria-live="polite" role="status"><div ref={ref} key={t.id} className={`mt mt-${t.kind}${out ? ' mt-out' : ''}${canOpen ? ' mt-click' : ''}`} data-kind={t.kind} role={canOpen ? 'button' : undefined} onClick={canOpen ? openP : undefined}>
+  return <div className="mt-layer" style={{ top }} aria-live="polite" role="status"><div ref={ref} key={t.id} className={`mt mt-${t.kind}${out ? ' mt-out' : ''}${canOpen ? ' mt-click' : ''}`} data-kind={t.kind} style={{ ['--mtd' as any]: `${t.dur || 3000}ms` }} role={canOpen ? 'button' : undefined} onClick={canOpen ? openP : undefined}>
     <span className="mt-ic">{TONE[t.kind] ? <Whistle tone={TONE[t.kind]!} size={26} /> : t.kind === 'yellow' || t.kind === 'red' ? <i className="mt-card" /> : GLYPH[t.kind]}</span>
     <span className="mt-body"><b className="mt-label">{t.label}</b>{t.who && <span className="mt-who">{t.who}</span>}{t.extra && <span className="mt-x">{t.extra}{t.kind === 'halftime' && t.until ? <> <Count until={t.until} /></> : null}</span>}</span>
     <span className="mt-min">{t.min}</span>

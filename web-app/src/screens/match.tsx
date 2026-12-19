@@ -1,4 +1,6 @@
 import * as FIN from '../game/finReport';
+import { toastPush, useToasts } from '../game/toastMgr';
+import { tacticSpec } from '../game/toastSpecs';
 import { SeasonFinanceReport } from '../ui/SeasonFinanceReport';
 import { SponsorStrip } from '../ui/SponsorStrip';
 import * as MD from '../game/matchday';
@@ -202,7 +204,8 @@ function LiveView({ sv }: { sv: MS.Svc }) {
   const advice: TAdvice | null = useMemo(() => adviseTactic(snap.tactics[mySide] as Tactics, snap.tactics[oppSide] as Tactics, parseInt(String(engine.displayMinute), 10) || 0, snap.score[mySide === 'home' ? 0 : 1], snap.score[mySide === 'home' ? 1 : 0]), [engine.displayMinute, JSON.stringify(snap.tactics), snap.score[0], snap.score[1], mySide]); // eslint-disable-line react-hooks/exhaustive-deps
   const [advSeen, setAdvSeen] = useState('');
   const oppTacSig = JSON.stringify(snap.tactics[oppSide]); const oppTacRef = useRef(oppTacSig);
-  useEffect(() => { if (oppTacRef.current !== oppTacSig) { oppTacRef.current = oppTacSig; useStore.getState().notify(tr ? `Rakip taktik değiştirdi · ${engine.displayMinute}'` : `Opponent changed tactics · ${engine.displayMinute}'`); } }, [oppTacSig]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (oppTacRef.current !== oppTacSig) { oppTacRef.current = oppTacSig; if (!sv.finished) toastPush(tacticSpec(String(engine.displayMinute), sv.id, oppTacSig, tr)); } }, [oppTacSig]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (sv.finished) useToasts.getState().clearMatch(sv.id); }, [sv.finished]); useEffect(() => () => useToasts.getState().clearMatch(), []); // maç bitince/ekrandan çıkınca eski maç toast'ları silinir
   const myActive = snap.lineups.filter((l) => l.side === mySide && l.active && !l.sentOff); const bench = snap.lineups.filter((l) => l.side === mySide && !l.active && !l.sentOff);
   const byId = new Map([...home.lineup.map((l) => l.player), ...home.bench, ...away.lineup.map((l) => l.player), ...away.bench].map((p) => [p.id, p]));
   const [subOut, setSubOut] = useState('');

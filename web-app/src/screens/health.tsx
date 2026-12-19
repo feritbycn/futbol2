@@ -1,4 +1,6 @@
 import * as IRT from '../game/injuryRt';
+import { toastPush } from '../game/toastMgr';
+import { medicalSpec } from '../game/toastSpecs';
 import React, { useEffect, useState } from 'react';
 import * as S from '@fi/shared';
 import { getLang } from '../i18n';
@@ -25,7 +27,7 @@ export function HealthCenter() {
   const cfg = D.cfgOf(s), d = D.disc(s), inj = s.players.filter((p) => p.injury); const [days, setDays] = useState<number[]>([]); useEffect(() => { void D.upcomingOfficialDays(s).then(setDays); }, [s.round, s.season, inj.map((p) => p.id + p.injury!.matchesLeft).join()]);
   const mine = s.fixtures.filter((f) => !f.played && f.round >= s.round && (f.home === G.MY_ID || f.away === G.MY_ID)).sort((a, b) => a.round - b.round);
   const used = D.catUse(s, 'health'), pct = cfg.reward.healthPct + D.staffHealth(s);
-  const adw = useAdWatch(); const watch = (pid: string) => void adw({ cat: 'health', pid }, (r) => `${r.info.before} → ${r.info.after}`);
+  const adw = useAdWatch(); const watch = (pid: string) => { const nm = s.players.find((q) => q.id === pid)?.name || ''; void adw({ cat: 'health', pid }, (r) => medicalSpec(nm, (r as any).info?.before, (r as any).info?.after, getLang() === 'tr')); };
   return (
     <Page title={L('Sağlık Merkezi', 'Health Center')} back>
       <div className="card"><div className="row" style={{ justifyContent: 'space-between' }}><b>{L('Sakat futbolcu', 'Injured')}: {inj.length}</b><span className="sm mut">{L('Tedavi reklamı', 'Treatment ads')} {used}/{cfg.limits.health}</span></div>
@@ -46,7 +48,7 @@ export function HealthCenter() {
 function InjDetail({ p }: { p: G.Save['players'][number] }) {
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const c = IC.caseOf(s, p); const [busy, setBusy] = useState(false); if (!c) return null; const cfg = D.cfgOf(s); const lang = getLang() === 'tr' ? 'tr' : 'en';
   const hist = D.disc(s).hist.filter((h: any) => h.pid === p.id).slice(0, 5); const after = IC.planAfter(c.left, c.type);
-  const plan = async () => { if (IC.planAfter(c.left, c.type) >= c.left) { notify(errTxt('min_reached')); return; } setBusy(true); try { for (let i = 0; i < 2; i++) { const r = await A.playAd({ cat: 'health', pid: p.id }); if (!r.ok) { notify(L('Reklam tamamlanmadı; plan uygulanmadı, hak harcanmadı.', 'Ad not completed; plan not applied, nothing spent.')); return; } } const r = mut((x: G.Save) => IC.intensivePlan(x, p.id, { day: (y) => D.rollDay(y), limitHealth: D.cfgOf(x).limits.health, limitTotal: D.cfgOf(x).totalAdsPerDay })) as any; notify(r.ok ? `${r.before} → ${r.after} ${L('maç', 'match')}` : errTxt(r.err)); } finally { setBusy(false); } };
+  const plan = async () => { if (IC.planAfter(c.left, c.type) >= c.left) { notify(errTxt('min_reached')); return; } setBusy(true); try { for (let i = 0; i < 2; i++) { const r = await A.playAd({ cat: 'health', pid: p.id }); if (!r.ok) { toastPush({ cat: 'warning', title: L('REKLAM TAMAMLANMADI', 'AD NOT COMPLETED'), msg: L('Plan uygulanmadı, hak harcanmadı.', 'Plan not applied, nothing spent.'), key: 'ad:plan' }); return; } } const r = mut((x: G.Save) => IC.intensivePlan(x, p.id, { day: (y) => D.rollDay(y), limitHealth: D.cfgOf(x).limits.health, limitTotal: D.cfgOf(x).totalAdsPerDay })) as any; if (r.ok) toastPush(medicalSpec(p.name, r.before, r.after, lang === 'tr')); else notify(errTxt(r.err)); } finally { setBusy(false); } };
   return <div className="sm" style={{ marginTop: 6, borderTop: '1px solid var(--line,#333)', paddingTop: 6 }}>
     <div>{L('Ağırlık', 'Severity')}: <b>{{ light: L('Hafif', 'Light'), medium: L('Orta', 'Medium'), serious: L('Ağır', 'Serious') }[c.severity]}</b> • {L('Normal iyileşme', 'Normal recovery')}: {c.normalLeft} {L('maç', 'match')} (~{IC.daysFor(c.normalLeft)} {L('gün', 'days')}) • {L('Güncel', 'Current')}: <b>{c.left} {L('maç', 'match')}</b> (~{IC.daysFor(c.left)} {L('gün', 'days')})</div>
     <div>{L('Başlangıç', 'Started')}: {L('Sezon', 'Season')} {c.startSeason}, {L('hafta', 'week')} {c.startRound} • {L('Minimum güvenli oyun', 'Min safe play')}: {c.minSafe} {L('maç', 'match')} • {L('Sağlık ekibi etkisi', 'Medical staff')}: %{D.staffHealth(s)}</div>

@@ -8,6 +8,7 @@ import { setLang, getLang } from '../i18n';
 import * as Guide from './guide';
 import * as MG from './memguard';
 import { routeNotify } from './alerts';
+import { toastPush } from './toastMgr';
 
 export type Screen = string;
 export interface Fx { kind: string; title: string; sub?: string; player?: any; trophy?: string; }
@@ -38,14 +39,14 @@ export const useStore = create<Store>((set, get) => ({
     const cur = get().save; if (!cur) return;
     const s = structuredClone(cur); const tp = MG.verify(cur); if (tp) { Object.assign(s, tp.fix); } /* dışarıdan yazılan değer geri alınır; bayrak sunucuya bildirilir */ const r = f(s); let lockedMsg = false; try { lockedMsg = MD.enforce(cur, s); } catch { /* */ } try { TR.tick(s); NL.sync(s); } catch { /* */ } queueSave(s, s.round !== cur.round);
       MG.update(s); set({ save: s, notifCount: NL.unreadTotal(s) });
-      if (lockedMsg) { set({ toast: MD.LOCK_MSG }); setTimeout(() => { if (get().toast === MD.LOCK_MSG) set({ toast: null }); }, 2600); }
+      if (lockedMsg) { toastPush({ cat: 'warning', title: 'KADRO KİLİTLENDİ', msg: MD.LOCK_MSG, key: 'lock:squad' }); }
       if (s.managerLevel > cur.managerLevel) { const f = { kind: 'levelUp', title: 'fx.levelUp', sub: String(s.managerLevel) } as any; if (OPENING.has(get().screen as string)) pendingFx = f; else set({ fx: f }); } // açılış ekranındayken efekt bekletilir
       return r;
   },
   go: (screen, params) => set((st) => { if (st.save) try { Guide.visit(st.save, screen as string); } catch { /* */ } return { stack: [...st.stack, st.screen], screen, params }; }),
   back: () => set((st) => { const p = st.stack[st.stack.length - 1]; return p ? { screen: p, stack: st.stack.slice(0, -1), params: null } : st; }),
   root: (screen) => set({ screen, stack: [], params: null }),
-  notify: (m) => { if (routeNotify(m, getLang() === 'tr' ? 'tr' : 'en') === 'alert') return; set({ toast: m }); setTimeout(() => { if (get().toast === m) set({ toast: null }); }, 2600); },
+  notify: (m) => { if (routeNotify(m, getLang() === 'tr' ? 'tr' : 'en') === 'alert') return; toastPush({ msg: m }); },
   reset: () => { wipe(); set({ save: null, screen: 'lang', stack: [] }); },
 }));
 

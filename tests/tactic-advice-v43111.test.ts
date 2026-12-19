@@ -21,6 +21,6 @@ describe('V4.3.111 önerilen taktik', () => {
   });
   it('arayüz: buton, panel, uygula ve kapat var', () => {
     const m = readFileSync('web-app/src/screens/match.tsx', 'utf8');
-    expect(m).toContain("setPanel('advice')"); expect(m).toContain('Önerilen Taktiği Uygula'); expect(m).toContain('Taktik önerisi'); expect(m).toContain("cmd({ type: 'tactics', patch: advice.patch })"); expect(m).toContain('Rakip taktik değiştirdi');
+    expect(m).toContain("setPanel('advice')"); expect(m).toContain('Önerilen Taktiği Uygula'); expect(m).toContain('Taktik önerisi'); expect(m).toContain("cmd({ type: 'tactics', patch: advice.patch })"); expect(readFileSync('web-app/src/game/toastSpecs.ts', 'utf8')).toContain('Rakip taktiğini değiştirdi'); expect(m).toContain('tacticSpec(');
   });
 });

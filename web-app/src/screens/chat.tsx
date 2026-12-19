@@ -1,4 +1,5 @@
 // Aşama 89: tam sayfa Sohbet (oyunun kendi navigasyonu içinde; panel/pencere yok). Sekmeler: Global / Klan / Özel Mesajlar, ayrı okunmamış sayaçları.
+import { toastPush } from '../game/toastMgr';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -19,10 +20,8 @@ type Msg = { id: number; ts: number; uid: number; name: string; body: string; rt
 const crest = (cr: any) => (cr ? { colors: ['#294a9a', '#f2c14e'] as [string, string], emblem: { shape: 0, icon: 0, pattern: 0 }, ...cr } : null);
 /** Üst orta, tek örnekli turuncu kenarlıklı toast: üst üste binmez (metin güncellenir), ~3 sn sonra kapanır, ekranı karartmaz, yerleşimi etkilemez. */
 function useToast() {
-  const [w, setW] = useState<{ txt: string; k: number } | null>(null); const tm = useRef<any>(null);
-  const show = useCallback((txt: string) => { clearTimeout(tm.current); setW((c) => ({ txt, k: (c?.k || 0) + 1 })); tm.current = setTimeout(() => setW(null), 3000); }, []);
-  useEffect(() => () => clearTimeout(tm.current), []);
-  return { w, show };
+  const show = useCallback((txt: string) => { toastPush({ cat: 'warning', title: L('SOHBET', 'CHAT'), msg: txt.replace(/^⏱\s*/, ''), key: 'chat:wait', screen: 'chat' }); }, []);
+  return { w: null as null | { txt: string; k: number }, show };
 }
 /** Takım logosu: oyuncunun seçtiği logo → amblem → (yalnız hiçbiri yoksa) baş harf. */
 function TeamLogo({ cr, name, size = 32 }: { cr: any; name: string; size?: number }) {
@@ -92,7 +91,7 @@ export function ChatScreen() {
   const noClan = tab === 'clan' && err === 'no_clan'; const showList = !(tab === 'dm' && !peer) && !noClan;
   return <Page title={L('Sohbet', 'Chat')} back>
     <div className="chat-page">
-      {w && <div key={w.k} className="ch-toast" role="status">⏱ {w.txt}</div>}
+      
       <div className="ch-tabs" role="tablist">{TABS.filter(([k]) => cfg?.channels?.[k] !== false).map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { useChat.setState({ tab: k }); setPeer(null); }}>{n}{by[k] > 0 && <i className="dot">{unreadLabel(by[k])}</i>}</button>)}</div>
       {tab === 'dm' && peer && <div className="ch-peer"><button className="btn sec sm" onClick={() => { setPeer(null); void pollChat(); }}>← {L('Sohbetler', 'Chats')}</button><span className="ch-av sm"><TeamLogo cr={peer.cr} name={peer.name} size={26} /></span><FxTag id={peer.clan?.id} tag={peer.clan?.tag} /><b className="ch-nm"><FxName kind="user" id={peer.id}>{peer.name}</FxName></b></div>}
       {noClan && <div className="card ch-note"><b>{L('Klan sohbeti', 'Clan chat')}</b><p className="sm">{L('Klan sohbetini kullanmak için bir klana üye olmalısın. Klan sayfasından klanlara göz atıp başvurabilir veya yeni klan kurabilirsin.', 'Join a clan to use clan chat.')}</p><button className="btn" onClick={() => go('clan')}>{L('Klan sayfasına git', 'Go to clans')}</button></div>}

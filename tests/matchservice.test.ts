@@ -1,4 +1,5 @@
 import { VC, mergeVarCfg } from '../web-app/src/game/varCfg';
+import { useToasts } from '../web-app/src/game/toastMgr';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { simulateMatch } from '@fi/match-engine';
 import * as G from '../web-app/src/game/state';
@@ -88,8 +89,8 @@ describe('5/64 maç kurtarma ve devam', () => {
   });
   it('saat geri alındı: ilerleme sınırlı (maç ilerlemez) ve anomali görünür; saat çok ileri: telafi üst sınırlı ve anomali işaretli', () => {
     const f = fxOf(); MS.start(f.id, T0); MS.advance(T0 + 8_000); const t = MS.get()!.engine.tick; MS.persist(true, T0 + 8_000); crash();
-    const back = MS.recover(T0 - 3_600_000); expect(back.anomaly?.kind).toBe('clock_back'); expect(MS.get()!.engine.tick).toBe(t); expect(String(useStore.getState().toast)).toMatch(/geri alınmış/);
-    MS.reset(); init(); ls.clear(); MS.start(fxOf().id, T0); MS.advance(T0 + 8_000); MS.persist(true, T0 + 8_000); crash(); const msgs: string[] = []; const un = useStore.subscribe((st) => { if (st.toast) msgs.push(st.toast); }); const fwd = MS.recover(T0 + 8_000 + 48 * 3600_000); un(); expect(fwd.anomaly?.kind).toBe('clock_forward'); expect(msgs.some((m) => /ileri alınmış/.test(m))).toBe(true); expect(fwd.caughtUp!).toBeGreaterThan(0);
+    const back = MS.recover(T0 - 3_600_000); expect(back.anomaly?.kind).toBe('clock_back'); expect(MS.get()!.engine.tick).toBe(t); expect(String(useToasts.getState().cur?.msg)).toMatch(/geri alınmış/);
+    MS.reset(); init(); ls.clear(); MS.start(fxOf().id, T0); MS.advance(T0 + 8_000); MS.persist(true, T0 + 8_000); crash(); useToasts.getState().clearAll(); const msgs: string[] = []; const un = useToasts.subscribe((st) => { if (st.cur) msgs.push(st.cur.msg); }); const fwd = MS.recover(T0 + 8_000 + 48 * 3600_000); un(); expect(fwd.anomaly?.kind).toBe('clock_forward'); expect(msgs.some((m) => /ileri alınmış/.test(m))).toBe(true); expect(fwd.caughtUp!).toBeGreaterThan(0);
   });
   it('duraklatılmış maç kapanıp açılınca telafi edilmez; bozuk/kurcalanmış kayıt reddedilir ve maç oynanmamış kalır', () => {
     MS.start(fxOf().id, T0); MS.advance(T0 + 8_000); MS.setPaused(true); const t = MS.get()!.engine.tick; crash(); MS.recover(T0 + 60 * 60_000); expect(MS.get()!.engine.tick).toBe(t); expect(MS.get()!.paused).toBe(true);
