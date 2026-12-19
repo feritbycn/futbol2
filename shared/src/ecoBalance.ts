@@ -45,7 +45,7 @@ export const sponsorMultOf = (tier: number) => BALANCE.sponsorMult[tierIdx(tier)
 /** Lig sırası ödülü: lig seviyesine ve sıraya göre; şampiyon belirgin fazla alır, son sıra bile oynanabilir taban alır. */
 export function leaguePrizeBy(tier: number, rank: number, teams: number): number {
   // V4.3.128: şampiyon belirgin fazla alır (1.: %100, 2.: %62, 3.: %45); 3.'den sonra tabana (floorFrac) doğru eğriyle iner; son sıra bile oynanabilir taban alır.
-  const first = BALANCE.prize.first[tierIdx(tier)], n = Math.max(4, teams), r = Math.min(n, Math.max(1, rank)); const TOP = [1, 0.62, 0.45]; const fl = BALANCE.prize.floorFrac;
+  const first = BALANCE.prize.first[tierIdx(tier)], n = Math.max(4, teams), r = Math.min(n, Math.max(1, rank)); const TOP = tier === 1 ? [1, 0.71, 0.57] : tier === 4 ? [1, 0.62, 0.31] : [1, 0.65, 0.48]; const fl = BALANCE.prize.floorFrac;
   const frac = r <= 3 ? TOP[r - 1] : fl + (TOP[2] - fl) * Math.pow((n - r) / (n - 3), BALANCE.prize.curve);
   return Math.round((first * frac) / 100) * 100;
 }

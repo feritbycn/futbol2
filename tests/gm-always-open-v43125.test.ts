@@ -1,3 +1,4 @@
+import { seedMarketCard } from './verifiedMarketFixture';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as S from '@fi/shared';
@@ -10,7 +11,7 @@ const buyer = () => { for (let i = 0; i < 500; i++) { const u = `b${i}`; if (S.p
 describe('V4.3.125 Global Pazar 7/24 açık', () => {
   it('yıl boyunca her ay (eski kapalı dönemler dahil) ilan verme ve satın alma çalışır; pencere kaynağı yok', async () => {
     for (let m = 0; m < 12; m++) {
-      let t = Date.UTC(2026, m, 15, 3, 0, 0); const g = new GlobalMarket(new MemoryStore() as any, () => t, () => 0.5); g.strictCards = true; const b = buyer(); const p = rngp(70, m);
+      let t = Date.UTC(2026, m, 15, 3, 0, 0); const g = new GlobalMarket(new MemoryStore() as any, () => t, () => 0.5); g.strictCards = true; const b = buyer(); const p = rngp(70, m); await seedMarketCard(g,'s1',p);
       const lr: any = await g.list('s1', { assetId: p.id, source: 'paid_pack', snap: snapOf(p), price: 100_000, card: p, kind: 'fixed', hours: 24 } as any); expect(lr.err).not.toBe('window_closed'); expect(lr.ok).toBe(true);
       t += 310_000; await g.earn(b, 1_000_000, 'f' + m); const it: any = ((await g.browse(b, { tab: 'fixed' } as any)) as any).items[0]; const r: any = await g.buy(b, it.id, it.price); expect(r.err).not.toBe('window_closed'); expect(r.ok).toBe(true);
     }

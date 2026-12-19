@@ -10,7 +10,7 @@ const snapOf = (p: any) => ({ name: p.name, ovr: p.ovr, age: p.age, potential: p
 const others = () => { const out: string[] = []; for (let i = 0; i < 500 && out.length < 1; i++) { const u = `b${i}`; if (S.poolFor(u) !== S.poolFor('s1')) out.push(u); } return out; };
 describe('V4.3.85 alış fiyatı kaydı ve gösterimi', () => {
   it('sunucu kutusu fiyatı taşır; istemci gmCost kaydeder; satılınca silinir; transfer alımı purchases ile de görünür', async () => {
-    let t = 1_700_000_040_000; const g = new GlobalMarket(new MemoryStore() as any, () => t, () => 0.5); g.strictCards = true; const [b] = others(); const p = rngp(75, 5);
+    let t = 1_700_000_040_000; const st = new MemoryStore(); const g = new GlobalMarket(st as any, () => t, () => 0.5); g.strictCards = true; const [b] = others(); const p = rngp(75, 5); await st.kvPut('cardreg:'+p.id,{owner:'s1',legacy:false,card:p,hist:[]});
     await g.list('s1', { assetId: p.id, source: 'paid_pack', snap: snapOf(p), price: 200_000, card: p, kind: 'fixed', hours: 24 } as any); t += 310_000; await g.earn(b, 1_000_000, 'f1');
     const it: any = ((await g.browse(b, { tab: 'sale' })) as any).items[0]; expect((await g.buy(b, it.id, it.price)).ok).toBe(true);
     const box: any = await g.inbox(b); expect(box.receive[0].price).toBe(it.price);

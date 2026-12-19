@@ -4,6 +4,8 @@ import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
 import * as D from '../game/discipline';
+import { showResult } from '../game/resultMgr';
+import { productApplied, meterOk } from '../game/resultSpecs';
 import * as Lk from '../game/locker';
 import { Icon, Modal, PlayerCard } from '../ui/common';
 import { Page } from './main';
@@ -20,11 +22,11 @@ export function FitnessCenter() {
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [pick, setPick] = useState<string | null>(null); const [shop, setShop] = useState<'energy' | 'morale' | null>(null); 
   const cfg = D.cfgOf(s), d = D.disc(s);
   const p = pick ? s.players.find((x) => x.id === pick) : null; const list = s.players.slice().sort((a, b) => a.fitness - b.fitness);
-  const adw = useAdWatch(); const watch = (cat: 'fitness' | 'morale', pid: string) => void adw({ cat, pid }, (r) => `${r.info.before} → ${r.info.after}`);
+  const adw = useAdWatch(); const watch = (cat: 'fitness' | 'morale', pid: string) => void adw({ cat, pid }, (r) => { const sp = meterOk({ player: s.players.find((x) => x.id === pid)?.name, productName: L('Reklam ödülü', 'Ad reward') }, cat, r.info.before, r.info.after); return { ...sp, spent: { text: L('1 reklam hakkı kullanıldı.', '1 ad view used.'), tone: 'info' as const } }; });
   const use = (k: S.ProductId, pid?: string) => {
     const pl = pid ? s.players.find((x) => x.id === pid) : undefined; const val = cfg.effects[k], cat = S.DISC_PRODUCTS[k].cat;
     const prev = pl ? (cat === 'energy' ? `${Math.round(pl.fitness)} → ${Math.min(100, Math.round(pl.fitness) + val)}` : `${Math.round(pl.morale)} → ${Math.max(Math.round(pl.morale), Math.min(D.moraleLimit(s, pl), Math.round(pl.morale) + val))}`) : L('Uygun kadrodaki oyuncular', 'Eligible squad');
-    ask({ product: k, target: pl?.name, detail: prev, ok: () => { void D.shopTx('use', k, (tx) => mut((x: G.Save) => D.applyProduct(x, k, pid, tx)) as D.R).then((r) => notify(r.ok ? (pid ? `${r.info.before} → ${r.info.after}` : `${r.info.n} ${L('oyuncu', 'players')}`) : errTxt(r.err))); } });
+    ask({ product: k, target: pl?.name, detail: prev, ok: () => { void D.shopTx('use', k, (tx) => mut((x: G.Save) => D.applyProduct(x, k, pid, tx)) as D.R).then((r) => { const sp = productApplied(k, L(PROD[k].tr, PROD[k].en), pl, r); if (sp) showResult(sp); else notify(r.ok ? (pid ? `${r.info.before} → ${r.info.after}` : `${r.info.n} ${L('oyuncu', 'players')}`) : errTxt(r.err)); }); } });
   };
   const buy = (k: S.ProductId) => void D.shopTx('buy', k, (tx) => mut((x: G.Save) => D.buyProduct(x, k, tx)) as D.R, D.cfgOf(s).prices[k]).then((r) => notify(r.ok ? L('Satın alındı', 'Purchased') : errTxt(r.err)));
   return (

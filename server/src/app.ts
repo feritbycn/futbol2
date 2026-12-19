@@ -1,3 +1,4 @@
+import { initVerifiedClub, spendableGold } from './trust';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { LiveScore } from './liveScore';
 import { GlobalChat } from './chatSafety';
@@ -173,7 +174,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.131' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.132' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -234,7 +235,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const Club = z.object({ name: z.string().min(2).max(28), short: z.string().min(2).max(4), country: z.string().length(2), gender: z.enum(['M', 'F']), colors: z.tuple([z.string(), z.string()]), emblem: z.object({ shape: z.number(), icon: z.number(), pattern: z.number() }) });
   app.post('/api/club', auth, async (req, res) => {
     const p = Club.safeParse(req.body); if (!p.success) return res.status(400).json({ error: 'invalid' });
-    const u = (req as any).user; const had = await store.clubOf(u.id); const cl = await cnames.claim(u.id, p.data.name, { source: had ? 'sync' : 'create' }); if (!cl.ok) { if (!had) return res.status(cl.err === 'taken' ? 409 : 400).json({ error: cl.err === 'taken' ? 'club_name_taken' : 'club_name_invalid', reason: (cl as any).reason }); await cnames.adopt(u.id, p.data.name).catch(() => undefined); /* mevcut kayıtlar zorla değiştirilmez */ } else p.data.name = cl.value; await store.saveClub({ ...p.data, userId: u.id, seed: createRng(`${u.id}:${Date.now()}`).next().toString(36) }); dnames.forget(u.id); res.json({ ok: true }); // Kulüp adı benzersiz olmak zorunda değil
+    const u = (req as any).user; const had = await store.clubOf(u.id); const cl = await cnames.claim(u.id, p.data.name, { source: had ? 'sync' : 'create' }); if (!cl.ok) { if (!had) return res.status(cl.err === 'taken' ? 409 : 400).json({ error: cl.err === 'taken' ? 'club_name_taken' : 'club_name_invalid', reason: (cl as any).reason }); await cnames.adopt(u.id, p.data.name).catch(() => undefined); /* mevcut kayıtlar zorla değiştirilmez */ } else p.data.name = cl.value; await store.saveClub({ ...p.data, userId: u.id, seed: createRng(`${u.id}:${Date.now()}`).next().toString(36) }); if (!had) await initVerifiedClub(store, u.id); dnames.forget(u.id); res.json({ ok: true }); // Kulüp adı benzersiz olmak zorunda değil
   });
 
   /** Takım logosu eşitleme: yalnız görünüm (renk, amblem, katalogdaki logo kimliği). Takım adı kaydından bağımsızdır; ad çakışsa da logo görünür. */
@@ -365,7 +366,7 @@ export function createApp(store: Store, cfg: Cfg) {
   // V4.0.3: transfer dönemleri (online/klan; sunucu saati). İstemci yalnız görüntüler; işlem anında sunucu yeniden kontrol eder.
   const ct = new ClanTransfer(store, cfg.now || Date.now, clans);
   const vd = new VerbalDeals(store, cfg.now || Date.now);
-  const td = new TransferDeals(store, cfg.now || Date.now, tw, new RoutedWallet(new UserWallet(gm), ct));
+  const td = new TransferDeals(store, cfg.now || Date.now, tw, new RoutedWallet(new UserWallet(gm), ct)); td.verifiedListingsOnly = true;
   // V4.0.3 — çevrimiçi işlemler (teklif/açık artırma/ön anlaşma/kiralık/takas). Para ve sahiplik yalnız sunucuda; istemci tutar iddia edemez.
   const tdOn = async () => !!(await flags.all()).globalMarket;
   /** İşlem sahibi: kullanıcı ya da (body.as==='clan') kullanıcının klanı — klan adına işlem yetkisi (lider/atanmış görevli) her istekte sunucuda denetlenir. Klan içeren işlemde klan VE çevrimiçi dönem birlikte açık olmalı. */
@@ -386,7 +387,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const peerOf = (q: any, id: any) => (B(q).peerClan ? cKey(Number(id)) : uKey(String(id || '')));
   app.get('/api/td/mine', auth, async (q, r) => { if (!(await tdOn())) return r.json({ enabled: false, deals: [] }); const uid = String((q as any).user.id); r.json({ enabled: true, deals: await td.dealsOf(uKey(uid)), squad: await td.squadOf(uKey(uid)) }); });
   app.get('/api/td/history', auth, async (q, r) => r.json({ items: await td.history({ party: q.query.mine ? uKey(String((q as any).user.id)) : undefined, scope: 'online', limit: 100 }), top: await td.topTransfers({ scope: 'online', limit: 10 }) }));
-  app.post('/api/td/offer', auth, tdR(async (q, uid, P, sc) => { const l = await gm.listing(String(B(q).listingId || '')); if (!l || l.status !== 'active') return { ok: false, err: 'not_found' }; if (l.sellerId === uid && P === uKey(uid)) return { ok: false, err: 'own_asset' }; return td.placeOffer(sc, P, uid, { listingId: l.id, assetId: l.assetId, sellerParty: uKey(l.sellerId), snap: l.snap as any, listPrice: l.price, price: Number(B(q).price) }); })); // satıcı kimliği istemciye gitmez: ilandan sunucu çözer
+  app.post('/api/td/offer', auth, tdR(async (q, uid, P, sc) => { const l = await gm.listing(String(B(q).listingId || '')); if (!l || l.system || l.kind === 'auction' || l.status !== 'active' || l.expiresAt <= (cfg.now || Date.now)()) return { ok: false, err: 'not_found' }; if (l.sellerId === uid && P === uKey(uid)) return { ok: false, err: 'own_asset' }; return td.placeOffer(sc, P, uid, { listingId: l.id, assetId: l.assetId, sellerParty: uKey(l.sellerId), snap: l.snap as any, listPrice: l.price, price: Number(B(q).price) }); })); // satıcı kimliği istemciye gitmez: ilandan sunucu çözer
   app.post('/api/td/offer/respond', auth, tdR(async (q, uid, P, sc) => { if (P.startsWith('c:') && B(q).action === 'accept') { const d = await td.deal(String(B(q).id || '')); const cid = Number(P.slice(2)); if (d && (await ct.canAct(cid, Number(uid))) === 'agent' && d.price > (await ct.cfg(cid)).approvalAbove) return { ok: false, err: 'unauthorized' }; } return td.respondOffer(P, uid, String(B(q).id || ''), B(q).action, B(q).counter != null ? Number(B(q).counter) : undefined, { closeListing: closeL }); }));
   app.post('/api/td/offer/counter', auth, tdR(async (q, uid, P, sc) => td.answerCounter(P, uid, String(B(q).id || ''), !!B(q).accept, { closeListing: closeL })));
   app.post('/api/td/withdraw', auth, tdR(async (q, uid, P, sc) => td.withdraw(P, String(B(q).id || ''))));
@@ -499,7 +500,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const gmUser = (q: any) => (q as any).user.id as string;
   gm.audit = (e) => adminAuth.audit(e);
   { const sw = () => { void gm.sweep().catch(() => undefined); }; setInterval(sw, 60_000).unref?.(); } // süresi dolan ilanların kilidi otomatik açılsın
-  gm.systemListings = true; gm.strictCards = true; gm.legacyCfg = { perDay: 5, lifetime: 60, holdMs: 24 * 3_600_000, highOvr: 88 }; // üretimde kart tutarlılık denetimi açık
+  gm.systemListings = true; gm.strictCards = true; // üretimde kart tutarlılık denetimi açık
   gm.levelOf = async (uid) => levelOf(store, Number(uid));
   gm.blockedWhy = async (a: string, b: string): Promise<string | null> => { const A = Number(a), B = Number(b); if (!A || !B || A === B) return null; const c = await gm.cfg(); const now = (cfg.now || Date.now)();
     const fr = await socialSvc?.list(A).then((x: any) => (x.friends || []).some((f: any) => Number(f.id) === B)).catch(() => false); if (fr) return 'friends';
@@ -520,7 +521,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/gm/inbox', auth, async (q, r) => r.json(await gm.inbox(gmUser(q))));
   app.post('/api/gm/inbox/ack', auth, async (q, r) => r.json({ ok: true, n: await gm.ack(gmUser(q), Array.isArray(q.body?.ids) ? q.body.ids.map(String) : []) }));
   app.get('/api/gm/mine', auth, async (q, r) => r.json({ items: await gm.mine(gmUser(q)) }));
-  app.get('/api/gm/balance', auth, async (q, r) => r.json({ balance: await gm.balance(gmUser(q)) }));
+  app.get('/api/gm/balance', auth, async (q, r) => r.json({ balance: await gm.balance(gmUser(q)), spendable: await spendableGold(store, gmUser(q)) }));
   app.get('/api/gm/ledger', auth, async (q, r) => r.json({ items: (await gm.ledger(gmUser(q))).slice(0, 100) }));
   app.get('/api/gm/stats', auth, async (q, r) => { const pos = String(q.query.pos || ''); r.json({ d7: await gm.priceStats(pos, 7), d30: await gm.priceStats(pos, 30) }); });
   app.get('/api/gm/value', auth, async (q, r) => { const x = q.query as any; const ovr = Number(x.ovr), age = Number(x.age), pos = String(x.pos || ''); if (!pos || !Number.isFinite(ovr) || !Number.isFinite(age)) return r.status(400).json({ ok: false, err: 'bad_input' }); r.json({ ok: true, ...(await gm.valueAnalysis({ pos, ovr, age })), cfg: { commissionPct: (await gm.cfg()).commissionPct, hold24h: (await gm.cfg()).hold24h, holdHours: (await gm.cfg()).holdHours, bandEnabled: (await gm.cfg()).bandEnabled } }); });
@@ -534,11 +535,12 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/admin/market/review', admin, async (q, r) => { const o = await mops.review(String(q.body?.id || ''), q.body?.status, String(q.body?.reason || ''), who(q)); r.status(o.ok ? 200 : 400).json(o); });
   app.get('/admin/market/ledger', admin, async (_q, r) => r.json({ currencies: await mops.currencyLedger() }));
   app.get('/admin/market/retention', admin, async (_q, r) => r.json(await mops.retention()));
+  app.post('/admin/gm/card-approve', admin, async (q,r) => { const o = await gm.approveCard(String(q.body?.uid || ''), q.body?.card, String(q.body?.reason || '').slice(0,300), who(q)); r.status(o.ok ? 200 : 400).json(o); });
   app.get('/admin/gm/cfg', admin, async (_q, r) => r.json({ cfg: await gm.cfg() }));
   app.put('/admin/gm/cfg', admin, async (q, r) => { const o = await gm.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   app.get('/api/gm/favs', auth, async (q, r) => r.json(await gm.favItems(gmUser(q))));
   app.post('/api/gm/fav', auth, async (q, r) => { await gm.fav(gmUser(q), String(q.body?.id || ''), !!q.body?.on); r.json({ ok: true }); });
-  app.post('/api/gm/test-credit', auth, async (q, r) => { if (process.env.GM_TEST_MODE !== '1') return r.status(403).json({ ok: false, err: 'test_mode_off' }); r.json({ ok: await gm.earn(gmUser(q), 1_000_000, `test:${gmUser(q)}:${Math.floor((cfg.now || Date.now)() / 86400_000)}`) }); });
+  app.post('/api/gm/test-credit', auth, async (q, r) => { if (process.env.NODE_ENV !== 'test' || process.env.GM_TEST_MODE !== '1') return r.status(403).json({ ok: false, err: 'test_mode_off' }); r.json({ ok: await gm.earn(gmUser(q), 1_000_000, `test:${gmUser(q)}:${Math.floor((cfg.now || Date.now)() / 86400_000)}`) }); });
   // 27: kurgusal karar PDF'i (kimlik doğrulamalı, sunucuda üretilir; girdi sınırlandırılır)
   app.post('/api/fdk/pdf', auth, async (q, r) => { try { const buf = await buildPdf(q.body || {}); r.setHeader('Content-Type', 'application/pdf'); r.setHeader('Content-Disposition', `inline; filename="fdk-${String(q.body?.no || 'karar').replace(/[^A-Za-z0-9_-]/g, '')}.pdf"`); r.setHeader('Cache-Control', 'private, no-store'); r.send(buf); } catch { r.status(500).json({ error: 'pdf_failed' }); } });
   app.get('/api/clock', async (q, r) => { const c = await clockCfgNow(); const now = (cfg.now || Date.now)(); const st = Number(q.query.start); r.json({ now, cfg: c, day: isFinite(st) && st > 0 ? S.careerDay(st, now, c) : undefined, nextDayIn: isFinite(st) && st > 0 ? S.nextDayIn(st, now, c) : undefined, trDay: S.trDayKey(now) }); });

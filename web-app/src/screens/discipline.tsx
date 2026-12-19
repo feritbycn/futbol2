@@ -9,7 +9,9 @@ import { Icon, Modal, PlayerCard } from '../ui/common';
 import { Page } from './main';
 import { ProductArt } from '../ui/productArt';
 import { ProductPanel } from './productPanel';
-import { AppealResult } from '../ui/AppealResult';
+import { AppealResult, appealSpec } from '../ui/AppealResult';
+import { showResult } from '../game/resultMgr';
+import { failSpec, penaltyProductOk } from '../game/resultSpecs';
 
 export const useCfgSync = () => { useEffect(() => { void D.syncCfg(); }, []); };
 export const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -48,7 +50,7 @@ function ClanCards() {
   const load = async () => { const { api, getSess } = await import('../game/online'); if (!getSess()) return; const r = await api('GET', '/api/war/discipline'); if (r.ok) setD(r.data); };
   useEffect(() => { void load(); }, []);
   if (!d || (d.history.length === 0 && !d.ban.war && !d.ban.tourney)) return null;
-  const appeal = async (id: string) => { setBusy(true); const { api } = await import('../game/online'); const r = await api('POST', '/api/war/discipline/appeal', { id }); setBusy(false); notify(r.ok ? ({ accepted: L('İtiraz kabul edildi', 'Appeal accepted'), partial: L('Kısmen kabul: 1 maç azaldı', 'Partly accepted: -1 match'), rejected: L('İtiraz reddedildi', 'Appeal rejected') } as any)[r.data.result] : errTxt(r.data?.error)); void load(); };
+  const appeal = async (id: string) => { setBusy(true); const { api } = await import('../game/online'); const r = await api('POST', '/api/war/discipline/appeal', { id }); setBusy(false); if (r.ok && r.data?.result) { const h0 = d.history.find((x: any) => x.id === id); showResult(appealSpec({ result: r.data.result, before: Number(r.data.before) || 0, after: Number(r.data.after) || 0, name: '', action: h0 ? nm(h0.comp) : undefined, factors: [] })); } else notify(errTxt(r.data?.error)); void load(); };
   const nm = (c: string) => (c === 'war' ? L('Klan savaşı', 'Clan war') : L('Klan turnuvası', 'Clan tournament'));
   return (<div className="card"><b>{L('Resmi klan cezaları', 'Official clan penalties')}</b><div className="sm mut">{L('Yalnız maç sonucundan doğar; reklam, elmas veya ürünle azaltılamaz. İtiraz ücretsiz ve herkese eşittir.', 'Comes only from match results; cannot be reduced with ads, gems or items. Appeals are free and equal for all.')}</div>
     <div className="sm" style={{ marginTop: 4 }}>{nm('war')}: <b>{d.ban.war}</b> {L('maç', 'match')} · {nm('tourney')}: <b>{d.ban.tourney}</b> {L('maç', 'match')}</div>
@@ -61,7 +63,7 @@ export function Discipline() {
   const [sel, setSel] = useState<string | null>(focus || null); const [confirm, setConfirm] = useState<{ pid: string; kind: 'prod' | 'appeal'; prod?: S.ProductId } | null>(null); const [res, setRes] = useState<any>(null); const [pick, setPick] = useState<S.ProductId | null>(null); const [tab, setTab] = useState<'list' | 'rew' | 'store' | 'inv' | 'hist'>('list');
   const d = D.disc(s), cfg = D.cfgOf(s), u = D.todayUse(s), sus = D.suspended(s); const hrs = Math.ceil(S.resetInMs(Date.now()) / 3600_000);
   const run = (f: (x: G.Save) => D.R, ok?: (r: D.R) => string) => { const r = mut((x: G.Save) => f(x)) as D.R; notify(r.ok ? (ok ? ok(r) : 'OK') : errTxt(r.err)); return r; };
-  const adw = useAdWatch(); const start = async (pid: string) => { const a = D.activeOf(s, pid)!; const chk = S.canComplete(u, pid, a.kind, d.ads[a.id] || 0, cfg); if (!chk.ok) return notify(errTxt(chk.reason)); await adw({ cat: 'penalty', pid, pen: a.id, kind: a.kind }, (r) => (r.info.reduced ? L('Ceza 1 maç azaldı', 'Penalty reduced by 1 match') : `${r.info.watched}/${r.info.need}`)); };
+  const adw = useAdWatch(); const start = async (pid: string) => { const a = D.activeOf(s, pid)!; const chk = S.canComplete(u, pid, a.kind, d.ads[a.id] || 0, cfg); if (!chk.ok) return notify(errTxt(chk.reason)); await adw({ cat: 'penalty', pid, pen: a.id, kind: a.kind }, (r) => { if (!r.info.reduced) return `${L('Reklam', 'Ad')} ${r.info.watched}/${r.info.need}`; const pl0 = s.players.find((x) => x.id === pid); const bf = Math.max(1, (pl0?.suspension ?? 1)); const sp = penaltyProductOk({ player: pl0?.name, productName: L('Reklam ile ceza azaltma', 'Ad ban reduction'), penaltyKind: a.kind }, bf, Math.max(0, bf - 1)); return { ...sp, spent: { text: L(`${r.info.need} reklam hakkı kullanıldı.`, `${r.info.need} ad view(s) used.`), tone: 'info' as const } }; }); };
   const pl = (id: string) => s.players.find((p) => p.id === id)!;
   const mine = s.fixtures.filter((f) => !f.played && f.round >= s.round && (f.home === G.MY_ID || f.away === G.MY_ID)).sort((a, b) => a.round - b.round);
   const oppName = (f: G.Save['fixtures'][number]) => G.clubDef(s, f.home === G.MY_ID ? f.away : f.home).name;
@@ -102,7 +104,7 @@ export function Discipline() {
       {confirm && cp && <Modal onClose={() => setConfirm(null)}><h3 style={{ marginTop: 0 }}>{confirm.kind === 'appeal' ? L('Ücretsiz itiraz', 'Free appeal') : L(PROD[confirm.prod!].tr, PROD[confirm.prod!].en)}</h3>
         <p className="sm">{cp.name} · {cp.suspension} {L('maç ceza', 'match ban')}. {confirm.kind === 'prod' ? L('Ürün envanterinden 1 adet kullanılacak ve ceza 1 maç azalacak. Onaylıyor musun?', '1 item will be used and the ban cut by 1 match. Confirm?') : L('Ceza başına tek hak. Sonuç tamamen kabul, kısmen kabul veya red olabilir. Savunma Dosyası varsa kullanılabilir.', 'One appeal per penalty. Outcome: accepted, partial or rejected.')}</p>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><button className="btn sec" onClick={() => setConfirm(null)}>{L('Vazgeç', 'Cancel')}</button>
-          <button className="btn" onClick={() => { const c = confirm; setConfirm(null); if (c.kind === 'prod') run((x) => D.useProduct(x, c.prod!, c.pid), (r) => `${L('Kalan ceza', 'Remaining')}: ${r.info.left}`); else { const r = mut((x: G.Save) => D.appealPenalty(x, c.pid, false)) as D.R; if (r.ok) setRes(r.info); else notify(errTxt(r.err)); } }}>{L('Onayla', 'Confirm')}</button>
+          <button className="btn" onClick={() => { const c = confirm; setConfirm(null); if (c.kind === 'prod') { const pl = s.players.find((x) => x.id === c.pid), act = D.activeOf(s, c.pid), before = pl?.suspension ?? 0; const ctx = { product: c.prod, productName: L(PROD[c.prod!].tr, PROD[c.prod!].en), player: pl?.name, penaltyKind: act?.kind, left: before }; const r = mut((x: G.Save) => D.useProduct(x, c.prod!, c.pid)) as D.R; if (r.ok) showResult(penaltyProductOk(ctx, before, r.info.left)); else { const f = failSpec(r.err, ctx); if (f) showResult(f); else notify(errTxt(r.err)); } } else { const r = mut((x: G.Save) => D.appealPenalty(x, c.pid, false)) as D.R; if (r.ok) setRes(r.info); else notify(errTxt(r.err)); } }}>{L('Onayla', 'Confirm')}</button>
           {confirm.kind === 'appeal' && (d.inv.defenseFile || 0) > 0 && <button className="btn sm sec" onClick={() => { const c = confirm; setConfirm(null); const r = mut((x: G.Save) => D.appealPenalty(x, c.pid, true)) as D.R; if (r.ok) setRes(r.info); else notify(errTxt(r.err)); }}>{L('Savunma Dosyasıyla', 'With Defense File')}</button>}</div></Modal>}
     </Page>
   );

@@ -1,45 +1,50 @@
-// V4.3.125 Aşama 2: Çevrimiçi harcanabilir Altın = sunucunun DOĞRULADIĞI bakiye. İstemcinin bildirdiği (prof.money) artışlar
-// yalnız sınırlı izin (eşitleme başına ve günlük) kadar güvenilir sayılır; fazlası KARANTİNAYA alınır (harcanamaz, kayıt düşülür, silinmez).
-// Sunucunun kendi kredi/borçları (pazar satışı, iade, satın alma) güveni doğrudan günceller.
+// V4.3.130: istemci özeti telemetridir; çevrimiçi Altın yalnız sunucu kaynaklı işlemlerle artar.
 import type { Store } from './store';
-export interface Trust { money: number; lastM: number; day: string; dayGain: number; quar: number; /** V4.3.131: sunucunun doğruladığı ama istemci bakiyesine henüz yansımamış kazanç */ credit?: number; v: 1 }
+import { DEFAULT_ECONOMY } from '@fi/shared';
+export interface Trust { money: number; lastM: number; day: string; dayGain: number; quar: number; v: 1; credits?: Record<string, 1> }
 const key = (uid: number | string) => `trust:${uid}`;
 const dayOf = (t: number) => new Date(t + 3 * 3_600_000).toISOString().slice(0, 10);
-/** V4.3.131: doğrulanmamış kazanç limiti SIFIR. Artış yalnız sunucunun doğruladığı kredi (earnCaps.verifyEarn) ve sunucu işlemleri ile güvenilir sayılır. `starter`: yalnız hiç kaydı olmayan yeni hesaba bir kez başlangıç bütçesi. */
-export const TRUST_DEFAULTS = { maxGainPerSync: 0, maxGainPerDay: 0, starter: 250_000 };
-/** İstemcinin henüz uygulamadığı sunucu Altın kayıtlarının toplamı (alacak +, borç −). */
-export async function pendingGold(store: Store, uid: number | string): Promise<number> { let s = 0; for (const x of await store.kvList(`gm:inb:${uid}:gold-`)) { const a = Number(x.value?.amount); if (Number.isFinite(a)) s += a; } return s; }
+export const TRUST_DEFAULTS = { maxGainPerSync: 0, maxGainPerDay: 0 };
+const fresh = (now = Date.now()): Trust => ({ money: 0, lastM: 0, day: dayOf(now), dayGain: 0, quar: 0, v: 1 });
+export async function pendingGold(store: Store, uid: number | string): Promise<number> { let s = 0; for (const x of await store.kvList(`gm:inb:${uid}:gold-`)) { const a = Number(x.value?.amount); if (Number.isSafeInteger(a)) s += a; } return s; }
 export async function getTrust(store: Store, uid: number | string): Promise<Trust | undefined> { return (await store.kvGet(key(uid))) as Trust | undefined; }
-/** Harcanabilir üst sınır: kayıt varsa min(istemci bakiyesi, güvenilen); yoksa (henüz bootstrap edilmemiş eski hesap) istemci bakiyesi — ilk eşitlemede bootstrap edilir. */
-export async function spendableGold(store: Store, uid: number | string): Promise<number> {
-  const pr = (await store.kvGet(`prof:${uid}`)) as { money?: number } | undefined; const pm = Math.max(0, Math.floor(Number(pr?.money) || 0)); const t = await getTrust(store, uid);
-  return t ? Math.max(0, Math.min(pm, t.money)) : pm;
+export async function spendableGold(store: Store, uid: number | string): Promise<number> { return Math.max(0, Math.floor((await getTrust(store, uid))?.money || 0)); }
+/** Tek sunucu ödül kimliği = tek kredi. İstemciden çağrılmaz. */
+export async function creditVerified(store: Store, uid: number | string, amount: number, ref: string): Promise<boolean> {
+  if (!Number.isSafeInteger(amount) || amount <= 0 || !ref) return false;
+  let ok = false;
+  await store.kvUpdate<Trust>(key(uid), (c) => { const t = c || fresh(); if (t.credits?.[ref] || !Number.isSafeInteger(t.money + amount)) return t; ok = true; return { ...t, money: t.money + amount, lastM: t.lastM + amount, credits: { ...(t.credits || {}), [ref]: 1 } }; });
+  return ok;
 }
-/** Sunucu kaynaklı değişiklik (doğrulanmış gelir/gider): güveni aynı miktarda günceller (negatife düşmez). */
+/** Başlangıç yalnız gerçekte sunucuda kayıtlı kulüp için bir kez; eski, hiç doğrulanmamış profil yükseltilmez. */
+export async function initVerifiedClub(store: Store, uid: number): Promise<void> {
+  if (!(await store.clubOf(uid))) return;
+  await creditVerified(store, uid, DEFAULT_ECONOMY.startBudget, 'initial');
+}
+/** Her harcamada aynı kayıtta atomik kontrol ve düşüm; eşzamanlı pazar/klan borçları eksiye düşemez. */
+export async function debitTrust(store: Store, uid: number | string, amount: number): Promise<boolean> {
+  if (!Number.isSafeInteger(amount) || amount <= 0) return false; let ok = false;
+  await store.kvUpdate<Trust>(key(uid), (c) => { if (!c || c.money < amount) return c; ok = true; return { ...c, money: c.money - amount, lastM: Math.max(0, c.lastM - amount) }; }); return ok;
+}
 export async function adjustTrust(store: Store, uid: number | string, delta: number): Promise<void> {
-  if (!Number.isSafeInteger(delta) || delta === 0) return; await store.kvUpdate<Trust>(key(uid), (c) => (c ? { ...c, money: Math.max(0, c.money + delta), lastM: Math.max(0, c.lastM + delta) } : undefined));
+  if (!Number.isSafeInteger(delta) || delta === 0) return;
+  if (delta < 0) { if (!(await debitTrust(store, uid, -delta))) throw new Error('insufficient_verified_gold'); return; }
+  await store.kvUpdate<Trust>(key(uid), (c) => { const t = c || fresh(); if (!Number.isSafeInteger(t.money + delta)) throw new Error('unsafe_gold'); return { ...t, money: t.money + delta, lastM: t.lastM + delta }; });
+}
+/** Yönetici açık tutar belirler, şüpheyi kapatmak otomatik bir kredi vermez. */
+export async function adminTrustPatch(store: Store, uid: number, p: { set?: Record<string, number>; add?: Record<string, number>; capMoney?: number }): Promise<void> {
+  if (p.set?.money === undefined && p.add?.money === undefined && p.capMoney === undefined) return;
+  await store.kvUpdate<Trust>(key(uid), (c) => { const t = c || fresh(); const n = Math.max(0, Math.min(p.capMoney ?? Number.MAX_SAFE_INTEGER, (p.set?.money ?? t.money) + (p.add?.money ?? 0))); return { ...t, money: n, lastM: Math.max(0, t.lastM + n - t.money), quar: Math.max(0, t.quar - Math.max(0, n - t.money)) }; });
 }
 export interface SyncResult { trusted: number; quarantined: number; newExcess: number; gainAccepted: number }
-/** Eşitleme: istemci bakiyesi (bekleyen sunucu kayıtları normalize edilerek) güvenle karşılaştırılır. `sus` yönetici güvenlik kaydı yazar. */
-export async function applySync(store: Store, uid: number, claimed: number, prev: { money?: number } | undefined, now: number, openJumpDelta: number, lim: { maxGainPerSync: number; maxGainPerDay: number; starter?: number } = TRUST_DEFAULTS, verified = 0): Promise<SyncResult> {
-  const pend = await pendingGold(store, uid); const m = Math.max(0, claimed + pend); const out: SyncResult = { trusted: 0, quarantined: 0, newExcess: 0, gainAccepted: 0 };
-  await store.kvUpdate<Trust>(key(uid), (c0) => {
-    const d = dayOf(now); let t: Trust;
-    if (!c0) { // GEÇİŞ: eski hesaplar kaybolmaz — önceki kabul edilmiş bakiye korunur; açık para-sıçraması şüphelerinin tutarı karantinaya ayrılır
-      const base = prev?.money !== undefined ? Math.max(0, Math.floor(prev.money) + pend) : Math.min(m, (lim.starter ?? 0) + verified); const money = Math.min(m, Math.max(0, base - Math.max(0, openJumpDelta)));
-      t = { money, lastM: m, day: d, dayGain: 0, quar: Math.max(0, m - money), v: 1 }; out.newExcess = prev?.money === undefined ? t.quar : 0; out.gainAccepted = prev?.money === undefined ? money : 0; out.trusted = t.money; out.quarantined = t.quar; return t;
-    }
-    t = { ...c0 }; if (t.day !== d) { t.day = d; t.dayGain = 0; }
-    const delta = m - t.lastM;
-    if (delta < 0) { const spent = -delta, fromQ = Math.min(t.quar, spent); t.quar -= fromQ; t.money = Math.max(0, t.money - (spent - fromQ)); } // harcama önce karantinadan düşer; hiçbir zaman reddedilmez
-    else if (delta > 0) { t.credit = Math.max(0, (t.credit || 0) + Math.max(0, Math.floor(verified))); const acc = Math.min(delta, t.credit); t.credit -= acc; t.money += acc; t.dayGain += acc; out.gainAccepted = acc; const ex = delta - acc; t.quar += ex; out.newExcess = ex; }
-    if (delta <= 0 && verified > 0) t.credit = (t.credit || 0) + Math.floor(verified); /* bakiye artmadı (harcandı): doğrulanmış kredi bir sonraki artışa saklanır */
-    t.lastM = m; t.money = Math.min(t.money, m); out.trusted = t.money; out.quarantined = t.quar; return t;
-  });
-  return out;
-}
-/** Yönetici incelemesiyle karantinayı serbest bırak: güvenilen bakiye, istemcinin son bildirdiğine yükselir (denetim kaydı çağıranda). */
-export async function releaseQuarantine(store: Store, uid: number): Promise<boolean> {
-  const pr = (await store.kvGet(`prof:${uid}`)) as { money?: number } | undefined; if (pr?.money === undefined) return false; let ok = false;
-  await store.kvUpdate<Trust>(key(uid), (c) => { if (!c) return undefined; ok = true; return { ...c, money: Math.max(c.money, Math.floor(pr.money!)), quar: 0 }; }); return ok;
+export async function applySync(store: Store, uid: number, claimed: number, _prev: { money?: number } | undefined, now: number, _openJumpDelta: number, _lim = TRUST_DEFAULTS): Promise<SyncResult> {
+  const pend = await pendingGold(store, uid); const m = Math.max(0, Math.floor(claimed + pend));
+  const dirs: any[] = (await store.kvGet(`dir:${uid}`)) || []; const pendingAdminGrant = dirs.some(d => d.status === 'pending' && d.type === 'patch' && (d.params?.set?.money !== undefined || d.params?.add?.money > 0)); const out: SyncResult = { trusted: 0, quarantined: 0, newExcess: 0, gainAccepted: 0 };
+  await store.kvUpdate<Trust>(key(uid), (c) => {
+    const t = { ...(c || fresh(now)) }; const oldExcess = t.quar;
+    // Düşüş, yerel harcamanın çevrimiçi kullanılabilir tutarı yeniden canlandırmasını önler.
+    // Sunucu kredileri ve bekleyen teslimatlar lastM ile izlenir; artış asla istemciden kabul edilmez.
+    if (!pendingAdminGrant) t.money = Math.min(t.money, m); t.lastM = m; t.quar = Math.max(0, m - t.money); t.day = dayOf(now); t.dayGain = 0;
+    out.trusted = t.money; out.quarantined = t.quar; out.newExcess = Math.max(0, t.quar - oldExcess); return t;
+  }); return out;
 }

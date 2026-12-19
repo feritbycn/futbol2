@@ -1,4 +1,5 @@
 import { ToastHost } from './ui/Toast';
+import { ResultHost } from './ui/ResultDialog';
 import { syncGmInbox } from './game/gmInbox';
 import { StarterScreen } from './screens/starter';
 import { MarketHub } from './screens/market';
@@ -178,5 +179,5 @@ export function App() {
   const [booted, setBooted] = React.useState(false); useEffect(() => { if (screen === 'splash') { setBooted(false); return; } const t = setTimeout(() => setBooted(true), 900); return () => clearTimeout(t); }, [screen === 'splash']); // V4.3.11: uyarı/efekt pencereleri oyun tamamen açılınca (açılış ekranı bitince) gelir
   if (ban.banned) return <BanScreen />;
   if (guardHit) return <div className="app" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24, background: '#081326', color: '#fff', minHeight: '100vh' }}><div><h2 className="gold">{(save?.lang || 'tr') === 'en' ? 'Security violation detected' : 'Güvenlik ihlali tespit edildi'}</h2><p className="sm mut">{(save?.lang || 'tr') === 'en' ? 'A tool that modifies the game (patcher, memory editor or hook) or a modified app was detected on this device. Remove it and reinstall the official app from the store.' : 'Bu cihazda oyunu değiştiren bir araç (yama, bellek düzenleyici, hook) ya da değiştirilmiş uygulama tespit edildi. Aracı kaldırıp uygulamayı resmî mağazadan yeniden yükleyin.'}</p></div></div>;
-  return <div className="app"><RotateGate /><ConfirmHost /><ChampionVideoHost />{booted && <><RewardPopup /><SimWelcome /><StarterGift /><WeeklyReward /><AlertHost /><LiveBubble /><AwayDigest /><MarketPicker /><NewSeasonSplash /></>}<CardDefs /><ScreenBoundary screenKey={screen}><C /></ScreenBoundary>{booted && <><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay /></>}<ToastHost /></div>;
+  return <div className="app"><RotateGate /><ConfirmHost /><ChampionVideoHost />{booted && <><RewardPopup /><SimWelcome /><StarterGift /><WeeklyReward /><AlertHost /><LiveBubble /><AwayDigest /><MarketPicker /><NewSeasonSplash /></>}<CardDefs /><ScreenBoundary screenKey={screen}><C /></ScreenBoundary>{booted && <><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay /></>}<ToastHost /><ResultHost /></div>;
 }

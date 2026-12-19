@@ -1,3 +1,4 @@
+import { seedMarketCard } from './verifiedMarketFixture';
 import { describe, it, expect } from 'vitest';
 import * as S from '@fi/shared';
 import { GlobalMarket } from '../server/src/gmarket';
@@ -6,7 +7,7 @@ const rngp = (ovr: number, i = 0) => S.generatePlayer(S.createRng('t' + i), { ge
 const snapOf = (p: any) => ({ name: p.name, ovr: p.ovr, age: p.age, potential: p.potential, seasonsLeft: p.contract.seasonsLeft, position: p.position, nationality: p.nationality, gender: p.gender, stars: p.stars });
 const others = () => { const out: string[] = []; for (let i = 0; i < 500 && out.length < 2; i++) { const u = `b${i}`; if (S.poolFor(u) !== S.poolFor('s1')) out.push(u); } return out; };
 function mk() { let t = 1_700_000_040_000; const g = new GlobalMarket(new MemoryStore() as any, () => t, () => 0.5); g.strictCards = true; return { g, adv: (ms: number) => { t += ms; } }; }
-const L = (g: GlobalMarket, p: any, o: any = {}) => g.list('s1', { assetId: p.id, source: 'paid_pack', snap: snapOf(p), price: 100_000, card: p, kind: 'auction', hours: 24, ...o } as any);
+const L = async (g: GlobalMarket, p: any, o: any = {}) => { await seedMarketCard(g, 's1', p); return g.list('s1', { assetId: p.id, source: 'paid_pack', snap: snapOf(p), price: 100_000, card: p, kind: 'auction', hours: 24, ...o } as any); };
 
 describe('V4.3.68 açık artırmada Hemen Al', () => {
   it('geçersiz Hemen Al (başlangıçtan düşük/basamak dışı) reddedilir; boş olabilir', async () => {

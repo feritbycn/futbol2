@@ -1,3 +1,4 @@
+import { book } from './club';
 import * as S from '@fi/shared';
 import type { Save } from './state';
 import { recordPenalty, discNews } from './discipline';
@@ -52,7 +53,7 @@ export function tick(s: Save) {
 function execute(s: Save, c: FdkCase) {
   if (c.executed) return; c.executed = true; const v = lastVersion(c); const cls = S.FDK_RANGE[c.cls];
   if (cls.target === 'player' && c.playerId) { const p = s.players.find((x) => x.id === c.playerId); if (p) { const cur = p.suspension > 0 ? p.suspension : 0; const extra = S.extraSuspension(v.matches, c.incident === 'red_card_review' ? c.existing : 0, v.mode); if (extra > 0) { p.suspension = cur + extra; recordPenalty(s, p.id, { kind: cls.severe ? 'board' : 'fdkLight', total: p.suspension, matchId: c.matchId, opponent: '', comp: c.comp, round: c.round, minute: 0, reason: `${c.no}:${c.cls}`, ctx: { fdk: c.no, mode: v.mode } }); } } }
-  else if (cls.target === 'coach') fdkOf(s).coachBan += v.matches; else if (c.cls === 'stands') { s.money = Math.max(0, s.money - S.STANDS_FINE * Math.max(1, v.matches)); }
+  else if (cls.target === 'coach') fdkOf(s).coachBan += v.matches; else if (c.cls === 'stands') { book(s, { cat: 'maint', amt: -Math.min(Math.max(0, s.money), S.STANDS_FINE * Math.max(1, v.matches)), key: `fdk-fine:${c.id}`, note: 'incident' }); }
   discNews(s, 'news.fdk.final', { no: c.no, n: v.matches }, 'neu');
 }
 /** Resmi maç sonrası kulübeden men sayacı (yardımcı görev alır). */

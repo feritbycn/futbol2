@@ -1,28 +1,28 @@
-// V4.3.129: Disiplin itirazı sonuç penceresi (kompakt, ortalı). Yalnızca gösterir; kararı yeniden UYGULAMAZ.
-import { useEffect } from 'react';
+// V4.3.132: Disiplin itirazı sonucu: merkezi ResultDialog ile gösterilir. Yalnızca gösterir; kararı yeniden UYGULAMAZ.
+import { ResultDialog } from './ResultDialog';
+import type { RSpec, RTone } from '../game/resultMgr';
 import { getLang } from '../i18n';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
-
-export type AppealInfo = { result: 'accepted' | 'partial' | 'rejected'; before: number; after: number; name: string; factors: { key: string; delta: number }[] };
+export type AppealInfo = { result: 'accepted' | 'partial' | 'rejected'; before: number; after: number; name: string; action?: string; factors: { key: string; delta: number }[] };
 const FN: Record<string, [string, string]> = { severity: ['Olayın ağırlığı', 'Severity'], foul: ['Faul türü ve maç kaydı', 'Foul type / match record'], referee: ['Hakem kararı', 'Referee decision'], history: ['Disiplin geçmişi', 'Discipline history'], timing: ['Kartın dakikası', 'Card minute'], evidence: ['Savunma dosyası', 'Defense file'], random: ['Olay yorumu', 'Interpretation'] };
-const TONE = { accepted: { c: '#3ddc84', tr: 'İtiraz kabul edildi', en: 'Appeal accepted' }, partial: { c: '#ffb938', tr: 'İtiraz kısmen kabul edildi', en: 'Appeal partly accepted' }, rejected: { c: '#ff5c5c', tr: 'İtiraz reddedildi', en: 'Appeal rejected' } } as const;
+/** Gerçek değerlendirme etkenlerinden gerekçe metni: yalnızca hesaplanan etken değerleri (negatif = ceza lehine karar, pozitif = itiraz lehine). */
+const WHY_NEG: Record<string, [string, string]> = { referee: ['Hakemin kararını destekleyen değerlendirme', 'Assessment supporting the referee decision'], history: ['Futbolcunun olumsuz disiplin geçmişi', 'Negative discipline record'], severity: ['Olayın ağırlığı yüksek bulundu', 'The incident was judged serious'], foul: ['Faulün türü ve maç kaydı aleyhte', 'Foul type and match record weighed against'], random: ['Olay yorumu aleyhte değerlendirildi', 'Interpretation went against the player'] };
+const WHY_POS: Record<string, [string, string]> = { referee: ['Hakem kararı lehe değerlendirildi', 'Referee decision weighed in favour'], history: ['Disiplin geçmişi lehe', 'Discipline record in favour'], timing: ['Kartın verildiği dakika lehe', 'Card minute in favour'], evidence: ['Savunma dosyası kabul gördü', 'Defense file accepted'], random: ['Olay yorumu lehe değerlendirildi', 'Interpretation in favour'], foul: ['Faul bağlamı lehe', 'Foul context in favour'] };
 export const appealEffect = (before: number, after: number) => (before > 0 && after <= 0 ? 'lifted' : after < before ? 'reduced' : 'same') as 'lifted' | 'reduced' | 'same';
-const Scales = () => <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v17M7 20h10M5 6.5h14" /><path d="M5 6.5 2.5 13a3 3 0 0 0 5 0zM19 6.5 16.5 13a3 3 0 0 0 5 0z" /><circle cx="12" cy="3.6" r="1" /></svg>;
-export function AppealResult({ info, onClose }: { info: AppealInfo; onClose: () => void }) {
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
-  const t = TONE[info.result] || TONE.rejected; const eff = appealEffect(info.before, info.after);
+export function appealSpec(info: AppealInfo): RSpec {
+  const eff = appealEffect(info.before, info.after);
+  const tone: RTone = info.result === 'accepted' ? 'success' : info.result === 'partial' ? 'warning' : 'error';
+  const title = info.result === 'accepted' ? L('İtiraz kabul edildi', 'Appeal accepted') : info.result === 'partial' ? L('İtiraz kısmen kabul edildi', 'Appeal partly accepted') : L('İtiraz reddedildi', 'Appeal rejected');
   const effTxt = eff === 'lifted' ? L('Ceza kaldırıldı', 'Suspension lifted') : eff === 'reduced' ? L('Ceza süresi azaltıldı', 'Suspension reduced') : L('Ceza süresi değişmedi', 'Suspension unchanged');
   const rows = (info.factors || []).filter((f) => f.key !== 'base');
   const mc = (n: number) => `${n} ${L('maç', 'match')}`;
-  return <div className="ar-ov" role="dialog" aria-modal="true" onClick={onClose}>
-    <div className={`ar ar-${info.result}`} style={{ ['--ac' as any]: t.c }} onClick={(e) => e.stopPropagation()}>
-      <div className="ar-hd"><span className="ar-ic"><Scales /></span><b className="ar-tt">{L(t.tr, t.en)}</b><button type="button" className="ar-x" aria-label={L('Kapat', 'Close')} onClick={onClose}>×</button></div>
-      <div className="ar-nm" title={info.name}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg><span>{info.name}</span></div>
-      <div className="ar-cmp"><span className="ar-lb">{L('Kalan ceza', 'Remaining ban')}</span>
-        <div className="ar-row"><span className={`ar-pill ${eff === 'same' ? 'ar-neu' : 'ar-bad'}`}>{mc(info.before)}</span><span className="ar-arr" aria-hidden>→</span><span className={`ar-pill ${eff === 'same' ? 'ar-neu' : 'ar-good'}`}>{mc(info.after)}</span></div>
-        <div className={`ar-eff ar-eff-${eff}`}>{eff !== 'same' && <i aria-hidden>✓</i>}{effTxt}</div></div>
-      <div className="ar-fh">{L('Değerlendirme etkenleri', 'Evaluation factors')}</div>
-      <div className="ar-fl">{rows.map((f) => <div key={f.key} className="ar-fr"><span>{FN[f.key] ? L(FN[f.key][0], FN[f.key][1]) : f.key}</span><b className={f.delta > 0 ? 'ar-p' : f.delta < 0 ? 'ar-n' : 'ar-z'}>{f.delta > 0 ? '+' : f.delta < 0 ? '−' : ''}{Math.abs(f.delta)}</b></div>)}</div>
-      <button type="button" className="ar-ok" onClick={onClose}>{L('Tamam', 'OK')}</button>
-    </div></div>;
+  const neg = rows.filter((f) => f.delta < 0 && WHY_NEG[f.key]).sort((a, b) => a.delta - b.delta), pos = rows.filter((f) => f.delta > 0 && WHY_POS[f.key]).sort((a, b) => b.delta - a.delta);
+  const items = [...(info.result === 'rejected' ? neg.map((f) => ({ text: L(...WHY_NEG[f.key]), tone: 'error' as RTone })) : pos.map((f) => ({ text: L(...WHY_POS[f.key]), tone: 'success' as RTone })).concat(neg.slice(0, 2).map((f) => ({ text: L(...WHY_NEG[f.key]), tone: 'warning' as RTone })))), ...(info.result === 'rejected' && rows.every((f) => f.key !== 'evidence' || f.delta === 0) ? [{ text: L('Savunma dosyası eklenmedi', 'No defense file was added'), tone: 'warning' as RTone }] : [])];
+  return { tone, icon: 'scales', title, player: info.name || undefined, action: info.action || L('Disiplin Kurulu Kararı', 'Disciplinary board decision'),
+    before: { label: L('Önceki ceza', 'Previous ban'), value: mc(info.before), tone: eff === 'same' ? 'neu' : 'bad' }, after: { label: L('Güncel ceza', 'Current ban'), value: mc(info.after), tone: eff === 'same' ? 'neu' : 'good' },
+    status: { text: effTxt, tone: eff === 'same' ? (info.result === 'rejected' ? 'error' : 'warning') : 'success' },
+    list: items.length ? { title: L('Kararın gerekçeleri', 'Reasons for the decision'), items } : undefined,
+    factors: rows.map((f) => ({ k: FN[f.key] ? L(...FN[f.key]) : f.key, v: f.delta })),
+    reason: info.result === 'rejected' ? { text: L('İtiraz sonucunda mevcut cezanın devamına karar verildi.', 'The existing ban was upheld after the appeal.') } : undefined };
 }
+export function AppealResult({ info, onClose }: { info: AppealInfo; onClose: () => void }) { return <ResultDialog spec={appealSpec(info)} onClose={onClose} />; }

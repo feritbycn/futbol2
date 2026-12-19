@@ -2773,3 +2773,27 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .ar-p{color:#4ee07f}.ar-n{color:#ff5c5c}.ar-z{color:#aab6cf}
 .ar-ok{flex:none;height:42px;border:0;border-radius:12px;background:linear-gradient(180deg,#ffd76a,#d9a441);color:#1a1204;font-weight:800;font-size:17px;cursor:pointer}
 @media (max-height:460px){.ar{gap:5px;padding:8px 12px}.ar-ic{width:34px;height:34px}.ar-tt{font-size:16px}.ar-pill{font-size:15px;padding:2px 10px}.ar-fr{padding:3px 12px;font-size:13px}.ar-ok{height:36px;font-size:15px}.ar-cmp{padding:5px 8px 6px;gap:3px}.ar-nm{padding:4px 10px}}
+
+/* V4.3.132: merkezi işlem sonucu penceresi (ResultDialog): ortalı, kompakt; yalnız gövde kayar, Tamam sabit */
+.rd-ov{position:fixed;inset:0;z-index:97;display:flex;align-items:center;justify-content:center;padding:8px;background:#030812b8;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.rd{--ac:#4aa3ff;display:flex;flex-direction:column;gap:8px;width:min(460px,100%);max-height:calc(100dvh - 16px);padding:12px 14px;border-radius:18px;background:linear-gradient(180deg,#0f2147,#0a1530);border:2px solid #3b7bd6;box-shadow:0 14px 40px #000a;color:#f2f6ff;overflow:hidden}
+.rd-hd{display:flex;align-items:center;gap:10px;flex:none}
+.rd-ic{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#ffffff0d;border:1.5px solid var(--ac);color:var(--ac)}
+.rd-tt{flex:1;min-width:0;font-size:19px;line-height:1.15;color:var(--ac)}
+.rd-x{flex:none;width:30px;height:30px;border:0;background:transparent;color:#fff;font-size:26px;line-height:1;cursor:pointer}
+.rd-body{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-inline-end:2px}
+.rd-nm{flex:none;padding:7px 12px;border-radius:999px;background:#13284f;border:1px solid #2d4a80;font-weight:700;font-size:15px}.rd-nm span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-act{font-size:13.5px;color:#b9c6e0}
+.rd-cmp{display:flex;align-items:stretch;justify-content:center;gap:10px}.rd-arr{align-self:center;font-size:24px;font-weight:800}
+.rd-box{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 8px;border-radius:12px;border:2px solid}.rd-box small{font-size:11.5px;color:#cfd9ee}.rd-box b{font-size:19px}
+.rd-bad{background:#43101a;border-color:#ff5c5c}.rd-good{background:#0e3a22;border-color:#3ddc84}.rd-neu{background:#1a2640;border-color:#7d8aa8}
+.rd-st,.rd-sp,.rd-li{--sc:#4aa3ff;display:flex;align-items:center;gap:8px;font-size:14px}.rd-st{padding:8px 10px;border-radius:10px;font-weight:700;background:color-mix(in srgb,var(--sc) 18%,#0a1530);border:1px solid var(--sc)}
+.rd-st i,.rd-sp i,.rd-li i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--sc);color:#06101f}
+.rd-rs{display:flex;flex-direction:column;gap:3px;padding:9px 11px;border-radius:10px;background:color-mix(in srgb,var(--ac) 14%,#0a1530);border:1px solid color-mix(in srgb,var(--ac) 55%,transparent);font-size:14px;line-height:1.35}.rd-rs b{color:var(--ac)}
+.rd-ls{display:flex;flex-direction:column;gap:6px}.rd-ls>b{font-size:14.5px}.rd-li{align-items:flex-start}.rd-li span{line-height:1.3}
+.rd-rows,.rd-fl{border-radius:10px;border:1px solid #2d4a80;background:#0c1a36}
+.rd-row,.rd-fr{display:flex;justify-content:space-between;gap:10px;padding:6px 12px;font-size:14px;border-bottom:1px solid #2d4a8066}.rd-row:last-child,.rd-fr:last-child{border-bottom:0}
+.rd-badt{color:#ff7b7b}.rd-goodt{color:#4ee07f}.rd-neut{color:#e3e9f7}.rd-p{color:#4ee07f}.rd-n{color:#ff5c5c}.rd-z{color:#aab6cf}
+.rd-sp{font-weight:600}.rd-nx{display:flex;flex-direction:column;gap:2px;font-size:13.5px;color:#cfd9ee}.rd-nx b{color:#ffd76a;font-size:12.5px}
+.rd-ok{flex:none;height:42px;border:0;border-radius:12px;background:linear-gradient(180deg,#ffd76a,#d9a441);color:#1a1204;font-weight:800;font-size:17px;cursor:pointer}
+@media (max-height:460px){.rd{gap:5px;padding:8px 12px}.rd-ic{width:34px;height:34px}.rd-tt{font-size:16px}.rd-body{gap:5px}.rd-box b{font-size:16px}.rd-box{padding:4px 6px}.rd-row,.rd-fr{padding:3px 12px;font-size:13px}.rd-ok{height:36px;font-size:15px}.rd-st,.rd-sp,.rd-li,.rd-rs{font-size:13px}}

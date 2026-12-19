@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 import { createHash } from 'node:crypto';
 
@@ -22,7 +23,14 @@ export interface Store {
 }
 export class MemoryStore implements Store {
   private lockChains = new Map<string, Promise<unknown>>();
-  withLock<T>(name: string, fn: () => Promise<T>): Promise<T> { const prev = this.lockChains.get(name) || Promise.resolve(); const r = prev.then(fn, fn); this.lockChains.set(name, r.catch(() => undefined)); return r; }
+  private heldLocks = new AsyncLocalStorage<Set<string>>();
+  withLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
+    const held = this.heldLocks.getStore();
+    if (held?.has(name)) return fn();
+    const prev = this.lockChains.get(name) || Promise.resolve();
+    const run = () => this.heldLocks.run(new Set([...(held || []), name]), fn);
+    const r = prev.then(run, run); this.lockChains.set(name, r.catch(() => undefined)); return r;
+  }
   users = new Map<number, User>(); clubs = new Map<number, ClubRec>(); next = 1;
   async createUser(u: Omit<User, 'id' | 'createdAt' | 'banned'>) {
     if ([...this.users.values()].some((x) => x.username.toLowerCase() === u.username.toLowerCase())) return 'taken' as const;
@@ -56,9 +64,34 @@ export class PgStore implements Store {
   pool: pg.Pool;
   private lockChains = new Map<string, Promise<unknown>>();
   /** Önce süreç içi sıra (süreç başına en çok 1 bekleyen havuz bağlantısı tutar → havuz tükenmesi/kilitlenme yok), sonra veritabanı danışma kilidi (süreçler arası). Bağlantı koparsa kilit otomatik düşer. */
-  withLock<T>(name: string, fn: () => Promise<T>): Promise<T> { const prev = this.lockChains.get(name) || Promise.resolve(); const run = async () => { const c = await this.pool.connect(); try { await c.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [name]); try { return await fn(); } finally { await c.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [name]).catch(() => undefined); } } finally { c.release(); } }; const r = prev.then(run, run); this.lockChains.set(name, r.catch(() => undefined)); return r; }
+  private tx = new AsyncLocalStorage<{ client: pg.PoolClient; locks: Set<string>; active: boolean }>();
+  private db() { const t = this.tx.getStore(); return t?.active ? t.client : this.pool; }
+  withLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
+    const active = this.tx.getStore();
+    if (active?.active) return (async () => {
+      if (!active.locks.has(name)) {
+        await active.client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [name]);
+        active.locks.add(name);
+      }
+      return fn();
+    })();
+    const prev = this.lockChains.get(name) || Promise.resolve();
+    const run = async () => {
+      const c = await this.pool.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [name]);
+        const ctx = {client:c, locks:new Set([name]), active:true};
+        let result: T; try { result = await this.tx.run(ctx, fn); } finally { ctx.active = false; }
+        const end = await c.query('COMMIT'); if (end.command !== 'COMMIT') throw new Error('transaction_rolled_back');
+        return result;
+      } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; }
+      finally { c.release(); }
+    };
+    const r = prev.then(run, run); this.lockChains.set(name, r.catch(() => undefined)); return r;
+  }
   constructor(url: string) { this.pool = new pg.Pool({ connectionString: url }); }
-  async init(schemaSql: string) { await this.pool.query(schemaSql); }
+  async init(schemaSql: string) { await this.db().query(schemaSql); }
   /** Sürümlü migration: sıra numarasına göre, advisory lock altında, tek transaction'da; uygulanmış dosya değiştiyse DURUR. */
   async migrate(files: { version: number; name: string; sql: string }[]): Promise<{ applied: number[]; current: number }> {
     const c = await this.pool.connect(); const applied: number[] = [];
@@ -77,35 +110,40 @@ export class PgStore implements Store {
   }
   private row(r: any): User { return { id: Number(r.id), username: r.username, email: r.email || undefined, passHash: r.pass_hash, country: r.country || undefined, banned: r.banned, createdAt: +new Date(r.created_at), guest: r.is_guest }; }
   async createUser(u: Omit<User, 'id' | 'createdAt' | 'banned'>) {
-    try { const r = await this.pool.query('INSERT INTO users(username,email,pass_hash,country,is_guest) VALUES($1,$2,$3,$4,$5) RETURNING *', [u.username, u.email || null, u.passHash, u.country || null, u.guest]); return this.row(r.rows[0]); }
+    try { const r = await this.db().query('INSERT INTO users(username,email,pass_hash,country,is_guest) VALUES($1,$2,$3,$4,$5) RETURNING *', [u.username, u.email || null, u.passHash, u.country || null, u.guest]); return this.row(r.rows[0]); }
     catch (e: any) { if (e.code === '23505') return 'taken' as const; throw e; }
   }
-  async byName(n: string) { const r = await this.pool.query('SELECT * FROM users WHERE LOWER(username)=LOWER($1)', [n]); return r.rows[0] ? this.row(r.rows[0]) : undefined; }
-  async byId(id: number) { const r = await this.pool.query('SELECT * FROM users WHERE id=$1', [id]); return r.rows[0] ? this.row(r.rows[0]) : undefined; }
-  async rename(id: number, n: string) { try { const r = await this.pool.query('UPDATE users SET username=$2 WHERE id=$1', [id, n]); return r.rowCount ? (true as const) : ('not_found' as const); } catch (e: any) { if (e.code === '23505') return 'taken' as const; throw e; } }
-  async saveClub(c: ClubRec) { await this.pool.query('DELETE FROM clubs WHERE user_id=$1', [c.userId]); await this.pool.query('INSERT INTO clubs(user_id,name,short,country,gender,colors,emblem,seed) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', [c.userId, c.name, c.short, c.country, c.gender, JSON.stringify(c.colors), JSON.stringify(c.emblem), c.seed]); }
-  async clubOf(id: number) { const r = await this.pool.query('SELECT * FROM clubs WHERE user_id=$1', [id]); const x = r.rows[0]; return x ? { userId: id, name: x.name, short: x.short, country: x.country, gender: x.gender, colors: x.colors, emblem: x.emblem, seed: x.seed } : undefined; }
+  async byName(n: string) { const r = await this.db().query('SELECT * FROM users WHERE LOWER(username)=LOWER($1)', [n]); return r.rows[0] ? this.row(r.rows[0]) : undefined; }
+  async byId(id: number) { const r = await this.db().query('SELECT * FROM users WHERE id=$1', [id]); return r.rows[0] ? this.row(r.rows[0]) : undefined; }
+  async rename(id: number, n: string) { try { const r = await this.db().query('UPDATE users SET username=$2 WHERE id=$1', [id, n]); return r.rowCount ? (true as const) : ('not_found' as const); } catch (e: any) { if (e.code === '23505') return 'taken' as const; throw e; } }
+  async saveClub(c: ClubRec) { await this.db().query('DELETE FROM clubs WHERE user_id=$1', [c.userId]); await this.db().query('INSERT INTO clubs(user_id,name,short,country,gender,colors,emblem,seed) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', [c.userId, c.name, c.short, c.country, c.gender, JSON.stringify(c.colors), JSON.stringify(c.emblem), c.seed]); }
+  async clubOf(id: number) { const r = await this.db().query('SELECT * FROM clubs WHERE user_id=$1', [id]); const x = r.rows[0]; return x ? { userId: id, name: x.name, short: x.short, country: x.country, gender: x.gender, colors: x.colors, emblem: x.emblem, seed: x.seed } : undefined; }
   /** V4.3.125: ESKİ HATA — LIMIT 500 en eski hesapları sıralama/istatistik/duyuru kapsamından sessizce çıkarıyordu. Artık tüm kullanıcılar, id'ye göre anahtar kümeli sayfalarla (bellek patlatmadan) okunur. */
   async listUsers() { const out: User[] = []; let after: number | undefined; for (;;) { const pg = await this.listUsersPage({ afterId: after, limit: 2000 }); if (!pg.length) break; out.push(...pg); after = pg[pg.length - 1].id; if (pg.length < 2000) break; } return out; }
-  async listUsersPage(o: { afterId?: number; limit?: number }) { const lim = Math.max(1, Math.min(5000, Math.floor(o.limit || 500))); const r = o.afterId === undefined ? await this.pool.query('SELECT * FROM users ORDER BY id DESC LIMIT $1', [lim]) : await this.pool.query('SELECT * FROM users WHERE id < $1 ORDER BY id DESC LIMIT $2', [o.afterId, lim]); return r.rows.map((x) => this.row(x)); }
-  async countUsers() { const r = await this.pool.query('SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE banned)::int AS banned, COUNT(*) FILTER (WHERE is_guest)::int AS guests FROM users'); const x = r.rows[0]; return { total: x.total, banned: x.banned, guests: x.guests }; }
-  async ban(id: number, v: boolean) { await this.pool.query('UPDATE users SET banned=$2 WHERE id=$1', [id, v]); }
-  async setPass(id: number, h: string) { await this.pool.query('UPDATE users SET pass_hash=$2 WHERE id=$1', [id, h]); }
+  async listUsersPage(o: { afterId?: number; limit?: number }) { const lim = Math.max(1, Math.min(5000, Math.floor(o.limit || 500))); const r = o.afterId === undefined ? await this.db().query('SELECT * FROM users ORDER BY id DESC LIMIT $1', [lim]) : await this.db().query('SELECT * FROM users WHERE id < $1 ORDER BY id DESC LIMIT $2', [o.afterId, lim]); return r.rows.map((x) => this.row(x)); }
+  async countUsers() { const r = await this.db().query('SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE banned)::int AS banned, COUNT(*) FILTER (WHERE is_guest)::int AS guests FROM users'); const x = r.rows[0]; return { total: x.total, banned: x.banned, guests: x.guests }; }
+  async ban(id: number, v: boolean) { await this.db().query('UPDATE users SET banned=$2 WHERE id=$1', [id, v]); }
+  async setPass(id: number, h: string) { await this.db().query('UPDATE users SET pass_hash=$2 WHERE id=$1', [id, h]); }
   /** V4.3.125: tek işlemde — çocuk kayıtlar temizlenir/anonimleştirilir (sohbet mesajlarında ad silinir; rapor yapan kimliği boşaltılır), sonra kullanıcı silinir. */
   async delUser(id: number) { const c = await this.pool.connect(); try { await c.query('BEGIN'); await c.query('DELETE FROM clubs WHERE user_id=$1', [id]); await c.query('DELETE FROM friends WHERE user_id=$1 OR friend_id=$1', [id]); await c.query('DELETE FROM clan_members WHERE user_id=$1', [id]); await c.query('DELETE FROM invite_codes WHERE owner_id=$1', [id]); await c.query("UPDATE chat_messages SET username='Silinmiş hesap' WHERE user_id=$1", [id]); await c.query('UPDATE reports SET reporter_id=NULL WHERE reporter_id=$1', [id]); await c.query('DELETE FROM users WHERE id=$1', [id]); await c.query('COMMIT'); } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); } }
-  async kvGet(k: string) { const r = await this.pool.query('SELECT value FROM kv WHERE key=$1', [k]); return r.rows[0]?.value; }
-  async kvPut(k: string, v: any) { await this.pool.query('INSERT INTO kv(key,value) VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2, updated_at=now()', [k, JSON.stringify(v)]); }
-  async kvDel(k: string) { await this.pool.query('DELETE FROM kv WHERE key=$1', [k]); }
-  async kvPutIfAbsent(k: string, v: any) { const r = await this.pool.query('INSERT INTO kv(key,value) VALUES($1,$2) ON CONFLICT (key) DO NOTHING RETURNING key', [k, JSON.stringify(v)]); return (r.rowCount ?? 0) > 0; }
+  async kvGet(k: string) { const r = await this.db().query('SELECT value FROM kv WHERE key=$1', [k]); return r.rows[0]?.value; }
+  async kvPut(k: string, v: any) { await this.db().query('INSERT INTO kv(key,value) VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2, updated_at=now()', [k, JSON.stringify(v)]); }
+  async kvDel(k: string) { await this.db().query('DELETE FROM kv WHERE key=$1', [k]); }
+  async kvPutIfAbsent(k: string, v: any) { const r = await this.db().query('INSERT INTO kv(key,value) VALUES($1,$2) ON CONFLICT (key) DO NOTHING RETURNING key', [k, JSON.stringify(v)]); return (r.rowCount ?? 0) > 0; }
   async kvUpdate<T = any>(k: string, fn: (cur: T | undefined) => T | undefined | Promise<T | undefined>): Promise<T | undefined> {
-    const c = await this.pool.connect();
-    try {
-      await c.query('BEGIN'); await c.query("INSERT INTO kv(key,value) VALUES($1,'null'::jsonb) ON CONFLICT (key) DO NOTHING", [k]);
-      const r = await c.query('SELECT value FROM kv WHERE key=$1 FOR UPDATE', [k]); const cur = r.rows[0]?.value === null ? undefined : (r.rows[0]?.value as T | undefined);
+    const work = async (c: pg.PoolClient) => {
+      await c.query("INSERT INTO kv(key,value) VALUES($1,'null'::jsonb) ON CONFLICT (key) DO NOTHING", [k]);
+      const r = await c.query('SELECT value FROM kv WHERE key=$1 FOR UPDATE', [k]);
+      const cur = r.rows[0]?.value === null ? undefined : (r.rows[0]?.value as T | undefined);
       const nv = await fn(cur);
-      if (nv !== undefined) await c.query('UPDATE kv SET value=$2, updated_at=now() WHERE key=$1', [k, JSON.stringify(nv)]); else if (cur === undefined) await c.query("DELETE FROM kv WHERE key=$1 AND value='null'::jsonb", [k]);
-      await c.query('COMMIT'); return nv ?? cur;
-    } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); }
+      if (nv !== undefined) await c.query('UPDATE kv SET value=$2, updated_at=now() WHERE key=$1', [k, JSON.stringify(nv)]);
+      else if (cur === undefined) await c.query("DELETE FROM kv WHERE key=$1 AND value='null'::jsonb", [k]);
+      return nv ?? cur;
+    };
+    const active = this.tx.getStore(); if (active?.active) return work(active.client);
+    const c = await this.pool.connect();
+    try { await c.query('BEGIN'); const out = await work(c); await c.query('COMMIT'); return out; }
+    catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); }
   }
-  async kvList(prefix: string) { const r = await this.pool.query('SELECT key,value FROM kv WHERE key LIKE $1', [prefix.replace(/[%_]/g, '\\$&') + '%']); return r.rows.map((x) => ({ key: x.key, value: x.value })); }
+  async kvList(prefix: string) { const r = await this.db().query('SELECT key,value FROM kv WHERE key LIKE $1', [prefix.replace(/[%_]/g, '\\$&') + '%']); return r.rows.map((x) => ({ key: x.key, value: x.value })); }
 }

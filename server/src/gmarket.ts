@@ -1,7 +1,7 @@
 // 17–20: Anonim global transfer pazarı (sunucu tarafı). Satıcı kimliği/klan/paylaşılabilir kod görünmez.
 // Satın alma tek atomik adım: kilit + bakiye + komisyon + ledger + sahiplik + ilan kapanışı. Eşzamanlı isteklerden yalnız biri başarılı.
 import type { Store } from './store';
-import { spendableGold, adjustTrust } from './trust';
+import { spendableGold, adjustTrust, debitTrust } from './trust';
 import * as V2 from './gmv2';
 import * as S from '@fi/shared';
 import { isValidPrice, GM, POOLS, poolFor, listingPool, refValue, priceBand, commissionOf, netOf, publishDelay, eligibility, type Snap, type AssetSource, type Pool } from '@fi/shared';
@@ -9,7 +9,7 @@ export type LStatus = 'checking' | 'waiting' | 'active' | 'sold' | 'expired' | '
 export interface Listing { id: string; assetId: string; sellerId: string; pool: Pool; price: number; ref: number; snap: Snap & { name: string; rarity?: string }; status: LStatus; kind?: V2.SaleKind; hours?: number; system?: boolean; pid?: string; startPrice?: number; buyNow?: number; top?: { uid: string; amount: number; at: number }; bids?: number; bidders?: number; card?: any; createdAt: number; publishAt: number; expiresAt: number; closedAt?: number; buyerId?: string; net?: number; commission?: number; fav?: number }
 export interface Ledger { key: string; userId: string; kind: 'sale' | 'purchase' | 'commission' | 'earn' | 'refund' | 'hold' | 'release' | 'sellon' | 'instant' | 'bid' | 'sysbuy' | 'deposit' | 'withdraw'; amount: number; ref: string; at: number }
 const LEGACY_CLAIMS_PER_DAY = 25, CARD_DEV_CAP = 25;
-type Err = 'disabled' | 'not_eligible' | 'under_review' | 'claim_hold' | 'price_out_of_band' | 'limit' | 'in_match' | 'locked' | 'not_found' | 'not_active' | 'own_listing' | 'no_funds' | 'wrong_pool' | 'risk' | 'bad_input' | 'rate_limited' | 'already' | 'window_closed' | 'price_step' | 'relation_block' | 'bad_card' | 'level_locked' | 'bad_duration' | 'bad_range' | 'is_auction' | 'not_auction' | 'bid_too_low' | 'self_top' | 'daily_cap' | 'dead_card' | 'bad_start' | 'bad_buynow' | 'not_owner' | 'claim_limit';
+type Err = 'disabled' | 'not_eligible' | 'under_review' | 'price_out_of_band' | 'limit' | 'in_match' | 'locked' | 'not_found' | 'not_active' | 'own_listing' | 'no_funds' | 'wrong_pool' | 'risk' | 'bad_input' | 'rate_limited' | 'already' | 'window_closed' | 'price_step' | 'relation_block' | 'bad_card' | 'level_locked' | 'bad_duration' | 'bad_range' | 'is_auction' | 'not_auction' | 'bid_too_low' | 'self_top' | 'daily_cap' | 'dead_card' | 'bad_start' | 'bad_buynow' | 'not_owner' | 'claim_limit' | 'unverified_card';
 export interface GmCfg { publishMin: number; durations: number[]; defaultHours: number; maxHours: number; minBidInc: number; sysTarget: number; sysEquiv: number; sysDist: { lo: number; hi: number; w: number }[]; instant: V2.InstantCfg; minLevel: number; bandEnabled: boolean; bandMinPct: number; bandMaxPct: number; commissionPct: number; hold24h: boolean; holdHours: number; delayMinMin: number; delayMaxMin: number; valueMinSample: number; valueWindowDays: number; valueRefreshMin: number; relationBlockDays: number; version: number; updatedAt: number; by: string }
 /** Pazarda her an bulunması gereken en az farklı 90+ GEN sistem futbolcusu sayısı. */
 export const SYS_POS_MIN = 8; export const SYS_TOP_FIXED = 24; export const SYS_TOP_AUCTION = 12; const SYS_SLOT_MAX = 160; const TOP_POS = ['GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'ST', 'CF'] as const; const TOP_OVR_W = [24, 18, 5, 15, 13, 7, 7, 4, 2, 1]; /* 90..99: 92 az, çeşit çok */
@@ -24,8 +24,6 @@ export class GlobalMarket {
   levelOf?: (uid: string) => Promise<number>;
   /** Kart tutarlılık denetimi (GEN↔özellikler). Üretimde açık; eski testlerin sahte kartları için kapatılabilir. */
   strictCards = false;
-  /** V4.3.131 Aşama 2: sunucuda kaydı olmayan (eski) kartın ilk satış girişimi 'sahiplik talebi' sayılır: günlük/ömür boyu sınır, bekleme süresi, yüksek GEN için yönetici onayı, yönetim panelinde gerekçeli kayıt. Üretimde app.ts sıkılaştırır. */
-  legacyCfg = { perDay: 25, lifetime: 1_000_000, holdMs: 0, highOvr: 100 };
   /** V4.3.125 kart sicili sınırları: kayıtsız (eski) kart beyanı günde en çok bu kadar; geliştirme sınırı: kayıtlı ilk GEN üstü en çok bu kadar. */
   /** Sistem ilanı üretimi (üretimde app.ts açar; testler gerektiğinde açar). */
   systemListings = false;
@@ -43,41 +41,70 @@ export class GlobalMarket {
   async pending(uid: string): Promise<{ ref: string; amount: number; releaseAt: number }[]> { return (await this.store.kvList(`gm:pend:${uid}:`)).map((r) => ({ ref: (r.value as any).ref, amount: (r.value as any).amount, releaseAt: (r.value as any).at })); }
   private lock<T>(fn: () => Promise<T>): Promise<T> { if (this.store.withLock) return this.store.withLock('gm', fn); const r = this.chain.then(fn, fn); this.chain = r.catch(() => undefined); return r; } /* V4.3.125: süreçler arası kilit */
   // ---- bakiye (yalnız sunucuda doğrulanmış, nakde çevrilemeyen oyun TL'si; doğrudan gönderim yok) ----
-  async balance(uid: string): Promise<number> { await this.settle(uid); return (await this.store.kvGet(`gm:bal:${uid}`)) ?? 0; }
-  private async post(uid: string, kind: Ledger['kind'], amount: number, ref: string) { await this.store.kvPut(`gm:bal:${uid}`, (await this.balance(uid)) + amount); const at = this.now(); await this.store.kvPut(`gm:led:${uid}:${at}:${ref}:${kind}`, { key: `${ref}:${kind}`, userId: uid, kind, amount, ref, at } as Ledger);
+  async balance(uid: string): Promise<number> { return this.lock(async () => { await this.settle(uid); return (await this.store.kvGet(`gm:bal:${uid}`)) ?? 0; }); }
+  private async post(uid: string, kind: Ledger['kind'], amount: number, ref: string) { await this.store.kvUpdate<number>(`gm:bal:${uid}`, (v) => (v ?? 0) + amount); const at = this.now(); await this.store.kvPut(`gm:led:${uid}:${at}:${ref}:${kind}`, { key: `${ref}:${kind}`, userId: uid, kind, amount, ref, at } as Ledger);
     if (this.central && Number.isSafeInteger(Math.round(amount)) && Math.round(amount) !== 0) await this.central.post({ opId: `gm:${uid}:${ref}:${kind}`, accountId: `u:${uid}`, currency: 'TL', amount: Math.round(amount), category: `gm.${kind}`, sourceType: 'gmarket', sourceId: ref }).catch(() => undefined); /* ayna: merkezi deftere yazılamazsa pazar işlemi bozulmaz; mutabakat farkı yakalar */ }
   /** Sunucu doğrulamalı kazanç (idempotent anahtar). İstemci "bakiye yükle" YOKTUR. */
   /** V4.3.56: Pazar ayrı bir cüzdan değil, oyuncunun üst çubuktaki Altın'ıdır. Yetersiz iç bakiye varsa fark, sunucuya eşitlenmiş Altın'dan alınır (istemciye negatif "gold" kaydı gider). Kilit İÇİNDE çağrılır. */
   private async topUp(uid: string, need: number): Promise<boolean> {
     const bal = await this.balance(uid); if (bal >= need) return true; const lack = Math.ceil(need - bal); if (!Number.isSafeInteger(lack) || lack <= 0) return false;
-    const pm = await spendableGold(this.store, uid); /* V4.3.125: yalnız DOĞRULANMIŞ (karantinasız) Altın harcanır */ if (pm < lack) return false;
+    if (!(await debitTrust(this.store, uid, lack))) return false;
     const id = `${this.now()}-${Math.random().toString(36).slice(2, 7)}`; await this.store.kvUpdate<any>(`prof:${uid}`, (cur) => ({ ...(cur || {}), money: Math.max(0, Math.floor(Number(cur?.money) || 0) - lack) }));
-    await adjustTrust(this.store, uid, -lack); await this.post(uid, 'deposit', lack, `dep:${id}`); await this.store.kvPut(`gm:inb:${uid}:gold-${id}`, { kind: 'gold', listingId: `gold-${id}`, amount: -lack, at: this.now() }); return true;
+    await this.post(uid, 'deposit', lack, `dep:${id}`); await this.store.kvPut(`gm:inb:${uid}:gold-${id}`, { kind: 'gold', listingId: `gold-${id}`, amount: -lack, at: this.now() }); return true;
   }
   /** Serbest iç bakiye (satış neti, iade, hızlı satış) oyuncunun Altın'ına aktarılır: istemciye pozitif "gold" kaydı gider; ack gelene kadar kalıcıdır. */
   private async sweepGold(uid: string): Promise<void> {
     const amt = Math.floor(await this.balance(uid)); if (!(amt >= 1)) return; const id = `${this.now()}-${Math.random().toString(36).slice(2, 7)}`;
     await this.post(uid, 'withdraw', -amt, `wd:${id}`); await this.store.kvUpdate<any>(`prof:${uid}`, (cur) => ({ ...(cur || {}), money: Math.floor(Number(cur?.money) || 0) + amt })); await adjustTrust(this.store, uid, amt); await this.store.kvPut(`gm:inb:${uid}:gold-${id}`, { kind: 'gold', listingId: `gold-${id}`, amount: amt, at: this.now() });
   }
-  async earn(uid: string, amount: number, key: string): Promise<boolean> { if (!(amount > 0) || !(await this.store.kvPutIfAbsent(`gm:earn:${key}`, { uid, amount }))) return false; await this.post(uid, 'earn', amount, key); return true; }
+  async earn(uid: string, amount: number, key: string): Promise<boolean> { return this.lock(async () => { if (!Number.isSafeInteger(amount) || !(amount > 0) || !(await this.store.kvPutIfAbsent(`gm:earn:${key}`, { uid, amount }))) return false; await this.post(uid, 'earn', amount, key); return true; }); }
   async ledger(uid: string): Promise<Ledger[]> { return (await this.store.kvList(`gm:led:${uid}:`)).map((r) => r.value as Ledger).sort((a, b) => b.at - a.at); }
   // ---- V4.3.125 Aşama 3: sunucu kart sicili (sahiplik) ----
   /** Kart sicili: her çevrimiçi kart için tek kayıt (sahip, kaynak, ilk GEN, geçmiş). İstemci beyanı, kayıtlı sahiple çelişirse REDDEDİLİR. */
-  private async cardClaim(uid: string, c: any, source: string): Promise<'ok' | 'not_owner' | 'bad_card' | 'claim_limit' | 'claim_hold'> {
+  private snapFrom(c: any): Listing['snap'] { return { name: c.name, ovr: c.ovr, age: c.age, potential: c.potential, seasonsLeft: c.contract?.seasonsLeft || 1, position: c.position, nationality: c.nationality, gender: c.gender, stars: c.stars, ...(c.upg?.total ? { upg: { total: c.upg.total, pts: c.upg.pts || {} } } : {}) }; }
+  private async verifiedCard(uid: string, id: string): Promise<any | undefined> {
+    const k = `cardreg:${id}`; const reg = await this.store.kvGet(k);
+    if (!reg || reg.owner !== uid || reg.legacy !== false) return undefined;
+    if (reg.card && V2.cardPlausible(reg.card)) return reg.card;
+    // Migration: only a real system-generated listing is proof; old self-claims never become verified by resale.
+    for (const h of [...(reg.hist || [])].reverse()) {
+      if (!h.ref) continue;
+      const l: Listing | undefined = await this.store.kvGet(`gm:l:${h.ref}`);
+      if (l?.system && l.status === 'sold' && l.assetId === id && l.card && V2.cardPlausible(l.card)) {
+        await this.store.kvPut(k, { ...reg, card: l.card }); return l.card;
+      }
+    }
+    return undefined;
+  }
+  private async cardClaim(uid: string, c: any, source: string): Promise<'ok' | 'not_owner' | 'bad_card' | 'claim_limit' | 'unverified_card'> {
     const id = String(c?.id || ''); if (!id) return 'bad_card'; const k = `cardreg:${id}`; const now = this.now();
-    const check = (reg: any) => { if (reg.owner !== uid) return 'not_owner' as const; if (reg.review === 'rejected') return 'bad_card' as const; if (reg.legacy && (reg.holdUntil || 0) > now) return 'claim_hold' as const; if (reg.legacy && Number(reg.ovr0) >= this.legacyCfg.highOvr && reg.review !== 'cleared') return 'claim_hold' as const; if (reg.name !== String(c.name) || reg.pos !== String(c.position) || reg.pid !== V2.identityOf(c)) return 'bad_card' as const; if (Number(c.ovr) > Number(reg.ovr0) + CARD_DEV_CAP || Number(c.ovr) < 1) return 'bad_card' as const; return 'ok' as const; };
-    const reg = await this.store.kvGet(k); if (reg) return check(reg);
-    const dk = `cardreg:claims:${uid}:${Math.floor(now / 86_400_000)}`; const n = ((await this.store.kvGet(dk)) ?? 0) as number; if (n >= this.legacyCfg.perDay) return 'claim_limit'; const lk = `cardreg:lifetime:${uid}`; const lt = ((await this.store.kvGet(lk)) ?? 0) as number; if (lt >= this.legacyCfg.lifetime) return 'claim_limit'; if (this.strictCards && !V2.cardPlausible(c)) return 'bad_card';
-    const rec = { owner: uid, holdUntil: now + this.legacyCfg.holdMs, review: 'pending' as string, src: String(source).slice(0, 30), ovr0: Number(c.ovr), name: String(c.name), pos: String(c.position), pid: V2.identityOf(c), at: now, legacy: true, hist: [{ ev: 'claim', to: uid, at: now }] };
-    if (!(await this.store.kvPutIfAbsent(k, rec))) { const r2 = await this.store.kvGet(k); return r2 ? check(r2) : 'bad_card'; }
-    await this.store.kvPut(dk, n + 1); await this.store.kvPut(lk, lt + 1);
-    { const seq = (await this.store.kvUpdate<number>('susp:seq', (x) => (x ?? 0) + 1)) as number; const id = String(seq).padStart(6, '0'); await this.store.kvPut(`susp:${id}`, { id, uid: Number(uid), kind: 'legacy_card_claim', assetId: String(c.id), detail: `Sunucu sicilinde olmayan kart sahiplik talebi: ${rec.name} (${rec.pos}) GEN ${rec.ovr0}, kaynak ${rec.src}, bekleme ${Math.round(this.legacyCfg.holdMs / 3_600_000)} sa`, delta: rec.ovr0, at: now, status: 'open' }); }
-    return this.legacyCfg.holdMs > 0 || rec.ovr0 >= this.legacyCfg.highOvr ? 'claim_hold' : 'ok';
+    const reg = await this.store.kvGet(k);
+    if (reg && reg.owner !== uid) return 'not_owner';
+    if (this.strictCards) {
+      const verified = await this.verifiedCard(uid, id);
+      if (!verified) return 'unverified_card';
+      if (String(verified.name) !== String(c.name) || String(verified.position) !== String(c.position) || V2.identityOf(verified) !== V2.identityOf(c)) return 'bad_card';
+      return 'ok';
+    }
+    // Isolated legacy unit-test fixtures only; HTTP production always enables strictCards.
+    if (reg) return reg.name === String(c.name) && reg.pos === String(c.position) && reg.pid === V2.identityOf(c) && Number(c.ovr) <= Number(reg.ovr0) + CARD_DEV_CAP ? 'ok' : 'bad_card';
+    const rec = { owner: uid, src: String(source).slice(0,30), ovr0: Number(c.ovr), name: String(c.name), pos: String(c.position), pid: V2.identityOf(c), at: now, legacy: true, hist: [{ev:'claim',to:uid,at:now}] };
+    return await this.store.kvPutIfAbsent(k, rec) ? 'ok' : 'not_owner';
+  }
+  /** A reviewed existing local card may be approved only by an authorized admin with evidence. */
+  async approveCard(uid: string, card: any, reason: string, by: string) {
+    return this.lock(async () => {
+      if (!await this.store.byId(Number(uid)) || !card?.id || typeof card.id !== 'string' || card.id.length > 160 || !V2.cardPlausible(card) || JSON.stringify(card).length > 12000 || reason.trim().length < 8 || !card.contract) return {ok:false, err:'bad_input'};
+      const id = card.id, old = await this.store.kvGet(`cardreg:${id}`);
+      if ((old && old.owner !== uid) || await this.store.kvGet(`gm:dead:${id}`) || await this.store.kvGet(`gm:lock:${id}`)) return {ok:false, err:'locked'};
+      await this.store.kvPut(`cardreg:${id}`, {owner:uid,src:'admin_review',ovr0:card.ovr,name:card.name,pos:card.position,pid:V2.identityOf(card),at:this.now(),legacy:false,card,hist:[...(old?.hist || []),{ev:'admin_review',to:uid,at:this.now(),by,reason}]});
+      this.audit?.({method:'GAME',path:'gm.card.approve',admin:by,reason,before:old,after:{uid,id}}); return {ok:true};
+    });
   }
   /** Sahiplik değişimi: gm:own + sicil (geçmişle). Sicil yoksa teslim edilen karttan doğrulanmış kayıt açılır (sunucu teslimi). */
   private async setOwner(assetId: string, owner: string, from: string, ref: string, card?: any): Promise<void> {
     await this.store.kvPut(`gm:own:${assetId}`, { owner, at: this.now(), from }); const k = `cardreg:${assetId}`; const now = this.now();
-    await this.store.kvUpdate<any>(k, (c) => { if (c) return { ...c, owner, hist: [...(c.hist || []), { ev: from, to: owner, at: now, ref }].slice(-50) }; if (!card) return undefined; return { owner, src: from, ovr0: Number(card.ovr), name: String(card.name), pos: String(card.position), pid: V2.identityOf(card), at: now, legacy: false, hist: [{ ev: from, to: owner, at: now, ref }] }; });
+    await this.store.kvUpdate<any>(k, (c) => { if (c) return { ...c, owner, hist: [...(c.hist || []), { ev: from, to: owner, at: now, ref }].slice(-50) }; if (!card) return undefined; return { owner, src: from, ovr0: Number(card.ovr), name: String(card.name), pos: String(card.position), pid: V2.identityOf(card), at: now, legacy: false, card, hist: [{ ev: from, to: owner, at: now, ref }] }; });
   }
   /** V4.3.125 Aşama 6: hesap silinirken pazar temizliği — aktif ilanlar kapatılır (kilit açılır, en yüksek teklifçiye emanet iade), kullanıcının tuttuğu teklif emanetleri iade edilir (çift iade yok), kişisel pazar kayıtları silinir. */
   async purgeUser(uid: string): Promise<{ listings: number; holds: number }> {
@@ -106,6 +133,7 @@ export class GlobalMarket {
       const mine = (await this.mine(uid)).filter((l) => ['checking', 'waiting', 'active'].includes(l.status)); if (mine.length >= GM.maxActivePerUser) return { ok: false, err: 'limit' };
       const kind: V2.SaleKind = o.kind === 'auction' ? 'auction' : 'fixed'; const hours = o.hours === undefined ? cf.defaultHours : Number(o.hours); if (!cf.durations.includes(hours) || hours > cf.maxHours) return { ok: false, err: 'bad_duration' };
       if (await this.store.kvGet(`gm:dead:${o.assetId}`)) return { ok: false, err: 'dead_card' }; { const ck = await this.cardClaim(uid, o.card, String(o.source)); if (ck !== 'ok') return { ok: false, err: ck }; } /* sahiplik: kayıtlı sahip değilse veya kart değerleri sicille çelişiyorsa red */
+      if (this.strictCards) { const c = await this.verifiedCard(uid, o.assetId); if (!c) return { ok: false, err: 'unverified_card' }; o = { ...o, card: c, snap: this.snapFrom(c), source: 'normal_transfer' }; }
       let buyNow: number | undefined; if (kind === 'auction' && o.buyNow != null && Number(o.buyNow) !== 0) { buyNow = Number(o.buyNow); if (!Number.isFinite(buyNow) || !isValidPrice(buyNow) || buyNow <= o.price) return { ok: false, err: 'bad_buynow' }; } /* V4.3.68: açık artırmaya isteğe bağlı Hemen Al fiyatı (başlangıç fiyatından yüksek, geçerli basamak) */
       const ref = refValue(o.snap); const price = o.price; if (kind === 'fixed' && cf.bandEnabled && (price < Math.ceil((ref * cf.bandMinPct) / 100) || price > Math.floor((ref * cf.bandMaxPct) / 100))) return { ok: false, err: 'price_out_of_band' };
       if (o.accountCreatedAt && now - o.accountCreatedAt < GM.newAccountMs && price > GM.newAccountMaxPrice) return { ok: false, err: 'risk' };
@@ -132,10 +160,19 @@ export class GlobalMarket {
     if (ph && !ph.done) { await this.post(prev.uid, 'release', ph.amount, `outbid:${l.id}`); await this.store.kvPut(`gm:bidhold:${prev.uid}:${l.id}`, { amount: ph.amount, done: 'refunded' }); }
     l.top = { uid: BOT_UID, amount: amt, at: now }; l.bids = (l.bids || 0) + 1; l.price = amt; await this.store.kvPut(`gm:l:${l.id}`, l); await this.store.kvPut(`gm:bidlog:${l.id}:${now}:${l.bids}`, { n: l.bids, amount: amt, at: now });
   }
-  async sweep(): Promise<void> {
+  async sweep(): Promise<void> { return this.lock(() => this.sweepUnlocked()); }
+  private async sweepUnlocked(): Promise<void> {
     const now = this.now(); const cf = await this.cfg();
     for (const l of await this.all()) {
       let ch = false;
+      if (this.strictCards && !l.system && ['checking','waiting','active','review'].includes(l.status) && !(await this.verifiedCard(l.sellerId, l.assetId))) {
+        if (l.top && l.top.uid !== BOT_UID) { const h = await this.store.kvGet(`gm:bidhold:${l.top.uid}:${l.id}`); if (h && !h.done) { await this.post(l.top.uid, 'release', h.amount, `verify-cancel:${l.id}`); await this.store.kvPut(`gm:bidhold:${l.top.uid}:${l.id}`, {...h,done:'refunded'}); } }
+        l.status = 'cancelled'; l.closedAt = now; await this.store.kvDel(`gm:lock:${l.assetId}`); await this.store.kvPut(`gm:l:${l.id}`,l); continue;
+      }
+      if (this.strictCards && !l.system && ['checking','waiting','active','review'].includes(l.status)) {
+        const card = await this.verifiedCard(l.sellerId, l.assetId);
+        if (card) { const snap = this.snapFrom(card); if (JSON.stringify(l.card) !== JSON.stringify(card) || JSON.stringify(l.snap) !== JSON.stringify(snap)) { l.card = card; l.snap = snap; l.ref = refValue(snap); ch = true; } }
+      }
       if (!l.card && ['checking', 'waiting', 'active', 'review'].includes(l.status)) { l.status = 'expired'; l.closedAt = now; await this.store.kvDel(`gm:lock:${l.assetId}`); await this.store.kvPut(`gm:l:${l.id}`, l); continue; } /* teslim edilebilir kartı olmayan eski ilan: futbolcu kaybolmasın diye kapanır */
       if (l.status === 'waiting' && now >= l.publishAt) { l.status = 'active'; ch = true; } // yayın slotu geldi: süre bu andan (publishAt) itibaren işler
       if (l.status === 'active' && l.system && l.kind === 'auction' && l.top && l.top.uid !== BOT_UID && now < l.expiresAt) { await this.botCounter(l, cf, now); continue; } /* V4.3.96 */
@@ -190,7 +227,7 @@ export class GlobalMarket {
   }
   // ---- V4.0.3: teklif/açık artırma/ön anlaşma için rezerv ve dış satış (TransferDeals kullanır) ----
   /** Rezerv: bakiyeden düşer (yetersizse yazılmaz). Aynı ref ikinci kez düşmez. */
-  async holdFunds(uid: string, amount: number, ref: string): Promise<boolean> { return this.lock(async () => { if (!(amount > 0) || !Number.isSafeInteger(Math.round(amount))) return false; if (!(await this.store.kvPutIfAbsent(`gm:hold:${uid}:${ref}`, { amount, at: this.now() }))) return true; if (!(await this.topUp(uid, amount))) { await this.store.kvDel(`gm:hold:${uid}:${ref}`); return false; } await this.post(uid, 'hold', -amount, ref); return true; }); }
+  async holdFunds(uid: string, amount: number, ref: string): Promise<boolean> { return this.lock(async () => { if (!(amount > 0) || !Number.isSafeInteger(Math.round(amount))) return false; const old = await this.store.kvGet(`gm:hold:${uid}:${ref}`); if (old) return !old.done && old.amount === amount; if (!(await this.store.kvPutIfAbsent(`gm:hold:${uid}:${ref}`, { amount, at: this.now() }))) return false; if (!(await this.topUp(uid, amount))) { await this.store.kvDel(`gm:hold:${uid}:${ref}`); return false; } await this.post(uid, 'hold', -amount, ref); return true; }); }
   /** Rezervi iade et (bir kez). */
   async releaseFunds(uid: string, ref: string): Promise<number> { return this.lock(async () => { const h = (await this.store.kvGet(`gm:hold:${uid}:${ref}`)) as { amount: number; done?: string } | undefined; if (!h || h.done) return 0; await this.store.kvPut(`gm:hold:${uid}:${ref}`, { ...h, done: 'released' }); await this.post(uid, 'release', h.amount, ref); return h.amount; }); }
   /** Rezervi harca (alıcıdan düşmüş para satıcıya gider; bir kez). */
@@ -202,6 +239,10 @@ export class GlobalMarket {
   async externalSale(id: string, buyer: string, price: number): Promise<{ ok: boolean; err?: Err; listing?: Listing; net?: number; commission?: number }> {
     return this.lock(async () => {
       const l: Listing | undefined = await this.store.kvGet(`gm:l:${id}`); if (!l) return { ok: false, err: 'not_found' }; if (l.status !== 'active') return { ok: false, err: 'not_active' }; if (l.sellerId === buyer) return { ok: false, err: 'own_listing' };
+      if (this.strictCards) {
+        if (l.system || l.kind === 'auction' || l.expiresAt <= this.now() || !(await this.verifiedCard(l.sellerId, l.assetId))) return {ok:false,err:'not_active'};
+        if (!Number.isSafeInteger(price) || price <= 0 || !/^\d+$/.test(buyer) || poolFor(buyer) === poolFor(l.sellerId) || (await this.related(buyer,l.sellerId)) || (this.blocked && await this.blocked(buyer,l.sellerId))) return {ok:false,err:'risk'};
+      }
       if (!(await this.store.kvPutIfAbsent(`gm:sold:${id}`, { buyer, at: this.now() }))) return { ok: false, err: 'already' };
       const cf2 = await this.cfg(); const com = this.comOf(price, cf2), net = price - com; l.status = 'sold'; l.buyerId = buyer; l.net = net; l.commission = com; l.price = price; l.closedAt = this.now(); await this.store.kvPut(`gm:l:${id}`, l); await this.store.kvPut(`gm:com:${id}`, { amount: com, at: this.now() });
       await this.setOwner(l.assetId, buyer, 'deal', id, l.card); await this.deliver(l, buyer); await this.store.kvDel(`gm:lock:${l.assetId}`); await this.store.kvPut(`gm:hist:${this.now()}:${id}`, { pos: l.snap.position, ovr: l.snap.ovr, age: l.snap.age, price, at: this.now(), flagged: false }); return { ok: true, listing: l, net, commission: com };
@@ -286,7 +327,7 @@ export class GlobalMarket {
     if (!(await this.levelGate(uid)).ok) return { ok: false, err: 'level_locked' }; const c = o.card; if (!c || typeof c !== 'object' || String(c.id) !== o.assetId || String(c.name) !== String(o.snap?.name) || Number(c.ovr) !== Number(o.snap?.ovr) || JSON.stringify(c).length > 12_000 || (this.strictCards && !V2.cardPlausible(c))) return { ok: false, err: 'bad_card' };
     if (eligibility(o.source) === 'career_bound' || eligibility(o.source) === 'review') return { ok: false, err: 'not_eligible' }; if (o.inMatch) return { ok: false, err: 'in_match' };
     await this.sweep(); if (await this.store.kvGet(`gm:lock:${o.assetId}`)) return { ok: false, err: 'locked' }; if (await this.store.kvGet(`gm:dead:${o.assetId}`)) return { ok: false, err: 'dead_card' };
-    const cf = await this.cfg(); const st = await this.valueAnalysis({ pos: o.snap.position, ovr: o.snap.ovr, age: o.snap.age }); /* V4.3.87: yalnız benzer (aynı mevki, GEN ±3, yaş ±4) satışların medyanı; önceden mevkideki TÜM satışların ortalaması 79 GEN'i 90+ satışlarla şişiriyordu */ const v = V2.instantValue(o.snap, c, st.enough && st.value ? st.value : null, cf.instant); const used = await this.dayCapUsed(uid); return { ok: true, value: v.value, ref: v.ref, capLeft: Math.max(0, cf.instant.dailyCap - used) };
+    if (this.strictCards) { const ck = await this.cardClaim(uid, c, String(o.source)); if (ck !== 'ok') return {ok:false,err:ck}; const v = await this.verifiedCard(uid, o.assetId); if (!v) return {ok:false,err:'unverified_card'}; o = {...o,card:v,snap:this.snapFrom(v)}; } const cf = await this.cfg(); const st = await this.valueAnalysis({ pos: o.snap.position, ovr: o.snap.ovr, age: o.snap.age }); /* V4.3.87: yalnız benzer (aynı mevki, GEN ±3, yaş ±4) satışların medyanı; önceden mevkideki TÜM satışların ortalaması 79 GEN'i 90+ satışlarla şişiriyordu */ const v = V2.instantValue(o.snap, o.card, st.enough && st.value ? st.value : null, cf.instant); const used = await this.dayCapUsed(uid); return { ok: true, value: v.value, ref: v.ref, capLeft: Math.max(0, cf.instant.dailyCap - used) };
   }
   /** Kart sahipliği sunucuda kapanır (gm:dead): aynı kart ikinci kez satılamaz/listelenemez → Altın kopyalanamaz. Günlük sistem alım sınırı vardır. */
   async instantSell(uid: string, o: { assetId: string; source: AssetSource | string; snap: Listing['snap']; card?: any; inMatch?: boolean; quoted?: number }): Promise<{ ok: boolean; err?: Err; paid?: number }> {

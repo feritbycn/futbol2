@@ -1,3 +1,4 @@
+import { seedMarketCard } from './verifiedMarketFixture';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as S from '@fi/shared';
@@ -7,7 +8,7 @@ const rngp = (ovr: number, i = 0) => S.generatePlayer(S.createRng('t' + i), { ge
 const snapOf = (p: any) => ({ name: p.name, ovr: p.ovr, age: p.age, potential: p.potential, seasonsLeft: p.contract.seasonsLeft, position: p.position, nationality: p.nationality, gender: p.gender, stars: p.stars });
 describe('V4.3.80 görünürlük teşhisi (admin)', () => {
   it('aynı havuz / bağlı hesap / görünür durumları doğru açıklanır', async () => {
-    let t = 1_700_000_040_000; const g = new GlobalMarket(new MemoryStore() as any, () => t, () => 0.5); g.strictCards = true; const p = rngp(75, 5);
+    let t = 1_700_000_040_000; const g = new GlobalMarket(new MemoryStore() as any, () => t, () => 0.5); g.strictCards = true; const p = rngp(75, 5); await seedMarketCard(g,'s1',p);
     expect(((await g.list('s1', { assetId: p.id, source: 'paid_pack', snap: snapOf(p), price: 100_000, card: p, kind: 'auction', hours: 24 } as any)) as any).ok).toBe(true);
     const ex0: any = await g.explain('x1', p.name); expect(ex0.matches[0].reasons.join()).toContain('status=waiting'); t += 310_000;
     const same = (() => { for (let i = 0; i < 500; i++) { const u = `v${i}`; if (S.poolFor(u) === S.poolFor('s1')) return u; } return ''; })(); const diff = (() => { for (let i = 0; i < 500; i++) { const u = `w${i}`; if (S.poolFor(u) !== S.poolFor('s1')) return u; } return ''; })();

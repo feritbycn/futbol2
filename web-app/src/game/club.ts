@@ -64,6 +64,28 @@ export function note(s: Save, f: Flow) { const e = ensureEco(s); if (f.amt) { le
 /** Maaş yükü: ilk 30 (en yüksek maaşlı) oyuncu ödenir; 30 üstü depodaki kartlar maaş yaratmaz (stok kartı biriktirmek maliyetsiz, en iyi 30 hep ödenir). */
 /** V4.3.128: kulüp çekim çarpanı: en iyi 14 oyuncunun GEN ortalaması (bakiyeden bağımsız). */
 export const appealMul = (s: Save) => { const t = s.players.map((p) => p.ovr).sort((a, b) => b - a).slice(0, 14); return t.length ? appealOf(t.reduce((a, b) => a + b, 0) / t.length) : 1; };
+// Maç günü organizasyonu: taraftar hizmeti, güvenlik, temizlik ve işletme personeli.
+ // Büyük stadyumlarda ticari gelirin büyümesi, operasyon maliyetlerini de büyütür.
+export function ticketIncome(s: Save, raw: number, att: number): number {
+  const tier = S.leagueOf(s.leagueId).tier;
+  const capacityDiminish = att > 4000 ? 4000 / att : 1;
+  return Math.max(0, Math.round(raw * ticketMultOf(tier) * Math.min(1.8, appealMul(s)) * Math.min(crowdFactor(att), capacityDiminish)));
+}
+export function matchServiceCost(s: Save, revenue: number, existing: number): number {
+  const tier = S.leagueOf(s.leagueId).tier;
+  const rate = Math.max(0.30, Math.min(0.73, 0.30 + (tier - 1) * (0.32 / 3) + Math.max(0, s.stadiumStage - 1) * 0.086));
+  return Math.max(Math.round(existing), Math.round(revenue * rate));
+}
+export function combineIncome(s: Save, sold: number, price: number): number {
+  // Kombine de maç bileti gibi sınırlı ekonomik getiriye sahip; eski satılmış kombine değiştirilmez.
+  const cap = Math.max(1, stadiumCapacity(s.stadiumStage));
+  return Math.round(sold * price * Math.min(1, Math.sqrt(4000 / cap)));
+}
+export function operatingCost(s: Save, home: boolean): number {
+  const tier = S.leagueOf(s.leagueId).tier;
+  // Maç başına kulüp lojistiği ve organizasyon: para bakiyesine veya lig sırasına bağlı değil.
+  return Math.round((2150 + (4 - tier) * 367) * (home ? 0.85 : 1.15));
+}
 export const WAGE_SLOTS = 30;
 export const wageBill = (s: Save) => s.players.map((p) => p.contract.salary).sort((a, b) => b - a).slice(0, WAGE_SLOTS).reduce((a, b) => a + b, 0);
 export const roundCost = (s: Save) => wageBill(s) + S.crewWages(s);
@@ -129,7 +151,7 @@ export function setTicketPrice(s: Save, cat: CatId, price: number) {
 }
 export function applyRecommended(s: Save) { const e = ensureEco(s), lg = S.leagueOf(s.leagueId); ensureSales(s); e.prices = recommendedPrices(lg.tier, s.stadiumStage, e.sat); }
 export function ticketForecast(s: Save, f: { home: string; away: string; id: string }, prices?: Partial<Record<CatId, number>>) {
-  const e = ensureEco(s); return forecast(e, e.tickets[f.id], saleCtx(s, f), prices || {});
+  const e = ensureEco(s); const q = forecast(e, e.tickets[f.id], saleCtx(s, f), prices || {}); return { ...q, revenue: ticketIncome(s, q.revenue, q.att) };
 }
 /** Maç başlarken satış kapanır ve doluluk kesinleşir. */
 export function beginMatch(s: Save, f: { id: string; home: string; away: string }) {
@@ -156,7 +178,7 @@ export function sellCombine(s: Save): { ok: boolean; err?: string; sold?: number
   const sold = Math.min(combineLimit(s.stadiumStage, e.maint), combineDemand(e, combineCtx(s)));
   if (s.seasonStarted === true) { if (e.combine.startedAt) return { ok: false, err: 'combine.done' }; e.combine.target = sold; e.combine.startedAt = Date.now(); e.combine.sold = 0; return { ok: true, sold: 0 }; } // gerçek zamanlı: kademeli satış, tickCombine tamamlar
   e.combine.sold = sold; e.combine.booked = true;
-  book(s, { cat: 'combine', amt: Math.round(sold * e.combine.price), key: `combine:${s.season}`, note: String(sold) });
+  book(s, { cat: 'combine', amt: combineIncome(s, sold, e.combine.price), key: `combine:${s.season}`, note: String(sold) }); book(s, { cat: 'stadiumStaff', amt: -matchServiceCost(s, combineIncome(s, sold, e.combine.price), 0), key: `combineSvc:${s.season}`, note: 'combine-service' });
   pushNews(e, { tone: sold > e.combine.prevSold ? 'pos' : 'neu', icon: 'ticket', key: 'news.combine', p: { n: sold } }, s.season, s.round);
   return { ok: true, sold };
 }
@@ -164,7 +186,7 @@ export function sellCombine(s: Save): { ok: boolean; err?: string; sold?: number
 export function tickCombine(s: Save, now = Date.now()): boolean {
   const e = ensureEco(s), c = e.combine; if (c.booked || !c.startedAt) return false;
   const frac = Math.min(1, (now - c.startedAt) / COMBINE_MS), tgt = c.target || 0; c.sold = Math.floor(tgt * frac); if (frac < 1) return true;
-  c.sold = tgt; c.booked = true; book(s, { cat: 'combine', amt: Math.round(tgt * c.price), key: `combine:${s.season}`, note: String(tgt) });
+  c.sold = tgt; c.booked = true; book(s, { cat: 'combine', amt: combineIncome(s, tgt, c.price), key: `combine:${s.season}`, note: String(tgt) }); book(s, { cat: 'stadiumStaff', amt: -matchServiceCost(s, combineIncome(s, tgt, c.price), 0), key: `combineSvc:${s.season}`, note: 'combine-service' });
   pushNews(e, { tone: tgt > c.prevSold ? 'pos' : 'neu', icon: 'ticket', key: 'news.combine', p: { n: tgt } }, s.season, s.round); return true;
 }
 export function setCombinePrice(s: Save, price: number) { const e = ensureEco(s); if (e.combine.booked) return false; const ref = combineRefPrice(S.leagueOf(s.leagueId).tier); e.combine.price = Math.round(Math.min(ref * 4, Math.max(ref * 0.3, price))); return true; }
@@ -254,7 +276,7 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
   if (myHome) {
     const rec = (e.tickets[f.id] ||= newSale()); if (!rec.closed) closeSales(e, rec, saleCtx(s, f)); att = rec.att; s.lastAttendance = att;
     if (!rec.settled) {
-      rec.settled = true; ticketRev = Math.round(rec.rev * ticketMultOf(lg.tier) * appealMul(s) * crowdFactor(att)); book(s, { cat: 'tickets', amt: ticketRev, key: `tix:${f.id}`, note: String(att) }); book(s, { cat: 'stadiumStaff', amt: -Math.round(rec.svc), key: `tixsvc:${f.id}` });
+      rec.settled = true; ticketRev = ticketIncome(s, rec.rev, att); book(s, { cat: 'tickets', amt: ticketRev, key: `tix:${f.id}`, note: String(att) }); book(s, { cat: 'stadiumStaff', amt: -matchServiceCost(s, ticketRev, rec.svc), key: `tixsvc:${f.id}` });
       { const st: any = (s as any).stt; if (st && !(e as any).tierEco?.[f.id]) { const te = tierMatchEconomy(st.level, att, e.sat, TC.cfg); ((e as any).tierEco ||= {})[f.id] = 1; if (te.income) book(s, { cat: 'stadiumStaff', amt: te.income, key: `tier:in:${f.id}`, note: 'stadium-tier' }); if (te.upkeep) book(s, { cat: 'upgrades', amt: -te.upkeep, key: `tier:up:${f.id}`, note: 'stadium-tier-upkeep' }); } }
       const vipSold = (rec.sold.vip || 0) + (rec.sold.box || 0);
       for (const b of BIZ) { if (b.weekly) continue; const r = bizMatchDay(e, b, { att, sat: e.sat, tier: lg.tier, fans: e.fans, vipSold, rep: e.rep }); if (!r.lvl) continue;
@@ -274,6 +296,7 @@ export function settleRound(s: Save, f: { id: string; home: string; away: string
   for (const b of BIZ) if (b.weekly) { const r = bizWeekly(e, b, { fans: e.fans, sat: e.sat, tier: lg.tier, rep: e.rep }); if (r.lvl) { book(s, { cat: bizCat(b.id), amt: r.gross, key: `bizw:${b.id}:${s.season}:${R}` }); book(s, { cat: 'biz', amt: -(r.staff + r.maint), key: `bizwc:${b.id}:${s.season}:${R}` }); } }
   const wages = wageBill(s), staff = Math.round(S.crewWages(s) * cfg.costMult.staff * (e.austerity ? 0.85 : 1));
   /* V4.3.106: oyuncu maaşı HAFTALIK düşülmez; ödeme yalnız sözleşme yenilemede (imza primi, contracts.offer). `wages` değeri kredi limiti/kriz hesabı için kalır. */ void wages; if (staff) book(s, { cat: 'staff', amt: -staff, key: `staff:${s.season}:${R}` });
+  book(s, { cat: 'maint', amt: -operatingCost(s, myHome), key: `logistics:${s.season}:${R}`, note: 'match-logistics' });
   const run = stadiumRunCosts(e, s.stadiumStage, lg.tier, myHome); book(s, { cat: 'maint', amt: -run.total, key: `run:${s.season}:${R}` });
   if (e.debt) { const pay = Math.min(e.debt.per, e.debt.left); book(s, { cat: 'loans', amt: -pay, key: `debt:${s.season}:${R}` }); e.debt.left -= pay; if (e.debt.left <= 0) e.debt = null; }
   Bank.collect(s); // 55/64: banka taksitleri (anahtarlı tek düşüm)
@@ -517,5 +540,5 @@ export function terminateSponsor(s: Save, id: string): { ok: boolean; err?: stri
 /** V3/12: kupa iç saha maçı bilet geliri (yalnız bilet + hizmet gideri; haftalık lig ekonomisi/maaş çalışmaz). fixtureId başına tek sefer. */
 export function settleCupGate(s: Save, f: { id: string; home: string; away: string }): number {
   if (f.home !== S.MY_ID) return 0; const e = ensureEco(s); const rec = (e.tickets[f.id] ||= newSale()); if (!rec.closed) closeSales(e, rec, saleCtx(s, f)); if (rec.settled) return 0;
-  rec.settled = true; const rev = Math.round(rec.rev * ticketMultOf(S.leagueOf(s.leagueId).tier)); book(s, { cat: 'tickets', amt: rev, key: `tix:${f.id}`, note: String(rec.att) }); book(s, { cat: 'stadiumStaff', amt: -Math.round(rec.svc), key: `tixsvc:${f.id}` }); return rev;
+  rec.settled = true; const rev = ticketIncome(s, rec.rev, rec.att); book(s, { cat: 'tickets', amt: rev, key: `tix:${f.id}`, note: String(rec.att) }); book(s, { cat: 'stadiumStaff', amt: -matchServiceCost(s, rev, rec.svc), key: `tixsvc:${f.id}` }); return rev;
 }

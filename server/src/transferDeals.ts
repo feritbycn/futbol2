@@ -27,8 +27,10 @@ export interface SusRec { id: string; kind: string; parties: PartyKey[]; assetId
 
 export class TransferDeals {
   private chain: Promise<unknown> = Promise.resolve(); private seq = 0;
+  /** The legacy stand-alone registry is not proof of a real player. Production uses verified Global Market listings. */
+  verifiedListingsOnly = false;
   constructor(private store: Store, private now: () => number, private win: TransferWindows, private wallet: WalletPort, private cfg: { sellOnMax?: () => number } = {}) {}
-  private lock<T>(fn: () => Promise<T>): Promise<T> { const r = this.chain.then(fn, fn); this.chain = r.catch(() => undefined); return r; }
+  private lock<T>(fn: () => Promise<T>): Promise<T> { if (this.store.withLock) return this.store.withLock('td', fn); const r = this.chain.then(fn, fn); this.chain = r.catch(() => undefined); return r; }
   private nid(p: string) { return `${p}${this.now().toString(36)}${(++this.seq).toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; }
   // ---------------------------------------------------------------- kayıt / sahiplik
   async asset(id: string): Promise<Asset | undefined> { return this.store.kvGet(`td:a:${id}`); }
@@ -98,6 +100,7 @@ export class TransferDeals {
       if (action === 'reject') { d.status = 'rejected'; await this.wallet.release(d.counter, d.id); await this.put(d); return { ok: true, deal: d }; }
       const g = await this.win.gate(d.scope); if (!g.ok) return { ok: false, err: 'window_closed' };
       if (action === 'counter') { const c = Math.round(Number(counter)); const band = S.priceBand(S.refValue((await this.asset(d.assetId))!.snap as any)); if (!(c > 0) || c < band.min || c > band.max || c <= d.price) return { ok: false, err: 'price_out_of_band' }; d.status = 'countered'; d.terms = { counter: c }; d.expiresAt = Math.min(this.now() + TD.offerMs, g.status.closeAt!); await this.put(d); return { ok: true, deal: d }; }
+      if ((await this.wallet.held(d.counter,d.id)) < d.price || (await this.asset(d.assetId))?.owner !== d.owner) return {ok:false,err:'no_funds'};
       if (hooks.closeListing && !(await hooks.closeListing(d, d.counter, d.price))) { return { ok: false, err: 'moved' }; }
       const r = await this.settleSale(d, d.counter, d.owner, d.price, d.id, 'offer'); if (!r.ok) { if (r.err === 'moved' || r.err === 'no_funds') { d.status = 'failed'; d.err = r.err; await this.wallet.release(d.counter, d.id); await this.put(d); } return r; } return { ok: true, deal: d };
     });
@@ -109,6 +112,7 @@ export class TransferDeals {
       if (!accept) { d.status = 'rejected'; await this.wallet.release(buyer, d.id); await this.put(d); return { ok: true, deal: d }; }
       const g = await this.win.gate(d.scope); if (!g.ok) return { ok: false, err: 'window_closed' }; const c = Number(d.terms?.counter); if (!(c > 0)) return { ok: false, err: 'bad_state' };
       await this.wallet.release(buyer, d.id); const h = await this.wallet.hold(buyer, c, d.id + ':c', by); if (h === 'unauthorized') { await this.wallet.hold(buyer, d.price, d.id, by); return { ok: false, err: 'unauthorized' }; } if (!h) { await this.wallet.hold(buyer, d.price, d.id, by); return { ok: false, err: 'no_funds' }; }
+      if ((await this.wallet.held(buyer,d.id + ':c')) < c || (await this.asset(d.assetId))?.owner !== d.owner) return {ok:false,err:'no_funds'};
       if (hooks.closeListing && !(await hooks.closeListing(d, buyer, c))) { await this.wallet.release(buyer, d.id + ':c'); return { ok: false, err: 'moved' }; }
       d.price = c; const r = await this.settleSale(d, buyer, d.owner, c, d.id + ':c', 'offer'); if (!r.ok) { await this.wallet.release(buyer, d.id + ':c'); d.status = 'failed'; d.err = r.err; await this.put(d); return r; } return { ok: true, deal: d };
     });
@@ -120,6 +124,7 @@ export class TransferDeals {
   private async expireOne(d: Deal) { for (const p of new Set([d.counter, d.initiator])) { await this.wallet.release(p, d.id); await this.wallet.release(p, d.id + ':c'); } if (d.top) await this.wallet.release(d.top.bidder, d.top.ref); d.status = d.kind === 'auction' ? 'ended' : 'expired'; await this.put(d); }
   // ---------------------------------------------------------------- açık artırma
   async createAuction(scope: Scope, seller: PartyKey, by: string, o: { assetId: string; snap: AssetSnap; source: string; startPrice: number; endAt: number; sellOnPct?: number }): Promise<{ ok: true; deal: Deal } | { ok: false; err: DErr }> {
+    if (this.verifiedListingsOnly) return { ok: false, err: 'not_eligible' };
     return this.lock(async () => {
       const g = await this.win.gate(scope); if (!g.ok) return { ok: false, err: 'window_closed' }; if (S.eligibility(o.source as any) !== 'eligible') return { ok: false, err: 'not_eligible' }; if (!(await this.rate(seller))) return { ok: false, err: 'limit' };
       const now = this.now(); const close = g.status.closeAt!; if (!(o.endAt >= now + TD.minAuctionMs)) return { ok: false, err: 'bad_input' }; if (o.endAt > close) return { ok: false, err: 'ends_after_close' };
@@ -132,6 +137,7 @@ export class TransferDeals {
   /** Teklif kuralları önceden: minimum artış, son 5 dakikada uzatma (en çok maxExt kez ve kapanışı GEÇMEZ). */
   static rules(d: Deal, closeAt: number) { const cur = d.top ? d.top.amount : d.startPrice!; const min = d.top ? cur + Math.max(TD.minInc, Math.ceil(cur * TD.incPct)) : cur; return { minBid: min, snipeWindowMs: TD.snipeMs, extensionMs: TD.snipeExtMs, maxExtensions: TD.maxExt, hardCloseAt: closeAt, extensionsLeft: TD.maxExt - (d.ext || 0) }; }
   async bid(scope: Scope, bidder: PartyKey, by: string, auctionId: string, amount: number): Promise<{ ok: true; deal: Deal; extended: boolean } | { ok: false; err: DErr; minBid?: number }> {
+    if (this.verifiedListingsOnly) return { ok: false, err: 'not_eligible' };
     return this.lock(async () => {
       const d = await this.deal(auctionId); if (!d || d.kind !== 'auction') return { ok: false, err: 'not_found' }; if (d.status !== 'open') return { ok: false, err: 'not_open' }; if (bidder === d.owner) return { ok: false, err: 'own_asset' };
       const g = await this.win.gate(d.scope); if (!g.ok) return { ok: false, err: 'window_closed' }; const now = this.now(); if (now >= d.endAt!) return { ok: false, err: 'too_late' }; if (!(await this.rate(bidder))) return { ok: false, err: 'limit' };
@@ -153,6 +159,7 @@ export class TransferDeals {
   // ---------------------------------------------------------------- ön anlaşma
   /** Dönem KAPALIYKEN de oluşturulabilir. Bağlayıcı (kabul edilmiş) ön anlaşma varken aynı futbolcuya ikinci bağlayıcı anlaşma yapılamaz. Rezerv alıcıdan ayrıca tutulur ve iptalde iade edilir. */
   async preAgree(scope: Scope, buyer: PartyKey, by: string, o: { assetId: string; owner: PartyKey; snap: AssetSnap; price: number; validDays?: number; sellOnPct?: number; salary?: number; seasons?: number }): Promise<{ ok: true; deal: Deal } | { ok: false; err: DErr }> {
+    if (this.verifiedListingsOnly) return { ok: false, err: 'not_eligible' };
     return this.lock(async () => {
       const price = Math.round(o.price); if (!(price > 0) || buyer === o.owner) return { ok: false, err: 'bad_input' }; const band = S.priceBand(S.refValue(o.snap as any)); if (price < band.min || price > band.max) return { ok: false, err: 'price_out_of_band' }; if (!(await this.rate(buyer))) return { ok: false, err: 'limit' };
       const reg = await this.register(o.owner, o.assetId, o.snap, 'preagree'); if (!reg.ok) return { ok: false, err: reg.err }; if (await this.activeOn(o.assetId)) return { ok: false, err: 'conflict' };
@@ -163,6 +170,7 @@ export class TransferDeals {
   }
   /** Satıcı onaylar: iki taraf da onayladıysa bağlayıcı (accepted). Sonraki AÇIK dönemde otomatik tamamlanır; koşullar değişmişse yeniden onay ister. */
   async confirmPre(owner: PartyKey, by: string, dealId: string, accept: boolean): Promise<{ ok: true; deal: Deal } | { ok: false; err: DErr }> {
+    if (this.verifiedListingsOnly) return { ok: false, err: 'not_eligible' };
     return this.lock(async () => { const d = await this.deal(dealId); if (!d || d.kind !== 'preagree') return { ok: false, err: 'not_found' }; if (d.owner !== owner) return { ok: false, err: 'forbidden' }; if (!['open', 'needs_reconfirm'].includes(d.status)) return { ok: false, err: 'bad_state' }; if (this.now() >= d.expiresAt) { await this.expireOne(d); return { ok: false, err: 'expired' }; }
       if (!accept) { d.status = 'rejected'; await this.wallet.release(d.counter, d.id); await this.put(d); return { ok: true, deal: d }; }
       if ((await this.all()).some((x) => x.id !== d.id && x.kind === 'preagree' && x.assetId === d.assetId && x.status === 'accepted')) return { ok: false, err: 'conflict' };
@@ -170,6 +178,7 @@ export class TransferDeals {
   }
   /** Şartları değiştir (sadece alıcı): onaylar sıfırlanır → satıcıdan yeniden onay gerekir (eski onay yeni şarta uygulanmaz). */
   async amendPre(buyer: PartyKey, by: string, dealId: string, patch: { price?: number; salary?: number; seasons?: number }): Promise<{ ok: true; deal: Deal } | { ok: false; err: DErr }> {
+    if (this.verifiedListingsOnly) return { ok: false, err: 'not_eligible' };
     return this.lock(async () => { const d = await this.deal(dealId); if (!d || d.kind !== 'preagree' || d.initiator !== buyer) return { ok: false, err: 'not_found' }; if (!['open', 'accepted', 'needs_reconfirm'].includes(d.status)) return { ok: false, err: 'bad_state' };
       const np = patch.price != null ? Math.round(patch.price) : d.price; const band = S.priceBand(S.refValue((await this.asset(d.assetId))!.snap as any)); if (np < band.min || np > band.max) return { ok: false, err: 'price_out_of_band' };
       if (np !== d.price) { await this.wallet.release(buyer, d.id); const h = await this.wallet.hold(buyer, np, d.id, by); if (h !== true) { await this.wallet.hold(buyer, d.price, d.id, by); return { ok: false, err: h === 'unauthorized' ? 'unauthorized' : 'no_funds' }; } d.price = np; }
@@ -183,6 +192,7 @@ export class TransferDeals {
   }
   // ---------------------------------------------------------------- kiralık + satın alma opsiyonu
   async proposeLoan(scope: Scope, lender: PartyKey, by: string, o: { assetId: string; snap: AssetSnap; borrower: PartyKey; fee: number; wagePct: number; weeks: number; optionPrice?: number }): Promise<{ ok: true; deal: Deal } | { ok: false; err: DErr }> {
+    if (this.verifiedListingsOnly) return { ok: false, err: 'not_eligible' };
     return this.lock(async () => {
       const g = await this.win.gate(scope); if (!g.ok) return { ok: false, err: 'window_closed' }; const fee = Math.round(o.fee), wp = Math.round(o.wagePct), wk = Math.floor(o.weeks); if (!(fee >= 0) || !(wp >= 0 && wp <= 100) || !(wk >= 1 && wk <= TD.loanWeeksMax) || o.borrower === lender) return { ok: false, err: 'bad_input' };
       const ref = S.refValue(o.snap as any); if (fee > Math.round(ref * 0.5)) return { ok: false, err: 'price_out_of_band' }; let opt = o.optionPrice != null ? Math.round(o.optionPrice) : undefined; if (opt != null) { const b = S.priceBand(ref); if (opt < b.min || opt > b.max) return { ok: false, err: 'price_out_of_band' }; }
@@ -191,6 +201,7 @@ export class TransferDeals {
     });
   }
   async answerLoan(borrower: PartyKey, by: string, dealId: string, accept: boolean): Promise<{ ok: true; deal: Deal } | { ok: false; err: DErr }> {
+    if (this.verifiedListingsOnly) return { ok: false, err: 'not_eligible' };
     return this.lock(async () => {
       const d = await this.deal(dealId); if (!d || d.kind !== 'loan' || d.counter !== borrower) return { ok: false, err: 'not_found' }; if (d.status !== 'open') return { ok: false, err: 'bad_state' }; if (this.now() >= d.expiresAt) { d.status = 'expired'; await this.put(d); return { ok: false, err: 'expired' }; }
       if (!accept) { d.status = 'rejected'; await this.put(d); return { ok: true, deal: d }; } const g = await this.win.gate(d.scope); if (!g.ok) return { ok: false, err: 'window_closed' };
@@ -202,6 +213,7 @@ export class TransferDeals {
   }
   /** Satın alma opsiyonu: kiracı kullanır. Dönem açıksa hemen tescil; KAPALIYSA doğrudan tescil OLUŞMAZ, sonraki açık dönem için planlanır (rezerv ayrılır). */
   async exerciseOption(borrower: PartyKey, by: string, loanId: string): Promise<{ ok: true; deal: Deal; planned: boolean } | { ok: false; err: DErr }> {
+    if (this.verifiedListingsOnly) return { ok: false, err: 'not_eligible' };
     return this.lock(async () => {
       const d = await this.deal(loanId); if (!d || d.kind !== 'loan' || d.counter !== borrower) return { ok: false, err: 'not_found' }; if (d.status !== 'accepted' || !d.terms?.optionPrice || d.terms.optionDone) return { ok: false, err: 'bad_state' }; const price = d.terms.optionPrice as number; const ref = `${d.id}:opt`;
       if ((await this.wallet.held(borrower, ref)) < price) { const h = await this.wallet.hold(borrower, price, ref, by); if (h === 'unauthorized') return { ok: false, err: 'unauthorized' }; if (!h) return { ok: false, err: 'no_funds' }; }
@@ -252,6 +264,9 @@ export class TransferDeals {
     await this.lock(async () => {
       const now = this.now();
       for (const d of await this.all()) {
+        if (this.verifiedListingsOnly && !d.listingId && ['open','countered','needs_reconfirm','planned'].includes(d.status)) { await this.expireOne(d); continue; }
+        if (this.verifiedListingsOnly && d.kind === 'preagree' && d.status === 'accepted') { await this.expireOne(d); continue; }
+        if (this.verifiedListingsOnly && d.kind === 'loan' && d.status === 'accepted' && d.terms?.optionPlanned && !d.terms.optionDone) { await this.wallet.release(d.counter, `${d.id}:opt`); d.terms.optionPlanned = false; await this.put(d); }
         if (d.kind === 'auction' && d.status === 'open' && now >= d.endAt!) { await this.settleAuction(d); continue; }
         if (['open', 'countered'].includes(d.status) && d.kind !== 'auction' && now >= d.expiresAt) { await this.expireOne(d); continue; }
         if (d.kind === 'preagree' && ['open', 'needs_reconfirm'].includes(d.status) && now >= d.expiresAt) { await this.expireOne(d); continue; }

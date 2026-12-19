@@ -22,8 +22,9 @@ import { TransferDealsPanel } from '../ui/TransferDeals';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const money = (n: number) => Number(n || 0).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB');
 const ERR: Record<string, [string, string]> = {
+  unverified_card: ['Bu kart sunucuda doğrulanmadı. Kadroda kullanılabilir; satış için destek ekibine başvur.', 'This card is not server-verified. You may use it in your squad; contact support to trade it.'], not_owner: ['Kartın sahibi doğrulanamadı.', 'Card ownership could not be verified.'],
   price_step: ['Fiyat geçerli basamakta değil (örn. 11.000 ya da 12.000).', 'Price is not on a valid step (e.g. 11,000 or 12,000).'], relation_block: ['Bu ilan sana gösterilemez.', 'This listing is not available to you.'],
-  disabled: ['Global Pazar şu an kapalı.', 'Global Market is closed.'], no_funds: ['Yeterli Altın yok.', 'Not enough Altın.'], own_listing: ['Kendi ilanına işlem yapamazsın.', 'You cannot act on your own listing.'],
+  disabled: ['Global Pazar şu an kapalı.', 'Global Market is closed.'], no_funds: ['Çevrimiçi doğrulanmış Altın yetersiz.', 'Insufficient verified online Gold.'], own_listing: ['Kendi ilanına işlem yapamazsın.', 'You cannot act on your own listing.'],
   not_active: ['Bu futbolcu satıldı ya da ilan yayından kalktı.', 'This player was sold or the listing is gone.'], already: ['Bu futbolcu az önce başkası tarafından satın alındı (satıldı).', 'Someone else just bought this player (sold).'], locked: ['Bu futbolcu zaten satışta.', 'This player is already listed.'],
   level_locked: ['Global Pazar 5. seviyede açılır.', 'The Global Market unlocks at level 5.'], bad_duration: ['Geçersiz ilan süresi.', 'Invalid listing duration.'], is_auction: ['Bu ilan açık artırma: teklif ver.', 'This is an auction: place a bid.'],
   not_auction: ['Bu ilan açık artırma değil.', 'This is not an auction.'], bid_too_low: ['Teklif, asgari geçerli tutarın altında.', 'Bid is below the minimum.'], self_top: ['En yüksek teklif zaten senin.', 'You already hold the highest bid.'],
@@ -118,7 +119,7 @@ export function GlobalMarketScreen() {
     else if (tab === 'bids') { const r = await api('GET', '/api/gm/mybids'); if (r.ok && alive.current) setBids((r.data as any).items || []); }
     else if (tab === 'mine') { const m = await api('GET', '/api/gm/mine'); if (m.ok && alive.current) { const list = (m.data as any).items || []; setMine(list); useStore.getState().mutate((x: G.Save) => { for (const l of list) if (['checking', 'waiting', 'active', 'review'].includes(l.status)) markListed(x, l.assetId, l.expiresAt); }); } }
     else if (tab === 'hist') { const lg = await api('GET', '/api/gm/ledger'); if (lg.ok && alive.current) setHist((lg.data as any).items || []); }
-    const bl = await api('GET', '/api/gm/balance'); if (bl.ok && alive.current) setBal((bl.data as any).balance || 0);
+    const bl = await api('GET', '/api/gm/balance'); if (bl.ok && alive.current) setBal(((bl.data as any).spendable || 0) + ((bl.data as any).balance || 0));
   }, [online, tab, applied, sort]);
   useEffect(() => { void load(); }, [load]);
   // Açık artırma ve Tekliflerim anlık: 8 sn'de bir yalnız veriyi yeniler (filtre/kaydırma korunur). Sabit fiyat listesi 5 dk yayın slotunda yenilenir.
@@ -146,7 +147,7 @@ export function GlobalMarketScreen() {
   return <Page title={L('Global Pazar', 'Global Market')} back><div className="gm-root">
     <IncomingOffers />
     {enabled === false && <div className="card" style={{ borderColor: '#f59e0b' }}>{L('Global Pazar özelliği henüz yönetim tarafından açılmadı. İlanlar, özellik açılana kadar görünmez.', 'The Global Market feature has not been enabled by the admin yet. Listings stay hidden until then.')}</div>}
-    <div className="gm-head"><span className="gm-wallet"><Icon name="coin" size={14} /> {L('Ödeme: üst çubuktaki Altın', 'Pay with your Altın')}</span><span className="sm mut gm-note">{L('Satıcı kimliği, klan ve ilan kodu gösterilmez.', 'Seller identity, clan and listing codes are hidden.')} {L(`Komisyon %${pct}`, `Commission ${pct}%`)}</span></div>
+    <div className="gm-head"><span className="gm-wallet"><Icon name="coin" size={14} /> {L('Harcanabilir Altın', 'Verified spendable Gold') + ': ' + money(bal)}</span><span className="sm mut gm-note">{L('Satıcı kimliği, klan ve ilan kodu gösterilmez.', 'Seller identity, clan and listing codes are hidden.')} {L(`Komisyon %${pct}`, `Commission ${pct}%`)}</span></div>
     <div className="seg scroll gm-tabs" role="tablist">{TABS.map(([k, a, b]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setSelling(false); setItems([]); }}>{tr ? a : b}</button>)}</div>
     {(tab === 'sale' || tab === 'auction') && <>
       <div className="row gm-bar"><button className={`btn sm ${showF ? '' : 'sec'}`} onClick={() => setShowF(!showF)} aria-expanded={showF}><Icon name="filter" size={14} /> {L('Filtre', 'Filters')}</button>

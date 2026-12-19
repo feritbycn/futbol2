@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // 42/64 Mağaza servisi: ürün fiyatı/kullanımı sunucuda doğrulanır; her işlem benzersiz tx ID ile TEK KEZ uygulanır.
 // Kullanım iki aşamalıdır (use → confirm | cancel): istemcide etki uygulanamazsa cancel ürünü geri verir ("başarısız kullanım tüketmez").
 // Google Play Billing: gerçek anahtar yoksa doğrulayıcı YOKTUR → satın alma kapalı (billing_not_configured). Doğrulayıcı enjekte edilince
@@ -106,7 +107,7 @@ export class ShopService {
       const skus = await this.skus(); const dia = skus[o.sku]; if (!dia) return { error: 'unknown_sku' }; const key = `iap:${o.token}`; const ex = (await this.store.kvGet(key)) as Purchase | undefined;
       if (ex) return ex.uid === uid ? { ok: true as const, diamonds: ex.diamonds, grantId: ex.grantId, replay: true } : { error: 'token_owned_by_other' }; // aynı token başka hesapta kullanılamaz
       const v = await this.verifier!.verify(o.sku, o.token); if (!v.valid || v.state !== 'purchased') return { error: v.state === 'pending' ? 'pending' : 'invalid_purchase' };
-      const grantId = `g:${o.token.slice(0, 24)}`; const p: Purchase = { token: o.token, uid, sku: o.sku, orderId: o.orderId, diamonds: dia, state: 'granted', grantId, t: this.now() };
+      const grantId = `g:${createHash('sha256').update(o.token).digest('hex')}`; const p: Purchase = { token: o.token, uid, sku: o.sku, orderId: o.orderId, diamonds: dia, state: 'granted', grantId, t: this.now() };
       await this.store.kvPut(key, p); await this.addGrant(uid, { id: grantId, diamonds: dia, claimed: false, reason: `iap:${o.sku}`, t: this.now() }); return { ok: true, diamonds: dia, grantId };
     });
   }
@@ -116,8 +117,17 @@ export class ShopService {
   async claim(uid: number, grantId: string): Promise<{ ok: true; diamonds: number; replay?: boolean } | Err> {
     return this.lock(async () => {
       const l = await this.grants(uid), g = l.find((x) => x.id === grantId); if (!g) return { error: 'unknown_grant' }; if (g.claimed) return { ok: true, diamonds: g.diamonds, replay: true };
+      if (g.diamonds > 0) {
+        const pu = (await this.store.kvList('iap:')).map((x) => x.value as Purchase).find((p) => p.uid === uid && p.grantId === grantId);
+        if (pu && (pu.state === 'granted' || pu.state === 'acknowledged')) {
+          if (!this.verifier) return { error: 'billing_unavailable' };
+          try {
+            if (pu.state === 'granted') { await this.verifier.acknowledge(pu.token, pu.sku); pu.state = 'acknowledged'; await this.store.kvPut(`iap:${pu.token}`, pu); }
+            await this.verifier.consume(pu.token, pu.sku); pu.state = 'consumed'; await this.store.kvPut(`iap:${pu.token}`, pu);
+          } catch { return { error: 'billing_retry' }; } // pending grant remains retryable; acknowledged checkpoint survives.
+        }
+      }
       g.claimed = true; await this.store.kvPut(`grants:${uid}`, l);
-      if (g.diamonds > 0) { const pu = (await this.store.kvList('iap:')).map((x) => x.value as Purchase).find((p) => p.uid === uid && p.grantId === grantId); if (pu && pu.state === 'granted') { await this.verifier?.acknowledge(pu.token, pu.sku); pu.state = 'acknowledged'; await this.verifier?.consume(pu.token, pu.sku); pu.state = 'consumed'; await this.store.kvPut(`iap:${pu.token}`, pu); } }
       return { ok: true, diamonds: g.diamonds };
     });
   }

@@ -1,6 +1,6 @@
 import { screen as screenMsg } from './chatSafety';
 import { levelOf } from './levelSource';
-import { spendableGold, adjustTrust } from './trust';
+import { spendableGold, adjustTrust, debitTrust } from './trust';
 import { createHash, randomBytes } from 'node:crypto';
 import * as S from '@fi/shared';
 import { Store } from './store';
@@ -93,7 +93,8 @@ export class ClanService {
     const seen: Record<string, 1> = (await this.store.kvGet(`wkeys:${uid}`)) || {}; if (seen[key]) return { r: 'dup', fromBank: 0 }; if (!Number.isSafeInteger(amount) || amount <= 0) return { r: 'insufficient', fromBank: 0 };
     const w = await this.wallet(uid); const pm = await spendableGold(this.store, uid); /* V4.3.125: karantinadaki Altın bağışlanamaz */ const fromBank = Math.min(amount, pm), fromW = amount - fromBank;
     if (w.balance < fromW) return { r: 'insufficient', fromBank: 0 };
-    if (fromBank > 0) { await this.store.kvUpdate<any>(`prof:${uid}`, (cur) => ({ ...(cur || {}), money: Math.max(0, Math.floor(Number(cur?.money) || 0) - fromBank) })); await adjustTrust(this.store, uid, -fromBank); }
+    if (fromBank > 0 && !(await debitTrust(this.store, uid, fromBank))) return {r:'insufficient',fromBank:0};
+    if (fromBank > 0) { await this.store.kvUpdate<any>(`prof:${uid}`, (cur) => ({ ...(cur || {}), money: Math.max(0, Math.floor(Number(cur?.money) || 0) - fromBank) })); }
     if (fromW > 0) { w.balance -= fromW; w.earned = Math.min(w.earned, w.balance); await this.putWallet(uid, w); }
     seen[key] = 1; await this.store.kvPut(`wkeys:${uid}`, seen); return { r: 'ok', fromBank };
   }
@@ -555,7 +556,8 @@ export class ClanService {
       const bank = await this.donBank(uid); const fromBank = Math.min(amount, bank.avail), fromW = amount - fromBank;
       if (w.earned < fromW || w.balance < fromW) return { error: 'insufficient_earned' };
       // tek işlem: önce havuz/cüzdan düş (niyet kaydı), sonra defter; defter reddederse ikisi de geri alınır
-      if (fromBank > 0) { await this.store.kvUpdate<DonBank>(`donbank:${uid}`, (cur) => ({ legit: cur?.legit || 0, used: (cur?.used || 0) + fromBank })); await adjustTrust(this.store, uid, -fromBank); }
+      if (fromBank > 0 && !(await debitTrust(this.store, uid, fromBank))) return {error:'insufficient_earned'};
+      if (fromBank > 0) { await this.store.kvUpdate<DonBank>(`donbank:${uid}`, (cur) => ({ legit: cur?.legit || 0, used: (cur?.used || 0) + fromBank })); }
       if (fromW > 0) { w.balance -= fromW; w.earned -= fromW; await this.putWallet(uid, w); }
       const r = await this.post(c, { dir: 'in', source: 'donation', amount, actor: uid, ref: `donation:${uid}`, key, note: 'Bağış' }); if (typeof r === 'string') { if (fromBank > 0) { await this.store.kvUpdate<DonBank>(`donbank:${uid}`, (cur) => ({ legit: cur?.legit || 0, used: Math.max(0, (cur?.used || 0) - fromBank) })); await adjustTrust(this.store, uid, fromBank); } if (fromW > 0) { w.balance += fromW; w.earned += fromW; await this.putWallet(uid, w); } return { error: r }; }
       await this.store.kvPut(`donuse:${uid}`, { day: du.dayKey, wk: du.wkKey, d: du.day + amount, w: du.week + amount });

@@ -4,6 +4,8 @@ import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
 import * as D from '../game/discipline';
+import { showResult } from '../game/resultMgr';
+import { productApplied } from '../game/resultSpecs';
 import { Icon, PlayerCard } from '../ui/common';
 import { askConfirm } from '../ui/confirmBox';
 import { useAdWatch } from './adFlow';
@@ -32,7 +34,7 @@ export function LineupFix({ onClose, onStart }: { onClose: () => void; onStart?:
   };
   const P = (id: string) => s.players.find((p) => p.id === id);
   const ap = act ? P(act.pid) : undefined;
-  const heal = (k: (typeof TREAT)[number], p: G.Save['players'][number]) => { const r = mut((x: G.Save) => D.applyProduct(x, k, p.id)) as D.R; if (r.ok) { notify(L(`${p.name}: sakatlık ${r.info.before} → ${r.info.after} maç`, `${p.name}: injury ${r.info.before} → ${r.info.after}`)); setAct(null); } else notify(fixErr(r.err)); };
+  const heal = (k: (typeof TREAT)[number], p: G.Save['players'][number]) => { const nm = k === 'treatBasic' ? L('Temel Tedavi Paketi', 'Basic Treatment') : k === 'treatAdv' ? L('Gelişmiş Tedavi Paketi', 'Advanced Treatment') : L('Profesyonel Sağlık Paketi', 'Pro Medical Pack'); const pl0 = { name: p.name, injury: p.injury ? { matchesLeft: p.injury.matchesLeft } : null }; const r = mut((x: G.Save) => D.applyProduct(x, k, p.id)) as D.R; const sp = productApplied(k, nm, pl0, r); if (r.ok) { if (sp) showResult(sp); else notify(L(`${p.name}: sakatlık ${r.info.before} → ${r.info.after} maç`, `${p.name}: injury ${r.info.before} → ${r.info.after}`)); setAct(null); } else if (sp) showResult(sp); else notify(fixErr(r.err)); };
   const penProd = (p: G.Save['players'][number]) => { const a = D.activeOf(s, p.id); if (!a) return null; for (const prod of ['yellowPardon', 'redReduce'] as const) { const r = S.productUse(prod, { kind: a.kind, left: p.suspension }, !!s.clan && a.comp === 'clan'); if (r.ok) return { prod, after: r.after }; } return null; };
   const flag = (p: G.Save['players'][number]) => ({ inj: !!p.injury });
   return <div className="kk-ov" role="dialog" aria-modal="true" aria-label={L('Kadro Kontrol Merkezi', 'Lineup Control Center')} onClick={done}>
