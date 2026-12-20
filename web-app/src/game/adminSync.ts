@@ -150,7 +150,7 @@ let timer: any = 0;
 /** Girişten sonra bir kez başlatılır: açılışta eşitle, sonra 5 dk'da bir; yedek 30 dk'da bir; gizlenince hemen. */
 export function start() {
   if (typeof window === 'undefined') return;
-  const run = async () => { if (await ensureAccount()) { await syncNow(); await backupNow(); } };
+  const run = async () => { if (await ensureAccount()) { void import('./accountFlow').then((m) => m.reconcileGuest()).catch(() => undefined); await syncNow(); await backupNow(); } };
   void run();
   if (timer) return;
   setTimeout(() => void run(), 45_000);

@@ -26,7 +26,7 @@ export function AccountPanel() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), notify = useStore((x) => x.notify), root = useStore((x) => x.root);
   const [ids, setIds] = useState<Awaited<ReturnType<typeof O.identities>>>(null), [cloud, setCloud] = useState<CS.CloudMeta | null | 'offline'>('offline');
   const [wait, setWait] = useState(false), [sw, setSw] = useState(false), [cmp, setCmp] = useState<LoginCmp | null>(null); const cancel = useRef({ v: false }); const { sess, status, loading, prepare } = useAccountConnection();
-  const load = async () => { const token = getSess()?.token; if (!token) { setIds(null); setCloud('offline'); return; } const [i, c] = await Promise.all([O.identities(), CS.cloudMeta()]); if (getSess()?.token === token) { setIds(i); setCloud(c); } };
+  const load = async () => { const token = getSess()?.token; if (!token) { setIds(null); setCloud('offline'); return; } const [i, c] = await Promise.all([O.identities(), CS.cloudMeta()]); if (getSess()?.token === token) { setIds(i); setCloud(c); if (i && i.identities.length) void import('../game/accountFlow').then((m) => m.reconcileGuest()); } };
   useEffect(() => { setIds(null); setCloud('offline'); void load(); }, [sess?.token]);
   const link = ids?.identities.find((i) => i.provider === 'google') || ids?.identities[0];
   const connect = async () => {

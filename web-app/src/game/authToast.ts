@@ -12,7 +12,7 @@ export const AUTH_TOAST_MS = 3000;
 export async function announceAuth(provider: O.Provider, kind: 'login' | 'link'): Promise<boolean> {
   const idn = await O.identities().catch(() => null);
   const mine = idn?.identities.find((i) => i.provider === provider);
-  if (mine) { useAuthToast.getState().show({ kind, provider, email: mine.email }); return true; }
+  if (mine) { void import('./accountFlow').then((m) => m.reconcileGuest()).catch(() => undefined); useAuthToast.getState().show({ kind, provider, email: mine.email }); return true; }
   const pn = provider === 'google' ? 'Google' : 'Facebook';
   showResult(idn
     ? { tone: 'warning', icon: 'info', title: 'Bağlantı doğrulanamadı', action: `${pn} bağlantısı sunucuda görünmüyor.`, reason: { text: 'Hesabım sayfasından bağlı hesapları kontrol edip tekrar dene.' } }

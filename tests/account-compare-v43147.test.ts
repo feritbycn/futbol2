@@ -130,3 +130,33 @@ describe('V4.3.151: canlı maç ekranında da arka plandaki maç bildirimleri', 
     expect(rd('web-app/src/ui/toastAnchor.ts')).toContain('.lv-score'); expect(rd('web-app/src/ui/MatchToast.tsx')).toMatch(/screenNow !== 'live' && t\.snd/);
   });
 });
+describe('V4.3.152: Google bağlı hesap artık misafir sayılmaz (arkadaş ekleme vb.)', () => {
+  it('sunucu: bağlama misafiri yükseltir (yalnız-OAuth işaretiyle); bağlantısı olmayan misafir yükseltilmez; tekrar çağrı zararsız; son giriş yolu kaldırılamaz', async () => {
+    const { OAuth } = await import('../server/src/oauth'); const store = new MemoryStore();
+    const o = new OAuth({ store, now: () => 1, sign: () => 't', randomHash: async () => 'h', summary: async (id: number) => ({ id, username: 'u' }), banInfo: async () => null, sid: () => 's' } as any, { publicUrl: 'https://x.test' } as any);
+    const g: any = await store.createUser({ username: 'Misafir9', passHash: 'h', guest: true }); expect(await o.promoteGuest(g.id)).toBe(false); expect((await store.byId(g.id))!.guest).toBe(true);
+    await o.link(g.id, { provider: 'google', sub: 'G9', email: 'a**@x.com', at: 1 }); expect((await store.byId(g.id))!.guest).toBe(false); expect(await store.kvGet(`oauthonly:${g.id}`)).toBeTruthy();
+    expect(await o.promoteGuest(g.id)).toBe(false); expect(await o.unlinkSelf(g.id, 'google')).toBe('last_login');
+    const n: any = await store.createUser({ username: 'Normal9', passHash: 'h', guest: false }); await o.link(n.id, { provider: 'google', sub: 'N9', at: 1 }); expect(await store.kvGet(`oauthonly:${n.id}`)).toBeFalsy(); expect(await o.unlinkSelf(n.id, 'google')).toBe('ok');
+  });
+  it("sunucu: zaten bağlı eski misafir hesap /api/me/identities çağrısında düzelir (özet guest=false)", async () => {
+    const store = new MemoryStore(); const { server } = createApp(store, { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true } as any) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const j = (m: string, p: string, b?: any, h: any = {}) => realFetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined });
+    const reg: any = await (await j('POST', '/api/register', { username: 'EskiMis', password: 'secret1', guest: true })).json(); const h = { authorization: `Bearer ${reg.token}` };
+    expect(((await (await j('GET', '/api/me/identities', undefined, h)).json()) as any).summary.guest).toBe(true);
+    await store.kvPut(`oidl:${reg.user?.id ?? (await store.byName('EskiMis'))!.id}`, [{ provider: 'google', sub: 'S', email: 'a**@x.com', at: 1 }]);
+    expect(((await (await j('GET', '/api/me/identities', undefined, h)).json()) as any).summary.guest).toBe(false); server.close();
+  });
+  it('istemci: sunucu guest=false derse yerel bayrak kalkar; çevrimdışı/hatada değişmez; sunucu hâlâ misafir diyorsa değişmez', async () => {
+    const online = await import('../web-app/src/game/online'); const { useStore } = await import('../web-app/src/game/store'); const G = await import('../web-app/src/game/state'); const { reconcileGuest } = await import('../web-app/src/game/accountFlow');
+    const setup = (guest: boolean) => { mem.clear(); online.setSess({ url: 'https://s.test', token: 'T', username: 'Ali', id: 7 }); const s: any = G.newSave({ lang: 'tr', username: 'x', guest: true, club: { name: 'A FK', short: 'AFK', country: 'TR', leagueId: 'M-TR-4', gender: 'M', colors: ['#c0392b', '#ecf0f1'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: 'A', slogan: '' } }); useStore.getState().setSave(s); expect((useStore.getState().save as any).guest).toBe(true); };
+    const ans = (guest: boolean | 'down') => vi.stubGlobal('fetch', async () => { if (guest === 'down') throw new Error('net'); return { ok: true, status: 200, json: async () => ({ identities: [{ provider: 'google', at: 1 }], summary: { id: 7, username: 'a', guest } }) }; });
+    setup(true); ans('down'); expect(await reconcileGuest()).toBe(false); expect((useStore.getState().save as any).guest).toBe(true);
+    ans(true); expect(await reconcileGuest()).toBe(false); expect((useStore.getState().save as any).guest).toBe(true);
+    ans(false); expect(await reconcileGuest()).toBe(true); expect((useStore.getState().save as any).guest).toBe(false);
+    expect(await reconcileGuest()).toBe(false);
+  });
+  it('arayüz: arkadaşlar ekranı, panel ve girişten sonra doğrulanmış bayrak düzeltmesi çağrılır', () => {
+    for (const f of ['screens/friends.tsx', 'screens/accountPanel.tsx', 'game/authToast.ts', 'game/adminSync.ts']) expect(rd('web-app/src/' + f)).toContain('reconcileGuest');
+  });
+});

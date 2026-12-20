@@ -14,7 +14,7 @@ export interface Store {
   withLock?<T>(name: string, fn: () => Promise<T>): Promise<T>;
   listUsers(): Promise<User[]>;
   /** V4.3.125: sınırsız ve verimli kullanıcı erişimi — anahtar kümeli (id) sayfalama, doğru toplamlar. */
-  listUsersPage(o: { afterId?: number; limit?: number }): Promise<User[]>; countUsers(): Promise<{ total: number; banned: number; guests: number }>; ban(id: number, v: boolean): Promise<void>; setPass(id: number, passHash: string): Promise<void>; delUser(id: number): Promise<void>;
+  listUsersPage(o: { afterId?: number; limit?: number }): Promise<User[]>; countUsers(): Promise<{ total: number; banned: number; guests: number }>; ban(id: number, v: boolean): Promise<void>; setGuest(id: number, v: boolean): Promise<void>; setPass(id: number, passHash: string): Promise<void>; delUser(id: number): Promise<void>;
   kvGet(key: string): Promise<any | undefined>; kvPut(key: string, value: any): Promise<void>; kvList(prefix: string): Promise<{ key: string; value: any }[]>; kvDel(key: string): Promise<void>;
   /** Benzersiz olay anahtarı: yalnız ilk yazan true alır (idempotent ödül/olay). */
   kvPutIfAbsent(key: string, value: any): Promise<boolean>;
@@ -45,6 +45,7 @@ export class MemoryStore implements Store {
   async listUsersPage(o: { afterId?: number; limit?: number }) { const lim = Math.max(1, Math.min(5000, o.limit || 500)); return [...this.users.values()].filter((u) => o.afterId === undefined || u.id < o.afterId).sort((a, b) => b.id - a.id).slice(0, lim); }
   async countUsers() { const a = [...this.users.values()]; return { total: a.length, banned: a.filter((u) => u.banned).length, guests: a.filter((u) => u.guest).length }; }
   async ban(id: number, v: boolean) { const u = this.users.get(id); if (u) u.banned = v; }
+  async setGuest(id: number, v: boolean) { const u = this.users.get(id); if (u) u.guest = v; }
   async setPass(id: number, h: string) { const u = this.users.get(id); if (u) u.passHash = h; }
   async delUser(id: number) { this.users.delete(id); this.clubs.delete(id); }
   kv = new Map<string, any>();
@@ -123,6 +124,7 @@ export class PgStore implements Store {
   async listUsersPage(o: { afterId?: number; limit?: number }) { const lim = Math.max(1, Math.min(5000, Math.floor(o.limit || 500))); const r = o.afterId === undefined ? await this.db().query('SELECT * FROM users ORDER BY id DESC LIMIT $1', [lim]) : await this.db().query('SELECT * FROM users WHERE id < $1 ORDER BY id DESC LIMIT $2', [o.afterId, lim]); return r.rows.map((x) => this.row(x)); }
   async countUsers() { const r = await this.db().query('SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE banned)::int AS banned, COUNT(*) FILTER (WHERE is_guest)::int AS guests FROM users'); const x = r.rows[0]; return { total: x.total, banned: x.banned, guests: x.guests }; }
   async ban(id: number, v: boolean) { await this.db().query('UPDATE users SET banned=$2 WHERE id=$1', [id, v]); }
+  async setGuest(id: number, v: boolean) { await this.db().query('UPDATE users SET is_guest=$2 WHERE id=$1', [id, v]); }
   async setPass(id: number, h: string) { await this.db().query('UPDATE users SET pass_hash=$2 WHERE id=$1', [id, h]); }
   /** V4.3.125: tek işlemde — çocuk kayıtlar temizlenir/anonimleştirilir (sohbet mesajlarında ad silinir; rapor yapan kimliği boşaltılır), sonra kullanıcı silinir. */
   async delUser(id: number) { const c = await this.pool.connect(); try { await c.query('BEGIN'); await c.query('DELETE FROM clubs WHERE user_id=$1', [id]); await c.query('DELETE FROM friends WHERE user_id=$1 OR friend_id=$1', [id]); await c.query('DELETE FROM clan_members WHERE user_id=$1', [id]); await c.query('DELETE FROM invite_codes WHERE owner_id=$1', [id]); await c.query("UPDATE chat_messages SET username='Silinmiş hesap' WHERE user_id=$1", [id]); await c.query('UPDATE reports SET reporter_id=NULL WHERE reporter_id=$1', [id]); await c.query('DELETE FROM users WHERE id=$1', [id]); await c.query('COMMIT'); } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); } }

@@ -59,7 +59,13 @@ export class OAuth {
   async whoHas(p: Provider, sub: string): Promise<number | undefined> { return (await this.d.store.kvGet(`oid:${p}:${sub}`)) as number | undefined; }
   async link(uid: number, id: Identity) {
     await this.d.store.kvPut(`oid:${id.provider}:${id.sub}`, uid);
-    await this.d.store.kvUpdate<Identity[]>(`oidl:${uid}`, (c) => [...(c || []).filter((x) => x.provider !== id.provider), id]); await this.d.onLinked?.(uid, id.provider);
+    await this.d.store.kvUpdate<Identity[]>(`oidl:${uid}`, (c) => [...(c || []).filter((x) => x.provider !== id.provider), id]); await this.d.onLinked?.(uid, id.provider); await this.promoteGuest(uid);
+  }
+  /** V4.3.152: bağlı bir sağlayıcısı olan misafir hesap artık misafir değildir (arkadaş/hediye kodu/topluluk açılır). Bilinmeyen rastgele şifresi olduğundan "yalnız-OAuth" işaretlenir: bağlantı tek giriş yolu olarak kaldırılamaz. Yeniden çağrılması zararsızdır. */
+  async promoteGuest(uid: number): Promise<boolean> {
+    const u = await this.d.store.byId(uid); if (!u || !u.guest) return false;
+    if ((await this.identitiesOf(uid)).length === 0) return false;
+    await this.d.store.kvPut(`oauthonly:${uid}`, 1); await this.d.store.setGuest(uid, false); return true;
   }
   /** Daha önce yalnız maskeli e-posta ile bağlanmış kayıtlara, giriş yapıldığında tam e-postayı ekler. */
   private async refreshFull(uid: number, id: Identity) {
