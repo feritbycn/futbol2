@@ -68,7 +68,7 @@ export function Notifications() {
   const setCat = async (c: P.PushCat, v: boolean) => { const r = await P.savePrefs({ cats: { [c]: v } }); if (r) setPrefs(r as any); else notify(T('Tercihler için çevrimiçi hesap gerekir.', 'An online account is needed for preferences.')); };
   const CATN: Record<P.PushCat, [string, string]> = { match: ['Maç', 'Match'], tournament: ['Turnuva / kura / ödül', 'Tournament / draw / prize'], transfer: ['Transfer', 'Transfer'], health: ['Sakatlık / ceza', 'Injury / discipline'], develop: ['Geliştirme', 'Development'], sponsor: ['Sponsor', 'Sponsor'], message: ['Mesaj', 'Messages'], system: ['Sistem', 'System'] };
   const Row = ({ e }: { e: NL.NEntry }) => { const ic = iconOf(e); const unread = !e.read || fresh.has(e.id); return (
-    <div className={`nrow${sel === e.id ? ' on' : ''}${e.read && !fresh.has(e.id) ? ' rd' : ''}`} role="button" tabIndex={0} onClick={() => open1(e)}>
+    <div className={`nrow${sel === e.id ? ' on' : ''}${e.read && !fresh.has(e.id) ? ' nread' : ''}`} role="button" tabIndex={0} onClick={() => open1(e)}>
       <span className="ni" style={{ color: ic.col, borderColor: ic.col }}><Icon name={ic.name} size={18} /></span>
       <span className="nm"><b>{NL.title(e)}</b>{e.body && <small>{e.body}</small>}{e.pend && <small className="npend">{T('İşlem bekliyor', 'Action needed')}</small>}</span>
       <span className="nr"><small>{NL.ago(e.at, now, tr)}</small>{unread && <i className="ndot" />}</span>

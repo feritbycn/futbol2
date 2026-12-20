@@ -85,6 +85,7 @@ export function Auth() {
     const O = await import('../game/oauthClient'); cancel.current = { v: false }; setErr(''); setWait(p); const r = await O.run(p, 'login', cancel.current); setWait(null);
     if (r.kind === 'cancelled') return; if (r.kind !== 'login') return setErr(r.kind === 'error' ? (O.ERR_TR[r.error] || r.error) : 'Giriş tamamlanamadı');
     const a = await O.adopt(r); if (a.banned) return; if (a.err) return setErr('Hesap kaydı indirilemedi: ' + a.err);
+    void import('../game/oauthClient').then((m) => m.successSpec(p, 'login', r.user.username)).then((sp) => import('../game/resultMgr').then((q) => q.showResult(sp)));
     if (a.json) { setSave(JSON.parse(a.json)); root('home'); return; } next(false, r.user.username);
   };
   const next = (guest: boolean, forced?: string) => {

@@ -24,13 +24,15 @@ export async function providers(): Promise<{ google: boolean; facebook: boolean 
 }
 export function openExternal(url: string) { try { const w = window.open(url, '_blank'); if (!w) location.href = url; } catch { location.href = url; } }
 /** Girişi başlat, tarayıcıyı aç, sonucu bekle (10 dk). cancel.v = true ile iptal edilir. */
+/** Zamanlayıcı ya da uygulama öne gelince (tarayıcıdan dönüş) hemen devam eder. */
+const wake = (ms: number) => new Promise<void>((res) => { let done = false; const fin = () => { if (done) return; done = true; clearTimeout(t); try { document.removeEventListener('visibilitychange', onv); window.removeEventListener('focus', fin); } catch { /* */ } res(); }; const onv = () => { if (document.visibilityState === 'visible') fin(); }; const t = setTimeout(fin, ms); try { document.addEventListener('visibilitychange', onv); window.addEventListener('focus', fin); } catch { /* */ } });
 export async function run(provider: Provider, intent: 'login' | 'link' | 'reauth', cancel: { v: boolean }, open: (u: string) => void = openExternal, every = 1000): Promise<RunResult> {
   if (!base()) return { kind: 'error', error: 'no_server' };
   const poll = hex(24); const s = await api<{ url?: string; error?: string }>('POST', '/api/oauth/start', { provider, intent, poll }, base());
   if (!s.ok || !s.data?.url) return { kind: 'error', error: s.data?.error || 'offline' };
   open(s.data.url); const t0 = Date.now();
   while (Date.now() - t0 < 10 * 60_000) {
-    if (cancel.v) return { kind: 'cancelled' }; await sleep(every); if (cancel.v) return { kind: 'cancelled' };
+    if (cancel.v) return { kind: 'cancelled' }; await wake(every); if (cancel.v) return { kind: 'cancelled' };
     const p = await api<{ status: string; outcome?: Outcome }>('POST', '/api/oauth/poll', { poll }, base()); if (p.ok && p.data?.status === 'done' && p.data.outcome) return { ...p.data.outcome, poll };
   }
   return { kind: 'error', error: 'timeout' };
@@ -61,4 +63,12 @@ export async function switchAccount(o: Extract<Outcome, { kind: 'login' }>): Pro
 /** V4.3.139: bağlı Google/Facebook hesabından çıkış (bağlantıyı kaldır). Oyun ilerlemesi silinmez. */
 export async function unlink(provider: Provider): Promise<{ ok: boolean; error?: string }> {
   const r = await api<any>('POST', '/api/me/oauth/unlink', { provider }); return r.ok ? { ok: true } : { ok: false, error: r.data?.error || 'offline' };
+}
+
+/** V4.3.141+: sonuç penceresi içeriği. Başarı yalnız sunucu doğrulamasından sonra çağrılır; yeşil onay + "Bağlı" satırı. */
+export async function successSpec(provider: Provider, kind: 'login' | 'link', who?: string): Promise<import('./resultMgr').RSpec> {
+  const name = provider === 'google' ? 'Google' : 'Facebook';
+  return kind === 'login'
+    ? { tone: 'success', icon: 'check', title: 'Giriş başarılı!', action: `${name} hesabın doğrulandı.`, status: { text: `${name} · Bağlı`, tone: 'success' }, next: who ? `Hoş geldin, ${who}. Kulübünle devam edebilirsin.` : 'Kulübünle devam edebilirsin.' }
+    : { tone: 'success', icon: 'check', title: `${name} hesabın bağlandı!`, action: 'Hesabın başarıyla bağlandı.', status: { text: `${name} · Bağlı`, tone: 'success' }, next: `${name} hesabınla tekrar giriş yapabilirsin.` };
 }

@@ -36,8 +36,8 @@ export function AccountScreen() {
   const backupNow = async () => { setBusy(true); const r = await CS.cloudPush(CS.knownRev(), false); setBusy(false); if (r.ok) notify(L('Buluta yedeklendi', 'Backed up')); else if (r.error === 'conflict') notify(L('Bulutta daha yeni/farklı kayıt var: Kayıt Güvenliği ekranından seç', 'Cloud differs: choose in Save Safety')); else notify(L('Yedeklenemedi', 'Backup failed')); void refresh(); };
   const connect = async (p: O.Provider) => {
     cancel.current = { v: false }; setWait(p); const r = await O.run(p, 'link', cancel.current); setWait(null);
-    if (r.kind === 'cancelled') return; if (r.kind === 'error') return notify(O.ERR_TR[r.error] || r.error);
-    if (r.kind === 'linked') { notify(r.already ? L('Bu hesap zaten bağlı', 'Already linked') : L(`${PN[p]} hesabın bağlandı`, `${PN[p]} linked`)); void CS.cloudPush(CS.knownRev(), false).then(refresh); return void refresh(); }
+    if (r.kind === 'cancelled') return; if (r.kind === 'error') return showResult({ tone: 'error', icon: 'info', title: L('Bağlantı kurulamadı', 'Could not link'), reason: { text: O.ERR_TR[r.error] || r.error } });
+    if (r.kind === 'linked') { if (r.already) showResult({ tone: 'info', icon: 'info', title: L('Bu hesap zaten bağlı', 'Already linked'), action: L(`${PN[p]} hesabın zaten bağlı.`, 'Already linked.') }); else void O.successSpec(p, 'link').then(showResult); void CS.cloudPush(CS.knownRev(), false).then(refresh); return void refresh(); }
     if (r.kind === 'conflict') setCmp({ provider: p, poll: (r as any).poll, other: r.other, mine: r.mine });
   };
   const doUnlink = async (p: O.Provider) => { setBusy(true); const r = await O.unlink(p); setBusy(false); if (!r.ok) return showResult({ tone: 'error', title: L('Bağlantı kaldırılamadı', 'Could not unlink'), icon: 'info', reason: { text: O.ERR_TR[r.error || ''] || r.error || '' } }); showResult({ tone: 'success', title: L(`${PN[p]} bağlantısı kaldırıldı`, `${PN[p]} unlinked`), icon: 'check', next: L('Kulübün ve ilerlemen silinmedi. İstediğin zaman tekrar bağlayabilirsin.', 'Progress kept. You can link again any time.') }); void refresh(); };

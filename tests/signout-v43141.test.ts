@@ -42,3 +42,12 @@ describe('V4.3.141: çıkış (oturum) ile bağlantı kaldırma ayrı; çıkış
     expect(rd('web-app/src/screens/profile.tsx')).toContain('SignOutDialog');
   });
 });
+describe('V4.3.142: bildirim satırı sınıfı sonuç penceresiyle (.rd) çakışmaz; Google dönüşü', () => {
+  it('bildirim "okundu" sınıfı nread; .rd yalnız ResultDialog', () => {
+    expect(rd('web-app/src/screens/notifcenter.tsx')).not.toContain("' rd'"); expect(rd('web-app/src/screens/notifcenter.tsx')).toContain("' nread'"); expect(rd('web-app/src/styles.css')).toContain('.nrow.nread .nm b'); expect(rd('web-app/src/styles.css')).not.toContain('.nrow.rd');
+  });
+  it('tarayıcı sayfası uygulamaya geri döner (futbolimp://oauth); manifest bu adresi karşılar; başarı penceresi yeşil', () => {
+    expect(rd('server/src/oauth.ts')).toContain('intent://oauth#Intent;scheme=futbolimp'); expect(rd('web-app/android/app/src/main/AndroidManifest.xml')).toContain('android:host="oauth"');
+    const o = rd('web-app/src/game/oauthClient.ts'); expect(o).toContain("tone: 'success'"); expect(o).toContain('Giriş başarılı!'); expect(rd('web-app/src/screens/account.tsx')).toContain("successSpec(p, 'link')"); expect(rd('web-app/src/screens/onboarding.tsx')).toContain("successSpec(p, 'login'");
+  });
+});

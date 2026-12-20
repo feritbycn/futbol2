@@ -54,6 +54,14 @@
                 <data android:scheme="futbolimp" android:host="match" />
             </intent-filter>
 
+            <!-- V4.3.142: Google/Facebook girişi bitince tarayıcı sayfası futbolimp://oauth ile oyuna geri döner (yalnız öne getirir; veri taşımaz). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="futbolimp" android:host="oauth" />
+            </intent-filter>
+
             <!-- V3.9.1: Android App Links. https://futbol.turkuazads.com/davet/<token> doğrudan uygulamada açılır (autoVerify: sunucu /.well-known/assetlinks.json yayınlar; paket + release SHA-256 VPS ortamından gelir). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
