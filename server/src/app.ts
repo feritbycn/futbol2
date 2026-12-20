@@ -174,7 +174,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.143' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.144' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -919,7 +919,6 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/auth/:provider/callback', async (q, r) => { const p = provOf(q.params.provider); r.setHeader('Cache-Control', 'no-store'); r.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'"); if (!p || !q.query.code || !q.query.state) return r.status(400).type('html').send(callbackPage(false)); const x = await oauth.callback(p, String(q.query.code), String(q.query.state), originOf(q)); r.type('html').send(callbackPage(x.ok)); });
   app.post('/api/oauth/poll', async (q, r) => r.json(await oauth.poll(String(q.body?.poll || ''))));
   app.post('/api/oauth/resolve', auth, async (q, r) => { const c = q.body?.choice === 'keep_server' ? 'keep_server' : q.body?.choice === 'keep_device' ? 'keep_device' : null; if (!c) return r.status(400).json({ error: 'bad_choice' }); const o = await oauth.resolve((q as any).user.id, String(q.body?.poll || ''), c); r.status('error' in o ? 400 : 200).json(o); });
-  app.post('/api/me/oauth/unlink', auth, rateLimit({ windowMs: 60_000, limit: 10, standardHeaders: true, legacyHeaders: false }), async (q, r) => { const pv = String(q.body?.provider || ''); if (pv !== 'google' && pv !== 'facebook') return r.status(400).json({ error: 'bad_provider' }); const x = await oauth.unlinkSelf((q as any).user.id, pv); if (x !== 'ok') return r.status(x === 'last_login' ? 409 : 404).json({ error: x }); r.json({ ok: true }); });
   app.get('/api/me/identities', auth, async (q, r) => r.json({ identities: (await oauth.identitiesOf((q as any).user.id)).map((i) => ({ provider: i.provider, email: i.email, name: i.name, at: i.at })), summary: await summaryOf((q as any).user.id) }));
   registerAdminOps(app, ops, auth, admin, { roles, testAcc: tacc, directBan: !!cfg.legacyDirectBan, oauth, support, clans, central, store, kick, ulog, audit: async (n) => (await adminAuth.auditList(undefined, n)).items });
   registerClan(app, clans, auth, admin, { vd, keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '', disc, adpack });

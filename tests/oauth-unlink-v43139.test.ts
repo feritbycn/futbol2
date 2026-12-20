@@ -19,8 +19,8 @@ describe('V4.3.139: bağlı hesaptan çıkış + admin görünümü', () => {
     await o.link(7, { provider: 'facebook', sub: 'F', at: 1 }); expect(await o.unlinkSelf(7, 'google')).toBe('ok'); expect((await o.identitiesOf(7)).map((i) => i.provider)).toEqual(['facebook']);
   });
   it('arayüz + admin: Çıkış yap düğmesi onay penceresiyle; admin profil giriş yöntemini gösterir', () => {
-    const ac = rd('web-app/src/screens/account.tsx'); expect(ac).toContain('askUnlink'); expect(ac).toContain('Çıkış yap'); expect(ac).not.toMatch(/window\.confirm|confirm\(/);
-    expect(rd('server/src/app.ts')).toContain('/api/me/oauth/unlink'); expect(rd('server/src/adminOps.ts')).toContain('identities:'); expect(rd('admin-panel/console.html')).toContain('Giriş yöntemi');
+    const ac = rd('web-app/src/screens/account.tsx'); expect(ac).toContain('SignOutDialog'); expect(ac).toContain('Çıkış Yap'); expect(ac).not.toMatch(/window\.confirm|confirm\(/);
+    expect(rd('server/src/app.ts')).not.toContain('/api/me/oauth/unlink'); expect(rd('server/src/adminOps.ts')).toContain('identities:'); expect(rd('admin-panel/console.html')).toContain('Giriş yöntemi');
   });
 });
 describe('V4.3.140: admin tam e-postayı görür, oyuncuya maskeli gider', () => {

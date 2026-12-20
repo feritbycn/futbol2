@@ -60,10 +60,6 @@ export async function switchAccount(o: Extract<Outcome, { kind: 'login' }>): Pro
   const r = await adopt(o); if (r.err) { setSess(prev); return { ok: false, err: r.err }; } return { ok: true, json: r.json };
 }
 
-/** V4.3.139: bağlı Google/Facebook hesabından çıkış (bağlantıyı kaldır). Oyun ilerlemesi silinmez. */
-export async function unlink(provider: Provider): Promise<{ ok: boolean; error?: string }> {
-  const r = await api<any>('POST', '/api/me/oauth/unlink', { provider }); return r.ok ? { ok: true } : { ok: false, error: r.data?.error || 'offline' };
-}
 
 /** V4.3.141+: sonuç penceresi içeriği. Başarı yalnız sunucu doğrulamasından sonra çağrılır; yeşil onay + "Bağlı" satırı. */
 export async function successSpec(provider: Provider, kind: 'login' | 'link', who?: string): Promise<import('./resultMgr').RSpec> {

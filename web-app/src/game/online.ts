@@ -15,11 +15,14 @@ export interface ApiRes<T = any> { ok: boolean; status: number; data: T }
 /** Demo/test hesabı klan, savaş, sohbet, başvuru vb. her işlemi yapabilir; yalnız gerçek ekonomiyi/bulutu etkileyen uçlar kapalıdır. */
 const DEMO_DENY = /^\/api\/(gm\/buy|shop\/buy|cloud|me\/level)/;
 const DEMO_OK = /^\/api\/(auth|login|register|logout|notif|push\/(register|unregister)|flags|oauth|me\/(ops|identities)|support|feedback|chat|social|cases|complaints|community|war|rankings|modapp|trainxfer|clan$|clan\/(sim|join|leave|approve|invite|kick|role|settings|tag|announce|chat|apply|applications|vote))/;
-export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: any, urlOverride?: string): Promise<ApiRes<T>> {
+export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: any, urlOverride?: string, opts?: { gzipOver?: number }): Promise<ApiRes<T>> {
   /* V4.3.69: demo kaydı da normal işlem yapabilir (eski demo_blocked engeli kaldırıldı); yetki ve doğrulama sunucudadır. */ void demoBlocked;
   const base = (urlOverride ?? serverUrl()); if (!base) return { ok: false, status: 0, data: { error: 'no_server' } as any };
   try {
-    const sess = getSess(); const r = await fetch(base + path, { cache: 'no-store', method, headers: { 'content-type': 'application/json', ...(sess ? { authorization: `Bearer ${sess.token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const sess = getSess(); let payload: string | Uint8Array | undefined = body ? JSON.stringify(body) : undefined; const hd: Record<string, string> = { 'content-type': 'application/json', ...(sess ? { authorization: `Bearer ${sess.token}` } : {}) };
+    /* V4.3.144: büyük kayıt (bulut yedeği) sunucu önündeki vekilin gövde sınırına (nginx varsayılanı 1 MB) takılmasın: sıkıştırılarak gönderilir; sunucu express.json ile açar. */
+    if (typeof payload === 'string' && opts?.gzipOver && payload.length > opts.gzipOver && typeof CompressionStream !== 'undefined') { try { payload = new Uint8Array(await new Response(new Blob([payload]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); hd['content-encoding'] = 'gzip'; } catch { /* sıkıştırılamazsa düz gönderilir */ } }
+    const r = await fetch(base + path, { cache: 'no-store', method, headers: hd, body: payload as any });
     let data: any = null; try { data = await r.json(); } catch { /* boş */ }
     if (r.status === 403 && data?.error === 'banned') setBanned(data); // yasaklı hesap: yasak ekranı
     if (r.status === 401 && sess) setSess(null); // süresi dolmuş/iptal oturum

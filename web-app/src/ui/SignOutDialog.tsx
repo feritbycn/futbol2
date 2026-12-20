@@ -12,7 +12,7 @@ export function SignOutDialog({ provider, onClose, onDone }: { provider?: string
   const go = async () => {
     if (lock.current) return; lock.current = true; setBusy(true); setErr('');
     const r = await signOutSafely(); setBusy(false); lock.current = false;
-    if (r.ok) return onDone(); setErr(SIGNOUT_ERR_TR[r.reason] || SIGNOUT_ERR_TR.failed);
+    if (r.ok) return onDone(); setErr((SIGNOUT_ERR_TR[r.reason] || SIGNOUT_ERR_TR.failed) + (r.detail ? `  (${r.detail})` : ''));
   };
   const who = provider ? `${provider} bağlantın korunacak. ` : '';
   return <div className="so-ov" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>

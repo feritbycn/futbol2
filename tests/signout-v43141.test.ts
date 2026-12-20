@@ -38,7 +38,7 @@ describe('V4.3.141: çıkış (oturum) ile bağlantı kaldırma ayrı; çıkış
   });
   it('arayüz: çıkış penceresi örnek tasarıma uygun; bağlantı kaldırma ayrı düğme ve metin', () => {
     const d = rd('web-app/src/ui/SignOutDialog.tsx'); expect(d).toContain('Hesabından çıkış yapılsın mı?'); expect(d).toContain('Vazgeç'); expect(d).toContain('Çıkış Yap'); expect(d).toContain('Kulüp ilerlemen korunur.');
-    const a = rd('web-app/src/screens/account.tsx'); expect(a).toContain('Bağlantıyı kaldır'); expect(a).toContain('SignOutDialog'); expect(a).not.toMatch(/window\.confirm|confirm\(/);
+    const a = rd('web-app/src/screens/account.tsx'); expect(a).not.toContain('Bağlantıyı kaldır'); expect(a).toContain('SignOutDialog'); expect(a).not.toMatch(/window\.confirm|confirm\(/);
     expect(rd('web-app/src/screens/profile.tsx')).toContain('SignOutDialog');
   });
 });
@@ -49,5 +49,16 @@ describe('V4.3.142: bildirim satırı sınıfı sonuç penceresiyle (.rd) çakı
   it('tarayıcı sayfası uygulamaya geri döner (futbolimp://oauth); manifest bu adresi karşılar; başarı penceresi yeşil', () => {
     expect(rd('server/src/oauth.ts')).toContain('intent://oauth#Intent;scheme=futbolimp'); expect(rd('web-app/android/app/src/main/AndroidManifest.xml')).toContain('android:host="oauth"');
     const o = rd('web-app/src/game/oauthClient.ts'); expect(o).toContain("tone: 'success'"); expect(o).toContain('Giriş başarılı!'); expect(rd('web-app/src/screens/account.tsx')).toContain("successSpec(p, 'link')"); expect(rd('web-app/src/screens/onboarding.tsx')).toContain("successSpec(p, 'login'");
+  });
+});
+describe('V4.3.144: büyük kayıt sıkıştırılarak gider; hata ayrıntısı gösterilir; kullanıcı bağlantı kaldıramaz', () => {
+  it('sunucu gzip gövdeyi açar (express.json inflate); istemci büyük gövdeyi sıkıştırır', async () => {
+    const express = (await import('express')).default; const { gzipSync } = await import('node:zlib'); const app = express(); app.put('/x', express.json({ limit: '8mb' }), (q, r) => r.json({ n: JSON.stringify(q.body).length }));
+    const srv = app.listen(0); const port = (srv.address() as any).port; const big = JSON.stringify({ a: 'x'.repeat(3_000_000) });
+    const r = await (await import('node:http')).request; await new Promise<void>((res, rej) => { const q = r({ port, method: 'PUT', path: '/x', headers: { 'content-type': 'application/json', 'content-encoding': 'gzip' } }, (s) => { let d = ''; s.on('data', (c) => (d += c)); s.on('end', () => { expect(JSON.parse(d).n).toBe(big.length); res(); }); }); q.on('error', rej); q.end(gzipSync(big)); }); srv.close();
+    expect(rd('web-app/src/game/online.ts')).toContain("hd['content-encoding'] = 'gzip'"); expect(rd('web-app/src/game/cloudsave.ts')).toContain('gzipOver');
+  });
+  it('kullanıcı Google/Facebook bağlantısını kaldıramaz (arayüz ve sunucu yolu yok); nginx yapılandırması 12m', () => {
+    expect(rd('web-app/src/screens/account.tsx')).not.toMatch(/askUnlink|doUnlink/); expect(rd('server/src/app.ts')).not.toContain('oauth/unlink'); expect(rd('deploy/nginx.turkuazads.conf')).toContain('client_max_body_size 12m');
   });
 });

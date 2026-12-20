@@ -1,7 +1,7 @@
 import * as SG from './saveguard';
 const on = () => import('./online');
 export type CloudMeta = { rev: number; ts: number; device: string; sum: string; size: number; savedAt: number };
-export type CloudResult = { ok: boolean; error?: string; remote?: CloudMeta; meta?: CloudMeta };
+export type CloudResult = { ok: boolean; error?: string; remote?: CloudMeta; meta?: CloudMeta; status?: number; size?: number };
 
 export async function cloudMeta(): Promise<CloudMeta | null | 'offline'> { const { api, getSess } = await on(); if (!getSess()) return 'offline'; const r = await api('GET', '/api/cloudsave/meta'); return r.ok ? r.data.meta : 'offline'; }
 /** Yerel kaydı buluta yazar. Sunucu sürümü başkası tarafından değişmişse çakışma döner; kullanıcı seçmeden ezilmez. */
@@ -11,9 +11,9 @@ export async function cloudPush(baseRev: number, force = false): Promise<CloudRe
   if (syncLocked) return { ok: false, error: 'locked' };
   const { api, getSess } = await on(); if (!getSess()) return { ok: false, error: 'offline' };
   const raw = SG.exportText(); const o = SG.open(raw); if (!o.ok) return { ok: false, error: 'local_invalid' };
-  const r = await api('PUT', '/api/cloudsave', { baseRev, force, env: o.env });
+  const r = await api('PUT', '/api/cloudsave', { baseRev, force, env: o.env }, undefined, { gzipOver: 150_000 });
   if (r.ok) { try { localStorage.setItem('fi-cloud-rev', String(r.data.meta.rev)); } catch { /* */ } return { ok: true, meta: r.data.meta }; }
-  return { ok: false, error: r.data?.error || 'failed', remote: r.data?.remote };
+  return { ok: false, error: r.data?.error || 'failed', remote: r.data?.remote, status: r.status, size: raw?.length };
 }
 export const knownRev = () => { try { return Number(localStorage.getItem('fi-cloud-rev') || 0); } catch { return 0; } };
 /** Bulut kaydını indirir, doğrular ve YEREL kaydı önce yedekleyip değiştirir. Dönüş: yeni kaydın JSON metni. */
