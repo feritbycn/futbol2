@@ -2835,3 +2835,23 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 @keyframes so-pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
 @media (max-height:460px){.so-box{padding:10px 12px 12px}.so-hd h3{font-size:17px}.so-p{font-size:14px;margin:4px 0 8px}.so-st{padding:6px 10px;margin-bottom:8px}.so-st b{font-size:14px}.so-bt button{height:42px;font-size:16px}}
 @media (prefers-reduced-motion:reduce){.so-box{animation:none}}
+/* V4.3.145: Ayarlar > Hesap ve Oturum paneli */
+.acp{display:flex;gap:14px;align-items:center;padding:16px 18px;border-radius:22px;border:1.5px solid #2f6fe0;background:linear-gradient(160deg,#0f2a5e,#0a1a3c 70%);box-shadow:0 8px 24px #0006,inset 0 1px 0 #ffffff14;margin-bottom:10px}
+.acp-ic{flex:0 0 auto;display:grid;place-items:center;width:96px}.acp-u{display:grid;place-items:center;width:84px;height:84px;border-radius:20px;border:2px solid #3b6fd6;background:#12306b;color:#f2f6ff}.acp-em{display:grid;place-items:center}
+.acp-sep{align-self:stretch;width:1px;background:linear-gradient(180deg,transparent,#3b5a92,transparent)}
+.acp-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.acp-t{margin:0;font-size:24px;color:#ffc94d}
+.acp-chip{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:3px 14px;border-radius:999px;border:1.5px solid #b98a3a;background:#3a2f1a;color:#ffd76a;font-weight:800;font-size:15px}
+.acp-chip.ok{border-color:#2fbf6a;background:#0d3a27;color:#5df09a}
+.acp-name{font-size:21px;font-weight:900;color:#fff;overflow-wrap:anywhere}.acp-mail{color:#e6eeff;font-size:16px}
+.acp-sub{color:#d5e0ff;font-size:17px}.acp-bk{color:#9db3e6;font-size:15px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.acp-v{display:inline-flex;align-items:center;gap:3px;color:#5df09a;font-weight:700}
+.acp-bt{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+.acp-bt button,.acp-g{min-height:48px;border-radius:15px;font-size:18px;font-weight:800;cursor:pointer}
+.acp-go{background:linear-gradient(180deg,#ffd76a,#e0a63d);color:#1a1204;border:0}.acp-no{background:#0f2656;color:#fff;border:2px solid #2f6fe0}
+.acp-g{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;background:#fff;color:#1f2430;border:0;margin-top:6px}.acp-g:disabled{opacity:.55;cursor:default}
+.acp-note{font-size:14px;color:#9db3e6}
+@media (max-height:480px){.acp{padding:10px 12px;gap:10px}.acp-ic{width:64px}.acp-u{width:56px;height:56px}.acp-t{font-size:19px}.acp-name{font-size:17px}.acp-mail,.acp-sub{font-size:14px}.acp-bk{font-size:13px}.acp-bt button,.acp-g{min-height:40px;font-size:15px}.acp-chip{font-size:13px;padding:2px 10px}}
+@media (max-width:560px) and (orientation:portrait){.acp{flex-direction:column;align-items:stretch}.acp-sep{display:none}.acp-ic{width:auto}}
+.acp h3.acp-t{text-transform:none;letter-spacing:0;font-size:24px;color:#ffc94d;margin:0}
+@media (max-height:480px){.acp h3.acp-t{font-size:19px}}

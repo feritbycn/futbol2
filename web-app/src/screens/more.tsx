@@ -142,6 +142,7 @@ export function Online() {
 }
 
 import { WidgetCard } from './widgetCard';
+import { AccountPanel } from './accountPanel';
 export function Settings() {
   const staff = useStaff((x) => x.me);
   const s = useSave(), mut = useStore((x) => x.mutate), reset = useStore((x) => x.reset), notify = useStore((x) => x.notify), go = useStore((x) => x.go);
@@ -154,14 +155,15 @@ export function Settings() {
       <div className="set2-sep" />{([['saveSafety', 'Güvenlik / Gizlilik', 'Security / Privacy', 'shield'], ['community', 'Topluluk', 'Community', 'friends'], ['giftCode', 'Hediye Kodu Kullan', 'Redeem Gift Code', 'gift'], ['complaints', 'Şikayetlerim', 'My Reports', 'chat'], ['modApply', 'Moderatör Başvurusu', 'Moderator Application', 'shield'], ['autotd', 'Teknik ekip', 'Staff', 'staff'], ['support', 'Destek', 'Support', 'chat'], ['account', 'Hesabım (Google / Facebook)', 'My account', 'shield'], ['contact', 'Destek talebi (iletişim)', 'Contact support', 'chat']] as const).map(([r, a, b, ic]) => <button key={r} className="lnk" onClick={() => go(r)}><Icon name={ic as any} size={18} /><span>{getLang() === 'tr' ? a : b}</span><i aria-hidden>›</i></button>)}</nav>
     <div className="set2-r">
     {tab === 'gen' && <>
-      <WidgetCard />
+      <AccountPanel />
 
       <div className="card setc">    <label>{t('settings.language')}</label><Select value={s.lang} onChange={(e) => { setLang(e.target.value); mut((x: G.Save) => { x.lang = e.target.value; }); }}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</Select>
       <H>{getLang() === 'tr' ? 'Görünüm' : 'Appearance'}</H><label>{getLang() === 'tr' ? 'Yazı boyutu' : 'Text size'}</label><div className="seg">{(['small', 'normal', 'large'] as const).map((z) => <button key={z} className={(s.settings.textScale || 'normal') === z ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.textScale = z; })}>{getLang() === 'tr' ? { small: 'Küçük', normal: 'Normal', large: 'Büyük' }[z] : { small: 'Small', normal: 'Normal', large: 'Large' }[z]}</button>)}</div>
       <label>{t('settings.theme')}</label><div className="seg"><button className={s.settings.theme === 'system' ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.theme = 'system'; })}>{getLang() === 'tr' ? 'Sistem' : 'System'}</button><button className={s.settings.theme === 'dark' ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.theme = 'dark'; })}>{t('settings.dark')}</button><button className={s.settings.theme === 'light' ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.theme = 'light'; })}>{t('settings.light')}</button></div>
       <label>{t('settings.quality')}</label><div className="seg">{(['high', 'medium', 'low'] as const).map((q) => <button key={q} className={s.settings.quality === q ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.quality = q; })}>{t(`settings.${q}`)}</button>)}</div>
       <label>{getLang() === 'tr' ? 'Kart efektleri' : 'Card effects'}</label><div className="seg">{(['low', 'normal', 'high'] as const).map((q) => <button key={q} className={((s.settings as any).cardFx || (s.settings.quality === 'medium' ? 'normal' : s.settings.quality === 'low' ? 'low' : 'high')) === q ? 'on' : ''} onClick={() => mut((x: G.Save) => { (x.settings as any).cardFx = q; })}>{getLang() === 'tr' ? (q === 'low' ? 'Düşük' : q === 'normal' ? 'Normal' : 'Yüksek') : q === 'low' ? 'Low' : q === 'normal' ? 'Normal' : 'High'}</button>)}</div>
-      <H>{getLang() === 'tr' ? 'Arayüz tercihleri' : 'Interface'}</H>{tog('vibration', 'settings.vibration')}{tog('reduceMotion', 'settings.animations')}{tog('colorblind', 'settings.colorblind')}</div></>}
+      <H>{getLang() === 'tr' ? 'Arayüz tercihleri' : 'Interface'}</H>{tog('vibration', 'settings.vibration')}{tog('reduceMotion', 'settings.animations')}{tog('colorblind', 'settings.colorblind')}</div>
+      <WidgetCard /></>}
     {tab === 'snd' && <div className="card setc">
       <H>{getLang() === 'tr' ? 'Ses' : 'Sound'}</H>{(['master', 'crowd', 'fx', 'music'] as const).map((k) => { const v = s.settings.vol || { master: 0.8, crowd: 1, fx: 1, music: 0.7 }; return <div key={k} className="row plist"><span className="sp">{({ master: ['Genel ses', 'Master'], crowd: ['Tribün', 'Crowd'], fx: ['Efekt (düdük)', 'Effects'], music: ['Müzik', 'Music'] } as any)[k][getLang() === 'tr' ? 0 : 1]}</span><input type="range" min={0} max={1} step={0.05} value={v[k]} onChange={(ev) => { const nv = { ...v, [k]: Number(ev.target.value) }; setVolumes(nv); mut((x: G.Save) => { x.settings.vol = nv; }); }} /></div>; })}
       <p className="sm mut">{getLang() === 'tr' ? 'Sesler cihazda sentezlenir (harici kayıt/telif yok); uygulama arka plandayken sessiz.' : 'Sounds are synthesized on device (no external recordings); muted in background.'}</p>

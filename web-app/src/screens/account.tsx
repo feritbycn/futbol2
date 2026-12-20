@@ -8,6 +8,7 @@ import * as O from '../game/oauthClient';
 import { getSess } from '../game/online';
 import { Page } from './main';
 import { showResult } from '../game/resultMgr';
+import { takePendingConflict } from '../game/accountFlow';
 import { SignOutDialog } from '../ui/SignOutDialog';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -31,7 +32,7 @@ export function AccountScreen() {
   const [ids, setIds] = useState<Awaited<ReturnType<typeof O.identities>>>(null), [prov, setProv] = useState({ google: false, facebook: false }), [cloud, setCloud] = useState<CS.CloudMeta | null | 'offline'>('offline'), [wait, setWait] = useState<O.Provider | null>(null), [busy, setBusy] = useState(false);
   const [cmp, setCmp] = useState<{ provider: O.Provider; poll: string; other: O.Summary; mine: O.Summary } | null>(null); const cancel = useRef({ v: false }); const sess = getSess();
   const refresh = async () => { setIds(await O.identities()); setCloud(await CS.cloudMeta()); };
-  useEffect(() => { void O.providers().then(setProv); void refresh(); }, []);
+  useEffect(() => { void O.providers().then(setProv); void refresh(); const pc = takePendingConflict(); if (pc) setCmp(pc); }, []);
   const lm = SG.localMeta(); const has = (p: O.Provider) => ids?.identities.find((i) => i.provider === p);
   const backupNow = async () => { setBusy(true); const r = await CS.cloudPush(CS.knownRev(), false); setBusy(false); if (r.ok) notify(L('Buluta yedeklendi', 'Backed up')); else if (r.error === 'conflict') notify(L('Bulutta daha yeni/farklı kayıt var: Kayıt Güvenliği ekranından seç', 'Cloud differs: choose in Save Safety')); else notify(L('Yedeklenemedi', 'Backup failed')); void refresh(); };
   const connect = async (p: O.Provider) => {
