@@ -1,0 +1,30 @@
+// V4.3.141: "Çıkış yap" (yalnız oyun oturumunu kapatır) ile "Bağlantıyı kaldır" (Google/Facebook bağını siler) AYRI işlemlerdir.
+// Çıkış: önce bulut yedeği alınır ve sunucudan okunarak DOĞRULANIR; doğrulanamazsa oturum kapatılmaz. Kulüp, ilerleme ve Google bağlantısı korunur.
+import * as SG from './saveguard';
+import * as CS from './cloudsave';
+import { getSess, setSess } from './online';
+
+export type SignOutResult = { ok: true } | { ok: false; reason: 'offline' | 'conflict' | 'local_invalid' | 'unverified' | 'failed' | 'busy' };
+export const SIGNOUT_ERR_TR: Record<string, string> = {
+  offline: 'İnternet bağlantısı yok ya da sunucuya ulaşılamadı. Yedek alınamadığı için çıkış yapılmadı.',
+  conflict: 'Bulutta bu cihazdan farklı, daha yeni bir kayıt var. Üzerine yazmamak için çıkış yapılmadı. Hesabım ekranından hangi kaydın korunacağını seçebilirsin.',
+  local_invalid: 'Bu cihazdaki kayıt doğrulanamadı. Çıkış yapılmadı.',
+  unverified: 'Yedek sunucuda doğrulanamadı. Çıkış yapılmadı; biraz sonra tekrar dene.',
+  failed: 'Yedek alınamadı. Çıkış yapılmadı; biraz sonra tekrar dene.',
+  busy: 'Başka bir hesap işlemi sürüyor. Biraz sonra tekrar dene.',
+};
+let running = false;
+export async function signOutSafely(): Promise<SignOutResult> {
+  if (running) return { ok: false, reason: 'busy' }; running = true;
+  try {
+    const sess = getSess(); if (!sess) return { ok: true };
+    const lm = SG.localMeta(); if (!lm) return { ok: false, reason: 'local_invalid' };
+    const r = await CS.cloudPush(CS.knownRev(), false);
+    if (!r.ok) return { ok: false, reason: r.error === 'offline' ? 'offline' : r.error === 'local_invalid' ? 'local_invalid' : r.remote || /conflict|stale|rev/i.test(r.error || '') ? 'conflict' : 'failed' };
+    const m = await CS.cloudMeta(); if (m === 'offline' || !m || m.sum !== lm.sum) return { ok: false, reason: m === 'offline' ? 'offline' : 'unverified' };
+    // Yedek doğrulandı: yerel kayıt cihazda kalır, ayrıca hesaba özel bir arşiv kopyası alınır (kulüp asla silinmez).
+    try { const raw = SG.exportText(); if (raw && sess.id) localStorage.setItem(`fi-signout-archive:${sess.id}`, raw); } catch { /* kota dolu olabilir; bulut yedeği zaten doğrulandı */ }
+    CS.lockSync(true); try { setSess(null); try { localStorage.removeItem('fi-cloud-rev'); } catch { /* */ } } finally { CS.lockSync(false); }
+    return { ok: true };
+  } finally { running = false; }
+}

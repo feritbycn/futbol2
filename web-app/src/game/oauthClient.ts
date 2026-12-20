@@ -43,7 +43,10 @@ export async function identities(): Promise<{ identities: { provider: Provider; 
 }
 /** Giriş sonucunu uygula: oturumu aç; yasaklıysa yasak ekranı; hesapta bulut kaydı varsa indir (yerel kayıt önce yedeklenir). */
 export async function adopt(o: Extract<Outcome, { kind: 'login' }>): Promise<{ banned?: boolean; json?: string; err?: string }> {
-  const prev = getSess(); setSess({ url: base(), token: o.token, username: o.user.username, id: o.user.id });
+  const prev = getSess(); CS.lockSync(true); try { return await adoptLocked(o, prev); } finally { CS.lockSync(false); }
+}
+async function adoptLocked(o: Extract<Outcome, { kind: 'login' }>, prev: ReturnType<typeof getSess>): Promise<{ banned?: boolean; json?: string; err?: string }> {
+  setSess({ url: base(), token: o.token, username: o.user.username, id: o.user.id });
   if (o.banned) { setBanned({ ban: o.ban, sid: o.sid }); return { banned: true }; }
   void import('./adminSync').then((m) => m.start()).catch(() => undefined);
   const m = await CS.cloudMeta(); if (m === 'offline' || !m) return {};

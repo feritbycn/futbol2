@@ -21,7 +21,7 @@ describe('V4.3.13 genel', () => {
   it('arayüz: ek paket → Takviyeler, kart çevir yazısı yok, SVG ikonlar, hesap kartı, kariyer ekranı, klan kapat/başvur altta', () => {
     expect(rd('web-app/src/screens/discipline.tsx')).toContain("go('market', { tab: 'takviyeler' })");
     expect(rd('web-app/src/screens/clanApplyUi.tsx')).toContain('GIcon'); expect(rd('web-app/src/screens/clanApplyUi.tsx')).not.toContain('Kişisel Davet Bağlantın'); expect(rd('web-app/src/screens/clanApplyUi.tsx')).toContain('cl3-foot');
-    const pf = rd('web-app/src/screens/profile.tsx'); expect(pf).toContain('Hesap ve Güvenlik'); expect(pf).toContain('Çıkış yapılsın mı?'); expect(pf).toContain("go('managerCareer')");
+    const pf = rd('web-app/src/screens/profile.tsx'); expect(pf).toContain('Hesap ve Güvenlik'); expect(pf).toContain('SignOutDialog'); expect(rd('web-app/src/ui/SignOutDialog.tsx')).toContain('çıkış yapılsın mı?'); expect(pf).toContain("go('managerCareer')");
     expect((pf.match(/\{s\.club\.name\}<\/div>/g) || []).length).toBe(0);
     const mc = rd('web-app/src/screens/managerCareer.tsx'); expect(mc).toContain('Klan geçmişi'); expect(mc).not.toMatch(/p\.name|players\.map/);
     const fx = rd('web-app/src/ui/FeedbackUi.tsx'); expect(fx).toContain("kind: 'gem'"); expect(rd('web-app/src/screens/feedback.tsx')).toContain('fb-file');

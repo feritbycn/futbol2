@@ -5,7 +5,10 @@ export type CloudResult = { ok: boolean; error?: string; remote?: CloudMeta; met
 
 export async function cloudMeta(): Promise<CloudMeta | null | 'offline'> { const { api, getSess } = await on(); if (!getSess()) return 'offline'; const r = await api('GET', '/api/cloudsave/meta'); return r.ok ? r.data.meta : 'offline'; }
 /** Yerel kaydı buluta yazar. Sunucu sürümü başkası tarafından değişmişse çakışma döner; kullanıcı seçmeden ezilmez. */
+/** V4.3.141: hesap değişimi/çıkış sırasında eski hesabın otomatik kayıtları buluta yazılmasın. */
+let syncLocked = false; export const lockSync = (v: boolean) => { syncLocked = v; }; export const isSyncLocked = () => syncLocked;
 export async function cloudPush(baseRev: number, force = false): Promise<CloudResult> {
+  if (syncLocked) return { ok: false, error: 'locked' };
   const { api, getSess } = await on(); if (!getSess()) return { ok: false, error: 'offline' };
   const raw = SG.exportText(); const o = SG.open(raw); if (!o.ok) return { ok: false, error: 'local_invalid' };
   const r = await api('PUT', '/api/cloudsave', { baseRev, force, env: o.env });

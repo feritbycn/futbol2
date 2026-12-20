@@ -61,14 +61,15 @@ export class OAuth {
     await this.d.store.kvPut(`oid:${id.provider}:${id.sub}`, uid);
     await this.d.store.kvUpdate<Identity[]>(`oidl:${uid}`, (c) => [...(c || []).filter((x) => x.provider !== id.provider), id]); await this.d.onLinked?.(uid, id.provider);
   }
-  /** V4.3.139: oyuncu kendi bağlantısını kaldırır. Yalnız Google/Facebook ile açılmış hesapta son giriş yöntemi kaldırılamaz (hesap kilitlenmesin). */
   /** Daha önce yalnız maskeli e-posta ile bağlanmış kayıtlara, giriş yapıldığında tam e-postayı ekler. */
   private async refreshFull(uid: number, id: Identity) {
     if (!id.emailFull) return; await this.d.store.kvUpdate<Identity[]>(`oidl:${uid}`, (c) => (c || []).map((x) => (x.provider === id.provider && x.sub === id.sub ? { ...x, emailFull: id.emailFull } : x)));
   }
+  /** V4.3.141: bağlantıyı kaldırma, oturum kapatmadan AYRI bir işlemdir. Hesabın başka güvenli giriş yöntemi (şifreli kayıtlı hesap ya da ikinci bağlı sağlayıcı) yoksa kaldırılamaz; misafir ve yalnız-OAuth hesaplar kilitlenmesin. */
   async unlinkSelf(uid: number, provider: Provider): Promise<'ok' | 'not_linked' | 'last_login'> {
     const l = await this.identitiesOf(uid); if (!l.some((i) => i.provider === provider)) return 'not_linked';
-    if (l.length <= 1 && (await this.d.store.kvGet(`oauthonly:${uid}`))) return 'last_login'; await this.unlink(uid, provider); return 'ok';
+    const u = await this.d.store.byId(uid); const hasPassword = !!u && !u.guest && !(await this.d.store.kvGet(`oauthonly:${uid}`));
+    if (l.length <= 1 && !hasPassword) return 'last_login'; await this.unlink(uid, provider); return 'ok';
   }
   async unlink(uid: number, provider: Provider): Promise<boolean> {
     const l = await this.identitiesOf(uid); const x = l.find((i) => i.provider === provider); if (!x) return false;

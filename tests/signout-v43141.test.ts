@@ -1,0 +1,44 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+const mem = new Map<string, string>();
+(globalThis as any).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); }, removeItem: (k: string) => { mem.delete(k); } };
+(globalThis as any).window ??= { addEventListener() {} }; (globalThis as any).document ??= { addEventListener() {}, visibilityState: 'visible', documentElement: {} };
+const rd = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+let cloud: any = null; let mode: 'ok' | 'offline' | 'conflict' | 'stale' = 'ok';
+const fakeFetch = async (u: string, init: any) => {
+  if (mode === 'offline') throw new Error('net');
+  const j = (status: number, d: any) => ({ ok: status < 300, status, json: async () => d });
+  if (u.endsWith('/api/cloudsave/meta')) return j(200, { meta: cloud ? cloud.meta : null });
+  if (u.endsWith('/api/cloudsave') && init.method === 'PUT') {
+    if (mode === 'conflict') return j(409, { error: 'conflict', remote: { rev: 9, sum: 'x' } });
+    const b = JSON.parse(init.body); cloud = { meta: { rev: (cloud?.meta.rev || 0) + 1, sum: mode === 'stale' ? 'old' : b.env.sum, ts: 1, device: 'd', size: 1, savedAt: 1 } }; return j(200, { meta: cloud.meta });
+  }
+  return j(404, {});
+};
+beforeEach(() => { mem.clear(); cloud = null; mode = 'ok'; vi.stubGlobal('fetch', fakeFetch); });
+const setup = async () => {
+  const SG = await import('../web-app/src/game/saveguard'); const online = await import('../web-app/src/game/online');
+  SG.write(JSON.stringify({ username: 'Kulup', money: 5 }), { force: true }); online.setSess({ url: 'https://s.test', token: 'T', username: 'Ali', id: 7 });
+  return { SG, online };
+};
+describe('V4.3.141: çıkış (oturum) ile bağlantı kaldırma ayrı; çıkış doğrulanmış yedekle', () => {
+  it('başarılı çıkış: yedek doğrulanır, oturum kapanır, yerel kulüp ve arşiv kalır', async () => {
+    const { SG, online } = await setup(); const { signOutSafely } = await import('../web-app/src/game/accountOps');
+    const before = SG.localMeta()!.sum; const r = await signOutSafely();
+    expect(r).toEqual({ ok: true }); expect(online.getSess()).toBeNull(); expect(SG.localMeta()!.sum).toBe(before); expect(mem.get('fi-signout-archive:7')).toBeTruthy(); expect(cloud.meta.sum).toBe(before);
+  });
+  it('yedek alınamazsa / doğrulanamazsa / çakışırsa oturum KAPANMAZ', async () => {
+    const { online } = await setup(); const { signOutSafely } = await import('../web-app/src/game/accountOps');
+    mode = 'offline'; expect(await signOutSafely()).toMatchObject({ ok: false, reason: 'offline' }); expect(online.getSess()).not.toBeNull();
+    mode = 'stale'; expect(await signOutSafely()).toMatchObject({ ok: false, reason: 'unverified' }); expect(online.getSess()).not.toBeNull();
+    mode = 'conflict'; expect(await signOutSafely()).toMatchObject({ ok: false, reason: 'conflict' }); expect(online.getSess()).not.toBeNull(); expect(mem.get('fi-signout-archive:7')).toBeUndefined();
+  });
+  it('hesap değişimi sırasında eski hesabın otomatik kaydı buluta yazılmaz (kilit)', async () => {
+    await setup(); const CS = await import('../web-app/src/game/cloudsave'); CS.lockSync(true); expect(await CS.cloudPush(0, false)).toMatchObject({ ok: false, error: 'locked' }); CS.lockSync(false);
+  });
+  it('arayüz: çıkış penceresi örnek tasarıma uygun; bağlantı kaldırma ayrı düğme ve metin', () => {
+    const d = rd('web-app/src/ui/SignOutDialog.tsx'); expect(d).toContain('Hesabından çıkış yapılsın mı?'); expect(d).toContain('Vazgeç'); expect(d).toContain('Çıkış Yap'); expect(d).toContain('Kulüp ilerlemen korunur.');
+    const a = rd('web-app/src/screens/account.tsx'); expect(a).toContain('Bağlantıyı kaldır'); expect(a).toContain('SignOutDialog'); expect(a).not.toMatch(/window\.confirm|confirm\(/);
+    expect(rd('web-app/src/screens/profile.tsx')).toContain('SignOutDialog');
+  });
+});

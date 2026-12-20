@@ -2820,3 +2820,18 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 @keyframes oaw-spin{to{transform:rotate(360deg)}}@keyframes oaw-bob{50%{transform:translateY(-6px)}}
 @media (max-height:460px){.oaw-box h2{font-size:19px;margin:6px 0 2px}.oaw-box p{font-size:13px;margin-bottom:8px}.oaw-ring{width:56px;height:56px;font-size:26px}}
 @media (prefers-reduced-motion:reduce){.oaw-ring i,.oaw-ring span{animation:none}}
+/* V4.3.141: çıkış onay penceresi */
+.so-ov{position:fixed;inset:0;z-index:99998;display:grid;place-items:center;padding:12px;background:rgba(3,8,20,.72);backdrop-filter:blur(5px)}
+.so-box{width:min(560px,100%);box-sizing:border-box;padding:14px 16px 16px;border-radius:22px;border:2.5px solid #2f6fe0;background:linear-gradient(180deg,#0e2250,#091836);box-shadow:0 18px 50px #000b,0 0 0 1px #0a1a3c;color:#f2f6ff;animation:so-pop .18s ease-out}
+.so-box.bad{border-color:#e0554f}
+.so-hd{display:flex;align-items:center;gap:10px}.so-hd h3{flex:1;margin:0;font-size:21px;line-height:1.2;color:#ffa83a}.so-box.bad .so-hd h3{color:#ff8a80}
+.so-ic{color:#ffa83a;display:grid;place-items:center}.so-box.bad .so-ic{color:#ff8a80}
+.so-x{background:none;border:0;color:#fff;padding:6px;border-radius:10px;cursor:pointer;display:grid;place-items:center}.so-x:disabled{opacity:.4}
+.so-p{margin:8px 0 12px;font-size:17px;line-height:1.4;color:#f2f6ff}
+.so-st{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:16px;border:1.5px solid #b98a3a;background:#0a1938;color:#ffa83a;margin-bottom:12px}.so-st i{width:2px;align-self:stretch;background:#b98a3a;opacity:.7}.so-st b{color:#fff;font-size:17px}
+.so-bt{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.so-bt button{height:50px;border-radius:15px;font-size:19px;font-weight:800;cursor:pointer}.so-bt button:disabled{opacity:.6;cursor:default}
+.so-no{background:#14295c;color:#fff;border:2px solid #2f6fe0}.so-go{background:linear-gradient(180deg,#ffd76a,#e0a63d);color:#1a1204;border:0}
+@keyframes so-pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+@media (max-height:460px){.so-box{padding:10px 12px 12px}.so-hd h3{font-size:17px}.so-p{font-size:14px;margin:4px 0 8px}.so-st{padding:6px 10px;margin-bottom:8px}.so-st b{font-size:14px}.so-bt button{height:42px;font-size:16px}}
+@media (prefers-reduced-motion:reduce){.so-box{animation:none}}

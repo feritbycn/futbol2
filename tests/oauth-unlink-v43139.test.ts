@@ -6,8 +6,12 @@ const rd = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf
 const mk = () => { const store = new MemoryStore(); const o = new OAuth({ store, now: () => 1, sign: () => 't', randomHash: async () => 'h', summary: async (id: number) => ({ id, username: 'u' }), banInfo: async () => null, sid: () => 's' } as any, { publicUrl: 'https://x.test' } as any); return { store, o }; };
 describe('V4.3.139: bağlı hesaptan çıkış + admin görünümü', () => {
   it('normal hesap bağlantıyı kaldırabilir; kayıt silinir; ikinci kez not_linked', async () => {
-    const { o } = mk(); await o.link(5, { provider: 'google', sub: 'S', email: 'a**@x.com', at: 1 });
-    expect(await o.unlinkSelf(5, 'google')).toBe('ok'); expect(await o.identitiesOf(5)).toEqual([]); expect(await o.whoHas('google', 'S')).toBeUndefined(); expect(await o.unlinkSelf(5, 'google')).toBe('not_linked');
+    const { o, store } = mk(); const u: any = await store.createUser({ username: 'Sifreli', passHash: 'h', guest: false }); await o.link(u.id, { provider: 'google', sub: 'S', email: 'a**@x.com', at: 1 });
+    expect(await o.unlinkSelf(u.id, 'google')).toBe('ok'); const id5 = u.id; expect(await o.identitiesOf(id5)).toEqual([]); expect(await o.whoHas('google', 'S')).toBeUndefined(); expect(await o.unlinkSelf(id5, 'google')).toBe('not_linked');
+  });
+  it('misafir hesapta tek bağlantı kaldırılamaz; şifreli hesapta kaldırılabilir', async () => {
+    const { o, store } = mk(); const g: any = await store.createUser({ username: 'Misafir1', passHash: 'h', guest: true }); await o.link(g.id, { provider: 'google', sub: 'G', at: 1 });
+    expect(await o.unlinkSelf(g.id, 'google')).toBe('last_login'); expect((await o.identitiesOf(g.id)).length).toBe(1);
   });
   it('yalnız Google ile açılmış hesapta son giriş yöntemi kaldırılamaz; ikinci yöntem varsa kaldırılır', async () => {
     const { o, store } = mk(); await store.kvPut('oauthonly:7', true); await o.link(7, { provider: 'google', sub: 'S', at: 1 });

@@ -14,6 +14,7 @@ import { raise } from '../game/alerts';
 import { Page } from './main';
 import { GIcon } from '../ui/GIcon';
 import * as OC from '../game/oauthClient';
+import { SignOutDialog } from '../ui/SignOutDialog';
 import * as CSV from '../game/cloudsave';
 import { getSess as getSession, setSess as setSession } from '../game/online';
 import { Modal, Emblem, Avatar, AVATARS, TEAM_LOGOS, SL_LOGOS, ALL_LOGOS, asset, Icon, UserName, Tag } from '../ui/common';
@@ -71,10 +72,10 @@ function History({ onClose }: { onClose: () => void }) {
 
 /** V4.3.13: Hesap ve Güvenlik kartı — mevcut giriş sistemini kullanır (ikinci hesap sistemi yok); durum sunucu oturumundan okunur. */
 function AccountSecurity() {
-  const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [ids, setIds] = useState<Awaited<ReturnType<typeof OC.identities>>>(null); const [asking, setAsking] = useState(false); const [busy, setBusy] = useState(false); const [tick, setTick] = useState(0);
+  const go = useStore((x) => x.go), notify = useStore((x) => x.notify), root = useStore((x) => (x as any).root); const [ids, setIds] = useState<Awaited<ReturnType<typeof OC.identities>>>(null); const [asking, setAsking] = useState(false); const [busy, setBusy] = useState(false); const [tick, setTick] = useState(0);
   const sess = getSession(); useEffect(() => { let on = true; void OC.identities().then((x) => { if (on) setIds(x); }); const i = setInterval(() => setTick((t) => t + 1), 15000); return () => { on = false; clearInterval(i); }; }, [tick, sess?.token]);
   const linked = !!sess && !!ids && (ids.summary.guest === false || ids.identities.length > 0); const mask = (e?: string) => (e ? e.replace(/^(.{2}).*(@.*)$/, '$1***$2') : '');
-  const logout = async () => { setBusy(true); try { await CSV.cloudPush(CSV.knownRev(), false); } catch { /* yedek başarısızsa yerel kayıt zaten cihazda */ } setSession(null); setBusy(false); setAsking(false); notify(L('Çıkış yapıldı. İlerlemen hesabında ve bu cihazda saklanıyor.', 'Signed out. Your progress is kept.')); };
+  const done = () => { setAsking(false); notify(L('Çıkış yapıldı. Kulübün ve Google bağlantın korundu; tekrar giriş yaparak devam edebilirsin.', 'Signed out. Your club and link are kept.')); root('auth'); };
   const PN: Record<string, string> = { google: 'Google', facebook: 'Facebook' };
   return <section className="pf-c pf-sec" aria-label={L('Hesap ve Güvenlik', 'Account & Security')}><h3 className="pf-h"><GIcon n="shield" size={18} /> {L('Hesap ve Güvenlik', 'Account & Security')}</h3>
     {!linked ? <><div className="pf-sc warn"><span className="pf-sh off"><GIcon n="shield" size={26} /></span><div><b>{L('Misafir hesabı', 'Guest account')}</b><small className="mut" style={{ display: 'block' }}>{L('Hesap bağlı değil. Telefon değiştirirsen veya oyunu silersen ilerlemeni kaybedebilirsin.', 'Account is not linked. You may lose progress if you change phones.')}</small></div></div>
@@ -82,7 +83,7 @@ function AccountSecurity() {
       <p className="sm mut" style={{ margin: '6px 0 0' }}>{L('Mevcut ilerlemen (takım, altın/elmas, futbolcular, XP, klan, başarılar, arkadaşlar) hesabına bağlanırken korunur; başka bir hesapla izinsiz birleştirme yapılmaz.', 'Your progress is kept when linking; nothing is merged without your choice.')}</p></>
     : <><div className="pf-sc ok"><span className="pf-sh on"><GIcon n="shield" size={26} /></span><div><b>{L('Giriş yapıldı', 'Signed in')}</b><small className="mut" style={{ display: 'block' }}>{L('Hesap bağlantısı doğrulandı', 'Account link verified')}{ids!.identities.length ? ' · ' + ids!.identities.map((i) => `${PN[i.provider] || i.provider}${i.email ? ' (' + mask(i.email) + ')' : ''}`).join(', ') : ''}</small></div></div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><button className="btn sec" onClick={() => go('account')}>{L('Hesap Ayarları', 'Account settings')}</button><button className="btn sec" disabled={busy} onClick={() => setAsking(true)}>{L('Çıkış Yap', 'Sign out')}</button></div></>}
-    {asking && <Modal onClose={() => setAsking(false)}><h3>{L('Çıkış yapılsın mı?', 'Sign out?')}</h3><p className="sm">{L('Çıkış yapmadan önce ilerlemen buluta yedeklenir. Tekrar giriş yaptığında kaldığın yerden devam edersin.', 'Your progress is backed up first. Sign in again to continue.')}</p><div className="row" style={{ gap: 8 }}><button className="btn sec" onClick={() => setAsking(false)}>{L('Vazgeç', 'Cancel')}</button><button className="btn" disabled={busy} onClick={() => void logout()}>{busy ? '…' : L('Çıkış Yap', 'Sign out')}</button></div></Modal>}
+    {asking && <SignOutDialog provider={ids?.identities[0] ? (PN[ids.identities[0].provider] || undefined) : undefined} onClose={() => setAsking(false)} onDone={done} />}
   </section>;
 }
 export function ProfileScreen() { const pid = usePlayerId();
