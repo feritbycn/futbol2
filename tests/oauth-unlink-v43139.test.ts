@@ -19,3 +19,8 @@ describe('V4.3.139: bağlı hesaptan çıkış + admin görünümü', () => {
     expect(rd('server/src/app.ts')).toContain('/api/me/oauth/unlink'); expect(rd('server/src/adminOps.ts')).toContain('identities:'); expect(rd('admin-panel/console.html')).toContain('Giriş yöntemi');
   });
 });
+describe('V4.3.140: admin tam e-postayı görür, oyuncuya maskeli gider', () => {
+  it('kaynak: emailFull yalnız admin profilinde; /api/me/identities alanı sızdırmaz', () => {
+    expect(rd('server/src/adminOps.ts')).toContain('i.emailFull'); expect(rd('server/src/app.ts').split('\n').find((l) => l.includes("'/api/me/identities'"))).not.toContain('emailFull');
+  });
+});

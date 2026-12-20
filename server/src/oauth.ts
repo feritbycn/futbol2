@@ -7,7 +7,8 @@ import type { Store } from './store';
  *  Anahtarlar (GOOGLE_CLIENT_ID/SECRET, FACEBOOK_APP_ID/SECRET) yalnız sunucu ortamında tutulur; depoda YOKTUR. */
 export type Provider = 'google' | 'facebook';
 export interface OAuthCfg { google?: { id: string; secret: string }; facebook?: { id: string; secret: string }; publicUrl?: string; fetch?: typeof fetch }
-export interface Identity { provider: Provider; sub: string; email?: string; name?: string; at: number }
+/** emailFull yalnız sunucuda/admin'de tutulur; oyuncuya giden yanıtlarda yer almaz (V4.3.140). */
+export interface Identity { provider: Provider; sub: string; email?: string; emailFull?: string; name?: string; at: number }
 export interface Summary { id: number; username: string; level?: number; money?: number; diamonds?: number; gold?: number; club?: string; clan?: string; lastBackup?: number; lastSeen?: number; createdAt?: number; guest?: boolean; banned?: boolean }
 export type Outcome =
   | { kind: 'login'; created: boolean; token: string; user: { id: number; username: string }; summary: Summary; banned?: boolean; ban?: unknown; sid?: string | null }
@@ -61,6 +62,10 @@ export class OAuth {
     await this.d.store.kvUpdate<Identity[]>(`oidl:${uid}`, (c) => [...(c || []).filter((x) => x.provider !== id.provider), id]); await this.d.onLinked?.(uid, id.provider);
   }
   /** V4.3.139: oyuncu kendi bağlantısını kaldırır. Yalnız Google/Facebook ile açılmış hesapta son giriş yöntemi kaldırılamaz (hesap kilitlenmesin). */
+  /** Daha önce yalnız maskeli e-posta ile bağlanmış kayıtlara, giriş yapıldığında tam e-postayı ekler. */
+  private async refreshFull(uid: number, id: Identity) {
+    if (!id.emailFull) return; await this.d.store.kvUpdate<Identity[]>(`oidl:${uid}`, (c) => (c || []).map((x) => (x.provider === id.provider && x.sub === id.sub ? { ...x, emailFull: id.emailFull } : x)));
+  }
   async unlinkSelf(uid: number, provider: Provider): Promise<'ok' | 'not_linked' | 'last_login'> {
     const l = await this.identitiesOf(uid); if (!l.some((i) => i.provider === provider)) return 'not_linked';
     if (l.length <= 1 && (await this.d.store.kvGet(`oauthonly:${uid}`))) return 'last_login'; await this.unlink(uid, provider); return 'ok';
@@ -80,9 +85,9 @@ export class OAuth {
     await this.d.store.kvDel(`oauth:n:${state}`); const put = (o: Outcome) => this.d.store.kvPut(`oauth:r:${n.ph}`, { o, at: this.d.now() });
     if (this.d.now() - n.at > TTL) { await put({ kind: 'error', error: 'expired' }); return { ok: false }; }
     const ex = await this.exchange(p, code, origin); if ('error' in ex) { await put({ kind: 'error', error: ex.error }); return { ok: false }; }
-    const ident: Identity = { provider: p, sub: ex.sub, email: maskEmail(ex.email), name: ex.name?.slice(0, 40), at: this.d.now() }; const owner = await this.whoHas(p, ex.sub);
+    const ident: Identity = { provider: p, sub: ex.sub, email: maskEmail(ex.email), emailFull: ex.email ? ex.email.slice(0, 120) : undefined, name: ex.name?.slice(0, 40), at: this.d.now() }; const owner = await this.whoHas(p, ex.sub);
     if (n.intent === 'login') {
-      if (owner) { const s = await this.d.summary(owner); const u = await this.d.store.byId(owner); if (!u) { await put({ kind: 'error', error: 'account_missing' }); return { ok: false }; }
+      if (owner) { await this.refreshFull(owner, ident); const s = await this.d.summary(owner); const u = await this.d.store.byId(owner); if (!u) { await put({ kind: 'error', error: 'account_missing' }); return { ok: false }; }
         await put({ kind: 'login', created: false, token: await this.d.sign(owner), user: { id: owner, username: u.username }, summary: s, ...(u.banned ? { banned: true, ban: await this.d.banInfo?.(owner), sid: await this.d.sid?.(owner) } : {}) }); return { ok: true }; }
       const nu = await this.newUser(ex.name, ex.email); if (!nu) { await put({ kind: 'error', error: 'create_failed' }); return { ok: false }; }
       await this.link(nu.id, ident); await put({ kind: 'login', created: true, token: await this.d.sign(nu.id), user: nu, summary: await this.d.summary(nu.id) }); return { ok: true };
@@ -93,7 +98,7 @@ export class OAuth {
     const uid = n.uid as number; const mine = await this.identitiesOf(uid); const have = mine.find((i) => i.provider === p);
     if (have && have.sub !== ex.sub) { await put({ kind: 'error', error: 'provider_already_linked' }); return { ok: false }; }
     if (!owner) { await this.link(uid, ident); await put({ kind: 'linked', provider: p, email: ident.email }); return { ok: true }; }
-    if (owner === uid) { await put({ kind: 'linked', provider: p, email: ident.email, already: true }); return { ok: true }; }
+    if (owner === uid) { await this.refreshFull(uid, ident); await put({ kind: 'linked', provider: p, email: ident.email, already: true }); return { ok: true }; }
     await put({ kind: 'conflict', provider: p, email: ident.email, other: await this.d.summary(owner), mine: await this.d.summary(uid) }); await this.d.store.kvPut(`oauth:c:${n.ph}`, { p, sub: ex.sub, ident, uid, owner, at: this.d.now() }); return { ok: true };
   }
   /** Silme gibi hassas işlemler için taze sağlayıcı doğrulaması var mı (tek kullanımlık, 5 dk). */
