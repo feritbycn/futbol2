@@ -10,9 +10,31 @@ export type AdUi = { kind: 'test' | 'verify'; left?: number } | null;
 let ui: AdUi = null; const subs = new Set<() => void>(); const setUi = (v: AdUi) => { ui = v; subs.forEach((f) => f()); };
 export const adUiStore = { get: () => ui, sub: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; } };
 const on = () => import('./online');
-const nativePlugin = (): any => (typeof window !== 'undefined' ? (window as any).Capacitor?.Plugins?.AdMob : undefined);
+let reg: any; // V4.3.153: Capacitor.Plugins.AdMob her cihazda hazır olmayabilir → native platformda eklenti açıkça kaydedilir
+const nativePlugin = (): any => { if (typeof window === 'undefined') return undefined; const C = (window as any).Capacitor; const p = C?.Plugins?.AdMob; if (p) return p; try { if (C?.isNativePlatform?.() && typeof C.registerPlugin === 'function') return (reg ??= C.registerPlugin('AdMob')); } catch { /* */ } return undefined; };
 /** Üretimde yalnız native eklenti varsa 'native'. Test sayacı yalnız geliştirme derlemesi veya VITE_ADS_TEST=1 ile. */
 const env = (): any => (globalThis as any).__fiEnv || (import.meta as any).env || {}; // testlerde üretim ortamı simüle edilebilsin
+/** AdMob kimlikleri gizli değildir. Üretim birimi aşağıdadır; VITE_ADMOB_REWARDED_UNIT ile değiştirilebilir. Test/geliştirmede Google'ın resmi TEST birimi kullanılır (kendi reklamına tıklama riski yok). */
+export const ADMOB_APP_ID = 'ca-app-pub-4446596500153010~1337591105';
+const PROD_UNIT = 'ca-app-pub-4446596500153010/1309670944'; const TEST_UNIT = 'ca-app-pub-3940256099942544/5224354917';
+const isTest = () => { const e = env(); return e.DEV === true || e.DEV === 'true' || e.VITE_ADS_TEST === '1'; };
+export const adUnitId = (): string => (isTest() ? TEST_UNIT : (String(env().VITE_ADMOB_REWARDED_UNIT || '') || PROD_UNIT));
+let inited: Promise<void> | undefined; const initAds = (p: any) => (inited ??= (async () => { try { if (typeof p.initialize === 'function') await p.initialize({}); } catch { /* başlatma hatası reklamı tek başına engellemez */ } })());
+/** Ödüllü reklamı gösterir. Eklenti, ödül olmadan kapatılırsa söz vermez; bu yüzden ödül/kapanış olayları da dinlenir. Ödül yoksa false → hak tüketilmez. */
+async function showNative(p: any): Promise<boolean> {
+  const hs: any[] = []; let got = false; let timer: any;
+  try {
+    return await new Promise<boolean>((res) => {
+      let fin = false; const end = (v: boolean) => { if (!fin) { fin = true; clearTimeout(timer); res(v); } };
+      const sub = async (ev: string, f: () => void) => { try { if (typeof p.addListener === 'function') hs.push(await p.addListener(ev, f)); } catch { /* */ } };
+      (async () => {
+        await sub('onRewardedVideoAdReward', () => { got = true; }); await sub('onRewardedVideoAdDismissed', () => { setTimeout(() => end(got), 400); }); await sub('onRewardedVideoAdFailedToShow', () => end(false));
+        timer = setTimeout(() => end(got), 180_000);
+        p.showRewardVideoAd().then((r: any) => { if (r && (r.rewarded ?? r.amount ?? true)) got = true; if (!hs.length) end(got); }, () => end(false));
+      })().catch(() => end(false));
+    });
+  } finally { for (const h of hs) { try { h?.remove?.(); } catch { /* */ } } }
+}
 export const adMode = (): 'native' | 'test' | 'off' => (nativePlugin() ? 'native' : (env().DEV === true || env().DEV === 'true' || env().VITE_ADS_TEST === '1') ? 'test' : 'off');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -24,7 +46,7 @@ export async function playAd(o: AdReq, opt: { verifyMs?: number; testMs?: number
   const st = await api('POST', '/api/disc/ad/start', o); if (!st.ok) return { ok: false, err: st.data?.error || 'offline' }; const nonce: string = st.data.nonce;
   const release = async () => { try { await api('POST', '/api/disc/ad/cancel', { nonce }); } catch { /* süresi dolunca bırakılır */ } };
   if (mode === 'native') {
-    let shown = false; try { const p = nativePlugin(); await p.prepareRewardVideoAd({ adId: undefined, ssv: { userId: String((sess as any).id ?? (sess as any).user?.id ?? (sess as any).userId ?? ''), customData: nonce } }); const r = await p.showRewardVideoAd(); shown = !!(r && (r.rewarded ?? r.amount ?? true)); } catch { shown = false; }
+    let shown = false; try { const p = nativePlugin(); await initAds(p); await p.prepareRewardVideoAd({ adId: adUnitId(), isTesting: isTest(), ssv: { userId: String((sess as any).id ?? (sess as any).user?.id ?? (sess as any).userId ?? ''), customData: nonce } }); shown = await showNative(p); } catch { shown = false; }
     if (!shown) { await release(); return { ok: false, err: 'no_fill' }; } // no-fill / kapatma / hata: hak tüketilmez
   } else { for (let n = Math.round((opt.testMs ?? 5000) / 1000); n > 0; n--) { setUi({ kind: 'test', left: n }); await sleep(1000); } const c = await api('POST', '/api/disc/ad/commit', { nonce }); setUi(null); if (!c.ok) { await release(); return { ok: false, err: c.data?.error || 'ssv_required' }; } return { ok: true, mode: 'test', verified: true }; }
   setUi({ kind: 'verify' }); const until = Date.now() + (opt.verifyMs ?? 30_000); // doğrulama bekleniyor: SSV sunucudan sunucuya gelir

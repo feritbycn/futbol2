@@ -32,6 +32,11 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- V4.3.153: AdMob uygulama kimliği (gizli değil). Eksik olursa AdMob SDK uygulamayı açılışta kapatır. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-4446596500153010~1337591105" />
+
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
             android:screenOrientation="sensorLandscape"
