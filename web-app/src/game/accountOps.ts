@@ -2,7 +2,7 @@
 // Çıkış: önce bulut yedeği alınır ve sunucudan okunarak DOĞRULANIR; doğrulanamazsa oturum kapatılmaz. Kulüp, ilerleme ve Google bağlantısı korunur.
 import * as SG from './saveguard';
 import * as CS from './cloudsave';
-import { getSess, setSess } from './online';
+import { getSess, setSess, markSignedOut } from './online';
 
 export type SignOutResult = { ok: true } | { ok: false; reason: 'offline' | 'conflict' | 'local_invalid' | 'unverified' | 'failed' | 'busy' | 'too_large'; detail?: string };
 export const SIGNOUT_ERR_TR: Record<string, string> = {
@@ -25,7 +25,7 @@ export async function signOutSafely(): Promise<SignOutResult> {
     const m = await CS.cloudMeta(); if (m === 'offline' || !m || m.sum !== lm.sum) return { ok: false, reason: m === 'offline' ? 'offline' : 'unverified' };
     // Yedek doğrulandı: yerel kayıt cihazda kalır, ayrıca hesaba özel bir arşiv kopyası alınır (kulüp asla silinmez).
     try { const raw = SG.exportText(); if (raw && sess.id) localStorage.setItem(`fi-signout-archive:${sess.id}`, raw); } catch { /* kota dolu olabilir; bulut yedeği zaten doğrulandı */ }
-    CS.lockSync(true); try { setSess(null); try { localStorage.removeItem('fi-cloud-rev'); } catch { /* */ } } finally { CS.lockSync(false); }
+    CS.lockSync(true); try { markSignedOut(); setSess(null); try { localStorage.removeItem('fi-cloud-rev'); } catch { /* */ } } finally { CS.lockSync(false); }
     return { ok: true };
   } finally { running = false; }
 }

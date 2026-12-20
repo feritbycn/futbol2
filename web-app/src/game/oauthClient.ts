@@ -16,11 +16,15 @@ export type RunResult = (Outcome & { poll?: string }) | { kind: 'cancelled' };
 const base = () => (serverUrl() || DEFAULT_SERVER).replace(/\/$/, '');
 const hex = (n: number) => { const a = new Uint8Array(n); (globalThis.crypto || ({} as Crypto)).getRandomValues?.(a); return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('') || Math.random().toString(36).slice(2).repeat(3); };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-export const ERR_TR: Record<string, string> = { provider_disabled: 'Bu giriş yöntemi şu an etkin değil', token_invalid: 'Giriş doğrulanamadı', exchange_failed: 'Giriş tamamlanamadı', network: 'Bağlantı hatası', expired: 'Süre doldu, tekrar dene', provider_already_linked: 'Bu hesaba zaten başka bir ' + 'Google/Facebook hesabı bağlı', offline: 'Sunucuya ulaşılamadı', no_server: 'Sunucu ayarlı değil', timeout: 'Giriş zaman aşımına uğradı', create_failed: 'Hesap açılamadı', account_missing: 'Hesap bulunamadı', no_conflict: 'Karar süresi doldu, tekrar dene', auth_required: 'Önce oturum açılmalı', last_login: 'Bu hesap yalnızca bu yöntemle açıldı; son giriş yöntemi kaldırılamaz', not_linked: 'Bu hesap zaten bağlı değil' };
+export const ERR_TR: Record<string, string> = { provider_disabled: 'Bu giriş yöntemi şu an etkin değil', token_invalid: 'Giriş doğrulanamadı', exchange_failed: 'Giriş tamamlanamadı', network: 'Bağlantı hatası', expired: 'Süre doldu, tekrar dene', provider_already_linked: 'Bu hesaba zaten başka bir ' + 'Google/Facebook hesabı bağlı', offline: 'Sunucuya ulaşılamadı', no_server: 'Sunucu ayarlı değil', timeout: 'Giriş zaman aşımına uğradı', create_failed: 'Hesap açılamadı', account_missing: 'Hesap bulunamadı', backup_unverified: 'Mevcut kulübün yedeği doğrulanamadı', remote_missing: 'Seçilen kulübün bulut kaydı bulunamadı', backup_failed: 'Mevcut kulübün yedeği alınamadı', conflict: 'Bulutta farklı bir kayıt var; üzerine yazılmadı', local_invalid: 'Yerel kayıt doğrulanamadı', no_conflict: 'Karar süresi doldu, tekrar dene', auth_required: 'Önce oturum açılmalı', last_login: 'Bu hesap yalnızca bu yöntemle açıldı; son giriş yöntemi kaldırılamaz', not_linked: 'Bu hesap zaten bağlı değil' };
 
+export async function providerStatus(): Promise<{ ok: true; google: boolean; facebook: boolean } | { ok: false; error: string }> {
+  if (!base()) return { ok: false, error: 'no_server' };
+  const r = await api<{ google: boolean; facebook: boolean; error?: string }>('GET', '/api/oauth/providers', undefined, base(), { timeoutMs: 12000 });
+  return r.ok && r.data && typeof r.data.google === 'boolean' ? { ok: true, google: r.data.google, facebook: !!r.data.facebook } : { ok: false, error: r.status === 429 ? 'rate_limit' : r.data?.error || 'offline' };
+}
 export async function providers(): Promise<{ google: boolean; facebook: boolean }> {
-  if (!base()) return { google: false, facebook: false };
-  const r = await api<{ google: boolean; facebook: boolean }>('GET', '/api/oauth/providers', undefined, base()); return r.ok && r.data ? r.data : { google: false, facebook: false };
+  const r = await providerStatus(); return r.ok ? { google: r.google, facebook: r.facebook } : { google: false, facebook: false };
 }
 export function openExternal(url: string) { try { const w = window.open(url, '_blank'); if (!w) location.href = url; } catch { location.href = url; } }
 /** Girişi başlat, tarayıcıyı aç, sonucu bekle (10 dk). cancel.v = true ile iptal edilir. */
@@ -50,14 +54,20 @@ export async function adopt(o: Extract<Outcome, { kind: 'login' }>): Promise<{ b
 async function adoptLocked(o: Extract<Outcome, { kind: 'login' }>, prev: ReturnType<typeof getSess>): Promise<{ banned?: boolean; json?: string; err?: string }> {
   setSess({ url: base(), token: o.token, username: o.user.username, id: o.user.id });
   if (o.banned) { setBanned({ ban: o.ban, sid: o.sid }); return { banned: true }; }
-  void import('./adminSync').then((m) => m.start()).catch(() => undefined);
   const m = await CS.cloudMeta(); if (m === 'offline' || !m) return {};
   const r = await CS.cloudPull(); if (!r.ok) { setSess(prev); return { err: r.error }; } return { json: r.json };
 }
 /** Hesap değiştir (keep_server): önce bu telefondaki ilerleme MEVCUT hesabın bulutuna yazılır, sonra diğer hesabın kaydı indirilir; hata olursa eski oturuma dönülür. */
 export async function switchAccount(o: Extract<Outcome, { kind: 'login' }>): Promise<{ ok: boolean; json?: string; err?: string }> {
-  const prev = getSess(); try { await CS.cloudPush(CS.knownRev(), true); } catch { /* en iyi çaba */ }
-  const r = await adopt(o); if (r.err) { setSess(prev); return { ok: false, err: r.err }; } return { ok: true, json: r.json };
+  const prev = getSess();
+  const SG = await import('./saveguard');
+  const lm = SG.localMeta(); if (!prev || !lm) return { ok: false, err: 'local_invalid' };
+  const backup = await CS.cloudPush(CS.knownRev(), false);
+  if (!backup.ok) return { ok: false, err: backup.error || 'backup_failed' };
+  const checked = await CS.cloudMeta();
+  if (!checked || checked === 'offline' || checked.sum !== lm.sum) return { ok: false, err: 'backup_unverified' };
+  const r = await adopt(o); if (r.banned) return { ok: false, err: 'banned' };
+  if (r.err || !r.json) { setSess(prev); return { ok: false, err: r.err || 'remote_missing' }; } return { ok: true, json: r.json };
 }
 
 

@@ -7,7 +7,7 @@ import { setSndFlags } from './ui/sfx';
 import { MatchToast } from './ui/MatchToast';
 import { TierBanner } from './screens/stadiumTier';
 import React, { useEffect } from 'react';
-import { getSess, api } from './game/online';
+import { getSess, api, useOnlineSession } from './game/online';
 import { loadAnn, annList, needsSync, syncLog } from './game/announce';
 import { ChatScreen } from './screens/chat';
 import { useStaff, refreshMe, clearTags } from './game/staffRoles';
@@ -156,8 +156,10 @@ export function App() {
   useEffect(() => { const run = async () => { if (document.hidden || !getSess()) return; if (!(await loadAnn())) return; const st = useStore.getState(); if (st.save && needsSync(st.save as any, annList())) st.mutate((x: any) => { syncLog(x, annList()); }); }; const first = setTimeout(() => void run(), 2500); const i = setInterval(() => void run(), 120_000); const v = () => { if (!document.hidden) void run(); }; document.addEventListener('visibilitychange', v); return () => { clearTimeout(first); clearInterval(i); document.removeEventListener('visibilitychange', v); }; }, [!!save]); // V4.3.112: duyurular → bildirim günlüğü (tek seferlik)
   useEffect(() => { const run = () => { const st = useStore.getState(); const sv: any = st.save; if (document.hidden || !getSess() || !sv || sv.guest) return; void api('POST', '/api/me/level', { level: sv.managerLevel, xp: sv.xp ?? 0 }); }; const first = setTimeout(run, 4000); const i = setInterval(run, 300_000); return () => { clearTimeout(first); clearInterval(i); }; }, [!!save]); // V4.3.113: sunucu doğrulamalı menajer seviyesi düzenli eşitlenir (yalnız klan merkezinde değil)
   const [, force] = React.useReducer((x) => x + 1, 0);
-  useEffect(() => { if (save) AS.start(); }, [!!save]); // profil eşitleme/yedek köprüsü (oturum yoksa sessiz misafir hesabı açılır)
-  useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => m.setupPush(save.lang || 'tr')); }); }, [!!save]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)
+  const session = useOnlineSession();
+  useEffect(() => { if (save && !['splash', 'lang', 'auth', 'login', 'onboarding'].includes(screen)) AS.start(); }, [save?.createdAt, session?.token, ['splash', 'lang', 'auth', 'login', 'onboarding'].includes(screen)]);
+  useEffect(() => { if (save && session && !['splash', 'auth', 'lang', 'login', 'onboarding'].includes(screen)) { try { const k = `fi.online.owner:${save.createdAt}`; if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ id: session.id, url: session.url })); } catch { /* */ } } }, [save?.createdAt, session?.id, screen]); // profil eşitleme/yedek köprüsü (oturum yoksa sessiz misafir hesabı açılır)
+  useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => m.setupPush(save.lang || 'tr')); }); }, [!!save, session?.id]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)
   // V3/15: gerçek kupa şampiyonluğunda tek sefer kupa kutlaması (eski kayıtlar sessizce "görüldü" sayılır; başkasının profili kutlama açmaz).
   const arcN = save ? ((save as any).cups?.archive?.length ?? 0) : 0;
   useEffect(() => { const st = useStore.getState(); const sv = st.save as any; if (!sv) return; const arc: any[] = sv.cups?.archive || []; const first = !sv.seenTrophies; const seen: Record<string, 1> = sv.seenTrophies || {}; const fresh = arc.filter((a) => a.place === 'champion' && a.cup !== 'league' && !seen[a.id]);

@@ -20,7 +20,7 @@ jobs:
       - run: npm run build:web
         env:
           VITE_APP_VERSION: ${{ github.run_number }}-${{ github.sha }}
-          VITE_SERVER_URL: ${{ vars.SERVER_URL }}
+          VITE_SERVER_URL: ${{ vars.SERVER_URL || 'https://futbol.turkuazads.com' }}
       - run: npx cap sync android
         working-directory: web-app
       - name: Mod, sürüm kodu ve yayın kapısı

@@ -6,7 +6,7 @@ import * as SG from '../game/saveguard';
 import * as CS from '../game/cloudsave';
 import { Icon, Modal } from '../ui/common';
 import { Page } from './main';
-import { api, getSess, setSess, serverUrl } from '../game/online';
+import { api, getSess, setSess, serverUrl, markSignedOut } from '../game/online';
 import * as OA from '../game/oauthClient';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -61,12 +61,12 @@ function LegalLinks() {
     <button className="btn sec full" style={{ marginTop: 6, minHeight: 44 }} disabled={!base} onClick={() => go('/hesap-sil')}>{L('Hesap Silme Sayfası (web)', 'Account Deletion Page (web)')}</button></div>);
 }
 function AccountActions() {
-  const notify = useStore((x) => x.notify); const [pw, setPw] = useState(''), [conf, setConf] = useState(''), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [prov, setProv] = useState<{ google: boolean; facebook: boolean }>({ google: false, facebook: false }), [idents, setIdents] = useState<string[]>([]), [reauth, setReauth] = useState(false);
+  const notify = useStore((x) => x.notify), root = useStore((x) => x.root); const [pw, setPw] = useState(''), [conf, setConf] = useState(''), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [prov, setProv] = useState<{ google: boolean; facebook: boolean }>({ google: false, facebook: false }), [idents, setIdents] = useState<string[]>([]), [reauth, setReauth] = useState(false);
   const sess = getSess(); useEffect(() => { if (!open || !sess) return; void OA.providers().then(setProv); void OA.identities().then((r) => setIdents((r?.identities || []).map((i) => i.provider))); }, [open]);
   if (!sess) return null;
-  const outAll = async () => { setBusy(true); const r = await api('POST', '/api/logout-all'); setBusy(false); if (r.ok) { setSess(null); notify(L('Tüm cihazlardaki oturumlar kapatıldı', 'Signed out on all devices')); } else notify(L('İşlem başarısız', 'Failed')); };
+  const outAll = async () => { setBusy(true); const r = await api('POST', '/api/logout-all'); setBusy(false); if (r.ok) { markSignedOut(); setSess(null); notify(L('Tüm cihazlardaki oturumlar kapatıldı', 'Signed out on all devices')); root('auth'); } else notify(L('İşlem başarısız', 'Failed')); };
   const okConf = ['SİL', 'SIL', 'DELETE'].includes(conf.trim().toUpperCase());
-  const finish = (r: { ok: boolean; data?: any }) => { setBusy(false); if (r.ok) { setSess(null); setOpen(false); notify(L('Çevrimiçi hesabın ve verilerin silindi; yerel kayıt cihazında duruyor', 'Online account and data deleted; local save stays on this device')); } else notify(r.data?.error === 'bad_credentials' ? L('Şifre yanlış', 'Wrong password') : r.data?.error === 'reauth_required' ? L('Önce Google/Facebook doğrulaması yap', 'Verify with Google/Facebook first') : L('Silinemedi', 'Could not delete')); };
+  const finish = (r: { ok: boolean; data?: any }) => { setBusy(false); if (r.ok) { markSignedOut(); setSess(null); setOpen(false); notify(L('Çevrimiçi hesabın ve verilerin silindi; yerel kayıt cihazında duruyor', 'Online account and data deleted; local save stays on this device')); } else notify(r.data?.error === 'bad_credentials' ? L('Şifre yanlış', 'Wrong password') : r.data?.error === 'reauth_required' ? L('Önce Google/Facebook doğrulaması yap', 'Verify with Google/Facebook first') : L('Silinemedi', 'Could not delete')); };
   const del = async () => { setBusy(true); finish(await api('DELETE', '/api/account', { password: pw, confirm: conf })); };
   const viaProvider = async (p: 'google' | 'facebook') => { setBusy(true); const r = await OA.run(p, 'reauth', { v: false }); if (r.kind !== 'reauth') { setBusy(false); notify(L('Doğrulama tamamlanmadı', 'Verification not completed')); return; } setReauth(true); finish(await api('DELETE', '/api/account', { reauth: true, confirm: conf })); };
   const social = (['google', 'facebook'] as const).filter((p) => idents.includes(p) && prov[p]);

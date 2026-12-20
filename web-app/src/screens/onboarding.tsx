@@ -3,6 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { COUNTRIES, buildWorld, countryName, leagueName, shortOf, Gender } from '@fi/shared';
 import { t, LANGS, detectLanguage, setLang, getLang } from '../i18n';
 import { useStore } from '../game/store';
+import { isSignedOut, clearSignedOut, setSess } from '../game/online';
+import { beginLocalCareer } from '../game/adminSync';
 import { newSave, world } from '../game/state';
 import { teamLogoPath } from '@fi/shared';
 import { Emblem, Jersey, Modal, asset, AVATARS, TEAM_LOGOS, SL_LOGOS } from '../ui/common';
@@ -30,7 +32,7 @@ export function Splash() {
     let dead = false; setDone(0); setErr(null); const t0 = Date.now();
     void runSplashSteps(() => { if (!dead) setDone((d) => d + 1); }, { splash: abs(asset('branding/launch-16x9.webp')), logo: abs(asset('branding/logo-512.webp')), stadium: abs(asset('stadium-assets/stadium_8_90000.webp')) }).then((r) => {
       if (dead) return; if (!r.ok) { setErr(r.failed); return; }
-      const wait = Math.max(0, MIN_SPLASH - (Date.now() - t0)); setTimeout(() => { if (dead) return; if (save) { setLang(save.lang); root('home'); } else root('lang'); }, wait);
+      const wait = Math.max(0, MIN_SPLASH - (Date.now() - t0)); setTimeout(() => { if (dead) return; if (save) { setLang(save.lang); root(isSignedOut() ? 'auth' : 'home'); } else root('lang'); }, wait);
     });
     return () => { dead = true; };
   }, [run]);
@@ -97,7 +99,7 @@ export function Auth() {
     // Kariyer (hesap) şimdi oluşur; takım, oyuna girdikten sonra "Takım" sekmesine basınca kurulur.
     const country = navigator.language.toLowerCase().startsWith('tr') ? 'TR' : 'GB'; const lg = world().leagues.filter((l) => l.country === country && l.gender === 'M').sort((a, b) => b.tier - a.tier)[0];
     const nm = `${name} FK`; const sv = newSave({ lang: getLang(), username: name, guest, email: em, club: { name: nm, short: shortOf(nm), country, leagueId: lg.id, gender: 'M', colors: ['#1f3a93', '#f1c40f'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: `${nm} Arena`, slogan: '' } });
-    sv.rt = true; sv.avatar = '01'; sv.avatarChanges = 0; sv.pendingClub = true; taken.push(norm(name)); localStorage.setItem('fi-usernames', JSON.stringify(taken)); setSave(sv); root('home');
+    sv.rt = true; sv.avatar = '01'; sv.avatarChanges = 0; sv.pendingClub = true; taken.push(norm(name)); localStorage.setItem('fi-usernames', JSON.stringify(taken)); if (!forced) { setSess(null); beginLocalCareer(); clearSignedOut(); } setSave(sv); root('home');
   };
   return (
     <div className="content onb-auth">
