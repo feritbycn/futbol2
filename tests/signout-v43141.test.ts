@@ -48,7 +48,7 @@ describe('V4.3.142: bildirim satırı sınıfı sonuç penceresiyle (.rd) çakı
   });
   it('tarayıcı sayfası uygulamaya geri döner (futbolimp://oauth); manifest bu adresi karşılar; başarı penceresi yeşil', () => {
     expect(rd('server/src/oauth.ts')).toContain('intent://oauth#Intent;scheme=futbolimp'); expect(rd('web-app/android/app/src/main/AndroidManifest.xml')).toContain('android:host="oauth"');
-    const o = rd('web-app/src/game/oauthClient.ts'); expect(o).toContain("tone: 'success'"); expect(o).toContain('Giriş başarılı!'); expect(rd('web-app/src/screens/account.tsx')).toContain("successSpec(p, 'link')"); expect(rd('web-app/src/screens/onboarding.tsx')).toContain("successSpec(p, 'login'");
+    const o = rd('web-app/src/game/oauthClient.ts'); expect(o).toContain("tone: 'success'"); expect(o).toContain('Giriş başarılı!'); expect(rd('web-app/src/screens/account.tsx')).toContain("announceAuth(p, 'link')"); expect(rd('web-app/src/screens/onboarding.tsx')).toContain("announceAuth(p, 'login')"); /* V4.3.148: başarı artık kompakt AuthToast */
   });
 });
 describe('V4.3.144: büyük kayıt sıkıştırılarak gider; hata ayrıntısı gösterilir; kullanıcı bağlantı kaldıramaz', () => {

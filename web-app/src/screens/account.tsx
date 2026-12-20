@@ -42,7 +42,7 @@ export function AccountScreen() {
     const ready = await prepare(p); if (!ready.ok) return;
     cancel.current = { v: false }; setWait(p); const r = await O.run(p, 'link', cancel.current); setWait(null);
     if (r.kind === 'cancelled') return; if (r.kind === 'error') return showResult({ tone: 'error', icon: 'info', title: L('Bağlantı kurulamadı', 'Could not link'), reason: { text: O.ERR_TR[r.error] || r.error } });
-    if (r.kind === 'linked') { if (r.already) showResult({ tone: 'info', icon: 'info', title: L('Bu hesap zaten bağlı', 'Already linked'), action: L(`${PN[p]} hesabın zaten bağlı.`, 'Already linked.') }); else void O.successSpec(p, 'link').then(showResult); void CS.cloudPush(CS.knownRev(), false).then(refresh); return void refresh(); }
+    if (r.kind === 'linked') { if (r.already) showResult({ tone: 'info', icon: 'info', title: L('Bu hesap zaten bağlı', 'Already linked'), action: L(`${PN[p]} hesabın zaten bağlı.`, 'Already linked.') }); else void import('../game/authToast').then((m) => m.announceAuth(p, 'link')); void CS.cloudPush(CS.knownRev(), false).then(refresh); return void refresh(); }
     if (r.kind === 'conflict') setCmp({ provider: p, poll: (r as any).poll, other: r.other, mine: r.mine });
   };
   const [outAsk, setOutAsk] = useState<O.Provider | null>(null);

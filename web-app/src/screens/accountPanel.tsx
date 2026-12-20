@@ -34,7 +34,7 @@ export function AccountPanel() {
     cancel.current = { v: false }; setWait(true); const r = await O.run('google', 'link', cancel.current); setWait(false);
     if (r.kind === 'cancelled') return;
     if (r.kind === 'error') return showResult({ tone: 'error', icon: 'info', title: L('Bağlantı kurulamadı', 'Could not link'), reason: { text: O.ERR_TR[r.error] || r.error } });
-    if (r.kind === 'linked') { if (r.already) showResult({ tone: 'info', icon: 'info', title: L('Bu hesap zaten bağlı', 'Already linked'), action: L('Google hesabın zaten bağlı.', 'Already linked.') }); else void O.successSpec('google', 'link').then(showResult); void CS.cloudPush(CS.knownRev(), false).then(load); return void load(); }
+    if (r.kind === 'linked') { if (r.already) showResult({ tone: 'info', icon: 'info', title: L('Bu hesap zaten bağlı', 'Already linked'), action: L('Google hesabın zaten bağlı.', 'Already linked.') }); else void import('../game/authToast').then((m) => m.announceAuth('google', 'link')); void CS.cloudPush(CS.knownRev(), false).then(load); return void load(); }
     if (r.kind === 'conflict') setCmp({ provider: 'google', poll: (r as any).poll, other: r.other, mine: r.mine });
   };
   const lm = SG.localMeta(); const synced = cloud && cloud !== 'offline' && lm && cloud.sum === lm.sum;

@@ -101,3 +101,26 @@ describe('V4.3.148: giriş sayfası Chrome sekmesi bırakmaz', () => {
     expect(rd('web-app/package.json')).toContain('@capacitor/browser'); expect(rd('.github/workflows/android.yml')).toContain('npx cap sync android');
   });
 });
+describe('V4.3.148: giriş/bağlama başarı bildirimi', () => {
+  const setup = async (idn: any) => { mem.clear(); const online = await import('../web-app/src/game/online'); online.setSess({ url: 'https://s.test', token: 'T', username: 'Ali', id: 7 });
+    vi.stubGlobal('fetch', async (u: string) => ({ ok: idn !== null, status: idn ? 200 : 0, json: async () => idn ?? {} })); const m = await import('../web-app/src/game/authToast'); m.useAuthToast.getState().hide(); return m; };
+  it('sunucu kimliği geri okunup doğrulanırsa gösterilir; e-posta sunucudan maskeli gelir; giriş/bağlama metinleri ayrı', async () => {
+    const m = await setup({ identities: [{ provider: 'google', email: 'fe*****@gmail.com', at: 1 }], summary: { id: 7, username: 'a' } });
+    expect(await m.announceAuth('google', 'link')).toBe(true); expect(m.useAuthToast.getState().t).toMatchObject({ kind: 'link', provider: 'google', email: 'fe*****@gmail.com' });
+    expect(await m.announceAuth('google', 'login')).toBe(true); expect(m.useAuthToast.getState().t?.kind).toBe('login');
+    const ui = rd('web-app/src/ui/AuthToast.tsx'); expect(ui).toContain('Giriş başarılı'); expect(ui).toContain('hesabın bağlandı'); expect(ui).toContain('Bağlı'); expect(ui).toContain('GoogleLogo');
+  });
+  it('sunucu doğrulamıyorsa (bağlantı yok / sunucuda görünmüyor) başarı bildirimi GÖSTERİLMEZ', async () => {
+    let m = await setup({ identities: [], summary: { id: 7 } }); expect(await m.announceAuth('google', 'link')).toBe(false); expect(m.useAuthToast.getState().t).toBeNull();
+    m = await setup(null); expect(await m.announceAuth('google', 'link')).toBe(false); expect(m.useAuthToast.getState().t).toBeNull();
+  });
+  it('düğmesiz, 3 sn kendiliğinden kapanır, dokunuşu engellemez; başarı akışları eski diyaloğu değil bildirimi kullanır; çakışmada başarı gösterilmez', () => {
+    const ui = rd('web-app/src/ui/AuthToast.tsx'), css = rd('web-app/src/styles.css'), at = rd('web-app/src/game/authToast.ts'); expect(ui).not.toMatch(/<button|Tamam|Sonraki adım|otomatik olarak kapan/); expect(at).toContain('AUTH_TOAST_MS = 3000'); expect(css).toMatch(/\.aut\{[^}]*pointer-events:none/);
+    for (const f of ['screens/accountPanel.tsx', 'screens/account.tsx', 'screens/onboarding.tsx']) { const s = rd('web-app/src/' + f); expect(s).toContain('announceAuth'); expect(s).not.toContain('successSpec'); }
+    const p = rd('web-app/src/screens/accountPanel.tsx'); expect(p.indexOf("r.kind === 'conflict'")).toBeGreaterThan(p.indexOf("r.kind === 'linked'")); expect(p).not.toMatch(/yedeklendi/);
+    expect(rd('web-app/src/App.tsx')).toContain('<AuthToastHost />');
+  });
+  it('ilk takım kurulumunda forma renkleri varsayılan kırmızı + beyaz (paletteki seçili değerler)', () => {
+    const o = rd('web-app/src/screens/onboarding.tsx'); expect(o).toContain("useState('#c0392b'), [c2, setC2] = useState('#ecf0f1')"); expect(o).toMatch(/PALETTE = \['#c0392b'.*'#ecf0f1'/);
+  });
+});

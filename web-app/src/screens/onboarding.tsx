@@ -87,7 +87,7 @@ export function Auth() {
     const O = await import('../game/oauthClient'); cancel.current = { v: false }; setErr(''); setWait(p); const r = await O.run(p, 'login', cancel.current); setWait(null);
     if (r.kind === 'cancelled') return; if (r.kind !== 'login') return setErr(r.kind === 'error' ? (O.ERR_TR[r.error] || r.error) : 'Giriş tamamlanamadı');
     const a = await O.adopt(r); if (a.banned) return; if (a.err) return setErr('Hesap kaydı indirilemedi: ' + a.err);
-    void import('../game/oauthClient').then((m) => m.successSpec(p, 'login', r.user.username)).then((sp) => import('../game/resultMgr').then((q) => q.showResult(sp)));
+    void import('../game/authToast').then((m) => m.announceAuth(p, 'login'));
     if (a.json) { setSave(JSON.parse(a.json)); root('home'); return; } next(false, r.user.username);
   };
   const next = (guest: boolean, forced?: string) => {
@@ -98,7 +98,7 @@ export function Auth() {
     if (!forced && taken.includes(norm(name))) return setErr(t('auth.usernameTaken'));
     // Kariyer (hesap) şimdi oluşur; takım, oyuna girdikten sonra "Takım" sekmesine basınca kurulur.
     const country = navigator.language.toLowerCase().startsWith('tr') ? 'TR' : 'GB'; const lg = world().leagues.filter((l) => l.country === country && l.gender === 'M').sort((a, b) => b.tier - a.tier)[0];
-    const nm = `${name} FK`; const sv = newSave({ lang: getLang(), username: name, guest, email: em, club: { name: nm, short: shortOf(nm), country, leagueId: lg.id, gender: 'M', colors: ['#1f3a93', '#f1c40f'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: `${nm} Arena`, slogan: '' } });
+    const nm = `${name} FK`; const sv = newSave({ lang: getLang(), username: name, guest, email: em, club: { name: nm, short: shortOf(nm), country, leagueId: lg.id, gender: 'M', colors: ['#c0392b', '#ecf0f1'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: `${nm} Arena`, slogan: '' } });
     sv.rt = true; sv.avatar = '01'; sv.avatarChanges = 0; sv.pendingClub = true; taken.push(norm(name)); localStorage.setItem('fi-usernames', JSON.stringify(taken)); if (!forced) { setSess(null); beginLocalCareer(); clearSignedOut(); } setSave(sv); root('home');
   };
   return (
@@ -138,7 +138,7 @@ import { useClubNameCheck, ClubNameStatus } from '../ui/ClubNameField';
 export function ClubCreate() {
   const { params, setSave, root, save: old } = useStore() as any; const fromTeam = !!old?.pendingClub; const P = fromTeam ? { username: old.username, guest: old.guest, email: old.email } : params;
   const [name, setName] = useState(''), [country, setCountry] = useState(navigator.language.toLowerCase().startsWith('tr') ? 'TR' : 'GB'), [gender, setGender] = useState<Gender | null>(null); /* varsayılan YOK: kullanıcı kendisi seçer */
-  const [c1, setC1] = useState('#1f3a93'), [c2, setC2] = useState('#f1c40f'), [shape, setShape] = useState(0), [icon, setIcon] = useState(0), [pattern, setPattern] = useState(0), [kp, setKp] = useState(1);
+  const [c1, setC1] = useState('#c0392b'), [c2, setC2] = useState('#ecf0f1'), [shape, setShape] = useState(0), [icon, setIcon] = useState(0), [pattern, setPattern] = useState(0), [kp, setKp] = useState(1);
   const [stadium, setStadium] = useState(''), [slogan, setSlogan] = useState(''), [tag, setTag] = useState(''), [logo, setLogo] = useState('01');
   const lg = gender ? world().leagues.filter((l) => l.country === country && l.gender === gender).sort((a, b) => b.tier - a.tier)[0] : undefined; const [tried, setTried] = useState(false), trT = getLang() === 'tr';
   const cn = useClubNameCheck(name); const emblem = { shape, icon, pattern }, colors: [string, string] = [c1, c2];
