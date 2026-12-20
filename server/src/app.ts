@@ -174,7 +174,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.137' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.138' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -916,7 +916,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/oauth/start', authLimit, async (q, r) => { const p = provOf(q.body?.provider); const intent = q.body?.intent === 'link' ? 'link' : q.body?.intent === 'reauth' ? 'reauth' : 'login'; if (!p) return r.status(400).json({ error: 'bad_provider' });
     let uid: number | undefined; if (intent !== 'login') { try { const tk = (q.headers.authorization || '').replace('Bearer ', ''); const t = jwt.verify(tk, cfg.jwtSecret) as any; const u = await store.byId(t.id); if (!u || u.banned || (t.tv ?? 0) !== (await tvOf(t.id))) return r.status(401).json({ error: 'unauthorized' }); uid = u.id; } catch { return r.status(401).json({ error: 'unauthorized' }); } }
     const x = await oauth.start(p, intent, String(q.body?.poll || ''), originOf(q), uid); 'error' in x ? r.status(400).json(x) : r.json(x); });
-  app.get('/auth/:provider/callback', async (q, r) => { const p = provOf(q.params.provider); r.setHeader('Cache-Control', 'no-store'); r.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"); if (!p || !q.query.code || !q.query.state) return r.status(400).type('html').send(callbackPage(false)); const x = await oauth.callback(p, String(q.query.code), String(q.query.state), originOf(q)); r.type('html').send(callbackPage(x.ok)); });
+  app.get('/auth/:provider/callback', async (q, r) => { const p = provOf(q.params.provider); r.setHeader('Cache-Control', 'no-store'); r.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'"); if (!p || !q.query.code || !q.query.state) return r.status(400).type('html').send(callbackPage(false)); const x = await oauth.callback(p, String(q.query.code), String(q.query.state), originOf(q)); r.type('html').send(callbackPage(x.ok)); });
   app.post('/api/oauth/poll', async (q, r) => r.json(await oauth.poll(String(q.body?.poll || ''))));
   app.post('/api/oauth/resolve', auth, async (q, r) => { const c = q.body?.choice === 'keep_server' ? 'keep_server' : q.body?.choice === 'keep_device' ? 'keep_device' : null; if (!c) return r.status(400).json({ error: 'bad_choice' }); const o = await oauth.resolve((q as any).user.id, String(q.body?.poll || ''), c); r.status('error' in o ? 400 : 200).json(o); });
   app.get('/api/me/identities', auth, async (q, r) => r.json({ identities: (await oauth.identitiesOf((q as any).user.id)).map((i) => ({ provider: i.provider, email: i.email, name: i.name, at: i.at })), summary: await summaryOf((q as any).user.id) }));

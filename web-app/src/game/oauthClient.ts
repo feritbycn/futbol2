@@ -24,7 +24,7 @@ export async function providers(): Promise<{ google: boolean; facebook: boolean 
 }
 export function openExternal(url: string) { try { const w = window.open(url, '_blank'); if (!w) location.href = url; } catch { location.href = url; } }
 /** Girişi başlat, tarayıcıyı aç, sonucu bekle (10 dk). cancel.v = true ile iptal edilir. */
-export async function run(provider: Provider, intent: 'login' | 'link' | 'reauth', cancel: { v: boolean }, open: (u: string) => void = openExternal, every = 2000): Promise<RunResult> {
+export async function run(provider: Provider, intent: 'login' | 'link' | 'reauth', cancel: { v: boolean }, open: (u: string) => void = openExternal, every = 1000): Promise<RunResult> {
   if (!base()) return { kind: 'error', error: 'no_server' };
   const poll = hex(24); const s = await api<{ url?: string; error?: string }>('POST', '/api/oauth/start', { provider, intent, poll }, base());
   if (!s.ok || !s.data?.url) return { kind: 'error', error: s.data?.error || 'offline' };

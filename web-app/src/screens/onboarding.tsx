@@ -1,3 +1,4 @@
+import { OAuthWait } from '../ui/OAuthWait';
 import React, { useEffect, useState } from 'react';
 import { COUNTRIES, buildWorld, countryName, leagueName, shortOf, Gender } from '@fi/shared';
 import { t, LANGS, detectLanguage, setLang, getLang } from '../i18n';
@@ -108,7 +109,7 @@ export function Auth() {
         <button className="btn full" style={{ marginTop: 12 }} onClick={() => next(false)}>{t('auth.register')}</button>
         <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => next(true)}>{t('auth.guest')}</button>
         {(prov.google || prov.facebook) && <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>{prov.google && <button className="btn sec full" disabled={!!wait} onClick={() => social('google')}>G&nbsp; Google ile devam et</button>}{prov.facebook && <button className="btn sec full" disabled={!!wait} onClick={() => social('facebook')}>f&nbsp; Facebook ile devam et</button>}</div>}
-        {wait && <div className="card" role="status" style={{ marginTop: 8 }}><b>{wait === 'google' ? 'Google' : 'Facebook'}</b><div className="sm mut">Tarayıcıda girişi tamamla; bitince bu uygulamaya dön. Otomatik devam edilir.</div><button className="btn sec sm" style={{ marginTop: 6 }} onClick={() => { cancel.current.v = true; }}>Vazgeç</button></div>}
+        {wait && <OAuthWait provider={wait as 'google' | 'facebook'} onCancel={() => { cancel.current.v = true; }} />}
       </div>
       <p className="sm mut">{t('auth.demoNote')}</p>
     </div>
