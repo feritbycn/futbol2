@@ -10,7 +10,7 @@ export interface ProfilePrices { managerName: number; avatar: number; clubName: 
 export const DEFAULT_PRICES: ProfilePrices = { managerName: 50_000, avatar: 25_000, clubName: 100_000, teamLogo: 25_000, firstAvatarFree: true, firstLogoFree: true, version: 1, updatedAt: 0 };
 export const MAX_PRICE = 100_000_000;
 const NAME_RE = /^[\p{L}\p{N}_.]{3,16}$/u;
-const CLUB_RE = /^[\p{L}\p{N} .'\-]{3,24}$/u;
+const CLUB_RE = /^[\p{L}\p{N} .'\-]{3,20}$/u;
 export interface PLog { id: string; at: number; uid: number; kind: PKind; from: string; to: string; price: number; free: boolean; balBefore?: number; balAfter?: number; source: string; priceVersion: number; verified: false }
 export const norm = (s: string) => s.normalize('NFKC').toLocaleLowerCase('tr').trim();
 

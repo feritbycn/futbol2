@@ -38,7 +38,7 @@ export function switchTeam(s: Save, id: string): { ok: true } | { ok: false; err
 export interface NewTeamOpts { name: string; short?: string; country: string; gender: 'M' | 'F'; colors: [string, string]; emblem: { shape: number; icon: number; pattern: number }; logo?: string; stadiumName?: string; slogan?: string }
 /** İkinci takım: 50 elmas (hesap başına bir kez), 150.000 TL, 22 oyuncu, 500 taraftar, prestij 10, memnuniyet 70, moral 75. Silme yoktur; ücret tekrar alınmaz/iade edilmez (suistimal önleme). */
 export function createTeam(s: Save, o: NewTeamOpts): { ok: true; id: string } | { ok: false; err: TeamErr } {
-  const c = canCreate(s, o.gender); if (!c.ok) return c; const nm = o.name.trim(); if (nm.length < 2 || nm.length > 28) return { ok: false, err: 'invalid' };
+  const c = canCreate(s, o.gender); if (!c.ok) return c; const nm = o.name.trim(); if (nm.length < 3 || nm.length > 20) return { ok: false, err: 'invalid' };
   const lg = world().leagues.filter((l) => l.country === o.country && l.gender === o.gender).sort((a, b) => b.tier - a.tier)[0]; if (!lg) return { ok: false, err: 'invalid' };
   const t = ensureTeams(s)!; const x = s as any;
   const ns: any = newSave({ lang: s.lang, username: s.username, guest: s.guest, email: s.email, club: { name: nm, short: (o.short || shortOf(nm)).toUpperCase().slice(0, 4), country: o.country, leagueId: lg.id, gender: o.gender, colors: o.colors, emblem: o.emblem, stadiumName: o.stadiumName || `${nm} Arena`, slogan: o.slogan || '' } as any });

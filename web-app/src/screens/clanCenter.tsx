@@ -69,8 +69,8 @@ export function CreateClanModal({ onClose, onDone }: { onClose: () => void; onDo
     {!okLevel ? <p className="sm mut">{L(`Klan kurmak için menajer seviyesi ${C.CLAN.minLevel} gerekir (şu an ${lvl}).`, `Manager level ${C.CLAN.minLevel} required (you: ${lvl}).`)}</p> : <>
       <div className="cl3-form">
         <label>{L('Klan adı', 'Clan name')}<input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} /></label>
-        <label>TAG<input value={tag} maxLength={4} onChange={(e) => setTag(e.target.value.toUpperCase())} /></label>
-        <label className="w2">{L('Açıklama', 'Description')}<textarea value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} /></label>
+        <label>TAG<input value={tag} maxLength={5} onChange={(e) => setTag(e.target.value.toUpperCase())} /></label>
+        <label className="w2">{L('Açıklama', 'Description')}<textarea value={desc} maxLength={250} onChange={(e) => setDesc(e.target.value)} /></label>
         <label>{L('Katılım türü', 'Join type')}<Select value={mode} onChange={(e) => setMode(e.target.value as any)}>{['open', 'approval', 'invite'].map((m) => <option key={m} value={m}>{modeName(m)}</option>)}</Select></label>
         <div className="w2"><div className="sm mut">{L('Arma', 'Crest')}</div><div className="crestgrid">{CLAN_CRESTS.map(([k]) => <button key={k} className={crest === k ? 'on' : ''} onClick={() => setCrest(k)} style={{ padding: 2 }}><Crest id={k} size={40} /></button>)}</div></div>
       </div>

@@ -211,13 +211,13 @@ export class ClanService {
   async adminSetInfo(by: string, clanId: number, p: { desc?: string; minLevel?: number; joinMode?: 'open' | 'approval' | 'invite' }, reason: string): Promise<{ ok: true; diff: Record<string, [unknown, unknown]> } | Err> {
     if (!reason || reason.trim().length < 3) return { error: 'reason_required' };
     return this.lock(async () => { const c = await this.getClan(clanId); if (!c) return { error: 'not_found' }; const diff: Record<string, [unknown, unknown]> = {};
-      if (p.desc !== undefined) { const v = String(p.desc).slice(0, 200); if (v !== c.desc) { diff.desc = [c.desc, v]; c.desc = v; } } if (p.minLevel !== undefined) { const v = Math.max(0, Math.min(100, Math.round(Number(p.minLevel) || 0))); if (v !== c.minLevel) { diff.minLevel = [c.minLevel, v]; c.minLevel = v; } }
+      if (p.desc !== undefined) { const v = String(p.desc).slice(0, 250); if (v !== c.desc) { diff.desc = [c.desc, v]; c.desc = v; } } if (p.minLevel !== undefined) { const v = Math.max(0, Math.min(100, Math.round(Number(p.minLevel) || 0))); if (v !== c.minLevel) { diff.minLevel = [c.minLevel, v]; c.minLevel = v; } }
       if (p.joinMode !== undefined) { if (!['open', 'approval', 'invite'].includes(p.joinMode)) return { error: 'invalid' }; if (p.joinMode !== c.joinMode) { diff.joinMode = [c.joinMode, p.joinMode]; c.joinMode = p.joinMode; } }
       if (!Object.keys(diff).length) return { error: 'no_change' }; await this.putClan(c); await this.audit(by, 'admin_clan_info', { clanId, diff, reason: reason.slice(0, 200) }); return { ok: true as const, diff }; });
   }
   async adminRename(id: number, name: string | undefined, tag: string | undefined, by: string, reason: string): Promise<{ ok: true } | Err> {
     return this.lock(async () => { const c = await this.getClan(id); if (!c) return { error: 'not_found' }; const all = await this.listClans();
-      if (name !== undefined) { const n = name.trim(); if (!/^[\p{L}\p{N} _.-]{3,24}$/u.test(n)) return { error: 'invalid' }; if (all.some((x) => x.id !== id && x.name.toLowerCase() === n.toLowerCase())) return { error: 'name_taken' }; c.name = n; }
+      if (name !== undefined) { const n = name.trim(); if (!/^[\p{L}\p{N} _.-]{3,20}$/u.test(n)) return { error: 'invalid' }; if (all.some((x) => x.id !== id && x.name.toLowerCase() === n.toLowerCase())) return { error: 'name_taken' }; c.name = n; }
       if (tag !== undefined) { const t = normTag(tag); if (!/^[A-Z0-9]{2,5}$/.test(t)) return { error: 'invalid' }; if (all.some((x) => x.id !== id && tagSkeleton(x.tag) === tagSkeleton(t))) return { error: 'tag_taken' }; c.tag = t; }
       await this.putClan(c); await this.store.kvPut(`clanrename:${this.now()}:${id}`, { id, name: c.name, tag: c.tag, by, reason, at: this.now() }); return { ok: true as const }; });
   }
@@ -230,7 +230,7 @@ export class ClanService {
       const all = await this.listClans(); let cost = 0; const next = { name: c.name, tag: c.tag, crest: c.crest };
       const nm = p.name !== undefined ? p.name.trim() : undefined; const tg = p.tag !== undefined ? normTag(p.tag) : undefined;
       if ((nm !== undefined && nm !== c.name) || (tg !== undefined && tg !== c.tag)) {
-        if (nm !== undefined && nm !== c.name) { if (!/^[\p{L}\p{N} _.-]{3,24}$/u.test(nm)) return { error: 'invalid' }; if (all.some((x) => x.id !== c.id && x.name.toLowerCase() === nm.toLowerCase())) return { error: 'name_taken' }; next.name = nm; }
+        if (nm !== undefined && nm !== c.name) { if (!/^[\p{L}\p{N} _.-]{3,20}$/u.test(nm)) return { error: 'invalid' }; if (all.some((x) => x.id !== c.id && x.name.toLowerCase() === nm.toLowerCase())) return { error: 'name_taken' }; next.name = nm; }
         if (tg !== undefined && tg !== c.tag) { const tc = tagCheck(tg); if (tc !== 'ok') return { error: tc === 'invalid' ? 'invalid' : 'tag_' + tc }; if (all.some((x) => x.id !== c.id && tagSkeleton(x.tag) === tagSkeleton(tg))) return { error: 'tag_taken' }; next.tag = tg; }
         cost += R.nameCost;
       }
@@ -295,14 +295,14 @@ export class ClanService {
     const uname = this.names ? await this.names.name(uid, uname0) : uname0;
     return this.lock(async () => {
       if (await this.clanIdOf(uid)) return { error: 'already_in_clan' };
-      const name = p.name.trim(), tag = normTag(p.tag); if (!/^[\p{L}\p{N} _.-]{3,24}$/u.test(name)) return { error: 'invalid' }; { const tc = tagCheck(tag); if (tc !== 'ok') return { error: tc === 'invalid' ? 'invalid' : 'tag_' + tc }; }
+      const name = p.name.trim(), tag = normTag(p.tag); if (!/^[\p{L}\p{N} _.-]{3,20}$/u.test(name)) return { error: 'invalid' }; { const tc = tagCheck(tag); if (tc !== 'ok') return { error: tc === 'invalid' ? 'invalid' : 'tag_' + tc }; }
       const all = await this.listClans(); if (all.some((c) => c.name.toLowerCase() === name.toLowerCase())) return { error: 'name_taken' }; if (all.some((c) => tagSkeleton(c.tag) === tagSkeleton(tag))) return { error: 'tag_taken' };
       if ((await this.cdLeft(uid)) > 0) return { error: 'switch_cooldown' };
       /* Benzersiz, değişmez kimlik: sayaç mevcut en büyük kimliğin altına düşse bile hiçbir mevcut/bayat kimlik yeniden kullanılmaz */
       let nid = ((await this.store.kvGet('clannext')) as number | undefined) || 1; for (const o of all) if (o.id >= nid) nid = o.id + 1;
       while ((await this.getPublic(nid)) || (await this.store.kvGet(`simclan:real:${nid}`)) || (await this.store.kvGet(`warall:${nid}`))) nid++;
       await this.store.kvPut('clannext', nid + 1); const t = this.now();
-      const c: Clan = { id: nid, name, tag, desc: (p.desc || '').slice(0, 200), crest: p.crest || 'c01', leaderId: uid, createdAt: t, centerLevel: 1, xp: 0, prestige: 10, motivation: 50, seen: [], fans: 1000, fanSeen: [], balance: 0,
+      const c: Clan = { id: nid, name, tag, desc: (p.desc || '').slice(0, 250), crest: p.crest || 'c01', leaderId: uid, createdAt: t, centerLevel: 1, xp: 0, prestige: 10, motivation: 50, seen: [], fans: 1000, fanSeen: [], balance: 0,
         members: { [uid]: { userId: uid, name: uname, role: 'leader', joinedAt: t, lastActive: t } }, joinMode: p.joinMode || 'approval', minLevel: 0, applications: [], invites: [],
         ad: { month: S.monthKey(t), committed: 0, reserved: {}, views: {}, lifetimeViews: 0, lifetimeAmount: 0, byDay: {}, byWeek: {} },
         day: emptyDay(S.istDay(t)), week: { key: S.weekKey(t), wins: 0, winsPaid: false, taskPaid: 0 }, proposals: [], effects: [], stats: { wins: 0, draws: 0, losses: 0, streak: 0 } };
@@ -431,7 +431,7 @@ export class ClanService {
       if (role === 'leader') { c.members[actor].role = 'deputy'; c.leaderId = target; } c.members[target].role = role; if (!S.can(role, 'invite')) await this.ap.revokeIssuer(c.id, target, actor); await this.putClan(c); await this.news(c.id, role === 'leader' ? 'leader_change' : 'role_change', { uid: target, role }); return { ok: true as const }; });
   }
   async setSettings(actor: number, p: Partial<Pick<Clan, 'desc' | 'joinMode' | 'crest' | 'minLevel'>>): Promise<{ ok: true } | Err> {
-    return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!this.can(c, actor, 'settings')) return { error: 'forbidden' }; if (p.desc != null) c.desc = String(p.desc).slice(0, 200); if (p.joinMode) c.joinMode = p.joinMode; if (p.crest) c.crest = p.crest; if (p.minLevel != null) c.minLevel = Math.max(0, p.minLevel | 0); await this.putClan(c); return { ok: true as const }; });
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!this.can(c, actor, 'settings')) return { error: 'forbidden' }; if (p.desc != null) c.desc = String(p.desc).slice(0, 250); if (p.joinMode) c.joinMode = p.joinMode; if (p.crest) c.crest = p.crest; if (p.minLevel != null) c.minLevel = Math.max(0, p.minLevel | 0); await this.putClan(c); return { ok: true as const }; });
   }
 
   // ---------------------------------------------------------------- değiştirilemez kasa defteri

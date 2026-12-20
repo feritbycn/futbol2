@@ -209,7 +209,7 @@ export function ClubCreate() {
         <div className="crestgrid"><button className={logo === '' ? 'on' : ''} onClick={() => setLogo('')} aria-label={t('club.design')}><Emblem club={{ colors, emblem }} size={52} /></button>{TEAM_LOGOS.map(([id, nm]) => <button key={id} className={logo === id ? 'on' : ''} onClick={() => setLogo(id)} aria-label={nm}><img src={asset(`team-logos/${id}.png`)} alt={nm} /></button>)}</div>
         <h4 style={{ margin: '12px 0 6px' }}>{t('logo.inspired')}</h4><div className="crestgrid">{SL_LOGOS.map(([id, nm]) => <button key={id} className={logo === id ? 'on' : ''} onClick={() => setLogo(id)} aria-label={nm} title={nm}><img src={asset(teamLogoPath(id))} alt={nm} /></button>)}</div></div>
       <div className="card">
-        <label>{t('club.name')}</label><input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} aria-invalid={cn.res.state === 'taken' || cn.res.state === 'invalid'} /><ClubNameStatus res={cn.res} checking={cn.checking} onPick={setName} />
+        <label>{t('club.name')}</label><input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} aria-invalid={cn.res.state === 'taken' || cn.res.state === 'invalid'} /><ClubNameStatus res={cn.res} checking={cn.checking} onPick={setName} />
         <label>{t('club.tag')}</label><input value={tag} onChange={(e) => setTag(e.target.value.toUpperCase().replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3))} placeholder={shortOf(name.trim() || 'Yeni FK').slice(0, 3)} maxLength={3} style={{ textTransform: 'uppercase', letterSpacing: 3, width: 110 }} />
         <p className="sm mut">{t('club.tagInfo')}</p>
         <label>{t('club.country')}</label><CountryPicker value={country} onChange={setCountry} />

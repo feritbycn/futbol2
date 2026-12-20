@@ -19,7 +19,7 @@ export async function loadPrices(): Promise<Prices> {
 export const isFirst = (s: Save, k: Kind) => (k === 'avatar' ? !s.avatar : k === 'teamLogo' ? !s.club.logo : false);
 export const priceOf = (s: Save, k: Kind, p: Prices) => (isFirst(s, k) && ((k === 'avatar' && p.firstAvatarFree) || (k === 'teamLogo' && p.firstLogoFree)) ? 0 : p[k]);
 export const NAME_RE = /^[\p{L}\p{N}_.]{3,16}$/u;
-export const CLUB_RE = /^[\p{L}\p{N} .'\-]{3,24}$/u;
+export const CLUB_RE = /^[\p{L}\p{N} .'\-]{3,20}$/u;
 export const norm = (s: string) => s.normalize('NFKC').trim().replace(/\s+/g, ' ');
 /** Anlık biçim doğrulaması. Aynı mevcut değer değişiklik sayılmaz (ücret doğmaz). */
 export function validateName(kind: 'managerName' | 'clubName', raw: string, current: string): 'ok' | 'same' | 'format' {
@@ -37,7 +37,7 @@ export async function commitServer(s: Save, kind: Kind, value: string, price: nu
   const d: any = r.data || {}; return { ok: false, err: d.err || d.error || 'error', prices: d.prices };
 }
 /** 2) Yerel uygulama: düşüm + değişiklik + geçmiş tek işlemde. Aynı opId ikinci kez para düşmez (defter anahtarı). */
-export const SHORT_RE = /^[A-Za-zÇĞİÖŞÜçğıöşü0-9]{2,4}$/;
+export const SHORT_RE = /^[A-Za-zÇĞİÖŞÜçğıöşü0-9]{2,3}$/;
 /** V4.3.126: kulüp adı değişirken kısa ad (etiket) de değişebilir; EK ÜCRET YOK (ücret yalnız ad değişiminden). */
 export function applyLocal(s: Save, kind: Kind, value: string, price: number, opId: string, shortTag?: string): { ok: boolean; err?: string } {
   if (price < 0 || !Number.isFinite(price)) return { ok: false, err: 'bad_price' };
@@ -45,7 +45,7 @@ export function applyLocal(s: Save, kind: Kind, value: string, price: number, op
   if (price > 0 && s.money < price) return { ok: false, err: 'noMoney' };
   const from = kind === 'managerName' ? s.username : kind === 'clubName' ? s.club.name : kind === 'avatar' ? s.avatar || '' : s.club.logo || '';
   if (price > 0 && !C.book(s, { cat: 'other', amt: -price, key: `pf:${opId}`, note: kind })) return { ok: false, err: 'book' };
-  if (kind === 'managerName') s.username = value; else if (kind === 'clubName') { s.club.name = value; if (shortTag && SHORT_RE.test(shortTag)) s.club.short = shortTag.toUpperCase().slice(0, 4); } else if (kind === 'avatar') { s.avatar = value; s.avatarChanges = (s.avatarChanges || 0) + (price > 0 ? 1 : 0); } else { s.club.logo = value; s.logoChanges = (s.logoChanges || 0) + (price > 0 ? 1 : 0); }
+  if (kind === 'managerName') s.username = value; else if (kind === 'clubName') { s.club.name = value; if (shortTag && SHORT_RE.test(shortTag)) s.club.short = shortTag.toUpperCase().slice(0, 3); } else if (kind === 'avatar') { s.avatar = value; s.avatarChanges = (s.avatarChanges || 0) + (price > 0 ? 1 : 0); } else { s.club.logo = value; s.logoChanges = (s.logoChanges || 0) + (price > 0 ? 1 : 0); }
   hist.unshift({ id: opId, at: Date.now(), kind, from, to: value, price }); if (hist.length > 50) hist.length = 50; return { ok: true };
 }
 
