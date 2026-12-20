@@ -26,11 +26,21 @@ export async function providerStatus(): Promise<{ ok: true; google: boolean; fac
 export async function providers(): Promise<{ google: boolean; facebook: boolean }> {
   const r = await providerStatus(); return r.ok ? { google: r.google, facebook: r.facebook } : { google: false, facebook: false };
 }
-export function openExternal(url: string) { try { const w = window.open(url, '_blank'); if (!w) location.href = url; } catch { location.href = url; } }
+const isNative = () => { try { return !!(window as any).Capacitor?.isNativePlatform?.(); } catch { return false; } };
+/** V4.3.148: uygulamada Android Custom Tab / iOS SFSafariViewController (oyunun kendi görev yığınında; Chrome'da artık sekme bırakmaz). Web'de yeni sekme. */
+export function openExternal(url: string) {
+  if (isNative()) { void import('@capacitor/browser').then((m) => m.Browser.open({ url })).catch(() => { try { location.href = url; } catch { /* */ } }); return; }
+  try { const w = window.open(url, '_blank'); if (!w) location.href = url; } catch { location.href = url; }
+}
+/** Giriş bitince/iptal edilince açık giriş penceresini kapatır (iOS'ta kapanır; Android'de sekme zaten uygulamaya dönüşte kapanır). Hata sessizdir. */
+export function closeExternal() { if (isNative()) void import('@capacitor/browser').then((m) => m.Browser.close()).catch(() => undefined); }
 /** Girişi başlat, tarayıcıyı aç, sonucu bekle (10 dk). cancel.v = true ile iptal edilir. */
 /** Zamanlayıcı ya da uygulama öne gelince (tarayıcıdan dönüş) hemen devam eder. */
 const wake = (ms: number) => new Promise<void>((res) => { let done = false; const fin = () => { if (done) return; done = true; clearTimeout(t); try { document.removeEventListener('visibilitychange', onv); window.removeEventListener('focus', fin); } catch { /* */ } res(); }; const onv = () => { if (document.visibilityState === 'visible') fin(); }; const t = setTimeout(fin, ms); try { document.addEventListener('visibilitychange', onv); window.addEventListener('focus', fin); } catch { /* */ } });
 export async function run(provider: Provider, intent: 'login' | 'link' | 'reauth', cancel: { v: boolean }, open: (u: string) => void = openExternal, every = 1000): Promise<RunResult> {
+  try { return await runInner(provider, intent, cancel, open, every); } finally { closeExternal(); }
+}
+async function runInner(provider: Provider, intent: 'login' | 'link' | 'reauth', cancel: { v: boolean }, open: (u: string) => void, every: number): Promise<RunResult> {
   if (!base()) return { kind: 'error', error: 'no_server' };
   const poll = hex(24); const s = await api<{ url?: string; error?: string }>('POST', '/api/oauth/start', { provider, intent, poll }, base());
   if (!s.ok || !s.data?.url) return { kind: 'error', error: s.data?.error || 'offline' };

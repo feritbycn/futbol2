@@ -94,3 +94,10 @@ describe('V4.3.147: sunucu özeti kulüp görünümü + sezon + takım durumu i�
     const s2: any = (await (await j('GET', '/api/me/identities', undefined, h)).json()).summary; expect(s2.pendingClub).toBe(true); expect(s2.colors).toBeUndefined(); expect(s2.emblem).toBeUndefined(); server.close();
   });
 });
+describe('V4.3.148: giriş sayfası Chrome sekmesi bırakmaz', () => {
+  it('uygulamada Custom Tab (@capacitor/browser) kullanılır, giriş bitince kapatılır; web yolu eşzamanlı window.open', () => {
+    const o = rd('web-app/src/game/oauthClient.ts'); expect(o).toContain("import('@capacitor/browser')"); expect(o).toContain('Browser.open'); expect(o).toContain('closeExternal()'); expect(o).toMatch(/finally \{ closeExternal\(\); \}/);
+    const f = o.slice(o.indexOf('export function openExternal'), o.indexOf('export function closeExternal')); expect(f.indexOf('isNative()')).toBeLessThan(f.indexOf('window.open')); // web'de async öncesi yok: açılır pencere engeli tetiklenmez
+    expect(rd('web-app/package.json')).toContain('@capacitor/browser'); expect(rd('.github/workflows/android.yml')).toContain('npx cap sync android');
+  });
+});
