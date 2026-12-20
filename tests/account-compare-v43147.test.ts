@@ -1,0 +1,96 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { MemoryStore } from '../server/src/store';
+import { createApp } from '../server/src/app';
+import { checksum } from '@fi/shared';
+const realFetch = globalThis.fetch;
+const mem = new Map<string, string>();
+(globalThis as any).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); }, removeItem: (k: string) => { mem.delete(k); } };
+(globalThis as any).window ??= { addEventListener() {} }; (globalThis as any).document ??= { addEventListener() {}, visibilityState: 'visible', documentElement: {} };
+const rd = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+// Sahte sunucu: bulutta FARKLI bir kayıt (rev 9) var. force=false → 409; force=true → yazılır.
+let cloud: { meta: any; env: any } | null = null; let net: 'ok' | 'down' = 'ok'; let corrupt = false; const puts: any[] = [];
+const fakeFetch = async (u: string, init: any) => {
+  if (net === 'down') throw new Error('net'); const j = (status: number, d: any) => ({ ok: status < 300, status, json: async () => d });
+  if (u.endsWith('/api/cloudsave/meta')) return j(200, { meta: cloud ? cloud.meta : null });
+  if (u.endsWith('/api/cloudsave') && init.method === 'PUT') { const b = JSON.parse(init.body); puts.push(b); if (!b.force && cloud && cloud.meta.rev !== b.baseRev) return j(409, { error: 'conflict', remote: cloud.meta }); cloud = { meta: { rev: (cloud?.meta.rev || 0) + 1, sum: b.env.sum, ts: 1, device: 'd', size: 1, savedAt: 5 }, env: b.env }; return j(200, { meta: cloud.meta }); }
+  if (u.endsWith('/api/cloudsave') && (!init || !init.method || init.method === 'GET')) { if (!cloud) return j(404, { error: 'none' }); return j(200, { ...cloud.env, sum: corrupt ? 'bozuk' : cloud.env.sum, meta: cloud.meta }); }
+  return j(404, {});
+};
+const seed = async () => {
+  const SG = await import('../web-app/src/game/saveguard'); const online = await import('../web-app/src/game/online'); const CS = await import('../web-app/src/game/cloudsave');
+  SG.write(JSON.stringify({ username: 'Bulut', club: { name: 'TURKUAZ.FC' }, money: 79_500_000_000 }), { force: true }); cloud = { meta: { rev: 9, sum: SG.localMeta()!.sum, ts: 1, device: 'x', size: 1, savedAt: 7 }, env: JSON.parse(SG.exportText()!) };
+  SG.write(JSON.stringify({ username: 'Misafir5069', club: { name: 'Misafir5069 FK' }, money: 154_136 }), { force: true }); online.setSess({ url: 'https://s.test', token: 'T', username: 'Ali', id: 7 });
+  return { SG, online, CS, cloudSum: cloud!.meta.sum as string };
+};
+beforeEach(() => { mem.clear(); cloud = null; net = 'ok'; corrupt = false; puts.length = 0; vi.stubGlobal('fetch', fakeFetch); });
+
+describe('V4.3.147: takım kurulmadan hesap ekranı', () => {
+  it("FREE_SCREENS 'account' içerir; takımsız oyuncu Hesabım'a girebilir, diğer ekranlar kilitli kalır", async () => {
+    const { FREE_SCREENS, needsTeam } = await import('../web-app/src/game/manager.ts');
+    expect(FREE_SCREENS.has('account')).toBe(true); expect(needsTeam({ pendingClub: true }, 'account')).toBe(false); expect(needsTeam({ pendingClub: true }, 'transfer')).toBe(true); expect(needsTeam({ pendingClub: false }, 'transfer')).toBe(false);
+  });
+});
+describe('V4.3.147: çıkışta 409 → karşılaştırma, seçim olmadan hiçbir şey değişmez', () => {
+  it('çakışmada çıkış yapılmaz; uzak kayıt bilgisi döner; yerel/bulut/oturum dokunulmaz', async () => {
+    const { SG, online, cloudSum } = await seed(); const { signOutSafely } = await import('../web-app/src/game/accountOps'); const before = SG.localMeta()!.sum;
+    const r: any = await signOutSafely(); expect(r).toMatchObject({ ok: false, reason: 'conflict' }); expect(r.remote.rev).toBe(9);
+    expect(online.getSess()).not.toBeNull(); expect(SG.localMeta()!.sum).toBe(before); expect(cloud!.meta.sum).toBe(cloudSum); expect(puts.every((p) => p.force === false)).toBe(true);
+  });
+  it('"Bu cihazdaki kaydı koru": zorla yazılır, sunucudan doğrulanır, sonra çıkış; yerel kayıt ve arşiv kalır', async () => {
+    const { SG, online } = await seed(); const { resolveSignOutConflict } = await import('../web-app/src/game/accountOps'); const local = SG.localMeta()!.sum;
+    const r = await resolveSignOutConflict('device', 9); expect(r.ok).toBe(true); expect(online.getSess()).toBeNull(); expect(cloud!.meta.sum).toBe(local); expect(SG.localMeta()!.sum).toBe(local); expect(mem.get('fi-signout-archive:7')).toBeTruthy(); expect(puts.at(-1).force).toBe(true);
+  });
+  it('"Bulut kaydını kullan": yerel kopya arşivlenir, bulut kaydı doğrulanarak yüklenir, sonra çıkış; bulut değişmez', async () => {
+    const { SG, online, cloudSum } = await seed(); const { resolveSignOutConflict } = await import('../web-app/src/game/accountOps'); const localRaw = SG.exportText()!;
+    const r = await resolveSignOutConflict('cloud', 9); expect(r.ok).toBe(true); expect(online.getSess()).toBeNull();
+    expect(JSON.parse(JSON.parse(SG.exportText()!).data).club.name).toBe('TURKUAZ.FC'); expect(JSON.parse(mem.get('fi-conflict-local:7')!).sum).toBe(JSON.parse(localRaw).sum); expect(cloud!.meta.sum).toBe(cloudSum); expect(puts.length).toBe(0);
+  });
+  it('ağ kesintisi: iki seçimde de oturum açık kalır, yerel kayıt değişmez, hata döner', async () => {
+    for (const ch of ['device', 'cloud'] as const) {
+      mem.clear(); const { SG, online } = await seed(); const { resolveSignOutConflict } = await import('../web-app/src/game/accountOps'); const before = SG.localMeta()!.sum; net = 'down';
+      const r: any = await resolveSignOutConflict(ch, 9); expect(r).toMatchObject({ ok: false, reason: 'offline' }); expect(online.getSess()).not.toBeNull(); expect(SG.localMeta()!.sum).toBe(before); net = 'ok';
+    }
+  });
+  it('bulut kaydı bozuksa yüklenmez: oturum açık, yerel kayıt aynı', async () => {
+    const { SG, online } = await seed(); const { resolveSignOutConflict } = await import('../web-app/src/game/accountOps'); const before = SG.localMeta()!.sum; corrupt = true;
+    const r: any = await resolveSignOutConflict('cloud', 9); expect(r.ok).toBe(false); expect(online.getSess()).not.toBeNull(); expect(SG.localMeta()!.sum).toBe(before);
+  });
+  it('başka işlem sürerken ikinci tıklama yok sayılır (çift gönderim yok)', async () => {
+    const { online } = await seed(); const { resolveSignOutConflict } = await import('../web-app/src/game/accountOps'); const a = resolveSignOutConflict('device', 9); const b = await resolveSignOutConflict('device', 9); expect(b).toMatchObject({ ok: false, reason: 'busy' }); await a; expect(online.getSess()).toBeNull();
+  });
+});
+describe('V4.3.147: arayüz sözleşmesi (kaynak)', () => {
+  it('karşılaştırma penceresi: mavi yerel / altın bulut kart, gerekli alanlar ve düğme metinleri', () => {
+    const c = rd('web-app/src/ui/AccountCompare.tsx'), css = rd('web-app/src/styles.css');
+    for (const t of ['Takım henüz kurulmadı', "'Seviye'", "'Altın'", "'Elmas'", "'Sezon'", "'Klan'", 'Emblem', 'Vazgeç']) expect(c).toContain(t);
+    expect(css).toMatch(/\.acc-card\{[^}]*#2c5bd6/); expect(css).toMatch(/\.acc-cloud\{border-color:#f0b429\}/); expect(css).toMatch(/\.acc-cta\.cloud\{[^}]*#ffd24a/);
+    const lc = rd('web-app/src/screens/accountConflict.tsx'); for (const t of ['Mevcut hesapla devam et', 'Bulut hesabıyla devam et', 'Bulut hesabı']) expect(lc).toContain(t);
+    const so = rd('web-app/src/ui/SignOutDialog.tsx'); for (const t of ['Kayıt çakışması', 'Bu cihazdaki kaydı koru', 'Bulut kaydını kullan', 'Seçilen kayıt doğrulandıktan sonra çıkış yapılır.']) expect(so).toContain(t);
+  });
+  it('"Mevcut hesapla devam et" sunucuya dokunmaz; bulut seçimi yedek+doğrulamalı switchAccount kullanır; Vazgeç değişiklik yapmaz', () => {
+    const lc = rd('web-app/src/screens/accountConflict.tsx'); const kd = lc.slice(lc.indexOf('const keepDevice'), lc.indexOf('const keepCloud'));
+    expect(kd).not.toMatch(/resolve|switchAccount|setSave|cloudPush|setSess/); expect(lc).toContain('O.switchAccount'); expect(lc).toContain('onCancel={onClose}'); expect(lc).not.toMatch(/keep_device/);
+    expect(rd('web-app/src/game/oauthClient.ts')).toMatch(/backup_unverified/); // switchAccount: yedek doğrulanmadan geçiş yok
+  });
+  it('panel ve Hesabım çakışmada doğrudan pencere açar (yalnız bildirim değil); eski satır içi kart kalktı', () => {
+    const p = rd('web-app/src/screens/accountPanel.tsx'), a = rd('web-app/src/screens/account.tsx');
+    expect(p).toContain('<LoginConflict'); expect(p).not.toContain("go('account'); }"); expect(p).not.toContain('setPendingConflict'); expect(a).toContain('<LoginConflict'); expect(a).not.toContain('keepDevice');
+  });
+  it('çıkış penceresi 409\'da hata yerine karşılaştırmayı açar', () => {
+    const so = rd('web-app/src/ui/SignOutDialog.tsx'); expect(so).toContain("r.reason === 'conflict'"); expect(so).toContain('resolveSignOutConflict'); expect(so).not.toMatch(/window\.confirm|confirm\(/);
+  });
+});
+describe('V4.3.147: sunucu özeti kulüp görünümü + sezon + takım durumu içerir', () => {
+  it('buluttaki kayıttan amblem/renk/sezon/pendingClub türetilir; bozuk kayıt özeti bozmaz', async () => {
+    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true } as any) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const j = (m: string, p: string, b?: any, h: any = {}) => realFetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, body: b ? JSON.stringify(b) : undefined });
+    const reg: any = await (await j('POST', '/api/register', { username: 'Gorunum', password: 'secret1' })).json(); const h = { authorization: `Bearer ${reg.token}` };
+    const put = async (data: string, base0: number) => (await j('PUT', '/api/cloudsave', { baseRev: base0, env: { schema: 1, rev: 1, ts: 1, device: 'd', sum: checksum(data), data } }, h)).status;
+    expect(await put(JSON.stringify({ season: 3, pendingClub: false, club: { name: 'TURKUAZ.FC', colors: ['#9b1c1c', '#ffcc00'], emblem: { shape: 1, icon: 2, pattern: 1 }, logo: 'x' } }), 0)).toBe(200);
+    const s1: any = (await (await j('GET', '/api/me/identities', undefined, h)).json()).summary; expect(s1).toMatchObject({ season: 3, pendingClub: false, colors: ['#9b1c1c', '#ffcc00'], emblem: { shape: 1, icon: 2, pattern: 1 } });
+    expect(await put(JSON.stringify({ season: 1, pendingClub: true, club: { name: 'X', colors: ['javascript:1', 'red'], emblem: { shape: 'a' } } }), 1)).toBe(200);
+    const s2: any = (await (await j('GET', '/api/me/identities', undefined, h)).json()).summary; expect(s2.pendingClub).toBe(true); expect(s2.colors).toBeUndefined(); expect(s2.emblem).toBeUndefined(); server.close();
+  });
+});

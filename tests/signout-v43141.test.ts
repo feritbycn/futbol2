@@ -66,7 +66,7 @@ describe('V4.3.145: Ayarlar > Hesap ve Oturum paneli', () => {
   it('panel widget kartının yerinde; widget silinmeden altta; misafir/bağlı durumları; bağlantı kaldırma sunulmaz', () => {
     const m = rd('web-app/src/screens/more.tsx'); expect(m.indexOf('<AccountPanel />')).toBeGreaterThan(0); expect(m.indexOf('<AccountPanel />')).toBeLessThan(m.indexOf('<WidgetCard />')); expect(m).toContain('<WidgetCard />');
     const p = rd('web-app/src/screens/accountPanel.tsx'); for (const t of ['Misafir hesap', 'Google ile oturum aç', 'Hesap bağlı', 'Hesabımı Yönet', 'Hesap Değiştir', "go('account')", 'doğrulandı']) expect(p).toContain(t);
-    expect(p).not.toMatch(/unlink|Bağlantıyı kaldır|window\.confirm/); expect(p).toContain('setPendingConflict'); expect(rd('web-app/src/screens/account.tsx')).toContain('takePendingConflict');
+    expect(p).not.toMatch(/unlink|Bağlantıyı kaldır|window\.confirm/); expect(p).toContain('LoginConflict'); // V4.3.147: çakışmada pencere doğrudan açılır expect(rd('web-app/src/screens/account.tsx')).toContain('takePendingConflict');
     expect(rd('web-app/src/ui/SignOutDialog.tsx')).toContain('Hesap değiştirilsin mi?');
   });
 });

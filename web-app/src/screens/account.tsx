@@ -11,6 +11,7 @@ import { Page } from './main';
 import { showResult } from '../game/resultMgr';
 import { takePendingConflict } from '../game/accountFlow';
 import { SignOutDialog } from '../ui/SignOutDialog';
+import { LoginConflict } from './accountConflict';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const N = (n?: number) => (n === undefined || n === null ? '—' : Number(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB'));
@@ -45,10 +46,6 @@ export function AccountScreen() {
     if (r.kind === 'conflict') setCmp({ provider: p, poll: (r as any).poll, other: r.other, mine: r.mine });
   };
   const [outAsk, setOutAsk] = useState<O.Provider | null>(null);
-  const keepDevice = async () => { if (!cmp) return; setBusy(true); const o = await O.resolve(cmp.poll, 'keep_device'); setBusy(false); if (o.kind !== 'linked') return notify(O.ERR_TR[(o as any).error] || L('İşlem başarısız', 'Failed')); setCmp(null); notify(L(`${PN[cmp.provider]} hesabı bu telefondaki ilerlemeye bağlandı`, 'Linked to this progress')); void CS.cloudPush(CS.knownRev(), false).then(refresh); };
-  const keepServer = async () => { if (!cmp) return; setBusy(true); const o = await O.resolve(cmp.poll, 'keep_server'); if (o.kind !== 'login') { setBusy(false); return notify(O.ERR_TR[(o as any).error] || L('İşlem başarısız', 'Failed')); }
-    const r = await O.switchAccount(o); setBusy(false); if (!r.ok) { setCmp(null); return notify(L('Hesap geçişi tamamlanmadı. Yeniden Google ile giriş yapabilirsin. Neden: ', 'Account switch failed. Sign in again. Reason: ') + (O.ERR_TR[r.err || ''] || r.err || '')); } setCmp(null); if (r.json) { setSave(JSON.parse(r.json)); notify(L(`${o.user.username} hesabına geçildi (önceki ilerleme yedeklendi)`, 'Switched account (previous progress backed up)')); root('home'); } };
-  const mineD = { name: s.club?.name || '—', level: s.managerLevel, money: Math.trunc((s as any).money || 0), diamonds: Math.trunc((s as any).diamonds || 0), gold: Math.trunc((s as any).gold || 0), club: s.club?.name, clan: cmp?.mine.clan, backup: cloud && cloud !== 'offline' ? cloud.savedAt : cmp?.mine.lastBackup, seen: Date.now() };
   return <Page title={L('Hesabım', 'My account')} back>
     {!sess && <div className="card sm" role="status">{loading ? L('Çevrimiçi oturum hazırlanıyor…', 'Preparing online session…') : status && !status.ok ? accountConnectionMessage(status.error, getLang() === 'tr') : L('Yerel hesabın cihazında kayıtlı. Bağlanmak için Google ile oturum açabilirsin.', 'Your local account is saved on this device. Sign in with Google to connect.')}<button className="btn sec full" style={{ marginTop: 8 }} disabled={loading} onClick={() => void retryConnection(true)}>{L('Tekrar bağlan', 'Retry connection')}</button></div>}
     {<div className="card"><div className="row" style={{ gap: 8 }}><b>{s.club?.name || L('Hesap', 'Account')}</b><span className="sp" /><span className="chip">{(ids?.identities.length ?? 0) > 0 || (!s.guest && ids?.summary.guest === false) ? L('Kayıtlı', 'Registered') : L('Misafir', 'Guest')}</span></div>
@@ -63,14 +60,6 @@ export function AccountScreen() {
       {outAsk && <SignOutDialog provider={PN[outAsk]} onClose={() => setOutAsk(null)} onDone={() => { setOutAsk(null); notify(L('Çıkış yapıldı. Kulübün ve bağlantın korundu.', 'Signed out.')); root('auth'); }} />}
       {wait && <div className="card" role="status" style={{ marginTop: 8 }}><b>{PN[wait]}</b><div className="sm mut">{L('Tarayıcıda girişi tamamla; bitince buraya dön. Otomatik devam edilir.', 'Finish in the browser, then return here.')}</div><button className="btn sec sm" style={{ marginTop: 6 }} onClick={() => { cancel.current.v = true; }}>{L('Vazgeç', 'Cancel')}</button></div>}
       <div className="sm mut" style={{ marginTop: 8 }}>{L('Daha önce başka telefonda bağladığın bir hesapla giriş yaparsan iki hesabın bilgileri yan yana gösterilir; hangisiyle devam edeceğini sen seçersin.', 'If the account was linked before, both are shown side by side and you choose.')}</div></div>}
-    {cmp && <div className="card" role="dialog" aria-label={L('Hangi hesapla devam?', 'Which account?')}><b>{L('Hangi hesapla devam etmek istiyorsun?', 'Which account do you want to continue with?')}</b>
-      <div className="sm mut" style={{ margin: '4px 0 8px' }}>{L(`Bu ${PN[cmp.provider]} hesabı daha önce başka bir oyun hesabına bağlanmış. İki hesap aşağıda; hiçbiri silinmez.`, 'This account is already linked elsewhere. Nothing is deleted.')}</div>
-      <div className="row" style={{ gap: 8, alignItems: 'stretch', flexWrap: 'wrap' }}><AccountCard title={L('📱 Bu telefondaki hesap', '📱 This phone')} sub={L('şu an oynadığın', 'currently playing')} d={mineD} />
-        <AccountCard title={`${PI[cmp.provider]} ${PN[cmp.provider]} ${L('hesabındaki (sunucu)', 'account (server)')}`} sub={cmp.other.guest === false ? L('kayıtlı hesap', 'registered') : L('misafir hesap', 'guest')} d={{ name: cmp.other.username, level: cmp.other.level, money: cmp.other.money, diamonds: cmp.other.diamonds, gold: cmp.other.gold, club: cmp.other.club, clan: cmp.other.clan, backup: cmp.other.lastBackup, seen: cmp.other.lastSeen }} /></div>
-      <button className="btn full" style={{ marginTop: 10 }} disabled={busy} onClick={keepDevice}>{L('📱 Bu telefondaki ilerlemeyle devam et', '📱 Keep this phone’s progress')}</button>
-      <div className="sm mut" style={{ margin: '2px 0 8px' }}>{L(`${PN[cmp.provider]} bu telefondaki hesaba bağlanır; diğer hesapla bağı kopar (verisi silinmez).`, 'The login moves to this account; the other is detached, not deleted.')}</div>
-      <button className="btn sec full" disabled={busy || !cmp.other.lastBackup} onClick={keepServer}>{L(`${PI[cmp.provider]} ${PN[cmp.provider]} hesabındaki ilerlemeyle devam et`, 'Switch to the linked account')}</button>
-      <div className="sm mut" style={{ margin: '2px 0 0' }}>{cmp.other.lastBackup ? L('Telefondaki mevcut ilerleme önce mevcut hesabın bulutuna yedeklenir, sonra seçtiğin hesabın kaydı yüklenir.', 'Your current progress is backed up first.') : L('Bu hesapta bulut yedeği yok; geçiş yapılamaz.', 'That account has no cloud backup; cannot switch.')}</div>
-      <button className="btn sec sm" style={{ marginTop: 8 }} disabled={busy} onClick={() => setCmp(null)}>{L('Vazgeç', 'Cancel')}</button></div>}
+    {cmp && <LoginConflict cmp={cmp} onClose={() => { setCmp(null); void refresh(); }} />}
   </Page>;
 }

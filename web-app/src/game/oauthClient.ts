@@ -5,7 +5,7 @@ import { setBanned } from './banState';
 import * as CS from './cloudsave';
 
 export type Provider = 'google' | 'facebook';
-export interface Summary { id: number; username: string; level?: number; money?: number; diamonds?: number; gold?: number; club?: string; clan?: string; lastBackup?: number; lastSeen?: number; createdAt?: number; guest?: boolean; banned?: boolean }
+export interface Summary { id: number; username: string; level?: number; money?: number; diamonds?: number; gold?: number; club?: string; clan?: string; lastBackup?: number; lastSeen?: number; createdAt?: number; guest?: boolean; banned?: boolean; emblem?: { shape: number; icon: number; pattern: number }; colors?: [string, string]; logo?: string; season?: number; pendingClub?: boolean }
 export type Outcome =
   | { kind: 'login'; created: boolean; token: string; user: { id: number; username: string }; summary: Summary; banned?: boolean; ban?: { reason?: string; until?: number | null; at?: number } | null; sid?: string | null }
   | { kind: 'linked'; provider: Provider; email?: string; already?: boolean }

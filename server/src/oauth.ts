@@ -9,7 +9,7 @@ export type Provider = 'google' | 'facebook';
 export interface OAuthCfg { google?: { id: string; secret: string }; facebook?: { id: string; secret: string }; publicUrl?: string; fetch?: typeof fetch }
 /** emailFull yalnız sunucuda/admin'de tutulur; oyuncuya giden yanıtlarda yer almaz (V4.3.140). */
 export interface Identity { provider: Provider; sub: string; email?: string; emailFull?: string; name?: string; at: number }
-export interface Summary { id: number; username: string; level?: number; money?: number; diamonds?: number; gold?: number; club?: string; clan?: string; lastBackup?: number; lastSeen?: number; createdAt?: number; guest?: boolean; banned?: boolean }
+export interface Summary { id: number; username: string; level?: number; money?: number; diamonds?: number; gold?: number; club?: string; clan?: string; lastBackup?: number; lastSeen?: number; createdAt?: number; guest?: boolean; banned?: boolean; emblem?: { shape: number; icon: number; pattern: number }; colors?: [string, string]; logo?: string; season?: number; pendingClub?: boolean }
 export type Outcome =
   | { kind: 'login'; created: boolean; token: string; user: { id: number; username: string }; summary: Summary; banned?: boolean; ban?: unknown; sid?: string | null }
   | { kind: 'linked'; provider: Provider; email?: string; already?: boolean }

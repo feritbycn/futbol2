@@ -27,7 +27,7 @@ describe('istemci: Google/Facebook girişi + hesap bağlama', () => {
   });
   it('arayüz: ilk giriş ekranında Google/Facebook (yalnız etkinse), Hesabım ekranında karşılaştırma ve iki seçenek, Ayarlar menüsünde bağlantı', () => {
     const ob = rd('web-app/src/screens/onboarding.tsx'); expect(ob).toContain('Google ile devam et'); expect(ob).toContain('Facebook ile devam et'); expect(ob).toContain('prov.google'); expect(ob).not.toContain("t('auth.google')");
-    const ac = rd('web-app/src/screens/account.tsx'); expect(ac).toContain('Bu telefondaki hesap'); expect(ac).toContain('keep_device'); expect(ac).toContain('keep_server'); expect(ac).toContain('Son bulut yedeği'); expect(ac).toContain('Seviye'); expect(ac).toContain('Klan'); expect(ac).toContain('Altın'); expect(ac).toContain('Elmas');
+    const ac = rd('web-app/src/screens/account.tsx'), lc = rd('web-app/src/screens/accountConflict.tsx'), cm = rd('web-app/src/ui/AccountCompare.tsx'); expect(lc).toContain('Bu cihazdaki hesap'); expect(lc).toContain('keep_server'); /* V4.3.147: "Mevcut hesapla devam et" sunucuyu değiştirmez (keep_device kaldırıldı) */ expect(lc).not.toContain('keep_device'); expect(ac).toContain('Son bulut yedeği'); expect(ac).toContain('<LoginConflict'); expect(cm).toContain('Seviye'); expect(cm).toContain('Klan'); expect(cm).toContain('Altın'); expect(cm).toContain('Elmas');
     expect(rd('web-app/src/screens/more.tsx')).toContain("'account'"); expect(rd('web-app/src/App.tsx')).toContain('account: AccountScreen');
   });
 });

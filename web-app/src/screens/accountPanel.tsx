@@ -11,7 +11,7 @@ import * as O from '../game/oauthClient';
 import { getSess } from '../game/online';
 import { useAccountConnection, accountConnectionMessage } from '../game/accountConnection';
 import { showResult } from '../game/resultMgr';
-import { setPendingConflict } from '../game/accountFlow';
+import { LoginConflict, type LoginCmp } from './accountConflict';
 import { SignOutDialog } from '../ui/SignOutDialog';
 import { OAuthWait } from '../ui/OAuthWait';
 import { Emblem } from '../ui/common';
@@ -25,7 +25,7 @@ const fmt = (t: number) => { const d = new Date(t); const p = (n: number) => Str
 export function AccountPanel() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), notify = useStore((x) => x.notify), root = useStore((x) => x.root);
   const [ids, setIds] = useState<Awaited<ReturnType<typeof O.identities>>>(null), [cloud, setCloud] = useState<CS.CloudMeta | null | 'offline'>('offline');
-  const [wait, setWait] = useState(false), [sw, setSw] = useState(false); const cancel = useRef({ v: false }); const { sess, status, loading, prepare } = useAccountConnection();
+  const [wait, setWait] = useState(false), [sw, setSw] = useState(false), [cmp, setCmp] = useState<LoginCmp | null>(null); const cancel = useRef({ v: false }); const { sess, status, loading, prepare } = useAccountConnection();
   const load = async () => { const token = getSess()?.token; if (!token) { setIds(null); setCloud('offline'); return; } const [i, c] = await Promise.all([O.identities(), CS.cloudMeta()]); if (getSess()?.token === token) { setIds(i); setCloud(c); } };
   useEffect(() => { setIds(null); setCloud('offline'); void load(); }, [sess?.token]);
   const link = ids?.identities.find((i) => i.provider === 'google') || ids?.identities[0];
@@ -35,10 +35,11 @@ export function AccountPanel() {
     if (r.kind === 'cancelled') return;
     if (r.kind === 'error') return showResult({ tone: 'error', icon: 'info', title: L('Bağlantı kurulamadı', 'Could not link'), reason: { text: O.ERR_TR[r.error] || r.error } });
     if (r.kind === 'linked') { if (r.already) showResult({ tone: 'info', icon: 'info', title: L('Bu hesap zaten bağlı', 'Already linked'), action: L('Google hesabın zaten bağlı.', 'Already linked.') }); else void O.successSpec('google', 'link').then(showResult); void CS.cloudPush(CS.knownRev(), false).then(load); return void load(); }
-    if (r.kind === 'conflict') { setPendingConflict({ provider: 'google', poll: (r as any).poll, other: r.other, mine: r.mine }); notify(L('Bu Google hesabında başka bir kulüp kayıtlı. Hangisiyle devam edeceğini seç.', 'This Google account has another club. Choose which to keep.')); go('account'); }
+    if (r.kind === 'conflict') setCmp({ provider: 'google', poll: (r as any).poll, other: r.other, mine: r.mine });
   };
   const lm = SG.localMeta(); const synced = cloud && cloud !== 'offline' && lm && cloud.sum === lm.sum;
   return <div className="card acp" aria-label={L('Hesap ve Oturum', 'Account & session')}>
+    {cmp && <LoginConflict cmp={cmp} onClose={() => { setCmp(null); void load(); }} />}
     {wait && <OAuthWait provider="google" onCancel={() => { cancel.current.v = true; }} />}
     <div className="acp-ic">{link ? <span className="acp-em"><Emblem club={s.club as any} size={72} /></span> : <span className="acp-u"><UserIc /></span>}</div>
     <div className="acp-sep" />
