@@ -2948,3 +2948,14 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
   .hdr .pb-id b{font-size:12px}.hc-l2{font-size:9px}
 }
 @media (orientation:landscape) and (max-width:900px){.hdr-club .pb-id b{max-width:none}}
+
+/* V4.3.160: Yakında / Bakımda ekranı */
+.gt-wrap{display:flex;justify-content:center;padding:14px 6px}
+.gt-card{width:min(100%,460px);text-align:center;padding:22px 18px 16px;border-radius:22px;border:1.5px solid #2b4a96;background:radial-gradient(circle at 50% 0,#17306a 0,#0a1633 62%);box-shadow:0 14px 40px #0009}
+.gt-wrap.soon .gt-card{border-color:#c79a2a}.gt-wrap.maint .gt-card{border-color:#2d7cf0}
+.gt-ic{display:flex;justify-content:center;margin-bottom:6px;filter:drop-shadow(0 4px 14px #0008)}
+.gt-h{margin:4px 0 2px;font-size:26px;font-weight:900;background:linear-gradient(180deg,#ffe08a,#e0a823);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gt-wrap.maint .gt-h{background:linear-gradient(180deg,#bfe0ff,#5aa2ff);-webkit-background-clip:text;background-clip:text;color:transparent}.gt-wrap.off .gt-h{background:none;color:#c3cce4}
+.gt-p{margin:4px 0 10px;color:#b4c3e6;font-size:15px}
+.gt-cd{display:flex;justify-content:center;gap:8px;margin:8px 0}.gt-cd div{min-width:64px;padding:8px 6px;border-radius:14px;background:#081226;border:1px solid #2b4a96;display:flex;flex-direction:column;align-items:center}
+.gt-cd b{font-size:26px;font-variant-numeric:tabular-nums;color:#fff;line-height:1.1}.gt-cd small{font-size:11px;color:#8fa6d9}.gt-w{margin:2px 0 0;font-size:12px;color:#8fa6d9}
