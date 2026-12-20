@@ -34,9 +34,9 @@ describe('4/64 canlı maç arka planda', () => {
     const a2 = useStore.getState().save as G.Save; expect(JSON.stringify([a2.money, a2.fixtures.filter((x) => x.played).length, a2.history?.length])).toBe(snap); expect(LIVE.id).toBeUndefined();
     expect(MS.start(f.id, T0 + 9_100_000)).toMatchObject({ ok: false, error: 'played' }); // oynanmış maç yeniden başlatılamaz
   });
-  it('arka plan maç bildirimi (MT kuyruğu): ekran live değilken gerçek motor olayları gelir; live ekranındayken ve kapalı modda yok', async () => {
+  it('arka plan maç bildirimi (MT kuyruğu): gerçek motor olayları hem arka planda hem live ekranındayken gelir (V4.3.151); kapalı modda yok', async () => {
     const MT = await import('../web-app/src/game/matchToasts'); MT.reset(); MT.setHeldProbe(() => true); init(); const f = fxOf(); MS.start(f.id, T0); MS.advance(T0 + 3_600_000); expect(MT.queued()).toBeGreaterThan(0);
-    MT.reset(); init(); useStore.setState({ screen: 'live' } as any); MS.start(fxOf().id, T0); MS.advance(T0 + 3_600_000); expect(MT.queued()).toBe(0);
+    MT.reset(); init(); useStore.setState({ screen: 'live' } as any); MS.start(fxOf().id, T0); MS.advance(T0 + 3_600_000); expect(MT.queued()).toBeGreaterThan(0);
     MT.reset(); init(); useStore.setState({ screen: 'home' } as any); (useStore.getState().save as G.Save).settings.matchNotif = 'off'; MS.start(fxOf().id, T0); MS.advance(T0 + 3_600_000); expect(MT.queued()).toBe(0); MT.setHeldProbe(() => false); MT.reset();
   });
   it('duraklatma/panel ilerlemeyi durdurur, arka planda devam yeniden başlatır; hız çarpanı uygulanır', () => {

@@ -124,3 +124,9 @@ describe('V4.3.148: giriş/bağlama başarı bildirimi', () => {
     const o = rd('web-app/src/screens/onboarding.tsx'); expect(o).toContain("useState('#c0392b'), [c2, setC2] = useState('#ecf0f1')"); expect(o).toMatch(/PALETTE = \['#c0392b'.*'#ecf0f1'/);
   });
 });
+describe('V4.3.151: canlı maç ekranında da arka plandaki maç bildirimleri', () => {
+  it('bildirim üretimi canlı ekranda kapatılmaz; MatchToast canlı skor şeridine (.lv-score) bağlanır; ses çift çalmaz', () => {
+    const m = rd('web-app/src/game/matchservice.ts'); expect(m).not.toMatch(/st\.screen === 'live' \|\| !st\.save/); expect(m).toMatch(/if \(!st\.save\) return; const mode/);
+    expect(rd('web-app/src/ui/toastAnchor.ts')).toContain('.lv-score'); expect(rd('web-app/src/ui/MatchToast.tsx')).toMatch(/screenNow !== 'live' && t\.snd/);
+  });
+});
