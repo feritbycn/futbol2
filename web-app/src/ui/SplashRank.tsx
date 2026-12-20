@@ -30,9 +30,10 @@ const SPARK: Record<string, [number, number, number, number][]> = { // [x%, y%, 
 const Sparks = ({ tier }: { tier: string }) => { const a = SPARK[tier]; if (!a) return null; return <>{a.map(([x, y, d, dl], i) => <i key={i} className="sp3-sp" style={{ left: `${x}%`, top: `${y}%`, animationDuration: `${d}s`, animationDelay: `${dl}s` }} />)}</>; };
 
 function Logo({ kind, id, name, sim }: { kind: 'clan' | 'user'; id: string; name: string; sim?: string }) {
-  const [bad, setBad] = React.useState(false); // dosya yoksa bozuk resim yerine baş harf / kalkan göster
-  const ok = (id !== '' || !!sim) && !bad; const src = sim ? `./assets/ai-crests/${sim}.webp` : ok ? (kind === 'clan' ? asset(`clan-crests/${id}.png`) : id.startsWith('L:') ? asset(teamLogoPath(id.slice(2))) : asset(`avatars/${id}.png`)) : '';
-  return <span className={`sp3-lg ${kind}`}>{ok ? <><img className="sp3-lgglow" src={src} alt="" aria-hidden loading="eager" decoding="async" onError={() => setBad(true)} /><img className="sp3-lgimg" src={src} alt="" loading="eager" decoding="async" onError={() => setBad(true)} /></> : kind === 'clan' ? <Shield /> : <span className="sp3-ini" aria-hidden>{(name || '?').trim().charAt(0).toUpperCase()}</span>}</span>;
+  const [bad, setBad] = React.useState(false), [tries, setTries] = React.useState(0); /* V4.3.159: hosting aynı anda çok görsel isteğini reddedebilir → 2 kez gecikmeli yeniden dene */ const fail = () => { if (tries < 2) window.setTimeout(() => setTries((x) => x + 1), 700 * (tries + 1)); else setBad(true); }; // dosya yoksa bozuk resim yerine baş harf / kalkan göster
+  const ok = (id !== '' || !!sim) && !bad; const src0 = sim ? `./assets/ai-crests/${sim}.webp` : ok ? (kind === 'clan' ? asset(`clan-crests/${id}.png`) : id.startsWith('L:') ? asset(teamLogoPath(id.slice(2))) : asset(`avatars/${id}.png`)) : '';
+  const src = tries && src0 ? `${src0}${src0.includes('?') ? '&' : '?'}r=${tries}` : src0;
+  return <span className={`sp3-lg ${kind}`}>{ok ? <><img className="sp3-lgglow" src={src} alt="" aria-hidden loading="eager" decoding="async" /><img className="sp3-lgimg" src={src} alt="" loading="eager" decoding="async" onError={fail} /></> : kind === 'clan' ? <Shield /> : <span className="sp3-ini" aria-hidden>{(name || '?').trim().charAt(0).toUpperCase()}</span>}</span>;
 }
 function Delta({ d }: { d: number | null }) { const v = R.deltaView(d); if (!v) return null; return <span className={`sp3-d ${v.dir}`}>{v.dir === 'up' ? '▲' : v.dir === 'down' ? '▼' : ''}{v.text}</span>; }
 
