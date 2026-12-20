@@ -11,10 +11,12 @@ import { ProductPanel } from './productPanel';
 import { askConfirm } from '../ui/confirmBox';
 import { Modal } from '../ui/common';
 import { AdPackCard } from '../ui/AdPackCard';
+import { AdFreeShop } from '../ui/AdFreeShop';
+import imReklam from '../ui/mkimg/reklamsiz.webp';
 import { SponsorStrip } from '../ui/SponsorStrip';
 import { BAL_ICON, onIconErr } from '../ui/balIcons';
 import imAltin from '../ui/mkimg/altin.webp'; import imElmas from '../ui/mkimg/elmas.webp'; import imPara from '../ui/mkimg/para.webp'; import imPaket from '../ui/mkimg/paketler.webp'; import imTakviye from '../ui/mkimg/takviyeler.webp';
-const MK_IMG: Record<string, string> = { altin: imAltin, elmas: imElmas, para: imPara, paketler: imPaket, takviyeler: imTakviye };
+const MK_IMG: Record<string, string> = { altin: imAltin, elmas: imElmas, para: imPara, paketler: imPaket, takviyeler: imTakviye, reklam: imReklam };
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const PACK_TR: Record<string, string> = { bronze: 'Bronz Paket', silver: 'Gümüş Paket', gold: 'Altın Paket', premium: 'Premium Paket', gk: 'Kaleci Paketi', def: 'Defans Paketi', mid: 'Orta Saha Paketi', fwd: 'Forvet Paketi', wing: 'Kanat Paketi', youth: 'Genç Yetenek Paketi', veteran: 'Tecrübeli Paket' };
 const priceTxt = (cur: string, price: number) => (cur === 'money' ? `${price.toLocaleString('tr-TR')} Altın` : `${price.toLocaleString('tr-TR')} ${getLang() === 'tr' ? 'Elmas' : 'Diamonds'}`);
@@ -25,8 +27,8 @@ function PackConfirm({ t, s, onBuy, onClose }: { t: string; s: G.Save; onBuy: (p
     <div className="card sm"><b>{L('Çıkma olasılıkları', 'Drop rates')} (%{tot})</b>{d.table.map(([a, b, p]) => <div key={`${a}-${b}`} className="row" style={{ justifyContent: 'space-between' }}><span>GEN {a === b ? a : `${a}–${b}`}</span><b>%{p}</b></div>)}<small className="mut">{L('Oranlar kişiye veya harcamaya göre değişmez. GEN aralığı garanti değildir.', 'Rates never change per person or spending. GEN range is not guaranteed.')}</small></div>
     <div className="row" style={{ gap: 8 }}><button className="btn sec sp" onClick={onClose}>{L('Vazgeç', 'Cancel')}</button><button className="btn sp" disabled={!ok} onClick={() => onBuy(price, cur)}>{L('Satın Al ve Aç', 'Buy & Open')}</button></div></div></Modal>;
 }
-export type MTab = 'altin' | 'elmas' | 'paketler' | 'takviyeler';
-const TABS: [MTab, string, string][] = [['altin', 'ALTIN', 'GOLD'], ['elmas', 'ELMAS', 'DIAMONDS'], ['paketler', 'PAKETLER', 'PACKS'], ['takviyeler', 'TAKVİYELER', 'BOOSTS']];
+export type MTab = 'altin' | 'elmas' | 'paketler' | 'takviyeler' | 'reklam';
+const TABS: [MTab, string, string][] = [['altin', 'ALTIN', 'GOLD'], ['elmas', 'ELMAS', 'DIAMONDS'], ['paketler', 'PAKETLER', 'PACKS'], ['takviyeler', 'TAKVİYELER', 'BOOSTS'], ['reklam', 'REKLAM KALDIRMA', 'REMOVE ADS']];
 const num = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-US');
 const ERR: Record<string, [string, string]> = { level: ['Menajer seviyen yetmiyor.', 'Manager level too low.'], weekly_cap: ['Haftalık alım sınırına ulaştın.', 'Weekly purchase limit reached.'], no_gold: ['Yeterli altın yok.', 'Not enough gold.'], unknown: ['İşlem yapılamadı.', 'Could not complete.'], no_money: ['Yetersiz bakiye.', 'Not enough money.'], no_diamond: ['Yeterli elmas yok.', 'Not enough diamonds.'], no_gold2: ['Yeterli altın yok.', 'Not enough gold.'] };
 /** Tek modern Market: üstteki bakiye alanlarına dokunarak açılır (dolar→PARA, altın→ALTIN, elmas→ELMAS). Her sekmenin kendi görseli vardır; bakiye/fiyat/miktar canlı metindir. */
@@ -62,6 +64,7 @@ export function MarketHub() {
       <div className="mk-grid">{CLUB_MONEY.map((o) => { const dc = P.dCost(o.gold); const lock = s.managerLevel < o.minLevel, cap = CM.cmOf(s).bought + o.money > CLUB_MONEY_WEEKLY_CAP, poor = dia < dc; const why = lock ? L(`Seviye ${o.minLevel} gerekir`, `Level ${o.minLevel} needed`) : cap ? L('Haftalık sınır', 'Weekly limit') : poor ? L('Elmas yetersiz', 'Not enough diamonds') : '';
         return <div key={o.money} className="card mk-prod"><img className="mk-pi" src={BAL_ICON.gold} alt="" onError={onIconErr} /><b>{num(o.money)} Altın</b><div className="sm gold">{num(dc)} {L('Elmas', 'Diamonds')}</div><button className="btn sm full" style={{ minHeight: 44, marginTop: 6 }} disabled={!!why} title={why} onClick={() => buyCM(o)}>{why || L('Satın al', 'Buy')}</button></div>; })}</div></>}
     {tab === 'elmas' && <DiamondShop />}
+    {tab === 'reklam' && <AdFreeShop />}
     {tab === 'paketler' && <><AdPackCard /><div className="card row" style={{ gap: 8 }}><b className="sp">{L('Paketlerim', 'My packs')}: {mine.length}</b><button className="btn sm" style={{ minHeight: 44 }} onClick={() => go('packs')}>{L('Aç / Gör', 'Open / View')}</button></div>
       <div className="mk-grid mk-packs">{PACK_TYPES.map((t) => { const cur = P.packCur(t), price = P.packPrice(t, cur); const have = P.balanceOf(s, cur); const short = have < price; const tgt: MTab = cur === 'money' ? 'altin' : 'elmas';
         return <div key={t} className="card mk-pk"><img className="mk-pkimg" src={`./assets/packs/${t}.webp`} alt={PACK_TR[t] || t} loading="lazy" width={120} height={150} /><b>{(PACK_TR[t] || t).toUpperCase()}</b><div className="sm mut">1 {L('Futbolcu', 'Player')}</div><div className="sm gold"><b>{priceTxt(cur, price)}</b></div>

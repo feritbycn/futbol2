@@ -41,7 +41,7 @@ const RULES: [RegExp, Record<string, Perm>][] = [
   [/^\/admin\/accounts/, { '*': 'admins.manage' }],
   [/^\/admin\/(admin-audit|audit)/, { '*': 'audit.read' }],
   [/^\/admin\/users$/, { GET: 'users.read' }], [/^\/admin\/user-log\//, { GET: 'users.read' }], [/^\/admin\/ban\//, { '*': 'users.ban' }],
-  [/^\/admin\/(shop-skus|shop-refund|wallet\/|skx\/cancel)/, { GET: 'payments.read', '*': 'payments.write' }],
+  [/^\/admin\/(shop-skus|shop-refund|adfree|wallet\/|skx\/cancel)/, { GET: 'payments.read', '*': 'payments.write' }],
   [/^\/admin\/clan\/[^/]+\/ledger\/verify/, { '*': 'ops.read' }], [/^\/admin\/clan\/[^/]+\/ledger\//, { GET: 'payments.read', '*': 'payments.write' }],
   [/^\/admin\/wars(\/(clan-auto|seed|seed-cfg|recalc|seed\/history))?$/, { GET: 'config.read', '*': 'config.write' }], [/^\/admin\/rank-rewards/, { GET: 'config.read', '*': 'config.write' }],
   [/^\/admin\/announcements/, { GET: 'config.read', '*': 'config.write' }],

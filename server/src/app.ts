@@ -69,6 +69,8 @@ import { NotifCfgService, registerNotifCfg } from './notifCfg';
 import { SeasonCfgService, registerSeasonCfg } from './seasonCfg';
 import { ShopService, type PlayVerifier } from './shop';
 import { registerShop } from './shopRoutes';
+import { AdFreeService } from './adFree';
+import { registerAdFree } from './adFreeRoutes';
 import { PushService, type FcmSender } from './push';
 import { registerPush } from './pushRoutes';
 import { FeedbackService } from './feedback';
@@ -174,7 +176,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.153' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.154' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -279,6 +281,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const war = new WarService(clans, store, cfg.now || Date.now); clans.setEligibility(async (cid, tour) => qualification(tour.kind, (await war.leagueOf(cid)).tier, ((await store.kvGet(`qual:${cid}`)) as string[] | undefined) || [])); registerWar(app, war, auth); const tourney = new TourneyService(clans, war, cfg.now || Date.now);
   const disc = new DiscService(store, cfg.now || Date.now, async (uid) => { const c = await clans.clanOf(uid); if (!c) return false; return (await war.listWars(c.id)).some((w: any) => w.status !== 'done' && ((w.rosterA || []).includes(uid) || (w.rosterB || []).includes(uid))); }, (f) => clans.run(f)); { const cloud = new CloudSave(store, cfg.now || Date.now); cloud.onSaved = (u, d) => { void clanStats.fromSave(u, d).catch(() => undefined); }; registerCloud(app, cloud, auth); }
   const shop = new ShopService(store, () => disc.cfg(), cfg.now || Date.now, cfg.playVerifier); registerShop(app, shop, auth, admin);
+  const adfree = new AdFreeService(store, cfg.now || Date.now, cfg.playVerifier, (e) => adminAuth.audit(e)); registerAdFree(app, adfree, auth, admin); // V4.3.154: reklam kaldırma + geçiş reklamı ayarları
   registerDisc(app, disc, auth, admin, { testMode: process.env.DISC_ADS_TEST === '1' || !!cfg.discTest });
   const adpack = new AdPackService(store, cfg.now || Date.now); registerAdPack(app, adpack, auth, admin, { testMode: process.env.ADPACK_TEST === '1' });
   registerCareer(app, new CareerService(store, cfg.now || Date.now), disc, auth, admin);

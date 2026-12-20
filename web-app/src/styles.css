@@ -2906,3 +2906,14 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 @keyframes autPulse{to{box-shadow:0 0 0 12px #2ee59a00}}
 @keyframes autBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media (prefers-reduced-motion:reduce){.aut,.aut.out,.aut-c,.aut-p,.aut-ok{animation-duration:.01s}}
+/* V4.3.154: Market > Reklam Kaldırma (navy+gold) */
+.af-wrap{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:10px;align-items:start}@media (max-width:720px){.af-wrap{grid-template-columns:minmax(0,1fr)}}
+.af-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.af-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:16px 8px 10px;border-radius:14px;border:1px solid #1d3a7a;background:linear-gradient(180deg,#0e2250,#0a1838);text-align:center;min-width:0}
+.af-card.hot{border:2px solid #f3c14b;background:linear-gradient(180deg,#16295e,#0b1a3d);box-shadow:0 0 0 1px #f3c14b55,0 6px 18px #0008}
+.af-badge{position:absolute;top:-9px;left:50%;transform:translateX(-50%);white-space:nowrap;font-style:normal;font-size:10px;font-weight:800;padding:2px 9px;border-radius:999px;background:linear-gradient(180deg,#ffd873,#e0a823);color:#1b1300}
+.af-ic{width:64px;height:64px;object-fit:contain}.af-t{font-size:15px;line-height:1.1}.af-d{font-size:12px;color:#9db4e6}.af-p{font-size:16px;font-weight:800;color:var(--gold);min-height:22px;margin:2px 0}
+.af-buy{min-height:44px;width:100%}.af-foot{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin-top:10px}
+.af-status{display:flex;gap:8px;align-items:center;margin-top:8px;padding:8px 10px;border-radius:12px;border:1px solid #1f9d5799;background:#0b2a22}.af-status small{display:block;color:#9db4e6}
+.af-side{padding:10px 12px}.af-side h4{margin:0 0 6px}.af-row{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px}.af-row span{flex:1;min-width:0}.af-row.off{padding:6px 8px;border-radius:10px;background:#3a1218;border:1px solid #d9302566}.af-row em{font-style:normal;font-size:11px;font-weight:800;color:#ff8a80}
+.af-sep{margin:8px 0 2px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#9db4e6}.af-note{margin:8px 0 0;font-size:12px;color:#9db4e6}

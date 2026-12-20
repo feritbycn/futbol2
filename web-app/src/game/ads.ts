@@ -11,15 +11,15 @@ let ui: AdUi = null; const subs = new Set<() => void>(); const setUi = (v: AdUi)
 export const adUiStore = { get: () => ui, sub: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; } };
 const on = () => import('./online');
 let reg: any; // V4.3.153: Capacitor.Plugins.AdMob her cihazda hazır olmayabilir → native platformda eklenti açıkça kaydedilir
-const nativePlugin = (): any => { if (typeof window === 'undefined') return undefined; const C = (window as any).Capacitor; const p = C?.Plugins?.AdMob; if (p) return p; try { if (C?.isNativePlatform?.() && typeof C.registerPlugin === 'function') return (reg ??= C.registerPlugin('AdMob')); } catch { /* */ } return undefined; };
+export const nativePlugin = (): any => { if (typeof window === 'undefined') return undefined; const C = (window as any).Capacitor; const p = C?.Plugins?.AdMob; if (p) return p; try { if (C?.isNativePlatform?.() && typeof C.registerPlugin === 'function') return (reg ??= C.registerPlugin('AdMob')); } catch { /* */ } return undefined; };
 /** Üretimde yalnız native eklenti varsa 'native'. Test sayacı yalnız geliştirme derlemesi veya VITE_ADS_TEST=1 ile. */
 const env = (): any => (globalThis as any).__fiEnv || (import.meta as any).env || {}; // testlerde üretim ortamı simüle edilebilsin
 /** AdMob kimlikleri gizli değildir. Üretim birimi aşağıdadır; VITE_ADMOB_REWARDED_UNIT ile değiştirilebilir. Test/geliştirmede Google'ın resmi TEST birimi kullanılır (kendi reklamına tıklama riski yok). */
 export const ADMOB_APP_ID = 'ca-app-pub-4446596500153010~1337591105';
 const PROD_UNIT = 'ca-app-pub-4446596500153010/1309670944'; const TEST_UNIT = 'ca-app-pub-3940256099942544/5224354917';
-const isTest = () => { const e = env(); return e.DEV === true || e.DEV === 'true' || e.VITE_ADS_TEST === '1'; };
+export const isTest = () => { const e = env(); return e.DEV === true || e.DEV === 'true' || e.VITE_ADS_TEST === '1'; };
 export const adUnitId = (): string => (isTest() ? TEST_UNIT : (String(env().VITE_ADMOB_REWARDED_UNIT || '') || PROD_UNIT));
-let inited: Promise<void> | undefined; const initAds = (p: any) => (inited ??= (async () => { try { if (typeof p.initialize === 'function') await p.initialize({}); } catch { /* başlatma hatası reklamı tek başına engellemez */ } })());
+let inited: Promise<void> | undefined; export const initAds = (p: any) => (inited ??= (async () => { try { if (typeof p.initialize === 'function') await p.initialize({}); } catch { /* başlatma hatası reklamı tek başına engellemez */ } })());
 /** Ödüllü reklamı gösterir. Eklenti, ödül olmadan kapatılırsa söz vermez; bu yüzden ödül/kapanış olayları da dinlenir. Ödül yoksa false → hak tüketilmez. */
 async function showNative(p: any): Promise<boolean> {
   const hs: any[] = []; let got = false; let timer: any;

@@ -1,4 +1,5 @@
 import * as GmS from './gmSync';
+import { adxCount } from './adxCount';
 import { VC } from './varCfg';
 // Oyun durumu ve kurallar (saf fonksiyonlar). Arayüz bu dosyayı store üzerinden çağırır.
 import { CT } from './careerTime';
@@ -73,7 +74,7 @@ export interface Settings {
 }
 export interface Save {
   v: 1; lang: string; username: string; clanCrest?: string; clan?: MyClan; logoChanges?: number; avatar?: string; avatarChanges?: number; guest: boolean; email?: string; createdAt: number; pendingClub?: boolean;
-  managerLevel: number; xp: number; money: number; diamonds: number;
+  managerLevel: number; xp: number; money: number; diamonds: number; adx?: { n: number; free?: 0 | 1 };
   club: ClubInfo; players: Player[]; market: Player[]; marketSeed: number;
   formationId: string; tactics: Tactics; lineupIds: string[]; benchIds: string[]; roles: Record<string, RoleId>;
   chemistry: number; morale: number; tactical: number;
@@ -319,7 +320,7 @@ export function finishMyMatch(s: Save, f: Fixture, res: MatchResult) {
   if (s.money < 0) s.money = Math.max(s.money, -50_000); // Çevrimdışı koruma: borç sınırlı, kulüp asla silinmez
   // Takım durumu
   s.morale = clamp(s.morale + (won ? 3 : drew ? 0 : -3), 15, 100);
-  s.stats.played++; s.stats.gf += gf; s.stats.ga += ga; if (won) s.stats.won++; else if (drew) s.stats.drawn++; else s.stats.lost++; if (ga === 0) s.stats.cleanSheets++;
+  s.stats.played++; adxCount(s); /* V4.3.154: geçiş reklamı maç sayacı */ s.stats.gf += gf; s.stats.ga += ga; if (won) s.stats.won++; else if (drew) s.stats.drawn++; else s.stats.lost++; if (ga === 0) s.stats.cleanSheets++;
   let xp = DEFAULT_ECONOMY.xpMatch + (won ? DEFAULT_ECONOMY.xpWin : drew ? DEFAULT_ECONOMY.xpDraw : 0);
   if (protI != null && NPC.rewardEnabled) xp = Math.max(1, Math.round((DEFAULT_ECONOMY.xpMatch + DEFAULT_ECONOMY.xpWin) * (won ? NPC.rewardPct.win : drew ? NPC.rewardPct.draw : NPC.rewardPct.loss) / 100)); /* Aşama 26: ilk 10 maç ödül oranı (yönetici açarsa; katlama yok) */
   addXp(s, xp);

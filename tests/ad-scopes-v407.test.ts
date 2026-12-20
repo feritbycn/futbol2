@@ -18,8 +18,9 @@ describe('Aşama 27: reklam koruması', () => {
     const b: any = await d.start(8, { cat: 'rental', pid: 'y' }); const c3: any = await d.commit(8, b.nonce, 'tx-1'); expect(c3.ok).toBeFalsy();
     const e: any = await d.start(9, { cat: 'daily', pid: 'z' }); await d.cancel(9, e.nonce); const f: any = await d.start(9, { cat: 'daily', pid: 'z' }); expect(f.nonce).toBeTruthy();
   });
-  it('istemcide zorunlu/geçiş reklamı yok: geçiş (interstitial) ve uygulama-açılış reklamı API\'si hiçbir kaynakta çağrılmaz; playAd yalnız tıklama işleyicisinden', () => {
-    const files = walk(join(__dirname, '../web-app/src')); const bad = files.filter((f) => /showInterstitial|prepareInterstitial|showAppOpen|InterstitialAd/.test(readFileSync(f, 'utf8'))); expect(bad).toEqual([]);
+  it('V4.3.154: geçiş reklamı API\'si YALNIZ adInter.ts içinde (sonuç ekranı çıkışı); uygulama-açılış reklamı hiçbir kaynakta yok; playAd yalnız tıklama işleyicisinden', () => {
+    const files = walk(join(__dirname, '../web-app/src')); const bad = files.filter((f) => /showInterstitial|prepareInterstitial|showAppOpen|InterstitialAd/.test(readFileSync(f, 'utf8')) && !/game[\\/]adInter\.ts$/.test(f)); expect(bad).toEqual([]);
+    expect(files.filter((f) => /showAppOpen|AppOpenAd/.test(readFileSync(f, 'utf8')))).toEqual([]);
     const ads = readFileSync(join(__dirname, '../web-app/src/game/ads.ts'), 'utf8'); expect(ads).toMatch(/ads_unavailable/); expect(ads).toMatch(/guest_no_reward/);
   });
 });
