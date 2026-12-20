@@ -988,15 +988,7 @@ body.reduce .mkp-bg,body.reduce .mkp,body.q-low .mkp{transition:none}@media(pref
 .content.onb-c .dd,.content.onb-c .btn.full{width:min(420px,88%);align-self:center}
 .content.onb-c .btn.full{margin-top:6px!important}
 .content.onb-c .dd-b{width:100%}
-/* Kayıt/giriş: yatayda logo solda dikey ortalı, form sağda ortalı; dikeyde tek sütun */
-@media (orientation:landscape){
-  .content.onb-auth{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start;justify-items:center;column-gap:24px;align-content:start}
-  .content.onb-auth>.logo{grid-column:1;grid-row:1/span 2;align-self:center;position:sticky;top:20px;width:min(44vh,200px);height:auto;max-height:none;max-width:90%}
-  .content.onb-auth>.card{grid-column:2;grid-row:1;width:100%;margin-top:0!important;align-self:start}
-  .content.onb-auth>.card input{min-height:34px;padding-top:4px;padding-bottom:4px}
-  .content.onb-auth>.card .btn{min-height:36px;font-size:13px}.content.onb-auth>.card label{margin-top:4px}
-  .content.onb-auth>p{grid-column:2;grid-row:2;margin:4px 0 0;text-align:center;align-self:start}
-}
+/* V4.3.155: giriş ekranı artık .fa-* (aşağıda); eski e-posta/parola formu kaldırıldı */
 /* Ayarlar: modern sekmeli yerleşim (kategoriler, gruplanmış kartlar, hap biçimli anahtarlar) */
 .content>.set-tabs,.content>.set-pane{grid-column:1/-1}
 .set-tabs{display:flex;gap:6px;padding:4px;border-radius:16px;background:#0a1a3dcc;border:1px solid #1f3f86;flex-wrap:wrap;min-height:52px;box-sizing:border-box}
@@ -2917,3 +2909,27 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .af-status{display:flex;gap:8px;align-items:center;margin-top:8px;padding:8px 10px;border-radius:12px;border:1px solid #1f9d5799;background:#0b2a22}.af-status small{display:block;color:#9db4e6}
 .af-side{padding:10px 12px}.af-side h4{margin:0 0 6px}.af-row{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px}.af-row span{flex:1;min-width:0}.af-row.off{padding:6px 8px;border-radius:10px;background:#3a1218;border:1px solid #d9302566}.af-row em{font-style:normal;font-size:11px;font-weight:800;color:#ff8a80}
 .af-sep{margin:8px 0 2px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#9db4e6}.af-note{margin:8px 0 0;font-size:12px;color:#9db4e6}
+
+/* V4.3.155: Giriş ekranı (navy+gold). Yatay: solda marka, sağda yuvarlak köşeli panel; dikeyde tek sütun */
+.fa-root{position:relative;min-height:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;justify-items:center;column-gap:20px;padding:12px 20px 40px;overflow:auto;background:#050d20;color:#fff;box-sizing:border-box}
+.fa-bg{position:absolute;inset:0;background:var(--fa-bg) center/cover no-repeat;opacity:.55;filter:saturate(1.1)}
+.fa-shade{position:absolute;inset:0;background:radial-gradient(ellipse at 12% 8%,#3b6fd855 0,transparent 32%),linear-gradient(90deg,#050d20cc 0,#07142fd9 45%,#050d20f2 100%)}
+.fa-brand,.fa-panel,.fa-legal{position:relative;z-index:1}
+.fa-brand{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.fa-logo{width:min(34vh,190px);height:auto;filter:drop-shadow(0 8px 22px #000a)}
+.fa-title{margin:0;display:flex;flex-direction:column;line-height:1.02;font-size:clamp(24px,7vh,40px);font-weight:900;letter-spacing:.01em;background:linear-gradient(180deg,#ffe08a,#e0a823 60%,#b9801a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.fa-sub{display:flex;align-items:center;gap:10px;width:100%;max-width:280px}.fa-sub i{flex:1;height:2px;background:linear-gradient(90deg,transparent,#e0a823)}.fa-sub i:last-child{background:linear-gradient(270deg,transparent,#e0a823)}.fa-sub b{letter-spacing:.42em;font-size:13px;color:#e9eefc;padding-left:.42em}
+.fa-panel{width:min(100%,520px);box-sizing:border-box;padding:18px 20px 14px;border-radius:22px;border:1.5px solid #3b6fd8;background:linear-gradient(180deg,#0a1b42f2,#071230f5);box-shadow:0 18px 50px #000a,0 0 0 1px #ffffff0a inset;display:flex;flex-direction:column;gap:9px}
+.fa-panel h2{margin:0;text-align:center;font-size:clamp(19px,5.2vh,27px);line-height:1.12;font-weight:900}.fa-lead{margin:0 0 4px;text-align:center;color:#a9bbe6;font-size:clamp(12px,2.8vh,15px)}
+.fa-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:48px;padding:6px 14px;border:0;border-radius:14px;font:inherit;font-size:clamp(15px,3.6vh,19px);cursor:pointer;touch-action:manipulation;transition:transform .08s,filter .15s}
+.fa-btn b{font-weight:800}.fa-btn:active:not(:disabled){transform:scale(.985)}.fa-btn:disabled{cursor:default;filter:saturate(.55) brightness(.85)}
+.fa-g{background:#f6f8fc;color:#14203d;box-shadow:0 2px 0 #c9d2e6}.fa-f{background:linear-gradient(180deg,#1f7bff,#1366e6);color:#fff;box-shadow:0 2px 0 #0c3f96}.fa-u{background:linear-gradient(180deg,#ffd873,#e8ab26);color:#1b1300;box-shadow:0 2px 0 #9a6c0b}
+.fa-f em{position:absolute;right:12px;font-style:normal;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:#ffffff33}
+.fa-or{display:flex;align-items:center;gap:10px;color:#cfd9f2;font-size:14px}.fa-or i{flex:1;height:1px;background:#ffffff55}
+.fa-note{margin:0;text-align:center;color:#a9bbe6;font-size:clamp(12px,2.8vh,15px)}.fa-err{margin:0;padding:7px 10px;border-radius:10px;background:#3a1218;border:1px solid #d9302566;color:#ffb3ad;font-size:13px;text-align:center}
+.fa-old{align-self:center;background:none;border:0;color:#8fa6d9;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;padding:6px 8px;min-height:32px}.fa-old:disabled{opacity:.5}
+.fa-legal{grid-column:1/-1;display:flex;gap:14px;align-items:center;justify-content:center;margin-top:8px;color:#9db4e6}.fa-legal button{background:none;border:0;color:inherit;font:inherit;font-size:13px;cursor:pointer;padding:6px 4px}
+.fa-spin{width:22px;height:22px;border-radius:50%;border:3px solid #14203d33;border-top-color:#14203d;animation:fa-r .8s linear infinite}.fa-spin.w{border-color:#ffffff44;border-top-color:#fff}.fa-spin.d{border-color:#1b130033;border-top-color:#1b1300}@keyframes fa-r{to{transform:rotate(360deg)}}
+.fa-rec{display:flex;flex-direction:column;gap:6px}.fa-rec h3{margin:0}.fa-rec .fa-err{margin-top:4px}
+@media (orientation:portrait),(max-width:760px){.fa-root{grid-template-columns:minmax(0,1fr);row-gap:10px;align-content:start}.fa-logo{width:min(22vh,120px)}}
+@media (orientation:landscape) and (max-height:430px){.fa-root{padding:6px 16px 30px}.fa-panel{padding:12px 16px 8px;gap:6px}.fa-btn{min-height:42px}.fa-logo{width:min(40vh,150px)}.fa-legal{margin-top:2px}}

@@ -58,13 +58,13 @@ export async function identities(): Promise<{ identities: { provider: Provider; 
   const r = await api<any>('GET', '/api/me/identities'); return r.ok ? r.data : null;
 }
 /** Giriş sonucunu uygula: oturumu aç; yasaklıysa yasak ekranı; hesapta bulut kaydı varsa indir (yerel kayıt önce yedeklenir). */
-export async function adopt(o: Extract<Outcome, { kind: 'login' }>): Promise<{ banned?: boolean; json?: string; err?: string }> {
+export async function adopt(o: Extract<Outcome, { kind: 'login' }>): Promise<{ banned?: boolean; json?: string; err?: string; offline?: boolean }> {
   const prev = getSess(); CS.lockSync(true); try { return await adoptLocked(o, prev); } finally { CS.lockSync(false); }
 }
-async function adoptLocked(o: Extract<Outcome, { kind: 'login' }>, prev: ReturnType<typeof getSess>): Promise<{ banned?: boolean; json?: string; err?: string }> {
+async function adoptLocked(o: Extract<Outcome, { kind: 'login' }>, prev: ReturnType<typeof getSess>): Promise<{ banned?: boolean; json?: string; err?: string; offline?: boolean }> {
   setSess({ url: base(), token: o.token, username: o.user.username, id: o.user.id });
   if (o.banned) { setBanned({ ban: o.ban, sid: o.sid }); return { banned: true }; }
-  const m = await CS.cloudMeta(); if (m === 'offline' || !m) return {};
+  const m = await CS.cloudMeta(); if (m === 'offline') return { offline: true }; /* V4.3.155: bağlantı koptuysa bulut kaydı doğrulanamadı → çağıran YENİ kayıt oluşturmaz */ if (!m) return {};
   const r = await CS.cloudPull(); if (!r.ok) { setSess(prev); return { err: r.error }; } return { json: r.json };
 }
 /** Hesap değiştir (keep_server): önce bu telefondaki ilerleme MEVCUT hesabın bulutuna yazılır, sonra diğer hesabın kaydı indirilir; hata olursa eski oturuma dönülür. */

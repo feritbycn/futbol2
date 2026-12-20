@@ -80,41 +80,90 @@ function CountryPicker({ value, onChange }: { value: string; onChange: (cc: stri
 }
 
 const norm = (u: string) => u.trim().toLowerCase();
-export function Auth() {
-  const { setSave, root } = useStore() as any; const [u, setU] = useState(''), [em, setEm] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState(''); const [prov, setProv] = useState<{ google: boolean; facebook: boolean }>({ google: false, facebook: false }), [wait, setWait] = useState<string | null>(null); const cancel = React.useRef({ v: false });
-  useEffect(() => { void import('../game/oauthClient').then((m) => m.providers().then(setProv)); }, []);
-  const social = async (p: 'google' | 'facebook') => {
-    const O = await import('../game/oauthClient'); cancel.current = { v: false }; setErr(''); setWait(p); const r = await O.run(p, 'login', cancel.current); setWait(null);
-    if (r.kind === 'cancelled') return; if (r.kind !== 'login') return setErr(r.kind === 'error' ? (O.ERR_TR[r.error] || r.error) : 'Giriş tamamlanamadı');
-    const a = await O.adopt(r); if (a.banned) return; if (a.err) return setErr('Hesap kaydı indirilemedi: ' + a.err);
-    void import('../game/authToast').then((m) => m.announceAuth(p, 'login'));
-    if (a.json) { setSave(JSON.parse(a.json)); root('home'); return; } next(false, r.user.username);
+const AL = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
+const GoogleG = () => <svg viewBox="0 0 48 48" width="26" height="26" aria-hidden><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg>;
+const FbF = () => <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden><circle cx="12" cy="12" r="12" fill="#fff" /><path d="M13.4 24v-9h3l.5-3.6h-3.5V9.2c0-1 .3-1.7 1.8-1.7h1.9V4.3c-.3 0-1.4-.1-2.7-.1-2.7 0-4.5 1.6-4.5 4.6v2.6H6.9V15h3v9z" fill="#1877f2" /></svg>;
+const UserIc = () => <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden><circle cx="12" cy="8" r="4.2" fill="#1b1300" /><path d="M3.8 21c.6-4.2 4-6.4 8.2-6.4s7.6 2.2 8.2 6.4z" fill="#1b1300" /></svg>;
+/** Eski hesap kurtarma: kurtarma kodu (sunucuda yalnız özeti saklanır) ile hesaba dönülür; yeni bir parola gizlice üretilir (giriş artık Google/Facebook/misafir ile). */
+function LegacyRecover({ onClose, onDone }: { onClose: () => void; onDone: (r: { json?: string; username: string; code: string }) => void }) {
+  const [u, setU] = useState(''), [rc, setRc] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''); const lock = React.useRef(false);
+  const go = async () => {
+    if (lock.current) return; lock.current = true; setBusy(true); setErr('');
+    try {
+      const O = await import('../game/oauthClient'); const { api, DEFAULT_SERVER } = await import('../game/online'); const base = DEFAULT_SERVER;
+      if (!base) return setErr(AL('Sunucu ayarlı değil.', 'No server configured.'));
+      const pw = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, '0')).join('');
+      const r = await api<any>('POST', '/api/recover', { username: u.trim(), recoveryCode: rc.trim(), newPassword: pw }, base, { timeoutMs: 15000 });
+      if (!r.ok) return setErr(r.status === 0 ? AL('Sunucuya ulaşılamadı. İnternetini kontrol edip tekrar dene.', 'Server unreachable. Check your connection.') : r.status === 429 ? AL('Çok fazla deneme. Biraz sonra tekrar dene.', 'Too many attempts. Try again later.') : AL('Oyuncu ID / giriş adı veya kurtarma kodu hatalı.', 'Wrong ID/login name or recovery code.'));
+      const l = await api<any>('POST', '/api/login', { username: u.trim(), password: pw }, base, { timeoutMs: 15000 }); if (!l.ok || !l.data?.token) return setErr(AL('Hesaba giriş tamamlanamadı. Tekrar dene.', 'Sign-in could not be completed. Try again.'));
+      const a = await O.adopt({ kind: 'login', created: false, token: l.data.token, user: l.data.user, summary: { id: l.data.user.id, username: l.data.user.username } });
+      if (a.banned) return; if (a.offline) { (await import('../game/online')).setSess(null); return setErr(AL('Bağlantı kesildi. Hesabın korunuyor; tekrar dene.', 'Connection lost. Your account is safe; try again.')); } if (a.err) { (await import('../game/online')).setSess(null); return setErr(AL('Hesap kaydı indirilemedi: ', 'Could not download the save: ') + a.err); }
+      onDone({ json: a.json, username: l.data.user.username, code: String(r.data?.recoveryCode || '') });
+    } catch { setErr(AL('Beklenmeyen bir hata oluştu. Tekrar dene.', 'Unexpected error. Try again.')); } finally { lock.current = false; setBusy(false); }
   };
-  const next = (guest: boolean, forced?: string) => {
-    const name = forced ?? (guest && !u ? `Misafir${Math.floor(Math.random() * 9000 + 1000)}` : u.trim() || `fi${Math.floor(Math.random() * 90_000_000 + 10_000_000)}`);
+  return <Modal onClose={busy ? () => {} : onClose}><div className="fa-rec"><h3>{AL('Eski hesabımı kurtar', 'Recover my old account')}</h3>
+    <p className="sm mut">{AL('Daha önce e-posta/parola ile açtığın hesabın Oyuncu ID\'si (FI-…) ve kayıtta verilen kurtarma kodu ile hesabına dönebilirsin. Dönünce hesabını Google veya Facebook\'a bağlayarak kalıcı olarak güvene al.', 'Use your Player ID (FI-…) and the recovery code issued at registration, then link the account to Google or Facebook.')}</p>
+    <label>{AL('Oyuncu ID veya giriş adı', 'Player ID or login name')}</label><input value={u} onChange={(e) => setU(e.target.value)} autoCapitalize="none" autoComplete="off" placeholder="FI-12345678" />
+    <label>{AL('Kurtarma kodu', 'Recovery code')}</label><input value={rc} onChange={(e) => setRc(e.target.value)} autoCapitalize="characters" autoComplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" />
+    {err && <p className="sm fa-err" role="alert">{err}</p>}
+    <div className="row2" style={{ gap: 6, marginTop: 8 }}><button className="btn full" disabled={busy || u.trim().length < 3 || rc.trim().length < 10} onClick={() => void go()}>{busy ? AL('Kontrol ediliyor…', 'Checking…') : AL('Hesabı kurtar', 'Recover')}</button><button className="btn sec" disabled={busy} onClick={onClose}>{AL('Vazgeç', 'Cancel')}</button></div></div></Modal>;
+}
+export function Auth() {
+  const { setSave, root } = useStore() as any; const [err, setErr] = useState(''); const [prov, setProv] = useState<{ google: boolean; facebook: boolean; known: boolean }>({ google: true, facebook: true, known: false });
+  const [wait, setWait] = useState<string | null>(null), [busy, setBusy] = useState<'google' | 'facebook' | 'guest' | null>(null), [rec, setRec] = useState(false), [recDone, setRecDone] = useState<{ json?: string; username: string; code: string } | null>(null); const cancel = React.useRef({ v: false }); const lock = React.useRef(false);
+  useEffect(() => { let live = true; void import('../game/oauthClient').then((m) => m.providerStatus()).then((r) => { if (live && r.ok) setProv({ google: r.google, facebook: r.facebook, known: true }); }); return () => { live = false; }; }, []);
+  /** Tek seferde tek işlem: tekrarlanan dokunuşlar yok sayılır. */
+  const guarded = async (k: 'google' | 'facebook' | 'guest', f: () => Promise<void>) => { if (lock.current) return; lock.current = true; setBusy(k); setErr(''); try { await f(); } catch { setErr(AL('Beklenmeyen bir hata oluştu. Tekrar dene.', 'Unexpected error. Try again.')); } finally { lock.current = false; setBusy(null); } };
+  const social = (p: 'google' | 'facebook') => guarded(p, async () => {
+    const O = await import('../game/oauthClient'); cancel.current = { v: false }; setWait(p); const r = await O.run(p, 'login', cancel.current); setWait(null);
+    if (r.kind === 'cancelled') return; if (r.kind !== 'login') return setErr(r.kind === 'error' ? (O.ERR_TR[r.error] || AL('Giriş tamamlanamadı. Tekrar dene.', 'Sign-in failed. Try again.')) : AL('Giriş tamamlanamadı. Tekrar dene.', 'Sign-in failed. Try again.'));
+    const a = await O.adopt(r); if (a.banned) return;
+    if (a.offline) { setSess(null); return setErr(AL('Bağlantı kesildi. Hesabın ve ilerlemen korunuyor; internete bağlanınca tekrar dene.', 'Connection lost. Your account and progress are safe; try again when online.')); } // bulut kaydı doğrulanamadıysa YENİ kayıt oluşturulmaz
+    if (a.err) { setSess(null); return setErr(AL('Hesap kaydı indirilemedi: ', 'Could not download the save: ') + (O.ERR_TR[a.err] || a.err)); }
+    void import('../game/authToast').then((m) => m.announceAuth(p, 'login'));
+    if (a.json) { setSave(JSON.parse(a.json)); const sv = JSON.parse(a.json); root(sv?.pendingClub ? 'club' : 'home'); return; } // kayıtlı hesap: kulüp ve ilerleme yüklenir
+    next(false, r.user.username); // kayıtlı hesap yok → sunucu hesabı zaten açıldı; takım kurulumuna git
+  });
+  const guest = () => guarded('guest', async () => { next(true); void import('../game/adminSync').then((m) => m.ensureAccount()).catch(() => undefined); }); // internet varsa sunucu oturumu açılır; yoksa sonra otomatik denenir
+  const next = (isGuest: boolean, forced?: string) => {
+    const name = forced ?? (isGuest ? `Misafir${Math.floor(Math.random() * 9000 + 1000)}` : `fi${Math.floor(Math.random() * 90_000_000 + 10_000_000)}`);
     if (!/^[\p{L}\p{N}_.]{3,16}$/u.test(name)) return setErr(t('auth.usernameInvalid'));
-    // Yerel demoda benzersizlik yalnızca bu cihazda kontrol edilebilir; gerçek benzersizlik sunucuda (bkz. server/ users: UNIQUE LOWER(username)).
+    // Yerel kimlikte benzersizlik yalnızca bu cihazda kontrol edilebilir; gerçek benzersizlik sunucuda (UNIQUE LOWER(username)).
     const taken = JSON.parse(localStorage.getItem('fi-usernames') || '[]') as string[];
     if (!forced && taken.includes(norm(name))) return setErr(t('auth.usernameTaken'));
-    // Kariyer (hesap) şimdi oluşur; takım, oyuna girdikten sonra "Takım" sekmesine basınca kurulur.
+    // Kariyer (hesap) şimdi oluşur; takım bir sonraki adımda (takım kurma ekranı) kurulur.
     const country = navigator.language.toLowerCase().startsWith('tr') ? 'TR' : 'GB'; const lg = world().leagues.filter((l) => l.country === country && l.gender === 'M').sort((a, b) => b.tier - a.tier)[0];
-    const nm = `${name} FK`; const sv = newSave({ lang: getLang(), username: name, guest, email: em, club: { name: nm, short: shortOf(nm), country, leagueId: lg.id, gender: 'M', colors: ['#c0392b', '#ecf0f1'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: `${nm} Arena`, slogan: '' } });
-    sv.rt = true; sv.avatar = '01'; sv.avatarChanges = 0; sv.pendingClub = true; taken.push(norm(name)); localStorage.setItem('fi-usernames', JSON.stringify(taken)); if (!forced) { setSess(null); beginLocalCareer(); clearSignedOut(); } setSave(sv); root('home');
+    const nm = `${name} FK`; const sv = newSave({ lang: getLang(), username: name, guest: isGuest, club: { name: nm, short: shortOf(nm), country, leagueId: lg.id, gender: 'M', colors: ['#c0392b', '#ecf0f1'], emblem: { shape: 0, icon: 0, pattern: 0 }, stadiumName: `${nm} Arena`, slogan: '' } });
+    sv.rt = true; sv.avatar = '01'; sv.avatarChanges = 0; sv.pendingClub = true; taken.push(norm(name)); localStorage.setItem('fi-usernames', JSON.stringify(taken)); if (!forced) { setSess(null); beginLocalCareer(); clearSignedOut(); } setSave(sv); root('club');
   };
+  const legal = async (path: string) => { const O = await import('../game/oauthClient'); const { serverUrl, DEFAULT_SERVER } = await import('../game/online'); const b = (serverUrl() || DEFAULT_SERVER || '').replace(/\/$/, ''); if (b) O.openExternal(`${b}${path}`); };
+  const off = (k: 'google' | 'facebook') => prov.known && !prov[k];
+  const b = !!busy;
   return (
-    <div className="content onb-auth">
-      <img className="logo" src={asset('branding/logo-512.webp')} alt="" />
-      <div className="card" style={{ marginTop: 12 }}>
-        <p className="sm mut">{getLang() === 'tr' ? 'Takım adını bir sonraki adımda seçeceksin; ayrı kullanıcı adı yoktur.' : 'You will pick your team name next; there is no separate username.'}</p>
-        <label>{t('auth.email')}</label><input value={em} onChange={(e) => setEm(e.target.value)} type="email" />
-        <label>{t('auth.password')}</label><input value={pw} onChange={(e) => setPw(e.target.value)} type="password" />
-        {err && <p style={{ color: 'var(--red)' }} className="sm">{err}</p>}
-        <button className="btn full" style={{ marginTop: 12 }} onClick={() => next(false)}>{t('auth.register')}</button>
-        <button className="btn sec full" style={{ marginTop: 8 }} onClick={() => next(true)}>{t('auth.guest')}</button>
-        {(prov.google || prov.facebook) && <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>{prov.google && <button className="btn sec full" disabled={!!wait} onClick={() => social('google')}>G&nbsp; Google ile devam et</button>}{prov.facebook && <button className="btn sec full" disabled={!!wait} onClick={() => social('facebook')}>f&nbsp; Facebook ile devam et</button>}</div>}
-        {wait && <OAuthWait provider={wait as 'google' | 'facebook'} onCancel={() => { cancel.current.v = true; }} />}
-      </div>
-      <p className="sm mut">{t('auth.demoNote')}</p>
+    <div className="fa-root" style={{ ['--fa-bg' as any]: `url(${abs(asset('stadium-assets/stadium_8_90000.webp'))})` }}>
+      <div className="fa-bg" aria-hidden /><div className="fa-shade" aria-hidden />
+      <section className="fa-brand" aria-label={AL('Futbol İmparatorluğu', 'Football Empire')}>
+        <img className="fa-logo" src={asset('branding/logo-512.webp')} alt="" />
+        <h1 className="fa-title"><span>FUTBOL</span><span>İMPARATORLUĞU</span></h1><div className="fa-sub"><i /><b>{AL('MENAJER', 'MANAGER')}</b><i /></div>
+      </section>
+      <main className="fa-panel" aria-busy={b}>
+        <h2>{AL('Futbol İmparatorluğu’na hoş geldin!', 'Welcome to Football Empire!')}</h2>
+        <p className="fa-lead">{AL('Kulübünü kur veya kaldığın yerden devam et.', 'Build your club or continue where you left off.')}</p>
+        <button className="fa-btn fa-g" disabled={b || off('google')} onClick={() => void social('google')}>{busy === 'google' ? <span className="fa-spin" aria-hidden /> : <GoogleG />}<b>{busy === 'google' ? AL('Bağlanılıyor…', 'Connecting…') : AL('Google ile devam et', 'Continue with Google')}</b></button>
+        <button className="fa-btn fa-f" disabled={b || off('facebook')} onClick={() => void social('facebook')} title={off('facebook') ? AL('Facebook girişi henüz etkin değil', 'Facebook sign-in is not enabled yet') : undefined}>{busy === 'facebook' ? <span className="fa-spin w" aria-hidden /> : <FbF />}<b>{busy === 'facebook' ? AL('Bağlanılıyor…', 'Connecting…') : AL('Facebook ile devam et', 'Continue with Facebook')}</b>{off('facebook') && <em>{AL('Yakında', 'Soon')}</em>}</button>
+        <div className="fa-or"><i /><span>{AL('veya', 'or')}</span><i /></div>
+        <button className="fa-btn fa-u" disabled={b} onClick={() => void guest()}>{busy === 'guest' ? <span className="fa-spin d" aria-hidden /> : <UserIc />}<b>{busy === 'guest' ? AL('Hazırlanıyor…', 'Preparing…') : AL('Misafir olarak oyna', 'Play as guest')}</b></button>
+        <p className="fa-note">{AL('Misafir hesabını daha sonra bağlayabilirsin.', 'You can link your guest account later.')}</p>
+        {err && <p className="fa-err" role="alert">{err}</p>}
+        <button className="fa-old" disabled={b} onClick={() => setRec(true)}>{AL('Eski hesabım var (kurtarma kodu)', 'I have an old account (recovery code)')}</button>
+      </main>
+      <footer className="fa-legal"><button onClick={() => void legal('/gizlilik')}>{AL('Gizlilik Politikası', 'Privacy Policy')}</button><span aria-hidden>•</span><button onClick={() => void legal('/kosullar')}>{AL('Kullanım Koşulları', 'Terms of Use')}</button></footer>
+      {wait && <OAuthWait provider={wait as 'google' | 'facebook'} onCancel={() => { cancel.current.v = true; }} />}
+      {rec && !recDone && <LegacyRecover onClose={() => setRec(false)} onDone={setRecDone} />}
+      {recDone && <Modal onClose={() => {}}><div className="fa-rec"><h3>{AL('Hesabın kurtarıldı', 'Account recovered')}</h3>
+        {recDone.code && <><p className="sm">{AL('Yeni kurtarma kodun (yalnız bir kez gösterilir; güvenli bir yere kaydet):', 'Your new recovery code (shown once; keep it safe):')}</p><div className="card" style={{ textAlign: 'center', fontSize: 18, letterSpacing: 2, userSelect: 'all' }}><b>{recDone.code}</b></div></>}
+        <p className="sm mut">{AL('Kalıcı güvenlik için oyuna girince Ayarlar › Hesap ve Oturum bölümünden hesabını Google veya Facebook\'a bağla.', 'For lasting safety, link this account to Google or Facebook in Settings › Account.')}</p>
+        <button className="btn full" onClick={() => { const d = recDone; if (d.json) { const sv = JSON.parse(d.json); setSave(sv); root(sv?.pendingClub ? 'club' : 'home'); } else next(false, d.username); }}>{AL('Devam et', 'Continue')}</button></div></Modal>}
     </div>
   );
 }

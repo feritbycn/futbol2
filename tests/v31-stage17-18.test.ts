@@ -48,6 +48,6 @@ describe('V3.1 ek: hata kartı, dil/kayıt ortalama, sekmeli ayarlar', () => {
   it('ekran hatası uygulamayı boşaltmaz (ScreenBoundary), ayarlar sekmeli ve test modu bölümü her derlemede görünür', () => {
     const app = rd('web-app/src/App.tsx'); expect(app).toContain('class ScreenBoundary'); expect(app).toContain('<ScreenBoundary screenKey={screen}>');
     const m = rd('web-app/src/screens/more.tsx'); expect(m).toContain('set2-l'); expect(m).not.toContain('setTestMode'); expect(m).not.toContain('DEV_BUILD');
-    const o = rd('web-app/src/screens/onboarding.tsx'); expect(o).toContain('lg-wrap'); expect(o).toContain('onb-auth');
+    const o = rd('web-app/src/screens/onboarding.tsx'); expect(o).toContain('lg-wrap'); expect(o).toContain('fa-panel');
   });
 });
