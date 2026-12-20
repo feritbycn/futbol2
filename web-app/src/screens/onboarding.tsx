@@ -31,7 +31,7 @@ export function Splash() {
   useEffect(() => {
     let dead = false; setDone(0); setErr(null); const t0 = Date.now();
     void runSplashSteps(() => { if (!dead) setDone((d) => d + 1); }, { splash: abs(asset('branding/launch-16x9.webp')), logo: abs(asset('branding/logo-512.webp')), stadium: abs(asset('stadium-assets/stadium_8_90000.webp')) }).then((r) => {
-      if (dead) return; if (!r.ok) { setErr(r.failed); return; }
+      if (dead) return; if (!r.ok) { /* V4.3.158: açılış görselleri süs; yüklenemezse oyuna girişi ENGELLEME — bir kez otomatik yeniden dene, yine olmazsa devam et */ if (run < 1) { setErr(r.failed); setTimeout(() => { if (!dead) setRun((x) => x + 1); }, 1200); return; } }
       const wait = Math.max(0, MIN_SPLASH - (Date.now() - t0)); setTimeout(() => { if (dead) return; if (save) { setLang(save.lang); root(isSignedOut() ? 'auth' : 'home'); } else root('lang'); }, wait);
     });
     return () => { dead = true; };
