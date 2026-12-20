@@ -60,13 +60,18 @@ export class OAuth {
     await this.d.store.kvPut(`oid:${id.provider}:${id.sub}`, uid);
     await this.d.store.kvUpdate<Identity[]>(`oidl:${uid}`, (c) => [...(c || []).filter((x) => x.provider !== id.provider), id]); await this.d.onLinked?.(uid, id.provider);
   }
+  /** V4.3.139: oyuncu kendi bağlantısını kaldırır. Yalnız Google/Facebook ile açılmış hesapta son giriş yöntemi kaldırılamaz (hesap kilitlenmesin). */
+  async unlinkSelf(uid: number, provider: Provider): Promise<'ok' | 'not_linked' | 'last_login'> {
+    const l = await this.identitiesOf(uid); if (!l.some((i) => i.provider === provider)) return 'not_linked';
+    if (l.length <= 1 && (await this.d.store.kvGet(`oauthonly:${uid}`))) return 'last_login'; await this.unlink(uid, provider); return 'ok';
+  }
   async unlink(uid: number, provider: Provider): Promise<boolean> {
     const l = await this.identitiesOf(uid); const x = l.find((i) => i.provider === provider); if (!x) return false;
     await this.d.store.kvDel(`oid:${provider}:${x.sub}`); await this.d.store.kvPut(`oidl:${uid}`, l.filter((i) => i.provider !== provider)); return true;
   }
   private async newUser(name?: string, email?: string): Promise<{ id: number; username: string } | null> {
     const raw = String(name || email?.split('@')[0] || 'Oyuncu').normalize('NFKC').replace(/[^\p{L}\p{N}_.]/gu, '').slice(0, 12); const base = raw.length >= 3 ? raw : `Oyuncu${raw}`.slice(0, 12);
-    for (let i = 0; i < 12; i++) { const u = i === 0 ? base : `${base}${Math.floor(Math.random() * 9000 + 1000)}`.slice(0, 16); if (!NAME_RE.test(u)) continue; const r = await this.d.store.createUser({ username: u, passHash: await this.d.randomHash(), guest: false }); if (r !== 'taken') return { id: r.id, username: r.username }; }
+    for (let i = 0; i < 12; i++) { const u = i === 0 ? base : `${base}${Math.floor(Math.random() * 9000 + 1000)}`.slice(0, 16); if (!NAME_RE.test(u)) continue; const r = await this.d.store.createUser({ username: u, passHash: await this.d.randomHash(), guest: false }); if (r !== 'taken') { await this.d.store.kvPut(`oauthonly:${r.id}`, true); return { id: r.id, username: r.username }; } }
     return null;
   }
   /** Sağlayıcı dönüşü: sonucu poll anahtarının özeti altında saklar. HTML döndürmek route'un işi. */

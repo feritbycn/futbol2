@@ -16,7 +16,7 @@ export type RunResult = (Outcome & { poll?: string }) | { kind: 'cancelled' };
 const base = () => (serverUrl() || DEFAULT_SERVER).replace(/\/$/, '');
 const hex = (n: number) => { const a = new Uint8Array(n); (globalThis.crypto || ({} as Crypto)).getRandomValues?.(a); return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('') || Math.random().toString(36).slice(2).repeat(3); };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-export const ERR_TR: Record<string, string> = { provider_disabled: 'Bu giriş yöntemi şu an etkin değil', token_invalid: 'Giriş doğrulanamadı', exchange_failed: 'Giriş tamamlanamadı', network: 'Bağlantı hatası', expired: 'Süre doldu, tekrar dene', provider_already_linked: 'Bu hesaba zaten başka bir ' + 'Google/Facebook hesabı bağlı', offline: 'Sunucuya ulaşılamadı', no_server: 'Sunucu ayarlı değil', timeout: 'Giriş zaman aşımına uğradı', create_failed: 'Hesap açılamadı', account_missing: 'Hesap bulunamadı', no_conflict: 'Karar süresi doldu, tekrar dene', auth_required: 'Önce oturum açılmalı' };
+export const ERR_TR: Record<string, string> = { provider_disabled: 'Bu giriş yöntemi şu an etkin değil', token_invalid: 'Giriş doğrulanamadı', exchange_failed: 'Giriş tamamlanamadı', network: 'Bağlantı hatası', expired: 'Süre doldu, tekrar dene', provider_already_linked: 'Bu hesaba zaten başka bir ' + 'Google/Facebook hesabı bağlı', offline: 'Sunucuya ulaşılamadı', no_server: 'Sunucu ayarlı değil', timeout: 'Giriş zaman aşımına uğradı', create_failed: 'Hesap açılamadı', account_missing: 'Hesap bulunamadı', no_conflict: 'Karar süresi doldu, tekrar dene', auth_required: 'Önce oturum açılmalı', last_login: 'Bu hesap yalnızca bu yöntemle açıldı; son giriş yöntemi kaldırılamaz', not_linked: 'Bu hesap zaten bağlı değil' };
 
 export async function providers(): Promise<{ google: boolean; facebook: boolean }> {
   if (!base()) return { google: false, facebook: false };
@@ -53,4 +53,9 @@ export async function adopt(o: Extract<Outcome, { kind: 'login' }>): Promise<{ b
 export async function switchAccount(o: Extract<Outcome, { kind: 'login' }>): Promise<{ ok: boolean; json?: string; err?: string }> {
   const prev = getSess(); try { await CS.cloudPush(CS.knownRev(), true); } catch { /* en iyi çaba */ }
   const r = await adopt(o); if (r.err) { setSess(prev); return { ok: false, err: r.err }; } return { ok: true, json: r.json };
+}
+
+/** V4.3.139: bağlı Google/Facebook hesabından çıkış (bağlantıyı kaldır). Oyun ilerlemesi silinmez. */
+export async function unlink(provider: Provider): Promise<{ ok: boolean; error?: string }> {
+  const r = await api<any>('POST', '/api/me/oauth/unlink', { provider }); return r.ok ? { ok: true } : { ok: false, error: r.data?.error || 'offline' };
 }

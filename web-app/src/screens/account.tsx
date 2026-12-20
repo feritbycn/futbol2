@@ -7,6 +7,7 @@ import * as CS from '../game/cloudsave';
 import * as O from '../game/oauthClient';
 import { getSess } from '../game/online';
 import { Page } from './main';
+import { showResult } from '../game/resultMgr';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const N = (n?: number) => (n === undefined || n === null ? '—' : Number(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB'));
@@ -38,6 +39,8 @@ export function AccountScreen() {
     if (r.kind === 'linked') { notify(r.already ? L('Bu hesap zaten bağlı', 'Already linked') : L(`${PN[p]} hesabın bağlandı`, `${PN[p]} linked`)); void CS.cloudPush(CS.knownRev(), false).then(refresh); return void refresh(); }
     if (r.kind === 'conflict') setCmp({ provider: p, poll: (r as any).poll, other: r.other, mine: r.mine });
   };
+  const doUnlink = async (p: O.Provider) => { setBusy(true); const r = await O.unlink(p); setBusy(false); if (!r.ok) return showResult({ tone: 'error', title: L('Çıkış yapılamadı', 'Could not sign out'), icon: 'info', reason: { text: O.ERR_TR[r.error || ''] || r.error || '' } }); showResult({ tone: 'success', title: L(`${PN[p]} hesabından çıkış yapıldı`, `Signed out of ${PN[p]}`), icon: 'check', next: L('Oyun ilerlemen silinmedi. İstediğin zaman tekrar bağlayabilirsin.', 'Progress kept. You can link again any time.') }); void refresh(); };
+  const askUnlink = (p: O.Provider) => showResult({ tone: 'warning', title: L(`${PN[p]} hesabından çıkış yapılsın mı?`, `Sign out of ${PN[p]}?`), icon: 'info', reason: { text: L('Bağlantı kaldırılır; bu hesapla artık giriş yapamazsın. Oyun ilerlemen silinmez, istediğin zaman tekrar bağlayabilirsin.', 'The link is removed. Progress is kept.') }, actions: [{ label: L('Evet, çıkış yap', 'Yes, sign out'), run: () => void doUnlink(p) }] });
   const keepDevice = async () => { if (!cmp) return; setBusy(true); const o = await O.resolve(cmp.poll, 'keep_device'); setBusy(false); if (o.kind !== 'linked') return notify(O.ERR_TR[(o as any).error] || L('İşlem başarısız', 'Failed')); setCmp(null); notify(L(`${PN[cmp.provider]} hesabı bu telefondaki ilerlemeye bağlandı`, 'Linked to this progress')); void CS.cloudPush(CS.knownRev(), true).then(refresh); };
   const keepServer = async () => { if (!cmp) return; setBusy(true); const o = await O.resolve(cmp.poll, 'keep_server'); if (o.kind !== 'login') { setBusy(false); return notify(O.ERR_TR[(o as any).error] || L('İşlem başarısız', 'Failed')); }
     const r = await O.switchAccount(o); setBusy(false); if (!r.ok) return notify(L('Hesap kaydı indirilemedi: ', 'Could not load: ') + (r.err || '')); setCmp(null); if (r.json) { setSave(JSON.parse(r.json)); notify(L(`${o.user.username} hesabına geçildi (önceki ilerleme yedeklendi)`, 'Switched account (previous progress backed up)')); root('home'); } };
@@ -49,6 +52,7 @@ export function AccountScreen() {
       <button className="btn sec full" style={{ marginTop: 8 }} disabled={busy} onClick={backupNow}>{busy ? '…' : L('Şimdi buluta yedekle', 'Back up now')}</button></div>}
     {sess && !cmp && <div className="card"><b>{L('Bağlı hesaplar', 'Linked accounts')}</b><div className="sm mut" style={{ margin: '4px 0 8px' }}>{L('Google veya Facebook ile bağlarsan telefon değiştirdiğinde ya da oyunu silip kurduğunda ilerlemen geri gelir.', 'Link an account to recover your progress on a new phone.')}</div>
       {(['google', 'facebook'] as O.Provider[]).map((p) => { const i = has(p); return <div key={p} className="row" style={{ gap: 8, padding: '6px 0', borderTop: '1px solid var(--line, #1b2a5a)' }}><b style={{ width: 22, textAlign: 'center' }}>{PI[p]}</b><div style={{ flex: 1, minWidth: 0 }}><div>{PN[p]}</div><div className="sm mut">{i ? `✓ ${L('bağlı', 'linked')}${i.email ? ' · ' + i.email : ''}` : prov[p] ? L('bağlı değil', 'not linked') : L('şu an etkin değil', 'not enabled')}</div></div>
+        {i && <button className="btn sec sm" disabled={!!wait || busy} onClick={() => askUnlink(p)}>{L('Çıkış yap', 'Sign out')}</button>}
         {!i && prov[p] && <button className="btn sm" disabled={!!wait || busy} onClick={() => connect(p)}>{L('Bağla / giriş yap', 'Link / sign in')}</button>}</div>; })}
       {wait && <div className="card" role="status" style={{ marginTop: 8 }}><b>{PN[wait]}</b><div className="sm mut">{L('Tarayıcıda girişi tamamla; bitince buraya dön. Otomatik devam edilir.', 'Finish in the browser, then return here.')}</div><button className="btn sec sm" style={{ marginTop: 6 }} onClick={() => { cancel.current.v = true; }}>{L('Vazgeç', 'Cancel')}</button></div>}
       <div className="sm mut" style={{ marginTop: 8 }}>{L('Daha önce başka telefonda bağladığın bir hesapla giriş yaparsan iki hesabın bilgileri yan yana gösterilir; hangisiyle devam edeceğini sen seçersin.', 'If the account was linked before, both are shown side by side and you choose.')}</div></div>}
