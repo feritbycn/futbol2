@@ -30,13 +30,13 @@ export function AccountCard({ title, sub, d }: { title: string; sub: string; d: 
 export function AccountScreen() {
   const s = useStore((x) => x.save as G.Save), setSave = useStore((x) => x.setSave), notify = useStore((x) => x.notify), root = useStore((x) => x.root);
   const [ids, setIds] = useState<Awaited<ReturnType<typeof O.identities>>>(null), [prov, setProv] = useState({ google: false, facebook: false }), [cloud, setCloud] = useState<CS.CloudMeta | null | 'offline'>('offline'), [wait, setWait] = useState<O.Provider | null>(null), [busy, setBusy] = useState(false);
-  const [cmp, setCmp] = useState<{ provider: O.Provider; poll: string; other: O.Summary; mine: O.Summary } | null>(null); const cancel = useRef({ v: false }); const sess = getSess();
+  const [cmp, setCmp] = useState<{ provider: O.Provider; poll: string; other: O.Summary; mine: O.Summary } | null>(null); const cancel = useRef({ v: false }); const [sess, setSessSt] = useState(getSess());
   const refresh = async () => { setIds(await O.identities()); setCloud(await CS.cloudMeta()); };
-  useEffect(() => { void O.providers().then(setProv); void refresh(); const pc = takePendingConflict(); if (pc) setCmp(pc); }, []);
+  useEffect(() => { void O.providers().then(setProv); void (async () => { if (!getSess()) await import('../game/adminSync').then((m) => m.ensureAccount()).catch(() => false); setSessSt(getSess()); await refresh(); })(); const pc = takePendingConflict(); if (pc) setCmp(pc); }, []);
   const lm = SG.localMeta(); const has = (p: O.Provider) => ids?.identities.find((i) => i.provider === p);
   const backupNow = async () => { setBusy(true); const r = await CS.cloudPush(CS.knownRev(), false); setBusy(false); if (r.ok) notify(L('Buluta yedeklendi', 'Backed up')); else if (r.error === 'conflict') notify(L('Bulutta daha yeni/farklı kayıt var: Kayıt Güvenliği ekranından seç', 'Cloud differs: choose in Save Safety')); else notify(L('Yedeklenemedi', 'Backup failed')); void refresh(); };
   const connect = async (p: O.Provider) => {
-    cancel.current = { v: false }; setWait(p); const r = await O.run(p, 'link', cancel.current); setWait(null);
+    cancel.current = { v: false }; setWait(p); if (!getSess()) { await import('../game/adminSync').then((m) => m.ensureAccount()).catch(() => false); setSessSt(getSess()); } const r = await O.run(p, 'link', cancel.current); setWait(null);
     if (r.kind === 'cancelled') return; if (r.kind === 'error') return showResult({ tone: 'error', icon: 'info', title: L('Bağlantı kurulamadı', 'Could not link'), reason: { text: O.ERR_TR[r.error] || r.error } });
     if (r.kind === 'linked') { if (r.already) showResult({ tone: 'info', icon: 'info', title: L('Bu hesap zaten bağlı', 'Already linked'), action: L(`${PN[p]} hesabın zaten bağlı.`, 'Already linked.') }); else void O.successSpec(p, 'link').then(showResult); void CS.cloudPush(CS.knownRev(), false).then(refresh); return void refresh(); }
     if (r.kind === 'conflict') setCmp({ provider: p, poll: (r as any).poll, other: r.other, mine: r.mine });

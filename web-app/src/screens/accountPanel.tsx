@@ -24,12 +24,14 @@ const fmt = (t: number) => { const d = new Date(t); const p = (n: number) => Str
 export function AccountPanel() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), notify = useStore((x) => x.notify), root = useStore((x) => x.root);
   const [ids, setIds] = useState<Awaited<ReturnType<typeof O.identities>>>(null), [gOn, setGOn] = useState(false), [cloud, setCloud] = useState<CS.CloudMeta | null | 'offline'>('offline');
-  const [wait, setWait] = useState(false), [sw, setSw] = useState(false); const cancel = useRef({ v: false }); const sess = getSess();
+  const [wait, setWait] = useState(false), [sw, setSw] = useState(false); const cancel = useRef({ v: false }); 
   const load = async () => { setIds(await O.identities()); setCloud(await CS.cloudMeta()); };
   useEffect(() => { void O.providers().then((p) => setGOn(!!p.google)); void load(); }, []);
   const link = ids?.identities.find((i) => i.provider === 'google') || ids?.identities[0];
   const connect = async () => {
-    cancel.current = { v: false }; setWait(true); const r = await O.run('google', 'link', cancel.current); setWait(false);
+    cancel.current = { v: false }; setWait(true);
+    if (!getSess()) { const ok = await import('../game/adminSync').then((m) => m.ensureAccount()).catch(() => false); if (!ok) { setWait(false); return showResult({ tone: 'error', icon: 'info', title: L('Bağlantı kurulamadı', 'Could not link'), reason: { text: L('Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.', 'Server unreachable. Check your connection and retry.') } }); } }
+    const r = await O.run('google', 'link', cancel.current); setWait(false);
     if (r.kind === 'cancelled') return;
     if (r.kind === 'error') return showResult({ tone: 'error', icon: 'info', title: L('Bağlantı kurulamadı', 'Could not link'), reason: { text: O.ERR_TR[r.error] || r.error } });
     if (r.kind === 'linked') { if (r.already) showResult({ tone: 'info', icon: 'info', title: L('Bu hesap zaten bağlı', 'Already linked'), action: L('Google hesabın zaten bağlı.', 'Already linked.') }); else void O.successSpec('google', 'link').then(showResult); void CS.cloudPush(CS.knownRev(), false).then(load); return void load(); }
@@ -51,9 +53,9 @@ export function AccountPanel() {
       </> : <>
         <span className="acp-chip">{L('Misafir hesap', 'Guest account')}</span>
         <div className="acp-sub">{L('İlerlemeni güvenceye al.', 'Secure your progress.')}</div>
-        <button type="button" className="acp-g" disabled={!sess || !gOn || wait} onClick={() => void connect()}><GLogo /><span>{L('Google ile oturum aç', 'Sign in with Google')}</span></button>
-        {!sess && <div className="acp-note">{L('Çevrimiçi oturum için önce internet bağlantısıyla oyunu aç.', 'Open the game online first.')}</div>}
-        {sess && !gOn && <div className="acp-note">{L('Google girişi şu an etkin değil.', 'Google sign-in is not enabled.')}</div>}
+        <button type="button" className="acp-g" disabled={!gOn || wait} onClick={() => void connect()}><GLogo /><span>{L('Google ile oturum aç', 'Sign in with Google')}</span></button>
+        
+        {!gOn && <div className="acp-note">{L('Google girişi şu an etkin değil.', 'Google sign-in is not enabled.')}</div>}
       </>}
     </div>
     {sw && <SignOutDialog variant="switch" provider="Google" onClose={() => setSw(false)} onDone={() => { setSw(false); notify(L('Oturum kapatıldı. Kulübün ve bağlantın korundu; başka bir hesapla giriş yapabilirsin.', 'Signed out. Sign in with another account.')); root('auth'); }} />}
