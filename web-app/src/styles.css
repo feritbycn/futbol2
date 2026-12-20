@@ -2933,3 +2933,18 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .fa-rec{display:flex;flex-direction:column;gap:6px}.fa-rec h3{margin:0}.fa-rec .fa-err{margin-top:4px}
 @media (orientation:portrait),(max-width:760px){.fa-root{grid-template-columns:minmax(0,1fr);row-gap:10px;align-content:start}.fa-logo{width:min(22vh,120px)}}
 @media (orientation:landscape) and (max-height:430px){.fa-root{padding:6px 16px 30px}.fa-panel{padding:12px 16px 8px;gap:6px}.fa-btn{min-height:42px}.fa-logo{width:min(40vh,150px)}.fa-legal{margin-top:2px}}
+
+/* V4.3.156: dar yatay ekranda üst çubuk öğeleri küçülür, kulüp adı tam görünür */
+@media (orientation:landscape) and (max-width:900px){
+  .hdr{gap:4px}
+  .hdr-club{flex:1 1 auto;max-width:none;min-width:128px}
+  .hdr-club .pb-id{display:flex}
+  .hdr .hc{font-size:10px;padding-left:5px;padding-right:5px;gap:2px;min-height:28px}
+  .hdr .hc svg{width:13px;height:13px}
+  .hdr .rbtn,.hdr .hdr-bell,.hdr .hdr-proc{min-width:30px;width:30px;height:30px;padding:0}
+  .hdr .rbtn svg,.hdr .hdr-bell svg{width:16px;height:16px}
+  .hdr-bal{gap:3px}.hdr-bal .cap{padding:1px 3px 1px 5px;font-size:10px}
+  .hdr-bal .cap>button:not(.capv){width:16px;height:16px;min-height:0;padding:0}.hdr-bal .cap svg{width:13px;height:13px}
+  .hdr .pb-id b{font-size:12px}.hc-l2{font-size:9px}
+}
+@media (orientation:landscape) and (max-width:900px){.hdr-club .pb-id b{max-width:none}}
