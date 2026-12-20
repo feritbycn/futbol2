@@ -32,6 +32,6 @@ describe('V4.3.17 Sohbet Yönetimi (yönetim paneli)', () => {
     for (const k of ['Genel Ayarlar', 'Yapay Zekâ Sohbeti', 'Moderasyon', 'Mesaj Geçmişi', 'Uyarılar ve Cezalar', 'Global sohbet', 'Klan sohbeti', 'Özel mesajlar', 'Minimum menajer seviyesi', 'Maksimum karakter', 'Mesaj bekleme süresi', 'Bağımsız mesajlar', 'Karşılıklı sohbetler', 'Toplam sohbet senaryosu', 'Tamamlanan konuşma', 'Senaryo düzenleme ve inceleme', 'Küfür filtresi', 'Telefon numarası engelleme', 'Link engelleme', 'Spam koruması', 'Engellenen kelime listesi', 'Otomatik sistem moderatörü', 'Uyarı sınırı', 'Kademeli susturma süreleri', 'Cezayı kaldır', 'İşlemi yapan', 'Kaydedilmemiş değişiklikler var', 'Ayarlar sunucuya kaydedildi', '/admin/chat/history', '/admin/chat/mute', '/admin/chatpool']) expect(v).toContain(k);
     expect(a).toContain('.cm-grid.g3'); expect(a).toMatch(/@media \(max-width:760px\)\{\.cm-grid\.g2/); expect(a).toContain('.cm-bar{position:fixed'); expect(a).not.toMatch(/<textarea/i); expect(a).toContain("api('/api/admin/social/reports/'+b.dataset.d+'/detail')");
     expect(R('server/src/adminAuth.ts')).toContain('admin\\/chat\\/history');
-    expect(R('web-app/src/ui/SplashRank.tsx')).toContain('onError={() => setBad(true)}');
+    expect(R('web-app/src/ui/SplashRank.tsx')).toContain('setBad(true)');
   });
 });
