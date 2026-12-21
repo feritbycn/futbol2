@@ -19,7 +19,6 @@ export function Roster() {
   const list = s.players.filter((p) => f === 'ALL' || posGroup(p.position) === f).sort((a, b) => (sort === 'ovr' ? b.ovr - a.ovr : sort === 'age' ? a.age - b.age : b.potential - a.potential));
   return (
     <Page title={t('mg.squad')} sub={`${s.players.length}/${G.SQUAD_CAP}`} back>
-      {s.players.some((p) => p.suspension > 0) && <button className="btn sm sec" style={{ marginBottom: 8 }} onClick={() => go('discipline')}><Icon name="redcard" size={14} /> {getLang() === 'tr' ? `Disiplin Merkezi (${s.players.filter((p) => p.suspension > 0).length} cezalı)` : `Discipline Center (${s.players.filter((p) => p.suspension > 0).length} suspended)`}</button>}
       <div className="seg scroll" style={{ marginBottom: 8 }}>{['ALL', 'GK', 'DEF', 'MID', 'ATT'].map((g) => <button key={g} className={f === g ? 'on' : ''} onClick={() => setF(g)}>{g === 'ALL' ? t('team.all') : t(`grp.${g}`)}</button>)}</div>
       <div className="seg scroll" role="group" aria-label={getLang() === 'tr' ? 'Kart bilgisi' : 'Card info'} style={{ marginBottom: 8 }}>{CARD_VIEWS.map(([k, a, b]) => <button key={k} className={cv === k ? 'on' : ''} onClick={() => mutate((x: G.Save) => { V34.v34(x).cardView = k; })}>{getLang() === 'tr' ? a : b}</button>)}</div>
       <Select value={sort} onChange={(e) => setSort(e.target.value)} style={{ marginBottom: 10 }}>{[['ovr', 'player.ovr'], ['age', 'player.age'], ['pot', 'player.potential']].map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}</Select>
