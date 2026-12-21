@@ -7,6 +7,7 @@ import { KeyProvider, verifySsv } from './ssv';
 
 export const CLAN_MIN_LEVEL = 5;
 const code = (e: string) => (e === 'forbidden' || e === 'level_too_low' || e === 'not_qualified' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'duplicate' || e === 'not_started' || e === 'already_done' || e === 'not_eligible' || e === 'insufficient_funds' || e === 'max_level' || e === 'already_upgraded' || e === 'already_in_clan' || e === 'name_taken' ? 409 : 400);
+const ssvLog: any[] = [];
 export function registerClan(app: express.Express, svc: ClanService, auth: express.RequestHandler, admin: express.RequestHandler, opts: { keys: KeyProvider; adUnit: string; vd?: { adCommitSsv(tx: string, uid: string, nonce: string, unit: string, expected: string): Promise<{ ok: true } | { ok: false; err: string }> }; disc?: { commitSsv(tx: string, uid: string, nonce: string, adUnit: string, expected: string): Promise<any> }; adpack?: { commitSsv(tx: string, uid: string, nonce: string, adUnit: string, expected: string): Promise<any> } }) {
   const limiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
   const R = express.Router(); R.use(auth, limiter);
@@ -97,7 +98,10 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   const unitOf = (u: unknown) => String(u ?? '').split('/').pop() as string;
   app.get('/api/ads/ssv', async (req, res) => {
     // V4.3.153: AdMob SSV 'ad_unit' yalnız sayısal kısmı gönderir (1309670944); .env'deki tam kimlik (ca-app-pub-…/1309670944) ile karşılaştırma için iki taraf da sondaki parçaya indirilir.
-    const raw = req.originalUrl.split('?')[1] || ''; const v = await verifySsv(raw, opts.keys); if (!v.ok || !v.params) return res.status(400).json({ error: v.reason });
+    const raw = req.originalUrl.split('?')[1] || ''; const v = await verifySsv(raw, opts.keys);
+    /* V4.3.173: her SSV çağrısı (imza hatası dahil) yönetici günlüğüne yazılır → "Doğrulanıyor…" takılmasının sebebi görülebilir (/admin/ssv-log) */
+    const oj = res.json.bind(res); (res as any).json = (b: any) => { ssvLog.unshift({ at: Date.now(), status: res.statusCode, result: b?.reason || b?.error || (b?.ok ? 'ok' : ''), dup: !!b?.duplicate, kind: String(v.params?.custom_data || '').slice(0, 1), unit: unitOf(v.params?.ad_unit), user: v.params?.user_id }); ssvLog.length = Math.min(ssvLog.length, 40); return oj(b); };
+    if (!v.ok || !v.params) return res.status(400).json({ error: v.reason });
     if (/^v[0-9a-f]{32}$/.test(v.params!.custom_data) && opts.vd) { const d: any = await opts.vd.adCommitSsv(v.params!.transaction_id, v.params!.user_id, v.params!.custom_data, unitOf(v.params!.ad_unit), unitOf(opts.adUnit)); if (d.ok || d.err === 'duplicate') return res.json({ ok: true, duplicate: d.err === 'duplicate' }); return res.status(d.err === 'bad_ad_unit' || d.err === 'user_mismatch' ? 400 : 200).json({ ok: false, reason: d.err }); }
     if (/^f[0-9a-f]{32}$/.test(v.params!.custom_data) && opts.adpack) { const d: any = await opts.adpack.commitSsv(v.params!.transaction_id, v.params!.user_id, v.params!.custom_data, unitOf(v.params!.ad_unit), unitOf(opts.adUnit)); if (d.error === 'duplicate_tx' || d.error === 'duplicate') return res.json({ ok: true, duplicate: true }); if (d.error) { console.warn('[ssv] adpack reddedildi:', d.error, 'unit=', unitOf(v.params!.ad_unit), 'beklenen=', unitOf(opts.adUnit)); return res.status(d.error === 'bad_ad_unit' || d.error === 'user_mismatch' ? 400 : 200).json({ ok: false, reason: d.error }); } return res.json({ ok: true }); }
     if (/^d[0-9a-f]{32}$/.test(v.params!.custom_data) && opts.disc) { const d: any = await opts.disc.commitSsv(v.params!.transaction_id, v.params!.user_id, v.params!.custom_data, unitOf(v.params!.ad_unit), unitOf(opts.adUnit)); if (d.error === 'duplicate_tx' || d.error === 'duplicate' || d.error === 'duplicate_nonce') return res.json({ ok: true, duplicate: true }); if (d.error) return res.status(d.error === 'bad_ad_unit' || d.error === 'user_mismatch' ? 400 : 200).json({ ok: false, reason: d.error }); return res.json({ ok: true }); } // kişisel (disiplin/sağlık/…) reklam
@@ -109,6 +113,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   app.use('/api', R);
   // ---- yönetim
   const A = express.Router(); A.use(admin);
+  A.get('/ssv-log', (_q, res) => res.json({ expectedUnit: String(opts.adUnit || '').split('/').pop() || null, items: ssvLog }));
   A.get('/clan-cfg', async (_q, res) => res.json(await svc.cfg()));
   A.put('/clan-cfg', async (req, res) => { const r = await svc.setCfg(req.body || {}, 'admin'); res.json(r); });
   A.post('/clan/:id/ledger/:entry/reverse', async (req, res) => send(res, await svc.reverse(Number(req.params.id), String(req.params.entry), 'admin', String(req.body?.note || 'düzeltme'))));

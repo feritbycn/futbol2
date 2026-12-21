@@ -177,7 +177,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.172' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.173' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -928,7 +928,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/oauth/resolve', auth, async (q, r) => { const c = q.body?.choice === 'keep_server' ? 'keep_server' : q.body?.choice === 'keep_device' ? 'keep_device' : null; if (!c) return r.status(400).json({ error: 'bad_choice' }); const o = await oauth.resolve((q as any).user.id, String(q.body?.poll || ''), c); r.status('error' in o ? 400 : 200).json(o); });
   app.get('/api/me/identities', auth, async (q, r) => { await oauth.promoteGuest((q as any).user.id); /* mevcut bağlı misafir hesapları da düzeltir */ return r.json({ identities: (await oauth.identitiesOf((q as any).user.id)).map((i) => ({ provider: i.provider, email: i.email, name: i.name, at: i.at })), summary: await summaryOf((q as any).user.id) }); });
   registerAdminOps(app, ops, auth, admin, { roles, testAcc: tacc, directBan: !!cfg.legacyDirectBan, oauth, support, clans, central, store, kick, ulog, audit: async (n) => (await adminAuth.auditList(undefined, n)).items });
-  registerClan(app, clans, auth, admin, { vd, keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || '', disc, adpack });
+  registerClan(app, clans, auth, admin, { vd, keys: cfg.ssvKeys || new GoogleKeys(), adUnit: cfg.adUnit || process.env.ADMOB_REWARDED_UNIT_ID || 'ca-app-pub-4446596500153010/1309670944' /* V4.3.173: .env'de yoksa istemcideki (gizli olmayan) üretim birimi; boşsa tüm SSV reddediliyordu */, disc, adpack });
 
   // --- Canlı maç (sunucu otoriter) ---
   const queue: { sock: Socket; uid: number; at: number }[] = [];
