@@ -8,7 +8,7 @@ export type AnnKind = (typeof ANN_KINDS)[number];
 export const ANN_ICONS = ['megaphone', 'modshield', 'trophy', 'gift', 'wrench', 'star', 'calendar', 'info', 'ball', 'bell'] as const;
 /** Duyurunun açabileceği, oyunda var olan iç sayfalar (dışarı bağlantı yok). */
 export const ANN_ROUTES: Record<string, string> = {
-  home: 'Ana Sayfa', notifications: 'Bildirimler', modApply: 'Moderatör Başvurusu', feedback: 'Hata ve Öneri', team: 'Takımım', tactics: 'Taktik', league: 'Lig', matches: 'Maçlar', transfer: 'Transfer', training: 'Antrenman',
+  home: 'Ana Sayfa', communityVote: 'Topluluk Oylaması', notifications: 'Bildirimler', modApply: 'Moderatör Başvurusu', feedback: 'Hata ve Öneri', team: 'Takımım', tactics: 'Taktik', league: 'Lig', matches: 'Maçlar', transfer: 'Transfer', training: 'Antrenman',
   market: 'Pazar', gmarket: 'Global Pazar', packs: 'Paketler', store: 'Mağaza', shop: 'Mağaza (altın)', starter: 'Günlük Hediyeler', giftCode: 'Hediye Kodu', seasonPass: 'Sezon Kartı', calendar: 'Takvim', cups: 'Kupalar',
   prizes: 'Ödüller', achievements: 'Başarımlar', goals: 'Hedefler', ranking: 'Sıralamalar', clanDiscover: 'Klan Keşfet', friends: 'Arkadaşlarım', community: 'Topluluk', news: 'Haberler', stadium: 'Stadyum', finance: 'Finans', more: 'Daha Fazla', guide: 'Rehber', settings: 'Ayarlar',
 };

@@ -7,10 +7,10 @@ export interface SubInfo { side: 'home' | 'away'; outName: string; inName: strin
 const RR: Record<string, [string, string]> = { secondYellow: ['İkinci sarı kart', 'Second yellow card'], dogso: ['Net gol şansını faulle engelleme', 'Denying a clear goal-scoring chance'], handgoal: ['Eliyle gole engel olma', 'Handball denying a goal'], dangerous: ['Tehlikeli müdahale', 'Dangerous tackle'], serious: ['Ağır faul', 'Serious foul play'], violent: ['Şiddet içeren hareket', 'Violent conduct'], unsporting: ['Sportmenlik dışı davranış', 'Unsporting behaviour'], abuse: ['Hakeme itiraz / hakaret', 'Abusive language to the referee'], fight: ['Kavga / tartışma', 'Fighting'] };
 export const redText = (r: string, m: number, tr: boolean) => { const x = RR[r]; if (!x) return undefined; return `${x[tr ? 0 : 1]}${m > 0 ? (tr ? ` · ${m} maç ceza` : ` · ${m}-match ban`) : ''}`; };
 export interface RawEv { sub?: SubInfo; oid?: string; pid?: string; until?: number; key: string; type: string; side: 'home' | 'away'; minute: number; extra?: number; playerName?: string; otherName?: string; data?: Record<string, any>; score?: [number, number] }
-export interface Ctx { mySide: 'home' | 'away'; home: string; away: string; tr: boolean }
+export interface Ctx { mySide: 'home' | 'away'; home: string; away: string; tr: boolean; clan?: boolean }
 import { varView, type VarView } from './varView';
 import { VC } from './varCfg';
-export interface MToast { snd?: string; sub?: SubInfo; pid?: string; until?: number; m: number; vv?: VarView;  id: number; key: string; kind: MKind; min: string; who: string; label: string; extra?: string; score?: [number, number]; home: string; away: string; dur: number; big: boolean; at: number; rid?: string }
+export interface MToast { clan?: boolean; snd?: string; sub?: SubInfo; pid?: string; until?: number; m: number; vv?: VarView;  id: number; key: string; kind: MKind; min: string; who: string; label: string; extra?: string; score?: [number, number]; home: string; away: string; dur: number; big: boolean; at: number; rid?: string }
 
 const IMPORTANT = new Set<MKind>(['start', 'secondHalf', 'phase', 'halftime', 'goal', 'conceded', 'red', 'penalty', 'varDecision', 'injury', 'fulltime']);
 const COMPACT = new Set<MKind>([...IMPORTANT, 'yellow', 'varReview', 'halftime', 'sub']);
@@ -93,7 +93,7 @@ function pump() {
   timers.push(setTimeout(() => { if (cur?.id !== id) return; leaving = true; bump(); timers.push(setTimeout(() => { if (cur?.id !== id) return; cur = null; leaving = false; bump(); pump(); }, EXIT_MS)); }, n.dur));
 }
 /** Motor olay grubunu işler. mode 'off'/'strip' ise hiçbir şey gösterilmez (maç motoru etkilenmez). */
-export function ingest(evs: RawEv[], c: Ctx, mode: MNMode) { for (const e of evs) { const t = toastFromEvent(e, c, mode); if (t) push(t); } }
+export function ingest(evs: RawEv[], c: Ctx, mode: MNMode) { for (const e of evs) { const t = toastFromEvent(e, c, mode); if (t) push(c.clan ? { ...t, clan: true } : t); } }
 
 /** Geçerli bildirimi hemen kapat (kullanıcı dokundu). */
 export function dismissCurrent() { if (!cur) return; const id = cur.id; leaving = true; bump(); timers.push(setTimeout(() => { if (cur?.id !== id) return; cur = null; leaving = false; bump(); pump(); }, EXIT_MS)); }

@@ -4,6 +4,7 @@
 import { MatchEngine, type MatchConfig, type Frame, type MatchEvent } from '@fi/match-engine';
 import { getLang } from '../i18n';
 import { useStore } from './store';
+import * as MT from './matchToasts';
 
 export const WAR_LIVE_MS = 120_000; export const WAR_TICKS = 900; // clanWars.LIVE_MS ile aynı: maç 2 dk gerçek süre
 export interface WarBgSide { short: string; name: string; crest?: any }
@@ -22,15 +23,18 @@ export const targetTicks = (b: WarBg) => Math.max(0, Math.min(WAR_TICKS, ((nowS(
 export const fracOf = (b: WarBg) => (b.done ? 0 : targetTicks(b) - Math.floor(targetTicks(b)));
 const tr = () => getLang() === 'tr';
 
+/** V4.3.180: klan maçı olayları normal lig maçlarındaki üst-orta bildirim sistemiyle (MatchToast) gösterilir; ortada "Tamam" isteyen pencere yoktur. */
+function clanToast(b: WarBg, evs: MatchEvent[]) {
+  if (!evs.length) return; const st = useStore.getState(); const mode = ((st.save as any)?.settings?.matchNotif || 'compact') as MT.MNMode; if (mode === 'off' || mode === 'strip') return;
+  const c: MT.Ctx = { mySide: b.side, home: b.home.short, away: b.away.short, tr: tr(), clan: true };
+  MT.ingest(evs.slice().sort((x, y) => x.tick - y.tick).map((e) => ({ key: `war:${b.key}:${e.tick}:${e.type}:${e.playerId || ''}:${e.side}`, type: e.type, side: e.side, minute: e.minute, extra: e.extra, pid: undefined, playerName: e.playerName, otherName: e.type === 'goal' || e.type === 'penaltyScored' ? e.assistName : e.otherName, data: e.data as any, score: e.score as [number, number] })), c, mode);
+}
 function advance(b: WarBg, silent: boolean) {
   const want = Math.floor(targetTicks(b)); const out: MatchEvent[] = []; let g = 0;
   while (!b.e.done && b.ticks < want && g++ < 2000) { const st = b.e.step(); b.ticks++; b.prev = b.cur; b.cur = st.frame; for (const ev of st.events) out.push(ev); }
   if (out.length) b.evs = [...out.slice().reverse(), ...b.evs].slice(0, 300);
-  if (!silent) for (const ev of out) if (ev.type === 'goal' || ev.type === 'penaltyScored') {
-    const mine = ev.side === b.side; const sc = ev.score; const hs = b.home.short, as = b.away.short;
-    useStore.getState().notify(tr() ? `⚽ Klan maçı ${mine ? 'GOL!' : 'rakip golü'} ${hs} ${sc[0]}–${sc[1]} ${as} (${ev.minute}')` : `⚽ Clan match ${mine ? 'GOAL!' : 'opponent goal'} ${hs} ${sc[0]}–${sc[1]} ${as} (${ev.minute}')`);
-  }
-  if (b.e.done || b.ticks >= WAR_TICKS) { if (!b.e.done) { let k = 0; while (!b.e.done && k++ < 400) { const st = b.e.step(); b.prev = b.cur; b.cur = st.frame; } } b.done = true; if (!silent && !b.notified) { b.notified = true; const sc = b.e.score as [number, number]; useStore.getState().notify(tr() ? `Klan maçı bitti: ${b.home.short} ${sc[0]}–${sc[1]} ${b.away.short}` : `Clan match over: ${b.home.short} ${sc[0]}–${sc[1]} ${b.away.short}`); } }
+  if (!silent) clanToast(b, out);
+  if (b.e.done || b.ticks >= WAR_TICKS) { if (!b.e.done) { let k = 0; const rest: MatchEvent[] = []; while (!b.e.done && k++ < 400) { const st = b.e.step(); b.prev = b.cur; b.cur = st.frame; for (const ev of st.events) rest.push(ev); } if (!silent) clanToast(b, rest); } b.done = true; if (!silent && !b.notified) { b.notified = true; const sc = b.e.score as [number, number]; useStore.getState().notify(tr() ? `Klan maçı bitti: ${b.home.short} ${sc[0]}–${sc[1]} ${b.away.short}` : `Clan match over: ${b.home.short} ${sc[0]}–${sc[1]} ${b.away.short}`); } }
   bump();
 }
 export function startWarBg(p: { key: string; cfg: MatchConfig; side: 'home' | 'away'; title?: string; at?: number; skew?: number; tags?: [string, string]; crests?: [any, any] }): WarBg | null {

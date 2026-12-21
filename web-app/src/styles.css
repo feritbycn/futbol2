@@ -3218,3 +3218,41 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .adp-card .adp-btn{min-height:44px}
 .pk-top .pk-market,.pk-inv .pk-open{min-height:46px;min-width:112px}
 .pk-inv{align-items:center}.pk-inv-img{width:48px;height:64px;object-fit:contain;flex:none}
+
+/* V4.3.180: ana katmandaki bilgi kutusu (PortalTip) */
+.ptip{position:fixed;z-index:100000;min-width:150px;max-width:min(240px,calc(100vw - 16px));padding:8px 10px;border-radius:10px;background:#0b1a33;border:1px solid #c9a24a;box-shadow:0 8px 22px #000a;display:flex;flex-direction:column;gap:3px;font-size:12px;color:#f3e7c4;white-space:normal;text-align:left;pointer-events:auto}
+.ptip small{font-size:11px;color:#b9c4d8}
+
+/* V4.3.180: parlama paket PNG'sinin alfa maskesiyle sınırlı; dikdörtgen taşma yok */
+.pkc-shine{-webkit-mask-image:var(--pimg);mask-image:var(--pimg);-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.pkc-pack{overflow:visible}.pkc-beam{display:none}
+.pkc-pack img{filter:none}
+/* Ödülün Hazır: kompakt, ortalı */
+.modal:has(.adp-rw){align-items:center;padding:12px}.modal .sheet:has(>.adp-rw){max-width:min(440px,92vw);border-radius:18px;padding:12px 14px;border-color:#c9a24a}
+.adp-rw{display:flex;align-items:center;gap:14px;max-width:none}.adp-rwimg{width:72px;height:96px;object-fit:contain;flex:none}.adp-rwt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.adp-rwh{display:flex;align-items:center;gap:8px}.adp-rwh h3{margin:0;color:#ffd34e;font-size:19px;line-height:1.1}.adp-rwn{font-size:15px}.adp-rwc{color:#8fb4ff}.adp-rwb{margin-top:8px;min-height:44px;font-weight:800}
+/* Paket açılış sonucu: kart solda, bilgi sağda; butonlar altta sabit */
+.modal:has(.pk-result){align-items:center;padding:8px}
+.modal .sheet:has(>.pk-result){display:flex;flex-direction:column;max-height:96vh;overflow:hidden;padding:10px 12px;max-width:min(760px,96vw);border-radius:18px}
+.pk-result{display:flex;flex-direction:column;min-height:0;max-height:calc(96vh - 20px)}
+.pk-result h3{flex:none;margin:0 0 4px}
+.pk-result .pk-body{display:flex;gap:14px;align-items:flex-start;justify-content:center;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.pk-result .pk-body>.pk-resc{flex:none;zoom:.8}.pk-result .pk-body>.pk-info{flex:1;min-width:0;margin-top:0}
+.pk-result .pk-acts{flex:none;grid-template-columns:repeat(4,1fr);margin-top:8px;padding-top:8px;border-top:1px solid #2a3c75}
+.pk-result .pk-acts .btn{min-height:44px;padding:0 4px;font-size:13px}
+@media (max-height:520px){.pk-result .pk-body>.pk-resc{zoom:.58}.pk-result .pk-info{font-size:12px}}
+@media (max-height:400px){.pk-result .pk-body>.pk-resc{zoom:.46}}
+@media (max-width:520px) and (orientation:portrait){.pk-result .pk-body{flex-direction:column;align-items:center}.pk-result .pk-acts{grid-template-columns:1fr 1fr}}
+
+/* V4.3.180: Topluluk Oylaması */
+.cv-home{border-color:rgba(230,195,92,.45);background:linear-gradient(135deg,#0d1b3a 0%,#142a55 60%,#1b2f5e 100%);margin-top:8px}
+.cv-logo{flex:none;object-fit:contain;animation:cvGlow 2.6s ease-in-out infinite}
+@keyframes cvGlow{0%,100%{filter:drop-shadow(0 0 3px rgba(60,160,255,.35))}50%{filter:drop-shadow(0 0 12px rgba(80,180,255,.95))}}
+@media (prefers-reduced-motion:reduce){.cv-logo{animation:none;filter:drop-shadow(0 0 6px rgba(80,180,255,.6))}}
+.cv-meta{color:#ffd34e}.cv-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff4d4d;margin-left:5px;vertical-align:middle;box-shadow:0 0 6px #ff4d4d}
+.cv-tabs{margin:6px 0;display:grid;grid-template-columns:repeat(4,1fr)}.cv-tabs button{min-height:42px;font-size:12px;padding:0 4px}
+.cv-head{display:flex;gap:12px;align-items:center}.cv-opt.mine{border-color:#e0b24a}.cv-bar{height:10px;border-radius:6px;background:#0b1630;border:1px solid #1d3a7a;overflow:hidden;margin:6px 0}.cv-bar i{display:block;height:100%;background:linear-gradient(90deg,#c9a24a,#ffd34e);transition:width .5s}
+.cv-chip{font-size:11px;font-weight:700;border:1px solid currentColor;border-radius:999px;padding:1px 8px;white-space:nowrap}.cv-hrow{margin-top:6px}.cv-form{display:flex;flex-direction:column;gap:8px}
+
+/* V4.3.180: klan maçı bildirimi — normal MatchToast + çapraz kılıçlı kalkan; yalnız kapsül dokunulabilir */
+.mt-clan{flex:none;width:22px;height:22px;object-fit:contain;margin-left:2px}.mt .mt-click,.mt.mt-click{pointer-events:auto;cursor:pointer}

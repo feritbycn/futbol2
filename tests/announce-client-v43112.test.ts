@@ -25,7 +25,7 @@ describe('V4.3.112 duyuru (istemci)', () => {
   it('sistem kategorisinde; Tümü ve Sistem sayaçlarına girer', () => { const s = sv(); syncLog(s, [mkA()]); const c = NL.unreadByCat(s); expect(c.system).toBe(1); expect(c.all).toBe(1); });
   it('arayüz: ana sayfada maç kartının altında; bildirimde iğne yok; Tümü+Sistem; buton etiketi', () => {
     const m = readFileSync('web-app/src/screens/main.tsx', 'utf8'); expect(m.indexOf('<HomeMatchCard />')).toBeGreaterThan(0); expect(m.indexOf('<HomeAnnounce />')).toBeGreaterThan(m.indexOf('<HomeMatchCard />'));
-    const h = readFileSync('web-app/src/ui/HomeAnnounce.tsx', 'utf8'); expect(h).toContain('if (!l.length) return null'); expect(h).toContain('scroll'); expect(h).toContain('onClick={() => open(a)}'); expect(h).toContain('go(a.route)');
+    const h = readFileSync('web-app/src/ui/HomeAnnounce.tsx', 'utf8'); expect(h).toContain('if (!l.length) return <div className="ann-home"><CommunityVoteHome /></div>'); /* aktif duyuru yoksa yalnız (varsa) oylama kartı */ expect(h).toContain('scroll'); expect(h).toContain('onClick={() => open(a)}'); expect(h).toContain('go(a.route)');
     const n = readFileSync('web-app/src/screens/notifcenter.tsx', 'utf8'); expect(n).toContain("tab === 'all' || tab === 'system'"); expect(n).toContain('a.labelNotif'); expect(n).not.toMatch(/📌|pin-?icon|Sabitle|unpin/i); expect(n).toContain('Sistem duyurusu');
     expect(readFileSync('web-app/src/ui/AnnIcon.tsx', 'utf8')).toContain('ann-bang');
   });

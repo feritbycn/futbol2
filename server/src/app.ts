@@ -35,6 +35,7 @@ import { registerAiHire } from './aiHireRoutes';
 import { CONV_V1 } from './chatConvData';
 import { WeeklyRewards } from './weeklyRewards';
 import { ModApply } from './modApply';
+import { CommunityVote } from './communityVote';
 import { TrainXfer } from './trainXfer';
 import { registerRoles } from './rolesRoutes';
 import { Cases } from './cases';
@@ -177,7 +178,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.179' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.180' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -633,7 +634,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.get('/api/flags', async (_q, r) => r.json(await flags.all()));
   app.get('/admin/flags', admin, async (_q, r) => r.json({ flags: await flags.all(), log: await flags.log() }));
   app.put('/admin/flags/:key', admin, async (q, r) => { const o: any = await flags.set(String(q.params.key), !!q.body?.on, String((q as any).admin?.name || 'admin'), q.body?.reason); r.status(o.error ? 400 : 200).json(o); });
-  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['clan', 'globalRank', 'clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam', 'feedback', 'complaints', 'chat', 'cases', 'vdDeal', 'vdwatch', 'prematch'])); registerPush(app, push, auth); pushRef = push;
+  const push = new PushService(store, cfg.now || Date.now, cfg.fcmSender, new Set(['communityVote', 'clan', 'globalRank', 'clanApps', 'clanInvites', 'clanDiscover', 'prizes', 'team', 'discipline', 'jobs', 'academy', 'clanCalendar', 'friends', 'contracts', 'transfer', 'cups', 'notifications', 'matches', 'health', 'fitness', 'clan', 'sponsors', 'stadiumCatalog', 'worldMarket', 'gmarket', 'liveScore', 'favTeam', 'staffTeam', 'feedback', 'complaints', 'chat', 'cases', 'vdDeal', 'vdwatch', 'prematch'])); registerPush(app, push, auth); pushRef = push;
   clans.onEvent = async (e) => { // başvuru/karar/davet bildirimleri: idempotent anahtar; hata üyelik işlemini bozmaz; başvuru notu/kişisel veri taşımaz
     const c = await clans.clanOf(e.uid).catch(() => undefined); const cl = await store.kvGet(`clan:${e.clanId}`) as any;
     if (e.type === 'apply') { for (const m of Object.values(cl?.members || {}) as any[]) if (['leader', 'deputy', 'officer'].includes(m.role) && S.can(m.role, 'approve')) await push.notify(m.userId, e.key, { tpl: 'clanApply', go: 'clanApps', params: { name: cl?.name || '' } }); }
@@ -696,6 +697,24 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/modapp/reply', auth, mlim, async (q, r) => { const o = await modApp.reply((q as any).user.id, String(q.body?.id || ''), String(q.body?.text || '')); r.status('error' in o ? 400 : 200).json(o); });
   app.get('/api/modapp/duty', auth, mlim, async (q, r) => { const o = await modApp.duty((q as any).user.id); r.status('error' in o ? 403 : 200).json(o); });
   const annSvc = new AnnouncementService(store, cfg.now || Date.now); annSvc.audit = (e) => adminAuth.audit(e); annSvc.modOpen = async () => (await modApp.pub()).open; registerAnnouncements(app, annSvc, auth, admin);
+  // V4.3.180: Topluluk Öneri ve Oylama (sunucu doğrulamalı; bildirimler oyuncu /me çağrısında bir kez, anahtarla tekilleştirilerek üretilir)
+  const cvote = new CommunityVote(store, cfg.now || Date.now); cvote.audit = (e) => adminAuth.audit(e); cvote.levelOf = async (uid) => levelOf(store, uid);
+  cvote.notify = async (u, key, tpl, p) => { await push.notify(u, key, { tpl, go: 'communityVote', params: p }).catch(() => undefined); };
+  cvote.announceWinner = async (a) => { const o = await annSvc.create({ kind: 'event', title: a.title, short: a.short.slice(0, 140), detail: a.detail, icon: 'trophy', label: 'Sonuçları Gör', route: 'communityVote', home: true, notif: true, priority: 2, endAt: Date.now() + 14 * 86_400_000 }, 'sistem'); if ('ok' in o) await annSvc.setActive(o.ann.id, true, 'sistem'); };
+  { const t = setInterval(() => { void cvote.settle().catch(() => undefined); }, 60_000); (t as any).unref?.(); }
+  const cvlim = rateLimit({ windowMs: 60_000, limit: 40, standardHeaders: true, legacyHeaders: false });
+  const cvSend = (r: express.Response, o: any) => r.status('error' in o ? 400 : 200).json(o);
+  app.get('/api/cvote/me', auth, cvlim, async (q, r) => r.json(await cvote.me((q as any).user.id)));
+  app.get('/api/cvote/suggestions', auth, cvlim, async (q, r) => r.json({ ...(await cvote.publicList((q as any).user.id)), enabled: (await cvote.cfg()).enabled }));
+  app.post('/api/cvote/suggest', auth, cvlim, async (q, r) => { const u = (q as any).user; cvSend(r, await cvote.submit(u.id, String((await store.byId(u.id))?.username || u.name || ''), q.body || {})); });
+  app.post('/api/cvote/vote', auth, cvlim, async (q, r) => cvSend(r, await cvote.vote((q as any).user.id, String(q.body?.pollId || ''), String(q.body?.optionId || ''))));
+  app.get('/admin/cvote', admin, async (_q, r) => r.json({ cfg: await cvote.cfg(), polls: await cvote.adminPolls(), sugs: await cvote.adminSugs() }));
+  app.put('/admin/cvote/cfg', admin, async (q, r) => cvSend(r, await cvote.setCfg(q.body || {}, who(q))));
+  app.put('/admin/cvote/sug/:id', admin, async (q, r) => cvSend(r, await cvote.moderate(String(q.params.id), q.body || {}, who(q))));
+  app.post('/admin/cvote/poll', admin, async (q, r) => cvSend(r, await cvote.create(q.body || {}, who(q))));
+  app.post('/admin/cvote/poll/:id/end', admin, async (q, r) => cvSend(r, await cvote.end(String(q.params.id), who(q))));
+  app.post('/admin/cvote/poll/:id/cancel', admin, async (q, r) => cvSend(r, await cvote.cancel(String(q.params.id), String(q.body?.reason || ''), who(q))));
+  app.post('/admin/cvote/poll/:id/rerun', admin, async (q, r) => cvSend(r, await cvote.rerun(String(q.params.id), who(q))));
   app.get('/admin/modapp', admin, async (_q, r) => { const c = await modApp.cfg(); r.json({ cfg: c, counts: await modApp.counts(), maxReward: modApp.maxReward(c), wk: S.weekKey(Date.now()) }); });
   app.put('/admin/modapp/cfg', admin, async (q, r) => { const o = await modApp.setCfg({ ...(q.body || {}) }, who(q)); r.status('error' in o ? 400 : 200).json(o); });
   app.get('/admin/modapp/list', admin, async (q, r) => r.json({ items: await modApp.list(q.query.state ? String(q.query.state) : undefined) }));
