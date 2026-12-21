@@ -374,27 +374,63 @@ export function FinanceCenter() {
     <button className="btn sm sec" style={{ minHeight: 44, marginTop: 8 }} onClick={dl}>CSV dışa aktar (tüm kayıtlar)</button></div>}</>;
 }
 const LFILTERS: [string, string][] = [['all', 'Tümü'], ['donation', 'Bağışlar'], ['task', 'Görev Gelirleri'], ['expense', 'Harcamalar']];
+/** V4.3.164: klan simgeleri (şeffaf WebP, kendi lacivert zemini korunur; oran bozulmaz). Ad = dosya adı. */
+export const KIcon = ({ n, size = 36, label }: { n: string; size?: number; label?: string }) => <img className="ki" src={`./assets/klan-ikon/${n}.webp`} width={size} height={size} alt={label || ''} aria-hidden={label ? undefined : true} loading="lazy" decoding="async" />;
+const SRC_ICON: Record<string, string> = { ad: '06_duyuru', donation: '10_uye_bagisi', task: '09_gorev_odulu', ticket: '08_bilet_geliri', sponsor: '11_klan_kasasi', tournament: '05_haftalik_hedef', prize: '05_haftalik_hedef', expense: '12_haftalik_maas', refund: '11_klan_kasasi', reversal: '16_odeme_gecmisi', admin: '11_klan_kasasi' };
+const SRC_TR: Record<string, string> = { ad: 'Reklam desteği', donation: 'Bağış', task: 'Görev ödülü', ticket: 'Bilet geliri', sponsor: 'Sponsor', tournament: 'Turnuva ücreti', prize: 'Turnuva ödülü', expense: 'Gider', refund: 'İade', reversal: 'Düzeltme (ters kayıt)', admin: 'Yönetici işlemi' };
+const LPER: [string, string][] = [['day', 'Bugün'], ['week', 'Hafta'], ['month', 'Ay']];
+const LTYPE: [string, string][] = [['all', 'Tümü'], ['ad', 'Reklam'], ['donation', 'Bağış'], ['task', 'Görev'], ['ticket', 'Bilet'], ['sponsor', 'Sponsor'], ['tournament', 'Turnuva'], ['expense', 'Gider']];
+const nf = (n: number) => Math.abs(Math.round(n)).toLocaleString('tr-TR');
+const ldate = (ts: number) => { const x = new Date(ts); return `${x.toLocaleDateString('tr-TR')} ${x.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`; };
+const fsz = (v: string) => (v.length > 12 ? 13 : v.length > 9 ? 16 : 20); // büyük tutarlarda otomatik küçülme
+function Metric({ icon, label, val, tone, sub }: { icon: React.ReactNode; label: string; val: string; tone: 'gold' | 'pos' | 'neg' | 'neu'; sub?: string }) {
+  return <div className={`kx-m ${tone}`}><span className="kx-mi">{icon}</span><div className="kx-mt"><small>{label}</small><b style={{ fontSize: fsz(val) }}>{val}<em> Altın</em></b>{sub && <small className="kx-sub">{sub}</small>}</div></div>;
+}
 export function LedgerBody({ embedded }: { embedded?: boolean }) {
-  const [filter, setFilter] = useState('all'); const [q, setQ] = useState(''); const [qq, setQq] = useState(''); const [page, setPage] = useState(1);
-  const l = useApi<any>(`/api/clan/ledger?filter=${filter}&q=${encodeURIComponent(qq)}&page=${page}&size=${embedded ? 12 : 15}`, [filter, qq, page]);
-  useEffect(() => { const i = setTimeout(() => { setQq(q); setPage(1); }, 300); return () => clearTimeout(i); }, [q]);
-  const d = l.d; const pages = d ? Math.max(1, Math.ceil(d.total / d.size)) : 1; const FL = embedded ? LFILTERS : FILTERS.map((f) => [f, t(`v2.f.${f}`)] as [string, string]);
-  const Net = ({ label, s }: { label: string; s: any }) => <div className="kl-net"><small className="mut">{label}</small><div style={{ color: s.net >= 0 ? '#34d27a' : '#e5484d', fontWeight: 700 }}>{s.net >= 0 ? '+' : ''}{money(s.net)}</div><small style={{ color: '#34d27a' }}>+{money(s.in)}</small> <small style={{ color: '#e5484d' }}>-{money(s.out)}</small></div>;
-  const when = (ts: number) => { const x = new Date(ts); return `${x.toLocaleDateString('tr-TR')} ${x.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`; };
-  return <><Status loading={l.loading && !d} err={l.err} />
-    {d && <div className="kl-grid"><div className="kl-side">
-      {!embedded && <><div className="card kl-vault"><small className="mut">{t('v2.vault')}</small><div className="gold" style={{ fontSize: 24, fontWeight: 700 }}>{money(d.balance)}</div><p className="sm mut">{t('v2.ledgerImmutable')}</p></div>
-        <div className="kl-nets"><Net label={t('v2.today')} s={d.stats.day} /><Net label={t('v2.week')} s={d.stats.week} /><Net label={t('v2.month')} s={d.stats.month} /></div><FinanceCenter /></>}
-      {embedded && <div className="kl-nets"><Net label={t('v2.today')} s={d.stats.day} /><Net label={t('v2.week')} s={d.stats.week} /><Net label={t('v2.month')} s={d.stats.month} /></div>}</div>
-      <div className="kl-main">
-        <div className="kl-chips">{FL.map(([f, lb]) => <button key={f} className={`btn sm ${filter === f ? '' : 'sec'}`} onClick={() => { setFilter(f); setPage(1); }}>{lb}</button>)}</div>
-        {!embedded && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('center.search')} />}
-        <div className="card kl-list">{d.rows.length === 0 && <p className="sm mut">{t('v2.noEntries')}</p>}
-          {d.rows.map((r: any) => { const inn = r.dir === 'in'; return <div key={r.id} className={`kl-row ${inn ? 'in' : 'out'}`}>
-            <span className="kl-av">{r.actorAvatar ? <Avatar id={r.actorAvatar} size={34} /> : <Icon name={inn ? 'coin' : 'wallet'} size={18} />}</span>
-            <div className="kl-tx"><b>{r.actorName || (inn ? 'Sistem' : 'Klan')}</b><small>{t(`v2.src.${r.source}`)} · {when(r.ts)}</small></div>
-            <b className="kl-am">{inn ? '+' : '-'}{money(r.amount)}</b></div>; })}
-          <div className="row2" style={{ gap: 6, justifyContent: 'center', marginTop: 8 }}><button className="btn sec sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button><small>{page}/{pages}</small><button className="btn sec sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>›</button></div></div></div></div>}</>;
+  const [period, setPeriod] = useState('week'); const [filter, setFilter] = useState('all'); const [q, setQ] = useState(''); const [qq, setQq] = useState(''); const [page, setPage] = useState(1); const [sel, setSel] = useState<any>(null); const [retry, setRetry] = useState(0);
+  const SZ = 10; const l = useApi<any>(`/api/clan/ledger?period=${period}&filter=${filter}&q=${encodeURIComponent(qq)}&page=${page}&size=${SZ}`, [period, filter, qq, page, retry]);
+  useEffect(() => { const i = setTimeout(() => { setQq(q.trim()); setPage(1); }, 300); return () => clearTimeout(i); }, [q]);
+  const d = l.d; const pages = d ? Math.max(1, Math.ceil(d.total / d.size)) : 1; const sm = d?.summary; const net = sm ? sm.net : 0;
+  const perLbl = LPER.find((x) => x[0] === period)?.[1] || ''; const typeLbl = LTYPE.find((x) => x[0] === filter)?.[1] || '';
+  return <div className="kx">
+    {l.err && !d && <div className="card kx-err"><p className="sm">{l.err}</p><button className="btn sm" onClick={() => setRetry((x) => x + 1)}>Tekrar dene</button></div>}
+    {l.loading && !d && <p className="sm mut">Yükleniyor…</p>}
+    {d && <>
+      <div className="kx-ms">
+        <Metric icon={<KIcon n="11_klan_kasasi" size={40} />} label="Klan kasası" val={nf(d.balance)} tone="gold" sub="Harcanabilir bakiye" />
+        <Metric icon={<Icon name="trend" size={22} />} label="Toplam gelir" val={`+${nf(sm.in)}`} tone="pos" sub={`${perLbl}${sm.filtered ? ` · ${typeLbl}` : ''}`} />
+        <Metric icon={<Icon name="wallet" size={22} />} label="Toplam gider" val={`-${nf(sm.out)}`} tone="neg" sub={`${perLbl}${sm.filtered ? ` · ${typeLbl}` : ''}`} />
+        <Metric icon={<Icon name="swap" size={22} />} label="Net değişim" val={`${net > 0 ? '+' : net < 0 ? '-' : ''}${nf(net)}`} tone={net > 0 ? 'pos' : net < 0 ? 'neg' : 'neu'} sub={`${perLbl}${sm.filtered ? ` · ${typeLbl} filtresi` : ''}`} />
+      </div>
+      <div className="kx-bar">
+        <div className="kx-seg" role="tablist" aria-label="Dönem">{LPER.map(([k, lb]) => <button key={k} role="tab" aria-selected={period === k} className={period === k ? 'on' : ''} onClick={() => { setPeriod(k); setPage(1); }}>{lb}</button>)}</div>
+        <div className="kx-chips" role="group" aria-label="Tür">{LTYPE.map(([k, lb]) => <button key={k} className={filter === k ? 'on' : ''} aria-pressed={filter === k} onClick={() => { setFilter(k); setPage(1); }}>{lb}</button>)}</div>
+        <input className="kx-q" value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} placeholder="İşlem ara..." aria-label="İşlem ara" />
+      </div>
+      {sm.filtered && <p className="sm mut kx-note">Özet kartları “{typeLbl}” filtresine göre hesaplandı; Klan kasası filtreden etkilenmez.</p>}
+      <div className="card kx-tbl"><div className="kx-th"><span>İşlem</span><span>Açıklama</span><span>Tarih / saat</span><span className="r">Tutar</span></div>
+        <div className="kx-body">
+          {d.rows.length === 0 && <p className="sm mut kx-empty">Bu dönemde ve filtrede işlem yok.</p>}
+          {d.rows.map((r: any) => { const inn = r.dir === 'in'; const desc = r.note || (inn ? '' : 'Gider'); return <button key={r.id} className={`kx-r ${inn ? 'in' : 'out'}`} onClick={() => setSel(r)} aria-label={`${SRC_TR[r.source] || r.source} ${inn ? '+' : '-'}${nf(r.amount)} Altın, ayrıntı`}>
+            <span className="kx-c1"><KIcon n={SRC_ICON[r.source] || '11_klan_kasasi'} size={30} /><b>{SRC_TR[r.source] || r.source}</b></span>
+            <span className="kx-c2">{r.actorName ? `${r.actorName}${desc ? ' · ' : ''}` : ''}{desc || (r.actorName ? '' : '—')}</span>
+            <span className="kx-c3">{ldate(r.ts)}</span><b className="kx-c4">{inn ? '+' : '-'}{nf(r.amount)} Altın</b></button>; })}
+        </div>
+        <div className="kx-pg"><button className="btn sec sm" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Önceki sayfa">‹</button><small>{page} / {pages} · {d.total} işlem</small><button className="btn sec sm" disabled={page >= pages} onClick={() => setPage(page + 1)} aria-label="Sonraki sayfa">›</button></div>
+      </div>
+      {!embedded && <FinanceCenter />}
+      <p className="sm mut kx-note">Kasa kayıtları değiştirilemez ve silinemez; düzeltme yalnız gerekçeli ters kayıtla yapılır.</p>
+    </>}
+    {sel && <Modal onClose={() => setSel(null)}><div className="kx-det" role="dialog" aria-label="İşlem ayrıntısı"><div className="kx-dh"><KIcon n={SRC_ICON[sel.source] || '11_klan_kasasi'} size={44} /><div><b>{SRC_TR[sel.source] || sel.source}</b><small>{ldate(sel.ts)}</small></div></div>
+      <dl>
+        <dt>İşlem no</dt><dd>{sel.id}</dd><dt>Kategori</dt><dd>{SRC_TR[sel.source] || sel.source}</dd>
+        <dt>Tutar</dt><dd className={sel.dir === 'in' ? 'pos' : 'neg'}>{sel.dir === 'in' ? '+' : '-'}{nf(sel.amount)} Altın</dd>
+        <dt>Kaynak / gönderen</dt><dd>{sel.actorName || 'Bilgi mevcut değil'}</dd>
+        <dt>Açıklama</dt><dd>{sel.note || 'Bilgi mevcut değil'}</dd>
+        <dt>Önceki bakiye</dt><dd>{typeof sel.prev === 'number' ? `${nf(sel.prev)} Altın` : 'Bilgi mevcut değil'}</dd><dt>Sonraki bakiye</dt><dd>{typeof sel.next === 'number' ? `${nf(sel.next)} Altın` : 'Bilgi mevcut değil'}</dd>
+        <dt>İlgili kayıt</dt><dd>{sel.ref || sel.reverses || 'Bilgi mevcut değil'}</dd>
+      </dl><button className="btn full" onClick={() => setSel(null)}>Kapat</button></div></Modal>}
+  </div>;
 }
 export function ClanLedger() { return <Page title={t('v2.ledger')} back><LedgerBody /></Page>; }
 

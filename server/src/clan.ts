@@ -8,6 +8,7 @@ import type { DonBank } from './donSrc';
 import { ClanApply, cleanNote, CHIPS, type AppSource, type AppRec } from './clanApply';
 
 export type LedgerSource = 'ad' | 'donation' | 'task' | 'ticket' | 'sponsor' | 'tournament' | 'expense' | 'prize' | 'refund' | 'reversal' | 'admin';
+const LEDGER_TR: Record<string, string> = { ad: 'Reklam desteği', donation: 'Bağış', task: 'Görev ödülü', ticket: 'Bilet', sponsor: 'Sponsor', tournament: 'Turnuva', prize: 'Turnuva ödülü', expense: 'Gider', refund: 'İade', reversal: 'Düzeltme', admin: 'Yönetici işlemi' };
 export interface LedgerEntry { id: string; seq: number; ts: number; dir: 'in' | 'out'; source: LedgerSource; amount: number; actor: number | null; anon: boolean; ref: string; prev: number; next: number; note: string; reverses?: string; verified: boolean; hash: string }
 interface LedgerDoc { entries: LedgerEntry[]; keys: Record<string, string> }
 export interface Member { userId: number; name: string; role: S.Role; joinedAt: number; lastActive: number }
@@ -460,17 +461,26 @@ export class ClanService {
     });
   }
   /** Üye: özet; yetkili: ayrıntı. Anonimleştirme: ayrıntı yetkisi yoksa aktör gizlenir. */
-  async ledgerView(uid: number, q: { filter?: string; search?: string; page?: number; size?: number }): Promise<any | Err> {
-    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const role = c.members[uid].role; const detail = this.can(c, uid, 'viewFinanceDetail'); const doc = await this.ledgerDoc(c.id);
+  async ledgerView(uid: number, q: { filter?: string; search?: string; page?: number; size?: number; period?: string }): Promise<any | Err> {
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const detail = this.can(c, uid, 'viewFinanceDetail'); const doc = await this.ledgerDoc(c.id);
     const map: Record<string, LedgerSource[]> = { all: [], ad: ['ad'], donation: ['donation'], task: ['task'], ticket: ['ticket'], sponsor: ['sponsor'], tournament: ['tournament', 'prize'], expense: ['expense'] };
-    const f = q.filter && q.filter !== 'all' ? q.filter : 'all'; let rows = doc.entries.filter((e) => (f === 'all' ? true : f === 'expense' ? e.dir === 'out' : (map[f] || []).includes(e.source)));
-    const s = (q.search || '').toLowerCase().trim(); if (s) rows = rows.filter((e) => e.id.toLowerCase().includes(s) || e.note.toLowerCase().includes(s) || e.source.includes(s) || e.ref.toLowerCase().includes(s));
-    const size = Math.min(100, Math.max(1, q.size || 20)); const page = Math.max(1, q.page || 1); const total = rows.length; rows = [...rows].reverse().slice((page - 1) * size, page * size);
-    const t = this.now(); const dk = S.istDay(t), wk = S.weekKey(t), mk = S.monthKey(t); const sum = (pred: (e: LedgerEntry) => boolean) => { let i = 0, o = 0; for (const e of doc.entries) if (pred(e)) e.dir === 'in' ? (i += e.amount) : (o += e.amount); return { in: i, out: o, net: i - o }; };
+    const f = q.filter && q.filter !== 'all' ? q.filter : 'all'; const per = q.period === 'day' || q.period === 'week' || q.period === 'month' ? q.period : 'all';
+    /* V4.3.164: gün/hafta/ay sınırları SUNUCUDA, mevcut Europe/Istanbul standardıyla (istDay/weekKey/monthKey) hesaplanır; cihaz saati kullanılmaz. */
+    const t = this.now(); const dk = S.istDay(t), wk = S.weekKey(t), mk = S.monthKey(t);
+    const inPer = (e: LedgerEntry) => per === 'all' || (per === 'day' ? S.istDay(e.ts) === dk : per === 'week' ? S.weekKey(e.ts) === wk : S.monthKey(e.ts) === mk);
+    const byType = (e: LedgerEntry) => (f === 'all' ? true : f === 'expense' ? e.dir === 'out' : (map[f] || []).includes(e.source));
+    const sum = (pred: (e: LedgerEntry) => boolean) => { let i = 0, o = 0, n = 0; for (const e of doc.entries) if (pred(e)) { n++; e.dir === 'in' ? (i += e.amount) : (o += e.amount); } return { in: i, out: o, net: i - o, count: n }; };
+    const summary = { ...sum((e) => inPer(e) && byType(e)), period: per, filter: f, filtered: f !== 'all' };
     const stats = { day: sum((e) => S.istDay(e.ts) === dk), week: sum((e) => S.weekKey(e.ts) === wk), month: sum((e) => S.monthKey(e.ts) === mk) };
+    let rows = doc.entries.filter((e) => inPer(e) && byType(e));
+    const nameOf = async (a: number) => (this.names ? await this.names.name(a, c.members[a]?.name) : c.members[a]?.name || `#${a}`);
+    const s = (q.search || '').toLowerCase().trim();
+    if (s) { const names = new Map<number, string>(); for (const e of rows) if (e.actor && !e.anon && detail && !names.has(e.actor)) names.set(e.actor, String(await nameOf(e.actor)).toLowerCase());
+      rows = rows.filter((e) => e.id.toLowerCase().includes(s) || e.note.toLowerCase().includes(s) || e.source.includes(s) || (LEDGER_TR[e.source] || '').toLowerCase().includes(s) || (detail && e.ref.toLowerCase().includes(s)) || (!!e.actor && !e.anon && detail && (names.get(e.actor) || '').includes(s))); }
+    const size = Math.min(100, Math.max(1, q.size || 20)); const page = Math.max(1, q.page || 1); const total = rows.length; rows = [...rows].reverse().slice((page - 1) * size, page * size);
     const view = rows.map((e) => ({ id: e.id, ts: e.ts, dir: e.dir, source: e.source, amount: e.amount, prev: e.prev, next: e.next, verified: e.verified, ref: detail ? e.ref : undefined, note: detail ? e.note : '', actor: detail && !e.anon ? e.actor : null, reverses: e.reverses }));
-    const nm = new Map<number, { name: string; avatar: string }>(); for (const r of view) { const a = r.actor; if (a && !nm.has(a)) nm.set(a, { name: this.names ? await this.names.name(a, c.members[a]?.name) : c.members[a]?.name || `#${a}`, avatar: ((await this.store.kvGet(`avatar:${a}`)) as string | undefined) || '' }); }
-    return { balance: c.balance, stats, rows: view.map((r) => ({ ...r, actorName: r.actor ? nm.get(r.actor)?.name : undefined, actorAvatar: r.actor ? nm.get(r.actor)?.avatar : undefined })), total, page, size, detail };
+    const nm = new Map<number, { name: string; avatar: string }>(); for (const r of view) { const a = r.actor; if (a && !nm.has(a)) nm.set(a, { name: await nameOf(a), avatar: ((await this.store.kvGet(`avatar:${a}`)) as string | undefined) || '' }); }
+    return { balance: c.balance, stats, summary, period: per, filter: f, serverNow: t, rows: view.map((r) => ({ ...r, actorName: r.actor ? nm.get(r.actor)?.name : undefined, actorAvatar: r.actor ? nm.get(r.actor)?.avatar : undefined })), total, page, size, detail };
   }
 
   // ---------------------------------------------------------------- gün/hafta durumu ve görevler

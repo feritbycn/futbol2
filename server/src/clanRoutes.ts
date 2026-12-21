@@ -59,7 +59,7 @@ export function registerClan(app: express.Express, svc: ClanService, auth: expre
   R.get('/clan/tasks/history', async (req, res) => send(res, await svc.taskHistory(uid(req))));
   R.post('/clan/donate', async (req, res) => { const b = S1(z.object({ amount: z.number().int(), key: z.string().min(8).max(64).optional() }), req, res); if (!b) return; send(res, await svc.donate(uid(req), b.amount, b.key)); });
   R.get('/clan/tasks', async (req, res) => send(res, await svc.tasksView(uid(req))));
-  R.get('/clan/ledger', async (req, res) => send(res, await svc.ledgerView(uid(req), { filter: String(req.query.filter || 'all'), search: String(req.query.q || ''), page: Number(req.query.page) || 1, size: Number(req.query.size) || 20 })));
+  R.get('/clan/ledger', async (req, res) => send(res, await svc.ledgerView(uid(req), { filter: String(req.query.filter || 'all'), search: String(req.query.q || '').slice(0, 60), period: String(req.query.period || 'all'), page: Number(req.query.page) || 1, size: Number(req.query.size) || 20 })));
   R.post('/clan/spend', async (req, res) => { const b = S1(z.object({ amount: z.number().int(), note: z.string().max(80) }), req, res); if (!b) return; send(res, await svc.spend(uid(req), b.amount, b.note)); });
   R.post('/clan/vote', async (req, res) => { const b = S1(z.object({ id: z.string(), yes: z.boolean() }), req, res); if (!b) return; send(res, await svc.vote(uid(req), b.id, b.yes)); });
   R.post('/clan/tag', async (req, res) => { const b = S1(z.object({ tag: z.string().min(1).max(8) }), req, res); if (!b) return; const r = await svc.setTag(uid(req), b.tag); res.status('error' in r ? (r.error === 'forbidden' ? 403 : 400) : 200).json(r); });
