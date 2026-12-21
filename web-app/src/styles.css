@@ -3169,3 +3169,12 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .cc-card{padding:7px 9px}
 .cc-note{font-size:10px}
 @media (orientation:portrait){.cc-grid{grid-template-columns:1fr}.cc-cell{min-height:34px}}
+
+/* V4.3.171: klan üye listesi — isimler sığsın (sarar), rozet her zaman görünsün; sohbet yan listesi */
+.cl3-th,.cl3-tr{grid-template-columns:minmax(170px,3.2fr) .9fr .5fr .7fr .7fr .9fr 40px}
+.cl3-tr>span.cl3-nmc{display:flex;align-items:center;gap:6px;flex-wrap:wrap;overflow:visible;white-space:normal;text-overflow:clip}
+.cl3-nmc b{overflow-wrap:anywhere;white-space:normal}
+.cl3-sd{display:flex;align-items:center;gap:6px;font-size:12px;min-width:0}
+.cl3-sdn{display:flex;flex-direction:column;min-width:0;flex:1}
+.cl3-sdnm{overflow-wrap:anywhere;line-height:1.2}
+.cl3-sdn small{font-size:10px;line-height:1.2}
