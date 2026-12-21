@@ -5,7 +5,7 @@ import type { Store } from './store';
 export const SUG_STATES = ['reviewing', 'approved', 'rejected', 'merged', 'voting', 'won', 'developing', 'shipped'] as const;
 export type SugState = (typeof SUG_STATES)[number];
 export const SUG_TR: Record<SugState, string> = { reviewing: 'İnceleniyor', approved: 'Onaylandı', rejected: 'Reddedildi', merged: 'Birleştirildi', voting: 'Oylamada', won: 'Oylamayı Kazandı', developing: 'Geliştiriliyor', shipped: 'Oyuna Eklendi' };
-export type PollState = 'active' | 'ended' | 'cancelled';
+export type PollState = 'scheduled' | 'active' | 'ended' | 'cancelled';
 export interface CvCfg { enabled: boolean; minLevel: number; defaultDays: number; defaultCount: number; suggestMax: number }
 export const CV_DEFAULTS: CvCfg = { enabled: false, minLevel: 5, defaultDays: 7, defaultCount: 3, suggestMax: 3 };
 export interface Sug { id: string; uid: number; username: string; title: string; desc: string; state: SugState; at: number; updatedAt: number; mergedInto?: string; note?: string; pollId?: string }
@@ -73,21 +73,21 @@ export class CommunityVote {
   }
   async create(p: any, by: string): Promise<{ ok: true; poll: Poll } | Err> {
     return this.lock(async () => {
-      const c = await this.cfg(); const t = this.now(); const polls = await this.polls(); if (polls.some((x) => x.state === 'active')) return { error: 'poll_active' };
+      const c = await this.cfg(); const t = this.now(); const polls = await this.polls(); if (polls.some((x) => x.state === 'active' || x.state === 'scheduled')) return { error: 'poll_active' };
       const title = clean(p?.title, 80), desc = clean(p?.desc, 400); if (title.length < 4) return { error: 'invalid:title' }; if (desc.length < 4) return { error: 'invalid:desc' };
       const ids: string[] = Array.isArray(p?.options) ? [...new Set<string>(p.options.map(String))] : []; if (ids.length < 2 || ids.length > 6) return { error: 'invalid:options' };
       const sugs = await this.sugs(); for (const id of ids) { const s = sugs.find((x) => x.id === id); if (!s || s.state !== 'approved') return { error: 'option_not_approved' }; }
       const startAt = p?.startAt ? Number(p.startAt) : t; const days = p?.days !== undefined ? Number(p.days) : c.defaultDays; const endAt = p?.endAt ? Number(p.endAt) : startAt + days * DAY;
-      if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt <= startAt || endAt - startAt > 60 * DAY) return { error: 'invalid:dates' }; if (startAt > t + 60_000) return { error: 'start_in_future_unsupported' };
+      if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt <= startAt || endAt - startAt > 60 * DAY) return { error: 'invalid:dates' }; if (startAt > t + 90 * DAY) return { error: 'invalid:dates' };
       const minLevel = p?.minLevel !== undefined ? Number(p.minLevel) : c.minLevel; if (!Number.isInteger(minLevel) || minLevel < 1 || minLevel > 100) return { error: 'invalid:minLevel' };
-      const poll: Poll = { id: `P${t.toString(36)}${Math.floor(Math.random() * 1e3).toString(36)}`, title, desc, options: ids, startAt: Math.min(startAt, t), endAt, state: 'active', minLevel, createdBy: by, createdAt: t };
+      const poll: Poll = { id: `P${t.toString(36)}${Math.floor(Math.random() * 1e3).toString(36)}`, title, desc, options: ids, startAt: startAt > t + 60_000 ? startAt : Math.min(startAt, t), endAt, state: startAt > t + 60_000 ? 'scheduled' : 'active', minLevel, createdBy: by, createdAt: t };
       polls.push(poll); await this.savePolls(polls); for (const s of sugs) if (ids.includes(s.id)) { s.state = 'voting'; s.pollId = poll.id; s.updatedAt = t; } await this.saveSugs(sugs);
       this.au('cvote.create', by, poll.id, title, null, { options: ids, endAt, minLevel }); return { ok: true as const, poll };
     });
   }
   async cancel(id: string, reason: string, by: string): Promise<{ ok: true } | Err> {
     return this.lock(async () => {
-      const r = clean(reason, 300); if (r.length < 3) return { error: 'reason_required' }; const polls = await this.polls(); const p = polls.find((x) => x.id === id); if (!p || p.state !== 'active') return { error: 'not_active' };
+      const r = clean(reason, 300); if (r.length < 3) return { error: 'reason_required' }; const polls = await this.polls(); const p = polls.find((x) => x.id === id); if (!p || (p.state !== 'active' && p.state !== 'scheduled')) return { error: 'not_active' };
       p.state = 'cancelled'; p.cancelReason = r; p.endedAt = this.now(); p.final = await this.tally(p); await this.savePolls(polls); await this.releaseOptions(p); this.au('cvote.cancel', by, id, r, null, { final: p.final }); return { ok: true as const };
     });
   }
@@ -106,7 +106,7 @@ export class CommunityVote {
   }
   /** Zamanlayıcı: süresi dolan oylamaları kapatır. */
   async settle(): Promise<void> {
-    await this.lock(async () => { const t = this.now(); const polls = await this.polls(); let ch = false; const done: Poll[] = []; for (const p of polls) if (p.state === 'active' && t >= p.endAt) { await this.finish(p, false); done.push(p); ch = true; } if (ch) await this.savePolls(polls); for (const p of done) await this.after(p); });
+    await this.lock(async () => { const t = this.now(); const polls = await this.polls(); let ch = false; const done: Poll[] = []; for (const p of polls) if (p.state === 'scheduled' && t >= p.startAt) { p.state = 'active'; ch = true; this.au('cvote.start', 'system', p.id, p.title, null, { scheduled: true }); } for (const p of polls) if (p.state === 'active' && t >= p.endAt) { await this.finish(p, false); done.push(p); ch = true; } if (ch) await this.savePolls(polls); for (const p of done) await this.after(p); });
   }
   private view(p: Poll, sugs: Sug[], f: Record<string, number>, showCounts: boolean) {
     const total = Object.values(f).reduce((a, b) => a + b, 0);
@@ -120,7 +120,7 @@ export class CommunityVote {
     if (act) { const v = ((await this.store.kvGet(this.votesKey(act.id))) as Record<string, string> | undefined) || {}; voted = v[String(uid)] || null; const f = await this.tally(act);
       out.active = { ...this.view(act, sugs, f, !!voted), voted, canVote: lvl >= act.minLevel && !voted, eligible: lvl >= act.minLevel, left: Math.max(0, act.endAt - t), optionsCount: act.options.length };
       try { if (lvl >= act.minLevel) await this.notify?.(uid, `cvs:${act.id}`, 'cvoteStart', { title: act.title }); } catch { /* bildirim hatası akışı bozmaz */ } }
-    const hist = polls.filter((x) => x.state !== 'active').sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0)).slice(0, 20); const hv: any[] = [];
+    const hist = polls.filter((x) => x.state !== 'active' && x.state !== 'scheduled').sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0)).slice(0, 20); const hv: any[] = [];
     for (const p of hist) { hv.push(this.view(p, sugs, p.final || (await this.tally(p)), true)); try { if (p.state === 'ended' && lvl >= p.minLevel) await this.notify?.(uid, `cve:${p.id}`, 'cvoteEnd', { title: p.title }); } catch { /* */ } }
     out.history = hv; return out;
   }
