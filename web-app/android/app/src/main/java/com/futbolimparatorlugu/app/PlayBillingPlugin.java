@@ -54,7 +54,7 @@ public class PlayBillingPlugin extends Plugin implements com.android.billingclie
             try {
                 List<QueryProductDetailsParams.Product> list = new ArrayList<>();
                 for (int i = 0; i < ids.length() && i < 20; i++) list.add(QueryProductDetailsParams.Product.newBuilder().setProductId(ids.getString(i)).setProductType(BillingClient.ProductType.INAPP).build());
-                client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(list).build(), (br, details) -> {
+                client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(list).build(), (br, qres) -> { List<ProductDetails> details = qres == null ? null : qres.getProductDetailsList(); // Billing 8: sonuç QueryProductDetailsResult
                     JSArray out = new JSArray();
                     if (br.getResponseCode() == BillingClient.BillingResponseCode.OK && details != null) {
                         for (ProductDetails d : details) {
@@ -75,7 +75,7 @@ public class PlayBillingPlugin extends Plugin implements com.android.billingclie
         ready(() -> {
             try {
                 List<QueryProductDetailsParams.Product> list = Collections.singletonList(QueryProductDetailsParams.Product.newBuilder().setProductId(id).setProductType(BillingClient.ProductType.INAPP).build());
-                client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(list).build(), (br, details) -> {
+                client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(list).build(), (br, qres) -> { List<ProductDetails> details = qres == null ? null : qres.getProductDetailsList(); // Billing 8: sonuç QueryProductDetailsResult
                     if (br.getResponseCode() != BillingClient.BillingResponseCode.OK || details == null || details.isEmpty()) { call.reject("failed"); return; }
                     bridge.saveCall(call); buyCall = call;
                     List<BillingFlowParams.ProductDetailsParams> pl = Collections.singletonList(BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details.get(0)).build());

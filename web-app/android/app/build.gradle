@@ -37,7 +37,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    implementation "com.android.billingclient:billing:7.1.1" // V4.3.154: Play Faturalandırma (PlayBillingPlugin)
+    implementation "com.android.billingclient:billing:8.0.0" // V4.3.163 (Play 8.0.0+ ister; V4.3.154: Play Faturalandırma (PlayBillingPlugin)
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
