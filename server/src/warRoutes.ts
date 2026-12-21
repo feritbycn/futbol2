@@ -2,7 +2,7 @@ import express from 'express';
 import { z } from 'zod';
 import { WarService } from './war';
 
-const code = (e: string) => (e === 'forbidden' || e === 'not_in_roster' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'already_queued' || e === 'player_busy' || e === 'not_enough_free' || e === 'war_active' || e === 'daily_limit' || e === 'locked' || e === 'already_played' ? 409 : 400);
+const code = (e: string) => (e === 'in_match' || e === 'rate_limited' ? 429 : e === 'forbidden' || e === 'not_in_roster' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'already_queued' || e === 'player_busy' || e === 'not_enough_free' || e === 'war_active' || e === 'daily_limit' || e === 'locked' || e === 'already_played' ? 409 : 400);
 export function registerWar(app: express.Express, war: WarService, auth: express.RequestHandler) {
   const R = express.Router(); R.use(auth);
   const uid = (req: express.Request) => (req as any).user.id as number;
@@ -21,6 +21,9 @@ export function registerWar(app: express.Express, war: WarService, auth: express
   R.get('/history', async (req, res) => send(res, await war.historyOf(uid(req), Number(req.query.n) || 20, Number(req.query.before) || undefined)));
   R.put('/prefs', async (req, res) => { const b = body(z.object({ autoPick: z.boolean() }), req, res); if (b) send(res, await war.setAutoPick(uid(req), b.autoPick)); });
   R.get('/table', async (req, res) => send(res, await war.table(uid(req))));
+  R.post('/team-squad', async (req, res) => send(res, await war.submitSquad(uid(req), req.body)));
+  R.get('/team-squad', async (req, res) => { const sn = await war.snaps.get(uid(req)); res.json({ power: sn?.power ?? null, rev: sn?.rev ?? 0, at: sn?.at ?? 0, bans: await war.pbanOf(uid(req)) }); });
+  R.get('/:id/fx', async (req, res) => send(res, await war.fxOf(uid(req), req.params.id)));
   R.get('/:id/analysis', async (req, res) => send(res, await war.analysis(uid(req), req.params.id)));
   R.get('/:id', async (req, res) => send(res, await war.view(uid(req), req.params.id)));
   R.post('/:id/start', async (req, res) => send(res, await war.startMatch(uid(req), req.params.id)));

@@ -87,6 +87,7 @@ import { GiftCodeScreen } from './screens/giftCode';
 import { ManagerCareer } from './screens/managerCareer';
 import { ComplaintsScreen } from './screens/complaints';
 import { ModApplyScreen } from './screens/modApply';
+import { useWarSquadSync } from './game/warSquad';
 import { TrainXferScreen } from './screens/trainXfer';
 import { TransferWindowScreen } from './screens/transferWindow';
 import { Jobs } from './screens/jobs';
@@ -163,7 +164,7 @@ export function App() {
   useEffect(() => { const t = setInterval(() => { try { if (AS.blocked()) setGuardHit(true); } catch { /* */ } }, 15000); return () => clearInterval(t); }, []);
   useEffect(() => { const run = () => { if (!document.hidden && getSess()) void syncGmInbox(); }; const first = setTimeout(run, 4000); const t = setInterval(run, 45_000); return () => { clearTimeout(first); clearInterval(t); }; }, []); // Global Pazar teslimatı: satılan/alınan futbolcular kayıtlara işlenir
   const ban = React.useSyncExternalStore(subscribeBan, getBan);
-  const screen = useStore((s) => s.screen), save = useStore((s) => s.save);
+  const screen = useStore((s) => s.screen), save = useStore((s) => s.save); useWarSquadSync();
   useEffect(() => { const run = () => { if (document.hidden || !getSess()) return; void refreshMe().then(() => { const m = useStaff.getState().me; const key = `${m?.role || ''}|${(m?.perms || []).length}`; if ((window as any).__staffKey !== key) { (window as any).__staffKey = key; clearTags(); } }); }; run(); const iv = setInterval(run, 45_000); document.addEventListener('visibilitychange', run); return () => { clearInterval(iv); document.removeEventListener('visibilitychange', run); }; }, []);
   useEffect(() => { const run = async () => { if (document.hidden || !getSess()) return; if (!(await loadAnn())) return; const st = useStore.getState(); if (st.save && needsSync(st.save as any, annList())) st.mutate((x: any) => { syncLog(x, annList()); }); }; const first = setTimeout(() => void run(), 2500); const i = setInterval(() => void run(), 120_000); const v = () => { if (!document.hidden) void run(); }; document.addEventListener('visibilitychange', v); return () => { clearTimeout(first); clearInterval(i); document.removeEventListener('visibilitychange', v); }; }, [!!save]); // V4.3.112: duyurular → bildirim günlüğü (tek seferlik)
   useEffect(() => { const run = () => { const st = useStore.getState(); const sv: any = st.save; if (document.hidden || !getSess() || !sv || sv.guest) return; void api('POST', '/api/me/level', { level: sv.managerLevel, xp: sv.xp ?? 0 }); }; const first = setTimeout(run, 4000); const i = setInterval(run, 300_000); return () => { clearTimeout(first); clearInterval(i); }; }, [!!save]); // V4.3.113: sunucu doğrulamalı menajer seviyesi düzenli eşitlenir (yalnız klan merkezinde değil)

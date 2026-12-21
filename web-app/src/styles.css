@@ -3256,3 +3256,7 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 
 /* V4.3.180: klan maçı bildirimi — normal MatchToast + çapraz kılıçlı kalkan; yalnız kapsül dokunulabilir */
 .mt-clan{flex:none;width:22px;height:22px;object-fit:contain;margin-left:2px}.mt .mt-click,.mt.mt-click{pointer-events:auto;cursor:pointer}
+
+/* V4.3.181: klan maçı raporu */
+.wrp{display:flex;flex-direction:column;gap:8px}.wrp-h{display:flex;align-items:center;gap:8px;color:#ffd34e}.wrp-sc{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border:1px solid #c9a24a;border-radius:12px;background:#0b1a33}.wrp-sc b{font-size:28px}
+.wrp-t{display:flex;flex-direction:column;gap:3px;margin-top:4px}.wrp-r{display:flex;gap:8px;align-items:center;font-size:12px}

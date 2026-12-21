@@ -6,6 +6,7 @@ import { useStore } from '../game/store';
 import { CT } from '../game/careerTime';
 import * as LR from '../game/liveRender';
 import { Modal } from '../ui/common';
+import { WarReport } from '../ui/WarReport';
 import { commentary, evIcon, VarCard } from './match';
 
 /** V4.3.105 — Klan savaşı maçı: normal canlı maç ekranının aynısı (saha, istatistik, olay akışı). Sonuç SUNUCUDA belirlenmiştir; burada sunucunun gönderdiği kadro/seed ile
@@ -26,7 +27,7 @@ export function WarLive() {
   const bg = liveBg ? WB.startWarBg({ key: params.key || `w${params.at}`, cfg: params.cfg as MatchConfig, side: params.side || 'home', title: params.title, at: params.at, skew: params.skew, tags: params.tags, crests: params.crests }) : null;
   if (bg) R.current = bg as any;
   if (!R.current && cfg) { const e = new MatchEngine(cfg); const f = e.frame(); R.current = { e, prev: f, cur: f, acc: 0, evs: [] }; }
-  const [paused, setPaused] = useState(false); const [speed, setSpeed] = useState(1); const [, ui] = useState(0); const [rtab, setRtab] = useState<'stats' | 'ev'>('stats'); const [panel, setPanel] = useState(''); const [exit, setExit] = useState(false); const [confirmSkip, setConfirmSkip] = useState(false);
+  const [paused, setPaused] = useState(false); const [speed, setSpeed] = useState(1); const [, ui] = useState(0); const [rtab, setRtab] = useState<'stats' | 'ev'>('stats'); const [panel, setPanel] = useState(''); const [exit, setExit] = useState(false); const [repClosed, setRepClosed] = useState(false); const [confirmSkip, setConfirmSkip] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null); const wrap = useRef<HTMLDivElement>(null); const ctl = useRef({ paused: false, speed: 1 }); ctl.current = { paused: paused || exit || !!panel || confirmSkip, speed };
   const take = (n: number) => { const r = R.current!; const out: MatchEvent[] = []; for (let i = 0; i < n && !r.e.done; i++) { const st = r.e.step(); r.prev = r.cur; r.cur = st.frame; for (const ev of st.events) out.push(ev); } if (out.length) r.evs = [...out.slice().reverse(), ...r.evs].slice(0, 300); };
   useEffect(() => { if (!R.current || bg) return; const tps = warTps(watch); let last = performance.now(); const id = setInterval(() => { const r = R.current!; const now = performance.now(); const dt = Math.min(0.5, (now - last) / 1000); last = now; if (ctl.current.paused || document.hidden || r.e.done) return; r.acc += dt * tps * ctl.current.speed; const n = Math.floor(r.acc); if (n > 0) { r.acc -= n; take(Math.min(n, 400)); } ui((x) => x + 1); }, 100); return () => clearInterval(id); }, [watch]);
@@ -42,6 +43,7 @@ export function WarLive() {
   const skip = () => { const r = R.current!; let g = 0; while (!r.e.done && g++ < 20000) take(200); r.acc = 0; ui((x) => x + 1); };
   return (
     <div className="app lv" style={{ height: '100%' }} data-testid="war-live">
+      {done && !repClosed && !!params.key && params.key.startsWith('war:') && <WarReport k={params.key.slice(4)} onClose={() => setRepClosed(true)} />}
       {exit && <Modal onClose={() => setExit(false)}><h3 style={{ marginTop: 0 }}>{tr ? 'Maçtan çık' : 'Leave match'}</h3><p className="sm mut">{bg ? (tr ? 'Maç arka planda devam eder; goller bildirim olarak gelir ve üst çubuktan geri dönebilirsin.' : 'The match keeps playing in the background; goals arrive as notifications and you can return from the top bar.') : (tr ? 'Maçın sonucu sunucuda belirlendi; çıkınca kaybolmaz.' : 'The result is already decided on the server; leaving does not lose it.')}</p><button className="btn full" onClick={() => { setExit(false); back(); }}>{tr ? 'Çık' : 'Leave'}</button><button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setExit(false)}>{tr ? 'Maça dön' : 'Back to match'}</button></Modal>}
       <div className="lv-top"><button className="btn sm sec lv-exit" onClick={() => (done ? back() : setExit(true))} aria-label={tr ? 'Çık' : 'Exit'}>← {tr ? 'Çık' : 'Exit'}</button>
         <div className="lv-mid"><small className="lv-org">{params.title || (tr ? 'Klan Savaşı' : 'Clan War')}</small><div className="lv-score"><b className="sm">{home.short}</b><span className="big lv-sc">{sc[0]} - {sc[1]}</span><b className="sm">{away.short}</b></div></div>
