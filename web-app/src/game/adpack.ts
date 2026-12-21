@@ -3,7 +3,7 @@
 import type { Save } from './state';
 import * as P from './packs';
 import { api, getSess } from './online';
-import { adMode } from './ads';
+import { adMode, showForNonce } from './ads';
 
 export interface AdState { enabled: boolean; daily: number; used: number; left: number; pending: number; resetAt: number; odds: { label: string; pct: number }[]; cfgv: number; grants: { id: string; gen: number; seed: string; gender: 'M' | 'F' }[] }
 export const adPackState = async (): Promise<AdState | null> => { if (!getSess()) return null; const r = await api<AdState>('GET', '/api/adpack/state'); return r.ok ? r.data : null; };
@@ -23,7 +23,8 @@ export async function watch(mut: (f: (s: Save) => any) => any, gender: 'M' | 'F'
   setBusy?.('ad');
   try {
     if (mode === 'native') {
-      let shown = false; try { const p = nativePlugin(); const sess: any = getSess(); await p.prepareRewardVideoAd({ adId: undefined, ssv: { userId: String(sess?.id ?? sess?.user?.id ?? sess?.userId ?? ''), customData: nonce } }); const r = await p.showRewardVideoAd(); shown = !!(r && (r.rewarded ?? r.amount ?? true)); } catch { shown = false; }
+      /* V4.3.169: önceden adId verilmeden hazırlanıyordu → eklenti varsayılan (Google test) birimini kullanıyor, SSV'de ad_unit uyuşmayıp ödül hiç yazılmıyordu ('Doğrulanıyor' takılması). Diğer reklam akışlarıyla aynı yol: doğru birim + olay dinleme. */
+      const shown = (await showForNonce(nonce)) === 'shown';
       if (!shown) { await release(); return { ok: false, err: 'no_fill' }; } // yüklenemedi / kapatıldı / yarım: hak tüketilmez
     } else { await sleep(5000); const c = await api('POST', '/api/adpack/commit', { nonce, tx: nonce.slice(1, 17) }); if (!c.ok) { await release(); return { ok: false, err: 'ads_unavailable' }; } }
     setBusy?.('verify'); const until = Date.now() + 60_000; // V4.3.161: SSV gecikmesine karşı 60 sn bekle; sonrası kart ekranı 4 sn'de bir yoklar
