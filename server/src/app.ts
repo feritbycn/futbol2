@@ -178,7 +178,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.189' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.190' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -716,6 +716,8 @@ export function createApp(store: Store, cfg: Cfg) {
   app.put('/admin/cvote/sug/:id', admin, async (q, r) => cvSend(r, await cvote.moderate(String(q.params.id), q.body || {}, who(q))));
   app.post('/admin/cvote/poll', admin, async (q, r) => cvSend(r, await cvote.create(q.body || {}, who(q))));
   app.post('/admin/cvote/poll/:id/end', admin, async (q, r) => cvSend(r, await cvote.end(String(q.params.id), who(q))));
+  app.post('/admin/cvote/poll/:id/pause', admin, async (q, r) => cvSend(r, await cvote.pause(String(q.params.id), String(q.body?.reason || ''), who(q))));
+  app.post('/admin/cvote/poll/:id/resume', admin, async (q, r) => cvSend(r, await cvote.resume(String(q.params.id), who(q))));
   app.post('/admin/cvote/poll/:id/cancel', admin, async (q, r) => cvSend(r, await cvote.cancel(String(q.params.id), String(q.body?.reason || ''), who(q))));
   app.get('/admin/cvote/rank', admin, async (q, r) => r.json({ items: await cvote.rank(String(q.query.period || 'all')) }));
   app.get('/admin/cvote/user/:uid', admin, async (q, r) => r.json(await cvote.userHistory(Number(q.params.uid))));
