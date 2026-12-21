@@ -3289,3 +3289,19 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .pf2-f{flex:none;display:grid!important;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-height:420px){.pf2{gap:4px}.pf2-l img{height:min(28dvh,100px)}.pf2-r{gap:4px;font-size:12px}.pf2-r .card{padding:4px 10px}.pf2-r .row{line-height:1.25}.pf2-l h3{font-size:14px;margin:0}.pf2-pr{font-size:15px;margin-top:2px}.pf2-f .btn{min-height:38px}}
 @media (max-width:480px) and (orientation:portrait){.pf2-b{grid-template-columns:35% 65%!important}.pf2-l img{height:90px}}
+
+/* V4.3.189: Topluluk Oylaması ekranı — tam genişlik kompakt bilgi paneli + eşit üç sütun kart ızgarası */
+.cv-wrap{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.cv-wrap .card{margin:0}
+.cv-head{display:flex;align-items:center;gap:10px;padding:8px 12px;flex-wrap:wrap}.cv-ht{flex:1;min-width:160px}.cv-ht b{font-size:15px}.cv-ht .sm{margin-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cv-chips{display:flex;gap:6px;flex-wrap:wrap}.cv-chips .cv-chip{padding:3px 9px}
+.cv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch}
+@media (max-width:640px) and (orientation:portrait){.cv-grid{grid-template-columns:1fr}}
+.cv-opt{display:flex;flex-direction:column;gap:3px;padding:10px 12px;min-width:0;height:100%}
+.cv-ot{font-size:15px;line-height:1.25;min-height:2.5em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cv-by{min-height:1.3em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-od{flex:1;min-height:3.6em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cv-st{margin-top:2px}.cv-opt .cv-bar{margin:3px 0 6px}
+.cv-btn{min-height:36px;padding:4px 12px;font-size:14px;width:100%}
+.cv-opt.mine{border:2px solid #2ecc71;box-shadow:0 0 0 1px #2ecc7144}.cv-done:disabled{background:#1f7a4a;color:#eafff3;opacity:1}
+.cv-hist .cv-hgrid{margin-top:6px}.cv-hopt{border:1px solid #1d3a7a;border-radius:12px;padding:8px;min-width:0}.cv-hopt.win{border:2px solid #ffd34e;box-shadow:0 0 10px #ffd34e44}

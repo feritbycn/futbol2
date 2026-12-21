@@ -24,6 +24,7 @@ export function CommunityVoteHome() {
     <button className="ann-btn" onClick={(e) => { e.stopPropagation(); go('communityVote'); }}>{a.voted ? L('Sonuçları Gör', 'See Results') : L('Oy Kullan', 'Vote')} {cvDot(d) && <i className="cv-dot" aria-label={L('Oy kullanmadın', 'Not voted')} />}<span aria-hidden="true">›</span></button></div>;
 }
 
+function Trophy() { return <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style={{ marginRight: 3, verticalAlign: '-2px' }}><path d="M7 4h10v3a5 5 0 0 1-10 0V4Zm-3 1h3v2a3 3 0 0 1-3-2Zm16 0h-3v2a3 3 0 0 0 3-2ZM11 13h2v3h3v2H8v-2h3v-3Z" fill="currentColor" /></svg>; }
 function Bar({ pct }: { pct: number }) { return <div className="cv-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>; }
 const STC: Record<string, string> = { reviewing: '#e6c35c', approved: '#4cc38a', voting: '#5aa9ff', won: '#ffd34e', developing: '#ff9f43', shipped: '#4cc38a', rejected: '#e0584f', merged: '#9aa7bd' };
 
@@ -33,24 +34,27 @@ export function VoteTab() {
   if (!d) return <div className="card sm mut">…</div>;
   if (!d.enabled) return <div className="card sm mut">{L('Topluluk oylaması şu an kapalı.', 'Community voting is closed.')}</div>;
   const a = d.active; if (!a) return <div className="card sm mut">{L('Şu an aktif bir oylama yok. Önerilerini gönder; yönetim onaylayınca oylamaya sunulabilir.', 'No active vote right now.')}</div>;
-  const show = !!a.voted;
   const vote = async (id: string) => { setBusy(id); setMsg(''); const r = await api<any>('POST', '/api/cvote/vote', { pollId: a.id, optionId: id }); setBusy(''); if (!r.ok) setMsg(ERR[(r.data as any)?.error] || L('Oy verilemedi.', 'Could not vote.')); await loadCv(true); };
-  return <>
-    <div className="card cv-head"><img className="cv-logo" src={VOTE_LOGO} alt="" width={52} height={52} /><div><b>{a.title}</b><div className="sm mut">{a.desc}</div><div className="sm gold">{fmtLeft(a.left)} {L('kaldı', 'left')} • {a.total} {L('oy', 'votes')} • {L('min. seviye', 'min level')} {a.minLevel}</div></div></div>
+  const lockAll = !a.canVote || !!busy;
+  return <div className="cv-wrap">
+    <div className="card cv-head"><img className="cv-logo" src={VOTE_LOGO} alt="" width={44} height={44} /><div className="cv-ht"><b>{a.title}</b><div className="sm mut">{a.desc}</div></div>
+      <div className="cv-chips"><span className="cv-chip gold">{fmtLeft(a.left)} {L('kaldı', 'left')}</span><span className="cv-chip">{a.total} {L('oy', 'votes')}</span><span className="cv-chip">{L('Min. Lv.', 'Min Lv.')} {a.minLevel}</span></div></div>
     {!a.eligible && <div className="card sm" style={{ borderColor: '#ffb84d' }}>{L(`Oy kullanmak için en az ${a.minLevel}. seviye olmalısın (seviyen: ${d.level}).`, `Level ${a.minLevel} required (yours: ${d.level}).`)}</div>}
     {msg && <div className="card sm" style={{ color: '#ff9b9b' }}>{msg}</div>}
-    {a.options.map((o: any) => <div key={o.id} className={`card cv-opt${a.voted === o.id ? ' mine' : ''}`}><b>{o.title}</b>{!!o.by && <div className="sm gold">{L('Öneren', 'By')}: {o.by}</div>}<div className="sm mut">{o.desc}</div>
-      {show ? <><Bar pct={o.pct} /><div className="row sm"><span className="sp">{o.votes} {L('oy', 'votes')}</span><b className="gold">%{o.pct}</b>{a.voted === o.id && <span className="cv-chip">{L('Oyun', 'Your vote')}</span>}</div></> : <button className="btn full" style={{ minHeight: 44, marginTop: 6 }} disabled={!a.canVote || !!busy} onClick={() => void vote(o.id)}>{busy === o.id ? '…' : L('Bu Öneriye Oy Ver', 'Vote for this')}</button>}</div>)}
-    {!show && <div className="sm mut">{L('Oy kullandıktan sonra sonuçları görebilirsin. Her oylamada tek oy hakkın var; oy değiştirilemez.', 'Results appear after you vote. One vote per poll; it cannot be changed.')}</div>}
-  </>;
+    <div className="cv-grid">{a.options.map((o: any) => { const mine = a.voted === o.id; return <div key={o.id} className={`card cv-opt${mine ? ' mine' : ''}`}>
+      <b className="cv-ot">{o.title}</b><div className="sm gold cv-by">{L('Öneren', 'By')}: {o.by || L('Yönetim', 'Admin')}</div><div className="sm mut cv-od">{o.desc}</div>
+      <div className="row sm cv-st"><span className="sp">{o.votes} {L('oy', 'votes')}</span><b className="gold">%{o.pct}</b></div><Bar pct={o.pct} />
+      {mine ? <button className="btn cv-btn cv-done" disabled>{L('Oy Verildi', 'Voted')}</button> : <button className="btn cv-btn" disabled={lockAll} onClick={() => void vote(o.id)}>{busy === o.id ? '…' : L('Oy Ver', 'Vote')}</button>}</div>; })}</div>
+    {!a.voted && <div className="sm mut">{L('Her oylamada tek oy hakkın var; oy değiştirilemez.', 'One vote per poll; it cannot be changed.')}</div>}
+  </div>;
 }
 
 export function HistTab() {
   const d = useCv(); if (!d) return <div className="card sm mut">…</div>;
   if (!d.history?.length) return <div className="card sm mut">{L('Henüz tamamlanmış oylama yok.', 'No finished votes yet.')}</div>;
-  return <>{d.history.map((p: any) => <div className="card" key={p.id}><b>{p.title}</b> <span className="cv-chip" style={{ color: p.state === 'cancelled' ? '#e0584f' : '#4cc38a' }}>{p.state === 'cancelled' ? L('İptal edildi', 'Cancelled') : p.tie ? L('Eşitlik', 'Tie') : L('Tamamlandı', 'Finished')}</span>
+  return <>{d.history.map((p: any) => <div className="card cv-hist" key={p.id}><b>{p.title}</b> <span className="cv-chip" style={{ color: p.state === 'cancelled' ? '#e0584f' : '#4cc38a' }}>{p.state === 'cancelled' ? L('İptal edildi', 'Cancelled') : p.tie ? L('Eşitlik', 'Tie') : L('Tamamlandı', 'Finished')}</span>
     {p.state === 'cancelled' && p.cancelReason && <div className="sm mut">{L('Gerekçe', 'Reason')}: {p.cancelReason}</div>}
-    {p.options.map((o: any) => <div key={o.id} className="cv-hrow"><div className="row sm"><span className="sp">{o.title}{o.id === p.winner && <span className="cv-chip" style={{ color: '#ffd34e', marginLeft: 6 }}>{L('Kazanan', 'Winner')}</span>}</span><b>{o.votes} • %{o.pct}</b></div><Bar pct={o.pct} /></div>)}</div>)}</>;
+    <div className="cv-grid cv-hgrid">{p.options.map((o: any) => { const w = o.id === p.winner; return <div key={o.id} className={`cv-hrow cv-hopt${w ? ' win' : ''}`}><div className="row sm"><span className="sp"><b>{o.title}</b>{w && <span className="cv-chip" style={{ color: '#ffd34e', marginLeft: 6 }}><Trophy />{L('Kazanan', 'Winner')}</span>}</span><b>{o.votes} • %{o.pct}</b></div><div className="sm mut">{L('Öneren', 'By')}: {o.by || L('Yönetim', 'Admin')}</div><Bar pct={o.pct} /></div>; })}</div></div>)}</>;
 }
 
 export function IdeasTab() {

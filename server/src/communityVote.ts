@@ -141,7 +141,7 @@ export class CommunityVote {
     await this.settle(); const c = await this.cfg(); const t = this.now(); const polls = await this.polls(); const sugs = await this.sugs(); const tm = await this.tmap(sugs); const lvl = (await this.levelOf?.(uid)) ?? 1;
     const act = c.enabled ? polls.find((x) => x.state === 'active') : undefined; let voted: string | null = null; let out: any = { enabled: c.enabled, minLevel: c.minLevel, level: lvl, active: null, history: [] };
     if (act) { const v = ((await this.store.kvGet(this.votesKey(act.id))) as Record<string, string> | undefined) || {}; voted = v[String(uid)] || null; const f = await this.tally(act);
-      out.active = { ...this.view(act, sugs, f, !!voted, tm), voted, canVote: lvl >= act.minLevel && !voted, eligible: lvl >= act.minLevel, left: Math.max(0, act.endAt - t), optionsCount: act.options.length };
+      out.active = { ...this.view(act, sugs, f, true, tm), voted, canVote: lvl >= act.minLevel && !voted, eligible: lvl >= act.minLevel, left: Math.max(0, act.endAt - t), optionsCount: act.options.length };
       try { if (lvl >= act.minLevel) await this.notify?.(uid, `cvs:${act.id}`, 'cvoteStart', { title: act.title }); } catch { /* bildirim hatası akışı bozmaz */ } }
     const hist = polls.filter((x) => x.state !== 'active' && x.state !== 'scheduled').sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0)).slice(0, 20); const hv: any[] = [];
     for (const p of hist) { hv.push(this.view(p, sugs, p.final || (await this.tally(p)), true, tm)); try { if (p.state === 'ended' && lvl >= p.minLevel) await this.notify?.(uid, `cve:${p.id}`, 'cvoteEnd', { title: p.title }); } catch { /* */ } }

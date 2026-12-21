@@ -13,7 +13,7 @@ describe('V4.3.180 topluluk oylaması', () => {
     expect(((await cv.create({ title: 'ikinci', desc: 'xx xx', options: ids }, 'a')) as any).error).toBe('poll_active');
     expect(((await cv.vote(3, p.poll.id, ids[0])) as any).error).toBe('level_low');
     expect(((await cv.vote(1, p.poll.id, ids[0])) as any).ok).toBe(true); expect(((await cv.vote(1, p.poll.id, ids[1])) as any).error).toBe('already_voted'); expect(((await cv.vote(2, p.poll.id, ids[0])) as any).ok).toBe(true);
-    const me3: any = await cv.me(3); expect(me3.active.canVote).toBe(false); expect(me3.active.options[0].votes).toBe(0); const me1: any = await cv.me(1); expect(me1.active.voted).toBe(ids[0]); expect(me1.active.options[0].votes).toBe(2);
+    const me3: any = await cv.me(3); expect(me3.active.canVote).toBe(false); expect(me3.active.options[0].votes).toBe(2); /* V4.3.189: oy sayıları oy vermeden de görünür */ const me1: any = await cv.me(1); expect(me1.active.voted).toBe(ids[0]); expect(me1.active.options[0].votes).toBe(2);
     expect(log.filter((x) => x[1].startsWith('cvs:')).length).toBe(1);
     adv(7 * 86_400_000 + 1); await cv.settle(); const h: any = (await cv.me(1)).history[0]; expect(h.winner).toBe(ids[0]); expect(ann.length).toBe(1); expect(((await cv.vote(2, p.poll.id, ids[1])) as any).error).toBe('not_active');
     expect((await cv.adminSugs('won')).length).toBe(1);
