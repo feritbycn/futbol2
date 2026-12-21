@@ -15,9 +15,9 @@ export interface WarClan {
   form: ('W' | 'D' | 'L')[]; unbeaten: number; winStreak: number; lossStreak: number; wars: string[]; dayKey: number; dayCount: number;
   queue?: { size: S.WarSize; roster: number[]; at: number };
   /** Çoklu savaş: her ekip kendi kimliği, kadrosu ve kuyruğuyla ayrı bekler (kadrolar kesişmez). */
-  queues?: { id: string; size: S.WarSize; roster: number[]; at: number; auto?: boolean; tid?: string; name?: string }[];
+  queues?: { id: string; size: S.WarSize; roster: number[]; at: number; auto?: boolean; paid?: boolean; tid?: string; name?: string }[];
   /** Yapay zekâ yönetimi: bir sonraki otomatik ekip zamanı ve son rakip (arka arkaya aynı rakip azaltılır). */
-  autoNext?: number; lastOpp?: number;
+  autoNext?: number; lastOpp?: number; /** V4.3.193: ücretli otomatik savaş için sonraki ekip zamanı */ awNext?: number;
 }
 export interface ClanCard { id: string; comp: 'war' | 'tourney'; kind: 'red' | 'secondYellow'; matches: number; at: number; appeal?: S.AppealResult }
 /** V4.3.181: gerçek oyuncunun maç etkileri (sunucu hesaplar; istemci her maç için bir kez uygular). */
@@ -28,7 +28,7 @@ export interface War {
   status: 'scheduled' | 'locked' | 'done'; createdAt: number; lockAt: number; startAt: number; locked?: boolean; matches: WarMatch[];
   endAt?: number; pairs?: [number, number][]; ready?: number[]; reminded?: boolean; sim?: boolean;
   /** doneAt: gerçek bitiş; paid: her klanın kazandığı puan/altın; settled: sonuç işlemleri tamam; auto: iki ekip de otomatik; cl: kuruluş anındaki klan kimlikleri (klan sonradan kapansa da geçmişte ad/logo kalır). */
-  doneAt?: number; paid?: Record<'a' | 'b', { p: number; g: number }>; settled?: boolean; auto?: boolean; src?: 'seed'; cl?: Record<'a' | 'b', ClanLite>;
+  doneAt?: number; paid?: Record<'a' | 'b', { p: number; g: number }>; settled?: boolean; auto?: boolean; src?: 'seed'; cl?: Record<'a' | 'b', ClanLite>; /** V4.3.193: tarafın ücretli otomatik savaş hakkıyla kurulduğu */ aw?: { a?: boolean; b?: boolean };
   result?: { a: number; b: number; winner: 'a' | 'b' | 'draw'; tablePointsA: number; tablePointsB: number; goalsA?: number; goalsB?: number };
 }
 export interface SeedCfg { strong: [number, number]; mid: [number, number]; low: [number, number]; days: number }
@@ -236,7 +236,7 @@ export class WarService {
     return this.run(async () => {
       const made: string[] = []; const wc = (await this.clans.cfg()).war; const now = this.now(); const clans = await this.warClans(); const wcs = new Map<number, WarClan>();
       for (const c of clans) wcs.set(c.id, await this.wc(c.id));
-      type E = { key: string; qid: string; id: number; strength: number; v: WarClan; c: Clan; roster: number[]; at: number; auto: boolean };
+      type E = { key: string; qid: string; id: number; strength: number; v: WarClan; c: Clan; roster: number[]; at: number; auto: boolean; paid?: boolean };
       for (const size of S.WAR_SIZES) {
         const q: E[] = [];
         for (const c of clans) {
@@ -244,7 +244,7 @@ export class WarService {
           // klandan ayrılan üyesi olan otomatik ekip ve 1 saattir eşleşemeyen otomatik ekip dağıtılır (üyeler serbest kalır)
           const keep = l.filter((x) => x.size !== size || (Object.keys(c.members).length >= size && !(x.auto && (now - x.at > 3600_000 || x.roster.some((u) => !c.members[u])))));
           if (keep.length !== l.length) { v.queues = keep; delete v.queue; await this.putWc(c.id, v); }
-          for (const x of keep) if (x.size === size) q.push({ key: `${c.id}:${x.id}`, qid: x.id, id: c.id, strength: await this.rosterStrength(x.roster), v, c, roster: x.roster, at: x.at, auto: !!x.auto });
+          for (const x of keep) if (x.size === size) q.push({ key: `${c.id}:${x.id}`, qid: x.id, id: c.id, strength: await this.rosterStrength(x.roster), v, c, roster: x.roster, at: x.at, auto: !!x.auto, paid: !!x.paid });
         }
         if (!q.length) continue;
         // Seçilen kadronun gücü esas alınır: ilk pencerede en dar fark/seviye, sonra genişler; çok daha güçlü rakip hiçbir zaman eşleşmez. (Eski lig kademesi eşleştirmeyi etkilemez.)
@@ -252,7 +252,7 @@ export class WarService {
         q.sort((x, y) => Number(x.auto) - Number(y.auto) || x.at - y.at || x.id - y.id); const used = new Set<string>(); // gerçek kullanıcıların kurduğu ekipler önce
         const create = async (a: E, b: { c: Clan; roster: number[]; strength: number; auto: boolean }) => {
           const n = ((await this.store.kvGet('warnext')) as number | undefined) || 1; await this.store.kvPut('warnext', n + 1); const id = `W${n}`; const sim = a.id < 0 || b.c.id < 0;
-          const w: War = { id, size, a: a.id, b: b.c.id, rosterA: a.roster, rosterB: b.roster, strengthA: a.strength, strengthB: b.strength, status: 'scheduled', createdAt: now, lockAt: now + wc.lockMs, startAt: now + wc.lockMs, endAt: now + wc.lockMs + wc.durationMs, matches: [], cl: { a: lite(a.c)!, b: lite(b.c)! }, ...(sim ? { sim: true } : {}), ...(a.auto && b.auto ? { auto: true } : {}) };
+          const w: War = { id, size, a: a.id, b: b.c.id, rosterA: a.roster, rosterB: b.roster, strengthA: a.strength, strengthB: b.strength, status: 'scheduled', createdAt: now, lockAt: now + wc.lockMs, startAt: now + wc.lockMs, endAt: now + wc.lockMs + wc.durationMs, matches: [], cl: { a: lite(a.c)!, b: lite(b.c)! }, ...(sim ? { sim: true } : {}), ...(a.auto && b.auto ? { auto: true } : {}), ...(a.paid || (b as any).paid ? { aw: { ...(a.paid ? { a: true } : {}), ...((b as any).paid ? { b: true } : {}) } } : {}) };
           await this.log.put(w); if (wc.lockMs <= 0) await this.lockWar(w);
           try { void Promise.resolve(this.onPair?.(w, { a: a.c.name, b: b.c.name })).catch(() => undefined); } catch { /* bildirim hatası eşleşmeyi bozmaz */ }
           return w;
@@ -265,11 +265,11 @@ export class WarService {
             const diff = Math.abs(a.strength - b.strength); const base = Math.max(a.strength, b.strength) || 1; if ((diff / base) * 100 > w1.pct) continue; if (base / Math.max(1, Math.min(a.strength, b.strength)) > wc.maxRatio) continue;
             if (Math.abs((a.c.centerLevel || 1) - (b.c.centerLevel || 1)) > w1.lvl) continue; const d = diff + (a.v.lastOpp === b.id || b.v.lastOpp === a.id ? 5 : 0); if (d < bd) { bd = d; best = b; }
           }
-          if (best) { const b = best; used.add(a.key); used.add(b.key); const w = await create(a, b); if (a.id > 0 && b.id > 0) await this.bumpStat('real'); await finish(a.id, a.qid, b.c, w); await finish(b.id, b.qid, a.c, w); made.push(w.id); continue; }
+          if (best) { const b = best; used.add(a.key); used.add(b.key); const w = await create(a, b); if (a.id > 0 && b.id > 0) await this.bumpStat('real'); await finish(a.id, a.qid, b.c, w); await finish(b.id, b.qid, a.c, w); if (a.paid) await this.paidStarted(a.id, w.id); if (b.paid) await this.paidStarted(b.id, w.id); made.push(w.id); continue; }
           // Gerçek rakip bulunamadı: yeterince beklediyse benzer güçte, o an boşta olan yapay zekâ klanı kullanılır (admin ayarına bağlı). Yapay zekâ klanı da aynı günlük ve eş zamanlı savaş sınırlarına uyar.
           const st = ((await this.store.kvGet('warsim:stat')) as { real: number; sim: number } | undefined) || { real: 0, sim: 0 }; const share = st.real + st.sim ? (st.sim / (st.real + st.sim)) * 100 : 0; const after = a.auto ? 600_000 : share > wc.simShare ? wc.simAfterMs * 2 : wc.simAfterMs;
           if (!wc.simEnabled || age < after) continue; const opp = await this.idleSim(a, size, clans, wcs, wc, now, age >= after * 3); if (!opp) continue;
-          const w = await create(a, opp); await finish(a.id, a.qid, opp.c, w); await finish(opp.c.id, null, a.c, w); if (a.id > 0 && !a.auto) await this.bumpStat('sim'); made.push(w.id); used.add(a.key);
+          const w = await create(a, opp); await finish(a.id, a.qid, opp.c, w); await finish(opp.c.id, null, a.c, w); if (a.paid) await this.paidStarted(a.id, w.id); if (a.id > 0 && !a.auto) await this.bumpStat('sim'); made.push(w.id); used.add(a.key);
         }
       }
       return made;
@@ -473,6 +473,31 @@ export class WarService {
         const big = pool.length >= 10 && (want === 10 || (want === 0 && (ai ? h32(`z:${c.id}:${now}`) % 3 === 0 : true))); const size: S.WarSize = want === 10 ? 10 : want === 5 ? 5 : big ? 10 : 5; if (pool.length < size) continue; // eksik oyunculu savaş başlatılmaz
         const roster = pool.slice(0, size); const id = await this.teamId(); v.queues = [...q.filter((x) => x.id !== 'Q0'), { id, size, roster, at: now, auto: true }]; delete v.queue; v.autoNext = now + waitMs; await this.putWc(c.id, v); out.push(id);
         const picked = roster.filter((u) => u > 0); if (picked.length) try { void Promise.resolve(this.onTeam?.({ id, clan: lite(c)!, size }, picked)).catch(() => undefined); } catch { /* bildirim hatası ekibi bozmaz */ }
+      }
+      return out;
+    });
+  }
+  /** V4.3.193: ücretli otomatik savaş — savaş hakkı yalnız savaş başarıyla kurulduğunda düşer (idempotent). */
+  paidHook?: { active(): Promise<number[]>; consume(clanId: number, warId: string): Promise<void>; onTeam?: (clanId: number, id: string) => void };
+  private async paidStarted(clanId: number, warId: string) { try { await this.paidHook?.consume(clanId, warId); } catch { /* hak düşümü hatası savaşı bozmaz; sonraki bakımda tekrar denenmez, kullanıcı lehine */ } }
+  /** Ücretli otomatik savaş: hakkı olan klanlar için (oyunda olmasalar da) mevcut ekip kuralları ve limitlerle otomatik ekip kurar; sıradaki savaş ancak öncekisi bitince aranır. */
+  async paidTick(): Promise<string[]> {
+    if (!this.paidHook) return [];
+    const ids = await this.paidHook.active(); if (!ids.length) return [];
+    return this.run(async () => {
+      const now = this.now(); const cf = (await this.clans.cfg()).war; const out: string[] = []; const wk = S.weekKey(now);
+      for (const cid of ids) {
+        if (out.length >= 3) break; const c = await this.clanOrSim(cid); if (!c || c.id <= 0) continue; const ac = await this.autoOf(c); if (ac.adminOff) continue;
+        const v = this.rollWc(await this.wc(c.id)); if ((v.awNext ?? 0) > now) continue; const q = this.qs(v); if (q.some((x) => x.auto)) continue;
+        const act = (await this.log.active(c.id)).filter((w) => w.status !== 'done'); if (act.some((w) => (w.a === c.id ? w.aw?.a : w.aw?.b))) continue; // ücretli savaş sürerken ikincisi aranmaz
+        const all = Object.keys(c.members).map(Number); const cap = Math.max(1, Math.floor(all.length / 5)); if (act.length + q.length >= cap) continue;
+        if (v.dayCount + q.length >= Math.min(cf.perDay, ac.perDay)) continue; // günlük savaş limiti korunur
+        const busy = await this.busyOf(c.id); const free = all.filter((u) => !busy.includes(u) && !(c.members[u] as any).ending); const real: number[] = []; const part = new Map<number, number>();
+        for (const u of free.filter((x) => x > 0)) if ((await this.autoPick(u)) && (await this.banOf(u, 'war')) <= 0 && (!this.realOk || (await this.realOk(u)))) { real.push(u); part.set(u, ((await this.store.kvGet(`warpart:${u}:${wk}`)) as { ids?: string[] } | undefined)?.ids?.length || 0); }
+        const rt = new Map<number, number>(); for (const u of real) rt.set(u, await this.rating(u)); real.sort((x, y) => (part.get(x)! - part.get(y)!) || (rt.get(y)! - rt.get(x)!) || h32(`p:${x}:${now}`) - h32(`p:${y}:${now}`));
+        const size: S.WarSize = ac.size === 10 && real.length >= 10 ? 10 : 5; if (real.length < size) continue; // yeterli uygun üye yoksa sistem bekler
+        const roster = real.slice(0, size); const id = await this.teamId(); v.queues = [...q.filter((x) => x.id !== 'Q0'), { id, size, roster, at: now, auto: true, paid: true }]; delete v.queue; v.awNext = now + Math.max(cf.autoMinWait ?? 5, ac.waitMin) * 60_000; await this.putWc(c.id, v); out.push(id);
+        try { void Promise.resolve(this.onTeam?.({ id, clan: lite(c)!, size }, roster)).catch(() => undefined); } catch { /* bildirim hatası ekibi bozmaz */ }
       }
       return out;
     });

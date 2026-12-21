@@ -4,6 +4,7 @@ import * as WL from './warLive';
 import * as WB from '../game/warBg';
 import { MY_ID } from '../game/state';
 import { SquadIcon } from '../ui/ClanBadges';
+import { AutoWarBtn } from '../ui/AutoWarBtn';
 import React, { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { api, getSess } from '../game/online';
@@ -107,7 +108,7 @@ export function ClanWars({ clan, onChange }: { clan: any; onChange: () => void }
   const TABS: [typeof tab, string][] = [['start', L('Savaş Başlat', 'Start')], ['act', `${L('Aktif Savaşlar', 'Active')}${actives.length ? ` (${actives.length})` : ''}`], ['hist', L('Savaş Geçmişi', 'History')], ['stats', L('İstatistikler', 'Stats')]];
   const tab = tab0; const autoOn = !!d.auto?.on;
   return <div className="cw">
-    <div className="row" style={{ alignItems: 'center', gap: 8 }}><h3 className="sp" style={{ margin: 0 }}><Ic d={P.swords} s={20} /> {L('Klan Savaşları', 'Clan wars')}</h3><button className="cw-ic" onClick={() => setInfo(true)} aria-label={L('Bilgi', 'Info')}><Ic d={P.info} s={18} /></button></div>
+    <div className="row" style={{ alignItems: 'center', gap: 8 }}><h3 className="sp" style={{ margin: 0 }}><Ic d={P.swords} s={20} /> {L('Klan Savaşları', 'Clan wars')}</h3><AutoWarBtn /><button className="cw-ic" onClick={() => setInfo(true)} aria-label={L('Bilgi', 'Info')}><Ic d={P.info} s={18} /></button></div>
     <div className="cw-tabs" role="tablist">{TABS.map(([k, lb]) => <button key={k} role="tab" aria-selected={tab === k} className={`cw-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{lb}</button>)}</div>
     {tab === 'start' && <>
       {!d.canManage && <div className="cw-card"><b>{L('Savaş Ara', 'Find war')}</b><p className="sm mut">{L('Savaş başlatma ve rakip arama yetkisi klan başkanında ve savaş yetkisi verilen üyelerdedir. Yetkin yok; klan başkanından “Savaş” yetkisi isteyebilirsin. Aktif savaşlarda sıran geldiğinde maçını yine oynayabilirsin.', 'Starting wars and searching for rivals belongs to the clan leader and members granted the war permission. Ask your leader for it.')}</p><button className="btn full" disabled>{L('Savaş Ara (yetkin yok)', 'Find war (no permission)')}</button></div>}

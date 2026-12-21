@@ -3322,3 +3322,40 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .cw-tbi svg{flex:none;color:#fbbf24;stroke:#fbbf24}
 .cw-h.d .cw-res b,.cw-h.d .cw-res small{color:#facc15}
 .cw-vd.d{color:#facc15;border-color:#facc15;background:#facc1522}
+
+/* V4.3.193: Otomatik Savaş (buton + satın alma/yönetim pencereleri) */
+.aw-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px;border-radius:999px;border:1.5px solid #c9a24a;background:#0e2260;color:#ffd15c;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;flex:none;max-width:100%}
+.aw-btn.on{border-color:#22c55e;color:#eaffef}.aw-btn.pause{border-color:#fb923c;color:#ffe2c4}
+.aw-dot{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;flex:none;color:#fff;font-style:normal}
+.aw-dot.r{background:#dc2626}.aw-dot.g{background:#16a34a}.aw-dot.p{background:#f97316}
+.aw-t{font-weight:800}.aw-n{font-size:11.5px;font-weight:800;color:#bbf7d0}.aw-btn.pause .aw-n{color:#fed7aa}
+.aw-warn{font-style:normal;font-size:10.5px;font-weight:900;color:#fb923c;background:#fb923c22;border:1px solid #fb923c;border-radius:999px;padding:1px 6px}
+.aw-loop{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;color:#8b97b8;cursor:pointer;flex:none}
+.aw-loop.on{color:#ffd15c}.aw-loop.on svg{animation:aw-spin 5s linear infinite}
+@keyframes aw-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.aw-loop.on svg{animation:none}}
+@media (max-width:420px){.aw-t{font-size:11px}}
+.modal:has(.aw-sheet){align-items:center;padding:10px}
+.aw-sheet{width:min(440px,94vw);max-height:92dvh;overflow:auto;background:#0b1a47;border:1px solid #2d4a9a;border-radius:16px;padding:14px;color:#eaf0ff;position:relative}
+.aw-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.aw-h b{font-size:17px;color:#ffd15c}
+.aw-i{width:26px;height:26px;border-radius:50%;border:1px solid #c9a24a;background:#10286a;color:#ffd15c;display:grid;place-items:center;cursor:pointer;flex:none}
+.aw-itx{margin:6px 0 8px;padding:8px 10px;border-radius:10px;background:#10286a;border:1px solid #2d4a9a;font-size:12.5px;line-height:1.45;color:#cfe0ff}
+.aw-sub{margin:2px 0 8px;font-size:12.5px;color:#9db2e6}
+.aw-packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:6px 0 10px}
+.aw-pk{display:grid;gap:2px;padding:8px 6px;border-radius:12px;border:1.5px solid #2d4a9a;background:#10286a;color:#eaf0ff;cursor:pointer;text-align:center}
+.aw-pk b{font-size:14px}.aw-pk span{font-size:12px;color:#ffd15c}
+.aw-pk.sel{border-color:#ffd15c;box-shadow:0 0 0 2px #ffd15c44;background:#14307f}
+.aw-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.aw-sum>div{background:#10286a;border:1px solid #223a82;border-radius:10px;padding:6px 8px;display:grid;gap:2px;text-align:center}
+.aw-sum span{font-size:11px;color:#9db2e6}.aw-sum b{font-size:15px;color:#ffd15c}.aw-sum .bad b{color:#f87171;font-size:13px}
+.aw-ren,.aw-mx{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:12px;background:#10286a;border:1px solid #223a82;margin-bottom:8px;font-size:13px}
+.aw-ren small{display:block;font-size:11.5px;color:#9db2e6;font-weight:500}
+.aw-mx select{background:#0b1a47;color:#eaf0ff;border:1px solid #2d4a9a;border-radius:8px;padding:5px 8px}
+.aw-note{margin:6px 0;padding:7px 10px;border-radius:10px;background:#fb923c1a;border:1px solid #fb923c66;font-size:12.5px;color:#ffd9b3}
+.aw-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 8px}
+.aw-grid>div{background:#10286a;border:1px solid #223a82;border-radius:10px;padding:7px 9px;display:grid;gap:2px}
+.aw-grid span{font-size:11px;color:#9db2e6}.aw-grid b{font-size:14px;color:#ffd15c}.aw-grid b.warn{color:#fb923c}
+.aw-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:6px 0}
+.aw-link{background:none;border:0;color:#ffd15c;text-decoration:underline;font-size:12.5px;cursor:pointer;padding:4px 0}
+.aw-f{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}.aw-f .btn{min-height:42px;padding:0 16px}
+@media (max-height:420px){.aw-sheet{padding:10px}.aw-packs{grid-template-columns:repeat(5,1fr)}.aw-sum>div{padding:4px 6px}}

@@ -72,7 +72,8 @@ export async function syncNow(): Promise<boolean> {
     const owner = String(getSess()?.id) + '@' + getSess()?.url; if (owner !== lastClubOwner) { lastClubOwner = owner; lastClubSig = ''; lastCrestSig = ''; }
     await pushClub(scopedApi, s); if (!active()) return false;
     try { const c = await api<any>('GET', '/api/clan/me'); if (c.ok && c.data && 'clan' in c.data) { const C = await import('./club'); if (!active()) return false; const k = c.data.clan; const cur: any = s.clan; if (String(cur?.id || '') !== String(k?.id || '') || cur?.crest !== k?.crest) useStore.getState().mutate((x: any) => C.syncClan(x, k ? { id: k.id, name: k.name, tag: k.tag, crest: k.crest, memberCount: k.memberCount ?? Object.keys(k.members || {}).length, leaderId: k.leaderId } : null)); } } catch { /* sonraki eşitlemede */ } // üst bölümdeki klan adı, klan ekranı açılmadan da günceldir
-    if (!active()) return false; const r = await api<any>('POST', '/api/me/ops/sync', summary(s)); if (active() && r.ok && Array.isArray(r.data?.directives)) await applyDirectives(r.data.directives); return r.ok;
+    try { await (await import('./autoWar')).applyDebits(); } catch { /* Otomatik Savaş düşümü eşitlemeyi engellemez */ }
+    if (!active()) return false; const r = await api<any>('POST', '/api/me/ops/sync', summary(useStore.getState().save || s)); if (active() && r.ok && Array.isArray(r.data?.directives)) await applyDirectives(r.data.directives); return r.ok;
   } catch { return false; } finally { busy = false; }
 }
 let lastBackup = 0, lastBackupOwner = '';
