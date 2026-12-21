@@ -39,7 +39,7 @@ export function VoteTab() {
     <div className="card cv-head"><img className="cv-logo" src={VOTE_LOGO} alt="" width={52} height={52} /><div><b>{a.title}</b><div className="sm mut">{a.desc}</div><div className="sm gold">{fmtLeft(a.left)} {L('kaldı', 'left')} • {a.total} {L('oy', 'votes')} • {L('min. seviye', 'min level')} {a.minLevel}</div></div></div>
     {!a.eligible && <div className="card sm" style={{ borderColor: '#ffb84d' }}>{L(`Oy kullanmak için en az ${a.minLevel}. seviye olmalısın (seviyen: ${d.level}).`, `Level ${a.minLevel} required (yours: ${d.level}).`)}</div>}
     {msg && <div className="card sm" style={{ color: '#ff9b9b' }}>{msg}</div>}
-    {a.options.map((o: any) => <div key={o.id} className={`card cv-opt${a.voted === o.id ? ' mine' : ''}`}><b>{o.title}</b><div className="sm mut">{o.desc}</div>
+    {a.options.map((o: any) => <div key={o.id} className={`card cv-opt${a.voted === o.id ? ' mine' : ''}`}><b>{o.title}</b>{!!o.by && <div className="sm gold">{L('Öneren', 'By')}: {o.by}</div>}<div className="sm mut">{o.desc}</div>
       {show ? <><Bar pct={o.pct} /><div className="row sm"><span className="sp">{o.votes} {L('oy', 'votes')}</span><b className="gold">%{o.pct}</b>{a.voted === o.id && <span className="cv-chip">{L('Oyun', 'Your vote')}</span>}</div></> : <button className="btn full" style={{ minHeight: 44, marginTop: 6 }} disabled={!a.canVote || !!busy} onClick={() => void vote(o.id)}>{busy === o.id ? '…' : L('Bu Öneriye Oy Ver', 'Vote for this')}</button>}</div>)}
     {!show && <div className="sm mut">{L('Oy kullandıktan sonra sonuçları görebilirsin. Her oylamada tek oy hakkın var; oy değiştirilemez.', 'Results appear after you vote. One vote per poll; it cannot be changed.')}</div>}
   </>;

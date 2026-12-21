@@ -178,7 +178,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.185' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.186' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -704,6 +704,8 @@ export function createApp(store: Store, cfg: Cfg) {
   { const t = setInterval(() => { void cvote.settle().catch(() => undefined); }, 60_000); (t as any).unref?.(); }
   const cvlim = rateLimit({ windowMs: 60_000, limit: 40, standardHeaders: true, legacyHeaders: false });
   const cvSend = (r: express.Response, o: any) => r.status('error' in o ? 400 : 200).json(o);
+  cvote.teamOf = async (uid, fb) => dnames.name(uid, fb); cvote.grantGold = async (uid, gold, title, by) => { const o: any = await promoRef!.grantDirect([uid], gold, 0, title, by); if (o.error) throw new Error('grant'); void (pushRef as any)?.notify(uid, `gift:${o.batch}`, { tpl: 'gift', go: 'giftCode', params: { name: `${title}: ${gold.toLocaleString('tr-TR')} altın` } }).catch(() => undefined); return String(o.batch); };
+  cvote.notifyWin = async (u, key, p) => { await push.notify(u, key, { tpl: 'cvoteWin', go: 'communityVote', params: p }).catch(() => undefined); };
   app.get('/api/cvote/me', auth, cvlim, async (q, r) => r.json(await cvote.me((q as any).user.id)));
   app.get('/api/cvote/suggestions', auth, cvlim, async (q, r) => r.json({ ...(await cvote.publicList((q as any).user.id)), enabled: (await cvote.cfg()).enabled }));
   app.post('/api/cvote/suggest', auth, cvlim, async (q, r) => { const u = (q as any).user; cvSend(r, await cvote.submit(u.id, String((await store.byId(u.id))?.username || u.name || ''), q.body || {})); });
@@ -714,6 +716,11 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/admin/cvote/poll', admin, async (q, r) => cvSend(r, await cvote.create(q.body || {}, who(q))));
   app.post('/admin/cvote/poll/:id/end', admin, async (q, r) => cvSend(r, await cvote.end(String(q.params.id), who(q))));
   app.post('/admin/cvote/poll/:id/cancel', admin, async (q, r) => cvSend(r, await cvote.cancel(String(q.params.id), String(q.body?.reason || ''), who(q))));
+  app.get('/admin/cvote/rank', admin, async (q, r) => r.json({ items: await cvote.rank(String(q.query.period || 'all')) }));
+  app.get('/admin/cvote/user/:uid', admin, async (q, r) => r.json(await cvote.userHistory(Number(q.params.uid))));
+  app.get('/admin/cvote/rewards', admin, async (_q, r) => r.json({ items: await cvote.rewardLog() }));
+  app.get('/admin/cvote/log', admin, async (_q, r) => r.json({ items: await cvote.actionLog() }));
+  app.post('/admin/cvote/poll/:id/award', admin, async (q, r) => cvSend(r, await cvote.award(String(q.params.id), q.body || {}, who(q))));
   app.post('/admin/cvote/poll/:id/rerun', admin, async (q, r) => cvSend(r, await cvote.rerun(String(q.params.id), who(q))));
   app.get('/admin/modapp', admin, async (_q, r) => { const c = await modApp.cfg(); r.json({ cfg: c, counts: await modApp.counts(), maxReward: modApp.maxReward(c), wk: S.weekKey(Date.now()) }); });
   app.put('/admin/modapp/cfg', admin, async (q, r) => { const o = await modApp.setCfg({ ...(q.body || {}) }, who(q)); r.status('error' in o ? 400 : 200).json(o); });
