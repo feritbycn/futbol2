@@ -24,7 +24,7 @@ const priceTxt = (cur: string, price: number) => (cur === 'money' ? `${price.toL
 function PackConfirm({ t, s, onBuy, onClose, info }: { t: string; s: G.Save; onBuy: (price: number, cur: any) => void; onClose: () => void; info?: boolean }) {
   const d = PACKS[t as keyof typeof PACKS]; const cur = P.packCur(t as any), price = P.packPrice(t as any, cur); const tot = d.table.reduce((a, r) => a + r[2], 0); const ok = P.balanceOf(s, cur) >= price;
   const bal = P.balanceOf(s, cur);
-  return <Modal onClose={onClose}><div className="pf-mod pf2" role="dialog" aria-label={PACK_TR[t] || t}>
+  return <Modal onClose={onClose}><div className="pf2" role="dialog" aria-label={PACK_TR[t] || t}>
     <div className="pf2-b">
       <div className="pf2-l"><img src={`./assets/packs/${t}.webp`} alt="" width={96} height={128} /><h3>{PACK_TR[t] || t}</h3><div className="sm mut">1 {L('Futbolcu', 'Player')} · GEN {d.ovr[0]}–{d.ovr[1]}</div>{(d.positions || d.age) && <div className="sm mut">{d.positions ? d.positions.join('/') : ''}{d.age ? ` ${L('yaş', 'age')} ${d.age[0]}–${d.age[1]}` : ''}</div>}<b className="gold pf2-pr">{priceTxt(cur, price)}</b></div>
       <div className="pf2-r">

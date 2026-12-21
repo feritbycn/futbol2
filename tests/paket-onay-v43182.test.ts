@@ -9,6 +9,12 @@ describe('V4.3.182 paket onay ve açılış', () => {
     expect(css).toMatch(/\.pf2\{[^}]*max-height:calc\(100dvh/);
     expect(css).toMatch(/\.pf2-f\{flex:none/);
   });
+  it('V4.3.183: %35/%65 sütun, %90 yükseklik, ortalı', () => {
+    expect(css).toContain('grid-template-columns:35% 65%!important');
+    expect(css).toContain('max-height:90dvh!important');
+    expect(css).toMatch(/\.modal:has\(\.pf2\)\{align-items:center!important/);
+    expect(m).not.toContain('pf-mod pf2');
+  });
   it('parlama alfa maskesine bağlı, foil/beam kapalı, safe-area yok', () => {
     expect(css).toMatch(/\.pkc-pack \.pkc-shine\{[^}]*mask-image:var\(--pimg\)/);
     expect(css).toMatch(/\.pkc-foil,\.pkc-beam\{display:none!important\}/);
