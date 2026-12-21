@@ -1,0 +1,17 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+const m = readFileSync('web-app/src/screens/market.tsx', 'utf8');
+const css = readFileSync('web-app/src/styles.css', 'utf8');
+describe('V4.3.182 paket onay ve açılış', () => {
+  it('onay penceresi iki sütun + sabit alt butonlar', () => {
+    for (const c of ['pf2-l', 'pf2-r', 'pf2-f', 'pf2-bal', 'pf2-od']) expect(m).toContain(c);
+    expect(m).toContain('Mevcut bakiye'); expect(m).toContain('Satın alma sonrası'); expect(m).toContain('Vazgeç'); expect(m).toContain('d.table.map');
+    expect(css).toMatch(/\.pf2\{[^}]*max-height:calc\(100dvh/);
+    expect(css).toMatch(/\.pf2-f\{flex:none/);
+  });
+  it('parlama alfa maskesine bağlı, foil/beam kapalı, safe-area yok', () => {
+    expect(css).toMatch(/\.pkc-pack \.pkc-shine\{[^}]*mask-image:var\(--pimg\)/);
+    expect(css).toMatch(/\.pkc-foil,\.pkc-beam\{display:none!important\}/);
+    expect(css.split('V4.3.180b')[1]).not.toMatch(/env\(safe-area/);
+  });
+});

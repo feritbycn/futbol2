@@ -3260,3 +3260,19 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 /* V4.3.181: klan maçı raporu */
 .wrp{display:flex;flex-direction:column;gap:8px}.wrp-h{display:flex;align-items:center;gap:8px;color:#ffd34e}.wrp-sc{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border:1px solid #c9a24a;border-radius:12px;background:#0b1a33}.wrp-sc b{font-size:28px}
 .wrp-t{display:flex;flex-direction:column;gap:3px;margin-top:4px}.wrp-r{display:flex;gap:8px;align-items:center;font-size:12px}
+
+/* V4.3.180b: satın alma onayı — yatay iki sütun, sabit alt butonlar, ekranı aşmaz, iç içe kaydırma yok */
+.modal:has(.pf2){align-items:center;padding:8px}
+.modal .sheet:has(>.pf2){overflow:hidden;max-height:calc(100dvh - 16px);width:min(660px,96vw);max-width:96vw;padding:10px 12px;border-radius:18px}
+.pf2{display:flex;flex-direction:column;gap:8px;width:100%;max-height:calc(100dvh - 36px);overflow:hidden}
+.pf2-b{display:grid;grid-template-columns:minmax(120px,170px) 1fr;gap:12px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.pf2-l{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}.pf2-l img{width:auto;height:min(26dvh,150px);max-width:100%;object-fit:contain}.pf2-l h3{margin:2px 0 0;font-size:16px}.pf2-pr{font-size:17px;margin-top:4px}
+.pf2-r{display:flex;flex-direction:column;gap:6px;min-width:0}.pf2-r .card{margin:0;padding:8px 10px}.pf2-r .row{display:flex;justify-content:space-between;gap:8px;line-height:1.35}
+.pf2-f{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:6px;border-top:1px solid #2a3c75}.pf2-f .btn{min-height:46px}
+@media (max-width:480px) and (orientation:portrait){.pf2-b{grid-template-columns:1fr}.pf2-l{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:10px}.pf2-l img{height:90px}}
+@media (max-height:420px){.pf2-l img{height:84px}.pf2-r .card{padding:5px 8px}.pf2-r{font-size:12px;gap:4px}.pf2-l h3{font-size:14px}}
+
+/* V4.3.182: paket açılışında dikdörtgen/taşan ışık yok; parlama yalnız PNG alfa maskesiyle */
+.pkc-foil,.pkc-beam{display:none!important}
+.pkc-pack{overflow:visible;isolation:isolate}
+.pkc-pack .pkc-shine{inset:0;width:100%;height:100%;background-repeat:no-repeat;-webkit-mask-image:var(--pimg);mask-image:var(--pimg);-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-mode:alpha;mask-mode:alpha}
