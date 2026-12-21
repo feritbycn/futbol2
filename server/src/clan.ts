@@ -244,6 +244,8 @@ export class ClanService {
     });
   }
   async listClans(): Promise<Clan[]> { return (await this.store.kvList('clan:')).map((x) => x.value as Clan).filter((c) => c && c.id); }
+  /** Anahtar (idempotency) → kasa defteri işlem numarası; yoksa null. Salt okunur. */
+  async ledgerIdOfKey(clanId: number, key: string): Promise<string | null> { const d = await this.ledgerDoc(clanId); return d.keys[key] || null; }
   private async ledgerDoc(id: number): Promise<LedgerDoc> { return (await this.store.kvGet(`clanledger:${id}`)) || { entries: [], keys: {} }; }
 
   /** Menajer seviyesi: istemci bildirimi (/api/me/level); oyun ilerlemesi sunucuya taşınınca otoriter olacak. */

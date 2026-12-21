@@ -3014,3 +3014,20 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 @media (max-width:820px){.kx-ms{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.kx-th{display:none}.kx-r{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"a d" "b c"}.kx-c1{grid-area:a}.kx-c4{grid-area:d}.kx-c2{grid-area:b}.kx-c3{grid-area:c}}
 @media (orientation:landscape) and (max-height:480px){.kx-ms{grid-template-columns:repeat(4,minmax(0,1fr))}.kx-m{padding:6px 8px;gap:6px}.kx-mi{width:30px;height:30px}.kx-body{max-height:34vh}}
+/* V4.3.164 — Finans Merkezi / AI maaş (fz-*) */
+.fz{display:flex;flex-direction:column;gap:10px;min-width:0}.fz-h{font-size:15px}
+.fz-ms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fz-m{display:flex;gap:10px;align-items:center;padding:10px;border-radius:14px;background:linear-gradient(180deg,#14284d,#0d1b36);border:1px solid #ffffff1f;min-width:0}.fz-m>div{display:flex;flex-direction:column;min-width:0}
+.fz-m small{font-size:11px;color:var(--mut)}.fz-m b{font-size:17px;white-space:nowrap}.fz-m b em{font-style:normal;font-size:11px;color:var(--mut)}.fz-m .fz-dt{font-size:13px;white-space:normal}
+.fz-pay{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid #ffffff1f;background:#0d1b36}.fz-pay.ok{border-color:#34d27a66}.fz-pay.low{border-color:#ff6b6b88}
+.fz-pt,.fz-pb{display:flex;flex-direction:column;min-width:0}.fz-pt small,.fz-pb small{font-size:11px;color:var(--mut)}.fz-pb{margin-left:auto;text-align:right}.fz-pay.ok .fz-pb b{color:#34d27a}.fz-pay.low .fz-pb b{color:#ff6b6b}
+.fz-tbl{border:1px solid #ffffff1a;border-radius:12px;overflow:hidden;max-height:44vh;overflow-y:auto}
+.fz-th,.fz-r{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.9fr);gap:8px;align-items:center;padding:8px 12px}
+.fz-th{position:sticky;top:0;background:#0f2040;font-size:11px;color:var(--mut)}.fz-th .r,.fz-r .r{text-align:right}.fz-r{border-top:1px solid #ffffff12;min-height:44px}
+.fz-t{display:flex;align-items:center;gap:8px;min-width:0}.fz-t b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fz-w{font-size:13px;white-space:nowrap}.fz-d{font-size:11px;color:#cfd8e8}
+.fz-b{font-style:normal;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;border:1px solid currentColor}.fz-b.paid{color:#34d27a}.fz-b.wait{color:#f5c542}.fz-b.bad{color:#ff6b6b}.fz-b.free{color:#8fb4ff}
+.fz-act{display:flex;gap:8px;flex-wrap:wrap}.fz-act .btn{display:inline-flex;align-items:center;gap:6px;min-height:40px}
+.fz-hm{display:flex;flex-direction:column;gap:8px;min-width:280px;max-width:min(92vw,460px)}.fz-hl{max-height:50vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.fz-hr{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px;border-radius:10px;background:#ffffff0a;font-size:12px}.fz-hr.bad{border:1px solid #ff6b6b66}.fz-hr small{grid-column:1/-1}
+@media (max-width:820px){.fz-ms{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.fz-th{display:none}.fz-r{grid-template-columns:1fr auto;grid-template-areas:"t s" "w w" "a b"}.fz-r>span:nth-child(1){grid-area:t}.fz-r>span:nth-child(5){grid-area:s;text-align:right}.fz-r>span:nth-child(2){grid-area:w;text-align:left}}
