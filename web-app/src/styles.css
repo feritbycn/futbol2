@@ -3187,3 +3187,8 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .grk-av{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#16306b;color:#f0d27a;font-weight:800;font-size:13px}
 .thead .grk-sub{margin:0 0 0 auto;flex:none;display:flex;gap:4px}
 .thead .grk-sub button{min-height:30px;padding:0 12px;font-size:12px;border-radius:10px}
+
+/* V4.3.173: Savaş geçmişi sonuç bloğu — .cw-res rozet stili (yükseklik/kenarlık) buraya sızıyordu; skor + Galibiyet yazısı alt alta düzgün dursun */
+.cw-h .cw-res{display:block;height:auto;min-width:0;padding:0;border:0;border-radius:0;background:none;text-align:right;letter-spacing:0;flex:none}
+.cw-h .cw-res b{display:block;font-size:18px;line-height:1.15}
+.cw-h .cw-res small{display:block;font-size:12px;font-weight:800;line-height:1.2;margin-top:2px}
