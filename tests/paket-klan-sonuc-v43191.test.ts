@@ -13,6 +13,14 @@ describe('V4.3.191 paket sonucu ve klan sonuç etiketi', () => {
   it('klan savaşı ayrıntısında sonuç etiketi puan eşitse averajla belirlenir', () => {
     expect(cw).toContain('Puanlar eşit • averajla belirlendi');
     expect(cw).toContain('pts[0] !== pts[1] ? pts[0] - pts[1] : gf - ga');
-    expect(cw).toContain("L('Averajla'");
+  });
+});
+describe('V4.3.192 averajla sonuç kartı', () => {
+  it('geçmiş kartında Averajla Galibiyet/Mağlubiyet ve açıklama yalnız averajla bitenlerde', () => {
+    expect(cw).toContain('Averajla Galibiyet');
+    expect(cw).toContain('Averajla Mağlubiyet');
+    expect(cw).toMatch(/mine === th && res !== 'd' && <small className="cw-tbi">/);
+    expect(cw).toContain('Puan eşitliği nedeniyle gol averajı belirleyici oldu.');
+    expect(css).toContain('.cw-tbi');
   });
 });
