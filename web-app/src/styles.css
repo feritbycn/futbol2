@@ -3031,3 +3031,15 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .fz-hr{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px;border-radius:10px;background:#ffffff0a;font-size:12px}.fz-hr.bad{border:1px solid #ff6b6b66}.fz-hr small{grid-column:1/-1}
 @media (max-width:820px){.fz-ms{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.fz-th{display:none}.fz-r{grid-template-columns:1fr auto;grid-template-areas:"t s" "w w" "a b"}.fz-r>span:nth-child(1){grid-area:t}.fz-r>span:nth-child(5){grid-area:s;text-align:right}.fz-r>span:nth-child(2){grid-area:w;text-align:left}}
+/* V4.3.164 — Klan Haberleri (nw-*) */
+.nw{display:grid;grid-template-columns:minmax(0,65fr) minmax(0,35fr);gap:10px;min-width:0;width:100%;align-items:start}
+.nw-feed,.nw-ann{display:flex;flex-direction:column;gap:8px;min-width:0}
+.nw-fl,.nw-al{display:flex;flex-direction:column;gap:8px;max-height:62vh;overflow-y:auto;scrollbar-width:thin;padding-right:2px}
+.nw-n{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:linear-gradient(180deg,#14284d,#0d1b36);border:1px solid #ffffff1c}
+.nw-ni{flex:none;width:44px;height:44px;display:grid;place-items:center}.nw-nt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.nw-nt b{font-size:14px}.nw-nt span{overflow-wrap:anywhere}.nw-det{flex:none;min-height:36px}
+.nw-ann{padding:10px;border-radius:14px;background:#0d1b36;border:1px solid #ffffff1c}.nw-ah{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nw-a{position:relative;display:flex;gap:8px;padding:8px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff14}.nw-a.pin{border-color:#d4a73a99;background:#d4a73a14}
+.nw-at{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.nw-at p{margin:0;font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}.nw-ai{flex:none}
+.nw-am{position:relative;flex:none}.nw-menu{position:absolute;right:0;top:36px;z-index:5;display:flex;flex-direction:column;min-width:140px;border-radius:10px;background:#12244a;border:1px solid #ffffff2a;overflow:hidden}.nw-menu button{background:none;border:0;color:inherit;text-align:left;padding:10px 12px;min-height:40px}.nw-menu button:hover{background:#ffffff12}
+.nw-form{display:flex;flex-direction:column;gap:8px;min-width:280px;max-width:min(92vw,440px)}.nw-form input,.nw-form textarea{width:100%}
+@media (max-width:760px){.nw{grid-template-columns:1fr}.nw-fl,.nw-al{max-height:none}}

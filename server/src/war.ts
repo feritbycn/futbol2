@@ -231,7 +231,7 @@ export class WarService {
           try { void Promise.resolve(this.onPair?.(w, { a: a.c.name, b: b.c.name })).catch(() => undefined); } catch { /* bildirim hatası eşleşmeyi bozmaz */ }
           return w;
         };
-        const finish = async (id: number, qid: string | null, opp: Clan, w: War) => { const v = this.rollWc(await this.wc(id)); v.queues = this.qs(v).filter((z) => z.id !== qid); delete v.queue; v.dayCount++; v.lastOpp = opp.id; await this.putWc(id, v); wcs.set(id, v); if (id > 0) await this.clans.news(id, 'war_scheduled', { warId: w.id, size, opponent: opp.name, opponentId: opp.id, ...(qid ? { teamId: qid } : {}) }); };
+        const finish = async (id: number, qid: string | null, opp: Clan, w: War) => { const v = this.rollWc(await this.wc(id)); v.queues = this.qs(v).filter((z) => z.id !== qid); delete v.queue; v.dayCount++; v.lastOpp = opp.id; await this.putWc(id, v); wcs.set(id, v); if (id > 0) await this.clans.news(id, 'war_scheduled', { warId: w.id, size, startAt: w.startAt, opponent: opp.name, opponentId: opp.id, ...(qid ? { teamId: qid } : {}) }); };
         for (const a of q) {
           if (used.has(a.key)) continue; const age = now - a.at; let best: E | null = null, bd = Infinity;
           for (const b of q) {
@@ -579,7 +579,7 @@ export class WarService {
         if (paid[side].g > 0) await this.clans.creditPublic(c, paid[side].g, `warwin:${w.id}:${id}`, `war:${w.id}`, `Klan savaşı galibiyeti (${w.size}v${w.size})`);
         await this.clans.savePublic(c); await this.clans.addClanXpU(id, res === 'W' ? cfg.xp.win : res === 'D' ? cfg.xp.draw : cfg.xp.loss, `war:${w.id}:${id}`);
       }
-      if (fresh) { v.wars.push(w.id); if (v.wars.length > 100) v.wars.shift(); await this.clans.news(id, 'war_result', { warId: w.id, size: w.size, result: res, mine, theirs, opponent: other.name, opponentId: oppId, ...(oppId < 0 ? { sim: true } : {}) }); }
+      if (fresh) { v.wars.push(w.id); if (v.wars.length > 100) v.wars.shift(); await this.clans.news(id, 'war_result', { warId: w.id, size: w.size, result: res, mine, theirs, gold: paid[side].g, pts: paid[side].p, endAt: w.doneAt || w.endAt || 0, opponent: other.name, opponentId: oppId, ...(oppId < 0 ? { sim: true } : {}) }); }
       await this.putWc(id, v); await this.log.addSum(id, sum);
     }
     { const home = createHash('sha256').update(`home:${w.id}`).digest()[0] % 2 ? w.a : w.b; if (home >= 0 && !(w.sim && !cfg.war.simRewards) && (await this.clans.getPublic(home))) await this.clans.stadiumEvent?.(home, `war:${w.id}`, { importance: 1 }); } // tek klan karşılaşması = tek stadyum geliri (bireysel maç sayısı çarpan değildir)

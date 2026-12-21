@@ -264,7 +264,7 @@ export class ClanService {
       const cfg = await this.cfg(); if (c.centerLevel >= cfg.center.maxLevel) return { error: 'max_level' }; const cost = S.centerUpgradeCost(c.centerLevel, cfg); await this.roll(c);
       const r = await this.post(c, { dir: 'out', source: 'expense', amount: cost, actor: uid, ref: `center:${c.centerLevel + 1}`, key: `center:${c.id}:${c.centerLevel + 1}`, note: `Klan merkezi seviye ${c.centerLevel + 1}` });
       if (r === 'insufficient') return { error: 'insufficient_funds' }; if (r === 'dup') return { error: 'already_upgraded' }; if (typeof r === 'string') return { error: r };
-      c.centerLevel += 1; await this.putClan(c); await this.news(c.id, 'center_upgrade', { level: c.centerLevel }); return { ok: true as const, level: c.centerLevel, cap: S.memberCap(c.centerLevel, cfg), paid: cost };
+      c.centerLevel += 1; await this.putClan(c); await this.news(c.id, 'center_upgrade', { level: c.centerLevel, from: c.centerLevel - 1, facility: 'Klan merkezi' }); return { ok: true as const, level: c.centerLevel, cap: S.memberCap(c.centerLevel, cfg), paid: cost };
     });
   }
   /** Menajer seviyesi: istemci yerel XP'sini bildirir; sunucu günlük en fazla `levelSyncDaily` XP'lik artışı kabul eder (anında yüksek seviye bildirimi etkisiz). */
@@ -574,7 +574,7 @@ export class ClanService {
       const r = await this.post(c, { dir: 'in', source: 'donation', amount, actor: uid, ref: `donation:${uid}`, key, note: 'Bağış' }); if (typeof r === 'string') { if (fromBank > 0) { await this.store.kvUpdate<DonBank>(`donbank:${uid}`, (cur) => ({ legit: cur?.legit || 0, used: Math.max(0, (cur?.used || 0) - fromBank) })); await adjustTrust(this.store, uid, fromBank); } if (fromW > 0) { w.balance += fromW; w.earned += fromW; await this.putWallet(uid, w); } return { error: r }; }
       await this.store.kvPut(`donuse:${uid}`, { day: du.dayKey, wk: du.wkKey, d: du.day + amount, w: du.week + amount });
       c.day.donation += amount; if (!c.day.donationPaid && c.day.donation >= cfg.tasks.donation.goal) { c.day.donationPaid = true; await this.taskReward(c, cfg.tasks.donation.reward, `donation_goal:${c.id}:${c.day.key}`, `donation:${c.day.key}`, 'Bağış hedefi'); }
-      await this.putClan(c); await this.hooks.donate?.(uid, amount, r.id); if (amount >= 10_000) await this.news(c.id, 'big_donation', { uid, amount }); return { ok: true as const, entry: r.id, fromBank };
+      await this.putClan(c); await this.hooks.donate?.(uid, amount, r.id); if (amount >= 10_000) await this.news(c.id, 'big_donation', { uid, amount, entry: r.id }); return { ok: true as const, entry: r.id, fromBank };
     });
   }
   async tasksView(uid: number): Promise<any | Err> {
@@ -766,7 +766,43 @@ export class ClanService {
   // ---------------------------------------------------------------- haber + sohbet
   async news(clanId: number, type: string, data: any) { const key = `clannews:${clanId}`; const list: any[] = (await this.store.kvGet(key)) || []; list.push({ id: list.length + 1, ts: this.now(), type, data }); if (list.length > 300) list.shift(); await this.store.kvPut(key, list);
     const sys: Record<string, string> = { war_result: 'Klan savaşı sonuçlandı.', tournament_result: 'Turnuva sonuçlandı.', league_promotion: 'Klan bir üst lige yükseldi!', league_relegation: 'Klan bir alt lige düştü.', member_join: 'Yeni bir üye klana katıldı.' }; if (sys[type]) await this.systemChat(clanId, sys[type]); } // 30/64: olay → sistem mesajı (ayrıntısız)
-  async newsList(uid: number): Promise<any[] | Err> { const id = await this.clanIdOf(uid); if (!id) return { error: 'no_clan' }; return [...((await this.store.kvGet(`clannews:${id}`)) || [])].reverse().slice(0, 50); }
+  /** V4.3.164: haber akışı (yalnız OLAYLAR; kullanıcı duyuruları ayrı depoda). Üye/bağış olaylarında kulüp adı OKUMA ANINDA güncel addan çözülür; sunucu zamanı döner. */
+  async newsList(uid: number): Promise<any> {
+    const id = await this.clanIdOf(uid); if (!id) return { error: 'no_clan' }; const c = await this.getClan(id); const raw: any[] = (await this.store.kvGet(`clannews:${id}`)) || [];
+    const items = [...raw].filter((x) => x.type !== 'announcement').reverse().slice(0, 100); const nm = async (u?: number) => (u ? (this.names ? await this.names.name(u, c?.members[u]?.name) : c?.members[u]?.name) || null : null);
+    const out: any[] = []; for (const x of items) { const d = { ...(x.data || {}) }; if (typeof d.uid === 'number') d.memberName = await nm(d.uid); if (x.type === 'member_join' && !d.memberName) d.memberName = d.name || null; out.push({ id: x.id, type: x.type, ts: x.ts, data: d, role: typeof d.uid === 'number' ? c?.members[d.uid]?.role || null : null }); }
+    return out;
+  }
+  // ---------------------------------------------------------------- V4.3.164 klan duyuruları (haber akışından AYRI)
+  private annKey(id: number) { return `clanann:${id}`; }
+  private async annList(id: number): Promise<any[]> { const own: any[] = (await this.store.kvGet(this.annKey(id))) || []; const legacy: any[] = ((await this.store.kvGet(`clannews:${id}`)) || []).filter((x: any) => x.type === 'announcement').map((x: any) => ({ id: `n${x.id}`, title: '', text: String(x.data?.text || ''), name: x.data?.by || '', role: null, ts: x.ts, pinned: false, legacy: true }));
+    return [...own, ...legacy]; }
+  async annView(uid: number): Promise<any | Err> {
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const list = await this.annList(c.id); list.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.ts - a.ts);
+    return { items: list.slice(0, 50).map((a) => ({ id: a.id, title: a.title, text: a.text, by: a.uid || null, name: a.name, role: a.role, ts: a.ts, editedAt: a.editedAt || null, pinned: !!a.pinned, legacy: !!a.legacy })), canManage: this.can(c, uid, 'announce'), serverNow: this.now() };
+  }
+  private annClean(title: string, text: string): { title: string; text: string } | 'empty' | string {
+    const t = String(title || '').trim().slice(0, 60), b = String(text || '').trim().slice(0, 400); if (!b) return 'empty'; const sc = screenMsg(`${t} ${b}`.trim()); if (!sc.ok) return sc.error || 'invalid';
+    if (/reklam|ad[ _]?view|satın|satin|purchase|bağış tutar|\bTL\b/i.test(`${t} ${b}`)) return 'private_detail'; return { title: t, text: b };
+  }
+  async annPost(uid: number, title: string, text: string): Promise<{ ok: true; id: string } | Err> {
+    return this.lock(async () => { const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'announce')) return { error: 'forbidden' }; const k = this.annClean(title, text); if (typeof k === 'string') return { error: k };
+      const list: any[] = (await this.store.kvGet(this.annKey(c.id))) || []; const last = list[list.length - 1]; if (last && last.uid === uid && this.now() - last.ts < 3000) return { error: 'rate_limit' }; const seq = (((await this.store.kvGet(`clanann:seq:${c.id}`)) as number | undefined) || 0) + 1; await this.store.kvPut(`clanann:seq:${c.id}`, seq);
+      const name = this.names ? await this.names.name(uid, c.members[uid].name) : c.members[uid].name; const id = `a${seq}`; list.push({ id, title: k.title, text: k.text, uid, name, role: c.members[uid].role, ts: this.now(), pinned: false }); while (list.length > 100) { const i = list.findIndex((x) => !x.pinned); list.splice(i < 0 ? 0 : i, 1); } await this.store.kvPut(this.annKey(c.id), list);
+      await this.systemChat(c.id, `Duyuru: ${(k.title || k.text).slice(0, 120)}`); return { ok: true as const, id }; });
+  }
+  async annEdit(uid: number, id: string, title: string, text: string): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'announce')) return { error: 'forbidden' }; const k = this.annClean(title, text); if (typeof k === 'string') return { error: k };
+      const list: any[] = (await this.store.kvGet(this.annKey(c.id))) || []; const a = list.find((x) => x.id === id); if (!a) return { error: 'not_found' }; a.title = k.title; a.text = k.text; a.editedAt = this.now(); await this.store.kvPut(this.annKey(c.id), list); await this.audit(String(uid), 'clan_ann_edit', { clanId: c.id, id }); return { ok: true as const }; });
+  }
+  async annDelete(uid: number, id: string): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'announce')) return { error: 'forbidden' };
+      const list: any[] = (await this.store.kvGet(this.annKey(c.id))) || []; const i = list.findIndex((x) => x.id === id); if (i < 0) return { error: 'not_found' }; const [gone] = list.splice(i, 1); await this.store.kvPut(this.annKey(c.id), list); await this.audit(String(uid), 'clan_ann_delete', { clanId: c.id, id, by: gone.uid }); return { ok: true as const }; });
+  }
+  async annPin(uid: number, id: string, pinned: boolean): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'announce')) return { error: 'forbidden' };
+      const list: any[] = (await this.store.kvGet(this.annKey(c.id))) || []; const a = list.find((x) => x.id === id); if (!a) return { error: 'not_found' }; if (pinned) for (const x of list) x.pinned = false; a.pinned = !!pinned; await this.store.kvPut(this.annKey(c.id), list); return { ok: true as const }; });
+  }
   /** 30/64: sistem sohbet mesajı (olay haberi). Özel reklam/satın alma/bağış tutarı gibi ayrıntılar KABUL EDİLMEZ (kara liste). */
   async systemChat(clanId: number, text: string) { if (/reklam|ad[ _]?view|satın|satin|purchase|bağış tutar|tutar|TL\b/i.test(text)) return false; const key = `clanchat:${clanId}`; const list: any[] = (await this.store.kvGet(key)) || []; list.push({ id: list.length + 1, ts: this.now(), uid: 0, name: 'Sistem', body: text.slice(0, 200), system: true }); if (list.length > 300) list.shift(); await this.store.kvPut(key, list); return true; }
   /** Klan duyurusu: yalnız 'announce' yetkisi (başkan/yardımcı); haber akışına ve sistem sohbetine yazılır; kısa ve ayrıntısız metin. */
@@ -780,10 +816,7 @@ export class ClanService {
   async tagMigration(): Promise<number> {
     return this.lock(async () => { const all = (await this.listClans()).sort((a, b) => a.createdAt - b.createdAt || a.id - b.id); const seen = new Set<string>(); let n = 0; for (const c of all) { const sk = tagSkeleton(c.tag); const bad = tagCheck(c.tag) !== 'ok' && !/^[A-Z0-9]{2,4}$/.test(c.tag); const dup = seen.has(sk); if ((bad || dup) && !(c as any).tagPending) { (c as any).tagPending = true; await this.putClan(c); n++; } else if (!dup) seen.add(sk); } return n; });
   }
-  async announce(uid: number, text: string): Promise<{ ok: true } | Err> {
-    return this.lock(async () => { const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'announce')) return { error: 'forbidden' }; const b = String(text || '').trim().slice(0, 200); if (!b) return { error: 'empty' };
-      if (!(await this.systemChat(c.id, `Duyuru: ${b}`))) return { error: 'private_detail' }; await this.news(c.id, 'announcement', { text: b, by: c.members[uid].name }); return { ok: true as const }; });
-  }
+  async announce(uid: number, text: string): Promise<{ ok: true } | Err> { const r = await this.annPost(uid, '', text); return 'error' in r ? r : { ok: true as const }; }
   async chatPost(uid: number, uname0: string, body: string): Promise<{ ok: true } | Err> {
     const uname = this.names ? await this.names.name(uid, uname0) : uname0;
     return this.lock(async () => { const id = await this.clanIdOf(uid); if (!id) return { error: 'no_clan' }; const sc = screenMsg(body); if (!sc.ok) return { error: sc.error }; const b = sc.text; const key = `clanchat:${id}`; const list: any[] = (await this.store.kvGet(key)) || []; const blocked: number[] = (await this.store.kvGet(`blocks:${uid}`)) || []; void blocked;

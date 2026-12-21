@@ -5,6 +5,7 @@ import { RoleTag } from '../ui/RoleTag';
 import { CaseRequest, canRequest } from '../ui/CaseRequest';
 import { useStaff, refreshMe } from '../game/staffRoles';
 import { askConfirm } from '../ui/confirmBox';
+import { Modal } from '../ui/common';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as S from '@fi/shared';
 import { getLang } from '../i18n';
@@ -207,18 +208,65 @@ export function ChatV3({ effect }: { effect?: any }) {
 
 // ------------------------------------------------------------------ HABERLER
 const NEWS_ICON: Record<string, string> = { member_join: '➕', member_leave: '➖', member_kick: '🚪', role_change: '🎖️', leader_change: '👑', task_done: '✅', big_donation: '💰', tournament_reg: '🏆', tournament_result: '🏅', war_scheduled: '⚔️', war_result: '⚔️', announcement: '📣', facility: '🏟️' };
-const NEWS_GRP: [string, string, string, string[]][] = [['all', 'Tümü', 'All', []], ['members', 'Üyeler', 'Members', ['member_join', 'member_leave', 'member_kick', 'role_change', 'leader_change']], ['war', 'Savaş/Turnuva', 'War/Cup', ['war_scheduled', 'war_result', 'tournament_reg', 'tournament_result']], ['money', 'Bağış/Tesis', 'Money/Facility', ['big_donation', 'task_done', 'facility']]];
+const NEWS_GRP: [string, string, string, string[]][] = [['all', 'Tümü', 'All', []], ['members', 'Üyeler', 'Members', ['member_join', 'member_leave', 'member_kick', 'role_change', 'leader_change']], ['war', 'Savaş/Turnuva', 'War/Cup', ['war_scheduled', 'war_result', 'tournament_reg', 'tournament_result']], ['money', 'Bağış/Tesis', 'Money/Facility', ['big_donation', 'task_done', 'facility', 'center_upgrade']]];
+const KI = (n: string, z = 34) => <img className="ki" src={`./assets/klan-ikon/${n}.webp`} width={z} height={z} alt="" aria-hidden loading="lazy" />;
+const NIC: Record<string, string> = { war_result: '01_savas_tamamlandi', war_scheduled: '03_savas_planlandi', member_join: '02_yeni_uye_katildi', big_donation: '04_klan_bagisi', task_done: '09_gorev_odulu', center_upgrade: '05_haftalik_hedef' };
+const NIC_FALL: Record<string, string> = { member_leave: 'friends', member_kick: 'friends', role_change: 'crown', leader_change: 'crown', tournament_reg: 'trophy', tournament_result: 'trophy', facility: 'star', league_promotion: 'trend', league_relegation: 'trend' };
+const NTITLE: Record<string, string> = { member_join: 'Yeni üye katıldı', member_leave: 'Üye ayrıldı', member_kick: 'Üye klandan çıkarıldı', role_change: 'Rol değişti', leader_change: 'Yeni başkan', leader_changed: 'Yeni başkan', task_done: 'Görev tamamlandı', big_donation: 'Klan bağışı', tournament_reg: 'Turnuva kaydı', tournament_result: 'Turnuva sonucu', war_scheduled: 'Savaş planlandı', war_result: 'Savaş tamamlandı', center_upgrade: 'Tesis geliştirildi', league_promotion: 'Lig yükselişi', league_relegation: 'Lig düşüşü', facility: 'Tesis geliştirildi' };
+const NROLE: Record<string, string> = { leader: 'Başkan', deputy: 'Yardımcı', officer: 'Yetkili', member: 'Üye' };
+const nfm = (n: number) => Math.round(n).toLocaleString('tr-TR'); const fdt = (ts: number) => { if (!ts) return '—'; const x = new Date(ts); return `${x.toLocaleDateString('tr-TR')} ${x.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`; };
+/** Haber açıklaması: yalnız sunucudaki gerçek alanlardan; alan yoksa uydurma yok. */
+export function newsText(x: any): string[] {
+  const d = x.data || {}; const who = d.memberName || d.name || ''; const out: string[] = [];
+  switch (x.type) {
+    case 'war_result': { const r = d.result === 'W' ? 'Galibiyet' : d.result === 'L' ? 'Mağlubiyet' : d.result === 'D' ? 'Beraberlik' : ''; out.push(`Rakip: ${d.opponent || '—'}${d.size ? ` • ${d.size}v${d.size}` : ''}`); if (r) out.push(`${r}${typeof d.mine === 'number' && typeof d.theirs === 'number' ? ` ${d.mine}-${d.theirs}` : ''}`); const rw = [d.gold > 0 ? `+${nfm(d.gold)} Altın` : '', d.pts > 0 ? `+${nfm(d.pts)} puan` : ''].filter(Boolean); if (rw.length) out.push(`Ödül: ${rw.join(', ')}`); break; }
+    case 'war_scheduled': out.push(`Rakip: ${d.opponent || '—'}${d.size ? ` • ${d.size}v${d.size}` : ''}`); if (d.startAt) out.push(`Planlanan: ${fdt(d.startAt)}`); out.push(d.startAt && d.startAt > Date.now() ? 'Durum: Hazırlık bekleniyor' : 'Durum: Planlandı'); break;
+    case 'member_join': out.push(`${who || 'Bir üye'} klana katıldı${x.role && x.role !== 'member' ? ` • Rol: ${NROLE[x.role] || x.role}` : ''}`); if (d.inviter) out.push(`Davet eden: ${d.inviter}`); break;
+    case 'member_leave': out.push(`${who || 'Bir üye'} klandan ayrıldı`); break;
+    case 'member_kick': out.push(`${who || 'Bir üye'} klandan çıkarıldı`); break;
+    case 'big_donation': out.push(`${who || 'Bir üye'} klan kasasına ${nfm(d.amount || 0)} Altın bağışladı`); if (d.entry) out.push(`İşlem no: ${d.entry}`); break;
+    case 'center_upgrade': out.push(`${d.facility || 'Klan merkezi'}: Seviye ${d.from ?? d.level - 1} → ${d.level}`); break;
+    case 'tournament_result': out.push(`Sıralama: ${d.rank ?? '—'}${d.perPerson ? ` • Kişi başı ödül: ${nfm(d.perPerson)} Altın` : ''}`); break;
+    case 'league_promotion': case 'league_relegation': if (d.tier) out.push(`Lig: ${d.tier}`); break;
+    default: { const t = [d.text, d.note].filter(Boolean).join(' • '); if (t) out.push(t); }
+  }
+  return out;
+}
+const nlink = (x: any): CTab | undefined => (x.type.startsWith('war') ? 'wars' : x.type.startsWith('tournament') ? 'tournaments' : x.type === 'member_join' || x.type === 'role_change' || x.type === 'leader_change' ? 'members' : x.type === 'big_donation' ? 'finance' : undefined);
+function AnnPanel() {
+  const a = useApi<any>('/api/clan/announcements', []); const notify = useStore((x) => x.notify); const [ed, setEd] = useState<{ id?: string; title: string; text: string } | null>(null); const [busy, setBusy] = useState(false); const [menu, setMenu] = useState<string | null>(null); const [err, setErr] = useState('');
+  const d = a.d; const can = !!d?.canManage;
+  const save = async () => { if (!ed || busy) return; setBusy(true); setErr(''); const r: any = ed.id ? await api('PUT', `/api/clan/announcements/${ed.id}`, { title: ed.title, text: ed.text }) : await api('POST', '/api/clan/announcements', { title: ed.title, text: ed.text }); setBusy(false); if (r.ok) { notify(L('Duyuru kaydedildi', 'Saved')); setEd(null); a.reload(); } else setErr(r.data?.error === 'private_detail' ? 'Metin özel ayrıntı içeremez.' : errText(r.data?.error)); };
+  const del = async (id: string) => { if (!(await askConfirm('Bu duyuru silinsin mi?', { ok: 'Sil', no: 'Vazgeç' }))) return; const r: any = await api('DELETE', `/api/clan/announcements/${id}`); notify(r.ok ? 'Duyuru silindi' : errText(r.data?.error)); if (r.ok) a.reload(); };
+  const pin = async (x: any) => { const r: any = await api('POST', `/api/clan/announcements/${x.id}/pin`, { pinned: !x.pinned }); notify(r.ok ? (x.pinned ? 'Sabitleme kaldırıldı' : 'Duyuru sabitlendi') : errText(r.data?.error)); if (r.ok) a.reload(); };
+  return <aside className="nw-ann" aria-label="Klan duyuruları"><div className="nw-ah"><b className="gold">Klan duyuruları</b>{can && <button className="btn sm" onClick={() => setEd({ title: '', text: '' })}>+ Duyuru yayınla</button>}</div>
+    <div className="nw-al">
+      <Status loading={a.loading && !d} err={a.err} />
+      {d && d.items.length === 0 && <p className="sm mut">Henüz duyuru yok.</p>}
+      {d?.items.map((x: any) => <article key={x.id} className={`nw-a${x.pinned ? ' pin' : ''}`}><div className="nw-ai">{KI(x.pinned ? '07_sabit_duyuru' : '06_duyuru', 34)}</div><div className="nw-at">{x.pinned && <small className="gold">Sabit duyuru</small>}{x.title && <b>{x.title}</b>}<p>{x.text}</p><small className="mut">{x.name || '—'}{x.role ? ` • ${NROLE[x.role] || x.role}` : ''} • {fdt(x.ts)}{x.editedAt ? ' • düzenlendi' : ''}</small></div>
+        {can && !x.legacy && <div className="nw-am"><button className="btn sec sm" aria-label="Duyuru işlemleri" aria-expanded={menu === x.id} onClick={() => setMenu(menu === x.id ? null : x.id)}>⋮</button>{menu === x.id && <div className="nw-menu" role="menu"><button role="menuitem" onClick={() => { setMenu(null); void pin(x); }}>{x.pinned ? 'Sabiti kaldır' : 'Sabitle'}</button><button role="menuitem" onClick={() => { setMenu(null); setEd({ id: x.id, title: x.title || '', text: x.text }); }}>Düzenle</button><button role="menuitem" onClick={() => { setMenu(null); void del(x.id); }}>Sil</button></div>}</div>}</article>)}
+    </div>
+    {!can && <p className="sm mut nw-ro">Duyuruları başkan ve yetkililer yayınlar.</p>}
+    {ed && <Modal onClose={() => setEd(null)}><div className="nw-form" role="dialog" aria-label="Duyuru"><b className="gold">{ed.id ? 'Duyuruyu düzenle' : 'Duyuru yayınla'}</b>
+      <label className="sm">Başlık (isteğe bağlı)<input value={ed.title} maxLength={60} onChange={(e) => setEd({ ...ed, title: e.target.value })} /></label>
+      <label className="sm">Metin<textarea value={ed.text} maxLength={400} rows={5} onChange={(e) => setEd({ ...ed, text: e.target.value })} /></label><small className="mut">{ed.text.length}/400</small>
+      {err && <p className="sm" style={{ color: '#ff6b6b' }} role="alert">{err}</p>}
+      <div className="row" style={{ gap: 8 }}><button className="btn sec" onClick={() => setEd(null)}>Vazgeç</button><button className="btn" disabled={!ed.text.trim() || busy} onClick={() => void save()}>{ed.id ? 'Kaydet' : 'Yayınla'}</button></div></div></Modal>}
+  </aside>;
+}
 export function NewsV3({ clan, onTab }: { clan: any; onTab: (t: CTab) => void }) {
-  const n = useApi<any[]>('/api/clan/news', []); const [g, setG] = useState('all'), [pg, setPg] = useState(1); const notify = useStore((x) => x.notify); const can = clan.perms.includes('settings'); const [ann, setAnn] = useState(''), [busy, setBusy] = useState(false);
-  const types = NEWS_GRP.find((x) => x[0] === g)![3]; const all = (n.d || []).slice().reverse().filter((x) => !types.length || types.includes(x.type)); const pages = Math.max(1, Math.ceil(all.length / 12)); const rows = all.slice((pg - 1) * 12, pg * 12);
-  const desc = (x: any) => { const d = x.data || {}; const nm = d.name || d.who || d.text || ''; switch (x.type) { case 'member_join': return d.inviter ? L(`${nm} klana katıldı. ${d.inviter} tarafından davet edildi.`, `${nm} joined. Invited by ${d.inviter}.`) : L(`${nm} klana katıldı`, `${nm} joined`); case 'member_leave': return L(`${nm} klandan ayrıldı`, `${nm} left`); case 'war_result': return L(`Savaş sonucu • rakip ${d.opponent || ''}`, `War result vs ${d.opponent || ''}`); case 'war_scheduled': return L(`Savaş planlandı: ${d.size}v${d.size} • rakip ${d.opponent || ''}`, `War scheduled vs ${d.opponent || ''}`); default: return [nm, d.amount ? money(d.amount) : '', d.note || ''].filter(Boolean).join(' • '); } };
-  const link = (x: any): CTab | undefined => (x.type.startsWith('war') ? 'wars' : x.type.startsWith('tournament') ? 'tournaments' : x.type.startsWith('member') || x.type === 'role_change' || x.type === 'leader_change' ? 'members' : x.type === 'big_donation' ? 'finance' : undefined);
-  const post = async () => { if (!ann.trim() || busy) return; setBusy(true); const r = await api('POST', '/api/clan/announce', { text: ann.trim() }); setBusy(false); notify(r.ok ? L('Duyuru yayınlandı', 'Posted') : errText((r as any).data?.error)); if (r.ok) { setAnn(''); n.reload(); } };
-  return <div className="cl3-split cl3-news"><div className="cl3-list"><div className="cl3-tabs sm">{NEWS_GRP.map(([k, a, b]) => <button key={k} className={g === k ? 'on' : ''} onClick={() => { setG(k); setPg(1); }}>{L(a, b)}</button>)}</div><Status loading={n.loading && !n.d} err={n.err} />
-    {n.d && rows.length === 0 && <p className="sm mut">{L('Bu filtrede haber yok.', 'No news here.')}</p>}
-    {rows.map((x) => { const l = link(x); return <button key={x.id} className="cl3-row" style={{ textAlign: 'start' }} disabled={!l} onClick={() => l && onTab(l)}><span style={{ fontSize: 22 }}>{NEWS_ICON[x.type] || '📰'}</span><div className="sp"><b>{L(...([({ member_join: 'Üye katıldı', member_leave: 'Üye ayrıldı', member_kick: 'Üye çıkarıldı', role_change: 'Rol değişti', leader_change: 'Yeni başkan', task_done: 'Görev tamamlandı', big_donation: 'Büyük bağış', tournament_reg: 'Turnuva kaydı', tournament_result: 'Turnuva sonucu', war_scheduled: 'Savaş planlandı', war_result: 'Savaş sonucu', announcement: 'Duyuru' } as Record<string, string>)[x.type] || x.type, x.type] as [string, string]))}</b><small className="mut">{desc(x)}</small></div><small className="mut cl3-ago">{ago(x.ts)}</small></button>; })}
-    {pages > 1 && <div className="row" style={{ justifyContent: 'center', gap: 8 }}><button className="btn sec sm" disabled={pg <= 1} onClick={() => setPg(pg - 1)}>‹</button><span className="sm mut">{pg}/{pages}</span><button className="btn sec sm" disabled={pg >= pages} onClick={() => setPg(pg + 1)}>›</button></div>}</div>
-    <aside className="cl3-filters"><b className="gold">{L('DUYURU', 'ANNOUNCEMENT')}</b>{can ? <><textarea value={ann} maxLength={200} onChange={(e) => setAnn(e.target.value)} placeholder={L('Klana duyuru yaz…', 'Write an announcement…')} /><button className="btn sm" disabled={!ann.trim() || busy} onClick={post}>{L('Yayınla', 'Post')}</button></> : <p className="sm mut">{L('Duyuruları başkan ve yetkililer yayınlar.', 'Leaders and officers post announcements.')}</p>}</aside></div>;
+  const n = useApi<any>('/api/clan/news', []); const [g, setG] = useState('all'), [pg, setPg] = useState(1); void clan;
+  const types = NEWS_GRP.find((x) => x[0] === g)![3]; const list: any[] = Array.isArray(n.d) ? n.d : []; const all = list.filter((x) => !types.length || types.includes(x.type) || (g === 'war' && x.type.startsWith('tournament'))).sort((a, b) => b.ts - a.ts); const pages = Math.max(1, Math.ceil(all.length / 12)); const rows = all.slice((pg - 1) * 12, pg * 12);
+  return <div className="nw"><section className="nw-feed" aria-label="Klan haberleri"><div className="cl3-tabs sm" role="tablist">{NEWS_GRP.map(([k, a, b]) => <button key={k} role="tab" aria-selected={g === k} className={g === k ? 'on' : ''} onClick={() => { setG(k); setPg(1); }}>{L(a, b)}</button>)}</div>
+    <div className="nw-fl">
+      {n.err && !n.d && <div className="card kx-err"><p className="sm">{n.err}</p><button className="btn sm" onClick={() => n.reload()}>Tekrar dene</button></div>}
+      <Status loading={n.loading && !n.d} err="" />
+      {n.d && rows.length === 0 && <p className="sm mut">Bu filtrede haber yok.</p>}
+      {rows.map((x) => { const l = nlink(x); const tx = newsText(x); return <article key={x.id} className="nw-n"><div className="nw-ni">{NIC[x.type] ? KI(NIC[x.type], 40) : <Icon name={NIC_FALL[x.type] || 'star'} size={26} />}</div>
+        <div className="nw-nt"><b>{NTITLE[x.type] || x.type}</b>{tx.map((t, i) => <span key={i} className="sm">{t}</span>)}<small className="mut">{fdt(x.ts)}</small></div>
+        {l && <button className="btn sec sm nw-det" onClick={() => onTab(l)}>Detay</button>}</article>; })}
+      {pages > 1 && <div className="row" style={{ justifyContent: 'center', gap: 8 }}><button className="btn sec sm" disabled={pg <= 1} onClick={() => setPg(pg - 1)} aria-label="Önceki sayfa">‹</button><span className="sm mut">{pg}/{pages}</span><button className="btn sec sm" disabled={pg >= pages} onClick={() => setPg(pg + 1)} aria-label="Sonraki sayfa">›</button></div>}
+    </div></section><AnnPanel /></div>;
 }
 
 export { Icon, useCallback };
