@@ -32,7 +32,7 @@ const MED = ['#f6c647', '#cfd6e4', '#cd8b4a'];
 function LastWeekClans({ lw, scope = 'clan' }: { lw: any; scope?: 'clan' | 'user' }) {
   if (!lw) return <div className="card center mut">{L('Yükleniyor…', 'Loading…')}</div>;
   if (!lw.rows.length) return <div className="card sm mut">{L('Geçen hafta için kesinleşmiş sıralama yok.', 'No final ranking for last week.')}</div>;
-  return <><div className="card" style={{ padding: '6px 10px', marginBottom: 6 }}><small className="mut" style={{ display: 'block' }}>{L('Pazar günü kesinleşen sonuçlar', 'Results finalized on Sunday')}</small><b className="gold">{lw.closedAt ? new Date(lw.closedAt).toLocaleString('tr-TR') : ''}</b></div>
+  return <><div className="rkp" aria-label={L('Geçen hafta sonuçları', 'Last week results')}><div className="rkp-l"><span className="sp"><b>{L('Geçen hafta (kesinleşti)', 'Last week (final)')}</b><small>{lw.me?.rank ? `${L('Sıran', 'Your rank')}: #${lw.me.rank} · ${fmt(lw.me.score)} ${L('puan', 'pts')}` : L('Geçen hafta sıralamada değildin', 'Not ranked last week')}</small></span></div><div className="rkp-r"><small>{L('Kesinleşme', 'Finalized')}</small><b>{lw.closedAt ? new Date(lw.closedAt).toLocaleString('tr-TR') : ''}</b></div></div>
     <div className="grk-list">{lw.rows.map((r: any) => <div key={r.id} className={`grk-row${lw.me?.id === r.id ? ' me' : ''}${r.rank <= 3 ? ` rkfx rk${r.rank}` : ''}`}><b className="grk-n" style={r.rank <= 3 ? { color: MED[r.rank - 1] } : undefined}>{r.rank}</b>
       <span className="grk-ic">{scope === 'user' ? <span className="grk-av">{String(r.name || '?').slice(0, 1).toUpperCase()}</span> : String(r.crest || '').startsWith('ai:') ? <img src={`./assets/ai-crests/${String(r.crest).slice(3)}.webp`} alt="" width={28} height={28} loading="lazy" style={{ objectFit: 'contain' }} /> : <Crest id={r.crest} size={28} />}</span>
       <span className="grk-nm"><b>{r.name}</b><small className="mut">{r.tag ? `[${r.tag}]` : ''}{r.rank <= 3 ? ` ${['Geçen haftanın 1.’si', 'Geçen haftanın 2.’si', 'Geçen haftanın 3.’sü'][r.rank - 1]}` : ''}</small></span><b className="gold grk-v">{fmt(r.score)}</b></div>)}</div>
@@ -50,7 +50,7 @@ export function GlobalRankScreen() {
   const subTabs = <div className="seg grk-sub" role="tablist" aria-label={L('Sıralama dönemi', 'Ranking period')}>{([['cur', L('Bu Hafta', 'This week')], ['last', L('Geçen Hafta', 'Last week')]] as const).map(([k, lb]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{lb}</button>)}</div>;
   return <Page title={L('Haftalık Sıralama', 'Weekly Ranking')} back right={subTabs}>
     <div className="seg" style={{ marginBottom: 5 }} role="tablist">{(['user', 'clan'] as const).map((s) => <button key={s} role="tab" aria-selected={scope === s} className={scope === s ? 'on' : ''} style={{ minHeight: 34, fontSize: 13 }} onClick={() => { if (s === scope) return; setScope(s); setPage(1); setD(null); }}>{s === 'clan' ? L('Klanlar', 'Clans') : L('Bireysel', 'Individual')}</button>)}</div>
-    {sub === 'last' ? <LastWeekClans lw={lw} scope={scope} /> : <>
+    <div className="grk-all">{sub === 'last' ? <LastWeekClans lw={lw} scope={scope} /> : <>
     <SponsorStrip slot={scope === 'clan' ? 'weeklyRankClan' : 'weeklyRankUser'} compact />
     {d && <MyRank d={d} scope={scope} remain={remain} lw={lw} />}
     {!d && !err && <div className="card center mut">{L('Sıralama yükleniyor…', 'Loading ranking…')}</div>}
@@ -64,6 +64,6 @@ export function GlobalRankScreen() {
       {d.rows.length === 0 && <div className="card sm mut">{L('Bu hafta henüz puan yok.', 'No points yet this week.')}</div>}
       <div className="card row2" style={{ justifyContent: 'center', gap: 12 }}><button className="btn sm sec" style={{ minHeight: 44 }} disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button><span className="sm">{page}/{Math.max(1, Math.ceil(d.total / d.size))}</span><button className="btn sm sec" style={{ minHeight: 44 }} disabled={page * d.size >= d.total} onClick={() => setPage(page + 1)}>›</button></div>
       <p className="sm mut">{L('Haftalık puan yalnız sunucuda doğrulanan maç/görev/turnuva olaylarından gelir. Satın alma, yönetici bakiye değişimi ve test ilerlemesi puan vermez. Eşitlikte galibiyet, sonra kayıt sırası.', 'Weekly points come only from server-verified match/task/tournament events. Purchases, admin balance changes and test progress give no points. Ties: wins, then id.')}</p></>}
-    </>}
+    </>}</div>
   </Page>;
 }
