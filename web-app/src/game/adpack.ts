@@ -26,7 +26,7 @@ export async function watch(mut: (f: (s: Save) => any) => any, gender: 'M' | 'F'
       let shown = false; try { const p = nativePlugin(); const sess: any = getSess(); await p.prepareRewardVideoAd({ adId: undefined, ssv: { userId: String(sess?.id ?? sess?.user?.id ?? sess?.userId ?? ''), customData: nonce } }); const r = await p.showRewardVideoAd(); shown = !!(r && (r.rewarded ?? r.amount ?? true)); } catch { shown = false; }
       if (!shown) { await release(); return { ok: false, err: 'no_fill' }; } // yüklenemedi / kapatıldı / yarım: hak tüketilmez
     } else { await sleep(5000); const c = await api('POST', '/api/adpack/commit', { nonce, tx: nonce.slice(1, 17) }); if (!c.ok) { await release(); return { ok: false, err: 'ads_unavailable' }; } }
-    setBusy?.('verify'); const until = Date.now() + 30_000;
+    setBusy?.('verify'); const until = Date.now() + 60_000; // V4.3.161: SSV gecikmesine karşı 60 sn bekle; sonrası kart ekranı 4 sn'de bir yoklar
     while (Date.now() < until) { const s = await api<any>('GET', `/api/adpack/status?nonce=${nonce}`); if (s.ok && s.data.state === 'done' && s.data.grant) { const ids = await applyGrants(mut, [s.data.grant]); return ids[0] ? { ok: true, packId: ids[0] } : { ok: false, err: 'failed' }; } if (s.ok && s.data.state === 'unknown') break; await sleep(1500); }
     return { ok: false, err: 'verification_pending' }; // SSV gecikti: ödül sunucuda kalıcı; sonraki açılışta/yenilemede envantere eklenir
   } finally { setBusy?.(null); }
