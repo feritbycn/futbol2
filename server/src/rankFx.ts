@@ -22,7 +22,7 @@ export class RankFx {
        Yeni haftanın canlı sırası efekt vermez; yeni hafta kapanana kadar eski şampiyonlar korunur. Saat/tarih sunucudan gelir (cihaz saati etkisiz). */
     const w = this.gr.weekInfo(); const arch = await this.gr.lastWeek(); const o = { user: {} as Record<number, 1 | 2 | 3>, clan: {} as Record<number, 1 | 2 | 3> };
     let week = 0, startsAt = 0;
-        if (arch && arch.week === Number(w.key) - 1) {
+        /* hesaplama penceresinde yeni arşiv henüz kesinleşmemiştir: önceki şampiyonlar efektlerini korur */ if (arch && (arch.week === Number(w.key) - 1 || ((this.gr as any).calculating?.().on && arch.week === Number(w.key) - 2))) {
       week = arch.week; startsAt = arch.closedAt;
       const t = (rows: any[], clan: boolean) => { const r: Record<number, 1 | 2 | 3> = {}; for (const x of rows || []) if (x.rank >= 1 && x.rank <= 3 && x.score > 0) { r[x.id] = x.rank; if (clan && x.id <= -1_000_000) r[x.id + 1_000_000] = x.rank; } return r; };
       o.user = t(arch.users, false); o.clan = t(arch.clans, true);

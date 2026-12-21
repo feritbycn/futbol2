@@ -19,6 +19,7 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    continue-on-error: true # GitHub Pages kapalıysa (404) iş akışı kırmızı olmasın; oyun kendi hosting'inde yayınlanır
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - id: d

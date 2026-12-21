@@ -20,6 +20,7 @@ export interface Row { sim?: boolean; logo?: string; simId?: string; clubName?: 
 export const PAGE_MAX = 50;
 export interface SplashClan { rank: number; id: number; name: string; tag: string; crest: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export interface SplashUser { clanId?: number; rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null; sim?: boolean; logo?: string }
+export const CALC_MS = 90 * 60_000; // hafta dönümü sonrası puan hesaplama penceresi
 export interface SplashData { at: number; weekEndsAt?: number; showSim?: boolean; aiLabels?: boolean; clans: SplashClan[]; users: SplashUser[]; me: { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null } } | null }
 type Raw = { sim?: boolean; logo?: string; simId?: string; clubName?: string; id: number; name: string; score: number; sub: number; tag?: string; crest?: string; lvl?: number; members?: number; clan?: RowClan; club?: Row['club'] };
 export interface Sources { stadium?: (clanId: number) => Promise<{ level: number; capacity: number; value: number } | null>; power?: (uid: number) => Promise<number>; seats?: (clanId: number) => Promise<number>; simMembers?: (sid: string) => Promise<number> }
@@ -108,9 +109,10 @@ export class GlobalRank {
   /** Sayfalı tablo + benim sıram. İstemci puan gönderemez: bu sınıfta yazma yolu yoktur. */
   /** Gerçek (simülasyon HARİÇ) hafta etkinliği: o haftada sportif puanı > 0 olan gerçek oyuncu/klan sayısı. */
   async realCount(scope: Scope, wk: number): Promise<number> { return (await this.collect(scope, 'sport', 'wk', String(wk))).length; }
-  async board(uid: number, q: { scope: Scope; cat: string; period?: Period; page?: number; size?: number; search?: string; filter?: 'global' | 'country' | 'friends'; ai?: boolean }): Promise<{ scope: Scope; cat: string; period: string; total: number; page: number; size: number; rows: Row[]; realTotal?: number; aiCount?: number; aiLabels?: boolean; me: { generalRank?: number | null; rank: number | null; id: number | null; score: number; name?: string; gap?: number | null; lvl?: number; club?: any; crest?: string; clan?: any }; sportFrames: boolean } | { error: string }> {
+  async board(uid: number, q: { scope: Scope; cat: string; period?: Period; page?: number; size?: number; search?: string; filter?: 'global' | 'country' | 'friends'; ai?: boolean }): Promise<{ scope: Scope; cat: string; period: string; total: number; page: number; size: number; rows: Row[]; realTotal?: number; aiCount?: number; aiLabels?: boolean; me: { generalRank?: number | null; rank: number | null; id: number | null; score: number; name?: string; gap?: number | null; lvl?: number; club?: any; crest?: string; clan?: any }; sportFrames: boolean; calculating?: boolean; calcUntil?: number } | { error: string }> {
     const cats: readonly string[] = q.scope === 'clan' ? CLAN_CATS : USER_CATS; if (!cats.includes(q.cat)) return { error: 'invalid_category' }; const rc = await this.cfg(); if (rc.disabled[q.scope].includes(q.cat)) return { error: 'category_disabled' };
     const per: Period = PERIODIC[q.scope].includes(q.cat) ? (q.period && ['wk', 'mo', 'se', 'all'].includes(q.period) ? q.period : 'wk') : 'all'; const size = Math.max(1, Math.min(PAGE_MAX, Math.floor(q.size || rc.pageSize || 20))), page = Math.max(1, Math.floor(q.page || 1));
+    { const cw = this.calculating(); if (per === 'wk' && q.cat === 'sport' && cw.on) return { scope: q.scope, cat: q.cat, period: per, total: 0, page: 1, size, rows: [], me: { rank: null, id: null, score: 0 }, sportFrames: false, calculating: true, calcUntil: cw.until }; } /* V4.3.165: hafta dönümünde puanlar hesaplanırken liste boş */
     const ck = `${q.scope}:${q.cat}:${per}`; let ent = this.cache.get(ck); const ttl = rc.updatedAt ? rc.refreshSec * 1000 : this.ttlMs; if (!ent || this.now() - ent.at >= ttl) { let pr = this.inflight.get(ck); if (!pr) { pr = this.collect(q.scope, q.cat, per).finally(() => this.inflight.delete(ck)); this.inflight.set(ck, pr); } const at0 = this.now(); const rows0 = await pr; ent = { at: at0, rows: rows0 }; this.cache.set(ck, ent); }
     const all = ent.rows; const myId = q.scope === 'clan' ? (await this.clans.clanIdOf(uid)) ?? null : uid; const idx = myId == null ? -1 : all.findIndex((r) => r.id === myId); const sportFrames = q.cat === 'sport';
     // Arama gerçek sırayı bozmaz: eşleşenlerin sırası tüm listedeki GERÇEK sırasıdır.
@@ -155,8 +157,18 @@ export class GlobalRank {
   // ───────── V4.0.7 Aşama 8: sade haftalık sıralama (yalnız doğrulanmış sunucu olaylarından gelen haftalık sportif puan) ─────────
   /** Haftanın sınırı: Europe/Istanbul pazartesi 00:00 (depolama UTC ms). Sınır S.weekKey ile aynı kaynaktan bulunur; ayrı saat kuralı yoktur. */
   weekInfo() { const t = this.now(); const k = S.weekKey(t); let lo = t, hi = t + 8 * 86_400_000; while (hi - lo > 1) { const m = Math.floor((lo + hi) / 2); S.weekKey(m) > k ? (hi = m) : (lo = m); } return { key: k, endsAt: hi, serverNow: t }; }
+  /** V4.3.165: Hafta dönümünden sonra savaş/maç puanlarının oturması için (varsayılan 90 dk) yeni hafta listesi boş ve "puanlar hesaplanıyor" gösterilir; arşiv de bu süre dolunca kesinleşir. */
+  calculating(): { on: boolean; until: number; startedAt: number } { const w = this.weekInfo(); const startedAt = w.endsAt - 7 * 86_400_000; const until = startedAt + CALC_MS; return { on: w.serverNow < until, until, startedAt }; }
+  /** Geçen hafta sekmesi: arşivlenmiş kesin sonuçlar (yeni haftadan etkilenmez) + çağıranın kendi klanı/kendisi. */
+  async lastWeekView(uid: number, scope: Scope): Promise<any> {
+    const cw = this.calculating(); const key = Number(S.weekKey(this.now())) - 1; const a = await this.lastWeek();
+    if (!a || a.week !== key) return { week: key, calculating: cw.on, calcUntil: cw.until, rows: [], me: null, closedAt: null };
+    const list: any[] = scope === 'clan' ? a.clans : a.users; let myId: number | null = null; if (scope === 'clan') { const cl = await this.clans.clanOf(uid); myId = cl ? cl.id : null; } else myId = uid;
+    const mine = myId != null ? list.find((r) => r.id === myId) : undefined; return { week: a.week, closedAt: a.closedAt, calculating: false, rows: list, me: mine ? { rank: mine.rank, score: mine.score, id: mine.id, name: mine.name } : { rank: null, score: 0, id: myId }, endsAt: cw.startedAt };
+  }
   /** Geçen haftayı kesin sıralamayla arşivler (ilk 100; tek kez, tekrar çağrı etkisiz). Yalnız haftalık puan arşivlenir; bakiye/EXP/seviye vb. dokunulmaz. */
   async closeWeek(): Promise<{ week: number; users: number; clans: number } | null> {
+    if (this.calculating().on) return null; /* puanlar hâlâ hesaplanıyor: arşiv henüz kesinleşmez */
     const prev = S.weekKey(this.now()) - 1; const key = `rank:wkarch:${prev}`; if (await this.store.kvGet(key)) return null;
     const mk = async (scope: Scope) => (await this.weekRows(scope, prev, true)).slice(0, 100).map((r, i) => ({ rank: i + 1, id: r.id, name: r.name, tag: r.tag || '', crest: r.crest || (r.sim && r.logo ? `ai:${r.logo}` : ''), score: r.score, ...(r.sim ? { sim: true } : {}) }));
     const doc = { week: prev, closedAt: this.now(), users: await mk('user'), clans: await mk('clan') };
