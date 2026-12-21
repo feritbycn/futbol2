@@ -3178,3 +3178,9 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .cl3-sdn{display:flex;flex-direction:column;min-width:0;flex:1}
 .cl3-sdnm{overflow-wrap:anywhere;line-height:1.2}
 .cl3-sdn small{font-size:10px;line-height:1.2}
+
+/* V4.3.172: klan maçı logosu (üst çubuk canlı skor şeridi) */
+.hl-clanlogo{width:18px;height:18px;object-fit:contain;flex:none;margin:0 3px 0 4px;filter:drop-shadow(0 0 3px #f2c14e66)}
+/* V4.3.172: Takımım ekranında kartlar sürekli parlayıp "nefes almaz" (sonsuz glow/scale animasyonu kapalı); yalnız görünüm */
+.team3 .pc-art,.team3 .pc.el.fx-high .pc-art,.q-high .team3 .t-legend .pc-art,.q-high .team3 .t-icon .pc-art{animation:none!important}
+.team3 .pc.el.fx-high .el-strip,.team3 .pc.el.fx-high .shine-rect{animation:none!important}

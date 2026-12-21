@@ -1,6 +1,7 @@
 import { isOff, useGatesTick } from '../game/screenGate';
 import { nextUserMatch } from '../game/fixtureHub';
 import { ROUTE_MAP } from '../game/routeMap';
+import * as WB from '../game/warBg';
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useChat, openChat, pollChat, unreadLabel } from '../game/chat';
 import { useFb, pollFb } from '../game/feedback';
@@ -77,9 +78,15 @@ function HeaderCaps() {
   const openLive = () => { const sv = MS.get(); if (vm.live?.source === 'manual' && sv) go('live', { fixtureId: sv.fixtureId }); else go('matchsummary', { i: 0 }); };
   const openEnd = () => { const sv = MS.get(); if (vm.ended?.source === 'manual' && sv?.result) { const r = { result: sv.result, cfg: sv.cfg, mySide: sv.side }; MS.dismiss(); go('report', r); } else go('matchsummary', { i: 0 }); };
   const dateCap = <button className="hc hc-date" onClick={() => go('calendar')} aria-label={tr ? 'Kariyer takvimi' : 'Career calendar'}><Ic d={ICO.cal} /><b>{vm.date}</b></button>;
+  useSyncExternalStore(WB.subscribe, WB.version, WB.version); const wb = WB.getActive();
   if (vm.mode === 'live' && vm.live) { const L = vm.live; return <div ref={fitRef} className="hlive hlive-go hlive-sm" role="button" tabIndex={0} onClick={openLive} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') openLive(); }} aria-label={tr ? `Canlı maç ${L.clock}: ${L.home.short} ${L.score[0]} - ${L.score[1]} ${L.away.short}. Maç ekranını aç` : `Live match ${L.clock}: ${L.home.short} ${L.score[0]} - ${L.score[1]} ${L.away.short}. Open match`}>
     {L.st === 'play' ? <i className="hl-ldot" role="img" aria-label={tr ? 'Maç canlı' : 'Live'} /> : <LiveIcon st={L.st} tr={tr} />}<b className="hl-clock">{L.clock}</b>
     <span className="hl-main"><Crest18 id={L.home.id} size={14} /><span className="hl-short">{L.home.short}</span><Reds n={L.reds[0]} /><span key={L.score[0] + '-' + L.score[1]} className="hl-score">{L.score[0]} – {L.score[1]}</span><span className="hl-short">{L.away.short}</span><Reds n={L.reds[1]} /><Crest18 id={L.away.id} size={14} /></span>
+    <span className="hl-arrow" aria-hidden>›</span></div>; }
+  /* V4.3.172: devam eden KLAN maçı — normal canlı maç yoksa mevcut canlı skor şeridinin aynısı + dakikanın soluna klan maçı logosu */
+  if (wb && !(vm.mode === 'live' && vm.live)) { const sc = wb.e.score as number[]; const min = wb.e.displayMinute; return <div ref={fitRef} className="hlive hlive-go hlive-sm hlive-clan" role="button" tabIndex={0} onClick={() => go('warLive', { cfg: wb.cfg, side: wb.side, title: wb.title, key: wb.key, at: wb.at, skew: wb.skew, tags: [wb.home.short, wb.away.short] })} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') go('warLive', { cfg: wb.cfg, side: wb.side, title: wb.title, key: wb.key, at: wb.at, skew: wb.skew, tags: [wb.home.short, wb.away.short] }); }} aria-label={tr ? `Klan maçı ${min}. dakika: ${wb.home.short} ${sc[0]} - ${sc[1]} ${wb.away.short}. Maçı aç` : `Clan match ${min}': ${wb.home.short} ${sc[0]} - ${sc[1]} ${wb.away.short}. Open match`}>
+    <i className="hl-ldot" role="img" aria-label={tr ? 'Maç canlı' : 'Live'} /><img className="hl-clanlogo" src="./assets/klan-mac/logo.webp" alt={tr ? 'Klan maçı' : 'Clan match'} width={18} height={18} draggable={false} /><b className="hl-clock">{min}'</b>
+    <span className="hl-main"><span className="hl-short">{wb.home.short}</span><span key={sc[0] + '-' + sc[1]} className="hl-score">{sc[0]} – {sc[1]}</span><span className="hl-short">{wb.away.short}</span></span>
     <span className="hl-arrow" aria-hidden>›</span></div>; }
   if (vm.mode === 'ended' && vm.ended) { const E = vm.ended; return <div ref={fitRef} className="hlive hlive-sm hlive-end" role="group" aria-label={tr ? 'Maç sonu' : 'Full time'}>
     <LiveIcon st="done" tr={tr} /><i className="vsep" />
