@@ -34,7 +34,7 @@ function advance(b: WarBg, silent: boolean) {
   while (!b.e.done && b.ticks < want && g++ < 2000) { const st = b.e.step(); b.ticks++; b.prev = b.cur; b.cur = st.frame; for (const ev of st.events) out.push(ev); }
   if (out.length) b.evs = [...out.slice().reverse(), ...b.evs].slice(0, 300);
   if (!silent) clanToast(b, out);
-  if (b.e.done || b.ticks >= WAR_TICKS) { if (!b.e.done) { let k = 0; const rest: MatchEvent[] = []; while (!b.e.done && k++ < 400) { const st = b.e.step(); b.prev = b.cur; b.cur = st.frame; for (const ev of st.events) rest.push(ev); } if (!silent) clanToast(b, rest); } b.done = true; if (!silent && !b.notified) { b.notified = true; const sc = b.e.score as [number, number]; useStore.getState().notify(tr() ? `Klan maçı bitti: ${b.home.short} ${sc[0]}–${sc[1]} ${b.away.short}` : `Clan match over: ${b.home.short} ${sc[0]}–${sc[1]} ${b.away.short}`); } }
+  if (b.e.done || b.ticks >= WAR_TICKS) { if (!b.e.done) { let k = 0; const rest: MatchEvent[] = []; while (!b.e.done && k++ < 400) { const st = b.e.step(); b.prev = b.cur; b.cur = st.frame; for (const ev of st.events) rest.push(ev); } if (!silent) clanToast(b, rest); } b.done = true; b.notified = true; /* V4.3.184: 'Tamam' açılır penceresi kaldırıldı; maç sonu bildirimi üstten kayan kart (fulltime) ile gelir */ }
   bump();
 }
 export function startWarBg(p: { key: string; cfg: MatchConfig; side: 'home' | 'away'; title?: string; at?: number; skew?: number; tags?: [string, string]; crests?: [any, any] }): WarBg | null {

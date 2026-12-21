@@ -16,6 +16,9 @@ const tx = (k: string) => (TXT[k] || [k, k])[getLang() === 'en' ? 1 : 0];
 const fmt = (sec: number) => { const s = Math.max(0, Math.floor(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 /** Tekrar arşivi: hafif liste (olay dizisi indirilmez), filtre + sayfalama + favori + spoiler tercihi. */
+/** Klan savaşı gibi oyun kulüp listesinde olmayan takımlar için güvenli yedek kulüp tanımı (logo/renk okuma hatasını önler). */
+const cdOf = (s: any, t: { id: string; name: string; short: string }): any => G.clubDef(s, t.id) || { id: t.id, name: t.name, short: t.short, colors: ['#1d3f8f', '#c9a24a'], emblem: { shape: 0, icon: 0, pattern: 0 }, gender: 'M' };
+
 export function Replays() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), mut = useStore((x) => x.mutate);
   const [kind, setKind] = useState<'all' | 'league' | 'cup' | 'clan' | 'friendly'>('all'); const [season, setSeason] = useState<number | undefined>(undefined); const [n, setN] = useState(20); const [spoil, setSpoil] = useState(RP.spoilerOn());
@@ -28,7 +31,7 @@ export function Replays() {
       <label className="sm"><input type="checkbox" checked={spoil} onChange={(e) => { RP.setSpoiler(e.target.checked); setSpoil(e.target.checked); }} /> {L('Sonucu gizle', 'Hide results')}</label></div>
     {q.rows.length === 0 && <div className="card span2 center mut sm">{L('Bu filtrede tekrar kaydı yok. Kayıt, bu güncellemeden sonra oynanan maçlar için tutulur; eski maçlarda yalnız Maç Özeti bulunur.', 'No replay records for this filter. Records are kept for matches played after this update; older matches only have a Match Summary.')}</div>}
     {q.rows.map((r) => <div key={r.key} className="card span2 row" style={{ gap: 8, alignItems: 'center' }}>
-      <Emblem club={G.clubDef(s, r.home.id)} size={30} /><b className="sm">{r.home.short}</b><b className="gold" style={{ minWidth: 56, textAlign: 'center' }}>{spoil ? '? – ?' : `${r.score[0]} – ${r.score[1]}${r.pens ? ` (${r.pens[0]}-${r.pens[1]})` : ''}`}</b><b className="sm">{r.away.short}</b><Emblem club={G.clubDef(s, r.away.id)} size={30} />
+      <Emblem club={cdOf(s, r.home)} size={30} /><b className="sm">{r.home.short}</b><b className="gold" style={{ minWidth: 56, textAlign: 'center' }}>{spoil ? '? – ?' : `${r.score[0]} – ${r.score[1]}${r.pens ? ` (${r.pens[0]}-${r.pens[1]})` : ''}`}</b><b className="sm">{r.away.short}</b><Emblem club={cdOf(s, r.away)} size={30} />
       <span className="sp sm mut">{r.comp.name} · {L('Sezon', 'S')}{r.season} · {L('Tur', 'R')}{r.round}</span>
       <button className="btn sm sec" aria-label="favorite" onClick={() => mut((x: G.Save) => { RP.toggleFav(x, r.key); })}>{r.fav ? '★' : '☆'}</button>
       <button className="btn sm" onClick={() => go('replay', { key: r.key })}>▶ {L('Tekrar İzle', 'Watch replay')}</button></div>)}
@@ -50,7 +53,7 @@ export function ReplayView() {
   const cvRef = useRef<HTMLCanvasElement | null>(null); const boxRef = useRef<HTMLDivElement | null>(null); const [box, setBox] = useState({ w: 0, h: 0 });
   useEffect(() => { const el = boxRef.current; if (!el) return; const ro = new ResizeObserver(() => { const w = el.clientWidth, h = el.clientHeight; setBox({ w, h }); }); ro.observe(el); return () => ro.disconnect(); }, [mode]);
   const cw = Math.max(0, Math.floor(Math.min(box.w, box.h * 105 / 68))), ch = Math.floor(cw * 68 / 105);
-  const colors = useMemo(() => { if (!rec) return { home: '#2b6cb0', away: '#c53030' }; const h = G.clubDef(s, rec.home.id) as any, a = G.clubDef(s, rec.away.id) as any; return RA.pickColors(h?.colors || [], a?.colors || []); }, [rec?.key]);
+  const colors = useMemo(() => { if (!rec) return { home: '#2b6cb0', away: '#c53030' }; const h = cdOf(s, rec.home) as any, a = cdOf(s, rec.away) as any; return RA.pickColors(h?.colors || [], a?.colors || []); }, [rec?.key]);
   const startAna = (evIdx: number, manual: boolean) => { if (!rec) return; const e = rec.ev.find((x) => x.i === evIdx); const sp = e && RA.offsideSpec(rec, e); if (!sp) return; anaRef.current = { sp, ta: 0, manual }; setAna({ ev: evIdx, manual }); if (manual) setPlaying(false); };
   const endAna = () => { anaRef.current = null; setAna(null); };
   useEffect(() => { if (!tl || !ctx || !cw) return; const cv = cvRef.current; if (!cv) return; const dpr0 = Math.min(2, window.devicePixelRatio || 1); let dpr = dpr0; const apply = () => { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }; apply(); const g = cv.getContext('2d')!; let raf = 0, last = performance.now(), lastUi = 0, slow = 0, nF = 0; RA.perfReset();
@@ -67,7 +70,7 @@ export function ReplayView() {
   useEffect(() => { const keep = () => { const c = sref.current; if (c.key && c.mode && posRef.current > 0) RP.savePos(c.key, c.mode as RP.Mode, posRef.current); }; const vis = () => { if (document.visibilityState !== 'visible') { keep(); setPlaying(false); } }; const hide = () => { keep(); setPlaying(false); }; document.addEventListener('visibilitychange', vis); window.addEventListener('pagehide', hide); return () => { document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', hide); keep(); }; }, []);
   const seek = (v: number) => { endAna(); posRef.current = v; setPos(v); };
   if (!rec) return <Page title={L('Maç Tekrarı', 'Match replay')} back><div className="card center"><b>{L('Tekrar kaydı yok', 'No replay record')}</b><p className="sm mut">{L('Bu maç için kayıtlı olay verisi bulunamadı.', 'No recorded event data exists for this match.')}</p></div></Page>;
-  const hd = G.clubDef(s, rec.home.id), ad = G.clubDef(s, rec.away.id);
+  const hd = cdOf(s, rec.home), ad = cdOf(s, rec.away);
   if (!mode || !tl) { const sup = RP.supported(rec); const est = (m: RP.Mode) => RP.timeline(rec, m).duration; const opts: [RP.Mode, string, string][] = [['full', L('Tam Maç Tekrarı', 'Full match replay'), L('Olay temelli animasyon', 'Event-based animation')], ['summary', L('Maç Özeti', 'Match summary'), ''], ['goals', L('Goller', 'Goals'), rec.ev.some(RP.isGoal) ? '' : L('Bu maçta gol yok', 'No goals in this match')]];
     return <Page title={L('Maç Tekrarı', 'Match replay')} back><div className="card span2 center"><b>{rec.home.short} – {rec.away.short}</b> <span className="sm mut">· {rec.comp.name} · {L('Sezon', 'S')}{rec.season} {L('Tur', 'R')}{rec.round}</span>
       <div className="col" style={{ gap: 8, marginTop: 10, maxWidth: 420, marginInline: 'auto' }}>{opts.map(([m, t, note]) => <button key={m} className="btn" disabled={!sup.includes(m)} onClick={() => { setMode(m); setPos(0); posRef.current = 0; setPlaying(true); }}>{t} <small>· ≈{fmt(est(m))}{note ? ` · ${note}` : ''}</small></button>)}
