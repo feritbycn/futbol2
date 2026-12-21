@@ -1,3 +1,4 @@
+import { isOff, useGatesTick } from '../game/screenGate';
 import { nextUserMatch } from '../game/fixtureHub';
 import { ROUTE_MAP } from '../game/routeMap';
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
@@ -87,7 +88,7 @@ function HeaderCaps() {
   return <div className="hcaps">{dateCap}
     {vm.mode === 'seasonOver' ? <span className="hc hc-gold"><b>{tr ? 'Sezon Tamamlandı' : 'Season Complete'}</b></span> : <>
       <button className="hc hc-match" onClick={() => go(nextUserMatch(s)?.comp === 'cup' ? 'cups' : fx ? 'prematch' : 'matches')} aria-label={tr ? 'Sonraki maç' : 'Next match'}><Ic d={ICO.ball} /><b>{vm.nextMatch} {tr ? 'Maç' : 'Match'}</b></button>
-      {vm.eta && vm.eta.kind !== 'none' && <button className={`hc hc-gold${vm.eta.kind === 'matchday' ? ' md' : ''}`} onClick={() => go('calendar')} aria-label={tr ? 'Maça kalan süre' : 'Time to match'}>{vm.eta.kind !== 'matchday' && <Ic d={ICO.watch} />}<b>{vm.eta.text}</b></button>}</>}</div>;
+      {vm.eta && vm.eta.kind !== 'none' && vm.eta.kind !== 'matchday' && <button className="hc hc-gold" onClick={() => go('calendar')} aria-label={tr ? 'Maça kalan süre' : 'Time to match'}><Ic d={ICO.watch} /><b>{vm.eta.text}</b></button>}</>}</div>;
 }
 const tr0 = (s: { lang?: string }) => s.lang !== 'en';
 const compactGem = (n: number) => (Math.abs(n) >= 1_000_000 ? fmt(n) : n.toLocaleString(getLang() === 'tr' ? 'tr-TR' : undefined));
@@ -148,7 +149,7 @@ export function ProfileBar() {
       <div className="hdr-club"><button className="hc-team" onClick={() => go('profile')} aria-label={tr0(s) ? 'Profili aç' : 'Open profile'} title={s.club.name}><span className="hc-emb"><Emblem club={s.club} size={36} /></span><i className="hc-lv">Lv.{s.managerLevel}</i></button>
         <span className="pb-id"><button className="hc-l1" onClick={() => go('profile')} title={s.club.name}><FxName kind="user" id={getSess()?.id} badge={false}><b>{s.club.name}</b></FxName></button>
           <RoleTag uid={getSess()?.id} />
-          <button className="hc-l2" onClick={() => go('clan')} title={s.clan ? s.clan.name : (tr0(s) ? 'Klan yok' : 'No clan')}>{s.clan ? <><Crest id={s.clan.crest} size={13} /><FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></> : <span className="mut">{tr0(s) ? 'Klan yok' : 'No clan'}</span>}</button><HdrXp xp={s.xp} level={s.managerLevel} tr={tr0(s)} /></span></div>
+          <button className="hc-l2" hidden={isOff('clan')} onClick={() => go('clan')} title={s.clan ? s.clan.name : (tr0(s) ? 'Klan yok' : 'No clan')}>{s.clan ? <><Crest id={s.clan.crest} size={13} /><FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></> : <span className="mut">{tr0(s) ? 'Klan yok' : 'No clan'}</span>}</button><HdrXp xp={s.xp} level={s.managerLevel} tr={tr0(s)} /></span></div>
       <HeaderCaps />
       <div className="hdr-bal"><Capsule kind="gold" icon="coin" img={BAL_ICON.gold} label="Altın" value={compactGem(s.money)} full={`${fullNum(s.money)} Altın`} onOpen={() => go('market', { tab: 'altin' })} /><Capsule kind="gem" icon="gem" img={BAL_ICON.diamond} label="Elmas" value={compactGem(s.diamonds)} full={`${fullNum(s.diamonds)} Elmas`} onOpen={() => go('market', { tab: 'elmas' })} /></div>
       {(() => { const pn = V34.activeCount(s); return <button className="rbtn hdr-proc" onClick={() => go('processes')} aria-label={tr0(s) ? `İşlemler (${pn})` : `Processes (${pn})`}><Icon name="clock" size={18} />{pn > 0 && <i className="dot dot-b">{pn > 99 ? '99+' : pn}</i>}</button>; })()}
@@ -181,10 +182,11 @@ export const NAV_ITEMS: [string, string, string][] = [...TABS, FRIENDS_ITEM, ['c
 /** Transfer Pazarı rozeti: kayıttaki bekleyen (işlem bekleyen) transfer bildirimleri. */
 export const transferBadge = (s: any): number => (s ? NL.pending(s).filter((x) => x.cat === 'transfer').length : 0);
 export function Nav() {
+  useGatesTick();
   const sc = useStore((s) => s.screen), root = useStore((s) => s.root), go = useStore((s) => s.go), save = useStore((s) => s.save);
   const nb = transferBadge(save); const fb = useFriendsBadge((x) => x.n);
   return (
-    <nav className="nav" aria-label="main"><div className="nav-main">{NAV_ITEMS.map(([id, ic, k]) => <button key={id} className={sc === id || (id === 'center' && sc === 'more') || ROUTE_MAP[sc]?.main === id ? 'on' : ''} onClick={() => (id === 'transfer' ? root('gmarket') : root(id))} aria-label={t(k)}><span className="ni"><Icon name={ic} size={22} />{id === 'transfer' && nb > 0 && <i className="nbadge">{nb > 99 ? '99+' : nb}</i>}{id === 'friends' && fb > 0 && <i className="nbadge">{badgeText(fb)}</i>}</span><span className="nl">{id === 'transfer' ? t('nav.marketShort') : t(k)}</span></button>)}</div>
+    <nav className="nav" aria-label="main"><div className="nav-main">{NAV_ITEMS.filter(([id]) => !isOff(id === 'transfer' ? 'gmarket' : id)).map(([id, ic, k]) => <button key={id} className={sc === id || (id === 'center' && sc === 'more') || ROUTE_MAP[sc]?.main === id ? 'on' : ''} onClick={() => (id === 'transfer' ? root('gmarket') : root(id))} aria-label={t(k)}><span className="ni"><Icon name={ic} size={22} />{id === 'transfer' && nb > 0 && <i className="nbadge">{nb > 99 ? '99+' : nb}</i>}{id === 'friends' && fb > 0 && <i className="nbadge">{badgeText(fb)}</i>}</span><span className="nl">{id === 'transfer' ? t('nav.marketShort') : t(k)}</span></button>)}</div>
       <i className="nav-sep" aria-hidden /><button className={`nav-set${sc === 'settings' || ROUTE_MAP[sc]?.main === 'settings' ? ' on' : ''}`} onClick={() => go('settings')} aria-label={t('nav.settings')}><span className="ni"><Icon name="gear" size={20} /></span><span className="nl">{t('nav.settings')}</span></button>
     </nav>
   );

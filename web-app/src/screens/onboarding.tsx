@@ -1,4 +1,5 @@
 import { OAuthWait } from '../ui/OAuthWait';
+import { useUpdate, startUpdateCheck, fmtMb } from '../game/appUpdate';
 import React, { useEffect, useState } from 'react';
 import { COUNTRIES, buildWorld, countryName, leagueName, shortOf, Gender } from '@fi/shared';
 import { t, LANGS, detectLanguage, setLang, getLang } from '../i18n';
@@ -25,6 +26,7 @@ export function runSplashSteps(onStep: (id: string, ok: boolean) => void, urls: 
 import { SplashRank, SplashTips } from '../ui/SplashRank';
 const MIN_SPLASH = 4800; // ms: açılış biraz daha yavaş (kullanıcı isteği)
 export function Splash() {
+  const up = useUpdate(); useEffect(() => { void startUpdateCheck(); }, []);
   const root = useStore((s) => s.root), save = useStore((s) => s.save);
   const [done, setDone] = useState(0); const [err, setErr] = useState<string[] | null>(null); const [run, setRun] = useState(0); const total = SPLASH_STEPS.length; const [el, setEl] = useState(0); // açılış en az MIN_SPLASH ms sürer; yüzde gerçek adımlarla süreden küçük olanıdır
   useEffect(() => { const t0 = Date.now(); let id = 0, dead = false; const f = () => { if (dead) return; const e = Date.now() - t0; setEl(e); if (e < MIN_SPLASH) id = window.setTimeout(f, 100); }; f(); return () => { dead = true; clearTimeout(id); }; }, [run]);
@@ -43,7 +45,7 @@ export function Splash() {
       <SplashRank />
       <div className="pb splash-ui sp3-load" role="status" aria-live="polite">
         {err ? <><div className="center sm" style={{ color: '#ffb3b3' }}>{t('app.loadFail')}</div><button className="btn sm full" style={{ marginTop: 6 }} onClick={() => setRun((x) => x + 1)}>{t('app.retry')}</button></>
-          : <><div className="sp3-pct"><span>{getLang() === 'tr' ? 'Oyun Yükleniyor...' : 'Loading game...'}</span> <b>%{pct}</b></div><div className="bar y sp3-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div><SplashTips /></>}
+          : <><div className="sp3-pct"><span>{up.state === 'downloading' ? (getLang() === 'tr' ? 'Güncelleniyor...' : 'Updating...') : up.state === 'ready' ? (getLang() === 'tr' ? 'Güncelleme hazır' : 'Update ready') : getLang() === 'tr' ? 'Oyun Yükleniyor...' : 'Loading game...'}</span> <b>{up.state === 'downloading' ? (up.total > 0 ? `${fmtMb(up.done)} MB / ${fmtMb(up.total)} MB` : '…') : `%${pct}`}</b></div><div className="bar y sp3-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={up.state === 'downloading' && up.total > 0 ? Math.round((up.done / up.total) * 100) : pct}><i style={{ width: `${up.state === 'downloading' && up.total > 0 ? Math.min(100, (up.done / up.total) * 100) : pct}%` }} /></div><SplashTips /></>}
       </div>
     </div>
   );

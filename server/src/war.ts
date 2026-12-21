@@ -73,6 +73,12 @@ export class WarService {
   async strength(c: Clan, size: number): Promise<number> {
     const rs = await Promise.all(Object.keys(c.members).map((u) => this.rating(Number(u)))); rs.sort((a, b) => b - a); const top = rs.slice(0, size); return top.length ? Math.round((top.reduce((x, y) => x + y, 0) / top.length) * 10) / 10 : 0;
   }
+  /** V4.3.167: savaş kadrosu simgesi için SUNUCU doğrulamalı liste: yalnız aktif/yaklaşan (tamamlanmamış) savaşın veya aramadaki ekibin kadrosuna gerçekten seçilmiş üyeler. Üye klanın herhangi bir üyesi görebilir. */
+  async squadOf(uid: number): Promise<any | Err> {
+    const c = await this.warClanOf(uid); if (!c) return { error: 'no_clan' }; const v = await this.wc(c.id); const ids = new Set<number>(); for (const q of this.qs(v)) q.roster.forEach((u) => ids.add(u));
+    for (const w of await this.recentWars(c.id)) if (w.status !== 'done') (w.a === c.id ? w.rosterA : w.rosterB).forEach((u) => ids.add(u));
+    return { ids: [...ids].filter((u) => u > 0 && !!c.members[u]), now: this.now() };
+  }
   /** Kuyruktaki ve henüz bitmemiş savaşlardaki oyuncular: bir oyuncu aynı anda yalnız tek aktif savaşta/kuyrukta olabilir. */
   async busyOf(clanId: number, exceptWar?: string): Promise<number[]> {
     const v = await this.wc(clanId); const ids = new Set<number>(); for (const q of this.qs(v)) q.roster.forEach((u) => ids.add(u));

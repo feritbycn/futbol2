@@ -46,23 +46,37 @@ export const adRemaining = (monthTotal: number, reserved: number, cfg: ClanCfg =
 export const adPayout = (remaining: number, cfg: ClanCfg = DEFAULT_CLAN_CFG) => Math.min(cfg.ad.perView, Math.max(0, remaining));
 
 // ---- roller / izinler (21, 47)
-export type Role = 'leader' | 'deputy' | 'officer' | 'member';
-export const ROLE_RANK: Record<Role, number> = { leader: 4, deputy: 3, officer: 2, member: 1 };
-export type Perm = 'invite' | 'approve' | 'kick' | 'spend' | 'tournament' | 'facility' | 'announce' | 'viewFinance' | 'viewFinanceDetail' | 'setRoles' | 'settings' | 'vote' | 'war';
+export type Role = 'leader' | 'deputy' | 'war' | 'finance' | 'mod' | 'officer' | 'member';
+/** V4.3.167: 6 klan rolü (Başkan, Başkan Yardımcısı, Savaş Sorumlusu, Finans Sorumlusu, Klan Moderatörü, Üye). 'officer' eski rol: yetkileri artmaz, Moderatör gibi görünür. Aynı rütbedekiler birbirine işlem yapamaz. */
+export const ROLE_RANK: Record<Role, number> = { leader: 4, deputy: 3, war: 2, finance: 2, mod: 2, officer: 2, member: 1 };
+/** Rol başına en çok kişi (başkan tek; üye klan kapasitesi kadar). Eski 'officer' Moderatör kontenjanına sayılır. */
+export const ROLE_CAP: Partial<Record<Role, number>> = { leader: 1, deputy: 2, war: 2, finance: 2, mod: 3 };
+/** Başkanın seçici ile verebileceği roller (başkanlık ayrı, açık devir akışıyla). */
+export const ASSIGNABLE: Role[] = ['deputy', 'war', 'finance', 'mod', 'member'];
+export const normRole = (r: unknown): Role => (r === 'leader' || r === 'deputy' || r === 'war' || r === 'finance' || r === 'mod' || r === 'officer' ? (r as Role) : 'member');
+export const ROLE_NAME_TR: Record<Role, string> = { leader: 'Başkan', deputy: 'Başkan Yardımcısı', war: 'Savaş Sorumlusu', finance: 'Finans Sorumlusu', mod: 'Klan Moderatörü', officer: 'Klan Moderatörü', member: 'Üye' };
+export const ROLE_NAME_EN: Record<Role, string> = { leader: 'Leader', deputy: 'Deputy Leader', war: 'War Officer', finance: 'Finance Officer', mod: 'Clan Moderator', officer: 'Clan Moderator', member: 'Member' };
+/** Rozet görseli kimliği (dosya adı yetki kaynağı DEĞİLDİR; yetki sunucudaki üyelik kaydından okunur). */
+export const ROLE_BADGE: Record<Role, string> = { leader: 'baskan', deputy: 'baskan_yardimcisi', war: 'savas_sorumlusu', finance: 'finans_sorumlusu', mod: 'klan_moderatoru', officer: 'klan_moderatoru', member: 'uye' };
+export type Perm = 'invite' | 'approve' | 'kick' | 'spend' | 'tournament' | 'facility' | 'announce' | 'viewFinance' | 'viewFinanceDetail' | 'setRoles' | 'settings' | 'vote' | 'war' | 'moderate' | 'finance';
 export const ROLE_PERMS: Record<Role, Perm[]> = {
-  leader: ['invite', 'approve', 'kick', 'spend', 'tournament', 'facility', 'announce', 'viewFinance', 'viewFinanceDetail', 'setRoles', 'settings', 'vote', 'war'],
-  deputy: ['invite', 'approve', 'kick', 'spend', 'tournament', 'facility', 'announce', 'viewFinance', 'viewFinanceDetail', 'vote', 'war'],
+  leader: ['invite', 'approve', 'kick', 'spend', 'tournament', 'facility', 'announce', 'viewFinance', 'viewFinanceDetail', 'setRoles', 'settings', 'vote', 'war', 'moderate', 'finance'],
+  deputy: ['invite', 'approve', 'kick', 'tournament', 'announce', 'viewFinance', 'viewFinanceDetail', 'settings', 'vote', 'war', 'moderate'],
+  war: ['tournament', 'viewFinance', 'vote', 'war'],
+  finance: ['spend', 'facility', 'finance', 'viewFinance', 'viewFinanceDetail', 'vote'],
+  mod: ['invite', 'approve', 'announce', 'moderate', 'viewFinance', 'vote'],
   officer: ['invite', 'approve', 'tournament', 'viewFinance', 'viewFinanceDetail', 'vote'],
   member: ['viewFinance', 'vote'],
 };
-export const can = (role: Role, p: Perm) => ROLE_PERMS[role].includes(p);
-/** Lider üyelere ayrı ayrı verebileceği/alabileceği klan yetkileri (genel oyun yetkilerinden bağımsızdır). Lider yetkileri alınamaz. */
-export const GRANTABLE: Perm[] = ['war', 'approve', 'invite', 'kick', 'spend', 'settings', 'announce', 'facility', 'tournament', 'viewFinanceDetail'];
+export const can = (role: Role, p: Perm) => (ROLE_PERMS[role] || ROLE_PERMS.member).includes(p);
+/** Liderin rol bazında açıp kapatabileceği kritik olmayan yetkiler. Başkana özel (kilitli): başkanlık devri, klan kapatma, rol verme/alma, rol yetkisi düzenleme, harcama limiti. */
+export const GRANTABLE: Perm[] = ['war', 'approve', 'invite', 'kick', 'spend', 'settings', 'announce', 'facility', 'tournament', 'viewFinanceDetail', 'moderate', 'finance'];
+export const LOCKED_LEADER: Perm[] = ['setRoles'];
 export type PermOverrides = Record<string, Partial<Record<Perm, boolean>>>;
-/** Etkin yetki: üyeye özel ayar (varsa) rolün varsayılanını geçer. Lider her zaman tüm yetkilere sahiptir. */
-export function effPerms(role: Role, ov?: Partial<Record<Perm, boolean>>): Perm[] {
-  if (role === 'leader') return [...ROLE_PERMS.leader];
-  const base = new Set<Perm>(ROLE_PERMS[role]); for (const k of GRANTABLE) if (ov && typeof ov[k] === 'boolean') ov[k] ? base.add(k) : base.delete(k); return [...base];
+/** Etkin yetki: (rol bazlı ayar + eski üye ayarı) rol varsayılanını geçer. Lider her zaman tüm yetkilere sahiptir; bilinmeyen rol = Üye. */
+export function effPerms(role: Role, ov?: Partial<Record<Perm, boolean>>, roleOv?: Partial<Record<Perm, boolean>>): Perm[] {
+  const r = normRole(role); if (r === 'leader') return [...ROLE_PERMS.leader];
+  const base = new Set<Perm>(ROLE_PERMS[r]); for (const o of [roleOv, ov]) for (const k of GRANTABLE) if (o && typeof o[k] === 'boolean') o[k] ? base.add(k) : base.delete(k); return [...base];
 }
 
 // ---- puanlama (24)

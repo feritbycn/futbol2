@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(NextMatchWidgetPlugin.class); // V4.0.2: ana ekran widget köprüsü
+        registerPlugin(AppUpdatePlugin.class); // V4.3.167: Play uygulama içi güncelleme
         registerPlugin(PlayBillingPlugin.class); // V4.3.154: Google Play Faturalandırma köprüsü
         super.onCreate(savedInstanceState);
         Window w = getWindow();

@@ -23,7 +23,7 @@ export const roundsOf = (s: Save) => Math.max(0, ...myFixtures(s).map((f) => f.r
 export const nextMatch = (s: Save) => myFixtures(s).find((f) => !f.played);
 const nextFixId = (s: Save) => nextMatch(s)?.id;
 
-export type EvKind = 'press' | 'match' | 'income' | 'job' | 'contract' | 'window' | 'suspension' | 'rest' | 'season';
+export type EvKind = 'press' | 'match' | 'income' | 'job' | 'contract' | 'window' | 'suspension' | 'rest' | 'season' | 'injury' | 'loan' | 'sponsor';
 export interface CalEvent { kind: EvKind; day: number; title: string; detail?: string; go?: string; ref?: string; played?: boolean; source: 'record' | 'rule' }
 export type Lang = 'tr' | 'en';
 const L = (lang: Lang, tr: string, en: string) => (lang === 'tr' ? tr : en);
@@ -41,6 +41,13 @@ export function eventsOn(s: Save, day: number, name: (id: string) => string, lan
       const ups = myFixtures(s).filter((x) => !x.played); for (const p of s.players.filter((q) => q.suspension > 0)) { const fin = ups[p.suspension - 1]; if (fin && fin.id === f.id) out.push({ kind: 'suspension', day, title: `${p.name}: ${L(lang, 'cezası bu maçla biter', 'suspension ends with this match')}`, go: 'discipline', source: 'record' }); }
     }
     if (f.played && md + 1 === day) out.push({ kind: 'rest', day, title: L(lang, 'Dinlenme ve kondisyon', 'Rest and recovery'), detail: L(lang, 'Maç sonrası toparlanma', 'Post-match recovery'), source: 'rule' });
+  }
+  { /* V4.3.167: sakatlık dönüşü, kiralık dönüşü ve sponsorluk bitişi gerçek kayıtlardan; takvimi ilerletmek yalnız kişisel kariyer gününü etkiler */
+    const ups = myFixtures(s).filter((x) => !x.played);
+    const fin = (n: number) => { const f = ups[n - 1]; return f ? S.matchDay(f.round) : undefined; };
+    for (const p of s.players) { const inj = (p as any).injury as { matchesLeft?: number; endAt?: number } | undefined; if (inj && !inj.endAt && (inj.matchesLeft ?? 0) > 0 && fin(inj.matchesLeft as number) === day) out.push({ kind: 'injury', day, title: `${p.name}: ${L(lang, 'sakatlık bu maçla biter', 'injury ends with this match')}`, go: 'squad', ref: p.id, source: 'record' });
+      const ll = (p as any)._loanLeft as number | undefined; if (ll != null && ll > 0 && fin(ll) === day) out.push({ kind: 'loan', day, title: `${p.name}: ${L(lang, 'kiralık dönüşü', 'loan return')}`, go: 'squad', ref: p.id, source: 'record' }); }
+    if (day === S.seasonEndDay(rounds)) for (const sp of (((s as any).eco?.sponsors?.active || []) as { brand: string; seasonsLeft: number }[]).filter((x) => x.seasonsLeft <= 1)) out.push({ kind: 'sponsor', day, title: `${sp.brand}: ${L(lang, 'sponsorluk sözleşmesi biter', 'sponsorship ends')}`, go: 'finance', source: 'record' });
   }
   for (const j of jobsOf(s).filter((x) => !x.done)) { const due = calRead(s).day + Math.ceil(Math.max(0, j.left - 0) / 24); if (due === day) out.push({ kind: 'job', day, title: `${j.label}`, detail: L(lang, 'Tamamlanır', 'Completes'), go: 'jobs', ref: j.id, source: 'record' }); }
   for (const pr of ((s as any).press?.promises || []) as { id: string; kind: string; deadlineDay: number; status: string }[]) if (pr.deadlineDay === day) out.push({ kind: 'press', day, title: `${L(lang, 'Verilen söz: son tarih', 'Promise deadline')} • ${L(lang, { signStriker: 'Yeni golcü', startYouth: 'Genç oyuncu', hireStaff: 'Teknik ekip' }[pr.kind] || pr.kind, pr.kind)}`, detail: pr.status === 'open' ? L(lang, 'Açık', 'Open') : pr.status === 'kept' ? L(lang, 'Tutuldu', 'Kept') : L(lang, 'Tutulmadı', 'Broken'), go: 'press', ref: pr.id, source: 'record' });

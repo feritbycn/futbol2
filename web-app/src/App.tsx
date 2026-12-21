@@ -22,6 +22,7 @@ import { ChampTestScreen } from './screens/champTest';
 import { WarLive } from './screens/warLive';
 import { Specialists } from './screens/specialists';
 import { Scout, Camp, Processes, Friendly } from './screens/v34';
+import { useUpdate, finishUpdate, fmtMb } from './game/appUpdate';
 import { Splash, LangSelect, Auth, ClubCreate } from './screens/onboarding';
 import { Home, Team, Tactics_, League, Transfer } from './screens/main';
 import { Training } from './screens/training';
@@ -150,6 +151,11 @@ class ScreenBoundary extends React.Component<{ screenKey: string; children: Reac
       <button className="btn full" onClick={() => useStore.getState().root('home')}>{tr ? 'Ana sayfa' : 'Home'}</button><button className="btn sec full" onClick={() => this.setState({ err: null })}>{tr ? 'Tekrar dene' : 'Try again'}</button></div>;
   }
 }
+/** V4.3.167: Play güncellemesi arka planda iner; oyun açıkken ince şerit: ilerleme + indirilen/toplam MB; hazır olunca "Yeniden başlat". */
+function UpdateStrip() {
+  const u = useUpdate(); const tr = (useStore.getState().save?.lang || 'tr') === 'tr'; if (u.state === 'idle' || u.state === 'failed') return null;
+  return <div className="upd-strip" role="status" aria-live="polite">{u.state === 'ready' ? <><span>{tr ? 'Güncelleme hazır' : 'Update ready'}</span><button className="btn sm" onClick={() => void finishUpdate()}>{tr ? 'Yeniden başlat' : 'Restart'}</button></> : <><span>{tr ? 'Güncelleniyor' : 'Updating'} {u.total > 0 ? `${fmtMb(u.done)} MB / ${fmtMb(u.total)} MB` : '…'}</span><i><u style={{ width: `${u.total > 0 ? Math.min(100, (u.done / u.total) * 100) : 0}%` }} /></i></>}</div>;
+}
 export function App() {
   useEffect(() => { armLandscapeLock(); }, []);
   const [guardHit, setGuardHit] = React.useState(() => { try { return AS.blocked(); } catch { return false; } }); // Lucky Patcher/Game Guardian benzeri araç, imza değişikliği, hook: oyun açılmaz
@@ -189,5 +195,5 @@ export function App() {
   const [booted, setBooted] = React.useState(false); useEffect(() => { if (screen === 'splash') { setBooted(false); return; } const t = setTimeout(() => setBooted(true), 900); return () => clearTimeout(t); }, [screen === 'splash']); // V4.3.11: uyarı/efekt pencereleri oyun tamamen açılınca (açılış ekranı bitince) gelir
   if (ban.banned) return <BanScreen />;
   if (guardHit) return <div className="app" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24, background: '#081326', color: '#fff', minHeight: '100vh' }}><div><h2 className="gold">{(save?.lang || 'tr') === 'en' ? 'Security violation detected' : 'Güvenlik ihlali tespit edildi'}</h2><p className="sm mut">{(save?.lang || 'tr') === 'en' ? 'A tool that modifies the game (patcher, memory editor or hook) or a modified app was detected on this device. Remove it and reinstall the official app from the store.' : 'Bu cihazda oyunu değiştiren bir araç (yama, bellek düzenleyici, hook) ya da değiştirilmiş uygulama tespit edildi. Aracı kaldırıp uygulamayı resmî mağazadan yeniden yükleyin.'}</p></div></div>;
-  return <div className="app"><RotateGate /><ConfirmHost /><ChampionVideoHost /><AuthToastHost />{booted && <><RewardPopup /><SimWelcome /><StarterGift /><WeeklyReward /><AlertHost /><LiveBubble /><AwayDigest /><MarketPicker /><NewSeasonSplash /></>}<CardDefs /><ScreenBoundary screenKey={screen}>{GC ? <GateScreen screen={screen} g={GC} onBack={() => (useStore.getState().stack.length ? useStore.getState().back() : useStore.getState().root('home'))} /> : <C />}</ScreenBoundary>{booted && <><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay /></>}<ToastHost /><ResultHost /></div>;
+  return <div className="app"><RotateGate /><UpdateStrip /><ConfirmHost /><ChampionVideoHost /><AuthToastHost />{booted && <><RewardPopup /><SimWelcome /><StarterGift /><WeeklyReward /><AlertHost /><LiveBubble /><AwayDigest /><MarketPicker /><NewSeasonSplash /></>}<CardDefs /><ScreenBoundary screenKey={screen}>{GC ? <GateScreen screen={screen} g={GC} onBack={() => (useStore.getState().stack.length ? useStore.getState().back() : useStore.getState().root('home'))} /> : <C />}</ScreenBoundary>{booted && <><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay /></>}<ToastHost /><ResultHost /></div>;
 }

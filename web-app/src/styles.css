@@ -3045,3 +3045,83 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 @media (max-width:760px){.nw{grid-template-columns:1fr}.nw-fl,.nw-al{max-height:none}}
 .cw-pw{margin-left:6px;font-size:10px;color:#8fb4ff;white-space:nowrap}.cw-cp{display:block;font-size:11px;color:var(--mut)}.cw-cp b{color:#f5c542}
 .cw-mr .cw-nm{display:flex;flex-direction:column;min-width:0}
+
+/* V4.3.167: klan rol rozeti + savaş kadrosu simgesi */
+.rb-btn{background:none;border:0;padding:0;margin:0 3px;cursor:pointer;display:inline-flex;align-items:center;line-height:0;min-width:0}
+.rb-img{object-fit:contain;display:block;max-width:100%;height:auto;aspect-ratio:1/1;background:transparent}
+.rb-tip{position:absolute;z-index:60;left:0;top:calc(100% + 4px);min-width:150px;max-width:220px;padding:7px 9px;border-radius:9px;background:#0b1a33;border:1px solid #c9a24a;box-shadow:0 6px 18px #0009;display:flex;flex-direction:column;gap:3px;font-size:12px;color:#f3e7c4;white-space:normal;text-align:left}
+.rb-tip small{font-size:11px;color:#b9c4d8}
+.rl-row{display:flex;align-items:center;gap:9px;padding:7px 8px;border:1px solid #243a63;border-radius:10px;margin:5px 0;background:#0d1f3c;cursor:pointer;text-align:left;width:100%;color:inherit}
+.rl-row.on{border-color:#e0b64e;background:#13294d}
+.rl-row.dis{opacity:.5;cursor:not-allowed}
+.rl-row small{display:block;color:#9fb0cc;font-size:11px}
+.rl-cnt{font-size:11px;color:#e0b64e;white-space:nowrap}
+
+/* V4.3.167: Klan Bağış Merkezi */
+.dn-wrap{display:flex;flex-direction:column;gap:10px}
+.dn-top{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid #c9a24a;border-radius:12px;background:linear-gradient(135deg,#0d1f3c,#13294d)}
+.dn-top b{font-size:18px}
+.dn-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dn-card{border:1px solid #243a63;border-radius:12px;background:#0d1f3c;padding:10px 12px;min-width:0}
+.dn-card h4{margin:0 0 4px;color:#e0b64e;font-size:14px}
+.dn-prog{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.dn-pl{display:flex;justify-content:space-between;font-size:12px}
+.dn-prog i{display:block;height:7px;border-radius:5px;background:#1a2f55;overflow:hidden}
+.dn-prog u{display:block;height:100%;background:linear-gradient(90deg,#c9a24a,#f0d27a);text-decoration:none}
+.dn-q{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.dn-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
+.dn-sum>div{display:flex;flex-direction:column;border:1px solid #243a63;border-radius:9px;padding:6px 8px;min-width:0}
+.dn-sum b{font-size:15px}.dn-sum small{font-size:10px;color:#9fb0cc}
+.dn-hr{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #1a2f55;font-size:12px;min-width:0}
+.dn-hr.me{background:#13294d}
+.dn-rk{width:22px;text-align:center;color:#e0b64e}
+@media (max-width:640px){.dn-grid{grid-template-columns:1fr}}
+
+/* V4.3.167: genel küçültme (sıralama, arkadaşlar, klan ana sayfası, üst bilgi, bildirim/hata mesajları). Yalnız boyut; renk/düzen/mekanik aynı. Güvenli alan için env() kullanılmaz. */
+.hdr-bal .cap{padding:2px 7px;font-size:12px}
+.hc{font-size:11px;padding:2px 7px}.hc b{font-size:11px}.hc-gold b{font-size:12px}
+.tst{padding:6px 10px 9px 12px;gap:8px;border-radius:12px}
+.tst-ic{width:28px;height:28px;border-radius:8px}
+.tst-t{font-size:10px}.tst-m{font-size:12px}.tst-v{font-size:11px;padding:2px 7px}
+.grk-row{height:44px;font-size:12px;gap:6px}
+.grk-row b{font-size:12px}.grk-row small{font-size:10px}
+.fr-row{min-height:26px;font-size:12px}
+.fr-cn{font-size:clamp(12px,1.7vw,17px)}
+.fr-top h2{font-size:clamp(13px,1.9vw,19px)}
+.cl3-card .btn,.cl3-tabs button,.cw-card .btn,.nw-a .btn,.dn-card .btn{font-size:12px;padding:6px 10px}
+.cl3-card,.cw-card,.dn-card{font-size:12.5px}
+.cl3-card h4,.cw-card b{font-size:13px}
+.cl3-tabs button{font-size:12px;padding:6px 9px}
+.cl3-tr{font-size:12px}.cl3-th{font-size:11px}
+.cl3-nm b{font-size:12.5px}
+
+/* V4.3.167: Kariyer Takvimi — solda tarih/sonraki maç/gün detayı/yaklaşanlar, sağda aylık takvim */
+.cc-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:10px;align-items:start}
+.cc-left,.cc-right{display:flex;flex-direction:column;gap:8px;min-width:0}
+.cc-card{border:1px solid #243a63;border-radius:12px;background:#0d1f3c;padding:9px 11px;min-width:0}
+.cc-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;border-color:#c9a24a}
+.cc-head small,.cc-ev small{display:block;color:#9fb0cc;font-size:11px}
+.cc-date{display:block;color:#f0d27a;font-size:14px}
+.cc-t{color:#e0b64e;font-size:13px}
+.cc-btn{font-size:12px;padding:7px 10px;min-height:36px}
+.cc-ev{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #ffffff10;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:inherit;text-align:left;font:inherit;min-width:0}
+.cc-ev b{font-size:12px;overflow-wrap:anywhere}
+.cc-up{cursor:pointer}
+.cc-ic{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;border:1px solid;background:#ffffff08}
+.cc-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:6px}
+.cc-wd{text-align:center;color:#9fb0cc;font-size:10px}
+.cc-cell{min-height:38px;border-radius:8px;border:1px solid #ffffff14;background:#0b1636;color:#fff;font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px}
+.cc-cell.off{background:#070d22;color:#ffffff55}.cc-cell:disabled{opacity:.35}
+.cc-cell.today{background:#1d4ed8}.cc-cell.sel{border:2px solid #d4af37}
+.cc-dots{display:flex;gap:2px;min-height:5px}.cc-dots i{width:5px;height:5px;border-radius:3px;display:block}
+.cc-leg{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font-size:10.5px;color:#b9c4d8}.cc-leg i{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:4px}
+.cc-note{font-size:10.5px;color:#7f8fab;margin:0}
+.cc-nav{min-width:36px;min-height:34px}
+@media (max-width:700px){.cc-grid{grid-template-columns:1fr}.cc-right{order:-1}}
+.skx-btn.cal-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#f0d27a;background:#0d1f3c;border:1px solid #c9a24a;border-radius:12px;min-width:54px}
+.skx-btn.cal-btn small{font-size:10px}
+
+/* V4.3.167: Play güncelleme şeridi */
+.upd-strip{position:fixed;left:50%;transform:translateX(-50%);bottom:6px;z-index:96;display:flex;align-items:center;gap:8px;max-width:min(420px,92vw);padding:5px 10px;border-radius:10px;background:#0a1630f5;border:1px solid #c9a24a;color:#f3e7c4;font-size:11px;box-shadow:0 4px 12px #0008}
+.upd-strip i{display:block;flex:1;min-width:60px;height:5px;border-radius:3px;background:#1a2f55;overflow:hidden}
+.upd-strip u{display:block;height:100%;background:linear-gradient(90deg,#c9a24a,#f0d27a);text-decoration:none}

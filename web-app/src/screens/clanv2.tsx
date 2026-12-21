@@ -11,7 +11,7 @@ import { Page } from './main';
 import { StadiumArt } from './stadiumCatalog';
 import { Select } from '../ui/Select';
 import { AppsPanel, InvitesPanel } from './clanApplyUi';
-import { TransferDealsPanel } from '../ui/TransferDeals';
+import { DonationCenter } from './clanDonate';
 import { ClanWars } from './clanWars';
 import { FxName, FxTag } from '../ui/FxName';
 import { AiSuggest, AiFinanceCard, AiLogo } from './clanAiHire';
@@ -60,7 +60,7 @@ function Account({ onDone }: { onDone: () => void }) {
     <button className="btn sec sm full" style={{ marginTop: 6 }} onClick={() => go('online')}>{t('online.title')}</button></div>;
 }
 
-const TAB_NAMES: [CTab, string][] = [['overview', 'Genel Bakış'], ['members', 'Üyeler'], ['apps', 'Başvurular'], ['invite', 'Davet'], ['wars', 'Savaşlar'], ['tournaments', 'Turnuvalar'], ['chat', 'Sohbet'], ['news', 'Haberler'], ['finance', 'Finans'], ['transfer', 'Transfer'], ['manage', 'Yönetim']];
+const TAB_NAMES: [CTab, string][] = [['overview', 'Genel Bakış'], ['members', 'Üyeler'], ['apps', 'Başvurular'], ['invite', 'Davet'], ['wars', 'Savaşlar'], ['tournaments', 'Turnuvalar'], ['chat', 'Sohbet'], ['news', 'Haberler'], ['finance', 'Finans'], ['donate', 'Bağış'], ['manage', 'Yönetim']];
 const tabState: { tab: CTab } = { tab: 'overview' }; // ekran bazlı sekme (geri dönüşte korunur)
 /** V4.3.45: bildirime dokunulunca Klan > Savaşlar sekmesi açılır. */
 export const openClanWars = () => { tabState.tab = 'wars' as CTab; };
@@ -93,7 +93,7 @@ export function ClanHub() {
         {tab === 'tournaments' && <Tournaments clan={clan} onChange={refresh} />}
         {tab === 'chat' && <ChatV3 effect={me.d.effect} />}
         {tab === 'news' && <NewsV3 clan={clan} onTab={setTab} />}
-        {tab === 'transfer' && <TransferDealsPanel scope="clan" />}
+        {tab === 'donate' && <DonationCenter />}
         {tab === 'finance' && <><AiFinanceCard onLedger={() => go('clanLedger')} /><div className="cl3-card"><h4>{t('v2.vault')}</h4><div className="gold" style={{ fontSize: 22, fontWeight: 700 }}>{money(clan.balance)}</div><div className="sm mut">{t('v2.myWallet')}: {money(me.d.wallet?.balance || 0)} · 💎 {me.d.wallet?.diamonds || 0}</div><div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}><button className="btn sm" onClick={() => go('clanLedger')}>{t('v2.ledger')}</button><button className="btn sec sm" onClick={() => go('clanTasks')}>{t('v2.tasksFinance')}</button></div></div><FinanceCenter /></>}
         {tab === 'manage' && <Manage clan={clan} onChange={refresh} go={go} notify={notify} />}
       </div></div>}
@@ -152,7 +152,7 @@ function TourneyDetail({ id, myClan, onClose }: { id: string; myClan: number; on
   const d = useApi<any>(`/api/clan/tournaments/${id}`); const [seen, setSeen] = useState(0); const run = d.d?.run;
   useEffect(() => { if (!run?.draw) return; setSeen(0); const iv = setInterval(() => setSeen((x) => (x >= 99 ? x : x + 1)), 450); return () => clearInterval(iv); }, [run?.draw?.seed]);
   if (d.loading || d.err || !d.d) return <div className="card"><Status loading={d.loading} err={d.err} /></div>;
-  const nm = (cid: number) => run?.entrants?.find((e: any) => e.id === cid)?.name || `#${cid}`; const mine = (cid: number) => (cid === myClan ? { fontWeight: 800 } : undefined);
+  const nm = (cid: number) => <FxName kind="clan" id={cid > 0 ? cid : null}>{run?.entrants?.find((e: any) => e.id === cid)?.name || `#${cid}`}</FxName>; const mine = (cid: number) => (cid === myClan ? { fontWeight: 800 } : undefined);
   const tabs: Record<string, any[]> = {}; (run?.draw?.groups || []).forEach((g: number[], gi: number) => { tabs[gi] = g.map((cid) => ({ id: cid, p: 0, pts: 0, diff: 0 })); });
   for (const r of run?.rounds || []) if (r.kind === 'group') for (const x of r.results) { const T = tabs[x.group]; const A = T.find((q) => q.id === x.a), B = T.find((q) => q.id === x.b); const tp = S.clanMatchResult([x.pa], [x.pb]); A.p++; B.p++; A.pts += tp.tablePointsA; B.pts += tp.tablePointsB; A.diff += x.pa - x.pb; B.diff += x.pb - x.pa; }
   Object.values(tabs).forEach((T) => T.sort((a, b) => b.pts - a.pts || b.diff - a.diff || a.id - b.id));

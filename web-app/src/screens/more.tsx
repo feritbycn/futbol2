@@ -16,6 +16,7 @@ import * as G from '../game/state';
 import { Modal, Bar, Emblem, Tag, Nav, PlayerCard, asset, Icon, Stars, UserName, Crest, CLAN_CRESTS, Avatar, AVATARS, AVATAR_COST, TEAM_LOGOS, TEAM_LOGO_COST } from '../ui/common';
 import { ProductPanel } from './productPanel';
 import { GoldShop } from './packs';
+import { isOff, useGatesTick } from '../game/screenGate';
 import { Page, PlayerDetail } from './main';
 import * as C from '../game/club';
 import { SkorxLogo } from '../ui/brand';
@@ -26,11 +27,11 @@ const useSave = () => useStore((s) => s.save as G.Save);
 
 const I_COIN = <Icon name="coin" size={18} />, I_AD = <Icon name="ads" size={16} />, I_GEM = <Icon name="gem" size={14} />, I_BALL = <Icon name="ball" size={16} />, I_TROPHY = <Icon name="trophy" size={16} />;
 export function More() {
-  const go = useStore((x) => x.go);
+  useGatesTick(); const go = useStore((x) => x.go);
   const items: [string, string, string][] = [['stadium', 'stadium', 'more.stadium'], ['training', 'dumbbell', 'more.training'], ['finance', 'coin', 'more.finance'], ['staff', 'staff', 'more.staff'], ['facilities', 'building', 'more.facilities'], ['store', 'store', 'more.store'], ['career', 'trend', 'more.career'],
     ['fans', 'crowd', 'menu.fans'], ['tickets', 'ticket', 'menu.tickets'], ['bizs', 'store', 'menu.bizs'], ['shop', 'shirt', 'menu.shop'], ['sponsors', 'handshake', 'menu.sponsors'], ['reputation', 'badge', 'menu.rep'], ['news', 'news', 'menu.news'],
     ['achievements', 'medal', 'more.achievements'], ['league', 'table', 'more.table'], ['social', 'chat', 'nav.social'], ['online', 'globe', 'more.online'], ['press', 'press', 'more.press'], ['profile', 'profile', 'profile.title'], ['settings', 'gear', 'more.settings']];
-  return <Page title={t('nav.more')} nav><button className="skx-hero" style={{ width: '100%', marginBottom: 10, cursor: 'pointer' }} onClick={() => go('skorx')}><SkorxLogo height={30} /><small className="mut">{t('skx.tagline')}</small></button><div className="grid3">{items.map(([id, ic, k]) => <button key={id} className="card center" style={{ margin: 0, padding: 14 }} onClick={() => go(id)}><Icon name={ic} size={32} style={{ color: '#ffcb2f' }} /><div className="sm">{t(k)}</div></button>)}</div></Page>;
+  return <Page title={t('nav.more')} nav>{!isOff('skorx') && <button className="skx-hero" style={{ width: '100%', marginBottom: 10, cursor: 'pointer' }} onClick={() => go('skorx')}><SkorxLogo height={30} /><small className="mut">{t('skx.tagline')}</small></button>}<div className="grid3">{items.filter(([id]) => !isOff(id)).map(([id, ic, k]) => <button key={id} className="card center" style={{ margin: 0, padding: 14 }} onClick={() => go(id)}><Icon name={ic} size={32} style={{ color: '#ffcb2f' }} /><div className="sm">{t(k)}</div></button>)}</div></Page>;
 }
 
 export function Stadium() {

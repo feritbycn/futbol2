@@ -15,6 +15,7 @@ export function registerWar(app: express.Express, war: WarService, auth: express
   R.post('/squad/transfer', async (req, res) => { const b = body(z.object({ outId: z.string().max(60), candId: z.string().max(60) }), req, res); if (!b) return; const r: any = await war.official.transfer(uid(req), b.outId, b.candId); r.error ? res.status(r.error === 'not_found' ? 404 : 409).json(r) : res.json({ ...war.official.pub(r.squad), candidates: await war.official.candidates(uid(req)) }); });
   R.post('/find', async (req, res) => send(res, await war.findWars(uid(req))));
   R.get('/:id/replay/:idx', async (req, res) => send(res, await war.replayOf(uid(req), req.params.id, Number(req.params.idx) || 0)));
+  R.get('/squad', async (req, res) => send(res, await war.squadOf(uid(req))));
   R.get('/me', async (req, res) => send(res, await war.me(uid(req))));
   R.get('/stats', async (req, res) => send(res, await war.stats(uid(req), req.query.period === 'wk' ? 'wk' : 'all')));
   R.get('/history', async (req, res) => send(res, await war.historyOf(uid(req), Number(req.query.n) || 20, Number(req.query.before) || undefined)));

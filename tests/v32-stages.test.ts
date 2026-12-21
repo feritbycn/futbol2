@@ -12,7 +12,7 @@ describe('V3.2 A4 Transfer', () => {
 });
 describe('V3.2 A5 Ayarlar', () => { it('iki panel', () => { expect(more).toContain('set2-l'); expect(css).toContain('.set2-r'); }); });
 describe('V3.2 A6-7 Kulüp Merkezi + SkorX', () => {
-  it('SkorX görsel butonu, erişilebilir ad, büyük banner yok', () => { expect(center).toContain('skx-btn'); expect(center).toContain('SkorX – Maç tahminleri'); expect(center).not.toContain('skx-hero'); });
+  it('SkorX görsel butonu, erişilebilir ad, büyük banner yok', () => { expect(center).toContain('skx-btn'); expect(center).toContain('Kariyer Takvimi'); expect(center).not.toContain('skx-hero'); /* V4.3.167: SkorX yerine Kariyer Takvimi */ });
   it('varlıklar mevcut', () => { for (const f of ['skorx-buton.png', 'skorx-buton-192.webp', 'stadyum-son-seviye-532.png', 'stadyum-son-seviye-532.webp']) { expect(existsSync('assets/branding/' + f)).toBe(true); expect(existsSync('web-app/public/assets/branding/' + f)).toBe(true); } });
 });
 describe('V3.2 A8-9 Ana Sayfa', () => {

@@ -144,7 +144,7 @@ export class AiHire {
       { const d = await this.doc(clanId); let slot = 0; for (const h of d.hires) { h.slot = ++slot; h.cost = D.price[h.tier]; const t = cat[h.n]; if (t) h.power = t.power; if (h.status === 'grace') { h.status = 'passive'; delete h.graceUntil; } h.src = h.src || (h.cost > 0 ? 'treasury' : 'free'); } d.slotUntil = d.slotUntil || {}; d.hist = d.hist || []; await this.put(clanId, d); } }
   }
   async list(uid: number): Promise<any | Err> {
-    await this.mig(); const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const x = await this.ctx(c); const can = this.clans.can(c, uid, 'war'); const cat = (await this.catalog()).filter((t) => t.active); const owners = new Map<number, number>((await this.store.kvList('aihire:own:')).map((o) => [Number(String(o.key).split(':').pop()), Number(o.value)]));
+    await this.mig(); const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const x = await this.ctx(c); const can = this.clans.can(c, uid, 'finance'); const cat = (await this.catalog()).filter((t) => t.active); const owners = new Map<number, number>((await this.store.kvList('aihire:own:')).map((o) => [Number(String(o.key).split(':').pop()), Number(o.value)]));
     const ns = this.nextSlot(x.d, x.maxAi, this.now()); const ps = await this.paySet(c.id); const tierInfo: Record<string, any> = {}; for (const t of ['start', 'mid', 'strong'] as Tier[]) tierInfo[t] = { name: TIER_TR[t], power: x.cfg.power[t], price: x.cfg.price[t], max: x.cfg.tierMax[t], used: x.d.hires.filter((h) => h.tier === t).length };
     return { enabled: x.cfg.enabled, canHire: can, isLeader: c.leaderId === uid, treasury: Math.round(c.balance || 0), cap: x.cap, real: x.real, ai: x.ai, maxAi: x.maxAi, periodDays: x.cfg.periodDays, noticeHours: x.cfg.noticeHours, cooldownMin: x.cfg.cooldownMin, retryAt: 'error' in ns && ns.error === 'slot_cooldown' ? ns.retryAt || 0 : 0, tierInfo, payMethod: ps.method, payConsent: ps.consent, personalPay: x.cfg.personalPay, refundPct: x.cfg.refundPct, clanLevel: c.centerLevel, minLevels: x.cfg.minClanLevel,
       teams: cat.map((t) => ({ n: t.n, name: t.name, logo: t.logo, level: t.level, power: t.power, tier: t.tier, tierName: TIER_TR[t.tier], style: t.style, styleName: STYLE_TR[t.style], cost: x.cfg.price[t.tier], played: t.w + t.d + t.l, w: t.w, d: t.d, l: t.l, winPct: t.w + t.d + t.l ? Math.round((t.w / (t.w + t.d + t.l)) * 100) : null, reason: this.reason(t, x, c, owners.get(t.n)) })) };
@@ -155,9 +155,9 @@ export class AiHire {
   }
   async hire(uid: number, n: number, confirm: boolean, payPersonal = false): Promise<{ ok: true; hire: Hire; fromBank?: number } | Err> {
     return this.clans.run(async () => {
-      await this.mig(); const cfg = await this.cfg(); if (!cfg.enabled) return { error: 'disabled' }; const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'war')) return { error: 'forbidden' }; if (confirm !== true) return { error: 'confirm_required' };
+      await this.mig(); const cfg = await this.cfg(); if (!cfg.enabled) return { error: 'disabled' }; const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'finance')) return { error: 'forbidden' }; if (confirm !== true) return { error: 'confirm_required' };
       const t = await this.team(n); if (!t || !t.active) return { error: 'not_found' }; const x = await this.ctx(c); const owner = (await this.store.kvGet(`aihire:own:${n}`)) as number | undefined; const why = this.reason(t, x, c, owner); if (why) return { error: why };
-      const now = this.now(); const sl = this.nextSlot(x.d, x.maxAi, now); if ('error' in sl) return sl; const cost = cfg.price[t.tier];
+      const now = this.now(); const sl = this.nextSlot(x.d, x.maxAi, now); if ('error' in sl) return sl; const cost = cfg.price[t.tier]; { const lim = await this.clans.finLimitCheck(c, uid, cost); if (lim) return lim as any; }
       if (!(await this.store.kvPutIfAbsent(`aihire:own:${n}`, c.id))) return { error: 'taken' }; // aynı takım aynı anda tek klanda
       const d = x.d; const key = `aihire:first:${c.id}:${n}:${now}:${d.pay.length}:${d.ended.length}`; const r = await this.charge(c, cost, key, `aihire:${n}`, `Yapay zekâ oyuncusu alımı: ${t.name}`, uid, payPersonal ? uid : undefined);
       if (r.r === 'insufficient') { await this.store.kvDel(`aihire:own:${n}`); return { error: !payPersonal && (await this.paySet(c.id)).method === 'treasury' ? 'insufficient_treasury' : 'insufficient_funds' }; }
@@ -169,7 +169,7 @@ export class AiHire {
   /** Takımı değiştir: eski takım çıkar (maaşı kesilir, iade yok), yeni takım aynı kadro yerine girer; o yer için bekleme süresi başlar. */
   async swap(uid: number, oldUid: number, newN: number, confirm: boolean, payPersonal = false): Promise<{ ok: true; hire: Hire; retryAt: number; fromBank?: number } | Err> {
     return this.clans.run(async () => {
-      await this.mig(); const cfg = await this.cfg(); if (!cfg.enabled) return { error: 'disabled' }; const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'war')) return { error: 'forbidden' }; if (confirm !== true) return { error: 'confirm_required' };
+      await this.mig(); const cfg = await this.cfg(); if (!cfg.enabled) return { error: 'disabled' }; const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'finance')) return { error: 'forbidden' }; if (confirm !== true) return { error: 'confirm_required' };
       const d = await this.doc(c.id); const old = d.hires.find((h) => h.uid === oldUid); if (!old) return { error: 'not_found' }; const busy = (await this.busy?.(c.id).catch(() => [])) || []; if (old.status === 'ending' || busy.includes(old.uid)) return { error: 'in_war' };
       const now = this.now(); const until = d.slotUntil?.[old.slot || 0] || 0; if (until > now) return { error: 'slot_cooldown', retryAt: until } as any;
       const t = await this.team(newN); if (!t || !t.active) return { error: 'not_found' }; if (t.n === old.n) return { error: 'same_team' }; const x = await this.ctx(c); const owner = (await this.store.kvGet(`aihire:own:${newN}`)) as number | undefined; const why = this.reason(t, x, c, owner, old.n); if (why) return { error: why };
@@ -185,14 +185,14 @@ export class AiHire {
   async replaceForApplicant(uid: number, aiUid: number, applicant: number, confirm: boolean): Promise<{ ok: true } | Err> {
     if (confirm !== true) return { error: 'confirm_required' };
     const pre = await this.clans.run(async () => {
-      const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' } as Err; if (!this.clans.can(c, uid, 'approve') || !this.clans.can(c, uid, 'war')) return { error: 'forbidden' } as Err; if (!c.applications.includes(applicant)) return { error: 'no_application' } as Err;
+      const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' } as Err; if (!this.clans.can(c, uid, 'finance')) return { error: 'forbidden' } as Err; if (!c.applications.includes(applicant)) return { error: 'no_application' } as Err;
       const d = await this.doc(c.id); const h = d.hires.find((x) => x.uid === aiUid); if (!h) return { error: 'not_found' } as Err; const done = await this.finish(c.id, d, h, 'real_player', uid); await this.put(c.id, d); if (!done) return { error: 'in_war' } as Err; return null;
     });
     if (pre) return pre; const r = await this.clans.approve(uid, applicant, true); if ((r as any).error) return { error: (r as any).error, removed: true } as any; return { ok: true as const };
   }
   async dismiss(uid: number, teamUid: number): Promise<{ ok: true; ended: boolean } | Err> {
     return this.clans.run(async () => {
-      const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'war')) return { error: 'forbidden' }; const d = await this.doc(c.id); const h = d.hires.find((x) => x.uid === teamUid); if (!h) return { error: 'not_found' };
+      const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'finance')) return { error: 'forbidden' }; const d = await this.doc(c.id); const h = d.hires.find((x) => x.uid === teamUid); if (!h) return { error: 'not_found' };
       const done = await this.finish(c.id, d, h, 'dismissed', uid); await this.put(c.id, d); this.audit({ method: 'GAME', path: 'aihire.dismiss', actorUid: uid, target: c.id, after: { n: h.n }, status: 200 }); return { ok: true as const, ended: done };
     });
   }
@@ -203,7 +203,7 @@ export class AiHire {
     d.slotUntil = { ...(d.slotUntil || {}), [h.slot || 0]: now + cfg.cooldownMin * HMIN }; (d.hist = d.hist || []).push({ at: now, kind: 'dismiss', n: h.n, name: h.name, by, reason }); d.hist = d.hist.slice(-200); return true;
   }
   async members(uid: number): Promise<any | Err> {
-    await this.mig(); const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id); const cat = await this.catalog(); const can = this.clans.can(c, uid, 'war'); const cfg = await this.cfg(); const now = this.now();
+    await this.mig(); const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id); const cat = await this.catalog(); const can = this.clans.can(c, uid, 'finance'); const cfg = await this.cfg(); const now = this.now();
     return { canManage: can, cooldownMin: cfg.cooldownMin, hires: d.hires.map((h) => { const t = cat.find((x) => x.n === h.n); const until = d.slotUntil?.[h.slot || 0] || 0; return { uid: h.uid, n: h.n, slot: h.slot || 0, name: h.name, logo: h.logo, tier: h.tier, tierName: TIER_TR[h.tier], power: h.power, style: h.style, styleName: STYLE_TR[h.style], cost: h.cost, status: h.status, nextDue: h.nextDue, lastPaid: h.lastPaid, swapAt: until > now ? until : 0, w: t?.w || 0, d: t?.d || 0, l: t?.l || 0, level: t?.level || 0 }; }) };
   }
   async finance(uid: number): Promise<any | Err> {
@@ -220,7 +220,7 @@ export class AiHire {
   }
   /** Lider ödeme bekleyen takımlar için ödemeyi hemen dener (bakiye eklendiyse). */
   async payNow(uid: number, payPersonal = false): Promise<{ ok: true; paid: number; pending: number; fromBank?: number } | Err> {
-    const c0 = await this.clans.clanOf(uid); if (!c0) return { error: 'no_clan' }; if (!this.clans.can(c0, uid, 'viewFinance') || !this.clans.can(c0, uid, 'war')) return { error: 'forbidden' };
+    const c0 = await this.clans.clanOf(uid); if (!c0) return { error: 'no_clan' }; if (!this.clans.can(c0, uid, 'viewFinance') || !this.clans.can(c0, uid, 'finance')) return { error: 'forbidden' };
     const o = await this.tickClan(c0.id, payPersonal ? uid : undefined); return { ok: true as const, paid: o.charged, pending: o.failed, fromBank: o.pocket };
   }
   // ── periyodik ücret / pasif durum / 24 saat önce bildirim ──

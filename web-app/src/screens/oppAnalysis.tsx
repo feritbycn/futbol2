@@ -1,4 +1,5 @@
 import * as V34 from '../game/v34';
+import { FxName } from '../ui/FxName';
 import React, { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -33,7 +34,7 @@ export function OppAnalysis() {
     if (err) return <Page title={L('Rakip Analizi', 'Opponent Analysis')} back><Empty why={err} /></Page>; if (!clan) return <Page title={L('Rakip Analizi', 'Opponent Analysis')} back><div className="card sm">…</div></Page>;
     const r = O.analyzeClan({ form: clan.form, winRate: clan.winRate, avgStrength: clan.avgStrength, attack: clan.attack, defense: clan.defense }, params.mine ?? null);
     return <Page title={`${L('Rakip Klan', 'Opponent Clan')}: ${clan.clan.name}`} back>
-      <div className="card"><b>{L('Son savaşlar', 'Recent wars')}</b><div style={{ marginTop: 6 }}>{clan.form.length ? clan.form.map((f: string, i: number) => <Tag key={i} r={f} />) : <span className="sm mut">{L('Kayıt yok', 'No record')}</span>}</div><div className="sm">{L('Galibiyet oranı', 'Win rate')}: %{clan.winRate} • {L('Ort. oyuncu gücü', 'Avg player strength')}: {clan.avgStrength}</div></div>
+      <div className="card"><div style={{ marginBottom: 6 }}><FxName kind="clan" id={clan.clan.id > 0 ? clan.clan.id : null}><b>{clan.clan.name}</b></FxName></div><b>{L('Son savaşlar', 'Recent wars')}</b><div style={{ marginTop: 6 }}>{clan.form.length ? clan.form.map((f: string, i: number) => <Tag key={i} r={f} />) : <span className="sm mut">{L('Kayıt yok', 'No record')}</span>}</div><div className="sm">{L('Galibiyet oranı', 'Win rate')}: %{clan.winRate} • {L('Ort. oyuncu gücü', 'Avg player strength')}: {clan.avgStrength}</div></div>
       {r.empty ? <Empty why={L(`Öneri için en az ${O.MIN_MATCHES} savaş kaydı gerekir; şimdilik ${clan.form.length}.`, `Advice needs at least ${O.MIN_MATCHES} war records; there are ${clan.form.length}.`)} /> : <>
         <List title={L('Güçlü yönler', 'Strengths')} items={r.strengths} empty={L('Belirgin güçlü yön yok.', 'No clear strengths.')} /><List title={L('Zayıf yönler', 'Weaknesses')} items={r.weaknesses} empty={L('Belirgin zayıf yön yok.', 'No clear weaknesses.')} />
         {r.advice && <AdviceCard a={r.advice} applied={applied} onApply={() => apply(r.advice!)} />}</>}

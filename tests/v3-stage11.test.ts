@@ -29,4 +29,4 @@ describe('V3 Aşama 11: birleşik fikstür', () => {
   });
 });
 import { SECTION_GROUPS, TAB_LABEL } from '../web-app/src/game/sectionTabs';
-describe('V3/11 Maçlar 6 sekme', () => { it('Fikstür, Puan Durumu, Kupalar, Maç Geçmişi, Analiz, SkorX', () => { expect(SECTION_GROUPS['Maçlar'].map((r) => TAB_LABEL[r][0])).toEqual(['Fikstür', 'Puan Durumu', 'Kupalar', 'Maç Geçmişi', 'Analiz', 'SkorX']); }); });
+describe('V3/11 Maçlar 6 sekme', () => { it('Fikstür, Puan Durumu, Kupalar, Maç Geçmişi, Analiz, Kariyer Takvimi', () => { expect(SECTION_GROUPS['Maçlar'].map((r) => TAB_LABEL[r][0])).toEqual(['Fikstür', 'Puan Durumu', 'Kupalar', 'Maç Geçmişi', 'Analiz', 'Kariyer Takvimi']); }); });

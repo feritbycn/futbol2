@@ -64,3 +64,9 @@ export async function resumePending(apply: (o: AdReq) => void): Promise<number> 
   for (const it of q) { const s = await api('GET', `/api/disc/ad/status?nonce=${it.nonce}`); if (s.ok && s.data.state === 'done') { apply(it.o); n++; } else if (s.ok && s.data.state === 'pending' && Date.now() - it.t < 600_000) keep.push(it); }
   try { localStorage.setItem('fi.pendingAds', JSON.stringify(keep)); } catch { /* */ } return n;
 }
+
+/** V4.3.167: Klan Bağış Merkezi için ödüllü reklam: nonce sunucudan alınır; ödül YALNIZ SSV doğrulamasıyla (sunucu→sunucu) yazılır. Native eklenti yoksa 'unavailable'. */
+export async function showForNonce(nonce: string): Promise<'shown' | 'no_fill' | 'unavailable'> {
+  if (adMode() !== 'native') return 'unavailable'; const { getSess } = await on(); const sess: any = getSess(); if (!sess) return 'unavailable';
+  try { const p = nativePlugin(); await initAds(p); await p.prepareRewardVideoAd({ adId: adUnitId(), isTesting: isTest(), ssv: { userId: String(sess.id ?? sess.user?.id ?? sess.userId ?? ''), customData: nonce } }); return (await showNative(p)) ? 'shown' : 'no_fill'; } catch { return 'no_fill'; }
+}

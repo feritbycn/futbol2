@@ -23,7 +23,7 @@ describe('15/64 klan merkezi ve kapasite', () => {
   it('yetersiz bakiye ve yetkisiz işlemler engellenir; en yüksek seviyede durur; kayıt ve bakiye değişmez', async () => {
     const { st, svc, us, cid, fund } = await mk(3); expect(await svc.upgradeCenter(us[0])).toEqual({ error: 'insufficient_funds' }); expect((await svc.getPublic(cid))!.centerLevel).toBe(1); await fund(30_000);
     expect(await svc.upgradeCenter(us[1])).toEqual({ error: 'forbidden' }); expect(await bal(st, cid)).toBe(30_000); expect((await svc.getPublic(cid))!.centerLevel).toBe(1);
-    await svc.setRole(us[0], us[1], 'deputy'); expect(await svc.upgradeCenter(us[1])).toMatchObject({ ok: true, level: 2 }); expect(await bal(st, cid)).toBe(5_000);
+    await svc.setRole(us[0], us[1], 'finance'); expect(await svc.upgradeCenter(us[1])).toMatchObject({ ok: true, level: 2 }); expect(await bal(st, cid)).toBe(5_000);
     const c = (await svc.getPublic(cid))!; c.centerLevel = 20; await (svc as any).putClan(c); await fund(10_000_000); expect(await svc.upgradeCenter(us[0])).toEqual({ error: 'max_level' });
   });
   it('klan XP merkez seviyesinden ayrı ve yalnız resmi sportif olaydan gelir; aynı olay iki kez sayılmaz; savaş sonucu XP verir', async () => {

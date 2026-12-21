@@ -63,7 +63,7 @@ export class ClanService {
 
   async cfg(): Promise<S.ClanCfg> { return S.mergeClanCfg(await this.store.kvGet('cfg:clan')); }
   /** Üyenin etkin klan yetkileri: rol varsayılanı + liderin üyeye özel verdiği/aldığı yetkiler. */
-  permsOf(c: Clan, uid: number): S.Perm[] { const m = c.members[uid]; return m ? S.effPerms(m.role, (c as any).perms?.[uid]) : []; }
+  permsOf(c: Clan, uid: number): S.Perm[] { const m = c.members[uid]; return m ? S.effPerms(m.role, (c as any).perms?.[uid], (c as any).rolePerms?.[S.normRole(m.role)]) : []; }
   can(c: Clan, uid: number, p: S.Perm): boolean { return this.permsOf(c, uid).includes(p); }
   /** Lider: bir üyenin yetkisini aç/kapat (rol değişmez). Yetkiler sunucuda denetlenir. */
   async setPerm(actor: number, target: number, perm: S.Perm, on: boolean): Promise<{ ok: true; perms: S.Perm[] } | Err> {
@@ -261,10 +261,10 @@ export class ClanService {
   async upgradeCenter(uid: number): Promise<{ ok: true; level: number; cap: number; paid: number } | Err> {
     return this.lock(async () => {
       const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'facility')) return { error: 'forbidden' };
-      const cfg = await this.cfg(); if (c.centerLevel >= cfg.center.maxLevel) return { error: 'max_level' }; const cost = S.centerUpgradeCost(c.centerLevel, cfg); await this.roll(c);
+      const cfg = await this.cfg(); if (c.centerLevel >= cfg.center.maxLevel) return { error: 'max_level' }; const cost = S.centerUpgradeCost(c.centerLevel, cfg); const lim = await this.finLimitCheck(c, uid, cost); if (lim) return lim; await this.roll(c);
       const r = await this.post(c, { dir: 'out', source: 'expense', amount: cost, actor: uid, ref: `center:${c.centerLevel + 1}`, key: `center:${c.id}:${c.centerLevel + 1}`, note: `Klan merkezi seviye ${c.centerLevel + 1}` });
       if (r === 'insufficient') return { error: 'insufficient_funds' }; if (r === 'dup') return { error: 'already_upgraded' }; if (typeof r === 'string') return { error: r };
-      c.centerLevel += 1; await this.putClan(c); await this.news(c.id, 'center_upgrade', { level: c.centerLevel, from: c.centerLevel - 1, facility: 'Klan merkezi' }); return { ok: true as const, level: c.centerLevel, cap: S.memberCap(c.centerLevel, cfg), paid: cost };
+      c.centerLevel += 1; await this.finLimitUse(c, uid, cost); await this.putClan(c); await this.news(c.id, 'center_upgrade', { level: c.centerLevel, from: c.centerLevel - 1, facility: 'Klan merkezi' }); return { ok: true as const, level: c.centerLevel, cap: S.memberCap(c.centerLevel, cfg), paid: cost };
     });
   }
   /** Menajer seviyesi: istemci yerel XP'sini bildirir; sunucu günlük en fazla `levelSyncDaily` XP'lik artışı kabul eder (anında yüksek seviye bildirimi etkisiz). */
@@ -429,12 +429,43 @@ export class ClanService {
     return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!this.can(c, actor, 'kick') || S.ROLE_RANK[c.members[actor].role] <= S.ROLE_RANK[c.members[target].role]) return { error: 'forbidden' };
       await this.markBreak(target, Object.keys(c.members)); await this.histClose(c, target, 'kicked'); delete c.members[target]; await this.store.kvDel(`userclan:${target}`); await this.store.kvPut(`leftat:${target}`, this.now()); await this.ap.revokeIssuer(c.id, target, actor); await this.putClan(c); await this.news(c.id, 'member_kick', { uid: target }); return { ok: true as const }; });
   }
+  /** V4.3.167: rol ver/değiştir/al — YALNIZ başkan; kontenjan kilit içinde denetlenir (eşzamanlı atamalar aşamaz); başkanlık burada verilmez (ayrı devir akışı). Denetim kaydı tutulur. */
   async setRole(actor: number, target: number, role: S.Role): Promise<{ ok: true } | Err> {
-    return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!this.can(c, actor, 'setRoles') || target === actor) return { error: 'forbidden' };
-      if (role === 'leader') { c.members[actor].role = 'deputy'; c.leaderId = target; } c.members[target].role = role; if (!S.can(role, 'invite')) await this.ap.revokeIssuer(c.id, target, actor); await this.putClan(c); await this.news(c.id, role === 'leader' ? 'leader_change' : 'role_change', { uid: target, role }); return { ok: true as const }; });
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c || !c.members[target]) return { error: 'not_found' }; if (!this.can(c, actor, 'setRoles') || target === actor || c.leaderId !== actor) return { error: 'forbidden' };
+      if ((role as string) === 'officer') role = 'mod'; if (role === 'leader') return this.transferLeaderLocked(c, actor, target, true, 'member'); if (!S.ASSIGNABLE.includes(role)) return { error: 'bad_role' }; if (c.members[target].role === 'leader') return { error: 'bad_target' };
+      const old = S.normRole(c.members[target].role); const cap = S.ROLE_CAP[role]; if (cap !== undefined && old !== role) { const n = Object.values(c.members).filter((m) => (role === 'mod' ? S.normRole(m.role) === 'mod' || m.role === 'officer' : m.role === role)).length; if (n >= cap) return { error: 'role_full' }; }
+      c.members[target].role = role; if (!S.can(role, 'invite')) await this.ap.revokeIssuer(c.id, target, actor); await this.putClan(c); await this.news(c.id, 'role_change', { uid: target, role }); await this.audit(String(actor), 'role', { clan: c.id, target, from: old, to: role, ok: true }); return { ok: true as const }; });
   }
+  /** V4.3.167: başkanlık devri — açık onay + uygun aktif üye + tek atomik işlem; eski başkan varsayılan Üye olur; asla iki başkan/başkansız. */
+  async transferLeader(actor: number, target: number, confirm: boolean, oldRole: S.Role = 'member'): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'forbidden' }; return this.transferLeaderLocked(c, actor, target, confirm, oldRole); });
+  }
+  private async transferLeaderLocked(c: Clan, actor: number, target: number, confirm: boolean, oldRole: S.Role): Promise<{ ok: true } | Err> {
+    if (c.leaderId !== actor || c.members[actor]?.role !== 'leader') return { error: 'forbidden' }; if (confirm !== true) return { error: 'confirm_required' };
+    if (target === actor || !(target > 0) || !c.members[target]) return { error: 'bad_target' }; if (!S.ASSIGNABLE.includes(oldRole)) return { error: 'bad_role' };
+    if (oldRole !== 'member') { const cap = S.ROLE_CAP[oldRole]; const n = Object.values(c.members).filter((m) => m.role === oldRole).length - (c.members[target].role === oldRole ? 1 : 0); if (cap !== undefined && n >= cap) return { error: 'role_full' }; }
+    c.members[target].role = 'leader'; c.members[actor].role = oldRole; c.leaderId = target; await this.putClan(c); await this.news(c.id, 'leader_change', { uid: target, role: 'leader' }); await this.audit(String(actor), 'leader', { clan: c.id, from: actor, to: target, oldRole, ok: true }); return { ok: true as const };
+  }
+  /** V4.3.167: başkan, bir rolün kritik olmayan yetkilerini açıp kapatır (kişiye özel sınırsız yetki yok). Kilitli yetkiler (rol atama vb.) değiştirilemez. */
+  async setRolePerm(actor: number, role: S.Role, perm: S.Perm, on: boolean): Promise<{ ok: true; perms: S.Perm[] } | Err> {
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c || c.leaderId !== actor) return { error: 'forbidden' }; if (!['deputy', 'war', 'finance', 'mod'].includes(role)) return { error: 'bad_role' }; if (!S.GRANTABLE.includes(perm)) return { error: 'bad_perm' };
+      const ov = ((c as any).rolePerms ||= {}); const cur = (ov[role] ||= {}); if (S.ROLE_PERMS[role].includes(perm) === on) delete cur[perm]; else cur[perm] = on; if (!Object.keys(cur).length) delete ov[role];
+      await this.putClan(c); await this.audit(String(actor), 'rolePerm', { clan: c.id, role, perm, on, ok: true }); return { ok: true as const, perms: S.effPerms(role, undefined, ov[role]) }; });
+  }
+  /** V4.3.167: finans sorumlusu harcama limiti (işlem başına / günlük); yalnız başkan değiştirir; 0 = limit yok. */
+  async setFinLimit(actor: number, perTx: number, daily: number): Promise<{ ok: true } | Err> {
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c || c.leaderId !== actor) return { error: 'forbidden' }; for (const v of [perTx, daily]) if (!Number.isSafeInteger(v) || v < 0 || v > 1_000_000_000) return { error: 'invalid_amount' };
+      (c as any).finLimit = { perTx, daily }; await this.putClan(c); await this.audit(String(actor), 'finLimit', { clan: c.id, perTx, daily, ok: true }); return { ok: true as const }; });
+  }
+  /** Başkan dışındakiler için limit denetimi (sunucuda); kilit içinden çağrılır. Başarıda günlük harcama kaydedilmez — `finLimitUse` ile işlem başarıyla bittikten sonra işlenir. */
+  async finLimitCheck(c: Clan, uid: number, amount: number): Promise<Err | null> {
+    if (c.leaderId === uid) return null; const L = (c as any).finLimit as { perTx: number; daily: number } | undefined; if (!L) return null;
+    if (L.perTx > 0 && amount > L.perTx) return { error: 'spend_limit_tx' }; if (L.daily > 0) { const used = ((await this.store.kvGet(`finuse:${c.id}:${uid}:${S.istDay(this.now())}`)) as number | undefined) || 0; if (used + amount > L.daily) return { error: 'spend_limit_day' }; } return null;
+  }
+  async finLimitUse(c: Clan, uid: number, amount: number) { if (c.leaderId === uid || !(c as any).finLimit?.daily) return; const k = `finuse:${c.id}:${uid}:${S.istDay(this.now())}`; await this.store.kvPut(k, (((await this.store.kvGet(k)) as number | undefined) || 0) + amount); }
+  async roleCounts(c: Clan) { const out: Record<string, { n: number; cap: number | null }> = {}; for (const r of ['leader', 'deputy', 'war', 'finance', 'mod'] as S.Role[]) out[r] = { n: Object.values(c.members).filter((m) => (r === 'mod' ? S.normRole(m.role) === 'mod' : m.role === r)).length, cap: S.ROLE_CAP[r] ?? null }; return out; }
   async setSettings(actor: number, p: Partial<Pick<Clan, 'desc' | 'joinMode' | 'crest' | 'minLevel'>>): Promise<{ ok: true } | Err> {
-    return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!this.can(c, actor, 'settings')) return { error: 'forbidden' }; if (p.desc != null) c.desc = String(p.desc).slice(0, 250); if (p.joinMode) c.joinMode = p.joinMode; if (p.crest) c.crest = p.crest; if (p.minLevel != null) c.minLevel = Math.max(0, p.minLevel | 0); await this.putClan(c); return { ok: true as const }; });
+    return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!this.can(c, actor, 'settings')) return { error: 'forbidden' }; if (p.desc != null) c.desc = String(p.desc).slice(0, 250); if (p.joinMode) c.joinMode = p.joinMode; if (p.crest) { if (c.leaderId !== actor) return { error: 'forbidden' }; c.crest = p.crest; } if (p.minLevel != null) c.minLevel = Math.max(0, p.minLevel | 0); await this.putClan(c); return { ok: true as const }; });
   }
 
   // ---------------------------------------------------------------- değiştirilemez kasa defteri
@@ -644,6 +675,44 @@ export class ClanService {
     });
   }
 
+  // ---------------------------------------------------------------- V4.3.167 Klan Bağış Merkezi (reklamla bağış + bakiyeden bağış + geçmiş + haftalık sıralama)
+  /** Reklamla bağış kuralları: reklam başı 250 Altın, kullanıcı başına günde 4 reklam (en çok 1.000/gün); ödül doğrudan KLAN KASASINA gider, kişisel bakiye değişmez. Hak kullanıcıya bağlıdır (klan değişimi/çıkış/yeniden kurulum sıfırlamaz); sıfırlanma sunucu günü (İstanbul 00:00). */
+  static readonly DON_AD = { reward: 250, perDay: 4, dayCap: 1000, reservationMs: 15 * 60_000 };
+  crOf?: (uid: number) => Promise<unknown>;
+  private async donAdDay(uid: number) { const dk = S.istDay(this.now()); const u = (await this.store.kvGet(`dadday:${uid}`)) as { day: number; n: number; pending: Record<string, number> } | undefined; const cur = u && u.day === dk ? { day: dk, n: u.n, pending: Object.fromEntries(Object.entries(u.pending || {}).filter(([, e]) => e > this.now())) } : { day: dk, n: 0, pending: {} as Record<string, number> }; return cur; }
+  async donAdState(uid: number) { const D = ClanService.DON_AD; const cur = await this.donAdDay(uid); const left = Math.max(0, D.perDay - cur.n - Object.keys(cur.pending).length); const nextReset = (S.istDay(this.now()) + 1) * 86_400_000 - S.TZ_OFFSET_MS; return { reward: D.reward, perDay: D.perDay, dayCap: D.dayCap, used: cur.n, usedAmount: cur.n * D.reward, pending: Object.keys(cur.pending).length, left, nextReset, serverNow: this.now() }; }
+  async donAdStart(uid: number): Promise<{ nonce: string; amount: number; expires: number } | Err> {
+    return this.lock(async () => { const D = ClanService.DON_AD; const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const cur = await this.donAdDay(uid); if (cur.n + Object.keys(cur.pending).length >= D.perDay) return { error: 'daily_limit' };
+      const nonce = 'g' + randomBytes(16).toString('hex'); const exp = this.now() + D.reservationMs; cur.pending[nonce] = exp; await this.store.kvPut(`dadnonce:${nonce}`, { uid, clanId: c.id, exp, day: cur.day }); await this.store.kvPut(`dadday:${uid}`, cur); return { nonce, amount: D.reward, expires: exp }; });
+  }
+  async donAdCancel(uid: number, nonce: string) { return this.lock(async () => { const r = (await this.store.kvGet(`dadnonce:${nonce}`)) as any; if (!r || r.uid !== uid) return { ok: true as const }; const cur = await this.donAdDay(uid); delete cur.pending[nonce]; await this.store.kvPut(`dadday:${uid}`, cur); await this.store.kvDel(`dadnonce:${nonce}`); return { ok: true as const }; }); }
+  async donAdStatus(uid: number, nonce: string) { const r = (await this.store.kvGet(`dadnonce:${nonce}`)) as any; if (r) return r.uid === uid ? { state: 'pending' } : { state: 'unknown' }; const f = (await this.store.kvGet(`dadfin:${nonce}`)) as any; return f && f.uid === uid ? { state: f.ok ? 'done' : 'failed' } : { state: 'unknown' }; }
+  /** SSV doğrulandıktan SONRA: çift işlem kimliği, yanlış kullanıcı, süresi dolmuş rezervasyon, klan değişimi, günlük hak aşımı reddedilir; kasa kaydı değiştirilemez deftere tek seferde yazılır. */
+  async donAdCommit(tx: string, uidStr: string, nonce: string, adUnit: string, expectedUnit: string): Promise<{ ok: true; credited: number } | Err> {
+    return this.lock(async () => { const D = ClanService.DON_AD; if (adUnit !== expectedUnit) return { error: 'bad_ad_unit' }; if (await this.store.kvGet(`dadtx:${tx}`)) return { error: 'duplicate' };
+      const r = (await this.store.kvGet(`dadnonce:${nonce}`)) as any; if (!r) return { error: 'unknown_nonce' }; if (String(r.uid) !== uidStr) return { error: 'user_mismatch' }; const uid = Number(uidStr); const t = this.now();
+      const fin = async (x: any) => { await this.store.kvPut(`dadtx:${tx}`, { nonce, at: t }); await this.store.kvDel(`dadnonce:${nonce}`); await this.store.kvPut(`dadfin:${nonce}`, { uid, ok: !x.error, at: t }); return x; };
+      const cur = await this.donAdDay(uid); delete cur.pending[nonce]; if (r.exp < t) { await this.store.kvPut(`dadday:${uid}`, cur); return fin({ error: 'expired' }); }
+      if (r.day !== cur.day) { await this.store.kvPut(`dadday:${uid}`, cur); return fin({ error: 'expired' }); }
+      if (cur.n >= D.perDay || (cur.n + 1) * D.reward > D.dayCap) { await this.store.kvPut(`dadday:${uid}`, cur); return fin({ error: 'daily_limit' }); }
+      const c = await this.clanOf(uid); if (!c || c.id !== r.clanId || !c.members[uid]) { await this.store.kvPut(`dadday:${uid}`, cur); return fin({ error: 'membership_changed' }); } await this.roll(c);
+      const e = await this.post(c, { dir: 'in', source: 'ad', amount: D.reward, actor: uid, ref: `dad:${tx}`, key: `dad:${tx}`, note: 'Reklamla bağış (doğrulanmış izleme)' }); if (typeof e === 'string') { await this.store.kvPut(`dadday:${uid}`, cur); return fin({ error: e }); }
+      cur.n++; await this.store.kvPut(`dadday:${uid}`, cur); await this.putClan(c); return fin({ ok: true as const, credited: D.reward }); });
+  }
+  /** Bağış Merkezi görünümü: kasa, kendi bağış özeti (günlük/haftalık/toplam; reklam ve bakiye ayrı), son bağışlar, haftalık üye sıralaması. Tümü defterden türetilir. */
+  async donCenter(uid: number): Promise<any | Err> {
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const doc = await this.ledgerDoc(c.id); const t = this.now(); const dk = S.istDay(t), wk = S.weekKey(t);
+    const isAd = (e: LedgerEntry) => e.source === 'ad' && String(e.ref || '').startsWith('dad:'); const isBal = (e: LedgerEntry) => e.source === 'donation' && e.dir === 'in';
+    const rows = doc.entries.filter((e) => (isAd(e) || isBal(e)) && e.actor); const kind = (e: LedgerEntry) => (isAd(e) ? 'ad' : 'balance');
+    const acc = () => ({ ad: 0, balance: 0, total: 0 }); const mine = { day: acc(), week: acc(), all: acc() }; const rank = new Map<number, { ad: number; balance: number }>();
+    for (const e of rows) { const k = kind(e) as 'ad' | 'balance'; const a = e.actor as number; if (a === uid) { for (const [b, on] of [[mine.day, S.istDay(e.ts) === dk], [mine.week, S.weekKey(e.ts) === wk], [mine.all, true]] as const) if (on) { b[k] += e.amount; b.total += e.amount; } }
+      if (S.weekKey(e.ts) === wk) { const r = rank.get(a) || { ad: 0, balance: 0 }; r[k] += e.amount; rank.set(a, r); } }
+    const nm = async (u: number) => (this.names ? await this.names.name(u, c.members[u]?.name) : c.members[u]?.name || `#${u}`);
+    const ranking = await Promise.all([...rank.entries()].map(([u, r]) => ({ u, ...r, total: r.ad + r.balance })).sort((a, b) => b.total - a.total).slice(0, 20).map(async (r, i) => ({ rank: i + 1, userId: r.u, name: String(await nm(r.u)), ad: r.ad, balance: r.balance, total: r.total, me: r.u === uid })));
+    const recent = await Promise.all(rows.filter((e) => e.actor === uid).slice(-40).reverse().map(async (e) => ({ id: e.id, ts: e.ts, amount: e.amount, kind: kind(e) })));
+    const clubName = String(await nm(uid)); const donate = (await this.cfg()).donate;
+    return { balance: c.balance, serverNow: t, club: { name: clubName, crest: this.crOf ? await this.crOf(uid) : null }, clanCrest: c.crest, ad: await this.donAdState(uid), mine, recent, ranking, weekKey: wk, limits: { min: donate.min, max: donate.max, daily: donate.daily, weekly: donate.weekly } };
+  }
   /** 18/64 finans merkezi: kategori ve zaman serileri defterin TAMAMINDAN hesaplanır (kesme yok); zincir doğrulaması ile birlikte. */
   async financeSummary(uid: number): Promise<any | Err> {
     const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const doc = await this.ledgerDoc(c.id); const cat: Record<string, { in: number; out: number; n: number }> = {}; const day: Record<string, { in: number; out: number }> = {}; const month: Record<string, { in: number; out: number }> = {};
@@ -668,7 +737,7 @@ export class ClanService {
   // ---------------------------------------------------------------- harcama ve oylama
   async spend(uid: number, amount: number, note: string): Promise<{ ok: true; entry?: string; proposal?: string } | Err> {
     return this.lock(async () => {
-      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'spend')) return { error: 'forbidden' }; if (!Number.isSafeInteger(amount) || amount <= 0) return { error: 'invalid_amount' };
+      const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'spend')) return { error: 'forbidden' }; if (!Number.isSafeInteger(amount) || amount <= 0) return { error: 'invalid_amount' }; { const lim = await this.finLimitCheck(c, uid, amount); if (lim) return lim; }
       const reserve = Math.floor(c.balance * 0.1); if (c.balance - amount < reserve) return { error: 'reserve_floor' };
       if (amount > Math.max(100_000, Math.floor(c.balance * 0.3))) { const ts = this.now(); const p: Proposal = { id: `P${c.id}-${ts}`, kind: 'spend', amount, note: note.slice(0, 80), by: uid, ends: ts + 48 * 3600_000, yes: [uid], no: [], status: 'open', eligible: Object.keys(c.members).map(Number) }; c.proposals.push(p); await this.putClan(c); return { ok: true as const, proposal: p.id }; }
       const r = await this.post(c, { dir: 'out', source: 'expense', amount, actor: uid, ref: `spend:${note.slice(0, 20)}`, key: `sp:${c.id}:${this.now()}:${randomBytes(3).toString('hex')}`, note: note.slice(0, 80) }); if (typeof r === 'string') return { error: r }; return { ok: true as const, entry: r.id };

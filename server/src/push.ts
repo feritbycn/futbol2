@@ -23,6 +23,7 @@ export const TPL = {
   clanWarRemind: { cat: 'tournament', tr: ['Klan savaşı bitmek üzere!', 'Klan savaşının bitmesine 30 dakika kaldı. Maçını oynamayı unutma!'], en: ['Clan war ending soon!', '30 minutes left in the clan war. Do not forget to play your match!'] },
   clanWarAuto: { cat: 'tournament', tr: ['Maçın başlatılıyor', 'Klana ait maçın otomatik olarak başlatılıyor. İstersen canlı maça katılabilirsin.'], en: ['Your match is starting', 'Your clan match is starting automatically. You can join the live match.'] },
   clanMatchDone: { cat: 'tournament', tr: ['Maçın tamamlandı', 'Klan savaşı maçın tamamlandı. Sonucunu inceleyebilirsin.'], en: ['Match finished', 'Your clan war match is finished. You can review the result.'] },
+  clanWarReady: { cat: 'tournament', tr: ['Klan maçı için hazır ver', 'Klan maçı için senin hazır vermen bekleniyor. Yeni savaşa katılmak için hazır ol!'], en: ['Get ready for the clan match', 'Your ready confirmation is awaited for the next clan match. Get ready!'] },
   clanWarDone: { cat: 'tournament', tr: ['Klan savaşı sonuçlandı', 'Klan savaşının sonucu belli oldu. Klanının performansını incele!'], en: ['Clan war finished', 'The clan war result is in. Review your clan performance!'] },
   wkReward: { cat: 'tournament', tr: ['Haftalık ödülün hazır!', '{text}'], en: ['Weekly reward ready!', '{textEn}'] },
   clanTeam: { cat: 'tournament', tr: ['Savaş ekibine seçildin', '{name} {size}v{size} ekibindesin; rakip aranıyor'], en: ['Picked for a war team', 'You are in the {name} {size}v{size} team; searching for an opponent'] },

@@ -29,3 +29,8 @@ export function useGate(screen: string): GateInfo | null {
   return gateOf(screen);
 }
 export const fmtCountdown = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60, p = (n: number) => String(n).padStart(2, '0'); return { d, h: p(h), m: p(m), s: p(x) }; };
+
+/** V4.3.167: yönetici ekranı "Pasif" yaptıysa o ekrana giden düğme/menü satırı oyunda HİÇ görünmez (Yakında/Bakımda ise görünür, tıklayınca bilgi ekranı açılır). */
+export const isOff = (screen: string): boolean => gateOf(screen)?.state === 'off';
+/** Menüler durum değişince yeniden çizilsin. */
+export function useGatesTick(): void { const [, f] = useState(0); useEffect(() => { const fn = () => f((x) => x + 1); subs.add(fn); void refreshGates(); return () => { subs.delete(fn); }; }, []); }
