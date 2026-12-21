@@ -59,6 +59,15 @@ export class CommunityVote {
     const l = await this.sugs(); const pub = l.filter((x) => ['approved', 'voting', 'won', 'developing', 'shipped'].includes(x.state)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100).map((x) => ({ id: x.id, title: x.title, desc: x.desc, state: x.state, stateTr: SUG_TR[x.state], at: x.at, updatedAt: x.updatedAt }));
     return { items: pub, mine: l.filter((x) => x.uid === uid).sort((a, b) => b.at - a.at).slice(0, 30).map((x) => ({ ...x, stateTr: SUG_TR[x.state] })) as any };
   }
+  /** Yönetimin kendi eklediği öneri: kullanıcı sahibi yoktur (uid 0), doğrudan onaylı olur; ödül/sıralamaya girmez. */
+  async adminAdd(p: any, by: string): Promise<{ ok: true; sug: Sug } | Err> {
+    return this.lock(async () => {
+      const title = clean(p?.title, 80), desc = clean(p?.desc, 600); if (title.length < 4) return { error: 'invalid:title' }; if (desc.length < 4) return { error: 'invalid:desc' };
+      const l = await this.sugs(); if (l.some((x) => x.uid === 0 && x.title.toLowerCase() === title.toLowerCase() && !['rejected', 'merged'].includes(x.state))) return { error: 'duplicate' };
+      const t = this.now(); const s: Sug = { id: `S${t.toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`, uid: 0, username: 'Yönetim', team: 'Yönetim', title, desc, state: 'approved', at: t, updatedAt: t, hist: [['reviewing', t], ['approved', t]], note: `Yönetim: ${by}` };
+      l.push(s); await this.saveSugs(l); this.au('cvote.sug.add', by, s.id, title, null, { title }); return { ok: true as const, sug: s };
+    });
+  }
   async adminSugs(state?: string) { const all = await this.sugs(); const tm = await this.tmap(all); const l = all.filter((x) => !state || x.state === state).sort((a, b) => b.at - a.at); return l.map((x) => ({ ...x, stateTr: SUG_TR[x.state], teamNow: tm.get(x.uid) || x.team || x.username, owners: this.ownersOf(all, x.id).map((o) => ({ ...o, team: tm.get(o.uid) || o.team })) })); }
   async moderate(id: string, p: any, by: string): Promise<{ ok: true; sug: Sug } | Err> {
     return this.lock(async () => {
@@ -118,13 +127,13 @@ export class CommunityVote {
   }
   /** Bir önerinin kayıtlı sahipleri: kendisi + ona birleştirilen tüm öneri sahipleri (değişmez kullanıcı ID'leri). */
   ownersOf(sugs: Sug[], id: string): { uid: number; username: string; sugId: string; team: string }[] {
-    const out: { uid: number; username: string; sugId: string; team: string }[] = []; const seen = new Set<string>(); const walk = (sid: string) => { if (seen.has(sid)) return; seen.add(sid); const s = sugs.find((x) => x.id === sid); if (!s) return; if (!out.some((o) => o.uid === s.uid)) out.push({ uid: s.uid, username: s.username, sugId: s.id, team: s.team || s.username }); for (const c of sugs) if (c.mergedInto === sid) walk(c.id); }; walk(id); return out;
+    const out: { uid: number; username: string; sugId: string; team: string }[] = []; const seen = new Set<string>(); const walk = (sid: string) => { if (seen.has(sid)) return; seen.add(sid); const s = sugs.find((x) => x.id === sid); if (!s) return; if (s.uid > 0 && !out.some((o) => o.uid === s.uid)) out.push({ uid: s.uid, username: s.username, sugId: s.id, team: s.team || s.username }); for (const c of sugs) if (c.mergedInto === sid) walk(c.id); }; walk(id); return out;
   }
-  private async tmap(sugs: Sug[]): Promise<Map<number, string>> { const m = new Map<number, string>(); for (const s of sugs) if (!m.has(s.uid)) { let n = s.team || s.username; try { n = String((await this.teamOf?.(s.uid, n)) || n); } catch { /* yedek ad */ } m.set(s.uid, n); } return m; }
+  private async tmap(sugs: Sug[]): Promise<Map<number, string>> { const m = new Map<number, string>(); for (const s of sugs) if (s.uid > 0 && !m.has(s.uid)) { let n = s.team || s.username; try { n = String((await this.teamOf?.(s.uid, n)) || n); } catch { /* yedek ad */ } m.set(s.uid, n); } return m; }
   private view(p: Poll, sugs: Sug[], f: Record<string, number>, showCounts: boolean, tm?: Map<number, string>) {
     const total = Object.values(f).reduce((a, b) => a + b, 0);
     return { id: p.id, title: p.title, desc: p.desc, startAt: p.startAt, endAt: p.endAt, state: p.state, minLevel: p.minLevel, total, winner: p.winner ?? null, tie: !!p.tie, cancelReason: p.cancelReason, endedAt: p.endedAt,
-      options: p.options.map((id) => { const s = sugs.find((x) => x.id === id); const e = p.edits?.[id]; const v = f[id] || 0; const ow = this.ownersOf(sugs, id); const team = ow.map((o) => tm?.get(o.uid) || o.team).join(', ');
+      options: p.options.map((id) => { const s = sugs.find((x) => x.id === id); const e = p.edits?.[id]; const v = f[id] || 0; const ow = this.ownersOf(sugs, id); const team = ow.map((o) => tm?.get(o.uid) || o.team).join(', ') || 'Yönetim';
         return { id, title: e?.title || s?.title || '?', desc: e?.desc || s?.desc || '', by: team, votes: showCounts ? v : 0, pct: showCounts && total ? Math.round((v / total) * 1000) / 10 : 0 }; }) };
   }
   /** Oyuncu görünümü. Sonuçlar (oy sayısı/yüzde) yalnız oy verdikten sonra veya oylama bittikten sonra görünür. */
@@ -194,7 +203,7 @@ export class CommunityVote {
     const t = this.now(); const from = period === 'week' ? t - 7 * DAY : period === 'month' ? t - 30 * DAY : 0; const inP = (x?: number) => x !== undefined && x >= from; const sugs = await this.sugs(); const rw = await this.rewards(); const tm = await this.tmap(sugs);
     const m = new Map<number, { uid: number; username: string; team: string; submitted: number; approved: number; voted: number; won: number; shipped: number; gold: number }>();
     const row = (uid: number, username: string) => { let r = m.get(uid); if (!r) { r = { uid, username, team: tm.get(uid) || username, submitted: 0, approved: 0, voted: 0, won: 0, shipped: 0, gold: 0 }; m.set(uid, r); } return r; };
-    for (const s of sugs) { const r = row(s.uid, s.username); if (inP(s.at)) r.submitted++; if (inP(this.evTime(s, 'approved'))) r.approved++; if (inP(this.evTime(s, 'voting'))) r.voted++; if (inP(this.evTime(s, 'won'))) r.won++; if (inP(this.evTime(s, 'shipped'))) r.shipped++; }
+    for (const s of sugs) { if (s.uid <= 0) continue; const r = row(s.uid, s.username); if (inP(s.at)) r.submitted++; if (inP(this.evTime(s, 'approved'))) r.approved++; if (inP(this.evTime(s, 'voting'))) r.voted++; if (inP(this.evTime(s, 'won'))) r.won++; if (inP(this.evTime(s, 'shipped'))) r.shipped++; }
     for (const x of rw) if (inP(x.at)) row(x.uid, x.username).gold += x.gold;
     return [...m.values()].filter((r) => r.submitted + r.approved + r.voted + r.won + r.shipped + r.gold > 0).sort((a, b) => b.shipped - a.shipped || b.won - a.won || b.gold - a.gold || b.submitted - a.submitted).slice(0, 100);
   }

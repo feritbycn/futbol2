@@ -41,8 +41,17 @@ describe('V4.3.186 gelişmiş topluluk yönetimi', () => {
     expect((await cv.rank('week')).find((x) => x.uid === 1)!.shipped).toBe(1); adv(40 * 86_400_000); expect((await cv.rank('month')).find((x) => x.uid === 1)).toBeUndefined();
     const h: any = await cv.userHistory(1); expect(h.sugs.length).toBe(1); expect(h.polls[0].won).toBe(true); const lg: any[] = await cv.actionLog(); expect(lg.some((x) => x.action === 'cvote.create')).toBe(true);
   });
+  it('yönetimin kendi eklediği öneriyle oylama başlatılır; sahibi yoktur, ödül/sıralamaya girmez', async () => {
+    const { cv, adv } = mk(); await cv.setCfg({ enabled: true }, 'a'); const ids: string[] = [];
+    for (const n of ['Yönetim önerisi bir', 'Yönetim önerisi iki']) { const r: any = await cv.adminAdd({ title: n, desc: n + ' açıklaması' }, 'adm'); expect(r.ok).toBe(true); ids.push(r.sug.id); }
+    expect(((await cv.adminAdd({ title: 'ab', desc: 'xx' }, 'adm')) as any).error).toBe('invalid:title');
+    const p: any = await cv.create({ title: 'Yönetim oylaması', desc: 'açıklama', options: ids, days: 1 }, 'adm'); expect(p.ok).toBe(true); expect(((await cv.vote(1, p.poll.id, ids[0])) as any).ok).toBe(true);
+    expect(((await cv.me(1)).active.options[0] as any).by).toBe('Yönetim'); adv(86_400_001); await cv.settle();
+    const ap: any = (await cv.adminPolls())[0]; expect(ap.winner).toBe(ids[0]); expect(ap.owners).toEqual([]);
+    expect(((await cv.award(p.poll.id, { grants: [{ uid: 0, gold: 100 }], reason: 'deneme', confirm: true }, 'adm')) as any).error).toBe('invalid:owner'); expect(await cv.rank('all')).toEqual([]);
+  });
   it('yönetim arayüzü: 7 sekme, düzenleme ekranı, ödül ve sıralama', () => {
-    const c = rd('admin-panel/console.html'); for (const k of ['Gelen Öneriler', 'Aktif Oylama', 'Geçmiş Oylamalar', 'Ödül Yönetimi', 'Katkı Sıralaması', 'İşlem Geçmişi', 'Ayarlar', 'Seçilenleri Düzenle ve Oylamaya Sun', 'Altın Ödülü Ver', 'Ödül Verildi', 'En çok önerisi oyuna eklenen kullanıcılar', 'Haftalık', 'Aylık', 'Tüm zamanlar', 'Önizleme', 'Toplam öneri', 'Onaylanan', 'Oyuna eklenen', 'Bekleyen ödül', 'Oyuncu, takım veya öneri ara', 'Birleştir', 'Reddet', 'Onayla', 'İncele']) expect(c).toContain(k);
+    const c = rd('admin-panel/console.html'); for (const k of ['Gelen Öneriler', 'Aktif Oylama', 'Geçmiş Oylamalar', 'Ödül Yönetimi', 'Katkı Sıralaması', 'İşlem Geçmişi', 'Ayarlar', 'Seçilenleri Düzenle ve Oylamaya Sun', 'Altın Ödülü Ver', 'Ödül Verildi', 'En çok önerisi oyuna eklenen kullanıcılar', 'Haftalık', 'Aylık', 'Tüm zamanlar', 'Önizleme', 'Toplam öneri', 'Onaylanan', 'Oyuna eklenen', 'Bekleyen ödül', 'Oyuncu, takım veya öneri ara', 'Birleştir', 'Reddet', 'Onayla', 'İncele', 'Yeni Öneri Ekle']) expect(c).toContain(k);
     expect(rd('web-app/src/ui/CommunityVote.tsx')).toContain('Öneren'); const a = rd('server/src/app.ts'); for (const k of ['/admin/cvote/rank', '/admin/cvote/user/:uid', '/admin/cvote/poll/:id/award', '/admin/cvote/log', 'cvoteWin']) expect(a + rd('server/src/push.ts')).toContain(k);
   });
 });
