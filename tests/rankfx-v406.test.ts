@@ -5,24 +5,27 @@ import { RankFx } from '../server/src/rankFx';
 
 const rd = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 function mk(ttl = 20000) {
-  const calls: any[] = []; let t = 1000; const audits: any[] = [];
-  let users = [{ id: 7, rank: 1 }, { id: 3, rank: 2 }, { id: 9, rank: 3 }]; let clans = [{ id: 2, rank: 1 }];
-  const gr: any = { podium: async () => { calls.push({ cat: 'sport', period: 'wk', page: 1 }); return { users, clans }; } };
+  let t = 1000; const audits: any[] = []; let wk = 50; let arch: any = null;
+  const gr: any = { weekInfo: () => ({ key: String(wk), endsAt: t + 5000 }), lastWeek: async () => arch, podium: async () => { throw new Error('canlı sıra kullanılmamalı'); } };
   const fx = new RankFx(new MemoryStore() as any, gr, () => t, (e) => audits.push(e), ttl);
-  return { fx, calls, audits, tick: (n: number) => { t += n; }, setUsers: (u: any[]) => { users = u; }, setClans: (c: any[]) => { clans = c; } };
+  return { fx, audits, tick: (n: number) => { t += n; }, setWeek: (w: number) => { wk = w; }, setArch: (a: any) => { arch = a; } };
 }
+const A = (week: number) => ({ week, closedAt: 777, users: [{ rank: 1, id: 7, score: 90 }, { rank: 2, id: 3, score: 80 }, { rank: 3, id: 9, score: 70 }, { rank: 4, id: 5, score: 60 }], clans: [{ rank: 1, id: 2, score: 9 }, { rank: 2, id: -1000005, score: 8 }, { rank: 3, id: 4, score: 0 }] });
 
-describe('Sıralama isim efektleri (sunucu)', () => {
-  it('canlı haftalık sıralamanın (sport/wk) ilk üçü → tier; bireysel ve klan ayrı', async () => {
-    const { fx, calls } = mk(); const v = await fx.view();
-    expect(v.user).toEqual({ 7: 1, 3: 2, 9: 3 }); expect(v.clan).toEqual({ 2: 1 });
-    expect(calls.every((c) => c.cat === 'sport' && c.period === 'wk')).toBe(true);
+describe('Geçen Haftanın Şampiyonları efekti (sunucu)', () => {
+  it('efekt TAMAMLANAN haftanın arşivlenmiş ilk üçüne verilir; bireysel ve klan ayrı; 4. sıra ve 0 puan almaz; başlangıç/bitiş sunucudan', async () => {
+    const m = mk(); m.setArch(A(49)); const v = await m.fx.view();
+    expect(v.user).toEqual({ 7: 1, 3: 2, 9: 3 }); expect(v.clan).toEqual({ 2: 1, '-1000005': 2, '-5': 2 });
+    expect(v).toMatchObject({ week: 49, startsAt: 777, endsAt: 6000 });
   });
-  it('4. ve sonrası efekt almaz; sıralama değişince ttl sonrası güncellenir, ilk 3’ten düşen efekti kaybeder', async () => {
-    const m = mk(); await m.fx.view();
-    m.setUsers([{ id: 3, rank: 1 }, { id: 7, rank: 2 }, { id: 5, rank: 3 }, { id: 9, rank: 4 }]);
-    expect((await m.fx.view()).user[3]).toBe(2); m.tick(21000); const v = await m.fx.view();
-    expect(v.user).toEqual({ 3: 1, 7: 2, 5: 3 }); expect(v.user[9]).toBeUndefined();
+  it('yeni haftanın canlı sırası efekt vermez (podium çağrılmaz); arşiv yoksa ya da eski haftaysa efekt yok', async () => {
+    const m = mk(); expect((await m.fx.view()).user).toEqual({}); m.setArch(A(40)); m.tick(21000); expect((await m.fx.view()).user).toEqual({});
+  });
+  it('hafta dönünce eski efektler kalkar, yeni tamamlanan haftanın ilk üçü otomatik atanır; hafta içinde değişmez', async () => {
+    const m = mk(); m.setArch(A(49)); expect((await m.fx.view()).user[7]).toBe(1);
+    m.setArch({ ...A(49), users: [{ rank: 1, id: 99, score: 5 }] }); m.tick(5000); expect((await m.fx.view()).user[7]).toBe(1); /* ttl dolmadı: önbellek */
+    m.setWeek(51); m.setArch({ ...A(50), users: [{ rank: 1, id: 99, score: 5 }] }); m.tick(21000); const v = await m.fx.view();
+    expect(v.user).toEqual({ 99: 1 }); expect(v.user[7]).toBeUndefined();
   });
   it('kapalıyken boş haritalar; açık/kapalı + yoğunluk ayarı gerekçe ister, geçersiz değer reddedilir ve denetim kaydı düşer', async () => {
     const { fx, audits } = mk();

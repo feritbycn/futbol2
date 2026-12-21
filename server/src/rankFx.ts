@@ -4,10 +4,10 @@ import type { Store } from './store';
 import type { GlobalRank } from './globalRank';
 export type Intensity = 'low' | 'normal' | 'high';
 export interface FxCfg { enabled: boolean; intensity: Intensity; updatedAt?: number; by?: string }
-export interface FxView { enabled: boolean; intensity: Intensity; user: Record<number, 1 | 2 | 3>; clan: Record<number, 1 | 2 | 3>; at: number }
+export interface FxView { enabled: boolean; intensity: Intensity; user: Record<number, 1 | 2 | 3>; clan: Record<number, 1 | 2 | 3>; at: number; week?: number; startsAt?: number; endsAt?: number }
 const DEF: FxCfg = { enabled: true, intensity: 'normal' };
 export class RankFx {
-  private cache: { at: number; v: Pick<FxView, 'user' | 'clan'> } | null = null;
+  private cache: { at: number; v: Pick<FxView, 'user' | 'clan' | 'week' | 'startsAt' | 'endsAt'> } | null = null;
   constructor(private store: Store, private gr: GlobalRank, private now: () => number = Date.now, private audit: (e: any) => void = () => undefined, private ttlMs = 10_000) {}
   async cfg(): Promise<FxCfg> { return { ...DEF, ...(((await this.store.kvGet('rankfx:cfg')) as Partial<FxCfg> | undefined) || {}) }; }
   async setCfg(p: { enabled?: boolean; intensity?: string; reason?: string }, actor: string): Promise<{ ok: true; cfg: FxCfg } | { ok: false; err: string }> {
@@ -18,8 +18,16 @@ export class RankFx {
   /** Aşama 96: efekt, o anda ekranda görünen haftalık sıralamanın ilk üçüne verilir (GlobalRank.podium = sıralama ekranı ve giriş ekranıyla aynı tablo). Sıra değişince ya da hafta yenilenince kendiliğinden güncellenir. */
   private async top() {
     if (this.cache && this.now() - this.cache.at < this.ttlMs) return this.cache.v;
-    const p = await this.gr.podium(); const t = (rows: { rank: number; id: number }[], clan: boolean) => { const o: Record<number, 1 | 2 | 3> = {}; for (const r of rows) if (r.rank >= 1 && r.rank <= 3) { o[r.id] = r.rank as 1 | 2 | 3; if (clan && r.id <= -1_000_000) o[r.id + 1_000_000] = r.rank as 1 | 2 | 3; /* savaş kayıtlarındaki yapay zekâ klan kimliği */ } return o; };
-    const v = { user: t(p.users, false), clan: t(p.clans, true) }; this.cache = { at: this.now(), v }; return v;
+    /* V4.3.164: "Geçen Haftanın Şampiyonları" — efekt, TAMAMLANAN haftanın sunucuda arşivlenmiş kesin ilk üçüne verilir (bireysel ve klan ayrı).
+       Yeni haftanın canlı sırası efekt vermez; yeni hafta kapanana kadar eski şampiyonlar korunur. Saat/tarih sunucudan gelir (cihaz saati etkisiz). */
+    const w = this.gr.weekInfo(); const arch = await this.gr.lastWeek(); const o = { user: {} as Record<number, 1 | 2 | 3>, clan: {} as Record<number, 1 | 2 | 3> };
+    let week = 0, startsAt = 0;
+        if (arch && arch.week === Number(w.key) - 1) {
+      week = arch.week; startsAt = arch.closedAt;
+      const t = (rows: any[], clan: boolean) => { const r: Record<number, 1 | 2 | 3> = {}; for (const x of rows || []) if (x.rank >= 1 && x.rank <= 3 && x.score > 0) { r[x.id] = x.rank; if (clan && x.id <= -1_000_000) r[x.id + 1_000_000] = x.rank; } return r; };
+      o.user = t(arch.users, false); o.clan = t(arch.clans, true);
+    }
+    const v = { ...o, week, startsAt, endsAt: w.endsAt }; this.cache = { at: this.now(), v }; return v;
   }
   async view(): Promise<FxView> { const c = await this.cfg(); if (!c.enabled) return { enabled: false, intensity: c.intensity, user: {}, clan: {}, at: this.now() }; return { enabled: true, intensity: c.intensity, ...(await this.top()), at: this.now() }; }
   invalidate() { this.cache = null; }

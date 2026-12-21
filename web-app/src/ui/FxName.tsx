@@ -4,6 +4,7 @@ import { useRankFx, tierOf } from '../game/rankFx';
 import { RoleTag } from './RoleTag';
 
 const NAMES = ['', 'altın', 'gümüş', 'bronz'];
+export const LASTWK = ['', "Geçen haftanın 1.'si", "Geçen haftanın 2.'si", "Geçen haftanın 3.'sü"]; /* V4.3.164 */
 let io: IntersectionObserver | null = null; const cbs = new WeakMap<Element, (v: boolean) => void>();
 export const observe = (el: Element, f: (v: boolean) => void) => { if (typeof IntersectionObserver === 'undefined') return () => undefined; io ||= new IntersectionObserver((es) => es.forEach((e) => cbs.get(e.target)?.(e.isIntersecting)), { rootMargin: '40px' }); cbs.set(el, f); io.observe(el); return () => { io?.unobserve(el); cbs.delete(el); }; };
 const SPARKS: [number, number, number][] = [[18, 10, 0], [52, 4, 1.1], [82, 14, 2.1], [35, 18, 1.6], [68, 6, 0.6]]; // sol %, üst %, gecikme sn
@@ -16,8 +17,8 @@ export function FxName({ kind, id, children, className, badge = true, icon = tru
   useEffect(() => { if (!tier || !ref.current) return; return observe(ref.current, setOn); }, [tier]);
   if (!tier) return <span className={className}>{children}{rb}</span>;
   const n = tier === 1 && inten === 'high' ? 3 : 0; // küçük yazıda parçacıklar harf işareti gibi görünüyordu: yalnız yüksek yoğunlukta
-  return <span ref={ref} className={`fxw${className ? ' ' + className : ''}`} data-i={inten} data-off={on ? undefined : '1'} data-tier={tier} data-kind={kind} title={`${NAMES[tier]} · ${kind === 'clan' ? 'haftalık klan sırası' : 'haftalık bireysel sıra'} ${tier}.`}>
-    {tier === 1 && icon && (kind === 'clan' ? <Cup /> : <Crown />)}<span className={`fxt fx-${tier}`}>{children}</span>{rb}
+  return <span ref={ref} className={`fxw${className ? ' ' + className : ''}`} data-i={inten} data-off={on ? undefined : '1'} data-tier={tier} data-kind={kind} title={`${NAMES[tier]} · ${LASTWK[tier]} (${kind === 'clan' ? 'klan' : 'bireysel'})`}>
+    {tier === 1 && icon && (kind === 'clan' ? <Cup /> : <Crown />)}<span className={`fxt fx-${tier}`}>{children}</span>{rb}{badge && <em className="fx-lbl" data-tier={tier}>{LASTWK[tier]}</em>}
     {n > 0 && SPARKS.slice(0, n).map(([l, t, d], i) => <i key={i} className="fx-sp" aria-hidden style={{ left: `${l}%`, top: `${t}%`, animationDelay: `${d}s` }} />)}
   </span>;
 }
@@ -25,6 +26,6 @@ export function FxName({ kind, id, children, className, badge = true, icon = tru
  *  Uzun listelerde (sohbet) parıltı yalnız opaklıkla canlanır; metin sabit kalır, okunabilirlik bozulmaz. */
 export function FxTag({ id, tag, onClick, className }: { id?: number | null; tag?: string | null; onClick?: () => void; className?: string }) {
   const tier = useRankFx((s) => tierOf(s, 'clan', id)); if (!tag) return null;
-  const cls = `ctg${tier ? ` ctg-${tier}` : ''}${className ? ` ${className}` : ''}`; const title = tier ? `${NAMES[tier]} · haftalık klan sırası ${tier}.` : undefined; const inner = <>{tier === 1 && <Cup />}<span className="ctg-t">[{tag}]</span></>;
+  const cls = `ctg${tier ? ` ctg-${tier}` : ''}${className ? ` ${className}` : ''}`; const title = tier ? `${NAMES[tier]} · ${LASTWK[tier]} (klan)` : undefined; const inner = <>{tier === 1 && <Cup />}<span className="ctg-t">[{tag}]</span></>;
   return onClick ? <button type="button" className={cls} data-tier={tier || undefined} title={title} onClick={onClick} aria-label={`Klan ${tag}`}>{inner}</button> : <span className={cls} data-tier={tier || undefined} title={title}>{inner}</span>;
 }
