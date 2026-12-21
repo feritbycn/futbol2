@@ -16,11 +16,11 @@ describe('Aşama 8: sade haftalık sıralama', () => {
     { const wk0 = (await import('@fi/shared')).weekKey(clock.t); await st.kvPut(`warwk:${c.id}:${wk0}`, { pts: 4, played: 1 }); await st.kvPut(`warall:${c.id}`, { pts: 4, played: 1 }); } const info = gr.weekInfo(); expect(info.endsAt).toBe(T0 + WEEK); expect(info.endsAt - info.serverNow).toBeGreaterThan(0);
     const cur: any = await gr.board(ids[0], { scope: 'user', cat: 'sport', period: 'wk' }); expect(cur.rows.map((r: any) => r.id)).toEqual(ids); expect(cur.rows[0].score).toBeGreaterThan(cur.rows[1].score);
     expect((await gr.lastWeek())!.users).toEqual([]); // tamamlanan hafta boş → efekt yok
-    const fx = new RankFx(st, gr, now, () => undefined, 0); const v = await fx.view(); expect(v.user).toEqual({ [ids[0]]: 1, [ids[1]]: 2, [ids[2]]: 3 }); expect(v.user[ids[3]]).toBeUndefined(); expect(v.clan[c.id]).toBe(1);
+    const fx = new RankFx(st, gr, now, () => undefined, 0); const v = await fx.view(); expect(v.user).toEqual({}); expect(v.clan).toEqual({}); /* V4.3.164: canlı haftanın ilk üçü efekt ALMAZ; yalnız tamamlanan haftanın şampiyonları */
     clock.t = T0 + WEEK + 5000; // yeni hafta const closed = await gr.closeWeek(); expect(closed).toMatchObject({ users: 4, clans: 1 }); expect(await gr.closeWeek()).toBeNull();
-    const v1 = await fx.view(); expect(v1.user).toEqual({}); expect(v1.clan).toEqual({}); // hafta yenilendi: eski efekt kalkar
+    const v1 = await fx.view(); expect(v1.user).toEqual({ [ids[0]]: 1, [ids[1]]: 2, [ids[2]]: 3 }); expect(v1.user[ids[3]]).toBeUndefined(); expect(v1.clan[c.id]).toBe(1); // hafta tamamlandı: geçen haftanın şampiyonları efekt alır
     const fresh: any = await gr.board(ids[0], { scope: 'user', cat: 'sport', period: 'wk' }); expect(fresh.total).toBe(0); // yeni dönem sıfırdan
     const arch = await gr.lastWeek(); expect(arch!.users[0].score).toBeGreaterThan(0); expect(arch!.users.length).toBe(4); expect((await gr.weekHistory()).length).toBe(2);
-    await wins(ids[3], 9, 'b'); const v2 = await fx.view(); expect(v2.user[ids[3]]).toBe(1); expect(v2.user[ids[0]]).toBeUndefined(); // efekt yenilenir
+    await wins(ids[3], 9, 'b'); const v2 = await fx.view(); expect(v2.user[ids[3]]).toBeUndefined(); expect(v2.user[ids[0]]).toBe(1); // yeni haftada anlık lider efekt almaz; geçen haftanın şampiyonu efekti korur
   });
 });

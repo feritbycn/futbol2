@@ -38,7 +38,7 @@ describe('30/64 klan duyurusu / sistem mesajı', () => {
     const st = new MemoryStore(); const svc = new ClanService(st, () => Date.now()); const u: number[] = []; for (let i = 0; i < 2; i++) u.push(((await st.createUser({ username: `n${i}`, passHash: 'x', guest: false })) as any).id);
     const c: any = await svc.createClan(u[0], 'n0', { name: 'Haber', tag: 'HBR', joinMode: 'open' }); await svc.join(u[1], 'n1', c.id);
     expect(await svc.announce(u[1], 'Merhaba')).toEqual({ error: 'forbidden' }); expect(await svc.announce(u[0], '   ')).toEqual({ error: 'empty' }); expect(await svc.announce(u[0], 'Reklam izleyen 500 TL kazandı')).toEqual({ error: 'private_detail' });
-    expect(await svc.announce(u[0], 'Cuma akşamı klan maçı!')).toEqual({ ok: true }); const news: any = await svc.newsList(u[1]); expect(news.some((x: any) => x.type === 'announcement' && x.data.text.includes('Cuma'))).toBe(true);
+    expect(await svc.announce(u[0], 'Cuma akşamı klan maçı!')).toEqual({ ok: true }); const ann: any = await svc.annView(u[1]); expect(ann.items.some((x: any) => x.text.includes('Cuma'))).toBe(true); const news: any = await svc.newsList(u[1]); expect(news.some((x: any) => x.type === 'announcement')).toBe(false); /* V4.3.164: duyurular haber akışından ayrı */
     const chat: any = await svc.chatList(u[1]); expect(chat.some((m: any) => m.system && m.body.includes('Cuma'))).toBe(true); expect(chat.some((m: any) => m.system && /TL|reklam/i.test(m.body))).toBe(false);
   });
 });
