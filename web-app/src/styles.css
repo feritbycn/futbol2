@@ -3305,3 +3305,14 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .cv-btn{min-height:36px;padding:4px 12px;font-size:14px;width:100%}
 .cv-opt.mine{border:2px solid #2ecc71;box-shadow:0 0 0 1px #2ecc7144}.cv-done:disabled{background:#1f7a4a;color:#eafff3;opacity:1}
 .cv-hist .cv-hgrid{margin-top:6px}.cv-hopt{border:1px solid #1d3a7a;border-radius:12px;padding:8px;min-width:0}.cv-hopt.win{border:2px solid #ffd34e;box-shadow:0 0 10px #ffd34e44}
+
+/* V4.3.191: paket sonucu — ikinci satır (Tekrar Aç / Kapat) */
+.pk-result .pk-acts.pk-acts2{grid-template-columns:1fr 1fr;margin-top:6px;padding-top:0;border-top:0}
+.pk-result .pk-acts2 .pk-again{background:linear-gradient(180deg,#34d399,#16a34a);color:#04210f;border:0;font-weight:900}
+.pk-result .pk-acts2 .pk-again:disabled{opacity:.45;filter:grayscale(.5)}
+@media (max-height:400px){.pk-result .pk-acts .btn{min-height:36px!important}}
+/* V4.3.191: klan savaşı sonucu — beraber puan, averajla karar */
+.cw-tb{display:block;margin-top:3px;font-size:11.5px;font-weight:800;color:#fbbf24;text-align:center}
+.cw-h .cw-tb{text-align:right}
+.cw-vd{display:inline-block;margin-top:4px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:900;border:1.5px solid}
+.cw-vd.w{color:#34d399;border-color:#34d399;background:#34d39922}.cw-vd.l{color:#f87171;border-color:#f87171;background:#f8717122}.cw-vd.d{color:#fb923c;border-color:#fb923c;background:#fb923c22}
