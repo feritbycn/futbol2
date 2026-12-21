@@ -50,6 +50,8 @@ export const ROUTE_LABEL: Record<string, [string, string]> = {
   cards: ['star', 'menu.cards'],
   loans: ['shield', 'menu.loans'],
   packs: ['star', 'menu.packs'],
+  packHist: ['star', 'menu.packHist'],
+  packAlbum: ['star', 'menu.packAlbum'],
   stock: ['team', 'menu.stock'],
   celebrate: ['trophy', 'menu.celebrate'],
   coachHub: ['staff', 'menu.coachHub'],
@@ -91,7 +93,7 @@ export const CENTER_CATS: CCat[] = [
   { id: 'fans', tr: 'Taraftarlar', en: 'Fans', subTr: 'Taraftar, itibar, taraftar kulübü', subEn: 'Fans, reputation, fan club', icon: 'crowd', art: 'linear-gradient(135deg,#1d4ed8,#0b1c55 55%,#7c3aed)', tabs: [
     { id: 'fans', tr: 'Taraftarlar', en: 'Fans', routes: ['fans', 'fanClub'] }, { id: 'rep', tr: 'İtibar', en: 'Reputation', routes: ['reputation'] }] },
   { id: 'mgmt', tr: 'Kulüp Yönetimi', en: 'Club Management', subTr: 'Yönetim kurulu, personel, akademi, koleksiyon', subEn: 'Board, staff, academy, collection', icon: 'shield', art: 'linear-gradient(135deg,#7c2d12,#1c0f08 60%,#2563eb)', tabs: [
-    { id: 'board', tr: 'Yönetim', en: 'Board', routes: ['board', 'goals', 'jobs', 'career'] }, { id: 'staff', tr: 'Personel ve akademi', en: 'Staff & academy', routes: ['staff', 'academy'] }, { id: 'away', tr: 'Uzaktayken', en: 'While away', routes: ['away'] }, { id: 'coll', tr: 'Koleksiyon ve sezon', en: 'Collection & season', routes: ['packs', 'stock', 'seasonPass'] }] },
+    { id: 'board', tr: 'Yönetim', en: 'Board', routes: ['board', 'goals', 'jobs', 'career'] }, { id: 'staff', tr: 'Personel ve akademi', en: 'Staff & academy', routes: ['staff', 'academy'] }, { id: 'away', tr: 'Uzaktayken', en: 'While away', routes: ['away'] }, { id: 'coll', tr: 'Koleksiyon ve Sezon', en: 'Collection & Season', routes: ['packs', 'stock', 'packHist', 'packAlbum', 'seasonPass'] }] },
   { id: 'honors', tr: 'Başarılar ve Müze', en: 'Honours & Museum', subTr: 'Kupalar, ödüller, kariyer, sıralama', subEn: 'Cups, awards, career, rankings', icon: 'trophy', art: 'linear-gradient(135deg,#a16207,#1a1205 55%,#1d4ed8)', tabs: [
     { id: 'ach', tr: 'Başarılar', en: 'Achievements', routes: ['teamProfile', 'achievements', 'awards', 'celebrate'] }, { id: 'car', tr: 'Kariyer ve efsaneler', en: 'Career & legends', routes: ['careerHist', 'legends'] }, { id: 'rank', tr: 'Sıralamalar', en: 'Rankings', routes: ['ranking', 'globalRank'] }, { id: 'museum', tr: 'Kupa müzesi', en: 'Trophy museum', routes: ['cupMuseum'] }] },
   { id: 'social', tr: 'Haberler ve Sosyal', en: 'News & Social', subTr: 'Haberler, basın, arkadaşlar, topluluk', subEn: 'News, press, friends, community', icon: 'chat', art: 'linear-gradient(135deg,#be185d,#2a0a1c 60%,#2563eb)', tabs: [

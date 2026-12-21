@@ -3205,3 +3205,16 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 /* V4.3.178: Haftalık sıralama içeriği tek blok, tam genişlik (yatay ekranda sol-sağ bölünmesin); iki sütunlu liste bu bloğun içinde */
 .grk-all{grid-column:1/-1;flex:1 1 100%;width:100%;min-width:0}
 .grk-all .rkp{width:100%}
+
+/* V4.3.179: Market > Paketler tek satış merkezi — kategori çubuğu, eşit boyutlu paket kartları ve butonlar; Paketlerim ekranı */
+.mk-pcats{margin:8px 0}.mk-pcats button{min-height:40px;font-size:13px}
+.mk-packs{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+.mk-packs .mk-pk{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:10px 8px;min-height:292px}
+.mk-pkimg{width:100%;max-width:112px;height:150px;object-fit:contain;flex:none}
+.mk-pkn{font-size:13px;min-height:34px;display:flex;align-items:center;justify-content:center;line-height:1.15}
+.mk-pks,.mk-pkp{min-height:18px}
+.mk-pkb{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;margin-top:auto}
+.mk-pkb .btn{min-height:44px;padding:0 4px;font-size:12px;width:100%}
+.adp-card .adp-btn{min-height:44px}
+.pk-top .pk-market,.pk-inv .pk-open{min-height:46px;min-width:112px}
+.pk-inv{align-items:center}.pk-inv-img{width:48px;height:64px;object-fit:contain;flex:none}

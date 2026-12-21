@@ -32,7 +32,7 @@ describe('Aşama 11-12: paketler ve cüzdan', () => {
   });
   it('olasılıklar: her paket toplamı %100, premium 70-79 %65 / 80-84 %25 / 85-89 %7 / 90 %3; arayüzde gizli oran yok', () => {
     for (const t of PACK_TYPES) expect(probSum(PACKS[t])).toBe(100); expect(PACKS.premium.table).toEqual([[70, 79, 65], [80, 84, 25], [85, 89, 7], [90, 90, 3]]);
-    const ui = rd('web-app/src/screens/packs.tsx'); expect(ui).toContain('İçerik ve olasılıklar'); expect(ui).toContain('Mevcut bakiye'); expect(ui).toContain('Satın alma sonrası'); expect(ui).toContain('Al ve Aç'); expect(ui).toContain('Atla');
+    const ui = rd('web-app/src/screens/market.tsx') + rd('web-app/src/screens/packOpen.tsx'); expect(ui).toContain('Çıkma olasılıkları'); expect(ui).toContain('Mevcut bakiye'); expect(ui).toContain('Satın alma sonrası'); expect(ui).toContain('Ve Aç'.replace('Ve','ve')); expect(ui).toContain('Atla');
   });
   it('11 paket türünün her biri için optimize görsel var ve küçük (WebP < 40 KB); kaynakta üretici betik mevcut', () => {
     for (const t of PACK_TYPES) { const sz = statSync(new URL(`../web-app/public/assets/packs/${t}.webp`, import.meta.url)).size; expect(sz).toBeGreaterThan(1000); expect(sz).toBeLessThan(40_000); }

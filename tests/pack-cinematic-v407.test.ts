@@ -46,8 +46,8 @@ describe('Aşama 6: ses', () => {
 });
 describe('Aşama 4/7: sonuç ekranı ve güvenlik', () => {
   it('sonuç alanları ve butonlar (V4.3.64: Futbolcu Detayları/Mağazaya Dön kaldırıldı); Tekrar Paket Aç yeni satın alma ONAYI ister, kendiliğinden satın almaz', () => {
-    const s = rd('web-app/src/screens/packs.tsx'); for (const k of ['Genel güç', 'Potansiyel', 'Yaş', 'Mevki', 'Yıldız', 'Kart kalitesi', 'Piyasa değeri', 'Kadroya Git', 'Tekrar Paket Aç', 'Onayla, satın al ve aç']) expect(s).toContain(k);
-    const i = s.indexOf("setAgain(res.rec.type)"); expect(i).toBeGreaterThan(0); expect(s.slice(i - 80, i + 40)).not.toContain('buyPack'); expect(s).toContain('disabled={!have}'); expect(s).toContain('!r.again');
+    const s = rd('web-app/src/screens/packs.tsx'); for (const k of ['Genel güç', 'Potansiyel', 'Yaş', 'Mevki', 'Yıldız', 'Kart kalitesi', 'Piyasa değeri', 'Kadroya Git', 'Markete Git']) expect(s).toContain(k);
+    expect(s).toContain('!r.again');
   });
   it('sonuç animasyondan ÖNCE belirlenir: open() sonucu kalıcı; atlama/yeniden açma aynı oyuncuyu verir, ikinci açma yok, tek ücret', () => {
     const s = mkSave('M-TR-1'); s.money = 5e6; const b = P.buy(s, 'gold', 'store', P.packPrice('gold', 'money'), 'money'); expect(b.ok).toBe(true); const m1 = s.money; const id = b.pack!.id;

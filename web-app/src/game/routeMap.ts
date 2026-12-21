@@ -49,6 +49,8 @@ export const ROUTE_MAP: Record<string, { main: Main; tab: string }> = {
   loans: { main: 'transfer', tab: 'Kariyer Pazarı' },
   packs: { main: 'center', tab: 'Koleksiyon ve sezon' },
   stock: { main: 'center', tab: 'Koleksiyon ve sezon' },
+  packHist: { main: 'center', tab: 'Koleksiyon ve sezon' },
+  packAlbum: { main: 'center', tab: 'Koleksiyon ve sezon' },
   celebrate: { main: 'center', tab: 'Başarılar ve Müze' },
   coachHub: { main: 'team', tab: 'Teknik Direktör Merkezi' },
   wageReq: { main: 'team', tab: 'Sözleşmeler' },
