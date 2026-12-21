@@ -42,7 +42,7 @@ describe('V4.3.186 gelişmiş topluluk yönetimi', () => {
     const h: any = await cv.userHistory(1); expect(h.sugs.length).toBe(1); expect(h.polls[0].won).toBe(true); const lg: any[] = await cv.actionLog(); expect(lg.some((x) => x.action === 'cvote.create')).toBe(true);
   });
   it('yönetim arayüzü: 7 sekme, düzenleme ekranı, ödül ve sıralama', () => {
-    const c = rd('admin-panel/console.html'); for (const k of ['Gelen Öneriler', 'Oylama Oluştur', 'Aktif Oylamalar', 'Geçmiş Oylamalar', 'Ödül Yönetimi', 'Topluluk Katkı Sıralaması', 'İşlem Geçmişi', 'Seçilen Önerileri Oylamaya Sun', 'Altın Ödülü Ver', 'Ödül Verildi', 'En Çok Önerisi Oyuna Eklenen Kullanıcılar', 'Haftalık', 'Aylık', 'Tüm zamanlar', 'Önizleme']) expect(c).toContain(k);
+    const c = rd('admin-panel/console.html'); for (const k of ['Gelen Öneriler', 'Aktif Oylama', 'Geçmiş Oylamalar', 'Ödül Yönetimi', 'Katkı Sıralaması', 'İşlem Geçmişi', 'Ayarlar', 'Seçilenleri Düzenle ve Oylamaya Sun', 'Altın Ödülü Ver', 'Ödül Verildi', 'En çok önerisi oyuna eklenen kullanıcılar', 'Haftalık', 'Aylık', 'Tüm zamanlar', 'Önizleme', 'Toplam öneri', 'Onaylanan', 'Oyuna eklenen', 'Bekleyen ödül', 'Oyuncu, takım veya öneri ara', 'Birleştir', 'Reddet', 'Onayla', 'İncele']) expect(c).toContain(k);
     expect(rd('web-app/src/ui/CommunityVote.tsx')).toContain('Öneren'); const a = rd('server/src/app.ts'); for (const k of ['/admin/cvote/rank', '/admin/cvote/user/:uid', '/admin/cvote/poll/:id/award', '/admin/cvote/log', 'cvoteWin']) expect(a + rd('server/src/push.ts')).toContain(k);
   });
 });
