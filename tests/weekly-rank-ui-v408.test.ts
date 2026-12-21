@@ -4,7 +4,7 @@ import { countdownText } from '../web-app/src/screens/globalRank';
 const rd = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 describe('Aşama 53: haftalık sıralama ekranı', () => {
   it('başlık, sekmeler, arama yok, Benim Sıram yeni kart, sunucu zamanı', () => {
-    const g = rd('web-app/src/screens/globalRank.tsx'); expect(g).toContain("'Haftalık Sıralama'"); expect(g).toContain("'Bireysel'"); expect(g).toContain("'Klanlar'"); expect(g).not.toContain('placeholder'); expect(g).toContain('BU HAFTAKİ SIRAN'); expect(g).toContain('Henüz bir klana katılmadın.'); expect(g).toContain('Sıralamaya henüz girmedin.'); expect(g).toContain('serverNow'); expect(g).toContain('Sıralamanın yenilenmesine kalan süre');
+    const g = rd('web-app/src/screens/globalRank.tsx'); expect(g).toContain("'Haftalık Sıralama'"); expect(g).toContain("'Bireysel'"); expect(g).toContain("'Klanlar'"); expect(g).not.toContain('placeholder'); expect(g).toContain('Performansım'); expect(g).toContain('Klana katılmadın'); expect(g).toContain('Henüz sıralamada değilsin'); expect(g).toContain('serverNow'); expect(g).toContain('countdownText');
     expect(rd('web-app/src/screens/main.tsx')).not.toContain('<RankCard />'); expect(rd('web-app/src/screens/rankCard.tsx')).toContain("go('globalRank')");
   });
   it('geri sayım biçimleri: gün, saat, saniye', () => {

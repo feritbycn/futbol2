@@ -5,7 +5,7 @@ import { api, getSess } from './online';
 export interface SplashClan { rank: number; id: number; name: string; tag: string; crest: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export interface SplashUser { clanId?: number; rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export interface SplashMe { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null } }
-export interface SplashData { at: number; weekEndsAt?: number; aiLabels?: boolean; serverAt?: number; clans: SplashClan[]; users: SplashUser[]; me: SplashMe | null }
+export interface SplashData { at: number; weekEndsAt?: number; calc?: boolean; aiLabels?: boolean; serverAt?: number; clans: SplashClan[]; users: SplashUser[]; me: SplashMe | null }
 
 export const CACHE_KEY = 'fi.splashrank.v1';
 const CACHE_MAX_AGE = 30 * 24 * 3600_000; // bir aydan eski kayıt gösterilmez
@@ -22,7 +22,7 @@ export function normalize(raw: any): SplashData | null {
   const users: SplashUser[] = raw.users.slice(0, 10).filter((r: any) => r && typeof r.name === 'string').map((r: any, i: number) => ({ rank: num(r.rank) || i + 1, id: num(r.id), name: str(r.name, 40), tag: str(r.tag, 5), avatar: str(r.avatar, 4), score: num(r.score), delta: dlt(r.delta), ...simOf(r) }));
   let me: SplashMe | null = null;
   if (raw.me && typeof raw.me === 'object') { const c = raw.me.clan, u = raw.me.user || {}; me = { clan: c && typeof c.name === 'string' ? { id: num(c.id), name: str(c.name, 40), tag: str(c.tag, 5), crest: str(c.crest, 8), rank: c.rank == null ? null : num(c.rank), delta: dlt(c.delta) } : null, user: { rank: u.rank == null ? null : num(u.rank), name: str(u.name, 40), avatar: str(u.avatar, 4), delta: dlt(u.delta) } }; }
-  return { at: num(raw.at) || Date.now(), weekEndsAt: num(raw.weekEndsAt) || undefined, aiLabels: raw.aiLabels === true, clans, users, me };
+  const calc = raw.calculating === true; return { at: num(raw.at) || Date.now(), calc: calc || undefined, weekEndsAt: calc ? undefined : (num(raw.weekEndsAt) || undefined), aiLabels: raw.aiLabels === true, clans, users, me };
 }
 
 const ME_KEY = 'fi.splashrank.me.v1';
@@ -33,7 +33,7 @@ export function readCache(now = Date.now(), uid: number | null = getSess()?.id ?
     return d; } catch { return null; }
 }
 export function writeCache(d: SplashData, uid: number | null = getSess()?.id ?? null) {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ...d, me: null })); if (d.me && uid != null) localStorage.setItem(ME_KEY, JSON.stringify({ uid, me: d.me })); } catch { /* depolama kapalı */ }
+  try { if (d.calc) { localStorage.removeItem(CACHE_KEY); return; } localStorage.setItem(CACHE_KEY, JSON.stringify({ ...d, me: null })); if (d.me && uid != null) localStorage.setItem(ME_KEY, JSON.stringify({ uid, me: d.me })); } catch { /* depolama kapalı */ }
 }
 
 export type SplashState = { data: SplashData | null; stale: boolean; staleAt: number | null };

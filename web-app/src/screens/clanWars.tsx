@@ -19,7 +19,7 @@ const fmtLeft = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); 
 const dt = (ts: number) => new Date(ts).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /** Takım logosu: gerçek oyuncunun seçtiği logo/amblem, yapay zekâ üyesinde kendi arması. */
-function TLogo({ cr, size = 24 }: { cr: any; size?: number }) {
+export function TLogo({ cr, size = 24 }: { cr: any; size?: number }) {
   if (cr?.aiLogo) return <img src={`./assets/ai-crests/${cr.aiLogo}.webp`} width={size} height={size} alt="" loading="lazy" style={{ objectFit: 'contain', flex: 'none' }} />;
   return cr ? <Emblem club={{ colors: ['#294a9a', '#f2c14e'], emblem: { shape: 0, icon: 0, pattern: 0 }, ...cr }} size={size} /> : <span className="cw-nolg" style={{ width: size, height: size }}><Ic d={P.user} s={Math.round(size * 0.6)} /></span>;
 }

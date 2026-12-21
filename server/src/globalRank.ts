@@ -20,8 +20,8 @@ export interface Row { sim?: boolean; logo?: string; simId?: string; clubName?: 
 export const PAGE_MAX = 50;
 export interface SplashClan { rank: number; id: number; name: string; tag: string; crest: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export interface SplashUser { clanId?: number; rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null; sim?: boolean; logo?: string }
-export const CALC_MS = 90 * 60_000; // hafta dönümü sonrası puan hesaplama penceresi
-export interface SplashData { at: number; weekEndsAt?: number; showSim?: boolean; aiLabels?: boolean; clans: SplashClan[]; users: SplashUser[]; me: { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null } } | null }
+export const CALC_MS = 180 * 60_000; // hafta dönümü sonrası 3 saatlik "puanlar hesaplanıyor" penceresi (sunucu saatine bağlı; sunucu yeniden başlasa da hafta sınırından türetilir)
+export interface SplashData { at: number; weekEndsAt?: number; calculating?: boolean; showSim?: boolean; aiLabels?: boolean; clans: SplashClan[]; users: SplashUser[]; me: { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null } } | null }
 type Raw = { sim?: boolean; logo?: string; simId?: string; clubName?: string; id: number; name: string; score: number; sub: number; tag?: string; crest?: string; lvl?: number; members?: number; clan?: RowClan; club?: Row['club'] };
 export interface Sources { stadium?: (clanId: number) => Promise<{ level: number; capacity: number; value: number } | null>; power?: (uid: number) => Promise<number>; seats?: (clanId: number) => Promise<number>; simMembers?: (sid: string) => Promise<number> }
 
@@ -109,10 +109,10 @@ export class GlobalRank {
   /** Sayfalı tablo + benim sıram. İstemci puan gönderemez: bu sınıfta yazma yolu yoktur. */
   /** Gerçek (simülasyon HARİÇ) hafta etkinliği: o haftada sportif puanı > 0 olan gerçek oyuncu/klan sayısı. */
   async realCount(scope: Scope, wk: number): Promise<number> { return (await this.collect(scope, 'sport', 'wk', String(wk))).length; }
-  async board(uid: number, q: { scope: Scope; cat: string; period?: Period; page?: number; size?: number; search?: string; filter?: 'global' | 'country' | 'friends'; ai?: boolean }): Promise<{ scope: Scope; cat: string; period: string; total: number; page: number; size: number; rows: Row[]; realTotal?: number; aiCount?: number; aiLabels?: boolean; me: { generalRank?: number | null; rank: number | null; id: number | null; score: number; name?: string; gap?: number | null; lvl?: number; club?: any; crest?: string; clan?: any }; sportFrames: boolean; calculating?: boolean; calcUntil?: number } | { error: string }> {
+  async board(uid: number, q: { scope: Scope; cat: string; period?: Period; page?: number; size?: number; search?: string; filter?: 'global' | 'country' | 'friends'; ai?: boolean }): Promise<{ scope: Scope; cat: string; period: string; total: number; page: number; size: number; rows: Row[]; realTotal?: number; aiCount?: number; aiLabels?: boolean; me: { generalRank?: number | null; rank: number | null; id: number | null; score: number; name?: string; gap?: number | null; lvl?: number; club?: any; crest?: string; clan?: any }; sportFrames: boolean; calculating?: boolean } | { error: string }> {
     const cats: readonly string[] = q.scope === 'clan' ? CLAN_CATS : USER_CATS; if (!cats.includes(q.cat)) return { error: 'invalid_category' }; const rc = await this.cfg(); if (rc.disabled[q.scope].includes(q.cat)) return { error: 'category_disabled' };
     const per: Period = PERIODIC[q.scope].includes(q.cat) ? (q.period && ['wk', 'mo', 'se', 'all'].includes(q.period) ? q.period : 'wk') : 'all'; const size = Math.max(1, Math.min(PAGE_MAX, Math.floor(q.size || rc.pageSize || 20))), page = Math.max(1, Math.floor(q.page || 1));
-    { const cw = this.calculating(); if (per === 'wk' && q.cat === 'sport' && cw.on) return { scope: q.scope, cat: q.cat, period: per, total: 0, page: 1, size, rows: [], me: { rank: null, id: null, score: 0 }, sportFrames: false, calculating: true, calcUntil: cw.until }; } /* V4.3.165: hafta dönümünde puanlar hesaplanırken liste boş */
+    { const cw = this.calculating(); if (per === 'wk' && q.cat === 'sport' && cw.on) return { scope: q.scope, cat: q.cat, period: per, total: 0, page: 1, size, rows: [], me: { rank: null, id: null, score: 0 }, sportFrames: false, calculating: true }; } /* V4.3.165: hafta dönümünde puanlar hesaplanırken liste boş */
     const ck = `${q.scope}:${q.cat}:${per}`; let ent = this.cache.get(ck); const ttl = rc.updatedAt ? rc.refreshSec * 1000 : this.ttlMs; if (!ent || this.now() - ent.at >= ttl) { let pr = this.inflight.get(ck); if (!pr) { pr = this.collect(q.scope, q.cat, per).finally(() => this.inflight.delete(ck)); this.inflight.set(ck, pr); } const at0 = this.now(); const rows0 = await pr; ent = { at: at0, rows: rows0 }; this.cache.set(ck, ent); }
     const all = ent.rows; const myId = q.scope === 'clan' ? (await this.clans.clanIdOf(uid)) ?? null : uid; const idx = myId == null ? -1 : all.findIndex((r) => r.id === myId); const sportFrames = q.cat === 'sport';
     // Arama gerçek sırayı bozmaz: eşleşenlerin sırası tüm listedeki GERÇEK sırasıdır.
@@ -143,8 +143,9 @@ export class GlobalRank {
     const cb: any = await board('clan'); const ub: any = await board('user');
     const keyOf = (r: Row) => (r.sim ? `s${r.simId || r.id}` : String(r.id));
     const cur = { at: t, clan: Object.fromEntries((cb.rows as Row[]).map((r) => [keyOf(r), r.rank])), user: Object.fromEntries((ub.rows as Row[]).map((r) => [keyOf(r), r.rank])) };
+    const calcOn = this.calculating().on;
     let snap = ((await this.store.kvGet('rank:splashsnap2')) as { cur: typeof cur; prev?: typeof cur } | undefined) || { cur };
-    if (t - snap.cur.at >= SNAP) { snap = { prev: snap.cur, cur }; await this.store.kvPut('rank:splashsnap2', snap); } else if (!(await this.store.kvGet('rank:splashsnap2'))) await this.store.kvPut('rank:splashsnap2', snap);
+    if (!calcOn && t - snap.cur.at >= SNAP) { snap = { prev: snap.cur, cur }; await this.store.kvPut('rank:splashsnap2', snap); } else if (!calcOn && !(await this.store.kvGet('rank:splashsnap2'))) await this.store.kvPut('rank:splashsnap2', snap);
     const delta = (kind: 'clan' | 'user', id: number, rank: number, k?: string): number | null => { const pr = (snap.prev as any)?.[kind]?.[k ?? String(id)]; return pr == null ? null : pr - rank; }; // + = yükseldi
     const clans: SplashClan[] = (cb.rows as Row[]).map((r) => ({ rank: r.rank, id: r.id, name: r.name, tag: r.tag || '', crest: r.crest || '', score: r.score, delta: delta('clan', r.id, r.rank, keyOf(r)), ...(r.sim ? { sim: true, logo: r.logo || '' } : {}) }));
     const users: SplashUser[] = [];
@@ -152,7 +153,7 @@ export class GlobalRank {
     let me: SplashData['me'] = null;
     if (uid != null) { const cl = await this.clans.clanOf(uid); const cr = cl ? (cb.rows as Row[]).find((r) => r.id === cl.id) : undefined; const ur = (ub.rows as Row[]).find((r) => r.id === uid); const u = await this.store.byId(uid);
       me = { clan: cl ? { id: cl.id, name: cl.name, tag: cl.tag, crest: cl.crest || '', rank: cr ? cr.rank : null, delta: cr ? delta('clan', cl.id, cr.rank) : null } : null, user: { rank: ur ? ur.rank : null, name: u?.username || '', avatar: ((await this.store.kvGet(`avatar:${uid}`)) as string | undefined) || '', delta: ur ? delta('user', uid, ur.rank) : null } }; }
-    return { at: t, weekEndsAt: this.weekInfo().endsAt, showSim, aiLabels: !!acfg?.aiLabels, clans, users, me };
+    return { at: t, ...(calcOn ? { calculating: true } : { weekEndsAt: this.weekInfo().endsAt }), showSim, aiLabels: !!acfg?.aiLabels, clans, users, me };
   }
   // ───────── V4.0.7 Aşama 8: sade haftalık sıralama (yalnız doğrulanmış sunucu olaylarından gelen haftalık sportif puan) ─────────
   /** Haftanın sınırı: Europe/Istanbul pazartesi 00:00 (depolama UTC ms). Sınır S.weekKey ile aynı kaynaktan bulunur; ayrı saat kuralı yoktur. */
@@ -162,13 +163,13 @@ export class GlobalRank {
   /** Geçen hafta sekmesi: arşivlenmiş kesin sonuçlar (yeni haftadan etkilenmez) + çağıranın kendi klanı/kendisi. */
   async lastWeekView(uid: number, scope: Scope): Promise<any> {
     const cw = this.calculating(); const key = Number(S.weekKey(this.now())) - 1; const a = await this.lastWeek();
-    if (!a || a.week !== key) return { week: key, calculating: cw.on, calcUntil: cw.until, rows: [], me: null, closedAt: null };
+    if (!a || a.week !== key) return { week: key, calculating: false, rows: [], me: null, closedAt: null };
     const list: any[] = scope === 'clan' ? a.clans : a.users; let myId: number | null = null; if (scope === 'clan') { const cl = await this.clans.clanOf(uid); myId = cl ? cl.id : null; } else myId = uid;
     const mine = myId != null ? list.find((r) => r.id === myId) : undefined; return { week: a.week, closedAt: a.closedAt, calculating: false, rows: list, me: mine ? { rank: mine.rank, score: mine.score, id: mine.id, name: mine.name } : { rank: null, score: 0, id: myId }, endsAt: cw.startedAt };
   }
   /** Geçen haftayı kesin sıralamayla arşivler (ilk 100; tek kez, tekrar çağrı etkisiz). Yalnız haftalık puan arşivlenir; bakiye/EXP/seviye vb. dokunulmaz. */
   async closeWeek(): Promise<{ week: number; users: number; clans: number } | null> {
-    if (this.calculating().on) return null; /* puanlar hâlâ hesaplanıyor: arşiv henüz kesinleşmez */
+    /* V4.3.168: arşiv hafta dönümünde hemen kesinleşir (yeni puanlar olay zamanına göre yeni haftaya yazılır); geçen hafta sonuçlarına hesaplama döneminde de erişilebilir. */
     const prev = S.weekKey(this.now()) - 1; const key = `rank:wkarch:${prev}`; if (await this.store.kvGet(key)) return null;
     const mk = async (scope: Scope) => (await this.weekRows(scope, prev, true)).slice(0, 100).map((r, i) => ({ rank: i + 1, id: r.id, name: r.name, tag: r.tag || '', crest: r.crest || (r.sim && r.logo ? `ai:${r.logo}` : ''), score: r.score, ...(r.sim ? { sim: true } : {}) }));
     const doc = { week: prev, closedAt: this.now(), users: await mk('user'), clans: await mk('clan') };

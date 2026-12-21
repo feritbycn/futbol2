@@ -8,6 +8,7 @@ import { Crest } from '../ui/common';
 import { FxName } from '../ui/FxName';
 import { showForNonce, adMode } from '../game/ads';
 import { L } from './clanCenter';
+import { TLogo } from './clanWars';
 import { useApi, errText } from './clanv2';
 
 const N = (n: number) => Math.round(n).toLocaleString('tr-TR');
@@ -46,7 +47,7 @@ export function DonationCenter() {
         {reason && <p className="sm" style={{ color: '#e08a6a' }}>{reason}</p>}{lim && <p className="sm mut">Limitler: tek seferde {N(lim.min)}–{N(lim.max)}; bugün kalan {N(lim.leftDay)}, bu hafta kalan {N(lim.leftWeek)}.</p>}</section>
     </div>
     <section className="dn-card"><h4>Katkım</h4><div className="dn-sum">{([['Bugün', d.mine.day], ['Bu hafta', d.mine.week], ['Toplam', d.mine.all]] as const).map(([l, b]) => <div key={l}><small>{l}</small><b>{N(b.total)}</b><small>Reklam {N(b.ad)} • Bakiye {N(b.balance)}</small></div>)}</div>
-      <div className="dn-hist">{d.recent.length === 0 ? <p className="sm mut">Henüz bağışın yok.</p> : d.recent.map((r: any) => <div key={r.id} className="dn-hr"><Crest id={d.club.crest || d.clanCrest} size={22} /><span className="sp"><b>{d.club.name}</b><small className="mut"> • {r.kind === 'ad' ? 'Reklam' : 'Bakiye'} • {fdt(r.ts)}</small></span><b className="gold">+{N(r.amount)}</b></div>)}</div></section>
+      <div className="dn-hist">{d.recent.length === 0 ? <p className="sm mut">Henüz bağışın yok.</p> : d.recent.map((r: any) => <div key={r.id} className="dn-hr"><TLogo cr={d.club.crest} size={22} /><span className="sp"><b>{d.club.name}</b><small className="mut"> • {r.kind === 'ad' ? 'Reklam' : 'Bakiye'} • {fdt(r.ts)}</small></span><b className="gold">+{N(r.amount)}</b></div>)}</div></section>
     <section className="dn-card"><h4>Haftalık bağış sıralaması</h4>{d.ranking.length === 0 ? <p className="sm mut">Bu hafta bağış yok.</p> : d.ranking.map((r: any) => <div key={r.userId} className={`dn-hr${r.me ? ' me' : ''}`}><b className="dn-rk">{r.rank}</b><span className="sp"><FxName kind="user" id={r.userId}>{r.name}</FxName><small className="mut"> • Reklam {N(r.ad)} • Bakiye {N(r.balance)}</small></span><b className="gold">{N(r.total)}</b></div>)}</section>
   </div>;
 }

@@ -1,5 +1,6 @@
 import { teamLogoPath } from '@fi/shared';
 // V3.11 premium açılış: sol = global klan sıralaması, sağ = global menajer sıralaması. Panel içeriği DİNAMİKTİR (sunucu verisi/önbellek); isim/puan/sıra arka plan görseline gömülü değildir.
+import { CalcPanel } from './CalcArt';
 import React, { useEffect, useRef, useState } from 'react';
 import { getLang } from '../i18n';
 import { asset } from './card';
@@ -88,11 +89,11 @@ export function SplashRank() {
     : <div className="sp3-me u plain"><span className="sp3-met"><span>{sess ? L('Sıralama bilgin alınamadı', 'Your rank is unavailable') : L('Sıralamaya girmek için çevrimiçi giriş yap', 'Sign in online to enter the rankings')}</span></span></div>;
   const emptyMsg = <li className="sp3-empty">{tried && !d ? L('Sıralama verisi alınamadı. İnternet bağlantısı gelince burada görünecek.', 'Rankings could not be loaded. They will appear once you are online.') : L('Henüz sıralama kaydı yok.', 'No ranking records yet.')}</li>;
   return <div ref={root} className={`sp3-rank fx-${fx} lay-${lay} alt-${alt}`} data-lay={lay} data-fx={fx}>
-    <Panel side="l" head={L('KLAN SIRALAMASI', 'CLAN RANKING')} sub={L('HAFTALIK EN GÜÇLÜ KLANLAR', 'WEEKLY STRONGEST CLANS')} icon={<HeadClan />} foot={<>{staleTxt && <div className="sp3-stale">{staleTxt}</div>}{d?.weekEndsAt && <WeekLeft endsAt={d.weekEndsAt} at={d.at} />}{clanFoot}</>}>
-      {d && d.clans.length > 0 ? d.clans.map((c) => <Row ct={c.rank <= 3 ? c.rank : undefined} labels={!!d?.aiLabels} key={c.id || c.rank} tier={R.tierOf(c.rank)} rank={c.rank} kind="clan" logo={crestId(c.crest)} tag={c.tag} name={c.name} score={c.score} delta={c.delta} sim={c.sim ? (c.logo || '') : null} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
+    <Panel side="l" head={L('KLAN SIRALAMASI', 'CLAN RANKING')} sub={L('HAFTALIK EN GÜÇLÜ KLANLAR', 'WEEKLY STRONGEST CLANS')} icon={<HeadClan />} foot={<>{staleTxt && <div className="sp3-stale">{staleTxt}</div>}{!d?.calc && d?.weekEndsAt && <WeekLeft endsAt={d.weekEndsAt} at={d.at} />}{clanFoot}</>}>
+      {d?.calc ? <li className="sp3-calc"><CalcPanel scope="clan" /></li> : d && d.clans.length > 0 ? d.clans.map((c) => <Row ct={c.rank <= 3 ? c.rank : undefined} labels={!!d?.aiLabels} key={c.id || c.rank} tier={R.tierOf(c.rank)} rank={c.rank} kind="clan" logo={crestId(c.crest)} tag={c.tag} name={c.name} score={c.score} delta={c.delta} sim={c.sim ? (c.logo || '') : null} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
     </Panel>
     <Panel side="r" head={L('BİREYSEL SIRALAMA', 'INDIVIDUAL RANKING')} sub={L('HAFTANIN EN İYİ MENAJERLERİ', "THIS WEEK'S BEST MANAGERS")} icon={<HeadCup />} foot={<>{staleTxt && <div className="sp3-stale">{staleTxt}</div>}{userFoot}</>}>
-      {d && d.users.length > 0 ? d.users.map((u) => <Row ct={u.clanId ? d.clans.find((c) => c.id === u.clanId && c.rank <= 3)?.rank : undefined} labels={!!d?.aiLabels} key={u.id || u.rank} tier={R.tierOf(u.rank)} rank={u.rank} kind="user" logo={avatarId(u.avatar)} tag={u.tag} name={u.name} score={u.score} delta={u.delta} sim={u.sim ? (u.logo || '') : null} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
+      {d?.calc ? <li className="sp3-calc"><CalcPanel scope="user" /></li> : d && d.users.length > 0 ? d.users.map((u) => <Row ct={u.clanId ? d.clans.find((c) => c.id === u.clanId && c.rank <= 3)?.rank : undefined} labels={!!d?.aiLabels} key={u.id || u.rank} tier={R.tierOf(u.rank)} rank={u.rank} kind="user" logo={avatarId(u.avatar)} tag={u.tag} name={u.name} score={u.score} delta={u.delta} sim={u.sim ? (u.logo || '') : null} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
     </Panel>
   </div>;
 }
