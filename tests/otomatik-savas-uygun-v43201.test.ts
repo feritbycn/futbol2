@@ -34,7 +34,7 @@ describe('V4.3.201 uygun üye bekleme hatası', () => {
     const w = await world(8); await w.war.setPriority(w.us[0], w.us[6], true); await w.war.setPriority(w.us[0], w.us[7], true); await w.buy(); await w.war.paidTick(); const [t] = await w.q(); expect(t.length).toBe(5); expect(t).toContain(w.us[6]); expect(t).toContain(w.us[7]);
   });
   it('yapay zekâ ağırlıklı klan: gerçek üyeler ekiplere dağıtılır; kurulabilen ekip aramaya girer', async () => {
-    const w = await world(3); await w.hireAi(7); await w.buy(); await w.war.paidTick(); const t = await w.q(); expect(t.length).toBe(2); expect(uniq(t)).toBe(true); for (const r of t) { expect(r.filter((u) => !isHireUid(u)).length).toBeGreaterThanOrEqual(1); expect(await w.hire.rosterCheck(w.cid, r)).toBe('ok'); }
+    const w = await world(3); await w.hireAi(7); await w.minReal(1); await w.buy(); await w.war.paidTick(); const t = await w.q(); expect(t.length).toBe(2); expect(uniq(t)).toBe(true); for (const r of t) { expect(r.filter((u) => !isHireUid(u)).length).toBeGreaterThanOrEqual(1); expect(await w.hire.rosterCheck(w.cid, r)).toBe('ok'); }
     const x = await world(3); await x.hireAi(7); await x.minReal(2); await x.buy(); await x.war.paidTick(); const t2 = await x.q(); expect(t2.length).toBe(1); expect(t2[0].filter((u) => !isHireUid(u)).length).toBeGreaterThanOrEqual(2);
     expect(((await x.war.me(x.us[0])) as any).find.teams).toBe(0); // kalan üyelerle ikinci ekip yok
   });
@@ -50,5 +50,11 @@ describe('V4.3.201 uygun üye bekleme hatası', () => {
     war.status = 'done'; war.doneAt = w.clock.t; war.endAt = w.clock.t + 3600_000; await w.war.log.put(war); await w.war.paidTick(); expect((await w.q()).length).toBe(0); expect((await w.aw.whyOf(w.cid))!.code).toBe('members_busy');
     w.clock.t += 3600_001; await w.war.paidTick(); expect((await w.q()).length).toBe(1);
     await w.war.paidTick(); expect((await w.q()).length).toBe(1); expect((await w.aw.state(w.cid))!.left).toBe(49);
+  }, 60_000);
+  it('V4.3.204: gerçek üyeler savaştayken boşta kalan 6 yapay zekâ üyesi beklemez, hemen ikinci ekip aranır', async () => {
+    const w = await world(2); const ai = await w.hireAi(9); for (const u of w.us) await w.war.setPriority(w.us[0], u, true);
+    const r: any = await w.war.queueWar(w.us[0], 5, [...w.us, ...ai.slice(0, 3)]); expect(r.ok, JSON.stringify(r)).toBe(true); const me: any = await w.war.me(w.us[0]); expect(me.find).toMatchObject({ eligible: 6, teams: 1, waiting: 1 });
+    await w.buy(); await w.war.paidTick(); const t = await w.q(); expect(t.length).toBe(2); expect(uniq(t)).toBe(true); expect(t[1].every((u) => isHireUid(u))).toBe(true);
+    for (let i = 0; i < 60 && (await w.q()).length; i++) { w.clock.t += MIN; await w.war.matchmake(); } expect((await w.q()).length).toBe(0); expect((await w.war.log.active(w.cid)).length).toBe(2);
   }, 60_000);
 });

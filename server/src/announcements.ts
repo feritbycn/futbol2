@@ -27,6 +27,8 @@ export class AnnouncementService {
   audit?: (e: Record<string, any>) => void | Promise<void>;
   /** Moderatör alımı açık mı (mevcut alım ayarlarından). */
   modOpen?: () => Promise<boolean>;
+  /** V4.3.204: şu an aktif bir topluluk oylaması var mı. */
+  voteOpen?: () => Promise<boolean>;
   private lockP: Promise<unknown> = Promise.resolve();
   constructor(private store: Store, private now: () => number = Date.now) {}
   private lock<T>(f: () => Promise<T>): Promise<T> { const r = this.lockP.then(f, f); this.lockP = r.catch(() => undefined); return r; }
@@ -86,7 +88,9 @@ export class AnnouncementService {
   /** Oyuncuya görünen aktif duyurular (sunucu saatiyle), öncelik sonra yayın zamanı sırasıyla. */
   async active(): Promise<{ now: number; items: Omit<Ann, 'by'>[] }> {
     const t = this.now(); const l = (await this.all()).filter((a) => this.isLive(a, t)); const m = await this.modAnn(); if (m) l.push(m);
-    l.sort((a, b) => b.priority - a.priority || b.publishedAt - a.publishedAt); return { now: t, items: l.map(({ by: _b, ...x }) => x) };
+    l.sort((a, b) => b.priority - a.priority || b.publishedAt - a.publishedAt); /* V4.3.204: oylama aktif değilken ana sayfada oylama kartı olmaz; sistemin sonuç duyurusu yalnız bildirimlerde kalır (kayıt silinmez) */
+    const vo = l.some((a) => a.route === 'communityVote' && a.home) ? (await this.voteOpen?.().catch(() => false)) || false : false;
+    return { now: t, items: l.map(({ by, ...x }) => (x.route === 'communityVote' && (!vo || by === 'sistem') ? { ...x, home: false } : x)) };
   }
   /** Yönetim: tüm kayıtlar + durum etiketi. */
   async adminList(): Promise<{ now: number; items: (Ann & { state: string })[]; auto: Ann | null; routes: Record<string, string>; icons: readonly string[]; kinds: readonly string[] }> {

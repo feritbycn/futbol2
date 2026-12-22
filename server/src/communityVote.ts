@@ -81,6 +81,8 @@ export class CommunityVote {
   }
 
   // ------------------------------------------------------------ oylamalar
+  /** Özellik açık ve şu an süren bir oylama var mı. */
+  async isOpen(): Promise<boolean> { const t = this.now(); return (await this.cfg()).enabled && (await this.polls()).some((x) => x.state === 'active' && t < x.endAt); }
   private async polls(): Promise<Poll[]> { return ((await this.store.kvGet('cvote:polls')) as Poll[] | undefined) || []; }
   private async savePolls(l: Poll[]) { await this.store.kvPut('cvote:polls', l.slice(-200)); }
   private votesKey(id: string) { return `cvote:votes:${id}`; }

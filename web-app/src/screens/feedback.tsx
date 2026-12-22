@@ -96,7 +96,9 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
 }
 
 export function FeedbackScreen({ initialTab }: { initialTab?: 'bug' | 'ideas' | 'vote' | 'hist' } = {}) {
-  const [top, setTop] = useState<'bug' | 'ideas' | 'vote' | 'hist'>(initialTab || ((useStore.getState().params as any)?.tab as any) || 'bug'); const cvd = useCv();
+  const [topSel, setTop] = useState<'bug' | 'ideas' | 'vote' | 'hist'>(initialTab || ((useStore.getState().params as any)?.tab as any) || 'bug'); const cvd = useCv();
+  /* V4.3.204: aktif oylama yoksa oylama sekmesi gösterilmez; özellik kapalıysa geçmiş de gizlenir */
+  const voteOn = !!(cvd?.enabled && cvd.active), histOn = !!cvd?.enabled; const top = cvd && ((topSel === 'vote' && !voteOn) || (topSel === 'hist' && !histOn)) ? (histOn ? 'hist' : 'bug') : topSel;
   const cfg = useFb((x) => x.cfg);
   const [view, setView] = useState<'home' | 'bug' | 'idea' | 'detail'>('home'), [tab, setTab] = useState<'apps' | 'rewards' | 'rules'>('apps'), [openId, setOpenId] = useState(''), [apps, setApps] = useState<any[] | null>(null), [sum, setSum] = useState<any>(null), [rw, setRw] = useState<any>(null), [done, setDone] = useState(''), [offline, setOffline] = useState(false);
   const load = useCallback(async () => { if (!(await session())) { setOffline(true); setApps([]); return; } setOffline(false); await pollFb(true); const [a, s, r] = await Promise.all([api<any[]>('GET', '/api/feedback/mine'), api<any>('GET', '/api/feedback/summary'), api<any>('GET', '/api/feedback/rewards')]); setApps(a.ok ? a.data : []); if (s.ok) setSum(s.data); if (r.ok) setRw(r.data); }, []);
@@ -125,7 +127,7 @@ export function FeedbackScreen({ initialTab }: { initialTab?: 'bug' | 'ideas' | 
         <li>{L('Hata bildirmek reklam izlemeye veya satın almaya bağlı değildir. Ekonomiyi istismar etmek için hata oluşturmak ödül kazandırmaz.', 'Reporting is never tied to ads or purchases; exploiting bugs earns nothing.')}</li></ul>
       {caps && <><b>{L('Güncel ödül tutarları', 'Current amounts')}</b><div className="fb-amts">{Object.entries(caps.amounts).map(([k, v]) => <div key={k}><span>{L(...(KIND[k] || [k, k]))}</span><b><img src={BAL_ICON.gold} alt="" width={14} height={14} /> {num(v as number)}</b></div>)}</div></>}</div>}
   </>;
-  const topTabs = <div className="seg cv-tabs" role="tablist">{([['bug', L('Hata Bildir', 'Report Bug')], ['ideas', L('Öneriler', 'Ideas')], ['vote', L('Topluluk Oylaması', 'Community Vote')], ['hist', L('Geçmiş Oylamalar', 'Past Votes')]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={top === k} className={top === k ? 'on' : ''} onClick={() => setTop(k)}>{l}{k === 'vote' && cvDot(cvd) && <i className="cv-dot" aria-label={L('Oy kullanmadın', 'Not voted')} />}</button>)}</div>;
+  const topTabs = <div className="seg cv-tabs" role="tablist">{([['bug', L('Hata Bildir', 'Report Bug')], ['ideas', L('Öneriler', 'Ideas')], ['vote', L('Topluluk Oylaması', 'Community Vote')], ['hist', L('Geçmiş Oylamalar', 'Past Votes')]] as const).filter(([k]) => (k === 'vote' ? voteOn : k === 'hist' ? histOn : true)).map(([k, l]) => <button key={k} role="tab" aria-selected={top === k} className={top === k ? 'on' : ''} onClick={() => setTop(k)}>{l}{k === 'vote' && cvDot(cvd) && <i className="cv-dot" aria-label={L('Oy kullanmadın', 'Not voted')} />}</button>)}</div>;
   if (top !== 'bug') return <Page title={L('Hata ve Öneriler', 'Bugs & Ideas')} back>{topTabs}{top === 'ideas' && <IdeasTab />}{top === 'vote' && <VoteTab />}{top === 'hist' && <HistTab />}</Page>;
   return <Page title={L('Hata ve Öneriler', 'Bugs & Ideas')} back>
     {view === 'home' && topTabs}

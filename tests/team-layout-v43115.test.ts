@@ -9,7 +9,7 @@ describe('V4.3.115 Takımım yerleşimi', () => {
     const mid = main.slice(m, main.indexOf('<div className="tc-r')); expect(mid).not.toContain('tc-ctrl');
   });
   it('Disiplin Merkezi başlık satırında (cezalı sayısı dinamik, aynı görünürlük koşulu), eski kopya yalnız dikey ekranda', () => {
-    expect(main).toContain('right={<>{discBtn}'); expect(main).toContain('const discBtn = (nSus > 0 || nInj > 0)'); // V4.3.126: tek birleşik düğme
+    expect(main).toContain('right={<>{discBtn}'); expect(main.split('{discBtn}').length - 1).toBe(1); /* V4.3.204: yalnız başlıkta, sahanın üstünde ikinci düğme yok */ expect(main).toContain('const discBtn = (nSus > 0 || nInj > 0)'); // V4.3.126: tek birleşik düğme
     expect(main).toContain('cezalı'); expect(main).toContain("go('discipline')");
     expect(css).toContain('.tc-m .btn.o-disc:not(.thead-disc){display:none}');
   });

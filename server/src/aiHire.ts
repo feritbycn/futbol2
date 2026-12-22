@@ -25,7 +25,7 @@ export interface HireCfg {
 /** V4.3.24: Başlangıç 45–60 (ücretsiz, 4), Orta 61–75 (1.000 Altın/hafta, 4), Güçlü 76–90 (2.500 Altın/hafta, 2); toplam en çok 10. */
 export const HIRE_DEFAULTS: HireCfg = {
   enabled: true, suggest: true, maxRatioPct: 100, maxCount: 10, minClanLevel: { start: 1, mid: 1, strong: 1 }, power: { start: [45, 60], mid: [61, 75], strong: [76, 90] }, price: { start: 0, mid: 1000, strong: 2500 }, tierMax: { start: 4, mid: 4, strong: 2 },
-  periodDays: 7, graceHours: 24, war: true, chat: true, minReal: 1, weeklyPointCap: 30, refundPct: 0, suggestGapHours: 48, winRate: { start: [35, 45], mid: [45, 60], strong: [60, 75] },
+  periodDays: 7, graceHours: 24, war: true, chat: true, minReal: 0, weeklyPointCap: 30, refundPct: 0, suggestGapHours: 48, winRate: { start: [35, 45], mid: [45, 60], strong: [60, 75] },
   personalPay: true, cooldownMin: 60, noticeHours: 24,
 };
 export interface Hire { n: number; uid: number; name: string; logo: string; tier: Tier; power: number; style: Style; cost: number; hiredAt: number; hiredBy: number; lastPaid: number; nextDue: number; status: 'active' | 'passive' | 'grace' | 'ending'; graceUntil?: number; endReason?: string; slot?: number; src?: 'free' | 'treasury' | 'personal'; key?: string }

@@ -55,7 +55,7 @@ describe('V4.3.15 klana yapay zekâ oyuncusu alma', () => {
     const w = await world([3, 5]); const [a, b] = w.clans; await w.fund(a.id, 500_000); const ts = (await w.hire.catalog()).filter((t) => t.tier === 'start').sort((x, y) => y.power - x.power).slice(0, 2); for (const t of ts) expect(((await w.hire.hire(a.users[0], t.n, true)) as any).ok).toBe(true);
     const roster = [...a.users, ...ts.map((t) => t.uid)]; expect(roster.length).toBe(5);
     expect(await w.war.queueWar(a.users[0], 5, [a.users[0], ...ts.map((t) => t.uid), -1, -2] as number[])).toMatchObject({ error: 'bad_roster' }); // klanda olmayan kimlik
-    expect(await w.hire.rosterCheck(a.id, ts.map((t) => t.uid))).toBe('ai_needs_real'); // hiç gerçek oyuncu yok
+    await w.st.kvPut('aihire:cfg', { ...(await w.hire.cfg()), minReal: 1 }); expect(await w.hire.rosterCheck(a.id, ts.map((t) => t.uid))).toBe('ai_needs_real'); // hiç gerçek oyuncu yok
     const q = await w.war.queueWar(a.users[0], 5, roster); expect(q).toMatchObject({ ok: true }); expect(await w.war.queueWar(b.users[0], 5)).toMatchObject({ ok: true });
     w.clock.t += 25_000; const made = await w.war.matchmake(); expect(made.length).toBe(1); w.clock.t += 3_600_000 + 1; await w.war.advance(); w.clock.t += 300_000 + 1; await w.war.advance();
     const war = (await w.war.getWar(made[0]))!; expect(war.status).toBe('done'); const mineSide = war.a === a.id ? war.rosterA : war.rosterB; expect(mineSide.filter(isHireUid).length).toBe(2); expect(war.matches.length).toBe(5);
