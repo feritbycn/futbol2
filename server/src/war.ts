@@ -453,7 +453,15 @@ export class WarService {
       await this.store.kvPut(`waropt:${uid}`, { off: !on, at: this.now() }); const id = await this.clans.clanIdOf(uid);
       if (!on && id) { const v = await this.wc(id); const l = this.qs(v); const keep = l.filter((q) => !(q.auto && q.roster.includes(uid))); if (keep.length !== l.length) { v.queues = keep; delete v.queue; await this.putWc(id, v); } } // eşleşmemiş otomatik ekipten de çıkar; başlamış savaş etkilenmez
       return { ok: true as const, autoPick: on };
-    });
+    }).then((r) => { if (on) void this.paidKick(); return r; });
+  }
+  /** Hazır ekip / boşalan üye olayında ücretli aramayı hemen yeniden dener (zamanlayıcı yalnız yedek). */
+  paidKick(): void { if (this.paidHook) void this.paidTick().catch(() => undefined); }
+  /** Yönetim/kullanıcı durumu için: klan üyelerinin uygunluk dökümü (meşgul, seçilebilir değil, yasaklı, doğrulanmamış, yapay zekâ). */
+  async eligibleReport(c: Clan): Promise<Record<string, number>> {
+    const busy = new Set(await this.busyOf(c.id)); const ids = Object.keys(c.members).map(Number); const r = { members: ids.length, busy: 0, optout: 0, banned: 0, unverified: 0, ai: 0, eligible: 0 };
+    for (const u of ids) { if ((busy.has(u)) || (c.members[u] as any).ending) { r.busy++; continue; } if (u > 0) { if (!(await this.autoPick(u))) { r.optout++; continue; } if ((await this.banOf(u, 'war')) > 0) { r.banned++; continue; } if (this.realOk && !(await this.realOk(u))) { r.unverified++; continue; } } else r.ai++; r.eligible++; }
+    return r;
   }
   /** Yapay zekâ yönetimindeki klanlar için otomatik ekip: sunucuda çalışır, kimsenin çevrimiçi olması gerekmez. Her klan kendi değişken bekleme süresiyle ilerler; bir turda en çok iki klan ekip kurar. */
   async autoTick(o: AutoCfg): Promise<string[]> {
@@ -505,7 +513,7 @@ export class WarService {
         const ok = await this.eligibleSorted(c); const freeRights = left - reserved; const searching = reserved > 0 ? 'searching' : null;
         if (freeRights <= 0) { await hook.status?.(cid, searching || 'no_rights', { teams: reserved }); continue; }
         const room = Math.max(0, cf.perDay - v.dayCount - q.length); if (room <= 0) { await hook.status?.(cid, 'daily_limit', { teams: reserved }); continue; }
-        const want = Math.min(Math.floor(ok.length / 5), room, freeRights); if (want <= 0) { await hook.status?.(cid, searching || 'waiting_members', { eligible: ok.length, teams: reserved }); continue; }
+        const want = Math.min(Math.floor(ok.length / 5), room, freeRights); if (want <= 0) { await hook.status?.(cid, searching || 'waiting_members', { ...(await this.eligibleReport(c)), eligible: ok.length, teams: reserved }); continue; }
         const { q: nq, teams } = await this.formTeams(c, v, want, ok, true); if (!teams.length) { await hook.status?.(cid, searching || 'waiting_members', { eligible: ok.length }); continue; }
         v.queues = nq; delete v.queue; await this.putWc(c.id, v); out.push(...teams);
         const picked = nq.filter((x) => teams.includes(x.id)).flatMap((x) => x.roster).filter((u) => u > 0); if (picked.length) try { void Promise.resolve(this.onTeam?.({ id: teams[0], clan: lite(c)!, size: 5 }, picked)).catch(() => undefined); } catch { /* bildirim hatası ekibi bozmaz */ }

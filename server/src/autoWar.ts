@@ -113,7 +113,6 @@ export class AutoWar {
       const res = { ok: true as const, state: this.pub(s, cfg), balance: before - pack.diamonds, debit: { id: `buy:${uid}:${o.opId}`, amount: pack.diamonds } };
       await this.store.kvPut(`awop:${uid}:${o.opId}`, res); await this.log({ clanId: cid, uid, kind: 'buy', ok: true, pack: pack.id, diamonds: pack.diamonds, before, after: before - pack.diamonds, left: s.left });
       if (wantRenew) await this.log({ clanId: cid, uid, kind: 'renew_on', ok: true, pack: pack.id, detail: `max:${maxRenew}` });
-      setTimeout(() => { try { void Promise.resolve(this.kick?.()).catch(() => undefined); } catch { /* arama bir sonraki turda başlar */ } }, 300);
       return res;
     });
   }
@@ -154,9 +153,13 @@ export class AutoWar {
   static WHY: Record<string, string> = { waiting_members: 'Uygun üye bekleniyor.', searching: 'Rakip aranıyor.', daily_limit: 'Günlük savaş limiti doldu.', no_rights: 'Savaş hakkı kalmadı.', paused: 'Otomatik savaş duraklatıldı.', admin_off: 'Otomatik savaş yönetim tarafından durduruldu.', insufficient: 'Bakiye yetersiz; yenileme bekliyor.' };
   async setWhy(clanId: number, code: string, extra: Record<string, number> = {}): Promise<void> {
     const k = `autowar:why:${clanId}`; const cur = (await this.store.kvGet(k)) as { code: string; at: number; extra?: Record<string, number> } | undefined; const same = cur && cur.code === code && JSON.stringify(cur.extra || {}) === JSON.stringify(extra); if (same) return;
-    await this.store.kvPut(k, { code, at: this.now(), extra }); if (!cur || cur.code !== code) await this.log({ clanId, uid: 0, kind: 'status', ok: code === 'searching', detail: `${code}: ${AutoWar.WHY[code] || code}${extra.eligible != null ? ` (uygun üye ${extra.eligible})` : ''}` });
+    await this.store.kvPut(k, { code, at: this.now(), extra }); if (!cur || cur.code !== code) await this.log({ clanId, uid: 0, kind: 'status', ok: code === 'searching', detail: `${code}: ${AutoWar.WHY[code] || code}${extra.eligible != null ? ` (uygun üye ${extra.eligible}${extra.members != null ? `; klan ${extra.members}, meşgul ${extra.busy ?? 0}, seçilebilir değil ${extra.optout ?? 0}, yasaklı ${extra.banned ?? 0}, doğrulanmamış ${extra.unverified ?? 0}, yapay zekâ ${extra.ai ?? 0}` : ''})` : ''} [sunucu ${this.build}]` });
   }
   async whyOf(clanId: number): Promise<{ code: string; text: string; extra?: Record<string, number> } | null> { const w = (await this.store.kvGet(`autowar:why:${clanId}`)) as { code: string; extra?: Record<string, number> } | undefined; return w ? { code: w.code, text: AutoWar.WHY[w.code] || w.code, extra: w.extra } : null; }
+  /** V4.3.198+: işlem anında (satın alma / devam / yenileme) rakip aramayı SUNUCUDA hemen çalıştırır; yanıt güncel durumu taşır. Tekrar çağrı çift ekip kurmaz (kuyruktaki ücretli ekip rezerv sayılır). */
+  async kickNow(uid: number): Promise<{ code: string; text: string; extra?: Record<string, number> } | null> {
+    try { await this.kick?.(); } catch (e) { console.error('[autowar] kick', e); } const c = await this.clans.clanOf(uid); return c ? this.whyOf(c.id) : null;
+  }
   async rights(clanId: number): Promise<number> { return (await this.state(clanId))?.left ?? 0; }
   async activeClans(): Promise<number[]> { const out: number[] = []; for (const s of await this.allStates()) if (s.on && !s.paused && s.left > 0 && s.clanId > 0 && (await this.canStart(s.clanId))) out.push(s.clanId); return out; }
   /** Savaş başarıyla kuruldu: hak tek kez düşer (savaş kimliğine göre idempotent). */

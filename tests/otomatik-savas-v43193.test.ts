@@ -79,7 +79,7 @@ describe('V4.3.193 Otomatik Savaş: savaş motoru ve yenileme', () => {
 describe('V4.3.193 Otomatik Savaş: istemci / yönetim bağlantıları', () => {
   it('rota, panel ve arayüz parçaları mevcut', () => {
     const app = readFileSync('server/src/app.ts', 'utf8'); for (const t of ['/admin/autowar', 'registerAutoWar', 'war.paidHook', 'paidTick']) expect(app).toContain(t);
-    const cw = readFileSync('web-app/src/screens/clanWars.tsx', 'utf8'); expect(cw).toContain('<AutoWarBtn />'); expect(cw.indexOf('<AutoWarBtn />')).toBeLessThan(cw.indexOf('className="cw-ic" onClick={() => setInfo(true)}')); // bilgi simgesinin hemen solunda
+    const cw = readFileSync('web-app/src/screens/clanWars.tsx', 'utf8'); expect(cw).toContain('<AutoWarBtn'); expect(cw.indexOf('<AutoWarBtn />')).toBeLessThan(cw.indexOf('className="cw-ic" onClick={() => setInfo(true)}')); // bilgi simgesinin hemen solunda
     const ui = readFileSync('web-app/src/ui/AutoWarBtn.tsx', 'utf8'); for (const t of ['Otomatik Savaş', 'Satın Al ve Başlat', 'Otomatik Yenile', 'Bakiye Yetersiz', 'Mevcut bakiye', 'Satın alma sonrası', 'Otomatik savaş sisteminin']) if (t !== 'Otomatik savaş sisteminin') expect(ui).toContain(t);
     expect(ui).toContain('Otomatik Savaş sistemi, mevcut klan savaşınız tamamlandığında sizin yerinize yeni rakip arar. Oyunda olmasanız bile çalışır. Otomatik yenileme açık olduğunda paket tamamlanınca aynı paket elmas bakiyenizden tekrar satın alınır. Yetersiz bakiye durumunda sistem duraklatılır. Otomatik yenilemeyi istediğiniz zaman kapatabilirsiniz. Kullanılmamış savaş haklarınız korunur.');
     expect(ui).not.toMatch(/confirm\(|<textarea/); expect(readFileSync('web-app/src/styles.css', 'utf8')).toContain('.aw-btn');

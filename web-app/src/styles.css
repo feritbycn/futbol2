@@ -3365,3 +3365,4 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .aw-h .aw-i{flex:none}.aw-itx{display:block;width:100%;box-sizing:border-box}
 
 .aw-why{margin:6px 0;padding:7px 10px;border-radius:10px;background:#0c2058;border:1px solid #2d4a9a;font-size:12.5px;color:#cfe0ff}.aw-why b{color:#ffd15c}
+.aw-srch{font-style:normal;font-size:11px;color:#9fe3b4;white-space:nowrap}
