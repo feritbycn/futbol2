@@ -1,5 +1,7 @@
 // Şartname 21–25, 29–32, 56: klan kuralları (saf fonksiyonlar, sunucu ve istemci aynı kodu kullanır).
 export const TZ_OFFSET_MS = 3 * 3600_000; // Europe/Istanbul sabit UTC+3 (DST yok); DB UTC saklar
+/** V4.3.202: günlük klan savaşı sınırı; 0 = sınırsız. */
+export const warDayCap = (perDay: number) => (perDay > 0 ? perDay : Number.MAX_SAFE_INTEGER);
 export const istDay = (ts: number) => Math.floor((ts + TZ_OFFSET_MS) / 86_400_000);
 export const istDayStr = (ts: number) => new Date(ts + TZ_OFFSET_MS).toISOString().slice(0, 10);
 export const monthKey = (ts: number) => new Date(ts + TZ_OFFSET_MS).toISOString().slice(0, 7);
@@ -19,7 +21,7 @@ export interface ClanCfg {
 export const DEFAULT_CLAN_CFG: ClanCfg = {
   ad: { enabled: false, perView: 150, perAccountPerDay: 1, monthlyCap: 100_000, reservationMs: 15 * 60_000 },
   tasks: { login: { reward: 200, frac: 0.75 }, wins: { goal: 10, reward: 500 }, practice: { frac: 0.75, reward: 300 }, donation: { goal: 20_000, reward: 500 }, official: { members: 10, reward: 750 }, weeklyWins: { goal: 50, reward: 2500 }, dailyCap: 1500, weeklyCap: 8000, clanWinReward: 250, personalLogin: 0 },
-  war: { winReward: 250, perDay: 10, lockMs: 0, maxActive: 2, pct1: 5, pct2: 10, lvl1: 1, lvl2: 2, win1Ms: 10_000, win2Ms: 20_000, maxRatio: 1.5, simEnabled: true, simShare: 20, rankMult: 20, simRewards: true, simAfterMs: 20_000, durationMs: 3_600_000, autoStartMs: 900_000, remindMs: 1_800_000, autoMinWait: 5 },
+  war: { winReward: 250, perDay: 0, lockMs: 0, maxActive: 2, pct1: 5, pct2: 10, lvl1: 1, lvl2: 2, win1Ms: 10_000, win2Ms: 20_000, maxRatio: 1.5, simEnabled: true, simShare: 20, rankMult: 20, simRewards: true, simAfterMs: 20_000, durationMs: 3_600_000, autoStartMs: 900_000, remindMs: 1_800_000, autoMinWait: 5 },
   donate: { min: 100, max: 1_000, daily: 3_000, weekly: 21_000 },
   fees: { friendly: 0, weekly: 0, amateur: 5000, rising: 10000, continents: 15000, europe: 30000, champions: 50000, world: 75000 },
   startCap: 20, centerLevels: [5, 10, 15, 20], memberCaps: [25, 30, 40, 50],

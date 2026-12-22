@@ -37,7 +37,7 @@ describe('V4.3.198 Otomatik Savaş: ortak ekip kurma, bağımsız ekipler, hak r
   it('durum nedenleri: üye bekleniyor, rakip aranıyor, günlük limit, duraklatıldı — kullanıcıya ve yönetim loguna', async () => {
     const a = await setup(4); await a.war.paidTick(); expect((await a.aw.whyOf(a.c.id))!.code).toBe('waiting_members'); expect((await a.aw.view(a.us[0]) as any).why.text).toContain('Uygun üye bekleniyor');
     const b = await setup(5); await b.war.paidTick(); expect((await b.aw.whyOf(b.c.id))!.code).toBe('searching');
-    const c = await setup(5); const v = await c.war.wc(c.c.id); v.dayCount = 999; await c.store.kvPut(`warclan:${c.c.id}`, v); await c.war.paidTick(); const w = (await c.aw.whyOf(c.c.id))!; expect(w.code).toBe('daily_limit');
+    const c = await setup(5); await c.store.kvPut('cfg:clan', { war: { perDay: 10 } }); const v = await c.war.wc(c.c.id); v.dayCount = 999; await c.store.kvPut(`warclan:${c.c.id}`, v); await c.war.paidTick(); const w = (await c.aw.whyOf(c.c.id))!; expect(w.code).toBe('daily_limit');
     await b.aw.setPaused(b.us[0], true); await b.aw.tick(); expect((await b.aw.whyOf(b.c.id))!.code).toBe('paused');
     const logs = await b.aw.logOf(b.c.id); expect(logs.some((l) => l.kind === 'status' && String(l.detail).includes('Rakip aranıyor'))).toBe(true); expect(logs.some((l) => l.kind === 'status' && String(l.detail).includes('duraklatıldı'))).toBe(true);
   }, 60_000);
