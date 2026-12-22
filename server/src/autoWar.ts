@@ -25,7 +25,7 @@ const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0
 export class AutoWar {
   private chain: Promise<unknown> = Promise.resolve();
   notify?: (uid: number, key: string, tpl: 'awRenewOk' | 'awRenewLow' | 'awRenewConfirm' | 'awRenewOff', params: Record<string, string | number>) => Promise<unknown>;
-  audit?: (e: any) => void; build = '';
+  audit?: (e: any) => void; build = ''; /** satın alma/yenileme sonrası hazır ekibin hemen rakip aramasına başlaması için sunucu tarafından atanır */ kick?: () => void | Promise<unknown>;
   constructor(private store: Store, private clans: { can(c: Clan, uid: number, p: any): boolean; getClan(id: number): Promise<Clan | undefined>; clanOf(uid: number): Promise<Clan | undefined> }, private now: () => number = Date.now) {}
   private run<T>(fn: () => Promise<T>): Promise<T> { const r = this.chain.then(fn, fn); this.chain = r.then(() => undefined, () => undefined); return r; }
 
@@ -84,7 +84,7 @@ export class AutoWar {
   async view(uid: number) {
     const c = await this.clans.clanOf(uid); const cfg = await this.cfg(); if (!c) return { error: 'no_clan' } as Err;
     const st = (await this.state(c.id)) || null; const av = await this.available(uid); const adminOff = !!(await this.store.kvGet(`autowar:stop:${c.id}`));
-    return { enabled: cfg.enabled && !adminOff, globalEnabled: cfg.enabled, adminStopped: adminOff, renewEnabled: cfg.renewEnabled, maxRenewCap: cfg.maxRenewCap, packs: cfg.packs, canManage: this.canManage(c, uid), build: this.build, balance: av.balance, balanceKnown: av.known, state: st ? this.pub(st, cfg) : null, now: this.now() };
+    return { enabled: cfg.enabled && !adminOff, globalEnabled: cfg.enabled, adminStopped: adminOff, renewEnabled: cfg.renewEnabled, maxRenewCap: cfg.maxRenewCap, packs: cfg.packs, canManage: this.canManage(c, uid), build: this.build, why: await this.whyOf(c.id), balance: av.balance, balanceKnown: av.known, state: st ? this.pub(st, cfg) : null, now: this.now() };
   }
   private pub(s: AwState, cfg: AwCfg) {
     const inflight = s.started.length - s.done.length; const cur = cfg.packs.find((p) => p.id === s.pack?.id) || null;
@@ -113,6 +113,7 @@ export class AutoWar {
       const res = { ok: true as const, state: this.pub(s, cfg), balance: before - pack.diamonds, debit: { id: `buy:${uid}:${o.opId}`, amount: pack.diamonds } };
       await this.store.kvPut(`awop:${uid}:${o.opId}`, res); await this.log({ clanId: cid, uid, kind: 'buy', ok: true, pack: pack.id, diamonds: pack.diamonds, before, after: before - pack.diamonds, left: s.left });
       if (wantRenew) await this.log({ clanId: cid, uid, kind: 'renew_on', ok: true, pack: pack.id, detail: `max:${maxRenew}` });
+      setTimeout(() => { try { void Promise.resolve(this.kick?.()).catch(() => undefined); } catch { /* arama bir sonraki turda başlar */ } }, 300);
       return res;
     });
   }
@@ -147,8 +148,16 @@ export class AutoWar {
   /** Otomatik ekip kurulabilir mi? (açık, duraklatılmamış, hak var, önceki ücretli savaş bitmiş) */
   async canStart(clanId: number): Promise<boolean> {
     const cfg = await this.cfg(); if (!cfg.enabled || (await this.store.kvGet(`autowar:stop:${clanId}`))) return false; const s = await this.state(clanId);
-    return !!s && s.on && !s.paused && !s.stopped && s.left > 0 && s.started.length <= s.done.length;
+    return !!s && s.on && !s.paused && !s.stopped && s.left > 0; // V4.3.198: önceki savaşın bitmesi beklenmez; ekipler bağımsız arar, hak arama sırasında rezerve sayılır
   }
+  /** V4.3.198: otomatik aramanın gerçek durumu (kullanıcıya ve yönetim loguna). Yalnız durum DEĞİŞİNCE loglanır. */
+  static WHY: Record<string, string> = { waiting_members: 'Uygun üye bekleniyor.', searching: 'Rakip aranıyor.', daily_limit: 'Günlük savaş limiti doldu.', no_rights: 'Savaş hakkı kalmadı.', paused: 'Otomatik savaş duraklatıldı.', admin_off: 'Otomatik savaş yönetim tarafından durduruldu.', insufficient: 'Bakiye yetersiz; yenileme bekliyor.' };
+  async setWhy(clanId: number, code: string, extra: Record<string, number> = {}): Promise<void> {
+    const k = `autowar:why:${clanId}`; const cur = (await this.store.kvGet(k)) as { code: string; at: number; extra?: Record<string, number> } | undefined; const same = cur && cur.code === code && JSON.stringify(cur.extra || {}) === JSON.stringify(extra); if (same) return;
+    await this.store.kvPut(k, { code, at: this.now(), extra }); if (!cur || cur.code !== code) await this.log({ clanId, uid: 0, kind: 'status', ok: code === 'searching', detail: `${code}: ${AutoWar.WHY[code] || code}${extra.eligible != null ? ` (uygun üye ${extra.eligible})` : ''}` });
+  }
+  async whyOf(clanId: number): Promise<{ code: string; text: string; extra?: Record<string, number> } | null> { const w = (await this.store.kvGet(`autowar:why:${clanId}`)) as { code: string; extra?: Record<string, number> } | undefined; return w ? { code: w.code, text: AutoWar.WHY[w.code] || w.code, extra: w.extra } : null; }
+  async rights(clanId: number): Promise<number> { return (await this.state(clanId))?.left ?? 0; }
   async activeClans(): Promise<number[]> { const out: number[] = []; for (const s of await this.allStates()) if (s.on && !s.paused && s.left > 0 && s.clanId > 0 && (await this.canStart(s.clanId))) out.push(s.clanId); return out; }
   /** Savaş başarıyla kuruldu: hak tek kez düşer (savaş kimliğine göre idempotent). */
   async consume(clanId: number, warId: string): Promise<void> {
@@ -189,7 +198,7 @@ export class AutoWar {
   async tick(): Promise<void> {
     await this.run(async () => {
       for (const s0 of await this.allStates()) {
-        const s = (await this.state(s0.clanId))!; const r = s.renew; if (!r || !r.on) continue;
+        const s = (await this.state(s0.clanId))!; if (s.on) { if (await this.store.kvGet(`autowar:stop:${s.clanId}`)) await this.setWhy(s.clanId, 'admin_off'); else if (s.paused) await this.setWhy(s.clanId, 'paused'); else if (s.left <= 0) await this.setWhy(s.clanId, s.renew?.on && s.renew.status === 'insufficient' ? 'insufficient' : 'no_rights'); } const r = s.renew; if (!r || !r.on) continue;
         const c = await this.clans.getClan(s.clanId); if (!c || !c.members[r.by] || !this.canManage(c, r.by)) { r.on = false; r.status = 'ended'; await this.put(s); await this.log({ clanId: s.clanId, uid: r.by, kind: 'renew_cancel', ok: true, detail: 'member_left_or_no_perm' }); try { await this.notify?.(r.by, `awoff:${s.clanId}:${s.cycle}:perm`, 'awRenewOff', { n: r.count }); } catch { /* */ } continue; }
         await this.renewIfDue(s);
       }

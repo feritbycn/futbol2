@@ -90,6 +90,7 @@ function ManageModal({ v, onClose, onBuy, onDone }: { v: AwView; onClose: () => 
   const approveNew = async () => { if (!can) return; const q = await askConfirm(L(`Yeni paket: ${cur?.wars} savaş, ${cur?.diamonds} elmas. Bu fiyatla otomatik yenileme onaylansın mı?`, `New pack: ${cur?.wars} wars, ${cur?.diamonds} diamonds. Confirm auto renew at this price?`), { ok: L('Onayla', 'Confirm'), no: L('Vazgeç', 'Cancel') }); if (q) await act(api('PUT', '/api/autowar/renew', { on: true, maxRenew: max, confirm: true }), L('Yeni fiyat onaylandı.', 'New price confirmed.')); };
   return <div className="modal aw-modal" role="dialog" aria-modal="true" onClick={onClose}><div className="aw-sheet" onClick={(e) => e.stopPropagation()}>
     <InfoHead t={L('Otomatik Savaş Yönetimi', 'Auto War')} />
+    {v.why && s.on && <p className="aw-why" role="status"><b>{L('Durum', 'Status')}:</b> {v.why.text}{v.why.extra?.teams ? ` · ${L('Aranan ekip', 'Searching teams')}: ${v.why.extra.teams}` : ''}{v.why.extra?.eligible != null && v.why.code === 'waiting_members' ? ` · ${L('Uygun üye', 'Eligible')}: ${v.why.extra.eligible}` : ''}</p>}
     {v.adminStopped && <p className="aw-note">{L('Bu klan için Otomatik Savaş yönetim tarafından durduruldu.', 'Auto War is stopped for this clan by the admins.')}</p>}
     <div className="aw-grid">
       <div><span>{L('Kalan savaş hakkı', 'Rights left')}</span><b>{s.left}/{s.total}</b></div><div><span>{L('Tamamlanan savaş', 'Wars done')}</span><b>{s.completed}</b></div>

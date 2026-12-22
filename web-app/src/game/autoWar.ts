@@ -4,7 +4,7 @@ import { useStore } from './store';
 
 export interface AwPack { id: string; wars: number; diamonds: number }
 export interface AwView {
-  enabled: boolean; globalEnabled: boolean; adminStopped: boolean; renewEnabled: boolean; maxRenewCap: number; packs: AwPack[]; canManage: boolean; balance: number; balanceKnown: boolean; now: number; build?: string;
+  enabled: boolean; globalEnabled: boolean; adminStopped: boolean; renewEnabled: boolean; maxRenewCap: number; packs: AwPack[]; canManage: boolean; balance: number; balanceKnown: boolean; now: number; build?: string; why?: { code: string; text: string; extra?: Record<string, number> } | null;
   state: null | { on: boolean; paused: boolean; left: number; total: number; completed: number; inflight: number; spent: number; renewals: number; pack: AwPack | null; packNow: AwPack | null; buyer: number; stopped: any;
     renew: null | { on: boolean; max: number; count: number; status: 'ok' | 'insufficient' | 'confirm' | 'ended'; by: number; pack: AwPack; changed: boolean } };
 }

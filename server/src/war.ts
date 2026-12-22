@@ -47,7 +47,8 @@ const emptyWC = (wk: number, day: number): WarClan => ({ tier: 0, div: 2, weekKe
 const RECENT_ADMIN = 300;
 type ClanCache = Map<number, Clan>;
 /** V4.3.197: ücretli Otomatik Savaş ekibi, normal "Rakip Ara" gibi önce görünür bir arama aşamasından geçer; bu süre dolmadan eşleşmez. */
-export const PAID_SEARCH_MIN_MS = 60_000;
+export const PAID_SEARCH_MIN_MS = 0;
+type Q = NonNullable<WarClan['queues']>[number];
 export class WarService {
   /** Eşleşme olduğunda (her iki klanın kadrosu için) çağrılır; push/uygulama içi kutu bağlanır. Hata eşleşmeyi bozmaz. */
   onPair?: (w: { id: string; a: number; b: number; rosterA: number[]; rosterB: number[] }, names: { a: string; b: string }) => void | Promise<void>;
@@ -201,15 +202,23 @@ export class WarService {
     const busy = await this.busyOf(c.id); const ids = Object.keys(c.members).map(Number).filter((u) => !busy.includes(u) && !(c.members[u] as any).ending); const ok: number[] = [];
     for (const u of ids) { if (u > 0) { if (!(await this.autoPick(u)) || (await this.banOf(u, 'war')) > 0 || (this.realOk && !(await this.realOk(u)))) continue; } ok.push(u); } return ok;
   }
+  /** Manuel "Savaş Ara" ve ücretli Otomatik Savaş'ın ORTAK uygun üye sıralaması (boşta, yasaksız, seçilebilir; yapay zekâ üyeleri dâhil). */
+  private async eligibleSorted(c: Clan): Promise<number[]> {
+    const ok = await this.eligibleFree(c); const rt = new Map<number, number>(); for (const u of ok) rt.set(u, await this.rating(u)); ok.sort((x, y) => Number(y > 0) - Number(x > 0) || (rt.get(y)! - rt.get(x)!) || x - y); return ok;
+  }
+  /** ORTAK ekip kurma: 5'erli ekipler, her biri bağımsız arama kuyruğu girdisi. Ücretli sistemde girdi `paid` işaretlenir (hak arama sırasında rezerve sayılır). */
+  private async formTeams(c: Clan, v: WarClan, want: number, ok: number[], paid: boolean): Promise<{ q: Q[]; teams: string[]; skipped: number }> {
+    const teams: string[] = []; let skipped = 0; const q = this.qs(v).filter((x) => x.id !== 'Q0'); let rest = ok;
+    for (let k = 0; k < want; k++) { const roster = rest.slice(0, 5); if (this.hire) { const hc = await this.hire.rosterCheck(c.id, roster); if (hc !== 'ok') { const real = roster.filter((u) => u > 0); if (real.length < 5) { skipped++; rest = rest.filter((u) => !roster.includes(u) || u > 0); continue; } } } rest = rest.slice(5); const id = await this.teamId(); q.push({ id, size: 5, roster, at: this.now(), auto: true, ...(paid ? { paid: true } : {}) } as Q); teams.push(id); }
+    return { q, teams, skipped };
+  }
   /** V4.3.45 "Savaş Ara": uygun (boşta, yasaksız, seçilmeye açık) üyeleri 5'erli ekiplere böler; her ekip bağımsız rakip arar. Eksik kalanlar bir sonraki ekip için bekler. */
   async findWars(uid: number): Promise<{ ok: true; teams: string[]; waiting: number; skipped: number } | Err> {
     return this.run(async () => {
       const c = await this.warClanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.isManager(c, uid)) return { error: 'forbidden' }; const cfg = await this.clans.cfg(); const v = this.rollWc(await this.wc(c.id));
-      const ok = await this.eligibleFree(c);
-      const rt = new Map<number, number>(); for (const u of ok) rt.set(u, await this.rating(u)); ok.sort((x, y) => Number(y > 0) - Number(x > 0) || (rt.get(y)! - rt.get(x)!) || x - y);
+      const ok = await this.eligibleSorted(c);
       const room = Math.max(0, cfg.war.perDay - v.dayCount - this.qs(v).length); const want = Math.min(Math.floor(ok.length / 5), room); if (want <= 0) return { error: ok.length < 5 ? 'not_enough_free' : 'daily_limit' };
-      const teams: string[] = []; let skipped = 0; const q = this.qs(v).filter((x) => x.id !== 'Q0'); let rest = ok;
-      for (let k = 0; k < want; k++) { const roster = rest.slice(0, 5); if (this.hire) { const hc = await this.hire.rosterCheck(c.id, roster); if (hc !== 'ok') { const real = roster.filter((u) => u > 0); if (real.length < 5) { skipped++; rest = rest.filter((u) => !roster.includes(u) || u > 0); continue; } } } rest = rest.slice(5); const id = await this.teamId(); q.push({ id, size: 5, roster, at: this.now(), auto: true }); teams.push(id); }
+      const { q, teams, skipped } = await this.formTeams(c, v, want, ok, false);
       if (!teams.length) return { error: 'not_enough_free' }; v.queues = q; delete v.queue; await this.putWc(c.id, v); const picked = q.filter((x) => teams.includes(x.id)).flatMap((x) => x.roster).filter((u) => u > 0); if (picked.length) try { void Promise.resolve(this.onTeam?.({ id: teams[0], clan: lite(c)!, size: 5 }, picked)).catch(() => undefined); } catch { /* sessiz */ }
       return { ok: true as const, teams, waiting: ok.length - teams.length * 5, skipped };
     });
@@ -480,26 +489,27 @@ export class WarService {
     });
   }
   /** V4.3.193: ücretli otomatik savaş — savaş hakkı yalnız savaş başarıyla kurulduğunda düşer (idempotent). */
-  paidHook?: { active(): Promise<number[]>; consume(clanId: number, warId: string): Promise<void>; onTeam?: (clanId: number, id: string) => void };
+  paidHook?: { active(): Promise<number[]>; consume(clanId: number, warId: string): Promise<void>; rights(clanId: number): Promise<number>; status?(clanId: number, code: string, extra?: Record<string, number>): Promise<void>; onTeam?: (clanId: number, id: string) => void };
   private async paidStarted(clanId: number, warId: string) { try { await this.paidHook?.consume(clanId, warId); } catch { /* hak düşümü hatası savaşı bozmaz; sonraki bakımda tekrar denenmez, kullanıcı lehine */ } }
   /** Ücretli otomatik savaş: hakkı olan klanlar için (oyunda olmasalar da) mevcut ekip kuralları ve limitlerle otomatik ekip kurar; sıradaki savaş ancak öncekisi bitince aranır. */
+  /** V4.3.198: ücretli Otomatik Savaş = YALNIZ rakip arama otomasyonu. Manuel "Savaş Ara" ile AYNI uygun üye / ekip kurma / eşleştirme kuralları; her ekip bağımsız; hak arama sırasında rezerve (kuyruktaki `paid` ekip sayısı), savaş kurulunca bir kez düşer.
+   *  Aynı üye iki kuyruğa/savaşa giremez (busyOf). Maç simülasyonu BAŞLATILMAZ; maçlar kullanıcı tarafından veya mevcut otomatik oynatma süresiyle oynanır. */
   async paidTick(): Promise<string[]> {
-    if (!this.paidHook) return [];
-    const ids = await this.paidHook.active(); if (!ids.length) return [];
+    const hook = this.paidHook; if (!hook) return [];
+    const ids = await hook.active(); if (!ids.length) return [];
     return this.run(async () => {
-      const now = this.now(); const cf = (await this.clans.cfg()).war; const out: string[] = []; const wk = S.weekKey(now);
+      const cf = (await this.clans.cfg()).war; const out: string[] = [];
       for (const cid of ids) {
-        if (out.length >= 3) break; const c = await this.clanOrSim(cid); if (!c || c.id <= 0) continue; const ac = await this.autoOf(c); if (ac.adminOff) continue;
-        const v = this.rollWc(await this.wc(c.id)); if ((v.awNext ?? 0) > now) continue; const q = this.qs(v); if (q.some((x) => x.auto)) continue;
-        const act = (await this.log.active(c.id)).filter((w) => w.status !== 'done'); if (act.some((w) => (w.a === c.id ? w.aw?.a : w.aw?.b))) continue; // ücretli savaş sürerken ikincisi aranmaz
-        const all = Object.keys(c.members).map(Number); const cap = Math.max(1, Math.floor(all.length / 5)); if (act.length + q.length >= cap) continue;
-        if (v.dayCount + q.length >= Math.min(cf.perDay, ac.perDay)) continue; // günlük savaş limiti korunur
-        const busy = await this.busyOf(c.id); const free = all.filter((u) => !busy.includes(u) && !(c.members[u] as any).ending); const real: number[] = []; const part = new Map<number, number>();
-        for (const u of free.filter((x) => x > 0)) if ((await this.autoPick(u)) && (await this.banOf(u, 'war')) <= 0 && (!this.realOk || (await this.realOk(u)))) { real.push(u); part.set(u, ((await this.store.kvGet(`warpart:${u}:${wk}`)) as { ids?: string[] } | undefined)?.ids?.length || 0); }
-        const rt = new Map<number, number>(); for (const u of real) rt.set(u, await this.rating(u)); real.sort((x, y) => (part.get(x)! - part.get(y)!) || (rt.get(y)! - rt.get(x)!) || h32(`p:${x}:${now}`) - h32(`p:${y}:${now}`));
-        const size: S.WarSize = ac.size === 10 && real.length >= 10 ? 10 : 5; if (real.length < size) continue; // yeterli uygun üye yoksa sistem bekler
-        const roster = real.slice(0, size); const id = await this.teamId(); v.queues = [...q.filter((x) => x.id !== 'Q0'), { id, size, roster, at: now, auto: true, paid: true }]; delete v.queue; v.awNext = now + Math.max(cf.autoMinWait ?? 5, ac.waitMin) * 60_000; await this.putWc(c.id, v); out.push(id);
-        try { void Promise.resolve(this.onTeam?.({ id, clan: lite(c)!, size }, roster)).catch(() => undefined); } catch { /* bildirim hatası ekibi bozmaz */ }
+        const c = await this.clanOrSim(cid); if (!c || c.id <= 0) continue; const ac = await this.autoOf(c); if (ac.adminOff) { await hook.status?.(cid, 'admin_off'); continue; }
+        const v = this.rollWc(await this.wc(c.id)); const q = this.qs(v); const reserved = q.filter((x) => x.paid).length; const left = await hook.rights(cid);
+        const ok = await this.eligibleSorted(c); const freeRights = left - reserved; const searching = reserved > 0 ? 'searching' : null;
+        if (freeRights <= 0) { await hook.status?.(cid, searching || 'no_rights', { teams: reserved }); continue; }
+        const room = Math.max(0, cf.perDay - v.dayCount - q.length); if (room <= 0) { await hook.status?.(cid, 'daily_limit', { teams: reserved }); continue; }
+        const want = Math.min(Math.floor(ok.length / 5), room, freeRights); if (want <= 0) { await hook.status?.(cid, searching || 'waiting_members', { eligible: ok.length, teams: reserved }); continue; }
+        const { q: nq, teams } = await this.formTeams(c, v, want, ok, true); if (!teams.length) { await hook.status?.(cid, searching || 'waiting_members', { eligible: ok.length }); continue; }
+        v.queues = nq; delete v.queue; await this.putWc(c.id, v); out.push(...teams);
+        const picked = nq.filter((x) => teams.includes(x.id)).flatMap((x) => x.roster).filter((u) => u > 0); if (picked.length) try { void Promise.resolve(this.onTeam?.({ id: teams[0], clan: lite(c)!, size: 5 }, picked)).catch(() => undefined); } catch { /* bildirim hatası ekibi bozmaz */ }
+        await hook.status?.(cid, 'searching', { teams: reserved + teams.length, eligible: ok.length - teams.length * 5 });
       }
       return out;
     });

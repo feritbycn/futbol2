@@ -12,7 +12,7 @@ const SIMS = Array.from({ length: 6 }, (_, i) => ({ sid: `SIM-C-${String(i + 1).
 async function setup(diamonds = 100) {
   const store = new MemoryStore(); const clock = { t: T0 }; const svc = new ClanService(store, () => clock.t); const war = new WarService(svc, store, () => clock.t); war.sims = { list: async () => SIMS.slice() };
   const aw = new AutoWar(store, svc as any, () => clock.t); const sent: string[] = []; aw.notify = async (_u, _k, tpl) => { sent.push(tpl); };
-  war.paidHook = { active: () => aw.activeClans(), consume: (c, w) => aw.consume(c, w) };
+  war.paidHook = { active: () => aw.activeClans(), consume: (c, w) => aw.consume(c, w), rights: (c) => aw.rights(c), status: (c, k, e) => aw.setWhy(c, k, e) };
   const us: number[] = []; for (let i = 0; i < 12; i++) us.push(((await store.createUser({ username: `aw${i}`, passHash: 'x', guest: false })) as any).id);
   const c: any = await svc.createClan(us[0], 'aw0', { name: 'Otomatik Klan', tag: 'OTO', joinMode: 'open' }); expect(c.id).toBeGreaterThan(0);
   for (const u of us.slice(1)) await svc.join(u, `aw${us.indexOf(u)}`, c.id);
@@ -61,7 +61,7 @@ describe('V4.3.193 Otomatik Savaş: savaş motoru ve yenileme', () => {
   it('fiyat değişirse yeniden onay ister; talimat sahibi klandan ayrılırsa yenileme iptal, haklar kalır; yönetici durdurursa ekip kurulmaz; iade tek kez', async () => {
     const x = await setup(100); await x.aw.buy(x.us[0], { packId: 'p5', opId: op(), renew: true });
     await x.aw.setCfg({ packs: AW_DEFAULTS.packs.map((p) => (p.id === 'p5' ? { ...p, diamonds: 20 } : p)) }, 'admin');
-    await x.aw.consume(x.c.id, 'WY1'); expect(await x.aw.canStart(x.c.id)).toBe(false); // önceki ücretli savaş sürerken ikincisi başlamaz
+    await x.aw.consume(x.c.id, 'WY1'); expect(await x.aw.canStart(x.c.id)).toBe(true); // V4.3.198: önceki savaş sürerken kalan hak ve uygun ekip varsa arama sürer (ekipler bağımsız)
     expect(await x.aw.refund(x.c.id, 'WY1', 'sunucu hatası')).toBe(true); expect(await x.aw.refund(x.c.id, 'WY1', 'x')).toBe(false); expect((await x.aw.state(x.c.id))!.left).toBe(5);
     const st = (await x.aw.state(x.c.id))!; st.left = 0; await x.store.kvPut(`autowar:c:${x.c.id}`, st); await x.aw.tick(); expect((await x.aw.state(x.c.id))!.renew!.status).toBe('confirm'); expect(x.sent).toContain('awRenewConfirm');
     expect(((await x.aw.setRenew(x.us[0], { on: true })) as any).error).toBe('confirm_required'); expect(((await x.aw.setRenew(x.us[0], { on: true, confirm: true })) as any).ok).toBe(true);
