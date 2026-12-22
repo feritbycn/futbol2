@@ -25,7 +25,7 @@ const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0
 export class AutoWar {
   private chain: Promise<unknown> = Promise.resolve();
   notify?: (uid: number, key: string, tpl: 'awRenewOk' | 'awRenewLow' | 'awRenewConfirm' | 'awRenewOff', params: Record<string, string | number>) => Promise<unknown>;
-  audit?: (e: any) => void;
+  audit?: (e: any) => void; build = '';
   constructor(private store: Store, private clans: { can(c: Clan, uid: number, p: any): boolean; getClan(id: number): Promise<Clan | undefined>; clanOf(uid: number): Promise<Clan | undefined> }, private now: () => number = Date.now) {}
   private run<T>(fn: () => Promise<T>): Promise<T> { const r = this.chain.then(fn, fn); this.chain = r.then(() => undefined, () => undefined); return r; }
 
@@ -61,6 +61,10 @@ export class AutoWar {
     await this.store.kvUpdate<AwLog[]>(`autowar:log:${e.clanId}`, (c) => [...(c || []), row].slice(-300)); await this.store.kvUpdate<AwLog[]>('autowar:log:all', (c) => [...(c || []), row].slice(-1500));
     this.audit?.({ method: 'GAME', path: `autowar.${e.kind}`, actorUid: e.uid || undefined, target: e.clanId, after: { ok: e.ok, pack: e.pack, diamonds: e.diamonds, before: e.before, after: e.after, left: e.left, war: e.war, detail: e.detail, reason: e.reason }, status: e.ok ? 200 : 400 });
   }
+  /** V4.3.196: doğrulamada reddedilen istek yönetim loguna parametre adı ve nedeniyle yazılır (elmas/hak etkilenmez). */
+  async reject(uid: number, route: string, field: string, reason: string, pack?: string): Promise<void> {
+    try { const c = await this.clans.clanOf(uid); await this.log({ clanId: c?.id ?? 0, uid, kind: `${route}_invalid`, ok: false, detail: `${field}: ${reason}`.slice(0, 160), pack: pack ? String(pack).slice(0, 16) : undefined }); } catch { /* log yazılamasa da yanıt döner */ }
+  }
   async logOf(clanId?: number, n = 200): Promise<AwLog[]> { return (((await this.store.kvGet(clanId ? `autowar:log:${clanId}` : 'autowar:log:all')) as AwLog[] | undefined) || []).slice(-n).reverse(); }
 
   // ---------------------------------------------------------------- elmas (sunucu doğrulaması + bekleyen düşüm)
@@ -80,7 +84,7 @@ export class AutoWar {
   async view(uid: number) {
     const c = await this.clans.clanOf(uid); const cfg = await this.cfg(); if (!c) return { error: 'no_clan' } as Err;
     const st = (await this.state(c.id)) || null; const av = await this.available(uid); const adminOff = !!(await this.store.kvGet(`autowar:stop:${c.id}`));
-    return { enabled: cfg.enabled && !adminOff, globalEnabled: cfg.enabled, adminStopped: adminOff, renewEnabled: cfg.renewEnabled, maxRenewCap: cfg.maxRenewCap, packs: cfg.packs, canManage: this.canManage(c, uid), balance: av.balance, balanceKnown: av.known, state: st ? this.pub(st, cfg) : null, now: this.now() };
+    return { enabled: cfg.enabled && !adminOff, globalEnabled: cfg.enabled, adminStopped: adminOff, renewEnabled: cfg.renewEnabled, maxRenewCap: cfg.maxRenewCap, packs: cfg.packs, canManage: this.canManage(c, uid), build: this.build, balance: av.balance, balanceKnown: av.known, state: st ? this.pub(st, cfg) : null, now: this.now() };
   }
   private pub(s: AwState, cfg: AwCfg) {
     const inflight = s.started.length - s.done.length; const cur = cfg.packs.find((p) => p.id === s.pack?.id) || null;

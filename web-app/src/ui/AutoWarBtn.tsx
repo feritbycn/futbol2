@@ -3,10 +3,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { api } from '../game/online';
 import { useStore } from '../game/store';
-import { applyDebits, newOpId, type AwPack, type AwView } from '../game/autoWar';
+import { applyDebits, opIdFor, clearOpId, isRetryable, type AwPack, type AwView } from '../game/autoWar';
 import { askConfirm } from './confirmBox';
 import { Select } from './Select';
 import { toastPush } from '../game/toastMgr';
+import { APP_VERSION } from '../game/version';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const nf = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : undefined);
@@ -18,7 +19,11 @@ const ERR: Record<string, [string, string]> = {
   limit_wars: ['Klanın saklayabileceği savaş hakkı sınırına ulaşıldı.', 'The clan war-right limit was reached.'], limit_clans: ['Otomatik Savaş kullanan klan sınırına ulaşıldı.', 'The active-clan limit was reached.'], renew_disabled: ['Otomatik yenileme şu an kapalı.', 'Auto renew is currently off.'],
   unknown_pack: ['Paket bulunamadı.', 'Pack not found.'], no_pack: ['Önce bir paket satın al.', 'Buy a pack first.'], no_clan: ['Klan bulunamadı.', 'No clan.'], pack_removed: ['Bu paket artık satılmıyor.', 'This pack is no longer sold.'], confirm_required: ['Paket fiyatı değişti; yeniden onay gerekir.', 'The pack price changed; confirm again.'],
 };
-const errToast = (r: any) => { const k = String(r?.data?.error || '').split(':')[0]; const base = errTxt(r?.data?.error); const det = ERR[k] ? '' : ` (${k || (r?.status ? 'HTTP ' + r.status : 'bağlantı')}${r?.data?.field ? ': ' + r.data.field : ''}${r?.data?.why ? ' – ' + r.data.why : ''})`; toastPush({ msg: base + det, cat: 'error' }); };
+const errToast = (r: any, srvBuild?: string) => { const k = String(r?.data?.error || '').split(':')[0]; let msg: string;
+  if (k === 'invalid' && r?.data?.field) msg = L(`Geçersiz istek — ${r.data.field}: ${r.data.reason || 'reddedildi'}`, `Invalid request — ${r.data.field}: ${r.data.reason || 'rejected'}`);
+  else if (ERR[k]) msg = errTxt(r.data.error);
+  else { const mine = APP_VERSION; const diff = srvBuild && mine !== 'dev' && srvBuild !== mine ? L(` Sunucu ${srvBuild}, uygulama ${mine}: sürümler farklı, güncelle.`, ` Server ${srvBuild}, app ${mine}: versions differ, update.`) : ''; msg = errTxt(r?.data?.error) + ` (${k || (r?.status ? 'HTTP ' + r.status : 'bağlantı')}${r?.data?.detail ? ': ' + r.data.detail : ''})` + diff; }
+  toastPush({ msg, cat: 'error' }); };
 const errTxt = (e?: string) => { const k = String(e || '').split(':')[0]; return ERR[k] ? L(...ERR[k]) : L('İşlem tamamlanamadı.', 'Could not complete.'); };
 const INFO_TXT = 'Otomatik Savaş sistemi, mevcut klan savaşınız tamamlandığında sizin yerinize yeni rakip arar. Oyunda olmasanız bile çalışır. Otomatik yenileme açık olduğunda paket tamamlanınca aynı paket elmas bakiyenizden tekrar satın alınır. Yetersiz bakiye durumunda sistem duraklatılır. Otomatik yenilemeyi istediğiniz zaman kapatabilirsiniz. Kullanılmamış savaş haklarınız korunur.';
 const INFO_EN = 'Auto War looks for a new opponent for you when your current clan war is finished. It works even when you are offline. With auto renew on, the same pack is bought again from your diamonds when the pack is used up. If your balance is not enough the system pauses. You can turn auto renew off at any time. Unused war rights are kept.';
@@ -58,7 +63,13 @@ function BuyModal({ v, onClose, onDone }: { v: AwView; onClose: () => void; onDo
   const [pid, setPid] = useState<string>(v.packs.find((p) => p.wars === 10)?.id || v.packs[0]?.id || ''); const [renew, setRenew] = useState(false); const [max, setMax] = useState(0); const [busy, setBusy] = useState(false); const [bal, setBal] = useState(v.balanceKnown ? v.balance : local);
   useEffect(() => { void (async () => { try { await (await import('../game/adminSync')).syncNow(); const r = await api<any>('GET', '/api/autowar'); if (r.ok && r.data?.balanceKnown) setBal(r.data.balance); } catch { /* */ } })(); }, []);
   const p: AwPack | undefined = v.packs.find((x) => x.id === pid); const after = bal - (p?.diamonds ?? 0); const can = v.canManage && !!p && after >= 0 && v.enabled && !busy;
-  const buy = async () => { if (!p || !can) return; setBusy(true); try { const r = await api<any>('POST', '/api/autowar/buy', { packId: p.id, opId: newOpId(), renew: renew && v.renewEnabled, maxRenew: renew && Number.isInteger(max) && max >= 0 ? max : 0 }); if (r.ok && r.data?.ok) { await applyDebits(); notify(L(`Otomatik Savaş başladı: ${p.wars} savaş hakkı.`, `Auto War started: ${p.wars} war rights.`)); onDone(); onClose(); } else errToast(r); } catch { toastPush({ msg: L('Bağlantı hatası, satın alma başlamadı.', 'Connection error, purchase did not start.'), cat: 'error' }); } finally { setBusy(false); } };
+  const buy = async () => { if (!p || !can) return; setBusy(true); try {
+    const wantRenew = !!(renew && v.renewEnabled); const maxRenew = wantRenew && Number.isInteger(max) && max >= 0 ? max : 0; // "İptal edilene kadar" = sayısal 0
+    const opId = opIdFor(`${p.id}|${wantRenew ? 1 : 0}|${maxRenew}`);
+    const r = await api<any>('POST', '/api/autowar/buy', { packId: p.id, opId, renew: wantRenew, maxRenew });
+    if (r.ok && r.data?.ok) { clearOpId(); await applyDebits(); notify(L(`Otomatik Savaş başladı: ${p.wars} savaş hakkı.`, `Auto War started: ${p.wars} war rights.`)); onDone(); onClose(); }
+    else { if (!isRetryable(r)) clearOpId(); errToast(r, v.build); if (isRetryable(r)) notify(L('Bağlantı kesilmiş olabilir; tekrar bastığında aynı işlem kimliği kullanılır, elmas iki kez düşmez.', 'The connection may have dropped; retrying reuses the same operation id, so diamonds are not charged twice.')); }
+  } catch { toastPush({ msg: L('Bağlantı hatası, satın alma tamamlanamadı. Tekrar denersen aynı işlem kimliği kullanılır.', 'Connection error. Retrying reuses the same operation id.'), cat: 'error' }); } finally { setBusy(false); } };
   return <div className="modal aw-modal" role="dialog" aria-modal="true" onClick={onClose}><div className="aw-sheet" onClick={(e) => e.stopPropagation()}>
     <InfoHead t={L('Otomatik Savaş', 'Auto War')} />
     <p className="aw-sub">{L('1 hak = bir klan savaşının tamamı. Hak, savaş başarıyla kurulduğunda düşer.', '1 right = one whole clan war. A right is used when a war is successfully created.')}</p>
