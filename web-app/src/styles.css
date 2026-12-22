@@ -3359,3 +3359,7 @@ select:not([multiple]):not([size]):hover{border-color:#EAC34E88}select:not([mult
 .aw-link{background:none;border:0;color:#ffd15c;text-decoration:underline;font-size:12.5px;cursor:pointer;padding:4px 0}
 .aw-f{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}.aw-f .btn{min-height:42px;padding:0 16px}
 @media (max-height:420px){.aw-sheet{padding:10px}.aw-packs{grid-template-columns:repeat(5,1fr)}.aw-sum>div{padding:4px 6px}}
+
+/* V4.3.194: aktiflik çubuğu hücreden taşmasın */
+.cs-c{overflow:hidden}.cs-c .cs-act{max-width:100%;min-width:0}.cs-c .cs-actb{max-width:100%;min-width:0;flex-wrap:wrap;row-gap:2px}.cs-c .cs-actb .cs-bar{flex:0 1 46px;min-width:20px;max-width:100%}
+.aw-h .aw-i{flex:none}.aw-itx{display:block;width:100%;box-sizing:border-box}

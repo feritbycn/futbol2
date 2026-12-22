@@ -5,6 +5,8 @@ import { AutoWar } from './autoWar';
 const code = (e: string) => (e === 'forbidden' ? 403 : e === 'no_clan' || e === 'not_found' ? 404 : e === 'insufficient' || e === 'confirm_required' || e === 'limit_wars' || e === 'limit_clans' || e === 'disabled' || e === 'renew_disabled' || e === 'no_pack' || e === 'pack_removed' ? 409 : 400);
 export function registerAutoWar(app: express.Express, aw: AutoWar, auth: express.RequestHandler) {
   const R = express.Router(); R.use(auth);
+  /* V4.3.194: beklenmeyen hata JSON döner (istemci gerçek nedeni gösterir) ve sunucu günlüğüne yazılır */
+  for (const m of ['get', 'post', 'put'] as const) { const orig = (R as any)[m].bind(R); (R as any)[m] = (path: string, h: express.RequestHandler) => orig(path, async (q: express.Request, r: express.Response, n: express.NextFunction) => { try { await h(q, r, n); } catch (e: any) { console.error('[autowar]', m, path, e); if (!r.headersSent) r.status(500).json({ error: 'server_error', detail: String(e?.message || e).slice(0, 120) }); } }); }
   const uid = (req: express.Request) => (req as any).user.id as number;
   const send = (res: express.Response, r: any) => (r && r.error ? res.status(code(String(r.error).split(':')[0])).json(r) : res.json(r));
   const body = <T extends z.ZodTypeAny>(x: T, req: express.Request, res: express.Response): z.infer<T> | null => { const p = x.safeParse(req.body); if (!p.success) { res.status(400).json({ error: 'invalid' }); return null; } return p.data; };
