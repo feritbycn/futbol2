@@ -180,7 +180,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.199' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.200' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -666,7 +666,7 @@ export function createApp(store: Store, cfg: Cfg) {
     /* V4.3.167: savaş bitince iki klanın tüm gerçek üyelerine "hazır ver" bildirimi (yeni savaşa hazır olunması için); savaş başına üye başına tek kez */
     for (const cid of [w.a, w.b]) { const cl = await clans.getPublic(cid as number); for (const u of Object.keys(cl?.members || {}).map(Number).filter((x) => x > 0)) await push.notify(u, `wready:${w.id}:${u}`, { tpl: 'clanWarReady', go: 'clan/wars', params: {} }); } };
   /* V4.3.193: ücretli otomatik savaş — savaş motoru bağlantıları, bildirimler, bakım */
-  autoWar.build = 'V4.3.199'; autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
+  autoWar.build = 'V4.3.200'; autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
   war.paidHook = { active: () => autoWar.activeClans(), consume: (cid, wid) => autoWar.consume(cid, wid), rights: (cid) => autoWar.rights(cid), status: (cid, code, extra) => autoWar.setWhy(cid, code, extra) };
   { const prev = war.onWarDone; war.onWarDone = async (w) => { try { await prev?.(w); } finally { try { if (w.aw?.a) await autoWar.complete(w.a, w.id); if (w.aw?.b) await autoWar.complete(w.b, w.id); void Promise.resolve(war.paidTick()).catch(() => undefined); } catch { /* sayaç hatası savaş sonucunu bozmaz */ } } }; }
   { const t = setInterval(() => { void (async () => { try { await autoWar.tick(); await war.paidTick(); } catch (e) { console.error('auto-war-paid', e); } })(); }, 15_000); (t as any).unref?.(); }

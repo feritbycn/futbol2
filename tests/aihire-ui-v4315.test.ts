@@ -12,7 +12,7 @@ describe('V4.3.15 arayüz bağlantıları', () => {
     expect(ui).toContain('Klanını Güçlendirmeye Ne Dersin?'); expect(ui).toContain('Yapay Zekâ Takımlarını İncele'); expect(ui).toContain('Şimdi Değil'); expect(ui).toContain('Bir daha gösterme');
   });
   it('üye menüsü seçenekleri', () => {
-    for (const t of ['Takımı incele', 'Savaş istatistikleri', 'Maaş bilgileri', 'Takımı değiştir', 'Savaş kadrosuna ekle', 'Klandan çıkar']) expect(ui).toContain(t);
+    for (const t of ['Takımı incele', 'Savaş istatistikleri', 'Maaş bilgileri', 'Takımı değiştir', 'Klandan çıkar']) expect(ui).toContain(t);
   });
   it('Klan > Üyeler, öneri ve finans bağlı; Klan Dolu korunuyor', () => {
     const c = R('web-app/src/screens/clanCenter.tsx'), v = R('web-app/src/screens/clanv2.tsx');

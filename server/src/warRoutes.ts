@@ -2,7 +2,7 @@ import express from 'express';
 import { z } from 'zod';
 import { WarService } from './war';
 
-const code = (e: string) => (e === 'in_match' || e === 'rate_limited' ? 429 : e === 'forbidden' || e === 'not_in_roster' ? 403 : e === 'not_found' || e === 'no_clan' ? 404 : e === 'already_queued' || e === 'player_busy' || e === 'not_enough_free' || e === 'war_active' || e === 'daily_limit' || e === 'locked' || e === 'already_played' ? 409 : 400);
+const code = (e: string) => (e === 'in_match' || e === 'rate_limited' ? 429 : e === 'forbidden' || e === 'not_in_roster' ? 403 : e === 'not_found' || e === 'no_clan' || e === 'not_member' ? 404 : e === 'already_queued' || e === 'player_busy' || e === 'not_enough_free' || e === 'war_active' || e === 'daily_limit' || e === 'locked' || e === 'already_played' ? 409 : 400);
 export function registerWar(app: express.Express, war: WarService, auth: express.RequestHandler) {
   const R = express.Router(); R.use(auth);
   const uid = (req: express.Request) => (req as any).user.id as number;
@@ -13,9 +13,12 @@ export function registerWar(app: express.Express, war: WarService, auth: express
   R.get('/squad', async (req, res) => { const sq = await war.official.get(uid(req)); res.json({ ...war.official.pub(sq), candidates: await war.official.candidates(uid(req)) }); });
   R.post('/squad/develop', async (req, res) => { const b = body(z.object({ playerId: z.string().max(60) }), req, res); if (!b) return; const r: any = await war.official.develop(uid(req), b.playerId); r.error ? res.status(r.error === 'not_found' ? 404 : 409).json(r) : res.json(war.official.pub(r.squad)); });
   R.post('/squad/transfer', async (req, res) => { const b = body(z.object({ outId: z.string().max(60), candId: z.string().max(60) }), req, res); if (!b) return; const r: any = await war.official.transfer(uid(req), b.outId, b.candId); r.error ? res.status(r.error === 'not_found' ? 404 : 409).json(r) : res.json({ ...war.official.pub(r.squad), candidates: await war.official.candidates(uid(req)) }); });
+  /* V4.3.200: öncelikli savaş kadrosu (elle atama) ve aktif kadro simgesi ('/squad' resmî kadroya ait olduğundan ayrı uç) */
+  R.get('/priority', async (req, res) => send(res, await war.priorityOf(uid(req))));
+  R.post('/priority', async (req, res) => { const b = body(z.object({ userId: z.number().int(), on: z.boolean() }), req, res); if (b) send(res, await war.setPriority(uid(req), b.userId, b.on)); });
+  R.get('/in-war', async (req, res) => send(res, await war.squadOf(uid(req))));
   R.post('/find', async (req, res) => send(res, await war.findWars(uid(req))));
   R.get('/:id/replay/:idx', async (req, res) => send(res, await war.replayOf(uid(req), req.params.id, Number(req.params.idx) || 0)));
-  R.get('/squad', async (req, res) => send(res, await war.squadOf(uid(req))));
   R.get('/me', async (req, res) => send(res, await war.me(uid(req))));
   R.get('/stats', async (req, res) => send(res, await war.stats(uid(req), req.query.period === 'wk' ? 'wk' : 'all')));
   R.get('/history', async (req, res) => send(res, await war.historyOf(uid(req), Number(req.query.n) || 20, Number(req.query.before) || undefined)));

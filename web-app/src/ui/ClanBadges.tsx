@@ -5,6 +5,7 @@ import * as S from '@fi/shared';
 import { getLang } from '../i18n';
 import { api, getSess } from '../game/online';
 import { PortalTip } from './PortalTip';
+import { toastPush } from '../game/toastMgr';
 
 const T = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 export const ROLE_DESC: Record<string, [string, string]> = {
@@ -44,6 +45,34 @@ export function SquadIcon({ size = 20 }: { size?: number }) {
 /** Sunucudan doğrulanmış kadro üyeleri (aktif/yaklaşan savaş veya aramadaki ekip). Savaş bitince/iptalde kendiliğinden düşer (periyodik tazelenir). */
 export function useSquad(): Set<number> {
   const [ids, setIds] = useState<number[]>([]);
-  useEffect(() => { let live = true; const run = async () => { if (!getSess() || document.hidden) return; const r = await api<any>('GET', '/api/war/squad'); if (live && r.ok && Array.isArray(r.data?.ids)) setIds((o) => (o.length === r.data.ids.length && o.every((x, i) => x === r.data.ids[i]) ? o : r.data.ids)); }; void run(); const t = setInterval(run, 20_000); return () => { live = false; clearInterval(t); }; }, []);
+  useEffect(() => { let live = true; const run = async () => { if (!getSess() || document.hidden) return; const r = await api<any>('GET', '/api/war/in-war'); if (live && r.ok && Array.isArray(r.data?.ids)) setIds((o) => (o.length === r.data.ids.length && o.every((x, i) => x === r.data.ids[i]) ? o : r.data.ids)); }; void run(); const t = setInterval(run, 20_000); return () => { live = false; clearInterval(t); }; }, []);
   return React.useMemo(() => new Set(ids), [ids]);
+}
+
+/** V4.3.200: elle atanan öncelikli savaş kadrosu simgesi (savaş kadrosu görseliyle uyumlu, altın yıldızlı). */
+export function PrioIcon({ size = 20 }: { size?: number }) {
+  const [open, setOpen] = useState(false); const btn = React.useRef<HTMLButtonElement>(null);
+  const tip = T('Klan savaşlarında öncelikli olarak seçilir', 'Picked first for clan wars');
+  return <span className="rb-wrap" style={{ position: 'relative', display: 'inline-flex' }}>
+    <button ref={btn} type="button" className="rb-btn rb-prio" aria-label={tip} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
+      <img className="rb-img rb-squad" src="./assets/klan-rol/kadro.webp" width={size} height={size} alt={T('Öncelikli savaş kadrosu', 'Priority war squad')} draggable={false} loading="lazy" /><i aria-hidden="true">★</i>
+    </button>
+    {open && <PortalTip anchor={btn.current} onClose={() => setOpen(false)}><b>{T('Öncelikli savaş kadrosu', 'Priority war squad')}</b><small>{tip}</small></PortalTip>}
+  </span>;
+}
+
+/** Sunucudaki öncelik listesi. `toggle` gerçek atamayı sunucuda yapar; sayfa değişmez, liste yeniden yüklenmez (kaydırma konumu korunur). */
+export function usePriority() {
+  const [ids, setIds] = useState<number[]>([]); const busy = React.useRef(false);
+  useEffect(() => { let live = true; if (getSess()) void api<any>('GET', '/api/war/priority').then((r) => { if (live && r.ok && Array.isArray(r.data?.ids)) setIds(r.data.ids); }); return () => { live = false; }; }, []);
+  const set = React.useMemo(() => new Set(ids), [ids]);
+  const toggle = async (userId: number) => {
+    if (busy.current) return; busy.current = true;
+    try {
+      const on = !set.has(userId); const r = await api<any>('POST', '/api/war/priority', { userId, on });
+      if (r.ok && Array.isArray(r.data?.ids)) { setIds(r.data.ids); toastPush({ msg: on ? T('Savaş kadrosuna atandı', 'Added to the war squad') : T('Savaş kadrosundan çıkarıldı', 'Removed from the war squad'), cat: 'success' }); }
+      else toastPush({ msg: r.data?.error === 'forbidden' ? T('Kadro atama yetkin yok.', 'You cannot manage the war squad.') : r.data?.error === 'not_member' ? T('Bu kişi klan üyesi değil.', 'Not a clan member.') : T('Kadro ataması yapılamadı.', 'Could not update the war squad.') + ` (${r.data?.error || 'HTTP ' + r.status})`, cat: 'error' });
+    } finally { busy.current = false; }
+  };
+  return { ids: set, toggle, label: (userId: number) => (set.has(userId) ? T('Savaş kadrosundan çıkar', 'Remove from war squad') : T('Savaş kadrosuna ata', 'Add to war squad')) };
 }
