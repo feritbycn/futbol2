@@ -93,7 +93,9 @@ function pump() {
   timers.push(setTimeout(() => { if (cur?.id !== id) return; leaving = true; bump(); timers.push(setTimeout(() => { if (cur?.id !== id) return; cur = null; leaving = false; bump(); pump(); }, EXIT_MS)); }, n.dur));
 }
 /** Motor olay grubunu işler. mode 'off'/'strip' ise hiçbir şey gösterilmez (maç motoru etkilenmez). */
-export function ingest(evs: RawEv[], c: Ctx, mode: MNMode) { for (const e of evs) { const t = toastFromEvent(e, c, mode); if (t) push(c.clan ? { ...t, clan: true } : t); } }
+export function ingest(evs: RawEv[], c: Ctx, mode: MNMode) { for (const e of evs) { if (e.type !== 'halftime' && (e.minute > 45 || (e.type === 'kickoff' && e.minute === 45))) endHalftime(); const t = toastFromEvent(e, c, mode); if (t) push(c.clan ? { ...t, clan: true } : t); } }
 
+/** V4.3.215: ikinci yarı başladıysa "DEVRE ARASI" ekranda da kuyrukta da kalmaz (x2/x4 hızda sabit süreli bildirim oyunun gerisinde kalıyordu). */
+export function endHalftime() { q = q.filter((x) => x.kind !== 'halftime'); if (cur?.kind === 'halftime' && !leaving) dismissCurrent(); }
 /** Geçerli bildirimi hemen kapat (kullanıcı dokundu). */
 export function dismissCurrent() { if (!cur) return; const id = cur.id; leaving = true; bump(); timers.push(setTimeout(() => { if (cur?.id !== id) return; cur = null; leaving = false; bump(); pump(); }, EXIT_MS)); }

@@ -28,7 +28,7 @@ const tr = () => getLang() === 'tr';
 function clanToast(b: WarBg, evs: MatchEvent[]) {
   if (!evs.length) return; const st = useStore.getState(); const mode = ((st.save as any)?.settings?.matchNotif || 'compact') as MT.MNMode; if (mode === 'off' || mode === 'strip') return;
   const c: MT.Ctx = { mySide: b.side, home: b.home.short, away: b.away.short, tr: tr(), clan: true };
-  MT.ingest(evs.slice().sort((x, y) => x.tick - y.tick).map((e) => ({ key: `war:${b.key}:${e.tick}:${e.type}:${e.playerId || ''}:${e.side}`, type: e.type, side: e.side, minute: e.minute, extra: e.extra, pid: undefined, playerName: e.playerName, otherName: e.type === 'goal' || e.type === 'penaltyScored' ? e.assistName : e.otherName, data: e.data as any, score: e.score as [number, number] })), c, mode);
+  MT.ingest(evs.slice().sort((x, y) => x.tick - y.tick).map((e) => ({ key: `war:${b.key}:${e.tick}:${e.type}:${e.playerId || ''}:${e.side}`, type: e.type, side: e.side, minute: e.minute, extra: e.extra, pid: undefined, playerName: e.playerName, otherName: e.type === 'goal' || e.type === 'penaltyScored' ? e.assistName : e.otherName, data: e.data as any, score: e.score as [number, number], until: e.type === 'halftime' && b.net?.hold?.kind === 'half' ? b.net.hold.until - b.net.skew : undefined })), c, mode);
 }
 function advance(b: WarBg, silent: boolean) {
   const want = Math.floor(targetTicks(b)); const out: MatchEvent[] = []; let g = 0;
@@ -57,7 +57,7 @@ export function startWarNet(p: { ref: NetRef; key: string; side: 'home' | 'away'
   if (cur && cur.key === p.key && cur.net) { if (p.crests?.[0]) { cur.home.crest = p.crests[0]; cur.away.crest = p.crests[1]; } return cur; } cur?.net?.stop(); if (timer) clearInterval(timer);
   let b: WarBg; const net: RemoteMatch = new RemoteMatch(p.ref, (evs) => clanToast(b, evs), bump); const team = (k: 0 | 1) => ({ name: p.tags?.[k] || '', short: String(p.tags?.[k] || (k ? 'DEP' : 'EV')).toUpperCase(), color: k ? '#c53030' : '#2b6cb0', lineup: [], bench: [] });
   b = { key: p.key, cfg: { id: p.key, seed: 0, home: team(0), away: team(1) } as any, side: p.side, title: p.title || (tr() ? 'Klan Savaşı' : 'Clan War'), at: 0, skew: 0, e: net as any, net, tags: p.tags, get prev() { return net.prev; }, set prev(_v) { /* sunucu kareleri */ }, get cur() { return net.cur; }, set cur(_v) { /* */ }, get evs() { return net.evs; }, set evs(_v) { /* */ }, ticks: 0, get done() { return net.done; }, set done(_v) { /* */ }, get acc() { return Math.min(1, net.acc); }, home: { short: team(0).short, name: '', crest: p.crests?.[0] }, away: { short: team(1).short, name: '', crest: p.crests?.[1] }, notified: false } as WarBg;
-  cur = b; net.start(); timer = setInterval(() => { const x = cur; if (!x?.net || x.net.done) { clearInterval(timer); timer = null; bump(); return; } if (x.net.info && !x.home.name) { x.home.name = x.net.info.home.name; x.away.name = x.net.info.away.name; (x.cfg.home as any).name = x.home.name; (x.cfg.away as any).name = x.away.name; } x.net.pump(); bump(); }, 250);
+  cur = b; net.start(); timer = setInterval(() => { const x = cur; if (!x?.net || x.net.done) { clearInterval(timer); timer = null; bump(); return; } if (x.net.info && !x.home.name) { x.home.name = x.net.info.home.name; x.away.name = x.net.info.away.name; (x.cfg.home as any).name = x.home.name; (x.cfg.away as any).name = x.away.name; } x.net.pump(); if (x.net.min > 45) MT.endHalftime(); bump(); }, 250);
   bump(); return b;
 }
 /** Ekranı açmak için gereken parametreler (üst çubuk ve bildirim dokunuşu ortak). */
