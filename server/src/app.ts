@@ -157,7 +157,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const app = express();
   /* Ters vekil (nginx/Cloudflare) arkasında gerçek istemci IP'si: hız sınırları herkesi tek IP saymasın. Varsayılan 1 sıçrama; TRUST_PROXY=0 ile kapatılır, sayı ile ayarlanır. */
   { const tp = process.env.TRUST_PROXY; const n = tp === undefined || tp === '' ? 1 : Number(tp); app.set('trust proxy', Number.isFinite(n) && n >= 0 ? n : 1); }
-  /* V4.3.212: üyelik/kadro/yapay zekâ değişikliğinde (yeni ekip hazır olabilir) Otomatik Savaş araması hemen yeniden denenir; zamanlayıcı yalnız yedektir */
+  /* V4.3.213: üyelik/kadro/yapay zekâ değişikliğinde (yeni ekip hazır olabilir) Otomatik Savaş araması hemen yeniden denenir; zamanlayıcı yalnız yedektir */
   let squadChanged: () => void = () => undefined;
   app.use('/api/clan', (q, r, n) => { if (q.method !== 'GET') r.on('finish', () => { if (r.statusCode < 400) squadChanged(); }); n(); });
   app.use(helmet()); app.use(cors()); app.use((q, r, n) => (q.path.startsWith('/api/cloudsave') || (q.method === 'POST' && (q.path === '/api/feedback' || q.path === '/api/me/ops/backup')) /* kendi daha büyük gövde sınırları var */ ? n() : express.json({ limit: /^\/admin\/lf\/team\/[^/]+\/crest$/.test(q.path) || q.path === '/admin/sponsor/image' ? '600kb' : '50kb' })(q, r, n)));
@@ -183,7 +183,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.212' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.213' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -395,7 +395,10 @@ export function createApp(store: Store, cfg: Cfg) {
     pending: async (sc, uid) => { const parties = sc === 'online' ? [uKey(String(uid))] : [cKey(Number((await clans.clanOf(uid))?.id || 0))]; return (await td.all()).filter((d) => ['open', 'countered'].includes(d.status) && (parties.includes(d.counter) || parties.includes(d.owner)) && !parties.includes(d.initiator)).length; } });
   const closeL = async (d: any, buyer: string, price: number) => !d.listingId || (await gm.externalSale(d.listingId, buyer, price)).ok;
   const peerOf = (q: any, id: any) => (B(q).peerClan ? cKey(Number(id)) : uKey(String(id || '')));
-  app.get('/api/td/mine', auth, async (q, r) => { if (!(await tdOn())) return r.json({ enabled: false, deals: [] }); const uid = String((q as any).user.id); r.json({ enabled: true, deals: await td.dealsOf(uKey(uid)), squad: await td.squadOf(uKey(uid)) }); });
+  app.get('/api/td/mine', auth, async (q, r) => { if (!(await tdOn())) return r.json({ enabled: false, deals: [] }); const uid = String((q as any).user.id); const deals = await td.dealsOf(uKey(uid));
+    /* V4.3.213: gelen açık teklifte teklif veren takımın adı + arması (yalnız futbolcunun sahibine) */
+    const out = await Promise.all(deals.map(async (d) => { if (d.kind !== 'offer' || d.owner !== uKey(uid) || !['open', 'countered'].includes(d.status) || !d.counter.startsWith('u:')) return d; const b = Number(d.counter.slice(2)); return { ...d, from: { name: await dnames.name(b).catch(() => ''), cr: await crestOf(store, b).catch(() => null) } }; }));
+    r.json({ enabled: true, deals: out, squad: await td.squadOf(uKey(uid)) }); });
   app.get('/api/td/history', auth, async (q, r) => r.json({ items: await td.history({ party: q.query.mine ? uKey(String((q as any).user.id)) : undefined, scope: 'online', limit: 100 }), top: await td.topTransfers({ scope: 'online', limit: 10 }) }));
   app.post('/api/td/offer', auth, tdR(async (q, uid, P, sc) => { const l = await gm.listing(String(B(q).listingId || '')); if (!l || l.system || l.kind === 'auction' || l.status !== 'active' || l.expiresAt <= (cfg.now || Date.now)()) return { ok: false, err: 'not_found' }; if (l.sellerId === uid && P === uKey(uid)) return { ok: false, err: 'own_asset' }; return td.placeOffer(sc, P, uid, { listingId: l.id, assetId: l.assetId, sellerParty: uKey(l.sellerId), snap: l.snap as any, listPrice: l.price, price: Number(B(q).price) }); })); // satıcı kimliği istemciye gitmez: ilandan sunucu çözer
   app.post('/api/td/offer/respond', auth, tdR(async (q, uid, P, sc) => { if (P.startsWith('c:') && B(q).action === 'accept') { const d = await td.deal(String(B(q).id || '')); const cid = Number(P.slice(2)); if (d && (await ct.canAct(cid, Number(uid))) === 'agent' && d.price > (await ct.cfg(cid)).approvalAbove) return { ok: false, err: 'unauthorized' }; } return td.respondOffer(P, uid, String(B(q).id || ''), B(q).action, B(q).counter != null ? Number(B(q).counter) : undefined, { closeListing: closeL }); }));
@@ -652,11 +655,11 @@ export function createApp(store: Store, cfg: Cfg) {
   war.sims = { list: async () => (await simClans.all()).map((x: any) => ({ sid: x.sid, name: x.name, tag: x.tag, logo: x.logo, level: x.level, members: x.memberCount })) };
   // V4.3.15: klana yapay zekâ oyuncusu alma (klan üye kaydı değişmez; savaşta ek üye olarak görünür)
   const aiHire = new AiHire(store, clans, cfg.now || Date.now); aiHire.audit = (e) => adminAuth.audit(e); aiHire.busy = (cid) => war.busyOf(cid); aiHire.notify = async (u, key, tpl, text) => { await (pushRef as any)?.notify(u, key, { tpl, go: 'clan', params: { name: text } }).catch(() => undefined); };
-  aiHire.clean = chatAi.clean; /* V4.3.212: günlük savaş sınırı kaldırıldı; yönetici panelinde kayıtlı eski değer bir kez 0 (sınırsız) yapılır, sonradan yeniden sınır konabilir */
+  aiHire.clean = chatAi.clean; /* V4.3.213: günlük savaş sınırı kaldırıldı; yönetici panelinde kayıtlı eski değer bir kez 0 (sınırsız) yapılır, sonradan yeniden sınır konabilir */
   void (async () => { if (await store.kvGet('migr:warPerDay0')) return; const c: any = await store.kvGet('cfg:clan'); if (c?.war?.perDay !== undefined) { c.war.perDay = 0; await store.kvPut('cfg:clan', c); } await store.kvPut('migr:warPerDay0', 1); })().catch((e) => console.error('[migr] warPerDay', e));
-  /* V4.3.212: gerçek üyeler başka savaştayken boşta kalan yapay zekâ üyeleri de ekip kurabilsin; kayıtlı eski "min. gerçek oyuncu" bir kez 0 yapılır, yönetici yeniden koyabilir. Ödül koruması (payRule) değişmez */
+  /* V4.3.213: gerçek üyeler başka savaştayken boşta kalan yapay zekâ üyeleri de ekip kurabilsin; kayıtlı eski "min. gerçek oyuncu" bir kez 0 yapılır, yönetici yeniden koyabilir. Ödül koruması (payRule) değişmez */
   void (async () => { if (await store.kvGet('migr:aiMinReal0')) return; const c: any = await store.kvGet('aihire:cfg'); if (c?.minReal) await store.kvPut('aihire:cfg', { ...c, minReal: 0 }); await store.kvPut('migr:aiMinReal0', 1); })().catch((e) => console.error('[migr] aiMinReal', e));
-  /* V4.3.212: futbolcu kartından doğan eski takım cezaları bir kez silinir */
+  /* V4.3.213: futbolcu kartından doğan eski takım cezaları bir kez silinir */
   void (async () => { if (await store.kvGet('migr:clanban0')) return; const n = await war.clearTeamBans(); await store.kvPut('migr:clanban0', 1); if (n) console.log('[migr] kaldırılan takım cezası:', n); })().then(() => war.paidKick()).catch((e) => console.error('[migr] clanban', e));
   war.hire = aiHire; { let t: NodeJS.Timeout | undefined; squadChanged = () => { if (t) return; t = setTimeout(() => { t = undefined; war.paidKick(); }, 200); (t as any).unref?.(); }; } clans.seats = (id) => aiHire.seats(id); registerAiHire(app, aiHire, auth, admin, who);
   // V4.3.15 (Aşama 25): klan değiştirme bekleme süresi — yönetim
@@ -675,7 +678,7 @@ export function createApp(store: Store, cfg: Cfg) {
     /* V4.3.167: savaş bitince iki klanın tüm gerçek üyelerine "hazır ver" bildirimi (yeni savaşa hazır olunması için); savaş başına üye başına tek kez */
     for (const cid of [w.a, w.b]) { const cl = await clans.getPublic(cid as number); for (const u of Object.keys(cl?.members || {}).map(Number).filter((x) => x > 0)) await push.notify(u, `wready:${w.id}:${u}`, { tpl: 'clanWarReady', go: 'clan/wars', params: {} }); } };
   /* V4.3.193: ücretli otomatik savaş — savaş motoru bağlantıları, bildirimler, bakım */
-  autoWar.build = 'V4.3.212'; autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
+  autoWar.build = 'V4.3.213'; autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
   war.paidHook = { active: () => autoWar.activeClans(), consume: (cid, wid) => autoWar.consume(cid, wid), rights: (cid) => autoWar.rights(cid), status: (cid, code, extra) => autoWar.setWhy(cid, code, extra) };
   { const prev = war.onWarDone; war.onWarDone = async (w) => { try { await prev?.(w); } finally { try { if (w.aw?.a) await autoWar.complete(w.a, w.id); if (w.aw?.b) await autoWar.complete(w.b, w.id); void Promise.resolve(war.paidTick()).catch(() => undefined); } catch { /* sayaç hatası savaş sonucunu bozmaz */ } } }; }
   { const t = setInterval(() => { void (async () => { try { await autoWar.tick(); await war.paidTick(); } catch (e) { console.error('auto-war-paid', e); } })(); }, 15_000); (t as any).unref?.(); }

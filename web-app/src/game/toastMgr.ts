@@ -29,10 +29,16 @@ const R_WARN = /uyarı|warning|dikkat|henüz|not yet|tamamlanmad|incomplete|ipta
 /** Olumlu maç/takvim sonuçları: içinde "yetki", "sunucu" gibi sözcükler geçse de hata DEĞİLDİR. */
 const R_GOOD = /maç(ın)? hazır|match (is )?ready|maç gün(ü|üne|ündesin).*gelindi|match day reached|sonraki maça geçildi|advanced to next match|gün ilerledi|advanced \d+ day|maç başla(dı|tıldı)|match started|kalan süre yarıya indi|remaining time cut/i;
 const R_CUP = /kupa|\bcup\b|turnuva|tournament|şampiyon|champion/i;
+/** V4.3.213: başarıyla biten işlemler — içinde "bağlantı", "limit", "reddedildi" geçse de hata/uyarı DEĞİLDİR. */
+const R_BAD = /hata|başarısız|geçersiz|yetersiz|ulaşılamad|bulunamad|yapılamad|edilemedi|kaydedilemedi|error|failed|invalid/i;
+const R_DONE = /korundu[;.]|çıkış yapıldı|oturum kapatıldı|limiti (kaydedildi|güncellendi)/i;
+const R_NEUTRAL = /^(\S+ ){0,3}(iptal edildi|reddedildi)( \(.*\))?\.?$/i;
+const R_FIN = /(tamamlandı|yapıldı|satıldı|kabul edildi|yenilendi|kaydedildi|satın alındı|sağlandı|aktarıldı|imzalandı)[.!]?$/i;
 /** Metinden kategori: sıra önemli (özel → genel). Yalnız kategori seçer; metin değiştirilmez. */
 export function catOf(msg: string): TCat {
   const m = String(msg || '');
   if (R_GOOD.test(m)) return R_CUP.test(m) ? 'cup' : 'success';
+  if (!R_BAD.test(m)) { if (R_DONE.test(m)) return 'success'; if (R_NEUTRAL.test(m)) return 'info'; }
   if (R_ERR.test(m) && !/başarı(yla|lı) |succeed/i.test(m)) return 'error';
   if (R_WARN.test(m)) return 'warning';
   if (/taktik|tactic|diziliş|formation/i.test(m)) return 'tactic';
@@ -41,6 +47,7 @@ export function catOf(msg: string): TCat {
   if (/elmas|diamond/i.test(m)) return 'diamond';
   if (R_CUP.test(m)) return 'cup';
   if (/ödül|reward|hediye|gift|kupa|trophy|görev|task|başarım|achievement|paket açıl|pack|bonus|kazandın|claimed|toplandı/i.test(m)) return 'reward';
+  if (/transfer|teklif|sözleşme|satın|satıl|anlaşma|antrenman|gelişim/i.test(m) && R_FIN.test(m)) return 'success';
   if (/transfer|teklif|offer|pazar|market|kirala|loan|takas|swap|sözleşme|contract|açık artırma|auction|satın|satıl|bought|sold/i.test(m)) return 'transfer';
   if (/antrenman|train|gelişim|develop|yetenek/i.test(m)) return 'training';
   if (/altın|gold|bakiye|balance/i.test(m)) return 'gold';

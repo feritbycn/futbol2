@@ -7,13 +7,19 @@ import * as G from '../game/state';
 import * as O from '../game/oppAnalysis';
 import { api } from '../game/online';
 import { Icon } from '../ui/common';
+import { FormationMini } from '../ui/FormationMini';
 import { Page } from './main';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const TXT = (i: O.Insight) => L(i.tr, i.en);
 const MENT: Record<string, [string, string]> = { defensive: ['savunmacı', 'defensive'], balanced: ['dengeli', 'balanced'], attacking: ['hücumcu', 'attacking'] };
 const PRESS: Record<string, [string, string]> = { low: ['düşük pres', 'low press'], normal: ['normal pres', 'normal press'], high: ['yüksek pres', 'high press'] };
-const Tag = ({ r }: { r: string }) => <span className={`fxtag ${r === 'W' ? 'gold' : r === 'D' ? 'silver' : 'bronze'}`} style={{ marginInlineEnd: 4 }}>{r}</span>;
+const Tag = ({ r }: { r: string }) => <i className={`fb ${r}`}>{L(r === 'W' ? 'G' : r === 'D' ? 'B' : 'M', r)}</i>;
+const LINES = ['attack', 'midfield', 'defense', 'keeper'] as const; const LN: Record<string, [string, string]> = { attack: ['Hücum', 'Attack'], midfield: ['Orta saha', 'Midfield'], defense: ['Savunma', 'Defence'], keeper: ['Kaleci', 'Keeper'] };
+/** Dört bölgenin karşılaştırmalı çubukları (0–100 güç ölçeği). Yüksek olan taraf parlak gösterilir. */
+function PowerBars({ opp, mine }: { opp: Record<string, number>; mine: Record<string, number> }) {
+  return <div className="pwb"><div className="pwb-h"><span>{L('Rakip', 'Opponent')}</span><span>{L('Biz', 'Us')}</span></div>{LINES.map((k) => { const a = opp[k], b = mine[k]; return <div key={k} className="pwb-r" role="img" aria-label={`${L(...LN[k])}: ${L('rakip', 'opponent')} ${a}, ${L('biz', 'us')} ${b}`}><b className={a > b ? 'hi' : ''}>{a}</b><i className="pwb-b o"><u className={a > b ? 'hi' : ''} style={{ width: `${Math.max(0, Math.min(100, a))}%` }} /></i><span>{L(...LN[k])}</span><i className="pwb-b m"><u className={b >= a ? 'hi' : ''} style={{ width: `${Math.max(0, Math.min(100, b))}%` }} /></i><b className={b >= a ? 'hi' : ''}>{b}</b></div>; })}</div>;
+}
 const Empty = ({ why }: { why: string }) => <div className="card"><b>{L('Yeterli veri yok', 'Not enough data')}</b><div className="sm">{why}</div></div>;
 function AdviceCard({ a, onApply, applied }: { a: O.Advice; onApply: () => void; applied: boolean }) {
   return <div className="card"><b>{L('Asistan önerisi', 'Assistant advice')}</b><div className="sm">{a.formation ? `${a.formation} • ` : ''}{L(...MENT[a.mentality])} • {L(...PRESS[a.press])}</div>
@@ -44,13 +50,10 @@ export function OppAnalysis() {
   const a = O.analyze(s, oppId); const nm = (id: string) => G.clubDef(s, id)?.name ?? id;
   return <Page title={`${L('Rakip', 'Opponent')}: ${a.oppName}`} back>
     <div className="card"><b>{L(`Son ${a.results.length} gerçek maç`, `Last ${a.results.length} real matches`)}</b>
-      {a.results.length === 0 ? <div className="sm mut" style={{ marginTop: 4 }}>{L('Bu sezon henüz oynanmış maçı yok.', 'No matches played yet this season.')}</div> : <>
-        <div style={{ marginTop: 6 }}>{a.results.slice(0, 5).map((r) => <Tag key={r.round} r={r.r} />)}</div>
-        {a.results.map((r) => <div key={r.round} className="row sm" style={{ marginTop: 3 }}><span>{L('Hafta', 'Wk')} {r.round} • {r.home ? L('İç saha', 'Home') : L('Deplasman', 'Away')} • {nm(r.vs)}</span><span className="sp" /><b>{r.gf}–{r.ga}</b></div>)}</>}
+      {a.results.length === 0 ? <div className="sm mut" style={{ marginTop: 4 }}>{L('Bu sezon henüz oynanmış maçı yok.', 'No matches played yet this season.')}</div> : <div className="oa-l">{a.results.map((r) => <div key={r.round} className="oa-r"><Tag r={r.r} /><small>{L('Hf', 'Wk')} {r.round}</small><span>{nm(r.vs)}</span><small>{r.home ? L('İç saha', 'Home') : L('Deplasman', 'Away')}</small><b>{r.gf}–{r.ga}</b></div>)}</div>}
       {a.facts && <div className="sm" style={{ marginTop: 6 }}>{L('Maç başına gol', 'Goals per match')}: {a.facts.gfpm} • {L('yenen', 'conceded')}: {a.facts.gapm} • {L('puan', 'points')}: {Math.round(a.facts.ppm * 100) / 100}</div>}</div>
     {a.empty ? <Empty why={a.reason === 'noMatches' ? L('Rakibin oynanmış maçı yok; gerçek veri oluşana kadar öneri üretilmez.', 'The opponent has no played matches; no advice until real data exists.') : L(`Öneri için en az ${O.MIN_MATCHES} oynanmış maç gerekir; şimdilik ${a.results.length}.`, `Advice needs at least ${O.MIN_MATCHES} played matches; there are ${a.results.length}.`)} /> : <>
-      <div className="card"><b>{L('Kamuya açık diziliş ve güç', 'Public formation and strength')}</b><div className="sm">{L('Bu sezon kullandığı diziliş', 'Formation used this season')}: <b>{a.formation}</b></div>
-        {a.power && <table style={{ width: '100%', fontSize: 13, marginTop: 6 }}><thead><tr><th style={{ textAlign: 'start' }} /><th>{L('Rakip', 'Opp')}</th><th>{L('Biz', 'Us')}</th></tr></thead><tbody>{(['attack', 'midfield', 'defense', 'keeper'] as const).map((k) => <tr key={k}><td>{L({ attack: 'Hücum', midfield: 'Orta saha', defense: 'Savunma', keeper: 'Kaleci' }[k], { attack: 'Attack', midfield: 'Midfield', defense: 'Defence', keeper: 'Keeper' }[k])}</td><td align="center">{a.power!.opp[k]}</td><td align="center">{a.power!.mine[k]}</td></tr>)}</tbody></table>}
+      <div className="card"><b>{L('Kamuya açık diziliş ve güç', 'Public formation and strength')}</b><div className="oa-p">{a.formation && <div className="oa-f"><FormationMini id={a.formation} w={62} /><b>{a.formation}</b><small>{L('Bu sezon kullandığı diziliş', 'Formation used this season')}</small></div>}{a.power && <PowerBars opp={a.power.opp as any} mine={a.power.mine as any} />}</div>
         <div className="sm mut" style={{ marginTop: 4 }}>{L('Rakibin taktik ayarları gizlidir ve burada gösterilmez.', 'The opponent’s tactical settings are hidden and not shown here.')}</div></div>
       <List title={L('Güçlü yönler', 'Strengths')} items={a.strengths} empty={L('Belirgin güçlü yön yok.', 'No clear strengths.')} /><List title={L('Zayıf yönler', 'Weaknesses')} items={a.weaknesses} empty={L('Belirgin zayıf yön yok.', 'No clear weaknesses.')} />
       <div className="card"><b>{L('Bizimle geçmiş maçlar', 'Past meetings with us')}</b>{a.h2h ? <div className="sm">{L(`${a.h2h.n} maç`, `${a.h2h.n} matches`)}: {L('şut', 'shots')} {a.h2h.shotsFor} – {a.h2h.shotsAgainst} • {L('isabetli', 'on target')} {a.h2h.onTargetFor} – {a.h2h.onTargetAgainst} • {L('topla oynama', 'possession')} %{a.h2h.poss} • {L('korner', 'corners')} {a.h2h.corners[0]} – {a.h2h.corners[1]}</div> : <div className="sm mut">{L('Daha önce karşılaşmadık: şut/pas verisi yok.', 'No earlier meeting: no shot/pass data.')}</div>}</div>

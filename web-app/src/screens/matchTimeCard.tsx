@@ -8,7 +8,7 @@ import * as S from '@fi/shared';
 import * as MD from '../game/matchday';
 import * as CTm from '../game/careerTime';
 import { playAd } from '../game/ads';
-import { Emblem } from '../ui/common';
+import { Emblem, Icon } from '../ui/common';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 export const fmtMs = (ms: number) => { const t = Math.max(0, Math.round(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60; return h ? `${h}${L('sa', 'h')} ${m}${L('dk', 'm')}` : `${m}:${String(sec).padStart(2, '0')}`; };
@@ -57,14 +57,18 @@ export function MatchTimeCard() {
     <div className="mtc-top"><div className="mtc-t"><Emblem club={home ? s.club : opp} size={34} /><b>{home ? s.club.short : opp.short}</b></div><div className="mtc-mid"><small>{L('Lig maçı', 'League match')} · {L('Hafta', 'Week')} {nm.round}</small><b>{Cal.dateStr(s, md, tr ? 'tr' : 'en')}</b></div><div className="mtc-t"><b>{home ? opp.short : s.club.short}</b><Emblem club={home ? opp : s.club} size={34} /></div></div>
     <div className="mtc-stats"><span><small>{L('Kalan oyun günü', 'Game days left')}</small><b>{matchDay ? L('Maç günü', 'Match day') : left}</b></span><span><small>{L('Kalan gerçek süre', 'Real time left')}</small><b>{matchDay || !started ? '—' : fmtMs(eta?.realMs ?? 0)}</b></span>{!unl && <span><small>{L('Ücretsiz atlama', 'Free jumps')}</small><b>{js ? `${js.left}/${js.max}` : '…'}</b></span>}<span><small>{L('Reklamla hızlandırma', 'Ad speed-ups')}</small><b>{ad ? `${ad.left}/${ad.max}` : '…'}</b></span></div>
     <div className="mtc-bar" role="progressbar" aria-valuenow={Math.round(prog * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.round(prog * 100)}%` }} /></div>
-    <div className="mtc-btns">
-      <button className="btn sm" disabled={busy || (matchDay && MD.view(s).canStart) || !started || !js || js.left <= 0} onClick={() => run(async () => { const r = await jumpToMatch(); return r; }, L('Maç gününe gelindi.', 'Match day reached.'))}>{jumpLbl}</button>
-      <button className="btn sm sec" disabled={busy || matchDay || !started || !ad || ad.left <= 0} onClick={() => run(adSpeedUp, L('Kalan süre yarıya indi.', 'Remaining time cut.'))}>{L('Reklamla Süreyi Azalt', 'Watch Ad to Cut Time')}</button>
+    <div className="mtc-gt">{L('Süreyi ilerlet', 'Advance time')}</div>
+    <div className="mtc-btns two">
+      <button className="btn sm" disabled={busy || (matchDay && MD.view(s).canStart) || !started || !js || js.left <= 0} onClick={() => run(async () => { const r = await jumpToMatch(); return r; }, L('Maç gününe gelindi.', 'Match day reached.'))}><Icon name="clock" size={15} /> {jumpLbl}</button>
+      <button className="btn sm sec" disabled={busy || matchDay || !started || !ad || ad.left <= 0} onClick={() => run(adSpeedUp, L('Kalan süre yarıya indi.', 'Remaining time cut.'))}><Icon name="ads" size={15} /> {L('Reklamla Süreyi Azalt', 'Watch Ad to Cut Time')}</button>
       {ta.active && <button className="btn sm" style={{ borderColor: '#34d399' }} disabled={busy || !started || MD.view(s).status === 'IN_PROGRESS' || (matchDay && MD.gate(s).ok)} title={MD.view(s).status === 'IN_PROGRESS' ? L('Devam eden maç bitmeden kullanılamaz', 'Not available during a live match') : (matchDay && MD.gate(s).ok) ? L('Maç zaten başlatılabilir', 'Match can already be started') : ''} onClick={() => run(testSkip, L('Sonraki maça geçildi (test yetkisi).', 'Advanced to next match (test access).'))}>{L('Sonraki Maça Geç (Test)', 'Skip to Next Match (Test)')}</button>}
-      <button className="btn sm sec" onClick={() => go('home')}>{L('Normal İlerlemeyi Bekle', 'Wait Normally')}</button>
-      <button className="btn sm sec" onClick={() => go('autotd')}>{L('Teknik Ekibe Devret', 'Hand to Staff')}</button>
-      <button className="btn sm sec" onClick={() => go('oppAnalysis', { opp: oppId })}>{L('Rakibi İncele', 'Scout Opponent')}</button>
-      <button className="btn sm sec" onClick={() => go('team')}>{L('Kadroyu Hazırla', 'Prepare Squad')}</button>
+    </div>
+    <div className="mtc-gt">{L('Hazırlık', 'Preparation')}</div>
+    <div className="mtc-btns">
+      <button className="btn sm sec" onClick={() => go('autotd')}><Icon name="staff" size={15} /> {L('Teknik Ekibe Devret', 'Hand to Staff')}</button>
+      <button className="btn sm sec" onClick={() => go('oppAnalysis', { opp: oppId })}><Icon name="search" size={15} /> {L('Rakibi İncele', 'Scout Opponent')}</button>
+      <button className="btn sm sec" onClick={() => go('team')}><Icon name="shirt" size={15} /> {L('Kadroyu Hazırla', 'Prepare Squad')}</button>
+      <button className="btn sm sec" onClick={() => go('home')}><Icon name="home" size={15} /> {L('Normal İlerlemeyi Bekle', 'Wait Normally')}</button>
     </div>
     {js && !unl && js.left <= 0 && <p className="sm mut" style={{ margin: '6px 0 0' }}>{L('Ücretsiz haklar yenilenmesine', 'Free jumps renew in')} {fmtMs(js.resetMs)}</p>}
     {ad && ad.left <= 0 && <p className="sm mut" style={{ margin: '4px 0 0' }}>{L('Reklam hakkı yenilenmesine', 'Ad rights renew in')} {fmtMs(js?.resetMs ?? 0)}</p>}

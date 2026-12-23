@@ -7,6 +7,8 @@ import { FormationMini } from '../ui/FormationMini';
 import { BenchStrip, setPitchCw } from '../ui/BenchStrip';
 import * as MDY from '../game/matchday';
 import * as TW from '../game/transferWindow';
+import { CareerOffers } from './offerDetail';
+import { PrizeTable } from '../ui/CupTable';
 import * as WM from '../game/worldmkt';
 import { nextUserMatch } from '../game/fixtureHub';
 import type { CupKind } from '@fi/shared';
@@ -474,22 +476,22 @@ export function League() {
   const fxs = s.fixtures.filter((x) => x.round === fr);
   return (
     <Page title={leagueName(lg, getLang())} nav>
-      <CompPicker comp={comp} setComp={setComp} />
+      <div className="st-bar"><CompPicker comp={comp} setComp={setComp} />
+      {comp === 'league' && <div className="seg"><button className={tab === 'table' ? 'on' : ''} onClick={() => setTab('table')}>{t('league.tabTable')}</button><button className={tab === 'fx' ? 'on' : ''} onClick={() => setTab('fx')}>{t('league.tabFixtures')}</button></div>}</div>
       {comp !== 'league' ? <CupStandings kind={comp} /> : <>
-      <div className="seg" style={{ marginBottom: 8 }}><button className={tab === 'table' ? 'on' : ''} onClick={() => setTab('table')}>{t('league.tabTable')}</button><button className={tab === 'fx' ? 'on' : ''} onClick={() => setTab('fx')}>{t('league.tabFixtures')}</button></div>
-      {tab === 'fx' && <div className="card"><div className="row2"><button className="btn sec sm" disabled={fr <= 1} onClick={() => setFr(fr - 1)}>‹</button><b className="sp center">{t('season.day', { n: fr })}{fr === s.round ? ' · ' + t('league.current') : ''}</b><button className="btn sec sm" disabled={fr >= G.totalRounds(s)} onClick={() => setFr(fr + 1)}>›</button></div>
+      {tab === 'fx' && <div className="card span2"><div className="row2"><button className="btn sec sm" disabled={fr <= 1} onClick={() => setFr(fr - 1)}>‹</button><b className="sp center">{t('season.day', { n: fr })}{fr === s.round ? ' · ' + t('league.current') : ''}</b><button className="btn sec sm" disabled={fr >= G.totalRounds(s)} onClick={() => setFr(fr + 1)}>›</button></div>
         {when(fr) && !fxs.every((x) => x.played) && <p className="sm mut center">{when(fr)}</p>}
         {fxs.map((x) => { const h = G.clubDef(s, x.home), a = G.clubDef(s, x.away), mine = x.home === G.MY_ID || x.away === G.MY_ID; return <div key={x.id} className="row" style={{ padding: '8px 4px', gap: 8, background: mine ? '#f3c14b18' : undefined, borderRadius: 10 }}><span className="sp" style={{ textAlign: 'end' }}>{h.short}</span><Emblem club={h} size={22} /><b style={{ minWidth: 54, textAlign: 'center' }}>{x.played ? `${x.hg} - ${x.ag}` : 'vs'}</b><Emblem club={a} size={22} /><span className="sp">{a.short}</span></div>; })}</div>}
-      {tab === 'table' && <>
+      {tab === 'table' && <div className="st-g">
       <div className="card lt-card"><h3>{t('league.title')} · {t('league.season')} {s.season}</h3>
-        <div className="lt-scroll"><table className="lt"><thead><tr><th>#</th><th style={{ textAlign: 'start' }}>{t('league.club')}</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AG</th><th>YG</th><th>AV</th><th>P</th><th>{t('league.form')}</th></tr></thead>
+        <div className="lt-scroll"><table className="lt lt-f"><thead><tr><th>#</th><th className="l">{t('league.club')}</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AG</th><th>YG</th><th>AV</th><th>P</th><th>{t('league.form')}</th></tr></thead>
           <tbody>{rows.map((r, i) => { const c = G.clubDef(s, r.id); const up = lg.upSpots && i < lg.upSpots, dn = lg.downSpots && i >= rows.length - lg.downSpots; const pw = r.id === G.MY_ID ? G.setupPower(G.mySetup(s)).effective : Math.round(c.baseOvr);
             return <tr key={r.id} className={`${r.id === G.MY_ID ? 'me' : ''} ${up ? 'up' : ''} ${dn ? 'dn' : ''} ${up && i === lg.upSpots - 1 ? 'upend' : ''} ${dn && i === rows.length - lg.downSpots ? 'dnstart' : ''}`}><td>{i + 1}</td><td className="l"><div className="row"><Emblem club={c} size={22} /><span className="sm">{c.short}</span></div></td><td>{r.played}</td><td>{r.won}</td><td>{r.drawn}</td><td>{r.lost}</td><td>{r.gf}</td><td>{r.ga}</td><td>{r.gd}</td><td><b>{r.points}</b></td>
               <td><FormBadges res={r.form as any} /></td></tr>; })}</tbody></table></div>
         <p className="sm mut">{t('league.promotionNote', { n: lg.upSpots, m: lg.downSpots })}</p>{(lg.upSpots > 0 || lg.downSpots > 0) && <div className="lt-leg">{lg.upSpots > 0 && <span className="lg-up"><i />{getLang() === 'tr' ? `İlk ${lg.upSpots}: Üst lige yükselir` : `Top ${lg.upSpots}: promoted`}</span>}{lg.downSpots > 0 && <span className="lg-dn"><i />{getLang() === 'tr' ? `Son ${lg.downSpots}: Düşme hattı` : `Bottom ${lg.downSpots}: relegation zone`}</span>}</div>}</div>
-      {top && <div className="card"><h3>{t('league.topScorer')} ({t('league.myClub')})</h3><div className="row"><PlayerCard p={top} variant="mini" /><b>{top.name}</b><span className="sp" /><span className="big gold">{top.stats.goals}</span></div></div>}
+      <div className="st-r">{top && <div className="card"><h3>{t('league.topScorer')} ({t('league.myClub')})</h3><div className="row"><PlayerCard p={top} variant="mini" /><b>{top.name}</b><span className="sp" /><span className="big gold">{top.stats.goals}</span></div></div>}
       <div className="card"><h3>{t('league.fixtures')}</h3>{s.fixtures.filter((f) => f.round >= s.round && f.round < s.round + 2 && (f.home === G.MY_ID || f.away === G.MY_ID)).map((f) => <div key={f.id} className="row sm"><span>{t('league.round')} {f.round}</span><span className="sp" /><span>{G.clubDef(s, f.home).short} - {G.clubDef(s, f.away).short}</span></div>)}</div>
-      </>}
+      <PrizeTable kind="league" /></div></div>}
     </>}
     </Page>
   );
@@ -566,9 +568,7 @@ export function Transfer() {
           onBuy={() => setConfirm({ p, kind: 'buy' })} onLoan={() => setConfirm({ p, kind: 'loan', term: 5 })} onSell={() => setConfirm({ p, kind: 'sell' })} />)}</div>
         {list.length > 0 && <div className="tp-foot"><span className="mut sm">{trL ? 'Toplam' : 'Total'} <b>{list.length}</b> {trL ? 'oyuncu' : 'players'}</span>{list.length > limit && <button className="btn sec sm" onClick={() => setLimit(limit + 30)}>{t('common.more')}</button>}</div>}
       </>}
-      {tab === 'offers' && ((s.offers || []).length === 0 ? <div className="card center mut">{t('transfer.noOffers')}</div> : (s.offers || []).map((o) => { const p = s.players.find((x) => x.id === o.playerId); if (!p) return null; return (
-        <div className="trow" key={o.id}><PlayerCard p={p} variant="medium" /><div className="mid"><div className="nm"><span>{p.name}</span></div><div className="meta">{o.club}</div><div className="price"><Icon name="coin" size={16} />{money(o.price)}</div><div className="sm mut">{t('transfer.tax')}: {money(transferTax(o.price))}</div></div>
-          <div className="rt"><button className="btn green sm" onClick={() => { const r = mut((x: G.Save) => G.acceptOffer(x, o.id)); if (r.ok) celebrate({ kind: 'sell', title: 'fx.sell', sub: `+${money(r.net)}` }); else notify(t(r.err || 'common.error')); }}>{t('transfer.accept')}</button><button className="btn sec sm" onClick={() => mut((x: G.Save) => G.declineOffer(x, o.id))}>{t('transfer.decline')}</button></div></div>); }))}
+      {tab === 'offers' && <div className="card span2"><CareerOffers empty={t('transfer.noOffers')} lock={TW.gate(s, 'offer').ok ? undefined : trL ? 'Transfer dönemi kapalı: teklif şimdi kabul edilemez.' : 'Transfer window is closed.'} /></div>}
       {showF && <Modal onClose={() => setShowF(false)}><h3 className="gold">{t('transfer.filter')}</h3>
         {([['minOvr', 'player.ovr', 0, 99], ['maxAge', 'player.age', 16, 45], ['minPot', 'player.potential', 0, 99], ['minStars', 'filter.stars', 0, 7]] as const).map(([k, l, lo, hi]) => <div key={k}><label>{t(l)}: {(flt as any)[k] === 99 && k === 'maxAge' ? '—' : (flt as any)[k]}</label><input type="range" min={lo} max={hi} value={(flt as any)[k] > hi ? hi : (flt as any)[k]} onChange={(e) => setFlt({ ...flt, [k]: +e.target.value })} /></div>)}
         <label>{t('transfer.maxPrice')}: {flt.maxPrice >= 1e12 ? '—' : money(flt.maxPrice)}</label><Select value={String(flt.maxPrice)} onChange={(e) => setFlt({ ...flt, maxPrice: +e.target.value })}>{[1e12, 5e6, 1e6, 250000, 50000, 10000].map((v) => <option key={v} value={v}>{v >= 1e12 ? '—' : money(v)}</option>)}</Select>

@@ -24,7 +24,7 @@ function useToast() {
   return { w: null as null | { txt: string; k: number }, show };
 }
 /** Takım logosu: oyuncunun seçtiği logo → amblem → (yalnız hiçbiri yoksa) baş harf. */
-function TeamLogo({ cr, name, size = 32 }: { cr: any; name: string; size?: number }) {
+export function TeamLogo({ cr, name, size = 32 }: { cr: any; name: string; size?: number }) {
   const [bad, setBad] = useState(false); useEffect(() => setBad(false), [cr?.aiLogo]); const c = crest(cr);
   if (cr?.aiLogo && !bad) return <img src={`./assets/ai-crests/${cr.aiLogo}.webp`} width={size} height={size} alt="" style={{ objectFit: 'contain' }} onError={() => setBad(true)} />;
   return c && !cr?.aiLogo ? <Emblem club={c} size={size} /> : <b>{(name || '?').slice(0, 1).toUpperCase()}</b>;

@@ -48,6 +48,8 @@ export function VoteTab() {
   </div>;
 }
 
+/** Öneri kartı: eşit genişlik; durum rengi mevcut sunucu durumundan (STC). */
+function IdeaCard({ x }: { x: any }) { return <div className="card cv-idea"><div className="cv-it"><b>{x.title}</b><span className="cv-st2" style={{ ['--sc' as any]: STC[x.state] || '#9aa7bd' }}>{x.stateTr}</span></div>{x.desc && <div className="sm mut cv-ids">{x.desc}</div>}</div>; }
 export function IdeasTab() {
   const [data, setData] = useState<any>(null); const [title, setTitle] = useState(''); const [desc, setDesc] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const load = useCallback(async () => { if (!getSess()) { setData({ items: [], mine: [], enabled: false }); return; } const r = await api<any>('GET', '/api/cvote/suggestions'); setData(r.ok ? r.data : { items: [], mine: [], enabled: false }); }, []);
@@ -55,11 +57,11 @@ export function IdeasTab() {
   const send = async () => { setBusy(true); setMsg(''); const r = await api<any>('POST', '/api/cvote/suggest', { title, desc }); setBusy(false); if (r.ok) { setTitle(''); setDesc(''); setMsg(L('Önerin alındı. Yönetim onayından sonra herkese görünür.', 'Idea received.')); void load(); } else setMsg(ERR[(r.data as any)?.error] || L('Gönderilemedi.', 'Failed.')); };
   if (!data) return <div className="card sm mut">…</div>;
   return <>
-    {data.enabled && <div className="card cv-form"><b>{L('Yeni öneri gönder', 'Send an idea')}</b>
+    {data.enabled && <div className="card cv-form span2"><b>{L('Yeni öneri gönder', 'Send an idea')}</b>
       <input className="mda-in" value={title} maxLength={80} placeholder={L('Öneri başlığı', 'Title')} onChange={(e) => setTitle(e.target.value)} />
       <input className="mda-in" value={desc} maxLength={600} placeholder={L('Kısaca açıkla', 'Describe briefly')} onChange={(e) => setDesc(e.target.value)} />
       <button className="btn full" style={{ minHeight: 44 }} disabled={busy || title.trim().length < 4 || desc.trim().length < 10} onClick={() => void send()}>{busy ? '…' : L('Öneriyi Gönder', 'Send')}</button>{msg && <div className="sm gold">{msg}</div>}</div>}
-    {data.mine?.length > 0 && <><b className="sm gold cv-sec">{L('Önerilerim', 'My ideas')}</b>{data.mine.map((x: any) => <div className="card sm" key={x.id}><b>{x.title}</b> <span className="cv-chip" style={{ color: STC[x.state] }}>{x.stateTr}</span></div>)}</>}
+    {data.mine?.length > 0 && <><b className="sm gold cv-sec">{L('Önerilerim', 'My ideas')}</b><div className="cv-ideas">{data.mine.map((x: any) => <IdeaCard key={x.id} x={x} />)}</div></>}
     <b className="sm gold cv-sec">{L('Topluluk önerileri', 'Community ideas')}</b>
-    {data.items.length === 0 ? <div className="card sm mut">{L('Henüz onaylanmış öneri yok.', 'No approved ideas yet.')}</div> : data.items.map((x: any) => <div className="card" key={x.id}><div className="row"><b className="sp">{x.title}</b><span className="cv-chip" style={{ color: STC[x.state] }}>{x.stateTr}</span></div><div className="sm mut">{x.desc}</div></div>)}</>;
+    {data.items.length === 0 ? <div className="card sm mut">{L('Henüz onaylanmış öneri yok.', 'No approved ideas yet.')}</div> : <div className="cv-ideas">{data.items.map((x: any) => <IdeaCard key={x.id} x={x} />)}</div>}</>;
 }
