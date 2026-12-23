@@ -8,7 +8,7 @@ describe('Aşama 19: yetkili rozetleri (sağlanan PNG varlıkları)', () => {
     expect(ex('web-app/public/assets/roles/player.webp')).toBe(false); expect(rd('web-app/src/ui/RoleTag.tsx')).not.toMatch(/player/);
   });
   it('rozet yalnız sunucu etiketinden; normal oyuncuda null (boş alan yok); metin alternatifi; ortak FxName bileşeniyle her ekranda', () => {
-    const r = rd('web-app/src/ui/RoleTag.tsx'); expect(r).toContain('if (!x) return null'); expect(r).toContain('aria-label={x.label}'); expect(r).toContain('useStaff'); expect(r).not.toMatch(/username|club\.name/);
+    const r = rd('web-app/src/ui/RoleTag.tsx'); expect(r).toContain('if (!x) return null'); expect(r).toMatch(/aria-label=\{x\.role === 'mod' \? .*'Moderatör'.* : x\.label\}/); expect(r).toContain('useStaff'); expect(r).not.toMatch(/username|club\.name/);
     const f = rd('web-app/src/ui/FxName.tsx'); expect(f).toContain('<RoleTag uid={id} />'); expect(f).toContain("kind === 'user'"); for (const s of ['web-app/src/ui/common.tsx', 'web-app/src/screens/globalRank.tsx', 'web-app/src/screens/clanCenter.tsx', 'web-app/src/screens/friends.tsx']) expect(rd(s)).toContain('FxName'); expect(rd('web-app/src/screens/profile.tsx')).toContain('size="lg"');
     expect(rd('web-app/src/styles.css')).toContain('.rbadge-sm');
   });
