@@ -42,4 +42,9 @@ describe('V4.3.207 klan savaşı disiplini: ceza yalnız futbolcuya', () => {
     const st = new MemoryStore(); const sn = new WarSnaps(st, () => T0); await sn.submit(1, squad(1)); const s = (await sn.get(1))!; expect(sn.eligible(s, { 'O1-1': 1 }).xi.map((p) => p.id)).toContain('O1-14'); expect(sn.eligible(s, { 'O1-0': 1 }).xi.filter((p) => p.position === 'GK').map((p) => p.id)).toEqual(['O1-11']); const none = sn.eligible({ ...s, benchIds: [] }, { 'O1-1': 1 }); expect(none.xi.length).toBe(11);
   });
   it('ekran: takım cezası ifadesi kalktı', () => { const c = readFileSync('web-app/src/screens/clanWars.tsx', 'utf8'), d = readFileSync('web-app/src/screens/discipline.tsx', 'utf8'); expect(c).not.toContain('Savaş cezalı'); expect(d).toContain('klan maçı kaldı'); expect(d).not.toContain('d.ban.war'); });
+  it('V4.3.210: eski istemciler (≤V4.3.206) Disiplin Merkezi yanıtını çökmeden okur; gerçek HTTP yanıtı eski alanı içerir', async () => {
+    const { server } = createApp(new MemoryStore(), { jwtSecret: 'k', adminToken: 'a' }); await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as any).port}`; const J = { 'content-type': 'application/json' };
+    const reg: any = await (await fetch(`${base}/api/register`, { method: 'POST', headers: J, body: JSON.stringify({ username: 'eskisurum', password: 'sifre1234', country: 'TR' }) })).json(); const d: any = await (await fetch(`${base}/api/war/discipline`, { headers: { ...J, authorization: `Bearer ${reg.token}` } })).json(); server.close();
+    expect(d.ban).toEqual({ war: 0, tourney: 0 }); expect(Array.isArray(d.history)).toBe(true); expect(Array.isArray(d.bans)).toBe(true); expect(d.history.length === 0 && !d.ban.war && !d.ban.tourney).toBe(true); // eski ekranın ilk koşulu
+  });
 });

@@ -739,7 +739,8 @@ export class WarService {
   async discipline(uid: number) {
     const h = ((await this.store.kvGet(`clancard:${uid}`)) as ClanCard[] | undefined) ?? []; const left = await this.pbanOf(uid); const names = new Map<string, string>(); for (const x of h) if (x.playerId && !names.has(x.playerId)) names.set(x.playerId, x.name || '');
     const sn = await this.snaps.get(uid); for (const p of sn?.players ?? (await this.official.get(uid)).players) if (!names.get(p.id)) names.set(p.id, p.name); const active = new Set<string>();
-    return { bans: Object.entries(left).filter(([, n]) => n > 0).map(([playerId, n]) => ({ playerId, name: names.get(playerId) || '', left: n })), history: h.map((x) => { const can = !!x.playerId && !x.appeal && (left[x.playerId] || 0) > 0 && !active.has(x.playerId); if (x.playerId) active.add(x.playerId); return { ...x, canAppeal: can }; }) };
+    /* `ban`: V4.3.206 ve öncesi istemciler bu alanı okur (yoksa Disiplin Merkezi açılmıyordu). Takım cezası kalktığı için her zaman 0'dır; KALDIRMA. */
+    return { ban: { war: 0, tourney: 0 }, bans: Object.entries(left).filter(([, n]) => n > 0).map(([playerId, n]) => ({ playerId, name: names.get(playerId) || '', left: n })), history: h.map((x) => { const can = !!x.playerId && !x.appeal && (left[x.playerId] || 0) > 0 && !active.has(x.playerId); if (x.playerId) active.add(x.playerId); return { ...x, canAppeal: can }; }) };
   }
   async disciplineAppeal(uid: number, id: string): Promise<{ result: S.AppealResult; before: number; after: number } | Err> {
     return this.run(async () => {
