@@ -10,14 +10,14 @@ describe('V4.3.127 ortak toast sistemi', () => {
     expect(catOf('Tedavi uygulandı')).toBe('medical'); expect(catOf('Transfer teklifi gönderildi')).toBe('transfer'); expect(catOf('Antrenman başladı')).toBe('training');
     expect(catOf('Kırmızı kart cezası')).toBe('discipline'); expect(catOf('Ödül toplandı')).toBe('reward'); expect(catOf('Elmas eklendi')).toBe('diamond'); expect(catOf('Kaydedildi')).toBe('success');
     expect(catOf('Merhaba')).toBe('info'); for (const c of Object.keys(DUR)) expect(ACCENT[c as 'info']).toMatch(/^#/);
-    expect(DUR.success).toBe(3000); expect(DUR.tactic).toBe(3000); expect(DUR.warning).toBe(4000); expect(DUR.error).toBe(5000);
+    for (const d of Object.values(DUR)) expect(d).toBe(4000); /* V4.3.209 */
   });
   it('aynı olay tekrar eklenmez; aynı anda tek toast; öncelik sırası; süre dolunca sıradaki gelir', () => {
     const S = useToasts.getState(); toastPush({ msg: 'Kaydedildi', key: 'a' }); toastPush({ msg: 'Kaydedildi', key: 'a' }); expect(useToasts.getState().queue.length).toBe(0);
     toastPush({ msg: 'Antrenman başladı', key: 'b' }); toastPush({ msg: 'Bilgi', key: 'c' }); expect(useToasts.getState().cur!.key).toBe('a'); expect(useToasts.getState().queue.length).toBe(2);
-    vi.advanceTimersByTime(3000); expect(useToasts.getState().cur!.key).toBe('b'); // eşit öncelikte eski olan önce
+    vi.advanceTimersByTime(4000); expect(useToasts.getState().cur!.key).toBe('b'); // eşit öncelikte eski olan önce
     toastPush({ msg: 'Sunucu hatası', key: 'e' }); expect(useToasts.getState().cur!.key).toBe('e'); // hata öne geçer
-    vi.advanceTimersByTime(5000); expect(useToasts.getState().cur!.key).toBe('c'); S.clearAll(); expect(useToasts.getState().cur).toBeNull();
+    vi.advanceTimersByTime(4000); expect(useToasts.getState().cur!.key).toBe('c'); S.clearAll(); expect(useToasts.getState().cur).toBeNull();
   });
   it('hızlı akışta kuyruk sınırlı kalır (maç sırasında boğmaz)', () => { for (let i = 0; i < 30; i++) toastPush({ msg: 'Bilgi ' + i, key: 'k' + i }); expect(useToasts.getState().queue.length).toBeLessThanOrEqual(4); });
   it('maç bitince maça bağlı toast silinir; ekran değişince ekrana bağlı silinir; kapatma işlem sonucu değiştirmez', () => {

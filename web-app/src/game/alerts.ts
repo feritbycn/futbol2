@@ -30,7 +30,7 @@ export function classify(msg: string): { mode: 'toast' | 'alert'; sev: Sev; cat:
 interface Persist { pending: Alert[]; hist: Alert[]; fired: Record<string, number>; ackq: string[] }
 let owner = 'local';
 const K = () => `fi.alerts.v1:${owner}`;
-const load = (): Persist => { try { const v = JSON.parse(localStorage.getItem(K()) || 'null'); if (v && Array.isArray(v.pending)) return { pending: v.pending, hist: v.hist || [], fired: v.fired || {}, ackq: v.ackq || [] }; } catch { /* */ } return { pending: [], hist: [], fired: {}, ackq: [] }; };
+const load = (): Persist => { try { const v = JSON.parse(localStorage.getItem(K()) || 'null'); if (v && Array.isArray(v.pending)) return { pending: v.pending.filter((x: Alert) => !String(x?.key).startsWith('n:')) /* eski sürümün onay bekleyen geçici iletileri yeniden açılmasın */, hist: v.hist || [], fired: v.fired || {}, ackq: v.ackq || [] }; } catch { /* */ } return { pending: [], hist: [], fired: {}, ackq: [] }; };
 const save = (p: Persist) => { try { localStorage.setItem(K(), JSON.stringify({ ...p, pending: p.pending.slice(0, MAX_PENDING), hist: p.hist.slice(0, HIST_MAX) })); } catch { /* */ } };
 
 interface St extends Persist { owner: string }
@@ -45,13 +45,23 @@ export function raise(a: { key: string; sev: Sev; cat: ACat; title: string; msg:
   const t = now();
   upd((s) => { const ex = s.pending.find((x) => x.key === a.key); if (ex && a.key.startsWith('srv:')) return s; if (ex) { ex.count += 1; ex.msg = a.msg; ex.at = t; return { ...s, pending: [...s.pending] }; }
     if (s.hist.some((h) => h.key === a.key && h.serverId && h.serverId === a.serverId)) return s;
+    if ((a.sev === 'info' || a.sev === 'time') && s.hist.some((h) => h.key === a.key)) return s; /* gösterilmiş bilgi bildirimi tekrarlanmaz */
     const n: Alert = { id: `${t.toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, key: a.key, sev: a.sev, cat: a.cat, title: a.title, msg: a.msg, go: a.go, params: a.params, at: t, until: a.ttlMs ? t + a.ttlMs : undefined, count: 1, serverId: a.serverId, logo: a.logo, tone: a.tone || (a.sev === 'info' ? 'blue' : a.sev === 'time' ? 'gold' : 'red') };
     return { ...s, pending: [...s.pending, n] }; });
 }
-/** notify() yönlendirici: uyarı niteliğindeyse onaylı pencere, değilse küçük sessiz toast. */
-export function routeNotify(msg: string, lang: 'tr' | 'en' = 'tr'): 'toast' | 'alert' { const c = classify(msg); if (c.mode === 'toast') return 'toast'; raise({ key: `n:${c.cat}:${msg}`, sev: c.sev, cat: c.cat, title: c.title[lang === 'tr' ? 0 : 1], msg, ttlMs: 24 * 3600_000, tone: c.tone }); return 'alert'; }
+/** notify() yönlendirici: kritikse düğmeli üst kart, değilse 4 sn'lik üst bildirim (toastMgr). */
+/* V4.3.209: yalnız kullanıcı müdahalesi isteyen güvenlik/kayıt sorunları onay düğmeli kalır; diğer her şey kısa bildirimdir. */
+const CRITICAL = /güvenlik (uyarı|ihlal|neden|kodu)|security (alert|breach|code)|şüpheli (giriş|işlem)|suspicious|hesab.*(askı|kilit)|account.*(suspend|lock)|kayıt başarısız|save failed/i;
+export function routeNotify(msg: string, lang: 'tr' | 'en' = 'tr'): 'toast' | 'alert' { const c = classify(msg); if (!CRITICAL.test(msg)) return 'toast'; c.sev = 'security'; c.tone = 'red'; raise({ key: `n:${c.cat}:${msg}`, sev: c.sev, cat: c.cat, title: c.title[lang === 'tr' ? 0 : 1], msg, ttlMs: 24 * 3600_000, tone: c.tone }); return 'alert'; }
 /** Sıradaki uyarı: güvenlik > engelleyici > zaman > bilgi; eşit önemde en eski. Canlı maçta güvenlik dışı bekletilir. */
 export function nextAlert(opts: { live?: boolean } = {}): Alert | undefined { const l = [...useAlerts.getState().pending].filter((a) => !a.snoozed && (!opts.live || a.sev === 'security')).sort((a, b) => RANK[a.sev] - RANK[b.sev] || a.at - b.at); return l[0]; }
+/** Kullanıcı müdahalesi gerektiren kritik uyarı (düğmeli). */
+export const isCritical = (a: Alert) => a.sev === 'security';
+export const nextCritical = (): Alert | undefined => useAlerts.getState().pending.filter((a) => !a.snoozed && isCritical(a)).sort((a, b) => a.at - b.at)[0];
+/** Sıradaki kısa bildirim (canlı maçta bekletilir). */
+export const nextSoft = (opts: { live?: boolean } = {}): Alert | undefined => (opts.live ? undefined : useAlerts.getState().pending.filter((a) => !isCritical(a)).sort((a, b) => RANK[a.sev] - RANK[b.sev] || a.at - b.at)[0]);
+/** Uyarının bildirim rengi/kategorisi: gerçek hata kırmızı, başarı yeşil, kupa/ödül altın, bilgi mavi. */
+export function toastCatOf(a: Pick<Alert, 'sev' | 'tone' | 'cat'>): 'error' | 'success' | 'cup' | 'reward' | 'info' { return a.sev === 'blocking' || a.sev === 'security' || a.tone === 'red' ? 'error' : a.tone === 'green' ? 'success' : a.tone === 'gold' ? (a.cat === 'league' ? 'cup' : 'reward') : 'info'; }
 export const pendingCount = () => useAlerts.getState().pending.length;
 /** Tamam: yalnız onay kaydı. Sunucu kaynaklıysa idempotent ack kuyruğuna yazılır (çevrimdışıysa sonra gönderilir). */
 export function ack(id: string) { upd((s) => { const a = s.pending.find((x) => x.id === id); if (!a) return s; return { ...s, pending: s.pending.filter((x) => x !== a), hist: [{ ...a }, ...s.hist], ackq: a.serverId ? [...s.ackq, a.serverId] : s.ackq }; }); }

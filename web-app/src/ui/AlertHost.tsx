@@ -1,4 +1,5 @@
-// V4.0.3 (20): ortak onaylı uyarı penceresi. Dış tıklama / geri / Escape / zaman aşımı / ekran değişimi pencereyi KAPATMAZ; yalnız "Tamam".
+// V4.3.209: uyarılar ekranı karartmaz. Bilgi/başarı/hata üst ortada 4 sn'lik kompakt bildirimdir (toastMgr); yalnız kritik (güvenlik/kayıt) uyarı düğmeli üst kart olarak kalır.
+// Kaçırılan bildirim kaybolmaz: sunucu olayları gelen kutusunda, yerel olaylar Bildirimler günlüğünde durur.
 import React, { useEffect, useRef } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -8,7 +9,8 @@ import * as Eco2 from '../game/eco2';
 import { setEcoRate } from '../game/packs';
 import * as G from '../game/state';
 import * as S from '@fi/shared';
-import { useAlerts, nextAlert, ack, snooze, wake, expire, setOwner, syncServer, careerAlerts, raise } from '../game/alerts';
+import { useAlerts, nextCritical, nextSoft, toastCatOf, ack, snooze, wake, expire, setOwner, syncServer, careerAlerts, raise } from '../game/alerts';
+import { useToasts, toastPush } from '../game/toastMgr';
 import { Icon } from './common';
 import { asset } from './card';
 import * as NL from '../game/notifLog';
@@ -16,7 +18,7 @@ import * as NL from '../game/notifLog';
 const TONE: Record<string, string> = { gold: '#e6c35c', red: '#e0584f', green: '#4cc38a', blue: '#5aa9ff' };
 export function AlertHost() {
   const pending = useAlerts((s) => s.pending); const screen = useStore((s) => s.screen); const go = useStore((s) => s.go); const save = useStore((s) => s.save); const tr = getLang() === 'tr';
-  const live = screen === 'live'; const cur = nextAlert({ live }); const btn = useRef<HTMLButtonElement>(null); const prevWin = useRef<{ periodId: string; open: boolean } | undefined>(undefined);
+  const live = screen === 'live'; const cur = nextCritical(); const toastOn = useToasts((s) => !!s.cur); const btn = useRef<HTMLButtonElement>(null); const prevWin = useRef<{ periodId: string; open: boolean } | undefined>(undefined);
   // hesap bağı + sunucu eşitleme (açılış, görünür olunca, 60 sn)
   useEffect(() => { const tick = () => { setOwner(String(getSess()?.id ?? 'local')); expire(); }; tick(); const t = setInterval(tick, 5000); return () => clearInterval(t); }, []);
   useEffect(() => { const run = () => { if (getSess() && document.visibilityState === 'visible') void syncServer(api as any, tr ? 'tr' : 'en'); }; run(); const t = setInterval(run, 60_000); document.addEventListener('visibilitychange', run); window.addEventListener('online', run); return () => { clearInterval(t); document.removeEventListener('visibilitychange', run); window.removeEventListener('online', run); }; }, [tr]);
@@ -38,11 +40,16 @@ export function AlertHost() {
   useEffect(() => { wake(); }, []); // uygulama yeniden açılınca beklemede kalanlar tekrar görünür
   // kariyer pazarı eşikleri: yalnız oyun içi takvim
   useEffect(() => { if (!save || S.transferMode.alwaysOpen) return; try { const day = Cal.calOf(save).day; const w = S.careerStatus(save.season, day); const ev = careerAlerts({ periodId: w.periodId, kind: w.kind, open: w.open, daysLeft: w.daysLeft, label: w.label }, prevWin.current); prevWin.current = { periodId: w.periodId, open: w.open }; for (const e of ev) raise({ key: e.key, sev: e.sev, cat: 'transfer', title: tr ? 'Transfer dönemi uyarısı' : 'Transfer window alert', msg: tr ? e.msg[0] : e.msg[1], go: 'transfer', tone: 'gold', ttlMs: 7 * 24 * 3600_000 }); } catch { /* */ } }, [save?.season, save && (Cal.calOf(save) as any).day, tr]);
-  useEffect(() => { if (cur) btn.current?.focus(); }, [cur?.id]);
+  // kısa bildirimler: ekranda başka bildirim yokken sıradaki gösterilir ve onaylanmış sayılır (tekrar açılmaz)
+  const [vis, setVis] = React.useState(0); useEffect(() => { const f = () => setVis((n) => n + 1); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
+  useEffect(() => {
+    if (toastOn || live || document.hidden) return; const a = nextSoft({ live }); if (!a) return; const open = a.go ? () => { if (a.serverId) useStore.getState().mutate((x: any) => { NL.markRead(x, [`srv:${a.serverId}`]); }); go(a.go!.split('/')[0] as any, a.params); } : undefined;
+    toastPush({ key: `al:${a.key}`, cat: toastCatOf(a), title: a.title.toLocaleUpperCase(tr ? 'tr-TR' : 'en-US'), msg: a.msg, onOpen: open, logo: a.logo === 'mod' ? asset('branding/mod-logo-512.png') : undefined }); ack(a.id);
+    if (a.serverId) void syncServer(api as any, tr ? 'tr' : 'en'); else if (a.go && useStore.getState().save) useStore.getState().mutate((x: any) => { NL.addEntry(x, { id: `al:${a.key}`, cat: a.cat === 'transfer' ? 'transfer' : a.cat === 'clan' ? 'clan' : a.cat === 'league' ? 'match' : 'system', icon: 'bell', title: a.title, body: a.msg, go: a.go }); });
+  }, [pending, toastOn, live, vis]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) return null;
-  const onKey = (e: React.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } if (e.key === 'Tab') { e.preventDefault(); const bs = Array.from((e.currentTarget as HTMLElement).querySelectorAll('button')) as HTMLButtonElement[]; const i = bs.indexOf(document.activeElement as HTMLButtonElement); bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length]?.focus(); } };
-  const accent = TONE[cur.tone] || TONE.gold; const rest = pending.length - 1;
-  return <div className="alm-back" role="presentation" onKeyDown={onKey}><div className="alm" role="alertdialog" aria-modal="true" aria-labelledby="alm-t" aria-describedby="alm-m" style={{ ['--ac' as any]: accent }}>
+  const accent = TONE[cur.tone] || TONE.gold; const rest = pending.filter((a) => a.sev === 'security').length - 1;
+  return <div className="alm-top" role="presentation"><div className="alm" role="alertdialog" aria-labelledby="alm-t" aria-describedby="alm-m" style={{ ['--ac' as any]: accent }}>
     <div className="alm-h">{cur.logo === 'mod' ? <img className="alm-logo" src={asset('branding/mod-logo-512.png')} alt="" /> : <span className="alm-ic"><Icon name={cur.sev === 'security' || cur.sev === 'blocking' ? 'lock' : 'swap'} size={20} /></span>}<b id="alm-t">{cur.title}</b></div>
     <div className="alm-b" id="alm-m">{cur.msg}{cur.count > 1 ? <span className="mut"> ×{cur.count}</span> : null}</div>
     {rest > 0 && <div className="alm-n">{tr ? `${rest} uyarı daha bekliyor` : `${rest} more waiting`}</div>}

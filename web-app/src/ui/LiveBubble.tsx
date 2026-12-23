@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
-import { useAlerts, nextAlert } from '../game/alerts';
+import { useAlerts, nextCritical } from '../game/alerts';
 import { useLive, startLive, minuteText, groupGoals, setLivePref, hideThisMatch, crestUrl, safeColor, dims, useLiveSize } from '../game/liveBubble';
 import { Icon } from './common';
 
@@ -35,7 +35,7 @@ export function LiveDetail({ m, onClose }: { m: ReturnType<typeof useLive.getSta
 
 export function LiveBubble() {
   const sizeKey = useLiveSize((x) => x.size); const D = dims(); void sizeKey;
-  const tr = getLang() === 'tr'; const live = useLive(); const screen = useStore((s) => s.screen); const save = useStore((s) => s.save); useAlerts((s) => s.pending); const modalOpen = !!nextAlert({ live: screen === 'live' }); const [pos, setPos] = useState(loadPos); const [open, setOpen] = useState(false); const [menu, setMenu] = useState(false);
+  const tr = getLang() === 'tr'; const live = useLive(); const screen = useStore((s) => s.screen); const save = useStore((s) => s.save); useAlerts((s) => s.pending); const modalOpen = !!nextCritical(); const [pos, setPos] = useState(loadPos); const [open, setOpen] = useState(false); const [menu, setMenu] = useState(false);
   const drag = useRef<{ sx: number; sy: number; ox: number; oy: number; moved: boolean; t: any } | null>(null); const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   useEffect(() => { setPos(loadPos()); }, [sizeKey]); useEffect(() => () => { clearTimeout(drag.current?.t); }, []);
   useEffect(() => startLive(), []); useEffect(() => { const f = () => setPos(loadPos()); window.addEventListener('resize', f); window.addEventListener('orientationchange', f); return () => { window.removeEventListener('resize', f); window.removeEventListener('orientationchange', f); }; }, []);

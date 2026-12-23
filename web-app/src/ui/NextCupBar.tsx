@@ -9,7 +9,7 @@ import { getLang } from '../i18n';
 import { Icon } from './common';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 
-const cupMsg = (e?: string) => ({ in_progress: L('Devam eden maç bitmeden kullanılamaz.', 'Not available during a live match.'), no_jumps_left: L('Ücretsiz hakkın kalmadı (0 hak).', 'No free jumps left (0).'), not_authorized: L('Test yetkin yok veya süresi doldu.', 'No active test access.'), offline: L('Sunucuya ulaşılamadı.', 'Server unreachable.'), already: L('Kupa maçı günü zaten geldi.', 'Cup day already reached.') } as Record<string, string>)[e || ''] || L('Şu an atlanamıyor; tekrar dene.', 'Cannot skip right now; try again.');
+const cupMsg = (e?: string) => ({ in_progress: L('Devam eden maç bitmeden kullanılamaz.', 'Not available during a live match.'), no_jumps_left: L('Ücretsiz hakkın kalmadı (0 hak).', 'No free jumps left (0).'), not_authorized: L('Bu işlem şu an kullanılamıyor.', 'Not available right now.'), offline: L('Sunucuya ulaşılamadı.', 'Server unreachable.'), already: L('Kupa maçı günü zaten geldi.', 'Cup day already reached.') } as Record<string, string>)[e || ''] || L('Şu an atlanamıyor; tekrar dene.', 'Cannot skip right now; try again.');
 /** Kupa gününe atla: ücretsiz günlük hak (lig atlamasıyla aynı havuz) veya yetkili test erişimi. Aradaki günler tek tek işlenir; devam eden maçta kapalıdır. */
 function CupJump({ day, fid }: { day: number; fid: string }) {
   const s = useStore((x) => x.save as G.Save), notify = useStore((x) => x.notify); const [js, setJs] = useState<CTm.JumpState | null>(null), [ta, setTa] = useState(false), [busy, setBusy] = useState(false);

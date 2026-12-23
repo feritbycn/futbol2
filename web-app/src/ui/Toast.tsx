@@ -20,16 +20,18 @@ export function ToastIcon({ cat, size = 22 }: { cat: TCat; size?: number }) {
     case 'training': return <svg {...p} {...S}><path d="M3 9.5v5M6 7v10M18 7v10M21 9.5v5M6 12h12" /></svg>;
     case 'discipline': return <svg {...p} {...S}><rect x="6.5" y="3.5" width="11" height="17" rx="2" transform="rotate(8 12 12)" /></svg>;
     case 'diamond': return <svg {...p} {...S}><path d="M6.5 4h11l4 5.5L12 20.5 2.5 9.5zM2.5 9.5h19M9.5 4 8 9.5l4 11 4-11L14.5 4" /></svg>;
+    case 'cup': return <svg {...p} {...S}><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v3.5M8.5 20.5h7M9.5 20.5l.7-3h3.6l.7 3" /></svg>;
     case 'gold': return <GIcon n="coin" size={size} />;
   }
 }
-export function ToastView({ t, onClose }: { t: { id: number; at: number; cat: TCat; title: string; msg: string; value?: string; dur: number; closable: boolean }; onClose?: () => void }) {
+export function ToastView({ t, onClose }: { t: { id: number; at: number; cat: TCat; title: string; msg: string; value?: string; dur: number; closable: boolean; onOpen?: () => void; logo?: string }; onClose?: () => void }) {
   const c = ACCENT[t.cat];
-  return <div className={`tst tst-${t.cat}`} style={{ ['--tc' as any]: c }} role={t.cat === 'error' || t.cat === 'warning' ? 'alert' : 'status'} aria-live={t.cat === 'error' ? 'assertive' : 'polite'}>
-    <span className="tst-ic" aria-hidden><ToastIcon cat={t.cat} /></span>
+  const open = t.onOpen ? () => { onClose?.(); t.onOpen!(); } : undefined;
+  return <div className={`tst tst-${t.cat}${open ? ' tst-go' : ''}`} onClick={open} style={{ ['--tc' as any]: c }} role={t.cat === 'error' || t.cat === 'warning' ? 'alert' : 'status'} aria-live={t.cat === 'error' ? 'assertive' : 'polite'}>
+    <span className="tst-ic" aria-hidden>{t.logo ? <img src={t.logo} alt="" width={22} height={22} /> : <ToastIcon cat={t.cat} />}</span>
     <span className="tst-body"><b className="tst-t">{t.title}</b><span className="tst-m">{t.msg}</span></span>
     {t.value && <span className="tst-v">{t.value}</span>}
-    {t.closable && onClose && <button type="button" className="tst-x" aria-label="Kapat" onClick={onClose}><svg width="14" height="14" viewBox="0 0 24 24" {...S}><path d="m6 6 12 12M18 6 6 18" /></svg></button>}
+    {t.closable && onClose && <button type="button" className="tst-x" aria-label="Kapat" onClick={(e) => { e.stopPropagation(); onClose(); }}><svg width="14" height="14" viewBox="0 0 24 24" {...S}><path d="m6 6 12 12M18 6 6 18" /></svg></button>}
     <i key={`${t.id}:${t.at}`} className="tst-bar" style={{ animationDuration: `${t.dur}ms` }} />
   </div>;
 }

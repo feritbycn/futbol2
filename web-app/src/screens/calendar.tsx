@@ -1,4 +1,4 @@
-import { jumpToMatch } from './matchTimeCard';
+import { jumpToMatch, errTxt } from './matchTimeCard';
 import React, { useMemo, useState } from 'react';
 import * as S from '@fi/shared';
 import { getLang } from '../i18n';
@@ -37,13 +37,13 @@ export function CareerCalendar() {
     <div className="cc-grid">
       <div className="cc-left">
         <div className="cc-card cc-head"><div><small>{L('Kariyer tarihi', 'Career date')}</small><b className="cc-date">{dayLb(today)}</b><small>{L('Sezon', 'Season')} {s.season} · {L('gün', 'day')} {today}</small></div>
-          {nm && <div style={{ textAlign: 'end' }}><small>{L('Sonraki maç', 'Next match')}</small><b className="cc-date">{dayLb(S.matchDay(nm.round))}</b></div>}</div>
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <button className="btn sec cc-btn" disabled={!nm} onClick={async () => { const r = await jumpToMatch(); notify(r.ok ? L('Maç gününe gelindi.', 'Match day reached.') : r.err === 'no_jumps_left' ? L('Bugünkü ücretsiz haklar bitti.', 'No free jumps left today.') : L('Atlanamadı; hak harcanmadı.', 'Could not jump; nothing spent.')); }}><Icon name="ball" size={14} /> {L('Maç Tarihine Git (günlük hak)', 'Go to Match Date (daily jumps)')}</button>
+          {nm && <div className="cc-nx"><small>{L('Sonraki maç', 'Next match')}</small><b className="cc-date">{dayLb(S.matchDay(nm.round))}</b></div>}</div>
+        <div className="cc-act">
+          <button className="btn sec cc-btn" disabled={!nm} onClick={async () => { const r = await jumpToMatch(); notify(r.ok ? L('Maç gününe gelindi.', 'Match day reached.') : errTxt(r.err)); }}><Icon name="ball" size={14} /> {L('Maç Tarihine Git (günlük hak)', 'Go to Match Date (daily jumps)')}</button>
           {nm && S.matchDay(nm.round) <= today && <button className="btn cc-btn" onClick={() => go('prematch')}>{L('Maçı oyna', 'Play match')}</button>}</div>
         <div className="cc-card"><b className="cc-t">{dayLb(sel)}</b>{sel < 0 && <small> · {L('Sezon öncesi', 'Pre-season')}</small>}
           {detail.length === 0 && <div className="sm mut" style={{ marginTop: 4 }}>{L('Bu gün için kayıtlı olay yok.', 'No recorded events for this day.')}</div>}
-          {detail.map((e, i) => <div key={i} className="cc-ev"><span className="cc-ic" style={{ color: ICON[e.kind].c, borderColor: ICON[e.kind].c }}><Icon name={ICON[e.kind].i} size={14} /></span><div className="sp"><b>{e.title}</b>{e.detail && <small>{e.detail}</small>}</div>{e.go && <button className="btn sm sec" onClick={() => go(e.go!)}>{L('Aç', 'Open')}</button>}</div>)}</div>
+          {detail.map((e, i) => <div key={i} className="cc-ev cc-dt"><span className="cc-ic" style={{ color: ICON[e.kind].c, borderColor: ICON[e.kind].c }}><Icon name={ICON[e.kind].i} size={14} /></span><div className="sp"><b>{e.title}</b>{e.detail && <small>{e.detail}</small>}</div>{e.go && <button className="btn sm sec cc-open" onClick={() => go(e.go!)}>{L('Aç', 'Open')}</button>}</div>)}</div>
       </div>
       <div className="cc-right">
         <div className="cc-card">
@@ -52,7 +52,7 @@ export function CareerCalendar() {
             {grid.map((c, i) => { const dots = cellDot(c.day); const out = c.day === null || c.day < 0; return <button key={i} disabled={out} onClick={() => c.day !== null && setSel(c.day)} className={`cc-cell${c.day === sel ? ' sel' : ''}${c.day === today ? ' today' : ''}${c.inMonth ? '' : ' off'}`} aria-label={c.day !== null ? dayLb(c.day) : undefined}>{c.d}<span className="cc-dots">{dots.map((x, k) => <i key={k} style={{ background: ICON[x.kind].c }} />)}</span></button>; })}</div>
           <div className="cc-leg">{KIND_LB().map(([k, lb]) => <span key={k}><i style={{ background: ICON[k].c }} />{lb}</span>)}</div></div>
       </div>
-      <div className="cc-left">
+      <div className="cc-left cc-next">
         <div className="cc-card"><b className="cc-t">{L('Yaklaşan etkinlikler', 'Upcoming events')}</b>{upcoming.length === 0 && <div className="sm mut">{L('Yaklaşan etkinlik yok.', 'Nothing upcoming.')}</div>}
           {upcoming.map((e, i) => <button key={i} type="button" className="cc-ev cc-up" onClick={() => { setSel(e.day); const d = S.dateOf(s.season, e.day); setView({ y: d.getUTCFullYear(), m: d.getUTCMonth() }); }}><span className="cc-ic" style={{ color: ICON[e.kind].c, borderColor: ICON[e.kind].c }}><Icon name={ICON[e.kind].i} size={14} /></span><div className="sp"><b>{e.title}</b><small>{dayLb(e.day)}</small></div></button>)}</div>
         <p className="cc-note">{L('Bu takvim yalnız kişisel kariyer içindir; resmi klan fikstürü, haftalık sıralama ve günlük reklam/klan hakları gerçek saate bağlıdır ve burada değişmez.', 'This calendar is for the personal career only; clan fixtures, weekly ranking and daily ad/clan limits use real time and never change here.')}</p>

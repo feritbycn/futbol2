@@ -44,5 +44,5 @@ describe('V4.0.3 ortak onaylı uyarı sistemi', () => {
     expect(careerAlerts(W(0)).map((x) => x.msg[0])[0]).toContain('1 oyun içi gün'); const cl = careerAlerts(W(0, false), { periodId: 'career:2026-summer', open: true }); expect(cl[0].msg[0]).toContain('kapandı'); expect(careerAlerts(W(0, false), { periodId: 'career:2026-summer', open: true }).length).toBe(0);
     const j = careerAlerts(W(2, true, 'career:2027-winter')); expect(j.length).toBe(1); expect(j[0].msg[0]).toContain('açıldı'); expect(j[0].msg[0]).toContain('3 oyun içi gün'); // birleşik
   });
-  it('notify yönlendirici: uyarı niteliğinde pencere kuyruğuna yazar', () => { expect(routeNotify('Yetersiz bakiye')).toBe('alert'); expect(nextAlert()!.cat).toBe('balance'); expect(routeNotify('Kopyalandı')).toBe('toast'); });
+  it('V4.3.209 notify yönlendirici: yalnız kritik iletiler düğmeli kalır, diğerleri kısa bildirimdir', () => { for (const m of ['Yetersiz bakiye', 'Maç hazır (test yetkisi).', 'Kupa maçı günü geldi', 'Kopyalandı', 'Klan başvurun gönderildi']) expect(routeNotify(m), m).toBe('toast'); expect(nextAlert()).toBeUndefined(); expect(routeNotify('Kayıt başarısız: depolama dolu.')).toBe('alert'); expect(nextAlert()!.sev).toBe('security'); });
 });
