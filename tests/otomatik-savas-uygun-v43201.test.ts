@@ -44,11 +44,10 @@ describe('V4.3.201 uygun üye bekleme hatası', () => {
     const c = await world(8, { buy: 'p1' }); await c.war.findWars(c.us[0]); for (let i = 0; i < 40 && !(await c.war.log.active(c.cid)).length; i++) { c.clock.t += MIN; await c.war.matchmake(); } expect((await c.war.log.active(c.cid)).length).toBe(1);
     await c.buy(); await c.war.paidTick(); expect((await c.aw.whyOf(c.cid))!.code).toBe('members_busy'); expect((await c.q()).length).toBe(0);
   }, 60_000);
-  it('savaş süresi dolana kadar o kadro meşgul (mevcut kural), süre dolunca yeniden aranır; maç kendiliğinden başlamaz', async () => {
+  it('V4.3.206: savaş bitince endAt beklenmeden yeniden aranır; maç kendiliğinden başlamaz', async () => {
     const w = await world(5); await w.buy(); await w.war.paidTick(); let id = ''; for (let i = 0; i < 40 && !id; i++) { w.clock.t += MIN; await w.war.matchmake(); const a = await w.war.log.active(w.cid); if (a.length) id = a[0].id; }
     const war = (await w.war.getWar(id))!; expect(war.matches.length).toBe(0); expect((await w.war.busyOf(w.cid)).length).toBe(5); expect((await w.aw.state(w.cid))!.left).toBe(49);
-    war.status = 'done'; war.doneAt = w.clock.t; war.endAt = w.clock.t + 3600_000; await w.war.log.put(war); await w.war.paidTick(); expect((await w.q()).length).toBe(0); expect((await w.aw.whyOf(w.cid))!.code).toBe('members_busy');
-    w.clock.t += 3600_001; await w.war.paidTick(); expect((await w.q()).length).toBe(1);
+    war.status = 'done'; war.doneAt = w.clock.t; war.endAt = w.clock.t + 3600_000; await w.war.log.put(war); await w.war.paidTick(); expect((await w.q()).length).toBe(1);
     await w.war.paidTick(); expect((await w.q()).length).toBe(1); expect((await w.aw.state(w.cid))!.left).toBe(49);
   }, 60_000);
   it('V4.3.204: gerçek üyeler savaştayken boşta kalan 6 yapay zekâ üyesi beklemez, hemen ikinci ekip aranır', async () => {

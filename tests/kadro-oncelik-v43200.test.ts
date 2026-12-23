@@ -68,6 +68,6 @@ describe('V4.3.200 öncelikli savaş kadrosu: gerçek eşleştirme kadrosuna yan
   it('arayüz: ana sayfaya yönlendirme yok; bildirim ve simge metinleri', () => {
     const ai = readFileSync('web-app/src/screens/clanAiHire.tsx', 'utf8'), ui = readFileSync('web-app/src/ui/ClanBadges.tsx', 'utf8'), cc = readFileSync('web-app/src/screens/clanCenter.tsx', 'utf8');
     expect(ai).not.toContain("go('clanWars')"); expect(cc).toContain('prio.toggle(m.userId)'); expect(ai).toContain('prio.toggle(h.uid)');
-    for (const t of ['Savaş kadrosuna atandı', 'Savaş kadrosuna ata', 'Savaş kadrosundan çıkar', 'Klan savaşlarında öncelikli olarak seçilir']) expect(ui).toContain(t);
+    for (const t of ['Savaş kadrosuna atandı', 'Savaş kadrosuna ata', 'Savaş kadrosundan çıkar', 'Klan savaş kadrosunda']) expect(ui).toContain(t);
   });
 });

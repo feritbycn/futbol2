@@ -21,3 +21,4 @@ export function replayMatch(cfg: MatchConfig, commands: MatchResult['commands'],
 }
 export * from './skorx';
 export * from './rules';
+export * from './steplog';

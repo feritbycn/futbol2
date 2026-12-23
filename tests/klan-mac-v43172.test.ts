@@ -20,7 +20,7 @@ describe('V4.3.172 klan maçı canlı akışı', () => {
     WB.stopWarBg(); const b2 = WB.startWarBg({ key: 'war:test:1', cfg, side: s1.replay.mine, at: now - 300_000 })!; expect(b2.done).toBe(true); expect(b2.e.score).toEqual(final); expect(WB.getActive()).toBeNull(); expect(WB.getAny()).toBe(b2); // bitti: üst çubuktan kalkar
     WB.stopWarBg();
   });
-  it('liste süren maçın sonucunu sızdırmaz; sim sunucu saatine göre başlar', () => { const w = rd('web-app/src/screens/clanWars.tsx'); expect(w).toMatch(/st\[m\.idx\] === 'done'/); expect(w).toMatch(/at: at \|\| /); const l = rd('web-app/src/screens/warLive.tsx'); expect(l).toMatch(/startWarBg/); expect(l).toMatch(/params\.tags/); });
+  it('liste süren maçın sonucunu sızdırmaz; sim sunucu saatine göre başlar', () => { const w = rd('web-app/src/screens/clanWars.tsx'); expect(w).toMatch(/st\[m\.idx\] === 'done'/); expect(w).toMatch(/at: cmds \? 0 : at \|\| /); const l = rd('web-app/src/screens/warLive.tsx'); expect(l).toMatch(/startWarBg/); expect(l).toMatch(/params\.tags/); });
   it('goller ve maç sonu bildirimi arka plan modülünde', () => { const b = rd('web-app/src/game/warBg.ts'); expect(b).toContain('clanToast'); expect(b).toContain('MT.ingest'); /* V4.3.180: normal maç bildirim sistemi */ });
   it('Takımım pitch ölçü geri beslemesi sönümlü', () => { expect(rd('web-app/src/screens/main.tsx')).toMatch(/Math\.abs\(p - h\) >= 6/); });
 });

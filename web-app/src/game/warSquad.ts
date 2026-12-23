@@ -6,6 +6,7 @@ import { api, getSess } from './online';
 import { useStore } from './store';
 import { mySetup, type Save } from './state';
 import * as IR from './injuryRt';
+import * as WB from './warBg';
 import * as Career from './careerHist';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -50,6 +51,8 @@ export function useWarSquadSync() {
   useEffect(() => {
     let live = true; const tick = async () => { if (!live || document.hidden || !getSess() || !useStore.getState().save) return; await syncWarSquad();
       const me = await api<any>('GET', '/api/war/me'); const ids = new Set<string>(); for (const a of (me.data?.actives || []) as any[]) if (a?.id) ids.add(a.id);
+      /* V4.3.206: kendi canlı klan maçım sürüyorsa (uygulama yeniden açıldı / rakip başlattı) üst çubuk skoru ve bildirimler için arka planda izle */
+      { const uid = getSess()?.id; for (const a of (me.data?.actives || []) as any[]) for (const l of (a.lives || []) as any[]) { const p = (a.pairs || [])[l.idx] || []; if (uid && p.includes(uid) && !WB.getActive()) WB.startWarNet({ ref: { warId: a.id, idx: l.idx }, key: `war:${a.id}:${l.idx}`, side: p[0] === uid ? 'home' : 'away', tags: [String(a.A?.tag || 'EV'), String(a.B?.tag || 'DEP')], crests: [a.A?.crest, a.B?.crest] }); } }
       const h = await api<any>('GET', '/api/war/history?n=5'); for (const a of (h.data?.items || []) as any[]) if (a?.id) ids.add(a.id); for (const id of ids) await pullWarFx(id); };
     const t0 = setTimeout(() => void tick(), 4000); const t = setInterval(() => void tick(), 45_000); return () => { live = false; clearTimeout(t0); clearInterval(t); };
   }, []);

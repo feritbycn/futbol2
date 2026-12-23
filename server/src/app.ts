@@ -137,7 +137,7 @@ import { registerClanApply } from './clanApplyRoutes';
 import { registerClan } from './clanRoutes';
 import { GoogleKeys, KeyProvider } from './ssv';
 
-export interface Cfg { founderIds?: number[]; legacyDirectBan?: boolean; oauth?: import('./oauth').OAuthCfg; adminLegacy?: boolean; fcmSender?: FcmSender; playVerifier?: PlayVerifier; jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number; botWaitMs?: number; workerId?: string; leaseMs?: number; tickMs?: number }
+export interface Cfg { /** false: klan savaşı maçları anında sonuçlanır (yalnız test) */ warLive?: boolean; founderIds?: number[]; legacyDirectBan?: boolean; oauth?: import('./oauth').OAuthCfg; adminLegacy?: boolean; fcmSender?: FcmSender; playVerifier?: PlayVerifier; jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number; botWaitMs?: number; workerId?: string; leaseMs?: number; tickMs?: number }
 const NAME_RE = /^[\p{L}\p{N}_.]{3,16}$/u;
 
 /** Sunucu, kulüp kadrosunu KENDİ üretir (istemci kadro gönderemez) → hile engeli. */
@@ -157,7 +157,7 @@ export function createApp(store: Store, cfg: Cfg) {
   const app = express();
   /* Ters vekil (nginx/Cloudflare) arkasında gerçek istemci IP'si: hız sınırları herkesi tek IP saymasın. Varsayılan 1 sıçrama; TRUST_PROXY=0 ile kapatılır, sayı ile ayarlanır. */
   { const tp = process.env.TRUST_PROXY; const n = tp === undefined || tp === '' ? 1 : Number(tp); app.set('trust proxy', Number.isFinite(n) && n >= 0 ? n : 1); }
-  /* V4.3.205: üyelik/kadro/yapay zekâ değişikliğinde (yeni ekip hazır olabilir) Otomatik Savaş araması hemen yeniden denenir; zamanlayıcı yalnız yedektir */
+  /* V4.3.206: üyelik/kadro/yapay zekâ değişikliğinde (yeni ekip hazır olabilir) Otomatik Savaş araması hemen yeniden denenir; zamanlayıcı yalnız yedektir */
   let squadChanged: () => void = () => undefined;
   app.use('/api/clan', (q, r, n) => { if (q.method !== 'GET') r.on('finish', () => { if (r.statusCode < 400) squadChanged(); }); n(); });
   app.use(helmet()); app.use(cors()); app.use((q, r, n) => (q.path.startsWith('/api/cloudsave') || (q.method === 'POST' && (q.path === '/api/feedback' || q.path === '/api/me/ops/backup')) /* kendi daha büyük gövde sınırları var */ ? n() : express.json({ limit: /^\/admin\/lf\/team\/[^/]+\/crest$/.test(q.path) || q.path === '/admin/sponsor/image' ? '600kb' : '50kb' })(q, r, n)));
@@ -183,7 +183,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.205' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.206' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -285,7 +285,7 @@ export function createApp(store: Store, cfg: Cfg) {
   registerSkorx(app, store, auth, admin, cfg.now || Date.now);
   const clans = new ClanService(store, cfg.now || Date.now); clans.names = dnames;
   const contrib = new ClanContrib(store, clans, cfg.now || Date.now);
-  const war = new WarService(clans, store, cfg.now || Date.now); clans.setEligibility(async (cid, tour) => qualification(tour.kind, (await war.leagueOf(cid)).tier, ((await store.kvGet(`qual:${cid}`)) as string[] | undefined) || [])); registerWar(app, war, auth); const autoWar = new AutoWar(store, clans as any, cfg.now || Date.now); registerAutoWar(app, autoWar, auth); const tourney = new TourneyService(clans, war, cfg.now || Date.now);
+  const war = new WarService(clans, store, cfg.now || Date.now); war.liveOn = cfg.warLive !== false; clans.setEligibility(async (cid, tour) => qualification(tour.kind, (await war.leagueOf(cid)).tier, ((await store.kvGet(`qual:${cid}`)) as string[] | undefined) || [])); registerWar(app, war, auth); const autoWar = new AutoWar(store, clans as any, cfg.now || Date.now); registerAutoWar(app, autoWar, auth); const tourney = new TourneyService(clans, war, cfg.now || Date.now);
   const disc = new DiscService(store, cfg.now || Date.now, async (uid) => { const c = await clans.clanOf(uid); if (!c) return false; return (await war.listWars(c.id)).some((w: any) => w.status !== 'done' && ((w.rosterA || []).includes(uid) || (w.rosterB || []).includes(uid))); }, (f) => clans.run(f)); { const cloud = new CloudSave(store, cfg.now || Date.now); cloud.onSaved = (u, d) => { void clanStats.fromSave(u, d).catch(() => undefined); }; registerCloud(app, cloud, auth); }
   const shop = new ShopService(store, () => disc.cfg(), cfg.now || Date.now, cfg.playVerifier); registerShop(app, shop, auth, admin);
   const adfree = new AdFreeService(store, cfg.now || Date.now, cfg.playVerifier, (e) => adminAuth.audit(e)); registerAdFree(app, adfree, auth, admin); registerScreenGates(app, new ScreenGates(store, cfg.now || Date.now, (e) => adminAuth.audit(e)), admin); // V4.3.160: sekme durumları (yakında/bakımda/pasif + geri sayım) // V4.3.154: reklam kaldırma + geçiş reklamı ayarları
@@ -652,9 +652,9 @@ export function createApp(store: Store, cfg: Cfg) {
   war.sims = { list: async () => (await simClans.all()).map((x: any) => ({ sid: x.sid, name: x.name, tag: x.tag, logo: x.logo, level: x.level, members: x.memberCount })) };
   // V4.3.15: klana yapay zekâ oyuncusu alma (klan üye kaydı değişmez; savaşta ek üye olarak görünür)
   const aiHire = new AiHire(store, clans, cfg.now || Date.now); aiHire.audit = (e) => adminAuth.audit(e); aiHire.busy = (cid) => war.busyOf(cid); aiHire.notify = async (u, key, tpl, text) => { await (pushRef as any)?.notify(u, key, { tpl, go: 'clan', params: { name: text } }).catch(() => undefined); };
-  aiHire.clean = chatAi.clean; /* V4.3.205: günlük savaş sınırı kaldırıldı; yönetici panelinde kayıtlı eski değer bir kez 0 (sınırsız) yapılır, sonradan yeniden sınır konabilir */
+  aiHire.clean = chatAi.clean; /* V4.3.206: günlük savaş sınırı kaldırıldı; yönetici panelinde kayıtlı eski değer bir kez 0 (sınırsız) yapılır, sonradan yeniden sınır konabilir */
   void (async () => { if (await store.kvGet('migr:warPerDay0')) return; const c: any = await store.kvGet('cfg:clan'); if (c?.war?.perDay !== undefined) { c.war.perDay = 0; await store.kvPut('cfg:clan', c); } await store.kvPut('migr:warPerDay0', 1); })().catch((e) => console.error('[migr] warPerDay', e));
-  /* V4.3.205: gerçek üyeler başka savaştayken boşta kalan yapay zekâ üyeleri de ekip kurabilsin; kayıtlı eski "min. gerçek oyuncu" bir kez 0 yapılır, yönetici yeniden koyabilir. Ödül koruması (payRule) değişmez */
+  /* V4.3.206: gerçek üyeler başka savaştayken boşta kalan yapay zekâ üyeleri de ekip kurabilsin; kayıtlı eski "min. gerçek oyuncu" bir kez 0 yapılır, yönetici yeniden koyabilir. Ödül koruması (payRule) değişmez */
   void (async () => { if (await store.kvGet('migr:aiMinReal0')) return; const c: any = await store.kvGet('aihire:cfg'); if (c?.minReal) await store.kvPut('aihire:cfg', { ...c, minReal: 0 }); await store.kvPut('migr:aiMinReal0', 1); })().catch((e) => console.error('[migr] aiMinReal', e));
   war.hire = aiHire; { let t: NodeJS.Timeout | undefined; squadChanged = () => { if (t) return; t = setTimeout(() => { t = undefined; war.paidKick(); }, 200); (t as any).unref?.(); }; } clans.seats = (id) => aiHire.seats(id); registerAiHire(app, aiHire, auth, admin, who);
   // V4.3.15 (Aşama 25): klan değiştirme bekleme süresi — yönetim
@@ -673,7 +673,7 @@ export function createApp(store: Store, cfg: Cfg) {
     /* V4.3.167: savaş bitince iki klanın tüm gerçek üyelerine "hazır ver" bildirimi (yeni savaşa hazır olunması için); savaş başına üye başına tek kez */
     for (const cid of [w.a, w.b]) { const cl = await clans.getPublic(cid as number); for (const u of Object.keys(cl?.members || {}).map(Number).filter((x) => x > 0)) await push.notify(u, `wready:${w.id}:${u}`, { tpl: 'clanWarReady', go: 'clan/wars', params: {} }); } };
   /* V4.3.193: ücretli otomatik savaş — savaş motoru bağlantıları, bildirimler, bakım */
-  autoWar.build = 'V4.3.205'; autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
+  autoWar.build = 'V4.3.206'; autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
   war.paidHook = { active: () => autoWar.activeClans(), consume: (cid, wid) => autoWar.consume(cid, wid), rights: (cid) => autoWar.rights(cid), status: (cid, code, extra) => autoWar.setWhy(cid, code, extra) };
   { const prev = war.onWarDone; war.onWarDone = async (w) => { try { await prev?.(w); } finally { try { if (w.aw?.a) await autoWar.complete(w.a, w.id); if (w.aw?.b) await autoWar.complete(w.b, w.id); void Promise.resolve(war.paidTick()).catch(() => undefined); } catch { /* sayaç hatası savaş sonucunu bozmaz */ } } }; }
   { const t = setInterval(() => { void (async () => { try { await autoWar.tick(); await war.paidTick(); } catch (e) { console.error('auto-war-paid', e); } })(); }, 15_000); (t as any).unref?.(); }

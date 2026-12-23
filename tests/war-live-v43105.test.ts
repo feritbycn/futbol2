@@ -29,6 +29,6 @@ describe('V4.3.105 klan savaşı canlı ekranda oynar', () => {
     const c = rd('web-app/src/screens/clanWars.tsx'); expect(c).toContain("go('warLive'"); expect(c).toContain('WL.warCfgOk'); expect(c).toContain("matchState(myM, now) !== 'done'"); expect(c).toContain("go('replay', { key })"); expect(c).toContain('liveOpened'); expect(c).toContain("m && liveOpened ? L('Maç başladı.'");
     expect(rd('web-app/src/App.tsx')).toContain('warLive: WarLive');
     const w = rd('web-app/src/screens/warLive.tsx'); expect(w).not.toContain('matchservice'); expect(w).not.toMatch(/mutate\(|persist\(|finishMyMatch/); expect(w).toContain('İstatistikler'); expect(w).toContain('Olay Akışı'); expect(w).toContain('startRenderLoop');
-    expect(rd('server/src/war.ts')).toContain('yalnız elle oynanan maçta saklanır');
+    expect(rd('server/src/war.ts')).toContain('elle ve otomatik maçlarda sıkıştırılmış saklanır');
   });
 });

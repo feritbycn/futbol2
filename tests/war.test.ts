@@ -148,9 +148,8 @@ describe('savaş HTTP uçları (gerçek sunucu)', () => {
     w.clock.t += 31 * 60_000; await w.war.advance(); expect(reminded.length).toBe(8); expect(reminded).not.toContain(ua); expect((await w.war.getWar(id))!.status).toBe('locked');
     w.clock.t += 15 * 60_000; await w.war.advance(); const fin = (await w.war.getWar(id))!; expect(fin.status).toBe('done'); expect(fin.matches.length).toBe(5); expect(fin.matches.filter((m: any) => m.auto).length).toBe(4);
     expect(fin.result!.tablePointsA + fin.result!.tablePointsB).toBeGreaterThanOrEqual(2);
-    // aynı oyuncu bir saatlik savaş dönemi bitmeden yeni savaşa giremez
-    expect(await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5))).toEqual({ error: 'not_enough_free' });
-    w.clock.t += 15 * 60_000; expect(await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5))).toMatchObject({ ok: true });
+    // V4.3.206: savaş gerçekten bitince üyeler hemen serbest (planlanan endAt beklenmez)
+    expect(fin.endAt!).toBeGreaterThan(w.clock.t); expect(await w.war.busyOf(w.clans[0].id)).toEqual([]); expect(await w.war.queueWar(w.clans[0].users[0], 5, w.clans[0].users.slice(0, 5))).toMatchObject({ ok: true });
   });
   it('87. aşama: puan 3/1/0, eşit puanda gol averajı, o da eşitse beraberlik', () => {
     const m = (ga: number, gb: number) => ({ a: 1, b: 2, ga, gb, pa: S.matchPoints(ga, gb), pb: S.matchPoints(gb, ga), seed: 'x' });

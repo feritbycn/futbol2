@@ -8,7 +8,7 @@ export interface SubViewProps {
   matchId: string; getActiveMatchId: () => string | undefined; finished: boolean;
   active: SubLine[]; bench: SubLine[]; byId: Map<string, any>; subsLeft: number; tr: boolean;
   isOn?: (id: string) => boolean;
-  onApply: (outId: string, inId: string) => { ok: boolean; error?: string };
+  onApply: (outId: string, inId: string) => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
   onClose: () => void;
 }
 const ROW = (pos: string) => (pos === 'GK' ? 0 : /^(CB|LB|RB|LWB|RWB|SW|DF)/.test(pos) ? 1 : /^(CDM|CM|CAM|LM|RM|DM|AM|MF)/.test(pos) ? 2 : 3);
@@ -38,7 +38,7 @@ export function SubView(P: SubViewProps) {
     const o = s.kind === 'out' ? s.id : tid, i = s.kind === 'in' ? s.id : tid; const r = reason(o, 'out') || reason(i, 'in'); if (r) { setMsg(r); return; } pair(o, i);
   };
   const key = (e: React.KeyboardEvent, id: string, kind: 'out' | 'in') => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(id, kind); } };
-  const apply = () => { if (busy || !out || !inn) return; const r = reason(out, 'out') || reason(inn, 'in'); if (r) return setMsg(r); setBusy(true); const res = P.onApply(out, inn); setTimeout(() => setBusy(false), 350); if (res.ok) { setOut(''); setInn(''); setMsg(L('Değişiklik yapıldı.', 'Substitution made.')); } else setMsg(err(res.error)); };
+  const apply = () => { if (busy || !out || !inn) return; const r = reason(out, 'out') || reason(inn, 'in'); if (r) return setMsg(r); setBusy(true); const fin = (res: { ok: boolean; error?: string }) => { setTimeout(() => setBusy(false), 350); if (res.ok) { setOut(''); setInn(''); setMsg(L('Değişiklik yapıldı.', 'Substitution made.')); } else setMsg(err(res.error)); }; const res0 = P.onApply(out, inn); if (res0 instanceof Promise) void res0.then(fin, () => fin({ ok: false })); else fin(res0); };
   const rows = [0, 1, 2, 3].map((r) => P.active.filter((l) => ROW(l.pos) === r));
   const card = (l: SubLine, kind: 'out' | 'in') => { const p = P.byId.get(l.id); if (!p) return null; const sel = (kind === 'out' ? out : inn) === l.id; const bad = !!(p.injury || p.suspension > 0);
     return <div key={l.id} role="button" tabIndex={0} data-sub-id={l.id} data-sub-kind={kind} aria-pressed={sel} aria-label={`${p.name} ${l.pos} ${p.ovr} ${l.fit}%`} className={`sv-c${sel ? ' sel' : ''}${bad ? ' bad' : ''}${drag?.id === l.id ? ' drg' : ''}`} onPointerDown={(e) => down(e, l.id, kind)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { st.current = null; setDrag(null); }} onKeyDown={(e) => key(e, l.id, kind)}>

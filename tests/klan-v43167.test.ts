@@ -79,7 +79,7 @@ describe('klan rolleri (V4.3.167)', () => {
   it('rozet ve kadro simgesi: 6 şeffaf WebP, rol kimliği sunucu rolünden; kadro simgesi rolden ayrı; dosya adı yetki kaynağı değil', async () => {
     for (const f of ['baskan', 'baskan_yardimcisi', 'savas_sorumlusu', 'finans_sorumlusu', 'klan_moderatoru', 'uye', 'kadro']) expect(existsSync(new URL(`../web-app/public/assets/klan-rol/${f}.webp`, import.meta.url))).toBe(true);
     const ui = rd('web-app/src/ui/ClanBadges.tsx'); expect(ui).toContain('SquadIcon'); expect(ui).toContain('Savaş kadrosunda'); expect(ui).toContain("'/api/war/in-war'"); expect(ui).not.toMatch(/perms|can\(/);
-    const cc = rd('web-app/src/screens/clanCenter.tsx'); expect(cc).toContain('<RoleBadge role={m.role}'); expect(cc).toContain('squad.has(m.userId)'); expect(cc).toContain('Yetkiyi düzenle'); expect(cc).not.toContain("'Terfi ettir'");
+    const cc = rd('web-app/src/screens/clanCenter.tsx'); expect(cc).toContain('<RoleBadge role={m.role}'); expect(cc).toContain('prio.ids.has(m.userId)'); expect(cc).toContain('Yetkiyi düzenle'); expect(cc).not.toContain("'Terfi ettir'");
     const { svc, ids } = await setup(3); expect(S.ROLE_BADGE[S.normRole('war')]).toBe('savas_sorumlusu'); void svc; void ids;
   });
   it('savaş kadrosu sunucuda doğrulanır: yalnız aktif/yaklaşan savaş veya aramadaki ekip üyeleri', () => {

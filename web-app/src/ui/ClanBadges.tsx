@@ -49,15 +49,14 @@ export function useSquad(): Set<number> {
   return React.useMemo(() => new Set(ids), [ids]);
 }
 
-/** V4.3.200: elle atanan öncelikli savaş kadrosu simgesi (savaş kadrosu görseliyle uyumlu, altın yıldızlı). */
+/** Savaş kadrosuna atanan üyenin simgesi: adın yanında yalnız bu logo görünür; dokununca açıklama çıkar. */
 export function PrioIcon({ size = 20 }: { size?: number }) {
-  const [open, setOpen] = useState(false); const btn = React.useRef<HTMLButtonElement>(null);
-  const tip = T('Klan savaşlarında öncelikli olarak seçilir', 'Picked first for clan wars');
+  const [open, setOpen] = useState(false); const btn = React.useRef<HTMLButtonElement>(null); const tip = T('Klan savaş kadrosunda', 'In the clan war squad');
   return <span className="rb-wrap" style={{ position: 'relative', display: 'inline-flex' }}>
-    <button ref={btn} type="button" className="rb-btn rb-prio" aria-label={tip} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
-      <img className="rb-img rb-squad" src="./assets/klan-rol/kadro.webp" width={size} height={size} alt={T('Öncelikli savaş kadrosu', 'Priority war squad')} draggable={false} loading="lazy" /><i aria-hidden="true">★</i>
+    <button ref={btn} type="button" className="rb-btn" aria-label={tip} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>
+      <img className="rb-img rb-squad" src="./assets/klan-rol/kadro.webp" width={size} height={size} alt={tip} draggable={false} loading="lazy" />
     </button>
-    {open && <PortalTip anchor={btn.current} onClose={() => setOpen(false)}><b>{T('Öncelikli savaş kadrosu', 'Priority war squad')}</b><small>{tip}</small></PortalTip>}
+    {open && <PortalTip anchor={btn.current} onClose={() => setOpen(false)}><b>{tip}</b></PortalTip>}
   </span>;
 }
 

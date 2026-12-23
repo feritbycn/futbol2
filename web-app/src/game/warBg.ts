@@ -5,10 +5,11 @@ import { MatchEngine, type MatchConfig, type Frame, type MatchEvent } from '@fi/
 import { getLang } from '../i18n';
 import { useStore } from './store';
 import * as MT from './matchToasts';
+import { RemoteMatch, type NetRef } from './warNet';
 
 export const WAR_LIVE_MS = 120_000; export const WAR_TICKS = 900; // clanWars.LIVE_MS ile aynı: maç 2 dk gerçek süre
 export interface WarBgSide { short: string; name: string; crest?: any }
-export interface WarBg { key: string; cfg: MatchConfig; side: 'home' | 'away'; title: string; at: number; skew: number; e: MatchEngine; prev: Frame; cur: Frame; evs: MatchEvent[]; ticks: number; done: boolean; readonly acc: number; home: WarBgSide; away: WarBgSide; notified: boolean }
+export interface WarBg { key: string; cfg: MatchConfig; side: 'home' | 'away'; title: string; at: number; skew: number; e: MatchEngine; /** V4.3.206: sunucuda canlı süren maç (varsa `e` onun görünümüdür) */ net?: RemoteMatch; tags?: [string, string]; prev: Frame; cur: Frame; evs: MatchEvent[]; ticks: number; done: boolean; readonly acc: number; home: WarBgSide; away: WarBgSide; notified: boolean }
 let cur: WarBg | null = null; let timer: any = null; let ver = 0; const subs = new Set<() => void>();
 const bump = () => { ver++; subs.forEach((f) => f()); };
 export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
@@ -38,7 +39,7 @@ function advance(b: WarBg, silent: boolean) {
   bump();
 }
 export function startWarBg(p: { key: string; cfg: MatchConfig; side: 'home' | 'away'; title?: string; at?: number; skew?: number; tags?: [string, string]; crests?: [any, any] }): WarBg | null {
-  if (cur && cur.key === p.key) return cur;
+  if (cur && cur.key === p.key && !cur.net) return cur; cur?.net?.stop();
   try {
     const c: any = JSON.parse(JSON.stringify(p.cfg)); for (const k of ['home', 'away'] as const) { c[k].short ||= String(c[k].name || k).slice(0, 3).toUpperCase(); c[k].color ||= k === 'home' ? '#2b6cb0' : '#c53030'; }
     const homeShort = p.tags?.[0] ? String(p.tags[0]).toUpperCase() : c.home.short, awayShort = p.tags?.[1] ? String(p.tags[1]).toUpperCase() : c.away.short;
@@ -51,4 +52,14 @@ export function startWarBg(p: { key: string; cfg: MatchConfig; side: 'home' | 'a
     return b;
   } catch { return null; }
 }
-export const stopWarBg = () => { if (timer) clearInterval(timer); timer = null; cur = null; bump(); };
+/** Sunucuda canlı süren klan maçını izlemeye başlar (aynı maç ikinci kez açılmaz). */
+export function startWarNet(p: { ref: NetRef; key: string; side: 'home' | 'away'; title?: string; tags?: [string, string]; crests?: [any, any] }): WarBg {
+  if (cur && cur.key === p.key && cur.net) { if (p.crests?.[0]) { cur.home.crest = p.crests[0]; cur.away.crest = p.crests[1]; } return cur; } cur?.net?.stop(); if (timer) clearInterval(timer);
+  let b: WarBg; const net: RemoteMatch = new RemoteMatch(p.ref, (evs) => clanToast(b, evs), bump); const team = (k: 0 | 1) => ({ name: p.tags?.[k] || '', short: String(p.tags?.[k] || (k ? 'DEP' : 'EV')).toUpperCase(), color: k ? '#c53030' : '#2b6cb0', lineup: [], bench: [] });
+  b = { key: p.key, cfg: { id: p.key, seed: 0, home: team(0), away: team(1) } as any, side: p.side, title: p.title || (tr() ? 'Klan Savaşı' : 'Clan War'), at: 0, skew: 0, e: net as any, net, tags: p.tags, get prev() { return net.prev; }, set prev(_v) { /* sunucu kareleri */ }, get cur() { return net.cur; }, set cur(_v) { /* */ }, get evs() { return net.evs; }, set evs(_v) { /* */ }, ticks: 0, get done() { return net.done; }, set done(_v) { /* */ }, get acc() { return Math.min(1, net.acc); }, home: { short: team(0).short, name: '', crest: p.crests?.[0] }, away: { short: team(1).short, name: '', crest: p.crests?.[1] }, notified: false } as WarBg;
+  cur = b; net.start(); timer = setInterval(() => { const x = cur; if (!x?.net || x.net.done) { clearInterval(timer); timer = null; bump(); return; } if (x.net.info && !x.home.name) { x.home.name = x.net.info.home.name; x.away.name = x.net.info.away.name; (x.cfg.home as any).name = x.home.name; (x.cfg.away as any).name = x.away.name; } x.net.pump(); bump(); }, 250);
+  bump(); return b;
+}
+/** Ekranı açmak için gereken parametreler (üst çubuk ve bildirim dokunuşu ortak). */
+export const openParams = (b: WarBg) => ({ cfg: b.cfg, side: b.side, title: b.title, key: b.key, at: b.at, skew: b.skew, tags: [b.home.short, b.away.short] as [string, string], crests: [b.home.crest, b.away.crest] as [any, any], ...(b.net ? { net: b.net.ref } : {}) });
+export const stopWarBg = () => { cur?.net?.stop(); if (timer) clearInterval(timer); timer = null; cur = null; bump(); };

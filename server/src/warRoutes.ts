@@ -2,7 +2,7 @@ import express from 'express';
 import { z } from 'zod';
 import { WarService } from './war';
 
-const code = (e: string) => (e === 'in_match' || e === 'rate_limited' ? 429 : e === 'forbidden' || e === 'not_in_roster' ? 403 : e === 'not_found' || e === 'no_clan' || e === 'not_member' ? 404 : e === 'already_queued' || e === 'player_busy' || e === 'not_enough_free' || e === 'war_active' || e === 'daily_limit' || e === 'locked' || e === 'already_played' ? 409 : 400);
+const code = (e: string) => (e === 'in_match' || e === 'rate_limited' ? 429 : e === 'forbidden' || e === 'not_in_roster' ? 403 : e === 'not_found' || e === 'no_clan' || e === 'not_member' ? 404 : e === 'already_queued' || e === 'player_busy' || e === 'not_enough_free' || e === 'war_active' || e === 'daily_limit' || e === 'locked' || e === 'already_played' || e === 'ended' || e === 'cooldown' ? 409 : 400);
 export function registerWar(app: express.Express, war: WarService, auth: express.RequestHandler) {
   const R = express.Router(); R.use(auth);
   const uid = (req: express.Request) => (req as any).user.id as number;
@@ -19,6 +19,9 @@ export function registerWar(app: express.Express, war: WarService, auth: express
   R.get('/in-war', async (req, res) => send(res, await war.squadOf(uid(req))));
   R.post('/find', async (req, res) => send(res, await war.findWars(uid(req))));
   R.get('/:id/replay/:idx', async (req, res) => send(res, await war.replayOf(uid(req), req.params.id, Number(req.params.idx) || 0)));
+  /* V4.3.206: canlı klan maçı */
+  R.get('/:id/live/:idx', async (req, res) => { res.setHeader('Cache-Control', 'no-store'); const sn = req.query.since === undefined ? NaN : Number(req.query.since); send(res, await war.liveView(uid(req), req.params.id, Number(req.params.idx) || 0, sn)); });
+  R.post('/:id/live/:idx', async (req, res) => { const b = body(z.discriminatedUnion('act', [z.object({ act: z.literal('cmd'), cmd: z.record(z.any()) }), z.object({ act: z.literal('speed'), sp: z.union([z.literal(1), z.literal(2), z.literal(4)]) }), z.object({ act: z.literal('pause'), on: z.boolean() }), z.object({ act: z.literal('continue') }), z.object({ act: z.literal('skip') })]), req, res); if (b) send(res, await war.liveAct(uid(req), req.params.id, Number(req.params.idx) || 0, b as any)); });
   R.get('/me', async (req, res) => send(res, await war.me(uid(req))));
   R.get('/stats', async (req, res) => send(res, await war.stats(uid(req), req.query.period === 'wk' ? 'wk' : 'all')));
   R.get('/history', async (req, res) => send(res, await war.historyOf(uid(req), Number(req.query.n) || 20, Number(req.query.before) || undefined)));

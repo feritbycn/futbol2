@@ -22,7 +22,7 @@ export function MatchToast() {
   const screenNow = useStore((x) => x.screen);
   useEffect(() => { if (!t || document.hidden) return; const k = SND[t.kind] ?? (screenNow !== 'live' && t.snd && EVSND.has(t.snd) ? t.snd : undefined); if (!k) return; const st = useStore.getState().save?.settings as any; if (st) { setSfxEnabled(!!st.sound); setCrowdEnabled(st.crowd !== false); if (st.vol) setVolumes(st.vol); } playEvent(k, 'notif'); }, [t?.id]);
   const sv = useStore((x) => x.save); const mineP = t?.pid && sv ? (sv as any).players?.some((q: any) => q.id === t.pid) : false; const canOpen = !!mineP || !!t?.clan; const go = useStore((x) => x.go);
-  const openP = () => { if (t?.clan) { const wb = WB.getAny(); MT.dismissCurrent(); if (wb) go('warLive', { cfg: wb.cfg, side: wb.side, title: wb.title, key: wb.key, at: wb.at, skew: wb.skew, tags: [wb.home.short, wb.away.short] }); return; } if (t?.pid) { MT.dismissCurrent(); go('roster', { pid: t.pid }); } };
+  const openP = () => { if (t?.clan) { const wb = WB.getAny(); MT.dismissCurrent(); if (wb) go('warLive', WB.openParams(wb)); return; } if (t?.pid) { MT.dismissCurrent(); go('roster', { pid: t.pid }); } };
   if (!t) return null;
   if (t.sub) return <div className="mt-layer" style={lay} aria-live="polite" role="status"><SubCard key={t.id} t={t} out={out} /></div>;
   if (t.vv) { const v = t.vv; return <div className="mt-layer" style={lay} aria-live="polite" role="status"><div key={t.id} className={`mt mt-var vt-${v.tone}${out ? ' mt-out' : ''}${VC.cfg.animations ? ' vt-anim' : ''}`} data-kind={t.kind} style={{ ['--vd' as any]: `${t.dur}ms` }}>
