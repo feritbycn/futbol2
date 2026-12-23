@@ -62,6 +62,8 @@ async function pushClub(api: any, s: Save) {
     const sig = JSON.stringify(body); if (sig === lastClubSig) return; const r = await api('POST', '/api/club', body); if (r.ok || (r as any).status === 409) lastClubSig = sig; /* 409: kulüp adı başkasında; aynı istek tekrar tekrar denenmez (ad değişince yeniden denenir) */
   } catch { /* sessiz: bir sonraki eşitlemede yeniden denenir */ }
 }
+/** Bu oturumda en az bir eşitleme denemesi sonuçlandı mı (görsel sıra bunu bekler). */
+let tried = false; export const syncDone = () => tried;
 export async function syncNow(): Promise<boolean> {
   if (busy || isSyncLocked()) return false; busy = true;
   try {
@@ -74,7 +76,7 @@ export async function syncNow(): Promise<boolean> {
     try { const c = await api<any>('GET', '/api/clan/me'); if (c.ok && c.data && 'clan' in c.data) { const C = await import('./club'); if (!active()) return false; const k = c.data.clan; const cur: any = s.clan; if (String(cur?.id || '') !== String(k?.id || '') || cur?.crest !== k?.crest) useStore.getState().mutate((x: any) => C.syncClan(x, k ? { id: k.id, name: k.name, tag: k.tag, crest: k.crest, memberCount: k.memberCount ?? Object.keys(k.members || {}).length, leaderId: k.leaderId } : null)); } } catch { /* sonraki eşitlemede */ } // üst bölümdeki klan adı, klan ekranı açılmadan da günceldir
     try { await (await import('./autoWar')).applyDebits(); } catch { /* Otomatik Savaş düşümü eşitlemeyi engellemez */ }
     if (!active()) return false; const r = await api<any>('POST', '/api/me/ops/sync', summary(useStore.getState().save || s)); if (active() && r.ok && Array.isArray(r.data?.directives)) await applyDirectives(r.data.directives); return r.ok;
-  } catch { return false; } finally { busy = false; }
+  } catch { return false; } finally { busy = false; tried = true; }
 }
 let lastBackup = 0, lastBackupOwner = '';
 export async function backupNow(force = false): Promise<boolean> {

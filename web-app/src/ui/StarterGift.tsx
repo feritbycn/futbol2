@@ -1,3 +1,4 @@
+import { useTurn } from '../game/present';
 import { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { api, getSess } from '../game/online';
@@ -17,7 +18,8 @@ export function StarterGift() {
       if (r.data?.granted) { try { localStorage.setItem(key, '1'); } catch { /* */ } await D.syncInventory().catch(() => false); if (live) setOpen(true); }
     })(); return () => { live = false; };
   }, [has]);
-  if (!open) return null;
+  const live = useStore((x) => x.screen === 'live'); const turn = useTurn('starter', open && !live);
+  if (!open || !turn) return null;
   return <div className="modal swl-wrap" role="dialog" aria-modal="true" aria-label={L('Hoş Geldin Menajer!', 'Welcome, Manager!')}><div className="swl sg-card">
     <div className="sg-ic" aria-hidden><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10h16v10H4V10ZM3 7h18v3H3V7ZM12 7v13M12 7c-2.5 0-4-1-4-2.5S10.5 2 12 5c1.5-3 4-2.5 4-.5S14.5 7 12 7Z" /></svg></div>
     <h3>{L('Hoş Geldin Menajer!', 'Welcome, Manager!')}</h3>

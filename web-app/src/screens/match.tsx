@@ -1,3 +1,4 @@
+import { useTurn } from '../game/present';
 import * as FIN from '../game/finReport';
 import { toastPush, useToasts } from '../game/toastMgr';
 import { tacticSpec } from '../game/toastSpecs';
@@ -362,17 +363,18 @@ export function SeasonEnd() {
   const first = res && !res.celebSeen && auto ? res.ach[0] : null; const items = res ? PF.checklist(s) : []; const ni = res ? PF.nextInfo(s) : null; const lgn = (n: { tr: string; en: string }) => n[getLang() === 'en' ? 'en' : 'tr'];
   /* V4.3.97: resmî lig şampiyonluğu → cinsiyete uygun şampiyonluk videosu (bir kez); bitince/atlanınca mevcut kutlama + sonuç ekranı */
   const cvKey = first && first.kind === 'champion' ? `league:${first.season}` : null; const cvBusy = useSyncExternalStore(CV.subscribe, CV.version) >= 0 && !!CV.current(); const cvPending = !!cvKey && !CV.played(s, cvKey) && !!CV.genderOf(s);
-  useEffect(() => { if (cvKey && cvPending) CV.playReal(s, cvKey, (fn) => mut(fn as any)); }, [cvKey, cvPending]);
+  const celebTurn = useTurn('season', !!first); // V4.3.218: kutlama → (ödül efekti) → finans raporu; aynı anda tek pencere
+  useEffect(() => { if (celebTurn && cvKey && cvPending) CV.playReal(s, cvKey, (fn) => mut(fn as any)); }, [celebTurn, cvKey, cvPending]);
   /* V4.3.116: sezon sonu finans raporu — şampiyonluk videosu/kutlamasından SONRA otomatik, bir kez; sonra sekmeden tekrar açılabilir */
   const celebDone = !!res && (!first || !!res.celebSeen) && !cvPending && !cvBusy;
-  useEffect(() => { if (celebDone && finRep && !(res as any).finSeen) setFinOpen(true); }, [celebDone, !!finRep]);
+  const finWant = celebDone && !!finRep && !(res as any).finSeen; const finTurn = useTurn('seasonFin', finWant || finOpen); useEffect(() => { if (finTurn && finWant) setFinOpen(true); }, [finTurn, finWant]);
   const closeFin = () => { setFinOpen(false); mut((x: G.Save) => { const r = SF.seasonRes(x) as any; if (r) r.finSeen = true; }); };
   const card = <div className="card center"><div className="big gold">{sum.rank}.</div>{sum.champion && <h2><Icon name="trophy" size={22} /> {t('league.champion')}</h2>}{sum.promoted && <h3 style={{ color: 'var(--green)' }}>{t('league.promoted')}</h3>}{sum.relegated && <h3 style={{ color: 'var(--red)' }}>{t('league.relegated')}</h3>}
     <p>{L2(sum.champion ? 'Şampiyonluk Ödülü' : 'Lig Ödülü', sum.champion ? 'Championship Prize' : 'League Prize')}: <Icon name="coin" size={14} /> {sum.prize.toLocaleString()}{res ? <b style={{ color: 'var(--green)' }}> · {L2('Hesaba aktarıldı', 'Credited')}</b> : <span className="mut sm"> · {L2('Sezonu tamamlayınca hesaba geçer', 'credited when you finish the season')}</span>}</p></div>;
   return (
     <Page title={t('league.seasonEnd')}>
       {finOpen && finRep && <SeasonFinanceReport rep={finRep} save={s} onClose={closeFin} onContinue={() => { closeFin(); begin(); }} />}
-      {first && !cvPending && !cvBusy && <SeasonCelebration ach={first} credited onDone={() => { setAuto(false); mut((x: G.Save) => { SF.markCelebSeen(x); }); }} />}
+      {first && celebTurn && !cvPending && !cvBusy && <SeasonCelebration ach={first} credited onDone={() => { setAuto(false); mut((x: G.Save) => { SF.markCelebSeen(x); }); }} />}
       {replay && <SeasonCelebration ach={replay} credited replay onDone={() => setReplay(null)} />}
       {!res ? <>{card}{G.pendingUserDay(s) !== undefined && <><div className="card sm" style={{ borderColor: 'var(--gold)' }}>{L2('Lig bitti ama kupa maçların sürüyor: yeni sezona geçmeden önce kalan kupa maçlarını oyna.', 'The league is over but your cup run continues: play your remaining cup matches first.')}</div><NextCupBar /></>}<button className="btn full" disabled={G.pendingUserDay(s) !== undefined} onClick={close}>{L2('Sezonu Tamamla ve Ödülleri Al', 'Finish season & collect rewards')}</button></> :
       <><div className="pp3">

@@ -14,6 +14,6 @@ describe('V3 Aşama 15: kupa görselleri', () => {
     const css = src('web-app/src/styles.css'); expect(css).toMatch(/\.tro img\{[^}]*object-fit:contain/); expect(css).not.toMatch(/\.tro img\{[^}]*background/);
   });
   it('müze: altı kart, sayım gerçek arşivden, kazanılmayan silüet + nasıl kazanılır; kutlama tek sefer', () => {
-    const m = src('web-app/src/screens/cupMuseum.tsx'); expect(m).toContain("a.place === 'champion'"); expect(m).toContain('dim={!n}'); expect(m).toContain('HOW'); const a = src('web-app/src/App.tsx'); expect(a).toContain('seenTrophies');
+    const m = src('web-app/src/screens/cupMuseum.tsx'); expect(m).toContain("a.place === 'champion'"); expect(m).toContain('dim={!n}'); expect(m).toContain('HOW'); const a = src('web-app/src/ui/Presenter.tsx'); expect(a).toContain('seenTrophies');
   });
 });

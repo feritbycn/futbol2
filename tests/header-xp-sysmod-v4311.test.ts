@@ -10,7 +10,7 @@ describe('V4.3.11 üst bölüm XP, uyarı kapısı, moderatör logosu', () => {
     expect(r('web-app/src/styles.css')).toMatch(/\.hc-xp i\{[^}]*transition:width/);
   });
   it('uyarı ve efekt pencereleri açılış ekranı bitmeden gösterilmez', () => {
-    const a = r('web-app/src/App.tsx'); expect(a).toMatch(/\{booted && <><RewardPopup \/>[^]*<AlertHost \/>/); expect(a).toContain("screen === 'splash'"); expect(a).toMatch(/\{booted && <><FxOverlay/);
+    const a = r('web-app/src/App.tsx'); expect(a).toMatch(/\{booted && <><RewardPopup \/>[^]*<AlertHost \/>/); expect(a).toContain('useStartupGate(screen'); expect(r('web-app/src/ui/Presenter.tsx')).toContain("screen === 'splash'"); expect(a).toMatch(/\{booted && <><FxOverlay/);
   });
   it('kullanıcı adı arayüzde gösterilmez (hesap/kimlik verisi silinmez)', () => {
     for (const f of ['managerHome', 'saveSafety', 'account']) expect(r(`web-app/src/screens/${f}.tsx`)).not.toMatch(/<b>\{(s|sess)\.username\}<\/b>|: \{sess\.username\}/);

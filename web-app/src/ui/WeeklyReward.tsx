@@ -1,4 +1,5 @@
 // Aşama 93: haftalık sıralama ödülü penceresi. Ödül sunucuda "verildi" kaydıdır; "Ödülü Al" tek sunucu işlemiyle alınır ve bakiye yerelde YALNIZ BİR KEZ eklenir (save.wkApplied[id]).
+import { useTurn } from '../game/present';
 import * as NL from '../game/notifLog';
 import React, { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
@@ -33,7 +34,8 @@ export function WeeklyReward() {
     };
     void poll(); const i = setInterval(() => void poll(), 60_000); return () => { live = false; clearInterval(i); };
   }, []);
-  if (!it) return null; const isMod = it.kind === 'mod';
+  const live = useStore((x) => x.screen === 'live'); const turn = useTurn('weekly', !!it && !live);
+  if (!it || !turn) return null; const isMod = it.kind === 'mod';
   const claim = async () => { if (busy) return; setBusy(true); const r = await api<any>('POST', `/api/rankings/rewards/claim/${encodeURIComponent(it.id)}`, {}); setBusy(false); if (r.ok) { applyOnce(r.data.reward); setDone(true); useStore.getState().mutate((x: any) => { NL.resolveSrv(x, isMod ? `modrew:${it.wk}` : `wkr:${it.id}`); }); } else if (r.data?.error === 'already_claimed') setIt(null); };
   const title = isMod ? L('Moderatör Haftalık Ödülü', 'Weekly moderator reward') : it.scope === 'clan' ? L('Haftalık Klan Ödülü', 'Weekly clan reward') : L('Haftalık Sıralama Ödülü', 'Weekly ranking reward');
   return <div className="modal swl-wrap" role="dialog" aria-modal="true"><div className="swl">

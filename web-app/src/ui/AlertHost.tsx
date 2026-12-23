@@ -11,6 +11,7 @@ import * as G from '../game/state';
 import * as S from '@fi/shared';
 import { useAlerts, nextCritical, nextSoft, toastCatOf, ack, snooze, wake, expire, setOwner, syncServer, careerAlerts, raise } from '../game/alerts';
 import { useToasts, toastPush } from '../game/toastMgr';
+import { usePresent, isBusy, useTurn } from '../game/present';
 import { Icon } from './common';
 import { asset } from './card';
 import * as NL from '../game/notifLog';
@@ -21,7 +22,7 @@ const inboxIn = (l: any[]) => { const st = useStore.getState(); if (!st.save || 
 const alCat = (c?: string): NL.NCat => (c === 'transfer' ? 'transfer' : c === 'clan' ? 'clan' : c === 'league' ? 'match' : 'system');
 export function AlertHost() {
   const pending = useAlerts((s) => s.pending); const screen = useStore((s) => s.screen); const go = useStore((s) => s.go); const save = useStore((s) => s.save); const tr = getLang() === 'tr';
-  const live = screen === 'live'; const cur = nextCritical(); const toastOn = useToasts((s) => !!s.cur); const btn = useRef<HTMLButtonElement>(null); const prevWin = useRef<{ periodId: string; open: boolean } | undefined>(undefined);
+  const live = screen === 'live'; const cur = nextCritical(); const busy = usePresent((s) => isBusy(s)); const crit = useTurn('crit', !!cur); const toastOn = useToasts((s) => !!s.cur); const btn = useRef<HTMLButtonElement>(null); const prevWin = useRef<{ periodId: string; open: boolean } | undefined>(undefined);
   // hesap bağı + sunucu eşitleme (açılış, görünür olunca, 60 sn)
   useEffect(() => { const tick = () => { setOwner(String(getSess()?.id ?? 'local')); expire(); }; tick(); const t = setInterval(tick, 5000); return () => clearInterval(t); }, []);
   useEffect(() => { const run = () => { if (getSess() && document.visibilityState === 'visible') void syncServer(api as any, tr ? 'tr' : 'en', inboxIn); }; run(); const t = setInterval(run, 60_000); document.addEventListener('visibilitychange', run); window.addEventListener('online', run); return () => { clearInterval(t); document.removeEventListener('visibilitychange', run); window.removeEventListener('online', run); }; }, [tr]);
@@ -46,11 +47,11 @@ export function AlertHost() {
   // kısa bildirimler: ekranda başka bildirim yokken sıradaki gösterilir ve onaylanmış sayılır (tekrar açılmaz)
   const [vis, setVis] = React.useState(0); useEffect(() => { const f = () => setVis((n) => n + 1); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
   useEffect(() => {
-    if (toastOn || live || document.hidden) return; const a = nextSoft({ live }); if (!a) return; const open = a.go ? () => { if (a.serverId) useStore.getState().mutate((x: any) => { NL.markRead(x, [`srv:${a.serverId}`]); }); go(a.go!.split('/')[0] as any, a.params); } : undefined;
+    if (toastOn || live || isBusy() || document.hidden) return; const a = nextSoft({ live }); if (!a) return; const open = a.go ? () => { if (a.serverId) useStore.getState().mutate((x: any) => { NL.markRead(x, [`srv:${a.serverId}`]); }); go(a.go!.split('/')[0] as any, a.params); } : undefined;
     if (NL.catOn(save as any, alCat(a.cat))) toastPush({ key: `al:${a.key}`, cat: toastCatOf(a), title: a.title.toLocaleUpperCase(tr ? 'tr-TR' : 'en-US'), msg: a.msg, onOpen: open, logo: a.logo === 'mod' ? asset('branding/mod-logo-512.png') : undefined }); ack(a.id);
     if (a.serverId) void syncServer(api as any, tr ? 'tr' : 'en', inboxIn); else if (a.go && useStore.getState().save) useStore.getState().mutate((x: any) => { NL.addEntry(x, { id: `al:${a.key}`, cat: alCat(a.cat), icon: 'bell', title: a.title, body: a.msg, go: a.go }); });
-  }, [pending, toastOn, live, vis]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!cur) return null;
+  }, [pending, toastOn, live, vis, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!cur || !crit) return null;
   const accent = TONE[cur.tone] || TONE.gold; const rest = pending.filter((a) => a.sev === 'security').length - 1;
   return <div className="alm-top" role="presentation"><div className="alm" role="alertdialog" aria-labelledby="alm-t" aria-describedby="alm-m" style={{ ['--ac' as any]: accent }}>
     <div className="alm-h">{cur.logo === 'mod' ? <img className="alm-logo" src={asset('branding/mod-logo-512.png')} alt="" /> : <span className="alm-ic"><Icon name={cur.sev === 'security' || cur.sev === 'blocking' ? 'lock' : 'swap'} size={20} /></span>}<b id="alm-t">{cur.title}</b></div>

@@ -50,7 +50,7 @@ describe('V4.3.97 şampiyonluk videosu', () => {
     expect(c.indexOf('cv-mute')).toBeLessThan(c.indexOf('cv-skip')); // ses düğmesi atla düğmesinin soluna
   });
   it('tetikleyiciler: lig (sezon sonu) + kupa/turnuva; oynarken eski kutlama beklemeye alınır; test ekranı kayıt yazmaz', () => {
-    const m = rd('web-app/src/screens/match.tsx'); expect(m).toContain("CV.playReal(s, cvKey"); expect(m).toContain('!cvPending && !cvBusy && <SeasonCelebration'); const a = rd('web-app/src/App.tsx'); expect(a).toContain('CV.playReal(sv, `cup:${a.id}`'); expect(a).toContain('<ChampionVideoHost />');
+    const m = rd('web-app/src/screens/match.tsx'); expect(m).toContain("CV.playReal(s, cvKey"); expect(m).toContain('!cvPending && !cvBusy && <SeasonCelebration'); const a = rd('web-app/src/App.tsx'); expect(rd('web-app/src/ui/Presenter.tsx')).toContain('CV.playReal(sv, `cup:${a.id}`'); expect(a).toContain('<ChampionVideoHost />');
     const t = rd('web-app/src/screens/champTest.tsx'); expect(t).toContain("mode: 'test'"); expect(t).not.toMatch(/mutate|mut\(/); expect(t).toContain('Erkek Şampiyonluk Testi'); expect(t).toContain('Kadın Şampiyonluk Testi'); expect(t).toContain("/api/roles/champ-test");
   });
   it('yönetim testi: yalnız yetkili (sunucu denetler); CHAMP_TEST=off ile kapanır', async () => {

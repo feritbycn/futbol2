@@ -55,7 +55,7 @@ export function catOf(msg: string): TCat {
   return 'info';
 }
 
-interface TS { cur: TData | null; queue: TData[]; push: (t: Partial<TData> & { msg: string; cat?: TCat }) => void; pushText: (m: string, tr?: boolean) => void; dismiss: (id?: number) => void; clearMatch: (matchId?: string) => void; clearScreen: (screen?: string) => void; clearAll: () => void; }
+interface TS { cur: TData | null; queue: TData[]; push: (t: Partial<TData> & { msg: string; cat?: TCat }) => void; pushText: (m: string, tr?: boolean) => void; dismiss: (id?: number) => void; clearMatch: (matchId?: string) => void; clearScreen: (screen?: string) => void; clearAll: () => void; /** 'all': yükleme ekranı (hiçbiri) · 'soft': pencere açık (yalnız hata gösterilir) · '': serbest */ hold: '' | 'soft' | 'all'; setHold: (h: '' | 'soft' | 'all') => void; }
 let seq = 0, timer: ReturnType<typeof setTimeout> | null = null; const MAXQ = 4; /** Aynı bildirim, gösterildikten sonra bu süre içinde yeniden açılmaz. */ export const DEDUP_MS = 7000;
 const last = new Map<string, number>();
 function arm(get: () => TS, set: (p: Partial<TS>) => void) {
@@ -63,10 +63,10 @@ function arm(get: () => TS, set: (p: Partial<TS>) => void) {
   timer = setTimeout(() => { timer = null; next(get, set); }, c.dur);
 }
 function next(get: () => TS, set: (p: Partial<TS>) => void) {
-  const q = [...get().queue].sort((a, b) => b.prio - a.prio || a.at - b.at); const n = q.shift() || null; set({ cur: n, queue: q }); arm(get, set);
+  const q = [...get().queue].sort((a, b) => b.prio - a.prio || a.at - b.at); const h = get().hold; const n = h && !(h === 'soft' && q[0]?.cat === 'error') ? null : q.shift() || null; set({ cur: n, queue: q }); arm(get, set);
 }
 export const useToasts = create<TS>((set, get) => ({
-  cur: null, queue: [],
+  cur: null, queue: [], hold: '', setHold: (h) => { if (get().hold === h) return; set({ hold: h }); if (!get().cur) next(get, set); },
   push: (p) => {
     const cat = p.cat || catOf(p.msg), tr = getLang() === 'tr'; const key = p.key || `${cat}:${p.msg}:${p.value || ''}`; const now = Date.now();
     const t: TData = { key, cat, title: p.title || (cat === 'success' && R_GOOD.test(p.msg) ? (tr ? 'MAÇ' : 'MATCH') : titleOf(cat, tr)), onOpen: p.onOpen, logo: p.logo, msg: p.msg, value: p.value, dur: p.dur || DUR[cat], prio: p.prio ?? PRIO[cat], closable: p.closable ?? (cat === 'error' || cat === 'warning' || !!p.sticky), sticky: p.sticky, screen: p.screen, matchId: p.matchId, at: now, id: ++seq };
@@ -74,6 +74,7 @@ export const useToasts = create<TS>((set, get) => ({
     if (cur && cur.key === key) return; /* aynı olay zaten ekranda: yeniden gösterme, süresini uzatma */
     if (get().queue.some((q) => q.key === key)) return;
     const prev = last.get(key); if (prev && now - prev < DEDUP_MS) return; if (last.size > 80) last.clear(); last.set(key, now);
+    const h = get().hold; if (h && !(h === 'soft' && cat === 'error')) { set({ queue: [...get().queue, t].slice(-12) }); return; }
     if (!cur) { set({ cur: t }); arm(get, set); return; }
     // yüksek öncelikli (hata/uyarı) olan, düşük öncelikli görünen toast'ı öne geçer; gösterilen geri kuyruğa girmez (eskimiş olur)
     if (t.prio > cur.prio && !cur.sticky) { set({ cur: t }); arm(get, set); return; }

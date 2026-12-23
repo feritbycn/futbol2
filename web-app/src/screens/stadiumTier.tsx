@@ -1,3 +1,4 @@
+import { usePresent } from '../game/present';
 import React, { useEffect, useState } from 'react';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
@@ -62,6 +63,6 @@ export function TierPanel() {
 /** Başka ekranda iken kompakt bildirim: küçük görsel + metin; dokununca stadyum ekranı (tam kutlama orada). Canlı maçta gösterilmez. */
 export function TierBanner() {
   const s = useStore((x) => x.save); const screen = useStore((x) => x.screen); const go = useStore((x) => x.go);
-  const p = (s as any)?.stt?.pending as T.Stt['pending']; if (!p || screen === 'stadium' || screen === 'live') return null;
+  const p = (s as any)?.stt?.pending as T.Stt['pending']; const busy = usePresent((x) => !!x.cur); if (!p || busy || screen === 'stadium' || screen === 'live') return null;
   return <button className="stt-banner" onClick={() => go('stadium')}><img src={asset(T.tierImg(p.level))} alt="" /><span><b>{L('Yeni stadyum açıldı!', 'New stadium opened!')}</b><br /><small>{T.tierName(p.level)} · {nf(p.cap)}</small></span></button>;
 }
