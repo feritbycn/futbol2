@@ -52,7 +52,7 @@ export function showFx(p: { gold: number; dia: number; title: string; cat: strin
   /* Altın ve elmas birlikte gösterilir; ikisi de kendi bakiye kapsülüne uçar. */
   const parts: { kind: 'gold' | 'gem'; icon: string; n: number; word: string }[] = []; if (p.gold > 0) parts.push({ kind: 'gold', icon: BAL_ICON.gold, n: p.gold, word: L('altın', 'gold') }); if (p.dia > 0) parts.push({ kind: 'gem', icon: BAL_ICON.diamond, n: p.dia, word: L('elmas', 'diamonds') }); if (!parts.length) return;
   const root = document.createElement('div'); root.className = 'fbx'; root.setAttribute('role', 'status');
-  root.innerHTML = `<div class="fbx-box"><div class="fbx-glow"></div><div class="fbx-row">${parts.map((x) => `<span class="fbx-it"><img src="${x.icon}" width="56" height="56" alt=""/><b class="fbx-amt">+${num(x.n)} ${x.word}</b></span>`).join('')}</div><div class="fbx-t">${L('Tebrikler! Ödülün hesabına eklendi.', 'Congratulations! Reward added.')}</div></div>`;
+  root.innerHTML = `<div class="fbx-box"><div class="fbx-row">${parts.map((x) => `<span class="fbx-it"><img src="${x.icon}" width="56" height="56" alt=""/><b class="fbx-amt">+${num(x.n)} ${x.word}</b></span>`).join('')}</div><div class="fbx-t">${L('Tebrikler! Ödülün hesabına eklendi.', 'Congratulations! Reward added.')}</div></div>`;
   const tgts = parts.map((x) => document.querySelector<HTMLElement>(`.hdr-bal .cap.${x.kind}`)); document.body.appendChild(root); const done = () => { root.remove(); tgts.forEach((t) => t?.classList.remove('fbx-pulse')); };
   if (reduce || low) { setTimeout(done, 1800); return; }
   const box = root.querySelector('.fbx-box') as HTMLElement; const r0 = (from || box).getBoundingClientRect(); const cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
