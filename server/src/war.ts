@@ -21,7 +21,7 @@ export interface WarClan {
   /** Yapay zekâ yönetimi: bir sonraki otomatik ekip zamanı ve son rakip (arka arkaya aynı rakip azaltılır). */
   autoNext?: number; lastOpp?: number; /** V4.3.193: ücretli otomatik savaş için sonraki ekip zamanı */ awNext?: number;
 }
-export interface ClanCard { id: string; comp: 'war' | 'tourney'; kind: 'red' | 'secondYellow'; matches: number; at: number; appeal?: S.AppealResult }
+export interface ClanCard { id: string; comp: 'war' | 'tourney'; kind: 'red' | 'secondYellow'; matches: number; at: number; appeal?: S.AppealResult; /** V4.3.207: cezayı alan futbolcu (eski kayıtlarda yok) */ playerId?: string; name?: string }
 /** V4.3.181: gerçek oyuncunun maç etkileri (sunucu hesaplar; istemci her maç için bir kez uygular). */
 export interface WarFx { power: number; out: string[]; players: { id: string; name: string; pos: string; minutes: number; goals: number; assists: number; yellow: number; red: number; rating: number; fitnessEnd: number; started: boolean }[]; injuries: { playerId: string; type: string; matches: number; minutes?: number; kind?: string }[]; bans: { playerId: string; matches: number }[]; yAcc: Record<string, number>; motm: { id: string; name: string } | null; ev: { m: number; t: string; s: 'home' | 'away'; n?: string; a?: string; d?: Record<string, string | number | boolean> }[]; side: 'home' | 'away'; moraleDelta: number }
 export interface WarMatch { fa?: WarFx; fb?: WarFx; idx?: number; at?: number; auto?: boolean; a: number; b: number; ga: number; gb: number; pa: number; pb: number; seed: string; la?: string[]; lb?: string[]; sa?: { sh: number; pos: number }; sb?: { sh: number; pos: number }; /** V4.3.206: canlı oynandı; kayıt oluştuğunda maç gerçekten bitmiştir */ lv?: boolean }
@@ -52,7 +52,7 @@ type ClanCache = Map<number, Clan>;
 /** V4.3.197: ücretli Otomatik Savaş ekibi, normal "Rakip Ara" gibi önce görünür bir arama aşamasından geçer; bu süre dolmadan eşleşmez. */
 export const PAID_SEARCH_MIN_MS = 0;
 type Q = NonNullable<WarClan['queues']>[number];
-export type MemberState = 'eligible' | 'war' | 'queue' | 'leaving' | 'banned' | 'optout' | 'inactive' | 'aiOff';
+export type MemberState = 'eligible' | 'war' | 'queue' | 'leaving' | 'optout' | 'inactive' | 'aiOff';
 export class WarService {
   /** Eşleşme olduğunda (her iki klanın kadrosu için) çağrılır; push/uygulama içi kutu bağlanır. Hata eşleşmeyi bozmaz. */
   onPair?: (w: { id: string; a: number; b: number; rosterA: number[]; rosterB: number[] }, names: { a: string; b: string }) => void | Promise<void>;
@@ -104,7 +104,7 @@ export class WarService {
     for (const u of Object.keys(c.members).map(Number)) {
       let st: MemberState = 'eligible';
       if (war.has(u)) st = 'war'; else if (queue.has(u)) st = 'queue'; else if ((c.members[u] as any).ending) st = 'leaving';
-      else if (u > 0) { if ((await this.banOf(u, 'war')) > 0) st = 'banned'; else if (!(await this.autoPick(u))) st = 'optout'; else if (this.realOk && !(await this.realOk(u))) st = 'inactive'; }
+      else if (u > 0) { if (!(await this.autoPick(u))) st = 'optout'; else if (this.realOk && !(await this.realOk(u))) st = 'inactive'; }
       else if (isHireUid(u) && (!hc || !hc.enabled || !hc.war || !(await this.hire!.eligible(c.id, u)))) st = 'aiOff';
       out.set(u, st);
     }
@@ -125,7 +125,7 @@ export class WarService {
   async squadFor(uid: number, name: string, warId?: string) {
     if (uid > 0) { const sn = (warId ? await this.snaps.frozen(warId, uid) : null) ?? (await this.snaps.get(uid)); if (sn) { const bans = await this.pbanOf(uid); const e = this.snaps.eligible(sn, bans);
       return buildSetup({ clubId: `M${uid}`, name, short: name.slice(0, 3).toUpperCase(), color: '#16a34a', gender: 'M', players: sn.players, formationId: sn.formationId, lineupIds: e.xi.map((p) => p.id), benchIds: e.bench.map((p) => p.id).slice(0, 7), tactics: sn.tactics, chemistry: sn.chemistry, morale: sn.morale, tactical: sn.tactical, staffBonus: sn.staffBonus, isBot: true, mode: 'auto' } as any); } }
-    if (uid < 0) await this.rating(uid); const sq = await this.official.get(uid); return buildSetup({ clubId: `M${uid}`, name, short: name.slice(0, 3).toUpperCase(), color: '#16a34a', gender: 'M', players: sq.players, isBot: true, mode: 'auto' });
+    if (uid < 0) await this.rating(uid); const sq = await this.official.get(uid); const pb = uid > 0 ? await this.pbanOf(uid) : {}; const fit = sq.players.filter((p) => !(pb[p.id] > 0)); const pool = fit.length >= 11 && fit.some((p) => p.position === 'GK') ? fit : sq.players; return buildSetup({ clubId: `M${uid}`, name, short: name.slice(0, 3).toUpperCase(), color: '#16a34a', gender: 'M', players: pool, isBot: true, mode: 'auto' });
   }
   /** V4.3.181: oyuncunun "Takımım" kadro anlık görüntüsü (sunucu doğrular, genel gücü yeniden hesaplar). */
   async submitSquad(uid: number, body: any): Promise<any> {
@@ -152,7 +152,7 @@ export class WarService {
     const ratings: Record<number, number> = {}; for (const m of ids) ratings[m] = await this.rating(m); const man = await this.managed(c.id);
     const members = await Promise.all(ids.map(async (u) => ({ userId: u, name: await this.clubName(u, c.members[u].name), ai: u < 0, rating: ratings[u], cr: await this.logoOf(u) }))); const hist = await this.history(c.id, 20);
     const perms = this.clans.permsOf(c, uid); const canWar = perms.includes('war'); const ac = await this.autoOf(c); const dr = canWar ? await this.drafts(c.id) : []; const qd = new Set(queues.map((q) => q.tid).filter(Boolean)); const wkk = S.weekKey(this.now()); const extra: Record<number, any> = {}; if (canWar) for (const m of ids) { const p = m > 0 ? (((await this.store.kvGet(`warpart:${m}:${wkk}`)) as { ids?: string[] } | undefined)?.ids?.length || 0) : 0; extra[m] = { part: p, level: m > 0 ? (await (this.clans as any).memberMeta?.(m))?.level ?? 1 : 1, avail: busy.includes(m) ? 'busy' : m > 0 && !(await this.autoPick(m)) ? 'off' : 'free' }; }
-    return { me: uid, now: this.now(), canWar, perms, auto: { ...ac, global: { maxTeams: cf.maxActive ?? 2, perDay: cf.perDay, minWait: cf.autoMinWait ?? 5 } }, drafts: dr.map((d) => ({ ...d, queued: qd.has(d.id) })), extra, ratings, members, managed: !!man, autoPick: await this.autoPick(uid), priority: [...(await this.prioritySet(c))], autoOn: !!this.autoCfg?.enabled, selectReal: !!this.autoCfg?.selectReal, autoWait: this.autoCfg ? [this.autoCfg.minMin, this.autoCfg.maxMin] : null, myClan: lite(c), queues, actives, busy, freeMembers: free, maxActive: Math.max(1, Math.floor(ids.length / 5)), teamSize: 5, counts: await (async () => { const st = await this.memberStates(c); const n = (x: MemberState) => [...st.values()].filter((y) => y === x).length; const pool = await this.eligibleSorted(c); const teams = (await this.planTeams(c.id, pool, 5, Math.min(Math.floor(pool.length / 5), Math.max(0, S.warDayCap(cf.perDay) - v.dayCount - queues.length)))).teams.length; return { total: st.size, inWar: n('war'), searching: n('queue'), eligible: n('eligible'), teams, waiting: n('eligible') - teams * 5, out: { banned: n('banned'), optout: n('optout'), inactive: n('inactive'), aiOff: n('aiOff'), leaving: n('leaving') }, list: await Promise.all([...st].map(async ([u, x]) => ({ id: u, name: await this.clubName(u, c.members[u].name), ai: u < 0, st: x }))) }; })(), find: canWar ? await (async () => { const ok = await this.eligibleSorted(c); const n = (await this.planTeams(c.id, ok, 5, Math.min(Math.floor(ok.length / 5), Math.max(0, S.warDayCap(cf.perDay) - v.dayCount - queues.length)))).teams.length; return { eligible: ok.length, teams: n, waiting: ok.length - n * 5 }; })() : null, day: { used: v.dayCount, max: cf.perDay }, league: { tier: v.tier, div: v.div, tierName: S.CLAN_TIERS[v.tier], pts: v.pts, played: v.played, w: v.w, d: v.d, l: v.l, form: v.form.slice(-10), unbeaten: v.unbeaten }, queue: queues[0] || null, active: actives[0] || null, history: hist.items, more: hist.more, canManage: this.isManager(c, uid), cfg: cf };
+    return { me: uid, now: this.now(), canWar, perms, auto: { ...ac, global: { maxTeams: cf.maxActive ?? 2, perDay: cf.perDay, minWait: cf.autoMinWait ?? 5 } }, drafts: dr.map((d) => ({ ...d, queued: qd.has(d.id) })), extra, ratings, members, managed: !!man, autoPick: await this.autoPick(uid), priority: [...(await this.prioritySet(c))], autoOn: !!this.autoCfg?.enabled, selectReal: !!this.autoCfg?.selectReal, autoWait: this.autoCfg ? [this.autoCfg.minMin, this.autoCfg.maxMin] : null, myClan: lite(c), queues, actives, busy, freeMembers: free, maxActive: Math.max(1, Math.floor(ids.length / 5)), teamSize: 5, counts: await (async () => { const st = await this.memberStates(c); const n = (x: MemberState) => [...st.values()].filter((y) => y === x).length; const pool = await this.eligibleSorted(c); const teams = (await this.planTeams(c.id, pool, 5, Math.min(Math.floor(pool.length / 5), Math.max(0, S.warDayCap(cf.perDay) - v.dayCount - queues.length)))).teams.length; return { total: st.size, inWar: n('war'), searching: n('queue'), eligible: n('eligible'), teams, waiting: n('eligible') - teams * 5, out: { optout: n('optout'), inactive: n('inactive'), aiOff: n('aiOff'), leaving: n('leaving') }, list: await Promise.all([...st].map(async ([u, x]) => ({ id: u, name: await this.clubName(u, c.members[u].name), ai: u < 0, st: x }))) }; })(), find: canWar ? await (async () => { const ok = await this.eligibleSorted(c); const n = (await this.planTeams(c.id, ok, 5, Math.min(Math.floor(ok.length / 5), Math.max(0, S.warDayCap(cf.perDay) - v.dayCount - queues.length)))).teams.length; return { eligible: ok.length, teams: n, waiting: ok.length - n * 5 }; })() : null, day: { used: v.dayCount, max: cf.perDay }, league: { tier: v.tier, div: v.div, tierName: S.CLAN_TIERS[v.tier], pts: v.pts, played: v.played, w: v.w, d: v.d, l: v.l, form: v.form.slice(-10), unbeaten: v.unbeaten }, queue: queues[0] || null, active: actives[0] || null, history: hist.items, more: hist.more, canManage: this.isManager(c, uid), cfg: cf };
   }
   /** Savaş geçmişi: kalıcı özetlerden sayfalı. Yapay zekâ klanından devralınan klanlarda, kullanıcı katılmadan önceki savaşlar da görünür. */
   async history(clanId: number, n = 20, before = Number.MAX_SAFE_INTEGER): Promise<{ items: any[]; more: boolean }> {
@@ -539,7 +539,7 @@ export class WarService {
   /** Yönetim/kullanıcı durumu için: klan üyelerinin uygunluk dökümü (meşgul, seçilebilir değil, yasaklı, doğrulanmamış, yapay zekâ). */
   async eligibleReport(c: Clan): Promise<Record<string, number>> {
     const st = [...(await this.memberStates(c)).values()]; const n = (x: MemberState) => st.filter((y) => y === x).length;
-    return { members: st.length, busy: n('war') + n('queue') + n('leaving'), inWar: n('war'), searching: n('queue'), leaving: n('leaving'), optout: n('optout'), banned: n('banned'), unverified: n('inactive'), aiOff: n('aiOff'), ai: Object.keys(c.members).filter((u) => Number(u) < 0).length, eligible: n('eligible') };
+    return { members: st.length, busy: n('war') + n('queue') + n('leaving'), inWar: n('war'), searching: n('queue'), leaving: n('leaving'), optout: n('optout'), unverified: n('inactive'), aiOff: n('aiOff'), ai: Object.keys(c.members).filter((u) => Number(u) < 0).length, eligible: n('eligible') };
   }
   /** Yapay zekâ yönetimindeki klanlar için otomatik ekip: sunucuda çalışır, kimsenin çevrimiçi olması gerekmez. Her klan kendi değişken bekleme süresiyle ilerler; bir turda en çok iki klan ekip kurar. */
   async autoTick(o: AutoCfg): Promise<string[]> {
@@ -562,7 +562,7 @@ export class WarService {
         if (q.some((x) => x.auto) || act + q.length >= cap) continue;
         const used = v.dayCount + q.length; if (used >= limit || (ai && used >= 1 + Math.floor(limit * frac))) continue; // yapay zekâ için günlük sınır güne yayılır
         const busy = await this.busyOf(c.id); const free = all.filter((u) => !busy.includes(u)); const wk = S.weekKey(now); const real: number[] = []; const part = new Map<number, number>();
-        if (!ai || o.selectReal) for (const u of free.filter((x) => x > 0)) if ((await this.autoPick(u)) && (await this.banOf(u, 'war')) <= 0 && (!this.realOk || (await this.realOk(u)))) { real.push(u); part.set(u, ((await this.store.kvGet(`warpart:${u}:${wk}`)) as { ids?: string[] } | undefined)?.ids?.length || 0); }
+        if (!ai || o.selectReal) for (const u of free.filter((x) => x > 0)) if ((await this.autoPick(u)) && (!this.realOk || (await this.realOk(u)))) { real.push(u); part.set(u, ((await this.store.kvGet(`warpart:${u}:${wk}`)) as { ids?: string[] } | undefined)?.ids?.length || 0); }
         // dengeli rotasyon: bu hafta en az savaşa girenler önce; eşitlikte güçlü oyuncu, sonra sabit olmayan karışık sıra
         const rt = new Map<number, number>(); for (const u of real) rt.set(u, await this.rating(u));
         real.sort((x, y) => (part.get(x)! - part.get(y)!) || (rt.get(y)! - rt.get(x)!) || h32(`p:${x}:${now}`) - h32(`p:${y}:${now}`));
@@ -683,7 +683,7 @@ export class WarService {
   private async lockWar(w: War) {
     for (const side of ['a', 'b'] as const) {
       const c = await this.warSide(w, side); const key = side === 'a' ? 'rosterA' : 'rosterB'; const keep = w[key].filter((u) => c.members[u]);
-      if (keep.length < w.size) keep.push(...(await this.bestMembers(c, w.size - keep.length, [...keep, ...(await this.busyOf(c.id, w.id))]))); w[key] = (await this.excludeBanned(c, keep.slice(0, w.size), 'war'));
+      if (keep.length < w.size) keep.push(...(await this.bestMembers(c, w.size - keep.length, [...keep, ...(await this.busyOf(c.id, w.id))]))); w[key] = keep.slice(0, w.size);
     }
     for (const u of [...w.rosterA, ...w.rosterB]) if (u > 0) await this.snaps.freeze(w.id, u); /* V4.3.181: kilitten sonraki kadro değişiklikleri bu savaşı etkilemez */
     w.strengthA = await this.rosterStrength(w.rosterA); w.strengthB = await this.rosterStrength(w.rosterB);
@@ -699,7 +699,7 @@ export class WarService {
   }
   /** Motor sonucundan maç kaydı + oyuncu etkileri (anında ve canlı maçlar ortak kullanır). */
   private async buildMatch(ua: number, ub: number, seed: string, res: ReturnType<typeof simulateMatch>, homeSetup: any, awaySetup: any, comp: 'war' | 'tourney'): Promise<WarMatch> {
-    for (const side of ['home', 'away'] as const) { const m = Math.max(0, ...res.suspensions.filter((x) => x.side === side).map((x) => x.matches)); if (m > 0) await this.recordCard(side === 'home' ? ua : ub, comp, seed, res.events.some((e) => e.type === 'secondYellow' && e.side === side) ? 'secondYellow' : 'red', m); }
+    for (const side of ['home', 'away'] as const) { const u = side === 'home' ? ua : ub; if (u <= 0) continue; for (const x of res.suspensions) if (x.side === side && x.matches > 0) await this.recordCard(u, comp, seed, { playerId: x.playerId, name: res.players.find((q) => q.id === x.playerId)?.name || '' }, res.events.some((e) => e.type === 'secondYellow' && e.side === side && e.playerId === x.playerId) ? 'secondYellow' : 'red', x.matches); }
     const [ga, gb] = res.score; const lineup = (s: any) => ((s.lineup || s.starters || []) as any[]).map((x) => String(x.player?.id ?? x.playerId ?? x.id ?? x)).slice(0, 11);
     const st = (k: 'home' | 'away') => ({ sh: res.stats[k].shots, pos: Math.round((res.stats[k].possessionTicks / Math.max(1, res.stats.home.possessionTicks + res.stats.away.possessionTicks)) * 100) });
     const fa = await this.matchFx(ua, 'home', res, seed, homeSetup, ga, gb), fb = await this.matchFx(ub, 'away', res, seed, awaySetup, gb, ga);
@@ -707,12 +707,12 @@ export class WarService {
   }
   /** V4.3.181: klan maçı etkileri. Kartlar/sarı birikimi KLANA ÖZEL oyuncu kaydında tutulur (lig/kupa cezasıyla karışmaz); her maç için yalnız bir kez işlenir. */
   private async matchFx(uid: number, side: 'home' | 'away', res: any, seed: string, setup: any, gf: number, ga: number): Promise<WarFx | undefined> {
-    if (uid <= 0) return undefined; const ps = (res.players as any[]).filter((x) => x.side === side && x.minutes > 0); const played = new Set(ps.map((x) => x.id));
+    if (uid <= 0) return undefined; const ps = (res.players as any[]).filter((x) => x.side === side && x.minutes > 0);
     const inj = (res.injuries as any[]).filter((x) => x.side === side).map((x) => ({ playerId: x.playerId, type: String(x.type), matches: x.matches, minutes: x.minutes, kind: x.kind })); const sus = (res.suspensions as any[]).filter((x) => x.side === side && x.matches > 0);
     const bans = await this.pbanOf(uid); const yacc = ((await this.store.kvGet(`pyacc:${uid}`)) as Record<string, number> | undefined) ?? {}; const newBans: { playerId: string; matches: number }[] = [];
     const first = await this.store.kvPutIfAbsent(`fxdone:${seed}:${uid}`, this.now());
     if (first) {
-      for (const id of Object.keys(bans)) if (!played.has(id)) { bans[id] -= 1; if (bans[id] <= 0) delete bans[id]; } /* oynamayan cezalı oyuncu cezasını çeker */
+      for (const id of Object.keys(bans)) { bans[id] -= 1; if (bans[id] <= 0) delete bans[id]; } /* her tamamlanan klan maçı, önceden cezalı futbolcunun cezasını 1 azaltır; bu maçta doğan yeni ceza aşağıda eklenir */
       for (const x of sus) { bans[x.playerId] = Math.max(bans[x.playerId] || 0, x.matches); newBans.push({ playerId: x.playerId, matches: x.matches }); }
       for (const x of ps) if (x.yellow > 0 && !sus.some((q) => q.playerId === x.id)) { yacc[x.id] = (yacc[x.id] || 0) + x.yellow; if (yacc[x.id] >= 3) { yacc[x.id] -= 3; bans[x.id] = Math.max(bans[x.id] || 0, 1); newBans.push({ playerId: x.id, matches: 1 }); } }
       await this.store.kvPut(`pban:${uid}`, bans); await this.store.kvPut(`pyacc:${uid}`, yacc);
@@ -729,26 +729,28 @@ export class WarService {
     const result = S.clanMatchResult(matches.map((m) => m.pa), matches.map((m) => m.pb)); return { matches, result };
   }
   // ---- resmi klan disiplini: yalnız maç sonucundan doğar; reklam/ürünle azaltılamaz; itiraz ücretsiz, herkese eşit ve sunucuda değerlendirilir.
-  async banOf(uid: number, comp: 'war' | 'tourney'): Promise<number> { return ((await this.store.kvGet(`clanban:${uid}:${comp}`)) as number | undefined) ?? 0; }
-  private async recordCard(uid: number, comp: 'war' | 'tourney', seed: string, kind: 'red' | 'secondYellow', matches: number) {
-    const id = `${seed}:${uid}`; const h = ((await this.store.kvGet(`clancard:${uid}`)) as ClanCard[] | undefined) ?? []; if (h.some((x) => x.id === id)) return;
-    h.unshift({ id, comp, kind, matches, at: this.now() }); await this.store.kvPut(`clancard:${uid}`, h.slice(0, 30)); await this.store.kvPut(`clanban:${uid}:${comp}`, Math.max(await this.banOf(uid, comp), matches));
+  // V4.3.207: ceza YALNIZ kartı gören futbolcuya verilir (`pban:{uid}`: futbolcu → kalan klan maçı). Kullanıcının takımı kart yüzünden savaştan/turnuvadan men edilmez.
+  /** Kart geçmişi: futbolcu başına tek kayıt (aynı maç yeniden işlense de çoğalmaz). Ceza sayacı matchFx içinde tutulur. */
+  private async recordCard(uid: number, comp: 'war' | 'tourney', seed: string, p: { playerId: string; name: string }, kind: 'red' | 'secondYellow', matches: number) {
+    const id = `${seed}:${uid}:${p.playerId}`; await this.store.kvUpdate<ClanCard[]>(`clancard:${uid}`, (h) => (h?.some((x) => x.id === id) ? undefined : [{ id, comp, kind, matches, at: this.now(), playerId: p.playerId, name: p.name }, ...(h || [])].slice(0, 30)));
   }
-  /** Cezalı temsilci bu maçta oynamaz (ceza çekilmiş sayılır); yerine cezasız en iyi yedek girer. */
-  async excludeBanned(c: Clan, roster: number[], comp: 'war' | 'tourney'): Promise<number[]> {
-    const out: number[] = []; let need = 0; for (const u of roster) { const b = await this.banOf(u, comp); if (b > 0) { await this.store.kvPut(`clanban:${u}:${comp}`, b - 1); need++; } else out.push(u); }
-    if (need) { const pool = await this.bestMembers(c, Object.keys(c.members).length, out); for (const u of pool) { if (out.length >= roster.length) break; if (c.members[u] && (await this.banOf(u, comp)) <= 0 && !out.includes(u)) out.push(u); } }
-    return out;
+  /** Eski sürümün futbolcu kartından ürettiği hatalı TAKIM cezalarını siler. Futbolcu cezaları (`pban`), sarı birikimi ve kart geçmişi korunur. */
+  async clearTeamBans(): Promise<number> { const l = await this.store.kvList('clanban:'); for (const x of l) await this.store.kvDel(x.key); return l.length; }
+  async discipline(uid: number) {
+    const h = ((await this.store.kvGet(`clancard:${uid}`)) as ClanCard[] | undefined) ?? []; const left = await this.pbanOf(uid); const names = new Map<string, string>(); for (const x of h) if (x.playerId && !names.has(x.playerId)) names.set(x.playerId, x.name || '');
+    const sn = await this.snaps.get(uid); for (const p of sn?.players ?? (await this.official.get(uid)).players) if (!names.get(p.id)) names.set(p.id, p.name); const active = new Set<string>();
+    return { bans: Object.entries(left).filter(([, n]) => n > 0).map(([playerId, n]) => ({ playerId, name: names.get(playerId) || '', left: n })), history: h.map((x) => { const can = !!x.playerId && !x.appeal && (left[x.playerId] || 0) > 0 && !active.has(x.playerId); if (x.playerId) active.add(x.playerId); return { ...x, canAppeal: can }; }) };
   }
-  async discipline(uid: number) { return { ban: { war: await this.banOf(uid, 'war'), tourney: await this.banOf(uid, 'tourney') }, history: ((await this.store.kvGet(`clancard:${uid}`)) as ClanCard[] | undefined) ?? [] }; }
   async disciplineAppeal(uid: number, id: string): Promise<{ result: S.AppealResult; before: number; after: number } | Err> {
-    const h = ((await this.store.kvGet(`clancard:${uid}`)) as ClanCard[] | undefined) ?? []; const rec = h.find((x) => x.id === id); if (!rec) return { error: 'not_found' }; if (rec.appeal) return { error: 'appeal_used' };
-    const latest = h.find((x) => x.comp === rec.comp); const before = await this.banOf(uid, rec.comp); if (latest?.id !== rec.id || before <= 0) return { error: 'not_active' };
-    const reds = h.filter((x) => x.id !== rec.id).length; const result = S.evaluateAppeal({ id: rec.id, kind: rec.kind === 'secondYellow' ? 'secondYellow' : rec.matches >= 3 ? 'redSevere' : 'redNormal', severity: rec.matches >= 3 ? 3 : 2, minute: 45, total: rec.matches, matchId: rec.id.split(':')[0] }, { yellow: 0, red: reds }); const after = S.appealLeft(result, before);
-    rec.appeal = result; await this.store.kvPut(`clancard:${uid}`, h); await this.store.kvPut(`clanban:${uid}:${rec.comp}`, after); return { result, before, after };
+    return this.run(async () => {
+      const h = ((await this.store.kvGet(`clancard:${uid}`)) as ClanCard[] | undefined) ?? []; const rec = h.find((x) => x.id === id); if (!rec) return { error: 'not_found' }; if (rec.appeal) return { error: 'appeal_used' };
+      const bans = await this.pbanOf(uid); const pid = rec.playerId; const before = pid ? bans[pid] || 0 : 0; if (!pid || h.find((x) => x.playerId === pid)?.id !== rec.id || before <= 0) return { error: 'not_active' };
+      const reds = h.filter((x) => x.id !== rec.id && x.playerId === pid).length; const result = S.evaluateAppeal({ id: rec.id, kind: rec.kind === 'secondYellow' ? 'secondYellow' : rec.matches >= 3 ? 'redSevere' : 'redNormal', severity: rec.matches >= 3 ? 3 : 2, minute: 45, total: rec.matches, matchId: rec.id.split(':')[0] }, { yellow: 0, red: reds }); const after = S.appealLeft(result, before);
+      rec.appeal = result; await this.store.kvPut(`clancard:${uid}`, h); if (after > 0) bans[pid] = after; else delete bans[pid]; await this.store.kvPut(`pban:${uid}`, bans); return { result, before, after };
+    });
   }
-  /** Ayrılan temsilcinin yerine en iyi yedek; sayı korunur. Cezalılar atlanır. */
-  async effectiveRoster(c: Clan, roster: number[], comp: 'war' | 'tourney' = 'war'): Promise<number[]> { let keep = roster.filter((u) => c.members[u]); if (keep.length < roster.length) keep.push(...(await this.bestMembers(c, roster.length - keep.length, keep))); return this.excludeBanned(c, keep, comp); }
+  /** Klandan ayrılan temsilcinin yerine en iyi yedek üye; sayı korunur. */
+  async effectiveRoster(c: Clan, roster: number[]): Promise<number[]> { const keep = roster.filter((u) => c.members[u]); if (keep.length < roster.length) keep.push(...(await this.bestMembers(c, roster.length - keep.length, keep))); return keep; }
   /** Her bireysel maçın etkileri (XP, resmi kadro RP, görev sayaçları) maç oynandığı anda ve yalnız bir kez uygulanır. */
   private async settleMatch(w: War, m: WarMatch) {
     const i = m.idx ?? 0;

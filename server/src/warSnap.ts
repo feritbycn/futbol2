@@ -26,7 +26,7 @@ export class WarSnaps {
     const p: any = { ...raw }; p.id = id; p.name = str(raw.name, 40) || 'Oyuncu'; p.attrs = attrs; p.position = raw.position; p.altPositions = Array.isArray(raw.altPositions) ? raw.altPositions.filter((x: any) => POS.has(x)).slice(0, 4) : [];
     try { p.ovr = S.computeOvr(attrs, p.position); } catch { return { error: 'bad_attrs' }; }
     p.age = Math.round(cl(raw.age, 15, 45, 25)); p.fitness = Math.round(cl(raw.fitness, 0, 100, 100)); p.fatigue = Math.round(cl(raw.fatigue, 0, 100, 0)); p.morale = Math.round(cl(raw.morale, 0, 100, 60)); p.form = Math.round(cl(raw.form, 0, 100, 60));
-    p.suspension = Math.max(0, Math.round(cl(raw.suspension, 0, 30, 0))); p.injury = raw.injury && typeof raw.injury === 'object' ? { type: str(raw.injury.type, 30) || 'muscle', matchesLeft: Math.round(cl(raw.injury.matchesLeft, 1, 99, 1)) } : null;
+    p.suspension = 0; /* lig/kupa cezası klan maçını etkilemez */ p.injury = raw.injury && typeof raw.injury === 'object' ? { type: str(raw.injury.type, 30) || 'muscle', matchesLeft: Math.round(cl(raw.injury.matchesLeft, 1, 99, 1)) } : null;
     p.potential = Math.round(cl(raw.potential, p.ovr, 99, p.ovr)); p.level = Math.round(cl(raw.level, 1, 100, 1)); p.stars = Math.round(cl(raw.stars, 1, 7, 1)); p.nationality = str(raw.nationality, 3) || 'TR'; p.portrait = str(raw.portrait, 80); p.gender = raw.gender === 'F' ? 'F' : 'M';
     p.foot = raw.foot === 'L' ? 'L' : 'R'; p.weakFoot = Math.round(cl(raw.weakFoot, 1, 5, 3)); p.heightCm = Math.round(cl(raw.heightCm, 140, 220, 180)); p.weightKg = Math.round(cl(raw.weightKg, 40, 130, 75));
     p.skills = []; p.stats = raw.stats && typeof raw.stats === 'object' ? raw.stats : undefined; if (!p.stats) delete p.stats; p.contract = { salary: 0, seasonsLeft: 1 }; p.marketValue = 0; p.style = str(raw.style, 30); p.xp = 0; p.devPoints = 0; delete p.tp; delete p.xf; delete p.upg;
@@ -53,7 +53,7 @@ export class WarSnaps {
   eligible(s: WarSnap, clanBans: Record<string, number>) {
     const ok = (p: S.Player) => !p.injury && !(clanBans[p.id] > 0) && p.fitness >= 25; const byId = new Map(s.players.map((p) => [p.id, p])); const xiAll = s.lineupIds.map((i) => byId.get(i)!).filter(Boolean); const bench = s.benchIds.map((i) => byId.get(i)!).filter(Boolean);
     const xi: S.Player[] = []; const spare = bench.filter(ok).sort((a, b) => b.ovr - a.ovr); const out: string[] = [];
-    for (const p of xiAll) { if (ok(p)) { xi.push(p); continue; } const j = spare.findIndex((q) => (q.position === 'GK') === (p.position === 'GK')); if (j >= 0) { out.push(p.id); xi.push(spare.splice(j, 1)[0]); } else xi.push(p); /* yedek yoksa oyuncu yine de oynar */ }
-    return { xi, bench: [...spare, ...bench.filter((b) => !ok(b))], out, power: powerOf(xi) };
+    for (const p of xiAll) { if (ok(p)) { xi.push(p); continue; } const fit = (q: S.Player) => ((q.position === 'GK') !== (p.position === 'GK') ? -1 : q.position === p.position ? 3 : (q.altPositions || []).includes(p.position) ? 2 : S.posGroup(q.position) === S.posGroup(p.position) ? 1 : 0); /* önce aynı mevki, sonra yan mevki, aynı bölge; eşitlikte güç */ let j = -1; spare.forEach((q, i) => { const v = fit(q); if (v >= 0 && (j < 0 || v > fit(spare[j]))) j = i; }); if (j >= 0) { out.push(p.id); xi.push(spare.splice(j, 1)[0]); } else xi.push(p); /* yedek yoksa oyuncu yine de oynar */ }
+    return { xi, bench: [...spare, ...bench.filter((b) => !ok(b) && !(clanBans[b.id] > 0)) /* cezalı futbolcu kulübede de yer almaz: canlı maçta oyuna alınamaz */], out, power: powerOf(xi) };
   }
 }
