@@ -1,5 +1,6 @@
 import { useStaff } from '../game/staffRoles';
 import * as LNf from '../game/localNotif';
+import { phoneOn } from '../game/push';
 import { askConfirm } from '../ui/confirmBox';
 import React, { useState, useEffect } from 'react';
 import { capacityOfModel, STADIUM_MODELS } from '@fi/shared';
@@ -193,7 +194,7 @@ function DeviceNotif() {
   const set = (f: (n: LNf.NPrefs) => void) => mut((x: G.Save) => { f(LNf.prefsOf(x)); });
   return <div className="card"><b>{tr ? 'Cihaz bildirimleri' : 'Device notifications'}</b>
     <div className="row sm" style={{ gap: 8, margin: '6px 0' }}><span className="sp">{tr ? 'İzin' : 'Permission'}: {perm === 'granted' ? (tr ? 'verildi' : 'granted') : perm === 'denied' ? (tr ? 'reddedildi' : 'denied') : perm === 'unavailable' ? (tr ? 'bu ortamda yok' : 'n/a here') : (tr ? 'istenmedi' : 'not asked')}</span><button className="btn sm" onClick={ask}>{tr ? 'İzin iste' : 'Ask permission'}</button></div>
-    {LNf.NCAT_KEYS.map((k) => <div key={k} className="row plist"><span className="sp sm">{LNf.NCAT_TR[k]}</span><button className={`btn sm ${P.cats[k] ? '' : 'sec'}`} aria-pressed={P.cats[k]} onClick={() => set((n) => { n.cats[k] = !n.cats[k]; })}>{P.cats[k] ? (tr ? 'Açık' : 'On') : (tr ? 'Kapalı' : 'Off')}</button></div>)}
+    {LNf.NCAT_KEYS.map((k) => <div key={k} className="row plist"><span className="sp sm">{LNf.NCAT_TR[k]}</span><button className={`btn sm ${P.cats[k] && phoneOn(s, LNf.PHONE_CAT[k]) ? '' : 'sec'}`} aria-pressed={P.cats[k] && phoneOn(s, LNf.PHONE_CAT[k])} disabled={!phoneOn(s, LNf.PHONE_CAT[k])} onClick={() => set((n) => { n.cats[k] = !n.cats[k]; })}>{!phoneOn(s, LNf.PHONE_CAT[k]) ? (tr ? 'Tercihlerde kapalı' : 'Off in preferences') : P.cats[k] ? (tr ? 'Açık' : 'On') : (tr ? 'Kapalı' : 'Off')}</button></div>)}
     <div className="row plist"><span className="sp sm">{tr ? 'Sessiz saatler' : 'Quiet hours'} ({String(P.quiet.from).padStart(2, '0')}:00–{String(P.quiet.to).padStart(2, '0')}:00)</span><button className={`btn sm ${P.quiet.on ? '' : 'sec'}`} onClick={() => set((n) => { n.quiet.on = !n.quiet.on; })}>{P.quiet.on ? (tr ? 'Açık' : 'On') : (tr ? 'Kapalı' : 'Off')}</button></div>
     <p className="sm mut">{tr ? 'Cihazın Rahatsız Etmeyin ayarı ve sistem kanal ayarları önceliklidir. Sessiz saatte kalan hatırlatmalar sonradan tekrar gönderilmez. Bildirime dokunmak yalnızca ilgili ekranı açar.' : 'Device Do Not Disturb and system channel settings take priority. Reminders in quiet hours are not re-sent. Tapping a notification only opens the screen.'}</p></div>;
 }

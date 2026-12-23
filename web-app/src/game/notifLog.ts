@@ -7,7 +7,7 @@ import { t } from '../i18n';
 
 export type NCat = 'match' | 'transfer' | 'team' | 'training' | 'finance' | 'clan' | 'system';
 export const NCATS: NCat[] = ['match', 'transfer', 'team', 'training', 'finance', 'clan', 'system'];
-export interface NEntry { id: string; at: number; cat: NCat; icon: string; tone?: 'pos' | 'neg' | 'neu'; key?: string; p?: Record<string, string | number>; title?: string; body?: string; go?: string; params?: Record<string, any>; read?: 1; arch?: 1; pend?: 1 }
+export interface NEntry { id: string; at: number; cat: NCat; icon: string; tone?: 'pos' | 'neg' | 'neu'; key?: string; p?: Record<string, string | number>; title?: string; body?: string; go?: string; params?: Record<string, any>; read?: 1; arch?: 1; pend?: 1; /** Aynı olaya ait ana kaydın kimliği (yalnız gösterimde birleşir; kayıt silinmez) */ grp?: string; /** Sunucu olay anahtarı */ k?: string }
 export const NLOG_MAX = 400;
 /** Yönetim panelinden gelen saklama süresi (gün). */
 export const NC = { retentionDays: 30 };
@@ -55,20 +55,74 @@ export function sync(s: Save, now = Date.now()): void {
     const sc = h.home ? `${me} ${h.gf}–${h.ga} ${opp}` : `${opp} ${h.ga}–${h.gf} ${me}`;
     addEntry(s, { id, cat: 'match', icon: h.gf > h.ga ? 'trophy' : 'ball', tone: h.gf > h.ga ? 'pos' : h.gf < h.ga ? 'neg' : 'neu', title: t('notif.matchDone'), body: sc, go: 'matches', ...(first ? { read: 1 as const } : {}) }, now);
   }
+  link(s);
 }
+
+// ---- V4.3.216: aynı olayın kayıtları tek satırda toplanır. Bağ yalnız KESİN eşleşmede kurulur (aynı sezon+hafta, aynı fikstür, aynı iş kimliği ya da aynı futbolcu+aynı an); işlem bekleyen kayıt asla başka kayda katılmaz.
+const MATCH_NEWS = new Set(['news.bigWin', 'news.heavyLoss', 'news.winStreak', 'news.lossStreak', 'news.derbyWin', 'news.derbyLoss', 'news.derbyDraw', 'news.hatTrick', 'news.sellout', 'news.emptyStands']);
+const NEAR = 15 * 60_000;
+const SAME: Record<string, (x: NEntry) => boolean> = { injury: (x) => x.key === 'news.injuryNew', suspension: (x) => x.key === 'news.redCard', injuryHealed: (x) => x.id.startsWith('inj:') || x.key === 'news.returnedInj' || x.key === 'news.disc.healed' };
+export function link(s: Save): void {
+  const L = log(s); const ids = new Map(L.map((x) => [x.id, x])); let news: Map<string, { season: number; round: number }> | undefined; const me = (s.history || []).slice(0, 40);
+  const set = (x: NEntry, lead: NEntry | undefined) => { if (lead && lead !== x && !lead.grp && !x.pend) x.grp = lead.id; };
+  for (const x of L) { if (x.grp || x.pend || x.arch) continue;
+    if (x.id.startsWith('n:')) {
+      if (MATCH_NEWS.has(x.key || '')) { news ||= new Map(((s as any).eco?.news || []).map((n: any) => [`n:${n.id}`, n])); const n = news.get(x.id); if (n) set(x, ids.get(`m:${n.season}:${n.round}`)); }
+      else if (x.key === 'news.returnedInj' || x.key === 'news.disc.healed') { const nm = who(x); if (nm) set(x, L.find((y) => y.id.startsWith('inj:') && who(y) === nm && Math.abs(y.at - x.at) < NEAR)); }
+    } else if (x.key === 'notif.autoLast') { const h = me.find((h) => `${h.gf}-${h.ga}` === x.p?.sc && G.clubDef(s, h.opp)?.name === x.p?.opp && Math.abs((ids.get(`m:${h.season}:${h.round}`)?.at ?? 0) - x.at) < NEAR); if (h) set(x, ids.get(`m:${h.season}:${h.round}`)); }
+    else if (x.key === 'notif.match') { const m = ids.get(`mt:s${s.season}:${x.id.slice(8)}`); if (m && m.at >= x.at && m.at - x.at < 2 * 86_400_000) set(x, m); }
+    else if (x.k?.startsWith('ev:')) { const [, kind, ...r] = x.k.split(':'); const rest = r.join(':');
+      if (kind === 'matchResult' && r[0] === 'm') { const f = s.fixtures?.find((q) => q.id === r.slice(1).join(':')); const m = f && ids.get(`m:${s.season}:${f.round}`); if (m && Math.abs(m.at - x.at) < 86_400_000) set(x, m); }
+      else if (kind === 'trainDone' || kind === 'genUp') set(x, ids.get(rest));
+      else if (SAME[kind]) { const nm = String(x.params?.name || ''); if (nm) set(x, L.find((y) => y !== x && !y.grp && SAME[kind](y) && who(y) === nm && Math.abs(y.at - x.at) < NEAR)); } }
+  }
+}
+export interface NGroup { e: NEntry; sub: NEntry[]; unread: boolean }
+/** Listedeki kayıtları olaya göre toplar; ana kayıt listede yoksa (kapalı kategori, arşiv) kayıt tek başına kalır. */
+export function groupsOf(list: NEntry[]): NGroup[] {
+  const lead = new Map<string, NGroup>(); const out: NGroup[] = []; for (const e of list) if (!e.grp) { const g = { e, sub: [], unread: !e.read } as NGroup; lead.set(e.id, g); }
+  for (const e of list) { const g = e.grp ? lead.get(e.grp) : lead.get(e.id); if (!g) out.push({ e, sub: [], unread: !e.read }); else if (e.grp) { g.sub.push(e); if (!e.read) g.unread = true; } else out.push(g); } return out;
+}
+const family = (s: Save, ids: string[]) => { const S = new Set(ids); for (const x of log(s)) if (x.grp && S.has(x.grp)) S.add(x.id); return S; };
+
+// ---- sunucu gelen kutusu → günlük
+const SRV_CAT: Record<string, NCat> = { match: 'match', tournament: 'match', transfer: 'transfer', health: 'team', develop: 'training', sponsor: 'finance', message: 'clan', clan: 'clan', system: 'system' };
+const T_POS = new Set(['champion', 'prize', 'discEnded', 'injuryHealed', 'jobDone', 'trainDone', 'genUp', 'stadiumLevel', 'clanAppOk', 'clanInviteJoin', 'awRenewOk', 'wkReward', 'modReward', 'modAccepted', 'cvoteWin', 'fbReward', 'gift', 'simClanOk', 'clanCdEnd', 'clanMatchDone']);
+const T_NEG = new Set(['injury', 'suspension', 'clanAppNo', 'awRenewLow', 'hireFunds', 'sanction', 'simClanNo', 'modRejected']);
+/** Sonuçlanana kadar silinmemesi gereken sunucu kaydı: alınmamış ödül ve yanıt bekleyen gelen transfer teklifi. */
+const needsAct = (k = '') => /^wkr:|^modrew:|^td:.+:(open|countered)$/.test(k);
+export function missingInbox(s: Save, inbox: any[]): any[] { const have = new Map(log(s).map((x) => [x.id, x])); return inbox.filter((n) => { const x = have.get(`srv:${n.id}`); return !x || (!x.k && n.key) || (n.read && !x.read); }); }
+export function importInbox(s: Save, inbox: any[]): void {
+  const have = new Map(log(s).map((x) => [x.id, x]));
+  for (const n of [...inbox].reverse()) { const id = `srv:${n.id}`; const x = have.get(id); if (x) { if (!x.k && n.key) { x.k = String(n.key); x.tone ||= T_POS.has(n.tpl) ? 'pos' : T_NEG.has(n.tpl) ? 'neg' : undefined; if (needsAct(x.k)) { x.pend = 1; delete x.arch; } } if (n.read) x.read = 1; continue; }
+    addEntry(s, { id, at: n.at || Date.now(), cat: SRV_CAT[n.cat] || 'system', icon: /^(wkReward|prize|champion|draw)$/.test(n.tpl) ? 'trophy' : 'bell', title: n.title, body: n.body, go: n.go, params: n.params, k: n.key ? String(n.key) : undefined, ...(T_POS.has(n.tpl) ? { tone: 'pos' as const } : T_NEG.has(n.tpl) ? { tone: 'neg' as const } : {}), ...(needsAct(n.key) ? { pend: 1 as const } : {}), ...(n.read ? { read: 1 as const } : {}) }); }
+  link(s);
+}
+/** İşlem bekleyen sunucu kayıtları gerçek durumla karşılaştırılır: ödül alındıysa / teklif sonuçlandıysa bekleme kalkar. Verilmeyen (ulaşılamayan) kaynak hiçbir kaydı değiştirmez. */
+export function settleSrv(s: Save, o: { rewards?: any[]; deals?: any[] }, dry = false): number {
+  let c = 0; for (const x of log(s)) { if (!x.pend || !x.k) continue; let on: boolean | undefined;
+    if (o.rewards && x.k.startsWith('wkr:')) on = o.rewards.some((r) => `wkr:${r.id}` === x.k && r.state === 'granted'); else if (o.rewards && x.k.startsWith('modrew:')) on = o.rewards.some((r) => r.kind === 'mod' && `modrew:${r.wk}` === x.k && r.state === 'granted');
+    else if (o.deals && x.k.startsWith('td:')) on = o.deals.some((d) => `td:${d.id}:${d.status}` === x.k);
+    if (on === false) { c++; if (!dry) { delete x.pend; x.read = 1; } } } return c;
+}
+/** Tek bir sunucu işleminin sonuçlandığı kesin biliniyorsa (ör. ödül az önce alındı). */
+export const resolveSrv = (s: Save, k: string) => { for (const x of log(s)) if (x.k === k && x.pend) { delete x.pend; x.read = 1; } };
+export const srvPending = (s: Save) => log(s).some((x) => x.pend && x.k);
 /** Oyun içi kategori tercihi: kapalı kategoriler sayıdan ve listeden çıkar (kayıtlar silinmez; telefon bildirimi tercihlerinden AYRI). */
 export const catOff = (s: Save): Partial<Record<NCat, boolean>> => ((s.settings as any).nOff ||= {});
 export const visible = (s: Save) => { const off = (s.settings as any)?.nOff || {}; return log(s).filter((x) => !x.arch && !off[x.cat]); };
+/** Kapalı kategorinin kısa uyarısı da gösterilmez. */
+export const catOn = (s: Save | null | undefined, c: NCat) => !(s?.settings as any)?.nOff?.[c];
 export function unreadByCat(s: Save): Record<NCat | 'all', number> {
-  const o: any = { all: 0 }; for (const c of NCATS) o[c] = 0; for (const x of visible(s)) if (!x.read) { o[x.cat]++; o.all++; } return o;
+  const o: any = { all: 0 }; for (const c of NCATS) o[c] = 0; for (const g of groupsOf(visible(s))) if (g.unread) { o[g.e.cat]++; o.all++; } return o;
 }
 export const unreadTotal = (s: Save) => unreadByCat(s).all;
-/** Yalnız verilen (ekranda yüklenmiş) kayıtları okundu yapar; yüklenmeyenler dokunulmaz. */
-export function markRead(s: Save, ids: string[]): number { const set = new Set(ids); let c = 0; for (const x of log(s)) if (set.has(x.id) && !x.read) { x.read = 1; c++; } return c; }
-export function markAll(s: Save, cat?: NCat) { let c = 0; for (const x of log(s)) if (!x.read && !x.arch && (!cat || x.cat === cat)) { x.read = 1; c++; } return c; }
-/** Okunmuş ve işlem beklemeyen kayıtları temizler (arşivler); bekleyen işlem kayıtları korunur. */
-export function clearRead(s: Save): number { let c = 0; for (const x of log(s)) if (x.read && !x.pend && !x.arch && !x.id.startsWith('ann:')) { x.arch = 1; c++; } return c; }
-export function archive(s: Save, id: string): boolean { const x = log(s).find((y) => y.id === id); if (!x || x.pend || x.id.startsWith('ann:')) return false; x.arch = 1; x.read = 1; return true; }
+/** Verilen kayıtları (ve aynı olaya bağlı olanları) okundu yapar; diğerlerine dokunulmaz. */
+export function markRead(s: Save, ids: string[]): number { const set = family(s, ids); let c = 0; for (const x of log(s)) if (set.has(x.id) && !x.read) { x.read = 1; c++; } return c; }
+export function markAll(s: Save, cat?: NCat) { const set = cat ? family(s, log(s).filter((x) => x.cat === cat && !x.grp).map((x) => x.id)) : null; let c = 0; for (const x of log(s)) if (!x.read && !x.arch && (!cat || x.cat === cat || set!.has(x.id))) { x.read = 1; c++; } return c; }
+/** Okunmuş ve işlem beklemeyen kayıtları temizler (arşivler); bekleyen işlem ve okunmamış ayrıntısı olan olaylar korunur. Dönen: temizlenen satır sayısı. */
+export function clearRead(s: Save, cat?: NCat): number { let c = 0; for (const g of groupsOf(log(s).filter((x) => !x.arch))) { if (g.unread || g.e.pend || g.e.id.startsWith('ann:') || (cat && g.e.cat !== cat)) continue; for (const x of [g.e, ...g.sub]) x.arch = 1; c++; } return c; }
+export function archive(s: Save, id: string): boolean { const x = log(s).find((y) => y.id === id); if (!x || x.pend || x.id.startsWith('ann:')) return false; for (const y of log(s)) if (y === x || y.grp === id) { y.arch = 1; y.read = 1; } return true; }
 export function pending(s: Save) { return log(s).filter((x) => x.pend && !x.arch); }
 export function title(e: NEntry): string { return e.title || (e.key ? t(e.key, e.p) : ''); }
 export function ago(at: number, now = Date.now(), tr = true): string {
@@ -82,8 +136,8 @@ export function dayGroup(at: number, now = Date.now()): 'today' | 'yesterday' | 
 // ---- cihazlar arası birleştirme: kimliğe göre birleşim; okundu/arşiv "herhangi bir cihazda" ise okundu/arşiv ----
 export function mergeNlog(a: NEntry[] = [], b: NEntry[] = []): NEntry[] {
   const m = new Map<string, NEntry>();
-  for (const x of [...a, ...b]) { const o = m.get(x.id); if (!o) { m.set(x.id, { ...x }); continue; } if (x.read || o.read) o.read = 1; if (x.arch || o.arch) o.arch = 1; if (!(x.pend && o.pend)) delete o.pend; o.at = Math.min(o.at, x.at); }
-  return [...m.values()].sort((p, q) => q.at - p.at).slice(0, NLOG_MAX + 100);
+  for (const x of [...a, ...b]) { const o = m.get(x.id); if (!o) { m.set(x.id, { ...x }); continue; } if (x.read || o.read) o.read = 1; if (x.arch || o.arch) o.arch = 1; if (!(x.pend && o.pend)) delete o.pend; if (!o.grp && x.grp) o.grp = x.grp; if (!o.k && x.k) o.k = x.k; o.at = Math.min(o.at, x.at); }
+  return [...m.values()].sort((p, q) => q.at - p.at).filter((x, i) => i < NLOG_MAX + 100 || x.pend);
 }
 /** Bulut kaydı yerel kayda alınırken yerel bildirim durumu kaybolmasın (okunmuşlar tekrar yeni görünmesin). */
 export function mergeSaveJson(remoteJson: string, localJson: string): string {

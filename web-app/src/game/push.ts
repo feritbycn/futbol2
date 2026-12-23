@@ -2,8 +2,8 @@
 // (google-services.json, FCM anahtarı) varsa çalışır; yoksa durum 'unavailable' raporlanır ve uygulama içi kutu kullanılır. Gerçek cihazda test gerektirir.
 import { useStore } from './store';
 
-export type PushCat = 'match' | 'tournament' | 'transfer' | 'health' | 'develop' | 'sponsor' | 'message' | 'system';
-export const PUSH_CATS: PushCat[] = ['match', 'tournament', 'transfer', 'health', 'develop', 'sponsor', 'message', 'system'];
+export type PushCat = 'match' | 'tournament' | 'transfer' | 'health' | 'develop' | 'sponsor' | 'message' | 'clan' | 'system';
+export const PUSH_CATS: PushCat[] = ['match', 'tournament', 'transfer', 'health', 'develop', 'sponsor', 'message', 'clan', 'system'];
 export type PushState = 'unavailable' | 'denied' | 'registered' | 'pending';
 const on = () => import('./online');
 const plugin = (): any => (typeof window !== 'undefined' ? (window as any).Capacitor?.Plugins?.PushNotifications : undefined);
@@ -27,8 +27,27 @@ export async function setupPush(lang: string): Promise<PushState> {
 }
 /** Çıkışta jeton sunucudan silinir: bu cihaz artık eski hesabın bildirimlerini almaz. */
 export async function teardownPush(token?: string) { if (!token) return; try { const { api } = await on(); await api('DELETE', '/api/push/device', { token }); } catch { /* */ } }
-export async function loadPrefs() { const { api, getSess } = await on(); if (!getSess()) return null; const r = await api('GET', '/api/push/prefs'); return r.ok ? (r.data as { enabled: boolean; cats: Record<PushCat, boolean> }) : null; }
-export async function savePrefs(o: { enabled?: boolean; cats?: Partial<Record<PushCat, boolean>> }) { const { api, getSess } = await on(); if (!getSess()) return null; const r = await api('PUT', '/api/push/prefs', o); return r.ok ? r.data : null; }
+export interface ServerPrefs { enabled: boolean; cats: Record<PushCat, boolean>; inapp?: Record<string, boolean> | null }
+export async function loadPrefs() { const { api, getSess } = await on(); if (!getSess()) return null; const r = await api('GET', '/api/push/prefs'); return r.ok ? (r.data as ServerPrefs) : null; }
+export async function savePrefs(o: { enabled?: boolean; cats?: Partial<Record<PushCat, boolean>>; inapp?: Record<string, boolean> }) { const { api, getSess } = await on(); if (!getSess()) return null; const r = await api('PUT', '/api/push/prefs', o); return r.ok ? (r.data as ServerPrefs) : null; }
+// ---- V4.3.216 tercihler: tek kaynak HESAP (sunucu); kayıttaki kopya çevrimdışı/misafir kullanım ve cihaz bildirimi planı içindir.
+export interface PhonePrefs { enabled: boolean; cats: Partial<Record<PushCat, boolean>> }
+export const phoneOf = (s: any): PhonePrefs => s?.settings?.phone || { enabled: true, cats: {} };
+/** Telefon kategorisi açık mı (hiç seçilmediyse açık). */
+export const phoneOn = (s: any, c: PushCat): boolean => { const p = phoneOf(s); return p.enabled !== false && p.cats?.[c] !== false; };
+export const inappOf = (s: any): Record<string, boolean> => Object.fromEntries(['match', 'transfer', 'team', 'training', 'finance', 'clan', 'system'].map((c) => [c, !s?.settings?.nOff?.[c]]));
+const applyServer = (s: any, r: ServerPrefs) => { s.settings ||= {}; s.settings.phone = { enabled: r.enabled, cats: { ...r.cats } }; if (r.inapp) s.settings.nOff = Object.fromEntries(Object.entries(r.inapp).map(([c, v]) => [c, !v])); delete s.settings.prefDirty; };
+/** Tercihleri kaydeder: önce kayda yazar (anında çalışır), sonra hesaba. 'offline': bağlantı gelince syncPrefs gönderir; 'local': misafir. */
+export async function storePrefs(o: { phone: Record<PushCat, boolean>; inapp: Record<string, boolean> }): Promise<'account' | 'offline' | 'local'> {
+  const enabled = PUSH_CATS.some((c) => o.phone[c]); useStore.getState().mutate((x: any) => { applyServer(x, { enabled, cats: { ...o.phone }, inapp: { ...o.inapp } }); x.settings.prefDirty = 1; });
+  const { getSess } = await on(); if (!getSess()) return 'local'; const r = await savePrefs({ enabled, cats: o.phone, inapp: o.inapp }).catch(() => null); if (!r) return 'offline'; useStore.getState().mutate((x: any) => { applyServer(x, r); }); return 'account';
+}
+/** Giriş sonrası: gönderilmemiş yerel değişiklik varsa hesaba yazılır; yoksa hesaptaki tercih bu cihaza alınır (yeniden açılışta sıfırlanmaz, cihazlar aynı kalır). */
+export async function syncPrefs(): Promise<ServerPrefs | null> {
+  const r = await loadPrefs().catch(() => null); const s = useStore.getState().save as any; if (!r || !s) return r; const dirty = !!s.settings?.prefDirty; const own = Object.values(s.settings?.nOff || {}).some(Boolean);
+  let v: ServerPrefs = r; if (dirty) { const ph = phoneOf(s); v = (await savePrefs({ enabled: ph.enabled, cats: ph.cats, inapp: inappOf(s) }).catch(() => null)) || r; if (v === r) return r; } else if (!r.inapp && own) v = (await savePrefs({ inapp: inappOf(s) }).catch(() => null)) || r; /* eski yerel tercih hesaba taşınır */
+  const cur = s.settings || {}; if (dirty || JSON.stringify(cur.phone) !== JSON.stringify({ enabled: v.enabled, cats: v.cats }) || (v.inapp && JSON.stringify(inappOf(s)) !== JSON.stringify(v.inapp))) useStore.getState().mutate((x: any) => { applyServer(x, v); }); return v;
+}
 export async function loadInbox() { const { api, getSess } = await on(); if (!getSess()) return []; const r = await api('GET', '/api/push/inbox'); return r.ok ? (r.data as any[]) : []; }
 export async function markRead(ids: string[] | 'all') { const { api, getSess } = await on(); if (!getSess()) return; await api('POST', '/api/push/inbox/read', { ids }); }
 export async function pushStatus() { const { api, getSess } = await on(); if (!getSess()) return null; const r = await api('GET', '/api/push/status'); return r.ok ? (r.data as { fcm: string; devices: number; unread: number }) : null; }

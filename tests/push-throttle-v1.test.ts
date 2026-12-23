@@ -13,6 +13,6 @@ describe('telefon bildirimi: saatlik sınır ve yeni şablonlar', () => {
   it('kapalı kategori (develop) telefona gitmez; oyun içi kayıt ayrıdır', async () => {
     const sent: any[] = []; const p = new PushService(new MemoryStore(), () => 1_800_000_000_000, { send: async (_t: string, m: any) => { sent.push(m); return 'ok' as const; } } as any, new Set());
     await p.register(2, { token: 'y'.repeat(30), platform: 'android' } as any); await p.setPrefs(2, { cats: { develop: false } } as any);
-    const r: any = await p.notify(2, 'e1', { tpl: 'trainDone', go: 'training', params: { name: 'B' } }); expect(r.push).toBe('skipped_pref'); expect(sent.length).toBe(0); expect(TPL.genUp.cat).toBe('develop'); expect(TPL.clanApply.cat).toBe('system');
+    const r: any = await p.notify(2, 'e1', { tpl: 'trainDone', go: 'training', params: { name: 'B' } }); expect(r.push).toBe('skipped_pref'); expect(sent.length).toBe(0); expect(TPL.genUp.cat).toBe('develop'); expect(TPL.clanApply.cat).toBe('clan');
   });
 });

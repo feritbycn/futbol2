@@ -1,4 +1,5 @@
 // Aşama 93: haftalık sıralama ödülü penceresi. Ödül sunucuda "verildi" kaydıdır; "Ödülü Al" tek sunucu işlemiyle alınır ve bakiye yerelde YALNIZ BİR KEZ eklenir (save.wkApplied[id]).
+import * as NL from '../game/notifLog';
 import React, { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { api, getSess } from '../game/online';
@@ -32,9 +33,9 @@ export function WeeklyReward() {
     };
     void poll(); const i = setInterval(() => void poll(), 60_000); return () => { live = false; clearInterval(i); };
   }, []);
-  if (!it) return null;
-  const claim = async () => { if (busy) return; setBusy(true); const r = await api<any>('POST', `/api/rankings/rewards/claim/${encodeURIComponent(it.id)}`, {}); setBusy(false); if (r.ok) { applyOnce(r.data.reward); setDone(true); } else if (r.data?.error === 'already_claimed') setIt(null); };
-  const isMod = it.kind === 'mod'; const title = isMod ? L('Moderatör Haftalık Ödülü', 'Weekly moderator reward') : it.scope === 'clan' ? L('Haftalık Klan Ödülü', 'Weekly clan reward') : L('Haftalık Sıralama Ödülü', 'Weekly ranking reward');
+  if (!it) return null; const isMod = it.kind === 'mod';
+  const claim = async () => { if (busy) return; setBusy(true); const r = await api<any>('POST', `/api/rankings/rewards/claim/${encodeURIComponent(it.id)}`, {}); setBusy(false); if (r.ok) { applyOnce(r.data.reward); setDone(true); useStore.getState().mutate((x: any) => { NL.resolveSrv(x, isMod ? `modrew:${it.wk}` : `wkr:${it.id}`); }); } else if (r.data?.error === 'already_claimed') setIt(null); };
+  const title = isMod ? L('Moderatör Haftalık Ödülü', 'Weekly moderator reward') : it.scope === 'clan' ? L('Haftalık Klan Ödülü', 'Weekly clan reward') : L('Haftalık Sıralama Ödülü', 'Weekly ranking reward');
   return <div className="modal swl-wrap" role="dialog" aria-modal="true"><div className="swl">
     {isMod ? <img className="wkr-modlogo" src={asset('branding/mod-logo-512.png')} alt="" /> : <div className={`wkr-crest t${it.rank}`}>{it.scope === 'clan' ? <Crest id={it.crest} size={72} /> : club ? <Emblem club={club} size={72} /> : null}</div>}
     <h3>{title}</h3><div className="swl-nm">{isMod ? L(`Haftalık performans: ${it.score ?? 0}/100`, `Weekly performance: ${it.score ?? 0}/100`) : <>{it.rank}. {L('sıra', 'place')}{it.clan ? <> · <FxTag tag={it.tag} /> {it.clan}</> : ''}</>}</div>

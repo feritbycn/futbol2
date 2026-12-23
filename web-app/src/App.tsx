@@ -172,7 +172,7 @@ export function App() {
   const session = useOnlineSession();
   useEffect(() => { if (save && !['splash', 'lang', 'auth', 'login', 'onboarding'].includes(screen)) AS.start(); }, [save?.createdAt, session?.token, ['splash', 'lang', 'auth', 'login', 'onboarding'].includes(screen)]);
   useEffect(() => { if (save && session && !['splash', 'auth', 'lang', 'login', 'onboarding'].includes(screen)) { try { const k = `fi.online.owner:${save.createdAt}`; if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ id: session.id, url: session.url })); } catch { /* */ } } }, [save?.createdAt, session?.id, screen]); // profil eşitleme/yedek köprüsü (oturum yoksa sessiz misafir hesabı açılır)
-  useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => m.setupPush(save.lang || 'tr')); }); }, [!!save, session?.id]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)
+  useEffect(() => { if (save) void import('./game/online').then((o) => { if (o.getSess()) void import('./game/push').then((m) => { void m.setupPush(save.lang || 'tr'); void m.syncPrefs(); }); }); }, [!!save, session?.id]); // bildirim izni/jeton (yalnız oturum + native eklenti varsa)
   // V3/15: gerçek kupa şampiyonluğunda tek sefer kupa kutlaması (eski kayıtlar sessizce "görüldü" sayılır; başkasının profili kutlama açmaz).
   const arcN = save ? ((save as any).cups?.archive?.length ?? 0) : 0;
   useEffect(() => { const st = useStore.getState(); const sv = st.save as any; if (!sv) return; const arc: any[] = sv.cups?.archive || []; const first = !sv.seenTrophies; const seen: Record<string, 1> = sv.seenTrophies || {}; const fresh = arc.filter((a) => a.place === 'champion' && a.cup !== 'league' && !seen[a.id]);

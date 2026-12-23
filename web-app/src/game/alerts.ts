@@ -70,9 +70,9 @@ export function wake() { upd((s) => ({ ...s, pending: s.pending.map((a) => ({ ..
 export function summary(): { n: number; top: Alert | undefined } { const p = useAlerts.getState().pending; return { n: p.length, top: nextAlert() }; }
 
 // ---- sunucu eşitleme: onay bekleyen gelen kutusu öğeleri → uyarı; bekleyen ack'ler idempotent gönderilir
-export async function syncServer(api: (m: string, p: string, b?: any) => Promise<{ ok: boolean; data: any }>, lang: 'tr' | 'en' = 'tr') {
+export async function syncServer(api: (m: string, p: string, b?: any) => Promise<{ ok: boolean; data: any }>, lang: 'tr' | 'en' = 'tr', onInbox?: (l: any[]) => void) {
   const q = useAlerts.getState().ackq; if (q.length) { const r = await api('POST', '/api/push/inbox/ack', { ids: q.map((x) => x.replace(/^srv:/, '')).slice(0, 100) }).catch(() => ({ ok: false } as any)); if (r.ok) upd((s) => ({ ...s, ackq: s.ackq.filter((x) => !q.includes(x)) })); }
-  const r = await api('GET', '/api/push/inbox').catch(() => ({ ok: false, data: [] } as any)); if (!r.ok) return; const t = now();
+  const r = await api('GET', '/api/push/inbox').catch(() => ({ ok: false, data: [] } as any)); if (!r.ok) return; const t = now(); onInbox?.(r.data as any[]);
   const list = (r.data as any[]).filter((x) => x.requiresAck && !x.ackAt); const newest: Record<string, number> = {}; for (const x of list) if (x.tpl === 'roleChange') newest[x.tpl] = Math.max(newest[x.tpl] || 0, x.at);
   const stale = list.filter((x) => x.tpl === 'roleChange' && x.at < newest[x.tpl]).map((x) => x.id); if (stale.length) upd((s) => ({ ...s, ackq: [...new Set([...s.ackq, ...stale])] })); // V4.3.15: eski görev bildirimleri yığılmaz; yalnız en güncel gösterilir, kalanlar sessizce onaylanır
   for (const it of r.data as any[]) { if (!it.requiresAck || it.ackAt || stale.includes(it.id)) continue; const maxAge = it.tpl === 'transferWin' ? 6 * 3600_000 : 24 * 3600_000; if (t - it.at > maxAge) continue; // kapanmış döneme "2 gün kaldı" gösterme: bayat olay yalnız geçmişte

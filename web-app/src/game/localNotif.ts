@@ -7,10 +7,15 @@ import * as TR from './train';
 import * as MS from './matchservice';
 import { useStore } from './store';
 import { nextUserMatch, kindName } from './fixtureHub';
+import { phoneOn, type PushCat } from './push';
 
 export type NCatKey = 'match' | 'train' | 'transfer' | 'squad' | 'task' | 'finance' | 'social' | 'skorx' | 'remind';
 export const NCAT_KEYS: NCatKey[] = ['match', 'train', 'transfer', 'squad', 'task', 'finance', 'social', 'skorx', 'remind'];
 export const NCAT_TR: Record<NCatKey, string> = { match: 'Maç', train: 'Antrenman', transfer: 'Transfer / Gözlemci', squad: 'Kadro / Sözleşme', task: 'Görev', finance: 'Finans', social: 'Klan / Sosyal', skorx: 'SkorX', remind: 'Genel hatırlatma' };
+/** Cihaz bildirimi kategorisi → Telefon bildirimleri tercihi (Bildirim Tercihleri penceresi). İkisi de açıksa planlanır. */
+export const PHONE_CAT: Record<NCatKey, PushCat> = { match: 'match', train: 'develop', transfer: 'transfer', squad: 'health', task: 'tournament', finance: 'sponsor', social: 'clan', skorx: 'system', remind: 'system' };
+/** Telefon kategorisi kapalıdan açığa alındığında bağlı cihaz bildirimleri de açılır (yoksa düğme açık görünüp çalışmazdı). */
+export const enableFor = (s: Save, c: PushCat) => { const p = prefsOf(s); for (const k of ['match', 'train', 'transfer', 'squad', 'task', 'finance', 'social'] as NCatKey[]) if (PHONE_CAT[k] === c) p.cats[k] = true; };
 export interface NPrefs { cats: Record<NCatKey, boolean>; quiet: { on: boolean; from: number; to: number }; sound: boolean; vibrate: boolean; digest: boolean; asked?: boolean }
 export const DEFAULT_PREFS: NPrefs = { cats: { match: true, train: true, transfer: true, squad: true, task: true, finance: false, social: true, skorx: false, remind: false }, quiet: { on: true, from: 23, to: 8 }, sound: true, vibrate: true, digest: false };
 export const prefsOf = (s: Save): NPrefs => { const v: any = V34.v34(s); const p = (v.np ||= JSON.parse(JSON.stringify(DEFAULT_PREFS))) as NPrefs; for (const k of NCAT_KEYS) if (typeof p.cats[k] !== 'boolean') p.cats[k] = DEFAULT_PREFS.cats[k]; return p; };
@@ -35,7 +40,7 @@ export function plan(s: Save, now = Date.now()): Planned[] {
   for (const [m, names] of Object.entries(done)) out.push({ key: `train-done:${m}`, cat: 'train', at: Number(m) * 60_000, title: 'Antrenman tamamlandı', body: names.length > 1 ? `${names[0]} ve ${names.length - 1} futbolcunun antrenmanı bitti.` : `${names[0]}'in antrenmanı bitti.`, go: 'training', channel: CH.train });
   const v = V34.v34(s); if (v.scout && v.scout.state === 'active') out.push({ key: `scout:${v.scout.id}`, cat: 'transfer', at: v.scout.endAt, title: 'Gözlemci raporu', body: 'Araştırma tamamlandı; adaylara göz atın.', go: 'scout', channel: CH.transfer });
   for (const c of v.camps) if (c.state === 'active') out.push({ key: `camp:${c.id}`, cat: 'train', at: c.endAt, title: 'Antrenman kampı tamamlandı', body: 'Kamp etkisi hedef maçta uygulanacak.', go: 'training', channel: CH.train });
-  return out.filter((x) => P.cats[x.cat] && x.at > now && !inQuiet(P, x.at)); // sessiz saatteki hatırlatma sonradan yeniden gönderilmez
+  return out.filter((x) => P.cats[x.cat] && phoneOn(s, PHONE_CAT[x.cat]) && x.at > now && !inQuiet(P, x.at)); // sessiz saatteki hatırlatma sonradan yeniden gönderilmez
 }
 const hash = (k: string) => { let h = 0; for (let i = 0; i < k.length; i++) h = (Math.imul(h, 31) + k.charCodeAt(i)) | 0; return Math.abs(h) % 2_000_000_000 + 1; };
 export const idOf = hash;

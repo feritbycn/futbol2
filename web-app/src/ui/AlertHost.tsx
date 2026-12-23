@@ -16,12 +16,15 @@ import { asset } from './card';
 import * as NL from '../game/notifLog';
 
 const TONE: Record<string, string> = { gold: '#e6c35c', red: '#e0584f', green: '#4cc38a', blue: '#5aa9ff' };
+/** Sunucu gelen kutusu günlüğe alınır: rozet, Bildirim Merkezi açılmadan da doğru sayıyı gösterir. */
+const inboxIn = (l: any[]) => { const st = useStore.getState(); if (!st.save || !Array.isArray(l)) return; if (NL.missingInbox(st.save as any, l).length) st.mutate((x: any) => { NL.importInbox(x, l); }); };
+const alCat = (c?: string): NL.NCat => (c === 'transfer' ? 'transfer' : c === 'clan' ? 'clan' : c === 'league' ? 'match' : 'system');
 export function AlertHost() {
   const pending = useAlerts((s) => s.pending); const screen = useStore((s) => s.screen); const go = useStore((s) => s.go); const save = useStore((s) => s.save); const tr = getLang() === 'tr';
   const live = screen === 'live'; const cur = nextCritical(); const toastOn = useToasts((s) => !!s.cur); const btn = useRef<HTMLButtonElement>(null); const prevWin = useRef<{ periodId: string; open: boolean } | undefined>(undefined);
   // hesap bağı + sunucu eşitleme (açılış, görünür olunca, 60 sn)
   useEffect(() => { const tick = () => { setOwner(String(getSess()?.id ?? 'local')); expire(); }; tick(); const t = setInterval(tick, 5000); return () => clearInterval(t); }, []);
-  useEffect(() => { const run = () => { if (getSess() && document.visibilityState === 'visible') void syncServer(api as any, tr ? 'tr' : 'en'); }; run(); const t = setInterval(run, 60_000); document.addEventListener('visibilitychange', run); window.addEventListener('online', run); return () => { clearInterval(t); document.removeEventListener('visibilitychange', run); window.removeEventListener('online', run); }; }, [tr]);
+  useEffect(() => { const run = () => { if (getSess() && document.visibilityState === 'visible') void syncServer(api as any, tr ? 'tr' : 'en', inboxIn); }; run(); const t = setInterval(run, 60_000); document.addEventListener('visibilitychange', run); window.addEventListener('online', run); return () => { clearInterval(t); document.removeEventListener('visibilitychange', run); window.removeEventListener('online', run); }; }, [tr]);
   // V4.0.9 Aşama 70: ekonomi geçişi — yalnız sunucu bayrağı (kurucu onayı) açıksa; tek sefer, idempotent; özet penceresi + sunucuya rapor
   useEffect(() => { if (!save) return; let off = false; void (async () => { try { const r = await api<any>('GET', '/api/eco2/config'); if (off || !r.ok || !r.data) return; setEcoRate(Number(r.data.rate) || 4); if (!r.data.live || Eco2.migrated(save)) return;
     const st = useStore.getState(); let res: Eco2.Eco2Result = { done: false }; st.mutate((x: any) => { res = Eco2.applyEco2(x, Number(r.data.rate) || 4); }); if (!res.done || !res.rec) return; const rec = res.rec;
@@ -44,8 +47,8 @@ export function AlertHost() {
   const [vis, setVis] = React.useState(0); useEffect(() => { const f = () => setVis((n) => n + 1); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
   useEffect(() => {
     if (toastOn || live || document.hidden) return; const a = nextSoft({ live }); if (!a) return; const open = a.go ? () => { if (a.serverId) useStore.getState().mutate((x: any) => { NL.markRead(x, [`srv:${a.serverId}`]); }); go(a.go!.split('/')[0] as any, a.params); } : undefined;
-    toastPush({ key: `al:${a.key}`, cat: toastCatOf(a), title: a.title.toLocaleUpperCase(tr ? 'tr-TR' : 'en-US'), msg: a.msg, onOpen: open, logo: a.logo === 'mod' ? asset('branding/mod-logo-512.png') : undefined }); ack(a.id);
-    if (a.serverId) void syncServer(api as any, tr ? 'tr' : 'en'); else if (a.go && useStore.getState().save) useStore.getState().mutate((x: any) => { NL.addEntry(x, { id: `al:${a.key}`, cat: a.cat === 'transfer' ? 'transfer' : a.cat === 'clan' ? 'clan' : a.cat === 'league' ? 'match' : 'system', icon: 'bell', title: a.title, body: a.msg, go: a.go }); });
+    if (NL.catOn(save as any, alCat(a.cat))) toastPush({ key: `al:${a.key}`, cat: toastCatOf(a), title: a.title.toLocaleUpperCase(tr ? 'tr-TR' : 'en-US'), msg: a.msg, onOpen: open, logo: a.logo === 'mod' ? asset('branding/mod-logo-512.png') : undefined }); ack(a.id);
+    if (a.serverId) void syncServer(api as any, tr ? 'tr' : 'en', inboxIn); else if (a.go && useStore.getState().save) useStore.getState().mutate((x: any) => { NL.addEntry(x, { id: `al:${a.key}`, cat: alCat(a.cat), icon: 'bell', title: a.title, body: a.msg, go: a.go }); });
   }, [pending, toastOn, live, vis]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) return null;
   const accent = TONE[cur.tone] || TONE.gold; const rest = pending.filter((a) => a.sev === 'security').length - 1;
@@ -53,6 +56,6 @@ export function AlertHost() {
     <div className="alm-h">{cur.logo === 'mod' ? <img className="alm-logo" src={asset('branding/mod-logo-512.png')} alt="" /> : <span className="alm-ic"><Icon name={cur.sev === 'security' || cur.sev === 'blocking' ? 'lock' : 'swap'} size={20} /></span>}<b id="alm-t">{cur.title}</b></div>
     <div className="alm-b" id="alm-m">{cur.msg}{cur.count > 1 ? <span className="mut"> ×{cur.count}</span> : null}</div>
     {rest > 0 && <div className="alm-n">{tr ? `${rest} uyarı daha bekliyor` : `${rest} more waiting`}</div>}
-    <div className="alm-f">{cur.go && <button className="btn sec" onClick={() => { snooze(cur.id); go(cur.go!.split('/')[0] as any); }}>{tr ? 'Detayları Gör' : 'View details'}</button>}<button ref={btn} className="btn" onClick={() => { const sid = (cur as any).serverId as string | undefined; ack(cur.id); if (sid) { try { useStore.getState().mutate((x: any) => { NL.markRead(x, [`srv:${sid}`]); }); } catch { /* sayaç bir sonraki eşitlemede güncellenir */ } void syncServer(api as any, tr ? 'tr' : 'en'); } }}>{tr ? 'Tamam' : 'OK'}</button></div>
+    <div className="alm-f">{cur.go && <button className="btn sec" onClick={() => { snooze(cur.id); go(cur.go!.split('/')[0] as any); }}>{tr ? 'Detayları Gör' : 'View details'}</button>}<button ref={btn} className="btn" onClick={() => { const sid = (cur as any).serverId as string | undefined; ack(cur.id); if (sid) { try { useStore.getState().mutate((x: any) => { NL.markRead(x, [`srv:${sid}`]); }); } catch { /* sayaç bir sonraki eşitlemede güncellenir */ } void syncServer(api as any, tr ? 'tr' : 'en', inboxIn); } }}>{tr ? 'Tamam' : 'OK'}</button></div>
   </div></div>;
 }

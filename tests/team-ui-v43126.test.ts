@@ -13,7 +13,7 @@ describe('V4.3.126 Takımım / basın / takım adı / maç duraklama', () => {
   it('yedek kartları sahadaki ilk 11 kart genişliğini kullanır (--pit-cw)', () => { expect(rd('web-app/src/ui/BenchStrip.tsx')).toContain("setProperty('--pit-cw'"); expect(rd('web-app/src/screens/main.tsx')).toContain('setPitchCw(L.cw)'); expect(rd('web-app/src/styles.css')).toContain('var(--pit-cw,44px)'); });
   it('basın toplantısı: her seçeneğin gerçek etkisi yazılı ve bildirim panelinde gösterilir', () => {
     for (const k of Object.keys(OPTIONS)) for (const o of (OPTIONS as any)[k]) expect(EFFECT_TEXT[`${k}:${o.id}`], `${k}:${o.id}`).toBeTruthy();
-    expect(EFFECT_TEXT['striker:deny'][0]).toContain('morali +2'); expect(rd('web-app/src/screens/notifcenter.tsx')).toContain("cur.go === 'press' && <PressEffects />");
+    expect(EFFECT_TEXT['striker:deny'][0]).toContain('morali +2'); expect(rd('web-app/src/screens/notifcenter.tsx')).toContain("e.go === 'press' && <PressEffects />");
   });
   it('takım adı değişirken kısa ad da değişir, EK ÜCRET YOK (ücret yalnız ad değişiminden)', () => {
     expect(SHORT_RE.test('TRK')).toBe(true); expect(SHORT_RE.test('T')).toBe(false); expect(SHORT_RE.test('ABCDE')).toBe(false);

@@ -1,7 +1,7 @@
 // Bildirim ayarları (yönetim paneli): saklama süresi, telefon bildirimi saatlik sınırı ve yeni kullanıcı varsayılan telefon tercihleri.
 import express from 'express';
 import type { Store } from './store';
-export const CATS_ALL = ['match', 'tournament', 'transfer', 'health', 'develop', 'sponsor', 'message', 'system'] as const;
+export const CATS_ALL = ['match', 'tournament', 'transfer', 'health', 'develop', 'sponsor', 'message', 'clan', 'system'] as const;
 export interface NotifCfg { retentionDays: number; pushHourly: number; pushDefaults: Record<string, boolean> }
 const n = (v: any, lo: number, hi: number, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x))) : d; };
 const b = (v: any, d: boolean) => (v === true || v === 1 || v === '1' ? true : v === false || v === 0 || v === '0' ? false : d);
