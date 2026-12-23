@@ -48,7 +48,7 @@ import { Page, TacticsPanel } from './main';
 import { LIVE } from '../game/live';
 import * as MS from '../game/matchservice';
 import * as LR from '../game/liveRender';
-import { userMatches, kindName } from '../game/fixtureHub';
+import { clockText, matchLabel } from '../game/headerState';
 export const evIcon = (ty: string) => ({ goal: '⚽', penaltyScored: '⚽', yellow: '🟨', secondYellow: '🟨', red: '🟥', injury: '🩹', sub: '🔄', substitution: '🔄', varReview: '📺', varDecision: '📺', goalDisallowed: '📺', offside: '🚩' } as Record<string, string>)[ty] || '•';
 import * as D from '../game/discipline';
 import * as S from '@fi/shared';
@@ -169,11 +169,13 @@ function HalftimePanel({ side, save }: { side: 'home' | 'away'; save: G.Save }) 
 
 export function Live() {
   const { params, go, root } = useStore() as any;
-  const [st] = useState(() => MS.start(params.fixtureId));
+  const fid = String(params?.fixtureId || MS.get()?.fixtureId || ''); const [st] = useState(() => MS.start(fid)); const key0 = useRef(RP.keyOf(useStore.getState().save as G.Save, fid)).current;
   useSyncExternalStore(MS.subscribe, MS.version);
-  const sv = MS.get(); const tr = getLang() === 'tr';
-  useEffect(() => { if (sv && sv.finished && sv.result) { const tm = setTimeout(() => { const cur = MS.get(); if (!cur || !cur.result) return; const r = { result: cur.result, cfg: cur.cfg, mySide: cur.side }; MS.dismiss(); go('report', r); }, 900); return () => clearTimeout(tm); } }, [sv?.finished]);
-  if (!st.ok || !sv || sv.fixtureId !== params.fixtureId) return (<Page title={t('match.start')} back><div className="card"><b>{st.error === 'not_ready' ? (tr ? 'Maç henüz hazır değil' : 'Match not ready yet') : st.error === 'other_active' || (sv && sv.fixtureId !== params.fixtureId) ? (tr ? 'Başka bir maç sürüyor' : 'Another match is in progress') : (tr ? 'Maç başlatılamadı' : 'Cannot start match')}</b><p className="sm mut">{st.error === 'not_ready' ? (tr ? 'Maç saati gelince “Maçı Başlat” düğmesi açılır. Maç sen başlatana kadar beklemede kalır.' : 'The Start Match button unlocks at kickoff. The match waits until you start it.') : tr ? 'Aynı anda tek maç oynanabilir. Sürmekte olan maça dön veya bitmesini bekle.' : 'Only one match can run at a time. Return to the running match or wait for it to finish.'}</p>{sv && !sv.finished && <button className="btn full" onClick={() => go('live', { fixtureId: sv.fixtureId })}>{t('match.resume')} ›</button>}<button className="btn sec full" style={{ marginTop: 6 }} onClick={() => root('home')}>{tr ? 'Ana sayfa' : 'Home'}</button></div></Page>);
+  const sv = MS.get(); const tr = getLang() === 'tr'; const last = useRef<MS.Svc | null>(null); if (sv && sv.fixtureId === fid) last.current = sv; const over = !!last.current?.finished && !!last.current.result;
+  useEffect(() => { if (!over) return; const c = last.current!; const tm = setTimeout(() => { const r = { result: c.result, cfg: c.cfg, mySide: c.side }; if (MS.get() === c) MS.dismiss(); go('report', r); }, 900); return () => clearTimeout(tm); }, [over]); // sonuç bu maçın kendi kaydından; servis bu arada boşaltılmış olsa da rapor açılır
+  if (st.error === 'played' || (!sv && !over && (useStore.getState().save as G.Save) && MS.fixtureOf(useStore.getState().save as G.Save, fid)?.fx.played)) return <MatchSummary k={key0} />; // geçerken bitmiş maç: O maçın sonucu
+  if (over && sv !== last.current) return <LiveView sv={last.current!} />;
+  if (!st.ok || !sv || sv.fixtureId !== fid) return (<Page title={t('match.start')} back><div className="card"><b>{st.error === 'not_ready' ? (tr ? 'Maç henüz hazır değil' : 'Match not ready yet') : st.error === 'other_active' || (sv && sv.fixtureId !== fid) ? (tr ? 'Başka bir maç sürüyor' : 'Another match is in progress') : (tr ? 'Maç başlatılamadı' : 'Cannot start match')}</b><p className="sm mut">{st.error === 'not_ready' ? (tr ? 'Maç saati gelince “Maçı Başlat” düğmesi açılır. Maç sen başlatana kadar beklemede kalır.' : 'The Start Match button unlocks at kickoff. The match waits until you start it.') : tr ? 'Aynı anda tek maç oynanabilir. Sürmekte olan maça dön veya bitmesini bekle.' : 'Only one match can run at a time. Return to the running match or wait for it to finish.'}</p>{sv && !sv.finished && <button className="btn full" onClick={() => go('live', { fixtureId: sv.fixtureId })}>{t('match.resume')} ›</button>}<button className="btn sec full" style={{ marginTop: 6 }} onClick={() => root('home')}>{tr ? 'Ana sayfa' : 'Home'}</button></div></Page>);
   return <LiveView sv={sv} />;
 }
 function LiveView({ sv }: { sv: MS.Svc }) {
@@ -210,7 +212,7 @@ function LiveView({ sv }: { sv: MS.Svc }) {
   const byId = new Map([...home.lineup.map((l) => l.player), ...home.bench, ...away.lineup.map((l) => l.player), ...away.bench].map((p) => [p.id, p]));
   const [subOut, setSubOut] = useState('');
   const clubOf = (id: string) => (id === G.MY_ID ? save.club : G.clubDef(save, id));
-  const um = userMatches(save).find((m) => m.fixtureId === sv.fixtureId); const org = um ? (um.comp === 'league' ? `${tr ? 'Lig' : 'League'} · ${tr ? 'Hafta' : 'Week'} ${um.round}` : `${kindName(um.kind)} · ${um.stage}`) : (tr ? 'Maç' : 'Match');
+  const org = matchLabel(save, sv.fixtureId, tr).label; // üst bar ve ana sayfa ile aynı kaynak
   const shareOf = (h: number, a2: number) => (h + a2 > 0 ? Math.round((h / (h + a2)) * 100) : 50); // sıfır toplamda NaN yok
   const N = (v: any) => (Number.isFinite(+v) ? +v : 0); const hs: any = st.home, as2: any = st.away;
   const statRows: [string, string, string | number, string | number, string][] = [['poss', tr ? 'Topa sahip olma' : 'Possession', poss, 100 - poss, '%'], ['sh', tr ? 'Toplam şut' : 'Shots', N(hs.shots), N(as2.shots), ''], ['on', tr ? 'İsabetli şut' : 'On target', N(hs.onTarget), N(as2.onTarget), ''], ['co', tr ? 'Korner' : 'Corners', N(hs.corners), N(as2.corners), ''], ['fo', tr ? 'Faul' : 'Fouls', N(hs.fouls), N(as2.fouls), ''], ['of', tr ? 'Ofsayt' : 'Offsides', N(hs.offsides), N(as2.offsides), ''], ['xg', tr ? 'Beklenen gol (xG)' : 'xG', N(hs.xg).toFixed(2), N(as2.xg).toFixed(2), ''], ['pa', tr ? 'Pas' : 'Passes', N(hs.passes), N(as2.passes), ''], ['ye', tr ? 'Sarı kart' : 'Yellow', N(hs.yellow), N(as2.yellow), ''], ['re', tr ? 'Kırmızı kart' : 'Red', N(hs.red), N(as2.red), '']];
@@ -225,7 +227,7 @@ function LiveView({ sv }: { sv: MS.Svc }) {
         <button className="btn sec full" style={{ marginTop: 6 }} onClick={() => setExitOpen(false)}>{tr ? 'Maça dön' : 'Back to match'}</button></Modal>}
       <div className="lv-top"><button className="btn sm sec lv-exit" onClick={() => setExitOpen(true)} aria-label={t('match.exit')}>← {t('match.exit')}</button>
         <div className="lv-mid"><small className="lv-org">{org}</small><div className="lv-score"><Emblem club={clubOf(fx.home)} size={24} /><b className="sm">{home.short}</b><span className="big lv-sc">{MS.visibleScore(sv)[0]} - {MS.visibleScore(sv)[1]}</span><b className="sm">{away.short}</b><Emblem club={clubOf(fx.away)} size={24} /></div></div>
-        <div className="lv-st"><span className="chip gold lv-min">⏱ {engine.displayMinute}'</span><span className="badge-demo">{paused ? 'II' : t('match.live')}</span></div></div>
+        <div className="lv-st"><span className="chip gold lv-min">⏱ {clockText(engine, [], tr)}</span><span className="badge-demo">{paused ? 'II' : t('match.live')}</span></div></div>
       <div className="lv-main">
         <div className="lv-pitch"><div ref={wrap} className="lv-pitchbox"><canvas ref={cv} className="pitch2d" />{rstat !== 'ok' && <div className="lv-rc" role="status">{rstat === 'error' ? (tr ? 'Saha görüntüsü çizilemiyor; maç arka planda sürüyor' : 'Pitch view cannot render; match continues') : (tr ? 'Maç görüntüsü yeniden bağlanıyor…' : 'Reconnecting match view…')}</div>}</div></div>
         <div className="lv-side">
@@ -393,15 +395,21 @@ export function SeasonEnd() {
 }
 
 const evBall = (ty: string) => ty === 'goal' || ty === 'penaltyScored';
-export function MatchSummary() {
-  const { params, save, back, go } = useStore() as any; const s = save as G.Save; const h = s.history[params?.i ?? 0] as G.HistoryItem | undefined;
-  if (!h) return <Page title={t('match.summary')} back><div className="card center mut">-</div></Page>;
+/** Özet kaydı: anahtar verildiyse YALNIZ o maç (kupa maçı tekrar kaydından). Bulunamazsa başka maç gösterilmez. */
+export function summaryOf(s: G.Save, p: { i?: number; key?: string } | null | undefined): G.HistoryItem | undefined {
+  if (!p?.key) return s.history[p?.i ?? 0]; const h = s.history.find((x) => x.rk === p.key); if (h) return h; const r = RP.recOf(s, p.key); if (!r) return undefined; const mine = r.mine === 'home';
+  const KEEP = new Set(['goal', 'penaltyScored', 'penaltyMissed', 'penaltySaved', 'yellow', 'secondYellow', 'red', 'injury', 'sub']);
+  return { rk: r.key, season: r.season, round: r.round, opp: mine ? r.away.id : r.home.id, home: mine, gf: r.score[mine ? 0 : 1], ga: r.score[mine ? 1 : 0], xp: 0, money: 0, motm: '', sc: r.score, st: r.stats as any, ev: r.ev.filter((e) => KEEP.has(e.ty)).map((e) => ({ m: e.m, ty: e.ty, side: e.sd, n: (e.p && r.names[e.p]) || '', a: (e.a && r.names[e.a]) || (e.o && r.names[e.o]) || undefined })) };
+}
+export function MatchSummary({ k }: { k?: string } = {}) {
+  const { params, save, back, go } = useStore() as any; const s = save as G.Save; const h = summaryOf(s, k ? { key: k } : params); const run = MS.isActive() ? RP.keyOf(s, MS.get()!.fixtureId) : '';
+  if (!h) return <Page title={t('match.summary')} back><div className="card center mut">{getLang() === 'tr' ? 'Bu maçın özet kaydı bulunamadı.' : 'No summary record for this match.'}</div></Page>;
   const opp = G.clubDef(s, h.opp), hd = h.home ? s.club : opp, ad = h.home ? opp : s.club, sc = h.sc || (h.home ? [h.gf, h.ga] : [h.ga, h.gf]); const res = h.gf > h.ga ? 'W' : h.gf === h.ga ? 'D' : 'L';
   const evs = (h.ev || []).filter((e) => e.ty !== 'sub' && e.ty !== 'injury' || true);
   const nm = (side: 'home' | 'away') => (side === 'home' ? hd : ad).short;
   return (
     <Page title={t('match.summary')} back>
-      {h.rk && RP.recOf(s, h.rk) ? <button className="btn span2" onClick={() => go('replay', { key: h.rk })}>▶ {getLang() === 'tr' ? 'Tekrar İzle' : 'Watch replay'}</button> : <div className="card center sm mut">{getLang() === 'tr' ? 'Tekrar kaydı yok' : 'No replay record'}</div>}
+      {h.rk && h.rk !== run && RP.recOf(s, h.rk) ? <button className="btn span2" onClick={() => go('replay', { key: h.rk })}>▶ {getLang() === 'tr' ? 'Tekrar İzle' : 'Watch replay'}</button> : <div className="card center sm mut">{getLang() === 'tr' ? 'Tekrar kaydı yok' : 'No replay record'}</div>}
       <div className="card center"><div className="row" style={{ justifyContent: 'space-around' }}><div><Emblem club={hd} size={54} /><div className="sm bold">{hd.short}</div></div><b className="big">{sc[0]} - {sc[1]}</b><div><Emblem club={ad} size={54} /><div className="sm bold">{ad.short}</div></div></div>
         <div className="sm mut" style={{ marginTop: 6 }}>{t('home.season')} {h.season} · {t('league.round')} {h.round}</div><div style={{ marginTop: 6 }}><FormBadges res={[res]} n={1} /></div></div>
       <div className="card"><h3>{t('match.timeline')}</h3>{evs.length === 0 && <span className="mut sm">{t('match.noEvents')}</span>}

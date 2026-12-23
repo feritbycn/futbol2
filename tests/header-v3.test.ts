@@ -16,10 +16,9 @@ describe('üst bilgi paneli: merkezi durum', () => {
     const s = mkSave('M-TR-4'); s.seasonStarted = true; calOf(s).day = S.matchDay(1) - 1; (s as any).calTick = { at: Date.now() - 20_000 }; const e = etaOf(s, Date.now(), true)!; expect(['matchday', 'secs']).toContain(e.kind); if (e.kind === 'secs') expect(e.text).toMatch(/^\d+:\d\d$/);
     s.seasonStarted = false; calOf(s).day = S.matchDay(1) - 1; expect(etaOf(s, Date.now(), true)!.kind).not.toBe('secs');
   });
-  it('otomatik canlı şerit → canlı panel (3 harfli kısaltma, skor), bitince MAÇ SONU, sonra normale döner; sezon bitince Sezon Tamamlandı', () => {
-    vi.useFakeTimers(); const s = mkSave('M-TR-4'); s.seasonStarted = true; s.history.unshift({ season: 1, round: 1, opp: s.clubsInLeague.find((i) => i !== 'ME')!, home: true, gf: 2, ga: 1, xp: 0, money: 0, motm: '', sc: [2, 1], ev: [{ m: 10, ty: 'goal', side: 'home', n: 'x' }, { m: 50, ty: 'goal', side: 'away', n: 'y' }, { m: 80, ty: 'goal', side: 'home', n: 'z' }] } as any);
-    AB.play(s, { liveMs: 9000, holdMs: 1000 }); let vm = headerVM(s); expect(vm.mode).toBe('live'); expect(vm.live!.score).toEqual([0, 0]); expect(vm.live!.home.short.length).toBeLessThanOrEqual(3); vi.advanceTimersByTime(1500); expect(headerVM(s).live!.score).toEqual([1, 0]);
-    vi.advanceTimersByTime(8000); vm = headerVM(s); expect(vm.mode).toBe('ended'); expect(vm.ended!.score).toEqual([2, 1]); vi.advanceTimersByTime(2000); expect(headerVM(s).mode).toBe('normal'); vi.useRealTimers();
+  it('kapalıyken bitmiş otomatik maç CANLI gösterilmez: doğrudan MAÇ SONU (kendi anahtarıyla), sonra normale döner; sezon bitince Sezon Tamamlandı', () => {
+    vi.useFakeTimers(); const s = mkSave('M-TR-4'); s.seasonStarted = true; const opp = s.clubsInLeague.find((i) => i !== 'ME')!; AB.showFinal({ key: 's1:r1', season: 1, round: 1, home: { id: 'ME', name: 'Sim', short: 'SIM' }, away: { id: opp, name: 'Rakip', short: 'RKP' }, score: [2, 1] }, 1000);
+    const vm = headerVM(s); expect(vm.mode).toBe('ended'); expect(vm.live).toBeUndefined(); expect(vm.ended!.score).toEqual([2, 1]); expect(vm.ended!.key).toBe('s1:r1'); vi.advanceTimersByTime(1100); expect(headerVM(s).mode).toBe('normal'); vi.useRealTimers();
     const so = mkSave('M-TR-4'); (so as any).cups = { rights: [], eds: [], archive: [] }; so.round = 999; expect(headerVM(so).mode).toBe('seasonOver');
   });
   it('maç dakikası motor tick’inden: 56:24, 90+3\', Uzatma, VAR bekleyen inceleme', () => {

@@ -22,7 +22,7 @@ import * as CK from './clockAcct';
 export const SPEED: Record<string, number> = { summary: 14, normal: 4, detailed: 2 }; // tick/sn → ~75 sn / 4 dk / 8 dk
 export interface Svc {
   id: string; fixtureId: string; cfg: MatchConfig; engine: MatchEngine; side: Side; events: MatchEvent[]; speed: number; paused: boolean; panelPause: boolean; tps: number; acc: number; lastWall: number; startedAt: number;
-  prev: Frame; cur: Frame; finished: boolean; applied: boolean; result?: MatchResult; handedOff: boolean; handoffAt?: number; lastEventAt: number; holdUntil?: number; holdKind?: HoldKind; anomaly?: { kind: 'clock_back' | 'clock_forward'; deltaMs: number }; recovered?: boolean;
+  prev: Frame; cur: Frame; finished: boolean; applied: boolean; result?: MatchResult; handedOff: boolean; handoffAt?: number; lastEventAt: number; holdUntil?: number; holdKind?: HoldKind; anomaly?: { kind: 'clock_back' | 'clock_forward'; deltaMs: number }; recovered?: boolean; /** Maçın ait olduğu kariyer + sezon */ own?: string;
 }
 /** Geliştirici teşhisi (hassas veri yok): sınırlı, hız sınırlı hata sayacı. Motor hatası/abone hatası maçı durdurmaz. */
 export const DIAG = { errors: 0, lastErr: '', lastErrAt: 0, lastStepAt: 0, advances: 0 };
@@ -49,12 +49,13 @@ MT.addClock(() => (svc && !svc.finished ? svc.engine.minute : undefined));
 // Kaydedilen: maç kimliği, TAM yapılandırma (kadro snapshot + seed/PRNG), komut geçmişi, son tick, hız, duraklatma, devir tick'i, duvar saati.
 // Uygulama kapanırsa Android/tarayıcı JS çalıştırmaz varsayılır: açılışta geçen süre AYNI deterministik simülasyondan telafi edilir.
 export const LIVE_KEY = 'fi-live-v1'; export const MAX_CATCHUP_MS = 30 * 60_000; export const FORWARD_ANOMALY_MS = 6 * 3600_000;
-interface Persist { v: 1; id: string; fixtureId: string; cfg: MatchConfig; cmds: { tick: number; side: Side; cmd: any }[]; tick: number; speed: number; tps: number; paused: boolean; handoffAt?: number; wallAt: number; side: Side }
+interface Persist { v: 1; id: string; fixtureId: string; cfg: MatchConfig; cmds: { tick: number; side: Side; cmd: any }[]; tick: number; speed: number; tps: number; paused: boolean; handoffAt?: number; wallAt: number; side: Side; /** kariyer + sezon: fikstür kimliği (r13_A_B) sezonlar/kariyerler arasında tekrar eder */ own?: string }
 const store = (): Storage | null => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } };
+export const ownOf = (s: G.Save) => `${(s as any).createdAt || 0}:${s.season}`;
 let lastPersist = 0; export const persistStatus = { ok: true, error: '' as string };
 export function persist(force = false, now = Date.now()) {
   const s = svc; const ls = store(); if (!s || !ls) return; if (s.finished) return; if (!force && now - lastPersist < 1500) return; lastPersist = now;
-  const rec: Persist = { v: 1, id: s.id, fixtureId: s.fixtureId, cfg: s.cfg, cmds: s.engine.commandLog.map((c: any) => ({ tick: c.tick, side: c.side, cmd: c.cmd })), tick: s.engine.tick, speed: s.speed, tps: s.tps, paused: s.paused || s.panelPause, handoffAt: s.handoffAt, wallAt: now, side: s.side };
+  const rec: Persist = { v: 1, id: s.id, fixtureId: s.fixtureId, cfg: s.cfg, cmds: s.engine.commandLog.map((c: any) => ({ tick: c.tick, side: c.side, cmd: c.cmd })), tick: s.engine.tick, speed: s.speed, tps: s.tps, paused: s.paused || s.panelPause, handoffAt: s.handoffAt, wallAt: now, side: s.side, own: s.own };
   try { const json = JSON.stringify(rec); ls.setItem(LIVE_KEY, JSON.stringify(SG.seal(json, s.engine.tick, now))); persistStatus.ok = true; persistStatus.error = ''; } catch (e: any) { persistStatus.ok = false; persistStatus.error = String(e?.name || e?.message || 'persist_failed'); }
 }
 export const wipePersist = () => { try { store()?.removeItem(LIVE_KEY); } catch { /* */ } };
@@ -67,7 +68,7 @@ export function rebuild(cfg: MatchConfig, cmds: Persist['cmds'], tick: number, s
   hand(); while (i < cmds.length && cmds[i].tick <= e.tick) { e.command(cmds[i].side, cmds[i].cmd); i++; }
   return e;
 }
-export type RecoverResult = { ok: boolean; reason?: 'none' | 'corrupt' | 'no_save' | 'fixture_missing' | 'already_played' | 'already_running'; anomaly?: Svc['anomaly']; caughtUp?: number; finished?: boolean };
+export type RecoverResult = { ok: boolean; reason?: 'none' | 'corrupt' | 'no_save' | 'fixture_missing' | 'other_career' | 'already_played' | 'already_running'; anomaly?: Svc['anomaly']; caughtUp?: number; finished?: boolean };
 /** Açılışta çağrılır: yarım kalan maç varsa kurar, geçen süreyi telafi eder (üst sınırlı), saat anomalisini görünür kılar. */
 /** V3/12: lig ya da kupa fikstürü (aynı canlı motor). Kupa için ortak yapılandırma Cups.liveConfig. */
 type AnyFx = { id: string; home: string; away: string; played: boolean; round: number };
@@ -80,6 +81,7 @@ export function recover(now = Date.now()): RecoverResult {
   if (svc) return { ok: false, reason: 'already_running' }; const ls = store(); const raw = ls?.getItem(LIVE_KEY); if (!raw) return { ok: false, reason: 'none' };
   const o = SG.open(raw); if (!o.ok) { wipePersist(); return { ok: false, reason: 'corrupt' }; } let p: Persist; try { p = JSON.parse(o.json); } catch { wipePersist(); return { ok: false, reason: 'corrupt' }; }
   const save = useStore.getState().save as G.Save | null; if (!save) return { ok: false, reason: 'no_save' };
+  if (p.own && p.own !== ownOf(save)) { wipePersist(); return { ok: false, reason: 'other_career' }; } // eski sezonun/başka kariyerin aynı kimlikli maçı karışmaz
   const fxr = fxOf(save, p.fixtureId); const fx = fxr?.fx; if (!fx) { wipePersist(); return { ok: false, reason: 'fixture_missing' }; } if (fx.played) { wipePersist(); return { ok: false, reason: 'already_played' }; } // sonuç zaten uygulanmış (çökme finalize sonrası)
   const engine = rebuild(p.cfg, p.cmds, p.tick, p.side, p.handoffAt); const frame = engine.frame(); const delta = now - p.wallAt; let anomaly: Svc['anomaly'];
   let lastWall = p.wallAt;
@@ -87,7 +89,7 @@ export function recover(now = Date.now()): RecoverResult {
   else if (delta > FORWARD_ANOMALY_MS) { anomaly = { kind: 'clock_forward', deltaMs: delta }; lastWall = now - Math.min(delta, MAX_CATCHUP_MS); }
   else lastWall = now - Math.min(delta, MAX_CATCHUP_MS) * (CT.matchOpenMin / CT.matchClosedMin); /* uygulama kapalıyken akış 10 dk hızında */
   if (p.paused) lastWall = now; // duraklatılmış maç telafi edilmez
-  svc = { id: p.id, fixtureId: p.fixtureId, cfg: p.cfg, engine, side: p.side, events: [], speed: p.speed || 1, paused: p.paused, panelPause: false, tps: p.tps, acc: 0, lastWall, startedAt: p.wallAt, prev: frame, cur: frame, finished: false, applied: false, handedOff: p.handoffAt !== undefined, handoffAt: p.handoffAt, lastEventAt: now, anomaly, recovered: true };
+  svc = { id: p.id, fixtureId: p.fixtureId, cfg: p.cfg, engine, side: p.side, events: engine.events.slice(-300).reverse(), own: p.own || ownOf(save), speed: p.speed || 1, paused: p.paused, panelPause: false, tps: p.tps, acc: 0, lastWall, startedAt: p.wallAt, prev: frame, cur: frame, finished: false, applied: false, handedOff: p.handoffAt !== undefined, handoffAt: p.handoffAt, lastEventAt: now, anomaly, recovered: true };
   LIVE.id = p.fixtureId; LIVE.engine = engine; LIVE.cfg = p.cfg; LIVE.events = svc.events; LIVE.speed = svc.speed; const t0 = engine.tick;
   if (typeof setInterval !== 'undefined' && !timer) timer = setInterval(() => advance(), 250);
   if (anomaly) useStore.getState().notify(tr() ? (anomaly.kind === 'clock_back' ? 'Cihaz saati geri alınmış görünüyor; maç ilerlemesi sınırlandı.' : 'Cihaz saati ileri alınmış görünüyor; maç ilerlemesi sınırlandı.') : (anomaly.kind === 'clock_back' ? 'Device clock moved back; match progress limited.' : 'Device clock jumped forward; match progress limited.'));
@@ -108,7 +110,7 @@ export function start(fixtureId: string, now = Date.now()): { ok: boolean; error
   Tpl.beforeMatch(save, fx.home === G.MY_ID ? 'home' : 'away'); // 60/64: sonraki maç için şablon/rotasyon, canlı snapshot'a dokunmaz
   try { V36.lock(save, fx as any, now); } catch { /* */ }
   const cfg = fxr!.cup ? Cups.liveConfig(save, Cups.findFix(save, fixtureId)!.f) : G.matchConfig(save, fx as any); const engine = new MatchEngine(cfg); const frame = engine.frame();
-  svc = { id: fx.id, fixtureId: fx.id, cfg, engine, side: fx.home === G.MY_ID ? 'home' : 'away', events: [], speed: 1, paused: false, panelPause: false, tps: (save.watch === 'normal' ? 900 / (CT.matchOpenMin * 60) : SPEED[save.watch]) || 4, acc: 0, lastWall: now, startedAt: now, prev: frame, cur: frame, finished: false, applied: false, handedOff: false, lastEventAt: now };
+  svc = { id: fx.id, fixtureId: fx.id, cfg, engine, side: fx.home === G.MY_ID ? 'home' : 'away', own: ownOf(save), events: [], speed: 1, paused: false, panelPause: false, tps: (save.watch === 'normal' ? 900 / (CT.matchOpenMin * 60) : SPEED[save.watch]) || 4, acc: 0, lastWall: now, startedAt: now, prev: frame, cur: frame, finished: false, applied: false, handedOff: false, lastEventAt: now };
   LIVE.id = fx.id; LIVE.engine = engine; LIVE.cfg = cfg; LIVE.events = svc.events; LIVE.speed = 1;
   if (save.watch === 'fast') { quick(now); return { ok: true, svc: svc! }; }
   if (typeof setInterval !== 'undefined' && !timer) timer = setInterval(() => advance(), 250);
@@ -160,7 +162,8 @@ function notifyBackground(s: Svc, evs: MatchEvent[]) {
 /** Sonucu TEK kez uygular (fikstür 'played' ise bir daha asla). */
 export function finalize() {
   const s = svc; if (!s || s.finished) return; s.finished = true; if (timer) { clearInterval(timer); timer = null; }
-  const res = s.engine.result(); s.result = res; { const h = s.cfg.home.short || s.cfg.home.name, a = s.cfg.away.short || s.cfg.away.name; void import('./push').then((m) => m.relayEvent('matchResult', `m:${s.fixtureId}`, { kind: Cups.findFix(useStore.getState().save as G.Save, s.fixtureId) ? (getLang() === 'en' ? 'Cup' : 'Kupa') : getLang() === 'en' ? 'League' : 'Lig', score: `${h} ${res.score[0]}–${res.score[1]} ${a}` })); } LIVE.id = undefined; LIVE.engine = undefined;
+  const cur = useStore.getState().save as G.Save | null; if (s.own && cur && ownOf(cur) !== s.own) { LIVE.id = undefined; LIVE.engine = undefined; svc = null; wipePersist(); bump(); return; } /* kariyer değişti: sonuç başka kariyere/sezona yazılmaz */
+  const res = s.engine.result(); s.result = res; { const isCup = !!cur && !!Cups.findFix(cur, s.fixtureId); const h = s.cfg.home.short || s.cfg.home.name, a = s.cfg.away.short || s.cfg.away.name; void import('./push').then((m) => m.relayEvent('matchResult', `m:${s.fixtureId}`, { kind: isCup ? (getLang() === 'en' ? 'Cup' : 'Kupa') : getLang() === 'en' ? 'League' : 'Lig', score: `${h} ${res.score[0]}–${res.score[1]} ${a}` })); } LIVE.id = undefined; LIVE.engine = undefined;
   if (!s.applied) { s.applied = true; useStore.getState().mutate((x: G.Save) => { const f = x.fixtures.find((q) => q.id === s.fixtureId); if (!f) { MD.markFinished(x, s.fixtureId); Cups.finishLive(x, s.fixtureId, res); return; } if (f.played) return; MD.markFinished(x, f.id); return G.finishMyMatch(x, f, res); }); }
   wipePersist(); // önce kayıt (mutate) yazıldı, sonra canlı kayıt silinir: arada çökme olursa kurtarma 'already_played' görüp tekrar uygulamaz
   bump();

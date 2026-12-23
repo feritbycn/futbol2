@@ -6,13 +6,14 @@ import * as Cal from './calendar';
 import * as MS from './matchservice';
 import * as AB from './autoBanner';
 import * as MD from './matchday';
+import { userMatches, kindName } from './fixtureHub';
 
 /** Üst bilgi paneli için TEK merkezi durum: normal kariyer paneli ile canlı skor paneli aynı kaynaktan beslenir (maç motoru, otomatik şerit, takvim). Saf fonksiyon → test edilebilir. */
 export type HeaderMode = 'normal' | 'live' | 'ended' | 'seasonOver';
 export interface Side { id: string; short: string }
 export interface HeaderVM {
   mode: HeaderMode; date: string; nextMatch?: string; eta?: { text: string; kind: 'days' | 'secs' | 'matchday' | 'none' };
-  live?: { st: LiveState; clock: string; home: Side; away: Side; score: [number, number]; source: 'manual' | 'auto'; reds: [number, number] }; ended?: { home: Side; away: Side; score: [number, number]; source: 'manual' | 'auto' };
+  live?: { st: LiveState; clock: string; home: Side; away: Side; score: [number, number]; reds: [number, number]; /** Maç kimliği + sezon/hafta: her ekran aynı kayıttan */ id: string; season: number; round: number; label: string }; ended?: { home: Side; away: Side; score: [number, number]; id?: string; key?: string };
 }
 const clip3 = (x: string) => (x || '').slice(0, 3).toUpperCase();
 const sideOf = (s: Save, id: string, short?: string): Side => ({ id, short: clip3(short || (id === MY_ID ? s.club.short : clubDef(s, id)?.short) || id) });
@@ -36,12 +37,14 @@ export function etaOf(s: Save, now: number, tr: boolean): HeaderVM['eta'] {
   if (e.realMs <= 0) return { text: tr ? 'Maç hazır' : 'Match ready', kind: 'matchday' };
   return { text: realLeftText(e.realMs), kind: 'secs' };
 }
+/** Maçın organizasyon adı ve haftası: sıradaki maçtan değil, SÜREN maçın kendi fikstür kaydından. */
+export function matchLabel(s: Save, fixtureId: string, tr = true): { round: number; label: string } { const um = userMatches(s).find((m) => m.fixtureId === fixtureId); if (!um) return { round: 0, label: tr ? 'Maç' : 'Match' }; return { round: um.round, label: um.comp === 'league' ? `${tr ? 'Lig' : 'League'} · ${tr ? 'Hafta' : 'Week'} ${um.round}` : `${kindName(um.kind)} · ${um.stage}` }; }
 export function headerVM(s: Save, now = Date.now()): HeaderVM {
   const tr = s.lang !== 'en'; const lg = tr ? 'tr' : 'en'; const date = Cal.dateShort(s, Cal.calRead(s).day, lg);
   const sv = MS.get(); const ban = AB.get();
-  if (sv && !sv.finished) { const sc = MS.visibleScore(sv); return { mode: 'live', date, live: { st: varPending(sv.events, sv.engine.done) && !MS.holdNow(now) ? 'var' : stateOf(MS.holdNow(now)), clock: clockText(sv.engine, [], tr), home: sideOf(s, sv.cfg.home.clubId, sv.cfg.home.short), away: sideOf(s, sv.cfg.away.clubId, sv.cfg.away.short), score: [sc[0], sc[1]], source: 'manual', reds: redsOf(sv.engine) } }; }
-  if (sv && sv.finished && sv.result) { const sc = sv.result.score; return { mode: 'ended', date, ended: { home: sideOf(s, sv.cfg.home.clubId, sv.cfg.home.short), away: sideOf(s, sv.cfg.away.clubId, sv.cfg.away.short), score: [sc[0], sc[1]], source: 'manual' } }; }
-  if (ban) { const h = { id: ban.homeId || MY_ID, short: clip3(ban.home) }, a = { id: ban.awayId || '', short: clip3(ban.away) }; return ban.phase === 'live' ? { mode: 'live', date, live: { st: (ban as any).st || 'play', clock: ban.min != null ? `${ban.min}'` : '', home: h, away: a, score: ban.sc, source: 'auto', reds: ban.reds || [0, 0] } } : { mode: 'ended', date, ended: { home: h, away: a, score: ban.sc, source: 'auto' } }; }
+  if (sv && !sv.finished) { const sc = MS.visibleScore(sv); return { mode: 'live', date, live: { st: varPending(sv.events, sv.engine.done) && !MS.holdNow(now) ? 'var' : stateOf(MS.holdNow(now)), clock: clockText(sv.engine, [], tr), home: sideOf(s, sv.cfg.home.clubId, sv.cfg.home.short), away: sideOf(s, sv.cfg.away.clubId, sv.cfg.away.short), score: [sc[0], sc[1]], reds: redsOf(sv.engine), id: sv.fixtureId, season: s.season, ...matchLabel(s, sv.fixtureId, tr) } }; }
+  if (sv && sv.finished && sv.result) { const sc = sv.result.score; return { mode: 'ended', date, ended: { home: sideOf(s, sv.cfg.home.clubId, sv.cfg.home.short), away: sideOf(s, sv.cfg.away.clubId, sv.cfg.away.short), score: [sc[0], sc[1]], id: sv.fixtureId } }; }
+  if (ban) return { mode: 'ended', date, ended: { home: { id: ban.homeId, short: clip3(ban.home) }, away: { id: ban.awayId, short: clip3(ban.away) }, score: ban.sc, key: ban.key } };
   const e = nextMatchEta(s, now); if (!e) return { mode: 'seasonOver', date };
   return { mode: 'normal', date, nextMatch: Cal.dayMonth(s, e.md, lg), eta: etaOf(s, now, tr) };
 }

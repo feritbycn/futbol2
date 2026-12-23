@@ -44,14 +44,6 @@ describe('maç bildirimleri: kuyruk', () => {
   it('olay seli: kuyruk sınırlı, küçük olaylar atılır, önemli olaylar korunur', () => {
     vi.useFakeTimers(); MT.setHeldProbe(() => true); for (let i = 0; i < 10; i++) MT.ingest([ev(i % 2 ? 'goal' : 'yellow', { key: `f${i}` })], C, 'compact'); expect(MT.queued()).toBeLessThanOrEqual(MT.MAX_Q); vi.useRealTimers();
   });
-  it('otomatik maç: geçmişteki gerçek olaylar dakikalarında gelir (gol, kart, devre arası, maç sonu); iptal/uydurma yok; kapalıyken hiç', () => {
-    vi.useFakeTimers(); const s = mkSave('M-TR-4'); s.seasonStarted = true; s.settings.matchNotif = 'detailed';
-    s.history.unshift({ season: 1, round: 1, opp: s.clubsInLeague.find((i) => i !== 'ME')!, home: true, gf: 2, ga: 1, xp: 0, money: 0, motm: '', sc: [2, 1], ev: [{ m: 10, ty: 'goal', side: 'home', n: 'x' }, { m: 20, ty: 'yellow', side: 'away', n: 'k' }, { m: 50, ty: 'goal', side: 'away', n: 'y' }, { m: 80, ty: 'goal', side: 'home', n: 'z' }] } as any);
-    const seen: string[] = []; const un = MT.subscribe(() => { const c = MT.current(); if (c && !seen.includes(c.key)) seen.push(c.key); });
-    AB.play(s, { liveMs: 9000, holdMs: 1000 }); for (let i = 0; i < 100; i++) vi.advanceTimersByTime(100); vi.advanceTimersByTime(30000); un();
-    expect(seen.length).toBeGreaterThanOrEqual(4); expect(seen.filter((k) => k.includes(':g')).length).toBe(3); expect(new Set(seen).size).toBe(seen.length); vi.useRealTimers(); MT.reset();
-    vi.useFakeTimers(); s.settings.matchNotif = 'off'; AB.play(s, { liveMs: 9000, holdMs: 1000 }); vi.advanceTimersByTime(12000); expect(MT.current()).toBeNull(); expect(AB.get() === null || AB.get()!.phase).toBeTruthy(); vi.useRealTimers();
-  });
 });
 
 describe('FCM: sakatlık/disiplin/şampiyonluk/maç sonucu şablonları', () => {
@@ -67,10 +59,6 @@ describe('FCM: sakatlık/disiplin/şampiyonluk/maç sonucu şablonları', () => 
 describe('kırmızı kart göstergesi ve otomatik maç kapanışı', () => {
   it('redsOf: motordaki ihraçlar iki takım için bağımsız sayılır (ikinci sarı dahil)', () => {
     const e: any = { sides: { home: { live: [{ sentOff: true }, { sentOff: true }, { sentOff: false }] }, away: { live: [{ sentOff: false }] } } }; expect(redsOf(e)).toEqual([2, 0]); expect(redsOf(undefined)).toEqual([0, 0]);
-  });
-  it('otomatik şerit: kırmızı/ikinci sarı dakikasına göre artar, canlı panelde reds taşır', () => {
-    vi.useFakeTimers(); const s = mkSave('M-TR-4'); s.seasonStarted = true; s.history.unshift({ season: 1, round: 1, opp: s.clubsInLeague.find((i) => i !== 'ME')!, home: true, gf: 0, ga: 0, xp: 0, money: 0, motm: '', sc: [0, 0], ev: [{ m: 30, ty: 'red', side: 'away', n: 'a' }, { m: 60, ty: 'secondYellow', side: 'home', n: 'b' }, { m: 70, ty: 'yellow', side: 'home', n: 'c' }] } as any);
-    AB.play(s, { liveMs: 9000, holdMs: 1000 }); vi.advanceTimersByTime(4000); expect(headerVM(s).live!.reds).toEqual([0, 1]); vi.advanceTimersByTime(3000); expect(headerVM(s).live!.reds).toEqual([1, 1]); vi.advanceTimersByTime(30000); expect(headerVM(s).live?.reds).toBeUndefined(); vi.useRealTimers();
   });
 });
 

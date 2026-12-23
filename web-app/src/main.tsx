@@ -7,7 +7,6 @@ import './styles.css';
 import { useStore } from './game/store';
 import './game/stadium';
 import * as G from './game/state';
-import * as C from './game/club';
 createRoot(document.getElementById('root') as HTMLElement).render(<App />);
 
 // Uygulama arka plandan dönünce WebView yerleşimi bozulabiliyor: kaydırmayı sıfırla, yeniden ölçtür.
@@ -22,18 +21,11 @@ document.addEventListener('visibilitychange', () => {
 import * as TD from './game/autoTd';
 import * as CK from './game/clockAcct';
 CK.markCold(); /* açılış: ilk takvim hesabında kapalı süre kapalı hızda */
-import * as AB from './game/autoBanner';
-import * as MS from './game/matchservice';
 import * as TR from './game/train';
+import { tickAuto } from './game/autoTick';
 G.LIVE_HOOK.enabled = true;
-/** Otomatik kariyer: takvim bir maça geldiyse maç GERÇEK canlı akışta başlar (otomatik yönetimde); başka maç sürüyorsa ikinci maç başlamaz. */
-function startLiveReq() { const st = useStore.getState(); const sv = st.save as G.Save | null; const id = (sv as any)?.liveReq as string | undefined; if (!sv || !id) return; if (MS.isActive()) { if (MS.get()!.fixtureId === id) st.mutate((x: G.Save) => { delete (x as any).liveReq; }); return; } if (MS.get()?.finished) MS.dismiss();
-  const r = MS.start(id); if (r.ok) { MS.handoff(); AB.hide(); CK.dev({ at: Date.now(), src: 'live-start', realMs: 0, fgMs: 0, note: id }); } st.mutate((x: G.Save) => { delete (x as any).liveReq; }); }
-import * as MA from './game/matchAlert';
-import * as MD from './game/matchday';
 import * as ELg from './game/errlog';
 ELg.install();
-const tickAuto = () => { const st = useStore.getState(); if (!st.save) return; if (!CK.isLeader()) return; /* çoklu sekme: yalnız lider sekme zamanı ilerletir */ if (MD.on(st.save as G.Save)) st.mutate((x: G.Save) => { MD.tick(x, Date.now()); }); { const mp = MD.on(st.save as G.Save) && !MD.view(st.save as G.Save).ready ? null : MA.pending(st.save as G.Save, Date.now()); if (mp) { st.mutate((x: G.Save) => { MA.announce(x, Date.now()); }); if (mp.fresh && (st.save as any).settings?.nOff?.match !== true) st.notify('⏰ Maç saati geldi! Maça Hazırlık ekranından girebilirsin.'); } } if ((st.save as G.Save).seasonStarted === true) st.mutate((x: G.Save) => { C.ensureSales(x); C.tickCombine(x); }); const sv = st.save as G.Save; const auto = TD.fastMode(sv); if (!auto && sv.seasonStarted === true && TD.isVisible()) st.mutate((x: G.Save) => { G.autoCalendarTick(x, Date.now(), 8, false); }); const due = sv.nextMatchAt; if (auto) { const r0 = sv.round; const name = (x: G.Save, rr: number) => { const f = x.fixtures.find((q) => q.round === rr && (q.home === G.MY_ID || q.away === G.MY_ID)); return f ? G.clubDef(x, f.home === G.MY_ID ? f.away : f.home)?.name : ''; }; const opp = name(sv, r0); if (MS.get()?.finished) MS.dismiss(); st.mutate((x: G.Save) => { const n = G.autoPlayDue(x); if (n) setTimeout(() => { /* telafi edilen (çevrimdışı) maçlar için özet şeridi */ AB.play(useStore.getState().save as G.Save, { liveMs: 60_000 }); const cur = useStore.getState().save as G.Save; const t = TD.tdRead(cur).last; void t; void opp; /* skor şeridi (AB.play) başlangıç ve sonucu zaten gösterir */ }, 0); }); } startLiveReq(); };
 setInterval(tickAuto, 10_000);
 /* V3.4: gözlemci/kamp süreleri (yalnız süre dolduysa yazar; ekran sayacı değil) */
 import * as V34 from './game/v34';

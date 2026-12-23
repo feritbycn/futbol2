@@ -33,6 +33,8 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 /** Oyun tamamen açılana kadar (açılış/dil/giriş ekranları) seviye atlama efekti gösterilmez; ana ekrana geçince bir kez gösterilir. */
 const OPENING = new Set<string>(['splash', 'lang', 'login', 'onboarding']);
 let pendingFx: any = null;
+/** Geri dönüşte hangi maçın açık olduğu unutulmaz (aksi halde özet son maça, canlı ekran boşa düşerdi). */
+const KEEP_PARAMS = new Set(['live', 'matchsummary']); const kept: Record<string, any> = {};
 export const useStore = create<Store>((set, get) => ({
   save: load(), notifCount: 0, fx: null, celebrate: (f) => set({ fx: f }), clearFx: () => set({ fx: null }), screen: 'splash', stack: [], params: null, toast: null, seasonFx: null, setSeasonFx: (v) => set({ seasonFx: v }), marketOpen: false, openMarket: () => set({ marketOpen: true }), closeMarket: () => set({ marketOpen: false }),
   setSave: (s) => { markSaveLoad(); discardSave(); if (s) { try { TR.tick(s); NL.sync(s); } catch { /* */ } persist(s); setLang(s.lang); } MG.update(s); set({ save: s, notifCount: s ? NL.unreadTotal(s) : 0 }); },
@@ -44,8 +46,8 @@ export const useStore = create<Store>((set, get) => ({
       if (s.managerLevel > cur.managerLevel) { const f = { kind: 'levelUp', title: 'fx.levelUp', sub: String(s.managerLevel) } as any; if (OPENING.has(get().screen as string)) pendingFx = f; else set({ fx: f }); } // açılış ekranındayken efekt bekletilir
       return r;
   },
-  go: (screen, params) => set((st) => { if (st.save) try { Guide.visit(st.save, screen as string); } catch { /* */ } return { stack: [...st.stack, st.screen], screen, params }; }),
-  back: () => set((st) => { const p = st.stack[st.stack.length - 1]; return p ? { screen: p, stack: st.stack.slice(0, -1), params: null } : st; }),
+  go: (screen, params) => set((st) => { if (KEEP_PARAMS.has(screen as string)) kept[screen as string] = params; if (st.save) try { Guide.visit(st.save, screen as string); } catch { /* */ } return { stack: [...st.stack, st.screen], screen, params }; }),
+  back: () => set((st) => { const p = st.stack[st.stack.length - 1]; return p ? { screen: p, stack: st.stack.slice(0, -1), params: (KEEP_PARAMS.has(p as string) && kept[p as string]) || null } : st; }),
   root: (screen) => set({ screen, stack: [], params: null }),
   notify: (m) => { if (isGainToast(m)) return; /* V4.3.164: altın/elmas artışı efektle gösterilir */ if (routeNotify(m, getLang() === 'tr' ? 'tr' : 'en') === 'alert') return; toastPush({ msg: m }); },
   reset: () => { wipe(); set({ save: null, screen: 'lang', stack: [] }); },

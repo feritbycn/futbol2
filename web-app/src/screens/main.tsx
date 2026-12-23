@@ -15,7 +15,6 @@ import type { CupKind } from '@fi/shared';
 import { CompPicker, CupStandings } from './compStandings';
 import { HomeMatchCard } from '../ui/HomeMatchCard';
 import { HomeAnnounce } from '../ui/HomeAnnounce';
-import { nextCardVM } from '../game/nextMatchCard';
 import { NextCupBar, nextIsCup } from '../ui/NextCupBar';
 import { sectionOf, TAB_LABEL } from '../game/sectionTabs';
 import { ROUTE_LABEL } from '../game/centerMap';
@@ -46,6 +45,7 @@ import { SAT_COLORS, satLevel, clubCfg, repClass } from '@fi/shared';
 import { NewsList } from './club';
 import { liveMatchId } from '../game/live';
 import * as MS from '../game/matchservice';
+import { openMatch } from '../game/openMatch';
 import { headerVM } from '../game/headerState';
 import * as Guide from '../game/guide';
 import * as Watch from '../game/watch';
@@ -93,13 +93,13 @@ export function Home() {
       <GuideCard /><SponsorStrip slot="homeBanner" />
       {s.pendingClub && <div className="card" style={{ borderColor: 'var(--gold)' }}><b>{t('club.pendingTitle')}</b><p className="sm mut">{t('club.pendingBody')}</p><button className="btn full" onClick={() => go('team')}>{t('club.pendingBtn')}</button></div>}
       {lvm ? <div className="hero hero-live" style={{ backgroundImage: `linear-gradient(180deg,rgba(4,10,30,.78) 0%,rgba(5,11,34,.42) 38%,rgba(5,11,34,.6) 64%,#050b22 100%),url(${asset('branding/stadyum-son-seviye-532.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center 60%' }}>
-        <div className="hero-body hl-body"><div className="hl-top"><small className="green">● {t('home.liveMatch').toUpperCase()}</small>{(() => { const c = nextCardVM(s, getLang() === 'tr'); return c ? <small className={`hm-livorg hm-${c.theme}`}> · {c.org} · {c.sub}</small> : null; })()}<small className="mut hl-clk">{lvm.clock}</small></div>
+        <div className="hero-body hl-body"><div className="hl-top"><small className="green">● {t('home.liveMatch').toUpperCase()}</small><small className="mut hl-clk">{lvm.clock}</small></div>
           <div className="row" style={{ justifyContent: 'space-around', margin: '10px 0 4px' }}>
             <div className="center"><HEmb id={lvm.home.id} /><div className="sm bold">{lvm.home.short}</div></div>
-            <div className="center"><b className="big hl-score">{lvm.score[0]} – {lvm.score[1]}</b></div>
+            <div className="center"><b className="big hl-score">{lvm.score[0]} – {lvm.score[1]}</b><small className="hl-info">{lvm.label}<br />{getLang() === 'tr' ? 'Sezon' : 'Season'} {lvm.season}</small></div>
             <div className="center"><HEmb id={lvm.away.id} /><div className="sm bold">{lvm.away.short}</div></div>
           </div>
-          <button className="btn full" onClick={() => { const sv = MS.get(); if (lvm.source === 'manual' && sv) go('live', { fixtureId: sv.fixtureId }); else go('matchsummary', { i: 0 }); }}>{t('match.resume')} ›</button></div></div>
+          <button className="btn full" onClick={() => openMatch(lvm.id)}>{t('match.resume')} ›</button></div></div>
       : <HomeMatchCard />}
       <HomeAnnounce />
         </div>

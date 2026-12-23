@@ -7,6 +7,7 @@ import { useChat, openChat, pollChat, unreadLabel } from '../game/chat';
 import { useFb, pollFb } from '../game/feedback';
 import * as MS from '../game/matchservice';
 import * as AB from '../game/autoBanner';
+import { openMatch } from '../game/openMatch';
 import { headerVM } from '../game/headerState';
 import { clubDef, MY_ID } from '../game/state';
 import { SL_CRESTS, teamLogoPath, isKnownLogo, emblemSvg, jerseySvg, xpForNextLevel, effectForRank, ANIMATED } from '@fi/shared';
@@ -75,8 +76,8 @@ function HeaderCaps() {
   /** Canlı skor şeridi sığmazsa önce kısaltmalar (c1), sonra iç boşluklar/ok (c2) gizlenir; logo, dakika ve skor her zaman kalır. */
   React.useLayoutEffect(() => { const el = fitRef.current; if (!el) return; const fit = () => { el.classList.remove('c1', 'c2'); if (el.scrollWidth > el.clientWidth + 1) { el.classList.add('c1'); if (el.scrollWidth > el.clientWidth + 1) el.classList.add('c2'); } }; fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit); });
   const tr = s.lang !== 'en'; const vm = headerVM(s); const fx = s.fixtures.find((f) => !f.played && (f.home === MY_ID || f.away === MY_ID));
-  const openLive = () => { const sv = MS.get(); if (vm.live?.source === 'manual' && sv) go('live', { fixtureId: sv.fixtureId }); else go('matchsummary', { i: 0 }); };
-  const openEnd = () => { const sv = MS.get(); if (vm.ended?.source === 'manual' && sv?.result) { const r = { result: sv.result, cfg: sv.cfg, mySide: sv.side }; MS.dismiss(); go('report', r); } else go('matchsummary', { i: 0 }); };
+  const openLive = () => openMatch(vm.live?.id);
+  const openEnd = () => { if (vm.ended?.key) go('matchsummary', { key: vm.ended.key }); else openMatch(vm.ended?.id); };
   const dateCap = <button className="hc hc-date" onClick={() => go('calendar')} aria-label={tr ? 'Kariyer takvimi' : 'Career calendar'}><Ic d={ICO.cal} /><b>{vm.date}</b></button>;
   useSyncExternalStore(WB.subscribe, WB.version, WB.version); const wb = WB.getActive();
   if (vm.mode === 'live' && vm.live) { const L = vm.live; return <div ref={fitRef} className="hlive hlive-go hlive-sm" role="button" tabIndex={0} onClick={openLive} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') openLive(); }} aria-label={tr ? `Canlı maç ${L.clock}: ${L.home.short} ${L.score[0]} - ${L.score[1]} ${L.away.short}. Maç ekranını aç` : `Live match ${L.clock}: ${L.home.short} ${L.score[0]} - ${L.score[1]} ${L.away.short}. Open match`}>
