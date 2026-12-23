@@ -7,7 +7,7 @@ describe('V4.3.189 topluluk oylaması ekranı', () => {
   it('tek tam genişlik bilgi paneli + ayrı üç sütun ızgara, kısa buton, yeşil/altın vurgu', () => {
     const t = rd('web-app/src/ui/CommunityVote.tsx'), c = rd('web-app/src/styles.css');
     expect(t).toContain('cv-head'); expect(t).toContain('cv-grid'); expect(t.indexOf('cv-head')).toBeLessThan(t.indexOf('cv-grid'));
-    expect(t).toContain("L('Oy Ver', 'Vote')"); expect(t).not.toContain('Bu Öneriye Oy Ver'); expect(t).toContain('Oy Verildi'); expect(t).toContain('<Trophy />'); expect(t).toContain("L('Yönetim', 'Admin')");
+    expect(t).toContain("L('Oy Ver', 'Vote')"); expect(t).not.toContain('Bu Öneriye Oy Ver'); expect(t).toContain('Oy Verildi'); expect(t).not.toContain('HistTab'); /* V4.3.212: geçmiş oylamalar gösterilmez */ expect(t).toContain("L('Yönetim', 'Admin')");
     expect(c).toMatch(/\.cv-grid\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/); expect(c).toContain('.cv-opt.mine{border:2px solid #2ecc71'); expect(c).toContain('.cv-hopt.win{border:2px solid #ffd34e'); expect(c.split('V4.3.189')[1]).not.toMatch(/env\(safe-area/);
   });
   it('sunucu: oy sayısı/yüzdesi oy vermeden de gerçek veriyle gelir; öneren takım adı; oy sonrası canVote=false', async () => {

@@ -7,7 +7,7 @@ export type GameRole = 'founder' | 'manager' | 'admin' | 'mod' | 'support';
 export const ROLE_ORDER: GameRole[] = ['founder', 'manager', 'admin', 'mod', 'support'];
 export const ROLE_META: Record<GameRole, { tr: string; en: string; label: string; color: string }> = {
   founder: { tr: 'Kurucu', en: 'Founder', label: 'KURUCU', color: '#FFD15C' }, manager: { tr: 'Yönetici', en: 'Manager', label: 'YÖNETİCİ', color: '#FF7272' },
-  admin: { tr: 'Admin', en: 'Admin', label: 'ADMİN', color: '#C595FF' }, mod: { tr: 'Moderatör', en: 'Moderator', label: 'MODERATÖR', color: '#60BFFF' }, support: { tr: 'Destek', en: 'Support', label: 'DESTEK', color: '#5DDC92' },
+  admin: { tr: 'Admin', en: 'Admin', label: 'ADMİN', color: '#C595FF' }, mod: { tr: 'Moderatör', en: 'Moderator', label: 'MOD' /* V4.3.212: rozet kısa yazılır */, color: '#60BFFF' }, support: { tr: 'Destek', en: 'Support', label: 'DESTEK', color: '#5DDC92' },
 };
 export const GPERMS = ['player.search', 'profile.inspect', 'chat.reports', 'penalty.warn.request', 'penalty.mute.request', 'penalty.ban.request', 'evidence.add', 'case.prereview', 'logs.read', 'stats.read', 'support.manage', 'case.decide', 'roles.manage', 'promo.manage'] as const;
 export type GPerm = (typeof GPERMS)[number];

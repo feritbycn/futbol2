@@ -24,7 +24,6 @@ export function CommunityVoteHome() {
     <button className="ann-btn" onClick={(e) => { e.stopPropagation(); go('communityVote'); }}>{a.voted ? L('Sonuçları Gör', 'See Results') : L('Oy Kullan', 'Vote')} {cvDot(d) && <i className="cv-dot" aria-label={L('Oy kullanmadın', 'Not voted')} />}<span aria-hidden="true">›</span></button></div>;
 }
 
-function Trophy() { return <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style={{ marginRight: 3, verticalAlign: '-2px' }}><path d="M7 4h10v3a5 5 0 0 1-10 0V4Zm-3 1h3v2a3 3 0 0 1-3-2Zm16 0h-3v2a3 3 0 0 0 3-2ZM11 13h2v3h3v2H8v-2h3v-3Z" fill="currentColor" /></svg>; }
 function Bar({ pct }: { pct: number }) { return <div className="cv-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>; }
 const STC: Record<string, string> = { reviewing: '#e6c35c', approved: '#4cc38a', voting: '#5aa9ff', won: '#ffd34e', developing: '#ff9f43', shipped: '#4cc38a', rejected: '#e0584f', merged: '#9aa7bd' };
 
@@ -49,14 +48,6 @@ export function VoteTab() {
   </div>;
 }
 
-export function HistTab() {
-  const d = useCv(); if (!d) return <div className="card sm mut">…</div>;
-  if (!d.history?.length) return <div className="card sm mut">{L('Henüz tamamlanmış oylama yok.', 'No finished votes yet.')}</div>;
-  return <>{d.history.map((p: any) => <div className="card cv-hist" key={p.id}><b>{p.title}</b> <span className="cv-chip" style={{ color: p.state === 'cancelled' ? '#e0584f' : '#4cc38a' }}>{p.state === 'cancelled' ? L('İptal edildi', 'Cancelled') : p.tie ? L('Eşitlik', 'Tie') : L('Tamamlandı', 'Finished')}</span>
-    {p.state === 'cancelled' && p.cancelReason && <div className="sm mut">{L('Gerekçe', 'Reason')}: {p.cancelReason}</div>}
-    <div className="cv-grid cv-hgrid">{p.options.map((o: any) => { const w = o.id === p.winner; return <div key={o.id} className={`cv-hrow cv-hopt${w ? ' win' : ''}`}><div className="row sm"><span className="sp"><b>{o.title}</b>{w && <span className="cv-chip" style={{ color: '#ffd34e', marginLeft: 6 }}><Trophy />{L('Kazanan', 'Winner')}</span>}</span><b>{o.votes} • %{o.pct}</b></div><div className="sm mut">{L('Öneren', 'By')}: {o.by || L('Yönetim', 'Admin')}</div><Bar pct={o.pct} /></div>; })}</div></div>)}</>;
-}
-
 export function IdeasTab() {
   const [data, setData] = useState<any>(null); const [title, setTitle] = useState(''); const [desc, setDesc] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const load = useCallback(async () => { if (!getSess()) { setData({ items: [], mine: [], enabled: false }); return; } const r = await api<any>('GET', '/api/cvote/suggestions'); setData(r.ok ? r.data : { items: [], mine: [], enabled: false }); }, []);
@@ -68,7 +59,7 @@ export function IdeasTab() {
       <input className="mda-in" value={title} maxLength={80} placeholder={L('Öneri başlığı', 'Title')} onChange={(e) => setTitle(e.target.value)} />
       <input className="mda-in" value={desc} maxLength={600} placeholder={L('Kısaca açıkla', 'Describe briefly')} onChange={(e) => setDesc(e.target.value)} />
       <button className="btn full" style={{ minHeight: 44 }} disabled={busy || title.trim().length < 4 || desc.trim().length < 10} onClick={() => void send()}>{busy ? '…' : L('Öneriyi Gönder', 'Send')}</button>{msg && <div className="sm gold">{msg}</div>}</div>}
-    {data.mine?.length > 0 && <><b className="sm gold">{L('Önerilerim', 'My ideas')}</b>{data.mine.map((x: any) => <div className="card sm" key={x.id}><b>{x.title}</b> <span className="cv-chip" style={{ color: STC[x.state] }}>{x.stateTr}</span></div>)}</>}
-    <b className="sm gold">{L('Topluluk önerileri', 'Community ideas')}</b>
+    {data.mine?.length > 0 && <><b className="sm gold cv-sec">{L('Önerilerim', 'My ideas')}</b>{data.mine.map((x: any) => <div className="card sm" key={x.id}><b>{x.title}</b> <span className="cv-chip" style={{ color: STC[x.state] }}>{x.stateTr}</span></div>)}</>}
+    <b className="sm gold cv-sec">{L('Topluluk önerileri', 'Community ideas')}</b>
     {data.items.length === 0 ? <div className="card sm mut">{L('Henüz onaylanmış öneri yok.', 'No approved ideas yet.')}</div> : data.items.map((x: any) => <div className="card" key={x.id}><div className="row"><b className="sp">{x.title}</b><span className="cv-chip" style={{ color: STC[x.state] }}>{x.stateTr}</span></div><div className="sm mut">{x.desc}</div></div>)}</>;
 }

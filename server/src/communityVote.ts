@@ -56,7 +56,10 @@ export class CommunityVote {
   }
   /** Herkese görünen öneriler: yalnız yönetim onayından sonrakiler (reddedilen/inceleniyor/birleştirilen gizli). Kendi önerilerini her durumda görür. */
   async publicList(uid: number): Promise<{ items: any[]; mine: Sug[] }> {
-    const l = await this.sugs(); const pub = l.filter((x) => ['approved', 'voting', 'won', 'developing', 'shipped'].includes(x.state)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100).map((x) => ({ id: x.id, title: x.title, desc: x.desc, state: x.state, stateTr: SUG_TR[x.state], at: x.at, updatedAt: x.updatedAt }));
+    const l = await this.sugs();
+    /* V4.3.212: bitmiş/iptal edilmiş oylamalarda yer alan öneriler oyuncu listesinde görünmez (kayıtlar yönetim panelinde durur); yeniden oylamaya alınırsa görünür. */
+    const past = new Set((await this.polls()).filter((p) => p.state === 'ended' || p.state === 'cancelled').flatMap((p) => p.options));
+    const pub = l.filter((x) => (x.state === 'voting' || (x.state !== 'won' && !past.has(x.id))) && ['approved', 'voting', 'won', 'developing', 'shipped'].includes(x.state)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100).map((x) => ({ id: x.id, title: x.title, desc: x.desc, state: x.state, stateTr: SUG_TR[x.state], at: x.at, updatedAt: x.updatedAt }));
     return { items: pub, mine: l.filter((x) => x.uid === uid).sort((a, b) => b.at - a.at).slice(0, 30).map((x) => ({ ...x, stateTr: SUG_TR[x.state] })) as any };
   }
   /** Yönetimin kendi eklediği öneri: kullanıcı sahibi yoktur (uid 0), doğrudan onaylı olur; ödül/sıralamaya girmez. */

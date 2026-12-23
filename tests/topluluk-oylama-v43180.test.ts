@@ -26,7 +26,7 @@ describe('V4.3.180 topluluk oylaması', () => {
     adv(1000); expect(((await cv.cancel(rr.poll.id, 'x', 'a')) as any).error).toBe('reason_required'); expect(((await cv.cancel(rr.poll.id, 'Teknik sorun nedeniyle', 'a')) as any).ok).toBe(true); const hh: any = (await cv.me(1)).history[0]; expect(hh.state).toBe('cancelled'); expect(hh.cancelReason).toContain('Teknik');
   });
   it('istemci ve yönetim bağlantıları', () => {
-    const h = rd('web-app/src/ui/HomeAnnounce.tsx'); expect(h).toContain('CommunityVoteHome'); const f = rd('web-app/src/screens/feedback.tsx'); for (const k of ['Hata Bildir', 'Öneriler', 'Topluluk Oylaması', 'Geçmiş Oylamalar']) expect(f).toContain(k);
+    const h = rd('web-app/src/ui/HomeAnnounce.tsx'); expect(h).toContain('CommunityVoteHome'); const f = rd('web-app/src/screens/feedback.tsx'); for (const k of ['Hata Bildir', 'Öneriler', 'Topluluk Oylaması']) expect(f).toContain(k); expect(f).not.toContain('Geçmiş Oylamalar');
     const c = rd('web-app/src/ui/CommunityVote.tsx'); for (const k of ['Oy Kullan', 'Sonuçları Gör', 'Topluluk Oylaması Başladı!', 'Oyunun geleceğine sen karar ver!']) expect(c).toContain(k);
     expect(rd('admin-panel/console.html')).toContain("V['c:cvote']"); expect(rd('server/src/app.ts')).toContain('/api/cvote/vote');
   });

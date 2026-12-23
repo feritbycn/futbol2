@@ -1,3 +1,4 @@
+import { getLang } from '../i18n';
 import { useEffect } from 'react';
 import { useStaff, wantTags } from '../game/staffRoles';
 import { getSess } from '../game/online';
@@ -13,8 +14,9 @@ export function RoleTag({ uid, tag, size = 'sm' }: { uid?: number; tag?: T | nul
   const t = useStaff((s) => (uid ? s.tags[uid] : undefined)); useEffect(() => { if (uid) wantTags([uid]); }, [uid]); const me = useStaff((s) => s.me);
   const mine = uid && getSess()?.id === uid && me?.role ? { label: me.label || me.role.toUpperCase(), color: me.color || ROLE_COL[me.role], role: me.role, icon: me.icon || undefined } : undefined; const x = (tag ?? mine ?? t) as T | undefined; const bc = useStaff((s) => s.badge);
   if (!x) return null; if (x.role && bc.hidden.includes(x.role)) return null;
+  const lab = x.role === 'mod' ? 'MOD' : x.label; /* moderatör rozeti kısa: MOD */
   const col = x.color || ROLE_COL[x.role || ''] || '#DFE6F0'; const ic = x.icon || (x.role === 'founder' ? 'crown' : 'shield'); const g = bc.glowOn === false ? 0 : GLOW[bc.glow] ?? 0; const founder = x.role === 'founder';
-  return <span className={`rtp rtp-${size}${founder ? ' rtp-f' : ''}`} style={{ color: col, borderColor: `${col}99`, boxShadow: g ? `0 0 ${g}px ${col}${founder ? '99' : '55'}` : undefined }} title={x.label} aria-label={x.label}>
-    <svg viewBox="0 0 24 24" width={size === 'lg' ? 14 : 11} height={size === 'lg' ? 14 : 11} aria-hidden focusable="false"><path d={ICON[ic] || ICON.shield} fill={col} fillOpacity=".25" stroke={col} strokeWidth="1.6" strokeLinejoin="round" /></svg>{x.label}</span>;
+  return <span className={`rtp rtp-${size}${founder ? ' rtp-f' : ''}`} style={{ color: col, borderColor: `${col}99`, boxShadow: g ? `0 0 ${g}px ${col}${founder ? '99' : '55'}` : undefined }} title={x.role === 'mod' ? (getLang() === 'tr' ? 'Moderatör' : 'Moderator') : x.label} aria-label={x.role === 'mod' ? (getLang() === 'tr' ? 'Moderatör' : 'Moderator') : x.label}>
+    <svg viewBox="0 0 24 24" width={size === 'lg' ? 14 : 11} height={size === 'lg' ? 14 : 11} aria-hidden focusable="false"><path d={ICON[ic] || ICON.shield} fill={col} fillOpacity=".25" stroke={col} strokeWidth="1.6" strokeLinejoin="round" /></svg>{lab}</span>;
 }
 export const roleMeta = (role?: string | null) => (role && ROLE_COL[role] ? role : null);

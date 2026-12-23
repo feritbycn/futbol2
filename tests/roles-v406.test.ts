@@ -20,7 +20,7 @@ describe('V4.0.6 Aşama 1 — global roller', () => {
     expect((await t.j('POST', '/api/roles/assign', { userId: m.id, role: 'mod', reason: 'deneme gerekçe', confirm: false }, f.h)).body.error).toBe('confirm_required');
     expect((await t.j('POST', '/api/roles/assign', { userId: m.id, role: 'founder', reason: 'deneme gerekçe', confirm: true }, f.h)).status).toBe(400);
     expect((await t.j('POST', '/api/roles/assign', { userId: m.id, role: 'mod', reason: 'deneme gerekçe', confirm: true }, f.h)).status).toBe(200);
-    expect((await t.j('POST', '/api/roles/tags', { ids: [m.id, x.id] }, x.h)).body.tags[m.id]).toMatchObject({ role: 'mod', label: 'MODERATÖR' });
+    expect((await t.j('POST', '/api/roles/tags', { ids: [m.id, x.id] }, x.h)).body.tags[m.id]).toMatchObject({ role: 'mod', label: 'MOD' });
     expect((await t.j('GET', '/api/roles/me', undefined, m.h)).body).toMatchObject({ role: 'mod', founder: false }); expect((await t.j('GET', '/api/roles/me', undefined, m.h)).body.perms).not.toContain('case.decide');
     expect((await t.j('POST', '/api/roles/assign', { userId: x.id, role: 'admin', reason: 'deneme gerekçe', confirm: true }, m.h)).status).toBe(403); // MOD atayamaz
     expect((await t.j('GET', '/api/roles/team', undefined, x.h)).status).toBe(403); // V4.3.15: normal oyuncu ekip listesini göremez
