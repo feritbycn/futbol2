@@ -7,7 +7,9 @@ let loadAt = 0; let started = false; let accG = 0, accD = 0; let timer: ReturnTy
 /** setSave çağrıldığında: kayıt yükleme kaynaklı sıçramalar efekt üretmesin. */
 export const markSaveLoad = () => { loadAt = Date.now(); };
 /** "… Altın/Elmas … eklendi" türü metinler efektle verildiği için ayrıca bildirim olarak gösterilmez. */
-export const isGainToast = (m: string) => /(Altın|Elmas|Gold|Diamonds?)/i.test(m) && /(eklendi|added|yatırıldı|hesabına geçti)/i.test(m) && !/(paket|pack|kart|card|futbolcu|player)/i.test(m);
+/** V4.3.211: "Gün 4 ödülü: 50,000 Altın", "Günlük hediye: 3,000 Altın", "Gün 2 ödülü: 10 💎", "Eğitim ödülü: …" gibi YALNIZ para içeren ödüller; paket/oyuncu ödülü bildirim olarak kalır. */
+const CUR_REWARD = /(ödülü|hediye|hediyesi|reward|gift)[^:]*:\s*\+?[\d.,]+\s*(Altın|Elmas|Gold|Diamonds?|💎)\.?$/i;
+export const isGainToast = (m: string) => CUR_REWARD.test(m) || /(Altın|Elmas|Gold|Diamonds?)/i.test(m) && /(eklendi|added|yatırıldı|hesabına geçti)/i.test(m) && !/(paket|pack|kart|card|futbolcu|player)/i.test(m);
 export function startGainWatch() {
   if (started || typeof window === 'undefined') return; started = true;
   let pm = -1, pd = -1, pid = '';
