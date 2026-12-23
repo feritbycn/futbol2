@@ -98,8 +98,10 @@ export function Counts({ d }: { d: any }) {
     {open && <div className="cw-stl">{ST_ORD.map((k) => { const l = c.list.filter((x: any) => x.st === k); return l.length ? <div key={k}><b>{L(...ST_TXT[k])} ({l.length})</b><small className="mut">{l.map((x: any) => x.name + (x.ai ? L(' (YZ)', ' (AI)') : '')).join(', ')}</small></div> : null; })}</div>}</>;
 }
 
+/** Başka ekrandan belirli alt sekmeyle açmak için (bir kez kullanılır). */
+export const warTab: { next?: 'hist' | 'act' } = {};
 export function ClanWars({ clan, onChange }: { clan: any; onChange: () => void }) {
-  const notify = useStore((x) => x.notify); void clan; const skewR = React.useRef<{ d: any; v: number }>({ d: null, v: 0 }); const [tick, setTick] = useState(0); const [tab0, setTab] = useState<'start' | 'act' | 'hist' | 'stats'>('start'); const [info, setInfo] = useState(false);
+  const notify = useStore((x) => x.notify); void clan; const skewR = React.useRef<{ d: any; v: number }>({ d: null, v: 0 }); const [tick, setTick] = useState(0); const [tab0, setTab] = useState<'start' | 'act' | 'hist' | 'stats'>(() => { const n = warTab.next; warTab.next = undefined; return n || 'start'; }); const [info, setInfo] = useState(false);
   const w = useApi<any>('/api/war/me', [tick]); const [older, setOlder] = useState<{ items: any[]; more: boolean } | null>(null); const [per, setPer] = useState<'wk' | 'all'>('wk'); const st = useApi<any>(tab0 === 'stats' ? `/api/war/stats?period=${per}` : '', [per, tick, tab0]);
   const [size, setSize] = useState<5 | 10>(5); const [sel, setSel] = useState<number[]>([]); const [busy, setBusy] = useState(false); const [det, setDet] = useState<any>(null); const [, force] = useState(0);
   const me = getSess()?.id ?? 0;

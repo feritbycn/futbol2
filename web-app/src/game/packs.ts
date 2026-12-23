@@ -66,6 +66,11 @@ export function addToXI(s: Save, pid: string): boolean {
   if (worst < 0 || w >= p.ovr) return false; const out = s.lineupIds[worst]; s.lineupIds[worst] = pid; s.benchIds = s.benchIds.filter((x) => x !== pid); if (!s.benchIds.includes(out)) s.benchIds.unshift(out); return true;
 }
 export const compareTo = (s: Save, p: Player) => { const g = S.posGroup(p.position); const cur = s.players.filter((x) => x.id !== p.id && S.posGroup(x.position) === g).sort((a, b) => b.ovr - a.ovr)[0]; return cur ? { name: cur.name, ovr: cur.ovr, fitness: cur.fitness, age: cur.age } : null; };
+/** Sonuç ekranı karşılaştırması: önce ilk 11'deki AYNI mevki, sonra kadrodaki aynı mevki; hiç yoksa aynı bölge (exact=false). */
+export function samePos(s: Save, p: Player): { name: string; ovr: number; xi: boolean; exact: boolean; position: string } | null {
+  const L = s.players.filter((x) => x.id !== p.id); const xi = new Set(s.lineupIds); const best = (l: Player[]) => [...l].sort((a, b) => b.ovr - a.ovr)[0]; const same = L.filter((x) => x.position === p.position); const g = S.posGroup(p.position); const grp = L.filter((x) => S.posGroup(x.position) === g);
+  const q = best(same.filter((x) => xi.has(x.id))) || best(same) || best(grp.filter((x) => xi.has(x.id))) || best(grp); return q ? { name: q.name, ovr: q.ovr, xi: xi.has(q.id), exact: q.position === p.position, position: q.position } : null;
+}
 /** Koleksiyon albümü: açılış geçmişinden (satılsa da kalır). */
 export function album(s: Save) { const h = pOf(s).hist; const byR: Record<string, number> = {}; const byPos: Record<string, number> = {}; const nations = new Set<string>(); for (const r of h) { byR[r.rarity] = (byR[r.rarity] || 0) + 1; byPos[r.position] = (byPos[r.position] || 0) + 1; nations.add(r.nation); } return { total: h.length, byR, byPos, nations: nations.size }; }
 export { PACK_TYPES };

@@ -19,6 +19,15 @@ export class AwayService {
     for (const l of led) if (l.seq > cur.ledger && l.ts >= joined && l.dir === 'in' && LEDGER_SRC.has(l.source) && !l.reverses) events.push({ key: `l:${l.seq}`, kind: 'finance', type: l.source, ts: l.ts, go: 'clanFinance', data: { amount: l.amount, source: l.source } });
     events.sort((a, b) => b.ts - a.ts); return { events, cursor: cur, max: { news: news.reduce((m, n) => Math.max(m, n.id), 0), ledger: led.reduce((m, l) => Math.max(m, l.seq), 0) } };
   }
+  /** V4.3.214 — "Tekrar hoş geldin" özeti: `since` sonrasında KAPANAN klan savaşları (gerçek klan kaydı) + bu hesabın son gösterilen özet anı. Yalnız okur. */
+  async welcome(uid: number, since: number, now = Date.now()): Promise<{ seen: number; now: number; wars: { n: number; w: number; d: number; l: number; names: string[] } }> {
+    const seen = ((await this.store.kvGet(`awaydig:${uid}`)) as { to: number } | undefined)?.to || 0; const from = Math.max(seen, since, 0); const wars = { n: 0, w: 0, d: 0, l: 0, names: [] as string[] }; const c = await this.clans.clanOf(uid); if (!c) return { seen, now, wars };
+    const joined = c.members[uid]?.joinedAt || 0; const news: any[] = (await this.store.kvGet(`clannews:${c.id}`)) || []; const ids = new Set<string>();
+    for (const n of news) { if (n.type !== 'war_result' || !(n.ts > from) || n.ts > now || n.ts < joined) continue; const id = String(n.data?.warId || n.id); if (ids.has(id)) continue; ids.add(id); wars.n++; if (n.data?.result === 'W') wars.w++; else if (n.data?.result === 'D') wars.d++; else wars.l++; if (wars.names.length < 5 && n.data?.opponent) wars.names.push(`${n.data.opponent} ${n.data.mine}–${n.data.theirs}`); }
+    return { seen, now, wars };
+  }
+  /** Özet gösterildi: hesap imleci yalnız ileri gider (başka cihaz aynı olayları tekrar göstermez). */
+  async welcomeSeen(uid: number, to: number, now = Date.now()): Promise<{ ok: true; to: number }> { const v = Math.min(now, Math.max(0, Math.floor(to))); const r: any = await this.store.kvUpdate(`awaydig:${uid}`, (o: any) => ({ to: Math.max(o?.to || 0, v) })); return { ok: true, to: r?.to ?? v }; }
   /** Okundu işareti: imleç yalnız ileri gider ve gerçek en yüksek kaydı aşamaz (idempotent). */
   async read(uid: number, upto?: { news?: number; ledger?: number }): Promise<{ ok: true; cursor: Cur } | Err> {
     const d = await this.digest(uid); if ('error' in d) return d; const cur = d.cursor; const n = Math.min(d.max.news, Math.max(cur.news, Math.floor(upto?.news ?? d.max.news))), l = Math.min(d.max.ledger, Math.max(cur.ledger, Math.floor(upto?.ledger ?? d.max.ledger)));

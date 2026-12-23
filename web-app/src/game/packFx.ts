@@ -17,3 +17,11 @@ export function planFor(gen: number, env: FxEnv = {}): FxPlan {
 export const particleCount = (p: FxPlan) => Math.round((p.mode === 'reduced' ? 14 : 48) * (p.particles / 100));
 /** Zaman çizelgesi (ms, toplam = secs): aşamalar sıralı ve süreyi aşmaz. */
 export function timeline(p: FxPlan) { const T = p.secs * 1000; return { rise: Math.round(T * 0.18), tear: Math.round(T * 0.34), cardUp: Math.round(T * 0.5), reveal: Math.round(T * 0.68), flip: Math.round(T * 0.84), end: T }; }
+/** V4.3.214 sahne akışı (ms, açma hareketinden SONRA): yırtılma → ülke → mevki → GEN → kart → bitiş. Normal 4–5 sn, 80+ GEN en fazla 7 sn; azaltılmış harekette ≤2 sn. */
+export interface Cine { flag: number; pos: number; gen: number; card: number; end: number }
+export function cine(p: FxPlan): Cine {
+  const end = p.mode === 'full' ? Math.round(Math.min(p.tier <= 2 ? 5 : 7, Math.max(4, p.secs)) * 1000) : Math.round(Math.min(2, p.secs) * 1000);
+  const tear = Math.min(1100, Math.round(end * 0.25)), r = end - tear; return { flag: tear, pos: tear + Math.round(r * 0.16), gen: tear + Math.round(r * 0.35), card: tear + Math.round(r * 0.64), end };
+}
+/** Kartın GERÇEK kalite sırası (cardClass.index 0–6) → ses/efekt kademesi. Paket türü kullanılmaz. */
+export const qualityTier = (classIndex: number): TierIdx => Math.max(0, Math.min(5, classIndex)) as TierIdx;

@@ -7,7 +7,7 @@ describe('V4.3.180 rozet kutusu, paket ekranları, klan bildirimi', () => {
     const b = rd('web-app/src/ui/ClanBadges.tsx'); expect(b).toContain('PortalTip'); expect(b).not.toContain('className="rb-tip"'); expect(rd('web-app/src/styles.css')).toMatch(/\.ptip\{position:fixed;z-index:100000/);
   });
   it('paket parlaması alfa maskeli; ödül penceresi kompakt; sonuç düzeni yatay + sabit butonlar', () => {
-    const c = rd('web-app/src/styles.css'); expect(c).toMatch(/\.pkc-shine\{-webkit-mask-image:var\(--pimg\)/); expect(c).toContain('.pkc-beam{display:none}');
+    const c = rd('web-app/src/styles.css'); expect(c).toMatch(/\.pkc-shine\{-webkit-mask-image:var\(--pimg\)/); expect(c).not.toContain('.pkc-beam');
     const a = rd('web-app/src/ui/AdPackCard.tsx'); for (const k of ['Ödülün Hazır!', 'Paketi Aç', 'adp-rwimg']) expect(a).toContain(k);
     expect(c).toMatch(/\.pk-result \.pk-body\{display:flex/); expect(c).toMatch(/\.pk-result \.pk-acts\{flex:none/); expect(rd('web-app/src/screens/packs.tsx')).toContain('className="pk-body"');
   });

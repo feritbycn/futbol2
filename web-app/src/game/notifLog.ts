@@ -90,27 +90,66 @@ export function mergeSaveJson(remoteJson: string, localJson: string): string {
   try { const r = JSON.parse(remoteJson), l = JSON.parse(localJson); if (!r || !l || (!r.nlog && !l.nlog)) return remoteJson; r.nlog = mergeNlog(r.nlog, l.nlog); r.nlogInit = 1; return JSON.stringify(r); } catch { return remoteJson; }
 }
 
-// ---- "Sen yokken" özeti: yalnız gerçek günlük kayıtlarından ----
-export interface Digest { mins: number; matches: number; wins: number; draws: number; losses: number; trainings: number; genUps: number; rests: number; offers: number; healed: number; finance: number; total: number }
-export const touchSeen = (s: Save, now = Date.now()) => { (s as any).lastSeen = now; };
-export function awayDigest(s: Save, since: number, now = Date.now()): Digest {
-  const d: Digest = { mins: Math.round((now - since) / 60000), matches: 0, wins: 0, draws: 0, losses: 0, trainings: 0, genUps: 0, rests: 0, offers: 0, healed: 0, finance: 0, total: 0 };
-  for (const x of log(s)) { if (x.at <= since || x.id.startsWith('away:')) continue;
+// ---- "Sen yokken" özeti: yalnız gerçek kayıtlardan (bildirim günlüğü, kasa defteri, paket envanteri; klan savaşları sunucudan). Hiçbir işlem/ödül üretmez.
+export interface WarSum { n: number; w: number; d: number; l: number; names?: string[] }
+export type DTone = 'pos' | 'neg' | 'gold' | 'info';
+export interface DRow { k: string; icon: string; tone: DTone; label: string; val: string; sub?: string; go: string }
+export interface Digest { mins: number; matches: number; wins: number; draws: number; losses: number; trainings: number; genUps: number; rests: number; offers: number; healed: number; bansOver: number; injured: number; transfers: number; income: number; expense: number; rewards: number; gifts: number; packs: number; wars: WarSum; finance: number; total: number; names: Record<string, string[]> }
+const nextLedger = (s: Save): number => Number((s as any).eco?.nextLedger) || 0;
+/** Kullanıcı oyundayken nabız: bundan sonrası "yokken" sayılır. Kasa defterinin sırası da işaretlenir (defterde saat yok). */
+export const touchSeen = (s: Save, now = Date.now()) => { (s as any).lastSeen = now; (s as any).seenLedger = nextLedger(s); };
+const who = (x: NEntry): string => String(x.p?.name || (x.body || '').split(' · ')[0].replace(/ (yeniden oynayabilir|is available again)\.?$/, '') || '');
+export function awayDigest(s: Save, since: number, now = Date.now(), wars?: WarSum, ledgerFrom?: number): Digest {
+  const names: Record<string, string[]> = {}; const seen: Record<string, Set<string>> = {};
+  const add = (k: string, n: string): boolean => { const S = (seen[k] ||= new Set()); if (n && S.has(n)) return false; if (n) { S.add(n); (names[k] ||= []).push(n); } return true; };
+  const d: Digest = { mins: Math.round((now - since) / 60000), matches: 0, wins: 0, draws: 0, losses: 0, trainings: 0, genUps: 0, rests: 0, offers: 0, healed: 0, bansOver: 0, injured: 0, transfers: 0, income: 0, expense: 0, rewards: 0, gifts: 0, packs: 0, wars: wars || { n: 0, w: 0, d: 0, l: 0 }, finance: 0, total: 0, names };
+  for (const x of log(s)) { if (x.at <= since || x.at > now || x.id.startsWith('away:')) continue; const k = x.key || '';
     if (x.id.startsWith('m:')) { d.matches++; if (x.tone === 'pos') d.wins++; else if (x.tone === 'neg') d.losses++; else d.draws++; }
-    else if (x.id.startsWith('gen:')) d.genUps++; else if (x.id.startsWith('tr:')) { if (x.icon === 'heart') d.rests++; else d.trainings++; }
-    else if (x.key === 'notif.offers') d.offers++; else if (/healed|disc\.ended/.test(x.key || '')) d.healed++; else if (x.cat === 'finance') d.finance++; }
-  d.total = d.matches + d.trainings + d.genUps + d.rests + d.offers + d.healed + d.finance; return d;
+    else if (x.id.startsWith('gen:')) d.genUps++; else if (x.id.startsWith('tr:')) { if (x.icon === 'heart') { d.rests++; add('rests', who(x)); } else { d.trainings++; add('trainings', who(x)); } }
+    /* aynı futbolcunun iyileşmesi hem saat hem maç kaydından gelebilir: isimle tek sayılır */
+    else if (x.id.startsWith('inj:') || k === 'news.disc.healed' || k === 'news.returnedInj') { if (add('healed', who(x))) d.healed++; }
+    else if (k === 'news.disc.ended' || k === 'news.returnedBan') { if (add('bans', who(x))) d.bansOver++; }
+    else if (x.id.startsWith('trinj:') || k === 'news.injuryNew') { if (add('injured', who(x))) d.injured++; }
+    else if (k === 'news.transferIn' || k === 'news.transferOut') { d.transfers++; add('transfers', who(x)); }
+    else if (x.id.startsWith('al:gift:')) d.gifts++; else if (x.cat === 'finance' && !x.id.startsWith('d:')) d.finance++; }
+  for (const o of s.offers || []) { const e = log(s).find((x) => x.key === 'notif.offers' && x.at > since); if (!e) break; if (s.players.some((p) => p.id === o.playerId)) { d.offers++; add('offers', `${s.players.find((p) => p.id === o.playerId)!.name} · ${o.club}`); } }
+  if (ledgerFrom != null) for (const l of ((s as any).eco?.ledger || []) as { id: number; cat: string; amt: number }[]) if (l.id >= ledgerFrom) { if (l.amt > 0) { if (l.cat === 'prizes') d.rewards += l.amt; else d.income += l.amt; } else d.expense -= l.amt; }
+  for (const p of ((s as any).packs?.inv || []) as { boughtAt: number; source: string }[]) if (p.boughtAt > since && p.boughtAt <= now && p.source !== 'store') d.packs++;
+  d.total = d.matches + d.trainings + d.genUps + d.rests + d.offers + d.healed + d.bansOver + d.injured + d.transfers + d.packs + d.gifts + d.wars.n + (d.income ? 1 : 0) + (d.expense ? 1 : 0) + (d.rewards ? 1 : 0) + (ledgerFrom == null ? d.finance : 0); return d;
+}
+/** Ekran satırları: yalnız gerçekleşenler (sıfır olan satır hiç üretilmez). */
+export function digestRows(d: Digest, tr = true): DRow[] {
+  const o: DRow[] = []; const T = (a: string, b: string) => (tr ? a : b); const m = (n: number) => Math.round(n).toLocaleString(tr ? 'tr-TR' : 'en-GB'); const nm = (k: string) => { const l = d.names[k] || []; return l.length ? l.slice(0, 3).join(', ') + (l.length > 3 ? ` +${l.length - 3}` : '') : undefined; };
+  const wdl = (w: number, dr: number, l: number) => [w && T(`${w} galibiyet`, `${w} W`), dr && T(`${dr} beraberlik`, `${dr} D`), l && T(`${l} mağlubiyet`, `${l} L`)].filter(Boolean).join(', ');
+  const R = (n: number, r: Omit<DRow, 'val'> & { val?: string }) => { if (n > 0) o.push({ ...r, val: r.val ?? String(n) }); };
+  R(d.wars.n, { k: 'wars', icon: 'shield', tone: d.wars.w > d.wars.l ? 'pos' : d.wars.l > d.wars.w ? 'neg' : 'info', label: T('Tamamlanan klan savaşı', 'Clan wars finished'), sub: wdl(d.wars.w, d.wars.d, d.wars.l), go: 'wars' });
+  R(d.matches, { k: 'matches', icon: 'ball', tone: d.wins > d.losses ? 'pos' : d.losses > d.wins ? 'neg' : 'info', label: T('Oynanan maç', 'Matches played'), sub: wdl(d.wins, d.draws, d.losses), go: 'matches' });
+  R(d.offers, { k: 'offers', icon: 'swap', tone: 'info', label: T('Gelen transfer teklifi', 'Transfer offers received'), sub: nm('offers'), go: 'offers' });
+  R(d.transfers, { k: 'transfers', icon: 'handshake', tone: 'info', label: T('Sonuçlanan transfer', 'Transfers completed'), sub: nm('transfers'), go: 'finance' });
+  R(d.injured, { k: 'injured', icon: 'injury', tone: 'neg', label: T('Yeni sakatlık', 'New injuries'), sub: nm('injured'), go: 'health' });
+  R(d.healed, { k: 'healed', icon: 'heart', tone: 'pos', label: T('İyileşen futbolcu', 'Players recovered'), sub: nm('healed'), go: 'health' });
+  R(d.bansOver, { k: 'bans', icon: 'check', tone: 'pos', label: T('Cezası biten futbolcu', 'Suspensions served'), sub: nm('bans'), go: 'discipline' });
+  R(d.trainings, { k: 'trainings', icon: 'dumbbell', tone: 'pos', label: T('Tamamlanan antrenman', 'Training completed'), sub: nm('trainings'), go: 'training' });
+  R(d.genUps, { k: 'gen', icon: 'trend', tone: 'pos', label: T('GEN kazanan futbolcu', 'Players who gained OVR'), go: 'training' });
+  R(d.rests, { k: 'rests', icon: 'battery', tone: 'pos', label: T('Dinlenip toparlanan futbolcu', 'Players rested'), sub: nm('rests'), go: 'fitness' });
+  R(d.income, { k: 'income', icon: 'coin', tone: 'gold', label: T('Kulüp geliri', 'Club income'), val: `+${m(d.income)}`, go: 'finance' });
+  R(d.expense, { k: 'expense', icon: 'wallet', tone: 'neg', label: T('Kulüp gideri', 'Club expenses'), val: `−${m(d.expense)}`, go: 'finance' });
+  R(d.rewards, { k: 'rewards', icon: 'trophy', tone: 'gold', label: T('Kazanılan ödül', 'Prizes won'), val: `+${m(d.rewards)}`, go: 'finance' });
+  R(d.gifts, { k: 'gifts', icon: 'medal', tone: 'gold', label: T('Hesabına gelen hediye', 'Gifts received'), go: 'notifications' });
+  R(d.packs, { k: 'packs', icon: 'box', tone: 'gold', label: T('Kazanılan futbolcu paketi', 'Player packs won'), go: 'packs' });
+  if (!d.income && !d.expense) R(d.finance, { k: 'fin', icon: 'coin', tone: 'info', label: T('Finansal gelişme', 'Financial updates'), go: 'finance' });
+  return o;
 }
 export function digestLines(d: Digest, tr = true): string[] {
-  const o: string[] = []; const T = (a: string, b: string) => (tr ? a : b);
-  if (d.matches) o.push(T(`${d.matches} maç oynandı${d.matches ? ` (${[d.wins && `${d.wins} galibiyet`, d.draws && `${d.draws} beraberlik`, d.losses && `${d.losses} mağlubiyet`].filter(Boolean).join(', ')})` : ''}.`, `${d.matches} match(es) played (${[d.wins && `${d.wins} W`, d.draws && `${d.draws} D`, d.losses && `${d.losses} L`].filter(Boolean).join(', ')}).`));
-  if (d.trainings) o.push(T(`${d.trainings} antrenman tamamlandı.`, `${d.trainings} training session(s) completed.`)); if (d.genUps) o.push(T(`${d.genUps} futbolcu GEN kazandı.`, `${d.genUps} player(s) gained OVR.`));
-  if (d.rests) o.push(T(`${d.rests} futbolcu dinlenip toparlandı.`, `${d.rests} player(s) rested and recovered.`)); if (d.healed) o.push(T(`${d.healed} futbolcu iyileşti / cezası bitti.`, `${d.healed} player(s) recovered/served ban.`));
-  if (d.offers) o.push(T(`${d.offers} yeni transfer teklifi.`, `${d.offers} new transfer offer(s).`)); if (d.finance) o.push(T(`${d.finance} finansal gelişme.`, `${d.finance} financial update(s).`)); return o;
+  return digestRows(d, tr).map((r) => (r.k === 'matches' ? (tr ? `${r.val} maç oynandı (${r.sub}).` : `${r.val} match(es) played (${r.sub}).`) : r.k === 'trainings' ? (tr ? `${r.val} antrenman tamamlandı.` : `${r.val} training session(s) completed.`) : `${r.label}: ${r.val}${r.k === 'wars' && r.sub ? ` (${r.sub})` : ''}.`));
 }
-/** Özeti bir kez üretir (aynı "yokluk" için tekrar göstermez) ve Bildirim Merkezi'ne kalıcı kayıt olarak ekler. */
-export function takeAwayDigest(s: Save, now = Date.now(), minMs = 5 * 60_000): { d: Digest; lines: string[] } | null {
-  const since = (s as any).lastSeen as number | undefined; if (!since || now - since < minMs || (s as any).awayShown === since) return null;
-  const d = awayDigest(s, since, now); (s as any).awayShown = since; if (!d.total) return null; const tr = s.lang !== 'en'; const lines = digestLines(d, tr);
-  addEntry(s, { id: `away:${since}`, cat: 'system', icon: 'clock', title: tr ? 'SEN YOKKEN KULÜBÜNDE' : 'WHILE YOU WERE AWAY', body: lines.join(' '), read: 1 }, now); return { d, lines };
+export const awayGap = (s: Save | null | undefined, now = Date.now()) => { const l = (s as any)?.lastSeen as number | undefined; return l ? now - l : 0; };
+export const AWAY_MIN = 5 * 60_000;
+/** Özeti bir kez üretir (aynı "yokluk" için tekrar göstermez) ve Bildirim Merkezi › Sistem'e tarihli kayıt ekler.
+ *  opts.seen: hesabın sunucudaki son özet anı — başka cihazda gösterilenler yeniden sayılmaz (saat bilgisi olmayan kasa satırları da bu durumda atlanır). */
+export function takeAwayDigest(s: Save, now = Date.now(), minMs = AWAY_MIN, opts: { wars?: WarSum; seen?: number } = {}): { d: Digest; lines: string[]; rows: DRow[] } | null {
+  const last = (s as any).lastSeen as number | undefined; if (!last || now - last < minMs || (s as any).awayShown === last) return null;
+  const since = Math.max(last, opts.seen || 0); const other = since > last; const lf = (s as any).seenLedger as number | undefined;
+  const d = awayDigest(s, since, now, opts.wars, other ? undefined : lf); if (other) d.finance = 0; (s as any).awayShown = last; touchSeen(s, now); const tr = s.lang !== 'en'; const rows = digestRows(d, tr); if (!rows.length) return null; const lines = digestLines(d, tr);
+  addEntry(s, { id: `away:${last}`, cat: 'system', icon: 'clock', title: tr ? 'SEN YOKKEN KULÜBÜNDE' : 'WHILE YOU WERE AWAY', body: lines.join(' '), read: 1 }, now); return { d, lines, rows };
 }
