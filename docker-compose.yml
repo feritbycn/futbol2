@@ -22,6 +22,9 @@ services:
       FACEBOOK_APP_ID: "${FACEBOOK_APP_ID:-}"
       FACEBOOK_APP_SECRET: "${FACEBOOK_APP_SECRET:-}"
       PUBLIC_URL: "${PUBLIC_URL:-}"
+      # Android App Links (/.well-known/assetlinks.json): Play Console > Uygulama bütünlüğü > SHA-256; birden çoksa virgülle
+      ANDROID_SHA256: "${ANDROID_SHA256:-}"
+      ANDROID_PKG: "${ANDROID_PKG:-}"
       NODE_ENV: production
       PORT: "3000"
     ports: ["127.0.0.1:3000:3000"]

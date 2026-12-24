@@ -10,6 +10,8 @@ import { cpLen, type AppRec } from './clanApply';
 const esc = (x: unknown) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const status = (e: string) => (e === 'forbidden' || e === 'level_too_low' ? 403 : e === 'not_found' || e === 'no_clan' || e === 'no_application' ? 404 : e === 'rate_limit' || e === 'reapply_wait' ? 429 : e === 'already_in_clan' || e === 'clan_full' || e === 'too_many_pending' || e === 'switch_cooldown' ? 409 : 400);
 
+/** Ortamdaki SHA-256 parmak izleri: boşluk/küçük harf/tırnak düzeltilir, biçimi geçersiz olan yayınlanmaz (tek hatalı değer Android doğrulamasını bozar). */
+export const certList = (v?: string): string[] => [...new Set((v || '').split(',').map((x) => x.replace(/["'\s]/g, '').replace(/^SHA-?256:/i, '').toUpperCase()).filter((x) => /^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/.test(x)))];
 export function registerClanApply(app: express.Express, svc: ClanService, store: Store, auth: express.RequestHandler, opts: { power?: (uid: number) => Promise<number>; publicUrl: string; playUrl?: string; androidPkg?: string; sha256?: string[] }) {
   const base = opts.publicUrl.replace(/\/+$/, '');
   const urlOf = (token: string) => `${base}/davet/${token}`;
