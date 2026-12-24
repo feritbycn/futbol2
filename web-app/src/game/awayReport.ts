@@ -14,7 +14,9 @@ import { t } from '../i18n';
 /** Bir yokluk aralığı. lf/lt: kasa defteri sıra aralığı; hk: ayrılırken en yeni lig maçı; ar: ayrılırken müzedeki kayıt sayısı. */
 export interface Span { from: number; to: number; lf?: number; lt: number; hk?: string; ar?: number; wars?: WarSum }
 export interface SrvEv { key: string; kind: string; type: string; ts: number; go: string; data?: any }
-export interface Rep { spans: Span[]; read?: 1; jobs?: string[]; news?: string[]; srv?: SrvEv[] }
+export interface Rep { spans: Span[]; read?: 1; jobs?: string[]; news?: string[]; srv?: SrvEv[]; /** Sunucunun savaş geçmişinden (kimlik, logolar, gerçek skor); yalnız gösterim. */ wars?: WarRow[] }
+export interface ClanMini { n: string; tag?: string; c?: string }
+export interface WarRow { id: string; at: number; res: Res; sc: [number, number]; g?: [number, number]; me: ClanMini; op: ClanMini }
 export const repOf = (s: Save): Rep | undefined => (s as any).awayRep;
 const top = (s: Save) => { const h = s.history?.[0]; return h ? `${h.season}:${h.round}` : '-'; };
 const arch = (s: Save): Cups.CupRecord[] => ((s as any).cups?.archive || []) as Cups.CupRecord[];
@@ -31,6 +33,19 @@ export function openRep(s: Save, srv: SrvEv[] = []): Rep {
   if (srv.length) { const have = new Set((r.srv || []).map((x) => x.key)); r.srv = [...(r.srv || []), ...srv.filter((x) => !have.has(x.key)).map(({ key, kind, type, ts, go, data }) => ({ key, kind, type, ts, go, data }))].slice(-80); }
   r.read = 1; A.markRead(s); return r;
 }
+
+/** Klan savaşı bildirimlerinin sunucu anahtarı → savaş kimliği. 30/5 dk, bitmek üzere, otomatik başlatma ve hazır ver bildirimleri "hatırlatma"dır; diğerleri savaşın bittiğini gösterir. */
+const WKEY = /^(w30|w5|wrem|wauto|wmd|wready|wdone|wr):([^:]+)/;
+export const warKey = (k?: string): { t: string; id: string } | null => { const m = WKEY.exec(k || ''); return m ? { t: m[1], id: m[2] } : null; };
+/** Raporun geriye uzandığı an: savaş geçmişi buraya kadar okunur. */
+export const repFrom = (s: Save): number => { const r = repOf(s); return Math.min(...(r?.spans || []).map((x) => x.from), ...(r?.srv || []).filter((e) => e.type === 'war_result').map((e) => e.ts - NEAR)); };
+/** /api/war/history satırı → sade kayıt (klanımızın gözünden). */
+export function warRow(h: any): WarRow | null {
+  const r = h?.result; if (!r || !h.id) return null; const b = h.side === 'b'; const mini = (c: any): ClanMini => ({ n: String(c?.name || '—'), ...(c?.tag ? { tag: String(c.tag) } : {}), ...(c?.crest ? { c: String(c.crest) } : {}) });
+  return { id: String(h.id), at: Number(h.at) || 0, res: r.winner === 'draw' ? 'D' : r.winner === (b ? 'b' : 'a') ? 'W' : 'L', sc: b ? [r.b, r.a] : [r.a, r.b], ...(h.goals ? { g: [h.goals.f, h.goals.a] as [number, number] } : {}), me: mini(b ? h.B : h.A), op: mini(b ? h.A : h.B) };
+}
+export function addWars(s: Save, rows: WarRow[]) { const r = repOf(s); if (!r || !rows.length) return; const m = new Map((r.wars || []).map((x) => [x.id, x])); for (const x of rows) m.set(x.id, x); r.wars = [...m.values()].sort((a, b) => b.at - a.at).slice(0, 200); }
+const NEAR = 10 * 60_000;
 
 // ---------------------------------------------------------------- maçlar
 export type Res = 'W' | 'D' | 'L';
@@ -67,8 +82,9 @@ export const CATS: Record<CatId, { tr: string; en: string; icon: string; color: 
   matches: { tr: 'Maç Sonuçları', en: 'Match results', icon: 'ball', color: '#4aa3ff' }, training: { tr: 'Antrenman', en: 'Training', icon: 'dumbbell', color: '#37d67a' }, squad: { tr: 'Takım ve Futbolcular', en: 'Squad', icon: 'team', color: '#5fd4e6' }, transfer: { tr: 'Transfer', en: 'Transfers', icon: 'swap', color: '#b48bff' }, finance: { tr: 'Finans', en: 'Finance', icon: 'coin', color: '#f6c647' },
   stadium: { tr: 'Stadyum ve Tesisler', en: 'Stadium & facilities', icon: 'stadium', color: '#ff9f4a' }, clan: { tr: 'Klan Savaşları', en: 'Clan wars', icon: 'shield', color: '#7c9cff' }, honors: { tr: 'Başarılar ve Ödüller', en: 'Honours & rewards', icon: 'trophy', color: '#ffd76a' }, alerts: { tr: 'Önemli Uyarılar', en: 'Important alerts', icon: 'warn', color: '#ff6b6b' },
 };
-export interface Item { key: string; title: string; at?: number; go?: string; params?: any; tone?: 'pos' | 'neg' | 'neu'; amt?: number }
-export interface Cat { id: CatId; n: number; lines: string[]; items: Item[] }
+export interface Item { key: string; title: string; at?: number; go?: string; params?: any; tone?: 'pos' | 'neg' | 'neu'; amt?: number; /** Aynı metinli kayıt sayısı */ rep?: number; /** Aynı savaşın önceki bildirimleri */ notes?: Item[] }
+export interface WarCard { key: string; at: number; res?: Res; sc?: [number, number]; g?: [number, number]; me?: ClanMini; op: ClanMini; notes: Item[] }
+export interface Cat { id: CatId; n: number; lines: string[]; items: Item[]; wars?: WarCard[]; wdl?: { w: number; d: number; l: number }; /** Bitmiş savaşların, listedeki bir savaşa bağlanamayan eski bildirimleri */ old?: Item[] }
 export interface Imp { key: string; pid?: string; icon: string; title: string; sub: string; go: string; params?: any }
 export interface Champ { id: string; cup: string; season: number; sub: string; prize: number }
 export interface Report { mins: number; total: number; matches: MatchCard[]; trainings: number; fin: Fin; cats: Cat[]; imp: Imp[]; champs: Champ[]; other: number }
@@ -84,11 +100,18 @@ function catFor(e: NEntry): CatId | 'skip' | null {
   if (e.cat === 'finance') return 'finance'; if (e.cat === 'clan') return 'clan'; if (e.cat === 'training') return 'training'; if (e.cat === 'team') return 'squad'; if (e.tone === 'neg' && e.cat !== 'match') return 'alerts'; return null;
 }
 const whoOf = (e: NEntry) => String(e.p?.name || (e.body || '').split(' · ')[0].replace(/ (yeniden oynayabilir|is available again)\.?$/, '') || '');
+/** Başlık + metin: metin başlığı zaten yineliyorsa başlık ikinci kez yazılmaz. */
+export function joinTitle(title: string, body?: string): string {
+  const a = title.trim(), b = (body || '').trim(); if (!b) return a; const q = (x: string) => x.toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); const x = q(a).split(' '), y = q(b).split(' '); /* metin başlığı içeriyor ya da aynı sözlerle başlıyor ("Klan savaşı… : Klan savaşının…") */ if (q(b).includes(q(a)) || (x.length > 1 && y.length > 1 && x[0] === y[0] && x[1].slice(0, 4) === y[1].slice(0, 4))) return b;
+  return `${a}${/[.!?:…]$/.test(a) ? ' ' : ': '}${b}`;
+}
+/** Aynı metin + aynı hedef tek satırda toplanır (kayıtlar silinmez; sayısı yazılır). */
+export function foldSame(l: Item[]): Item[] { const m = new Map<string, Item>(); for (const x of l) { const k = x.amt || x.notes ? x.key : `${x.title}|${x.go || ''}|${JSON.stringify(x.params || '')}`; const o = m.get(k); if (o) o.rep = (o.rep || 1) + 1; else m.set(k, { ...x }); } return [...m.values()]; }
 export interface Ctx { tr?: boolean; news?: (n: { key: string; p?: any }) => string; srv?: (e: SrvEv) => string; now?: number }
 export function buildReport(s: Save, c: Ctx = {}): Report {
   const tr = c.tr !== false, L = (a: string, b: string) => (tr ? a : b); const rep = repOf(s) || { spans: [] }; const sp = rep.spans; const inSp = (at: number) => sp.some((x) => at > x.from && at <= x.to); const log = ((s as any).nlog || []) as NEntry[]; const extra = new Set(rep.news || []);
   const B: Record<CatId, Item[]> = { matches: [], training: [], squad: [], transfer: [], finance: [], stadium: [], clan: [], honors: [], alerts: [] }; let other = 0; const cnt: Record<string, number> = {}; const inc = (k: string) => { cnt[k] = (cnt[k] || 0) + 1; }; const once = new Set<string>();
-  const text = (e: NEntry) => (e.title ? `${/^(tr|gen|inj|trinj):/.test(e.id) ? '' : `${e.title}${e.body ? ': ' : ''}`}${e.body || (/^(tr|gen|inj|trinj):/.test(e.id) ? e.title : '')}` : e.key ? (c.news ? c.news({ key: e.key, p: e.p }) : t(e.key, e.p)) : '');
+  const text = (e: NEntry) => (e.title ? (/^(tr|gen|inj|trinj):/.test(e.id) ? e.body || e.title : joinTitle(e.title, e.body)) : e.key ? (c.news ? c.news({ key: e.key, p: e.p }) : t(e.key, e.p)) : '');
   // maçlar
   const seenM = new Set<string>(); const matches: MatchCard[] = []; for (const x of [...sp].reverse()) for (const m of newMatches(s, x, tr)) { const k = m.rk || m.key; if (!seenM.has(k)) { seenM.add(k); matches.push(m); } }
   // süreli işler
@@ -96,16 +119,24 @@ export function buildReport(s: Save, c: Ctx = {}): Report {
   const rowsIn = log.filter((e) => !e.grp && (inSp(e.at) || extra.has(e.id))); const hasNews = (re: RegExp) => rowsIn.some((e) => re.test(e.key || ''));
   for (const j of jobs) { const it: Item = { key: `j:${j.id}`, title: L(`${jobName(j, true)} tamamlandı.`, `${jobName(j, false)} completed.`), tone: 'pos' };
     if (j.kind === 'stadium' || j.kind === 'stadsys') { inc('up'); B.stadium.push({ ...it, go: j.kind === 'stadium' ? 'stadium' : 'stadiumSystems' }); } else if (j.kind === 'training') { inc('tr'); B.training.push({ ...it, go: 'training' }); } else if (!hasNews(/^news\.job\.(scout|analysis)/)) { inc('scout'); B.transfer.push({ ...it, go: 'jobs' }); } }
+  const wn = new Map<string, Item[]>(), over = new Set((rep.wars || []).map((x) => x.id)), ended = new Set<string>();
   // bildirim günlüğü
-  for (const e of rowsIn) { const cat = catFor(e); if (cat === 'skip') continue; if (!cat) { other++; continue; } const k = e.key || ''; if (hasStad && /^news\.(job\.stadium|stadiumUp)/.test(k)) continue;
+  for (const e of rowsIn) { const cat = catFor(e); if (cat === 'skip') continue; if (!cat) { other++; continue; } const wk = warKey(e.k); if (wk) { const l = wn.get(wk.id) || []; l.push({ key: e.id, title: text(e), at: e.at, go: 'clanWar', tone: 'neu' }); wn.set(wk.id, l); if (/^(wdone|wr|wready)$/.test(wk.t)) over.add(wk.id); if (/^(wdone|wr)$/.test(wk.t)) ended.add(wk.id); continue; }
+    const k = e.key || ''; if (hasStad && /^news\.(job\.stadium|stadiumUp)/.test(k)) continue;
     const ty = e.id.startsWith('gen:') ? 'gen' : e.id.startsWith('tr:') ? (e.icon === 'heart' ? 'rest' : 'tr') : e.id.startsWith('inj:') || k === 'news.disc.healed' || k === 'news.returnedInj' ? 'heal' : e.id.startsWith('trinj:') || k === 'news.injuryNew' ? 'inj' : k === 'news.disc.ended' || k === 'news.returnedBan' ? 'ban' : k === 'news.redCard' ? 'red' : k === 'news.transferIn' ? 'in' : k === 'news.transferOut' ? 'out' : cat;
     if (ty === 'heal' || ty === 'inj' || ty === 'ban') { const q = `${ty}:${whoOf(e)}`; if (once.has(q)) continue; once.add(q); } /* aynı futbolcunun aynı gelişmesi iki kayıttan gelebilir */
     inc(ty); B[cat].push({ key: e.id, title: text(e), at: e.at, go: e.go, params: e.params, tone: e.tone }); }
   // klan (sunucu)
-  const wars = (rep.srv || []).filter((e) => e.type === 'war_result'); const sum = sp.reduce((a, x) => ({ n: a.n + (x.wars?.n || 0), w: a.w + (x.wars?.w || 0), d: a.d + (x.wars?.d || 0), l: a.l + (x.wars?.l || 0) }), { n: 0, w: 0, d: 0, l: 0 });
-  for (const e of [...(rep.srv || [])].sort((a, b) => b.ts - a.ts)) { const r = String(e.data?.result || '').toUpperCase()[0]; B.clan.push({ key: e.key, title: c.srv ? c.srv(e) : e.type, at: e.ts, go: e.go, tone: e.kind === 'finance' ? 'pos' : e.type !== 'war_result' ? 'neu' : r === 'W' ? 'pos' : r === 'L' ? 'neg' : 'neu', amt: e.kind === 'finance' ? e.data?.amount : undefined }); if (e.type !== 'war_result') inc('clanEv'); }
-  if (sum.n > wars.length) { sp.flatMap((x) => x.wars?.names || []).slice(0, wars.length ? 0 : 20).forEach((n, i) => B.clan.push({ key: `w:${i}`, title: `${L('Klan savaşı', 'Clan war')}: ${n}`, go: 'clanWar' })); }
-  const nWar = Math.max(sum.n, wars.length);
+  const evW = (rep.srv || []).filter((e) => e.type === 'war_result'); const sum = sp.reduce((a, x) => ({ n: a.n + (x.wars?.n || 0), w: a.w + (x.wars?.w || 0), d: a.d + (x.wars?.d || 0), l: a.l + (x.wars?.l || 0) }), { n: 0, w: 0, d: 0, l: 0 });
+  const byT = (a: Item, b: Item) => (b.at || 0) - (a.at || 0); const notesOf = (id: string) => (wn.get(id) || []).sort(byT); const wars: WarCard[] = []; const took = new Set<string>(); const card = (x: WarRow) => { took.add(x.id); wars.push({ key: `war:${x.id}`, at: x.at, res: x.res, sc: x.sc, g: x.g, me: x.me, op: x.op, notes: notesOf(x.id) }); };
+  for (const x of rep.wars || []) if (inSp(x.at) || ended.has(x.id)) card(x);
+  for (const e of evW) { const d = e.data || {}; const same = (x: WarRow) => Math.abs(x.at - e.ts) < NEAR && x.sc[0] === d.mine && x.sc[1] === d.theirs && (!d.opponent || x.op.n === d.opponent); const hit = (rep.wars || []).filter(same); const free = hit.find((x) => !took.has(x.id)); if (free) card(free); else if (!hit.length) { const q = String(d.result || '').toUpperCase()[0]; wars.push({ key: e.key, at: e.ts, res: q === 'W' || q === 'D' || q === 'L' ? q : undefined, sc: d.mine != null ? [d.mine, d.theirs] : undefined, op: { n: String(d.opponent || L('Rakip klan', 'Opponent')) }, notes: [] }); } }
+  wars.sort((a, b) => b.at - a.at);
+  for (const e of rep.srv || []) if (e.type !== 'war_result') { B.clan.push({ key: e.key, title: c.srv ? c.srv(e) : e.type, at: e.ts, go: e.go, tone: e.kind === 'finance' ? 'pos' : 'neu', amt: e.kind === 'finance' ? e.data?.amount : undefined }); inc('clanEv'); }
+  if (!wars.length) sp.flatMap((x) => x.wars?.names || []).slice(0, 20).forEach((n, i) => B.clan.push({ key: `w:${i}`, title: `${L('Klan savaşı', 'Clan war')}: ${n}`, go: 'clanWar' }));
+  /* süren savaş: tek satır (en yeni bildirim), öncekiler altında; bitmiş savaşın eski bildirimleri özete girmez, ayrıntıda durur */
+  const old: Item[] = []; for (const id of wn.keys()) { if (took.has(id)) continue; const l = notesOf(id); if (over.has(id)) old.push(...l); else B.clan.push({ ...l[0], ...(l.length > 1 ? { notes: l.slice(1) } : {}) }); } old.sort(byT);
+  const nWar = Math.max(sum.n, wars.length, ended.size); const cw = (q: Res) => wars.filter((x) => x.res === q).length; const wdlN = wars.length >= sum.n ? { w: cw('W'), d: cw('D'), l: cw('L') } : { w: sum.w, d: sum.d, l: sum.l };
   // şampiyonluklar (müze) + bağlı ödül (deftere ZATEN işlenmiş tutar)
   const led = ((s as any).eco?.ledger || []) as { key?: string; amt: number }[]; const champs: Champ[] = []; for (const x of sp) if (x.ar != null) for (const a of arch(s).slice(x.ar)) if (a.place === 'champion' && !champs.some((q) => q.id === a.id)) champs.push({ id: a.id, cup: a.cup, season: a.season, sub: a.opp ? `${L('Final', 'Final')}: ${G.clubDef(s, a.opp)?.name || a.opp} ${a.score || ''}` : a.league ? `${a.league.pts} ${L('puan', 'pts')}` : '', prize: led.filter((l) => l.key === (a.cup === 'league' ? `prize:${a.season}` : `prz:${a.cup}:${a.id}:p1`)).reduce((q, l) => q + l.amt, 0) });
   const packs = ((((s as any).packs?.inv || []) as { id: string; boughtAt: number; source: string }[]).filter((p) => inSp(p.boughtAt) && p.source !== 'store')); if (packs.length) { cnt.pack = packs.length; B.honors.push({ key: 'packs', title: L(`${packs.length} futbolcu paketi kazandın.`, `${packs.length} player pack(s) won.`), go: 'packs', tone: 'pos' }); }
@@ -121,12 +152,12 @@ export function buildReport(s: Save, c: Ctx = {}): Report {
     transfer: [...Ln([['in', 'futbolcu kadroya katıldı.', 'player(s) joined.'], ['out', 'futbolcu ayrıldı.', 'player(s) left.']]), ...rest('transfer', ['in', 'out'], 'transfer gelişmesi.', 'transfer update(s).')],
     finance: fin.rows.length ? [`${L('Net değişim', 'Net change')}: ${fin.net >= 0 ? '+' : '−'}${money(Math.abs(fin.net))}`] : Ln([['finance', 'finansal gelişme.', 'financial update(s).']]),
     stadium: [...Ln([['up', 'tesis geliştirmesi tamamlandı.', 'facility upgrade(s) completed.']]), ...rest('stadium', ['up'], 'tesis gelişmesi.', 'facility update(s).')],
-    clan: [...(nWar ? [L(`${nWar} klan savaşı sonuçlandı.`, `${nWar} clan war(s) finished.`)] : []), ...(sum.n ? [wdl(sum.w, sum.d, sum.l)] : []), ...((x) => (x > 0 ? [`${x} ${L('klan gelişmesi.', 'clan update(s).')}`] : []))(B.clan.length - Math.max(wars.length, B.clan.filter((i) => i.key.startsWith('w:')).length))],
+    clan: [...(nWar ? [L(`${nWar} klan savaşı sonuçlandı.`, `${nWar} clan war(s) finished.`)] : []), ...((x) => (x > 0 ? [`${x} ${L('klan gelişmesi.', 'clan update(s).')}`] : []))(B.clan.filter((i) => !i.key.startsWith('w:')).length)],
     honors: [...(champs.length ? [L(`${champs.length} şampiyonluk kazandın.`, `${champs.length} title(s) won.`)] : []), ...((x) => (x > 0 ? [`${x} ${L('ödül ve başarı.', 'reward(s).')}`] : []))(B.honors.length)], alerts: B.alerts.length ? [`${B.alerts.length} ${L('uyarı', 'alert(s)')}`] : [],
   };
-  const num: Record<CatId, number> = { matches: matches.length, training: B.training.length, squad: B.squad.length, transfer: B.transfer.length, finance: fin.rows.length ? fin.rows.length : B.finance.length, stadium: B.stadium.length, clan: nWar + B.clan.filter((i) => !i.key.startsWith('w:')).length - wars.length, honors: B.honors.length + champs.length, alerts: B.alerts.length };
+  const num: Record<CatId, number> = { matches: matches.length, training: B.training.length, squad: B.squad.length, transfer: B.transfer.length, finance: fin.rows.length ? fin.rows.length : B.finance.length, stadium: B.stadium.length, clan: nWar + B.clan.filter((i) => !i.key.startsWith('w:')).length, honors: B.honors.length + champs.length, alerts: B.alerts.length };
   const order: CatId[] = ['matches', 'finance', 'training', 'squad', 'transfer', 'stadium', 'clan', 'honors', 'alerts'];
-  const cats = order.filter((k) => num[k] > 0 || B[k].length > 0).map((id) => ({ id, n: num[id], lines: lines[id], items: B[id].sort((a, b) => (b.at || 0) - (a.at || 0)) }));
+  const cats = order.filter((k) => num[k] > 0 || B[k].length > 0 || (k === 'clan' && old.length > 0)).map((id) => ({ id, n: num[id], lines: lines[id], items: foldSame(B[id].sort(byT)), ...(id === 'clan' ? { wars, old, ...(wdlN.w + wdlN.d + wdlN.l ? { wdl: wdlN } : {}) } : {}) }));
   return { mins: sp.reduce((a, x) => a + Math.max(0, Math.round((x.to - x.from) / 60000)), 0), total: cats.reduce((a, k) => a + (k.id === 'finance' ? B.finance.length : k.n), 0), matches, trainings: n('tr'), fin, cats, imp: important(s, B, tr), champs, other };
 }
 
