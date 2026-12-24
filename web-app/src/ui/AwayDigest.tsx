@@ -36,6 +36,6 @@ export function AwayDigest() {
   return <div className="awd" role="dialog" aria-modal="true" aria-label={tr ? 'Tekrar hoş geldin' : 'Welcome back'}><div className="awd-c">
     <div className="awd-h"><Icon name="clock" size={28} /><span><b>{tr ? 'Tekrar Hoş Geldin!' : 'Welcome Back!'}</b><small>{tr ? 'Sen yokken kulübünde yaşananlar' : 'What happened at your club while you were away'}</small></span></div>
     <div className="awd-l">{rows.map((r) => <button key={r.k} className={`awd-r ${r.tone}`} onClick={() => open(r)}><i><Icon name={r.icon as any} size={18} /></i><span>{r.label}{r.sub && <small>{r.sub}</small>}</span><strong>{r.val}</strong><em>›</em></button>)}</div>
-    <div className="awd-f"><button className="btn sec" onClick={close}>{tr ? 'Kapat' : 'Close'}</button><button className="btn" onClick={() => { close(); go('notifications'); }}><Icon name="bell" size={15} /> {tr ? 'Bildirim Merkezi' : 'Notification Center'}</button></div>
+    <div className="awd-f"><button className="btn sec" onClick={close}>{tr ? 'Kapat' : 'Close'}</button><button className="btn sec" onClick={() => { close(); go('notifications'); }}><Icon name="bell" size={15} /> {tr ? 'Bildirim Merkezi' : 'Notification Center'}</button><button className="btn" onClick={() => { close(); go('away'); }}>{tr ? 'Ayrıntılı Rapor' : 'Full Report'}</button></div>
     <div className="awd-n">{tr ? 'Bu özet Bildirim Merkezi › Sistem altında saklanır.' : 'This summary stays in Notification Center › System.'}</div></div></div>;
 }

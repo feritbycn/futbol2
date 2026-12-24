@@ -4,6 +4,7 @@ import type { Save } from './state';
 import * as G from './state';
 import { newsCatOf } from '@fi/shared';
 import { t } from '../i18n';
+import * as AR from './awayReport';
 
 export type NCat = 'match' | 'transfer' | 'team' | 'training' | 'finance' | 'clan' | 'system';
 export const NCATS: NCat[] = ['match', 'transfer', 'team', 'training', 'finance', 'clan', 'system'];
@@ -151,7 +152,7 @@ export interface DRow { k: string; icon: string; tone: DTone; label: string; val
 export interface Digest { mins: number; matches: number; wins: number; draws: number; losses: number; trainings: number; genUps: number; rests: number; offers: number; healed: number; bansOver: number; injured: number; transfers: number; income: number; expense: number; rewards: number; gifts: number; packs: number; wars: WarSum; finance: number; total: number; names: Record<string, string[]> }
 const nextLedger = (s: Save): number => Number((s as any).eco?.nextLedger) || 0;
 /** Kullanıcı oyundayken nabız: bundan sonrası "yokken" sayılır. Kasa defterinin sırası da işaretlenir (defterde saat yok). */
-export const touchSeen = (s: Save, now = Date.now()) => { (s as any).lastSeen = now; (s as any).seenLedger = nextLedger(s); };
+export const touchSeen = (s: Save, now = Date.now()) => { (s as any).lastSeen = now; (s as any).seenLedger = nextLedger(s); AR.markSeen(s); };
 const who = (x: NEntry): string => String(x.p?.name || (x.body || '').split(' · ')[0].replace(/ (yeniden oynayabilir|is available again)\.?$/, '') || '');
 export function awayDigest(s: Save, since: number, now = Date.now(), wars?: WarSum, ledgerFrom?: number): Digest {
   const names: Record<string, string[]> = {}; const seen: Record<string, Set<string>> = {};
@@ -204,6 +205,7 @@ export const AWAY_MIN = 5 * 60_000;
 export function takeAwayDigest(s: Save, now = Date.now(), minMs = AWAY_MIN, opts: { wars?: WarSum; seen?: number } = {}): { d: Digest; lines: string[]; rows: DRow[] } | null {
   const last = (s as any).lastSeen as number | undefined; if (!last || now - last < minMs || (s as any).awayShown === last) return null;
   const since = Math.max(last, opts.seen || 0); const other = since > last; const lf = (s as any).seenLedger as number | undefined;
-  const d = awayDigest(s, since, now, opts.wars, other ? undefined : lf); if (other) d.finance = 0; (s as any).awayShown = last; touchSeen(s, now); const tr = s.lang !== 'en'; const rows = digestRows(d, tr); if (!rows.length) return null; const lines = digestLines(d, tr);
+  const d = awayDigest(s, since, now, opts.wars, other ? undefined : lf); if (other) d.finance = 0; { const n = AR.newMatches(s, { from: since, to: now, hk: other ? undefined : (s as any).seenHist }); if (n.length > d.matches) { d.total += n.length - d.matches; d.matches = n.length; d.wins = n.filter((m) => m.res === 'W').length; d.losses = n.filter((m) => m.res === 'L').length; d.draws = n.length - d.wins - d.losses; } } /* günlük bir seferde en çok 12 maç yazar; sayı maç geçmişinden */
+  AR.addSpan(s, { from: since, to: now, lf: other ? undefined : lf, lt: nextLedger(s), hk: other ? undefined : (s as any).seenHist, ar: other ? undefined : (s as any).seenArc, wars: opts.wars }, d.total > 0); (s as any).awayShown = last; touchSeen(s, now); const tr = s.lang !== 'en'; const rows = digestRows(d, tr); if (!rows.length) return null; const lines = digestLines(d, tr);
   addEntry(s, { id: `away:${last}`, cat: 'system', icon: 'clock', title: tr ? 'SEN YOKKEN KULÜBÜNDE' : 'WHILE YOU WERE AWAY', body: lines.join(' '), read: 1 }, now); return { d, lines, rows };
 }
