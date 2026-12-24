@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as G from '../web-app/src/game/state';
 import * as R from '../web-app/src/game/rental';
@@ -48,10 +49,9 @@ describe('V4.3.220 kiralama işlemi', () => {
     const x = await setup(); const o = (await x.r.state(1)).offers[0]; const tok = async () => { const a: any = await x.d.start(1, { cat: 'rental', pid: o.id }); await x.d.commit(1, a.nonce); }; await tok(); x.clock.t = o.expiresAt + 60_000; expect(await x.r.start(1, o.id, 'free')).toMatchObject({ err: 'offer_expired' }); expect(await x.r.start(1, o.id, 'ad')).toMatchObject({ ok: true });
     const y = await setup(); const o2 = (await y.r.state(1)).offers[0]; y.clock.t = o2.expiresAt + 6 * 60_000; expect(await y.r.start(1, o2.id, 'ad')).toMatchObject({ err: 'offer_expired' });
   });
-  it('yerleştirme: yalnız aynı mevkide ve daha zayıf ilk 11 oyuncusu; futbolcu ve süre değişmez', async () => {
-    const xi = s.lineupIds.map((id: string) => s.players.find((p: any) => p.id === id)); const two = xi.find((p: any) => xi.filter((q: any) => q.position === p.position).length > 1); if (!two) return; const oth = xi.find((p: any) => p.position === two.position && p.id !== two.id); oth.ovr = two.ovr;
-    const c = R.candidates(s, two.id).at(-1)!; await F.rentNow(c, two.id, get, mut); const r0 = { ...R.rentalOf(s)! }; expect(R.moveRental(s, xi.find((p: any) => p.position !== two.position).id)).toBe(false); expect(R.moveRental(s, oth.id)).toBe(true);
-    expect(R.rentalOf(s)).toMatchObject({ id: r0.id, left: r0.left, origId: oth.id }); expect(R.rentalOf(s)!.player.ovr).toBe(r0.player.ovr); const st = G.mySetup(s); expect(st.lineup.some((a: any) => a.player.rental)).toBe(true); expect(st.lineup.some((a: any) => a.player.id === two.id)).toBe(true); expect(st.lineup.some((a: any) => a.player.id === oth.id)).toBe(false);
+  it('V4.3.221: yerine geçilecek futbolcu sorulmaz; ilk 11in en güçsüz sağlam futbolcusu seçilir', () => {
+    const xi = s.lineupIds.map((id: string) => s.players.find((p: any) => p.id === id)); for (const p of xi) { p.ovr = 60; p.injury = null; p.suspension = 0; } xi[7].ovr = 44; xi[3].ovr = 40; expect(R.suggestSlot(s)).toBe(xi[3].id); xi[3].injury = { matchesLeft: 1 }; expect(R.suggestSlot(s)).toBe(xi[7].id);
+    const src = readFileSync('web-app/src/ui/RentOffer.tsx', 'utf8'); expect(src).not.toContain('<Select'); expect(src).not.toContain('Kimin yerine');
   });
 });
 describe('V4.3.220 önerinin gösterim kuralları', () => {

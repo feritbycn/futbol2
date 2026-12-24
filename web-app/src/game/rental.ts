@@ -35,9 +35,6 @@ export function applyRental(s: Save, rec: { id: string; offerId: string; matches
   const e = canRent(s, origId); if (e) return { ok: false, err: e }; const o = s.players.find((p) => p.id === origId)!; const pl = makePlayer(o, rec.boost, RS.cap, rec.offerId, rec.id); if (!pl) return { ok: false, err: 'no_gain' };
   (s as any).rental = { id: rec.id, offerId: rec.offerId, matches: rec.matches, left: rec.left, boost: rec.boost, origId, origName: o.name, slot: s.lineupIds.indexOf(origId), player: pl, via: rec.via, startedAt: rec.startedAt } as LocalRental; return { ok: true };
 }
-/** V4.3.220: kiralanan futbolcu aynı mevkideki başka bir ilk 11 oyuncusunun yerine alınabilir; futbolcu, GEN ve kalan maç değişmez. */
-export function movable(s: Save): Save['players'] { const r = rentalOf(s); if (!r) return []; return s.lineupIds.map((id) => s.players.find((p) => p.id === id)).filter((p) => p && (p.id === r.origId || (p.position === r.player.position && !p.injury && !(p.suspension > 0) && !(p as any)._loanedOut && !(p as any).trainBusy && p.ovr < r.player.ovr))) as Save['players']; }
-export function moveRental(s: Save, origId: string): boolean { const r = rentalOf(s); const p = movable(s).find((x) => x.id === origId); if (!r || !p) return false; r.origId = p.id; r.origName = p.name; r.slot = s.lineupIds.indexOf(p.id); return true; }
 /** Kaydı sil = eski oyuncu geri (ilk 11 hiç değişmedi). Tekrar çağrı zararsız. */
 export function restore(s: Save): boolean { const had = !!(s as any).rental; delete (s as any).rental; return had; }
 /** Maç sonu: kiralık gerçekten oynadıysa 1 maç düşer. Biterse kayıt silinir ve true döner. */
