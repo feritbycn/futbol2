@@ -183,10 +183,10 @@ export function TopBar({ title, back, right, sub, banner }: { title: string; bac
   );
 }
 export const TABS: [string, string, string][] = [['home', 'home', 'nav.home'], ['team', 'team', 'nav.team'], ['matches', 'ball', 'nav.matches'], ['globalRank', 'trophy', 'nav.rank'], ['clan', 'shield', 'nav.clan']];
-/** V4.0.6: Arkadaşlarım menü öğesi (Klan ile Kulüp Merkezi arasında). */
+/** V4.0.6: Arkadaşlarım menü öğesi (Klan ile Transfer arasında). */
 const FRIENDS_ITEM: [string, string, string] = ['friends', 'friends', 'nav.friends'];
-/** Sol menü sırası: Ana Sayfa, Takımım, Maçlar, Sıralamalar, Klan, Arkadaşlarım, Kulüp Merkezi, Transfer Pazarı; Ayarlar ayrı, en altta. */
-export const NAV_ITEMS: [string, string, string][] = [...TABS, FRIENDS_ITEM, ['center', 'grid', 'nav.center'], ['transfer', 'swap', 'nav.market']];
+/** Sol menü sırası: Ana Sayfa, Takımım, Maçlar, Sıralamalar, Klan, Arkadaşlarım, Transfer Pazarı, Kulüp Merkezi; Ayarlar ayrı, en altta. */
+export const NAV_ITEMS: [string, string, string][] = [...TABS, FRIENDS_ITEM, ['transfer', 'swap', 'nav.market'], ['center', 'grid', 'nav.center']];
 /** Transfer Pazarı rozeti: kayıttaki bekleyen (işlem bekleyen) transfer bildirimleri. */
 export const transferBadge = (s: any): number => (s ? NL.pending(s).filter((x) => x.cat === 'transfer').length : 0);
 export function Nav() {

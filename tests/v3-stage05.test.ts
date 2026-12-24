@@ -9,7 +9,7 @@ describe('V3 Aşama 05: tek ana navigasyon', () => {
     expect(ROUTE_MAP.gmarket).toEqual({ main: 'transfer', tab: 'Online Pazar' }); expect(ROUTE_MAP.league.main).toBe('matches'); expect(ROUTE_MAP.coachHub.main).toBe('team'); expect(ROUTE_MAP.saveSafety.main).toBe('settings');
   });
   it('Nav: kesin sıra, alt sayfada ana kategori seçili, Ayarlar altta tek', () => {
-    const c = src('web-app/src/ui/common.tsx'); expect(c).toContain('ROUTE_MAP[sc]?.main === id'); expect(c).toContain("['center', 'grid', 'nav.center'], ['transfer', 'swap', 'nav.market']"); expect(c).toContain('nav-set');
+    const c = src('web-app/src/ui/common.tsx'); expect(c).toContain('ROUTE_MAP[sc]?.main === id'); expect(c).toContain("['transfer', 'swap', 'nav.market'], ['center', 'grid', 'nav.center']"); expect(c).toContain('nav-set');
     expect(c).toContain("TABS");
   });
   it('zil 99+ üst sınır', () => { expect(src('web-app/src/ui/common.tsx')).toMatch(/99\+/); });
