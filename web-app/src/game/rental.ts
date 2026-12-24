@@ -3,8 +3,8 @@
 import { shiftPlayers, generatePlayer, createRng, type RentalOffer } from '@fi/shared';
 import type { Save } from './state';
 export interface LocalRental { id: string; offerId: string; matches: number; left: number; boost: number; origId: string; origName: string; slot: number; player: any; via: 'free' | 'ad'; startedAt: number }
-export interface RState { loaded: boolean; enabled: boolean; offers: RentalOffer[]; freeAvailable: boolean; adLeft: number; cap: number; resetAt: number; serverActive: string | null }
-export const RS: RState = { loaded: false, enabled: true, offers: [], freeAvailable: false, adLeft: 0, cap: 95, resetAt: 0, serverActive: null };
+export interface RState { loaded: boolean; enabled: boolean; offers: RentalOffer[]; freeAvailable: boolean; adLeft: number; cap: number; resetAt: number; serverActive: string | null; /** sunucu şu an kiralama reklamı kabul ediyor mu (günlük toplam reklam sınırı dahil); eski sunucuda true */ adOk: boolean }
+export const RS: RState = { loaded: false, enabled: true, offers: [], freeAvailable: false, adLeft: 0, cap: 95, resetAt: 0, serverActive: null, adOk: true };
 export const rentalOf = (s: Save): LocalRental | null => (s as any).rental || null;
 /** Maçta fiilen uygulanacak kiralık: asıl oyuncu hâlâ ilk 11'de ve oynayabilir olmalı. */
 export function activeRental(s: Save, lineupIds: string[] = s.lineupIds): { r: LocalRental; idx: number } | null {
@@ -35,6 +35,9 @@ export function applyRental(s: Save, rec: { id: string; offerId: string; matches
   const e = canRent(s, origId); if (e) return { ok: false, err: e }; const o = s.players.find((p) => p.id === origId)!; const pl = makePlayer(o, rec.boost, RS.cap, rec.offerId, rec.id); if (!pl) return { ok: false, err: 'no_gain' };
   (s as any).rental = { id: rec.id, offerId: rec.offerId, matches: rec.matches, left: rec.left, boost: rec.boost, origId, origName: o.name, slot: s.lineupIds.indexOf(origId), player: pl, via: rec.via, startedAt: rec.startedAt } as LocalRental; return { ok: true };
 }
+/** V4.3.220: kiralanan futbolcu aynı mevkideki başka bir ilk 11 oyuncusunun yerine alınabilir; futbolcu, GEN ve kalan maç değişmez. */
+export function movable(s: Save): Save['players'] { const r = rentalOf(s); if (!r) return []; return s.lineupIds.map((id) => s.players.find((p) => p.id === id)).filter((p) => p && (p.id === r.origId || (p.position === r.player.position && !p.injury && !(p.suspension > 0) && !(p as any)._loanedOut && !(p as any).trainBusy && p.ovr < r.player.ovr))) as Save['players']; }
+export function moveRental(s: Save, origId: string): boolean { const r = rentalOf(s); const p = movable(s).find((x) => x.id === origId); if (!r || !p) return false; r.origId = p.id; r.origName = p.name; r.slot = s.lineupIds.indexOf(p.id); return true; }
 /** Kaydı sil = eski oyuncu geri (ilk 11 hiç değişmedi). Tekrar çağrı zararsız. */
 export function restore(s: Save): boolean { const had = !!(s as any).rental; delete (s as any).rental; return had; }
 /** Maç sonu: kiralık gerçekten oynadıysa 1 maç düşer. Biterse kayıt silinir ve true döner. */
@@ -42,7 +45,7 @@ export function countPlayed(s: Save, playedIds: string[], matchId: string): { co
   const r = rentalOf(s); if (!r || !playedIds.includes(r.player.id)) return { counted: false, ended: false }; r.left = Math.max(0, r.left - 1); const ended = r.left === 0; const id = r.id; if (ended) restore(s); void matchId; return { counted: true, ended, id };
 }
 export async function syncRental(s: Save | null): Promise<void> {
-  try { const { api, getSess } = await import('./online'); if (!getSess()) return; const r = await api('GET', '/api/rental/state'); if (!r.ok) return; const d: any = r.data; RS.loaded = true; RS.enabled = d.cfg?.enabled !== false; RS.offers = d.offers || []; RS.freeAvailable = !!d.freeAvailable; RS.adLeft = d.adLeft ?? 0; RS.cap = d.cfg?.cap ?? 95; RS.resetAt = d.resetAt || 0; RS.serverActive = d.active?.id || null;
-    const loc = s ? rentalOf(s) : null; if (RS.serverActive && !loc) { await api('POST', '/api/rental/end', { id: RS.serverActive }); RS.serverActive = null; await syncRental(s); } } catch { /* çevrimdışı: ilk yüklemede sunucu doğrular */ }
+  try { const { api, getSess } = await import('./online'); if (!getSess()) return; const r = await api('GET', '/api/rental/state'); if (!r.ok) return; const d: any = r.data; RS.loaded = true; RS.enabled = d.cfg?.enabled !== false; RS.offers = d.offers || []; RS.freeAvailable = !!d.freeAvailable; RS.adLeft = d.adLeft ?? 0; RS.cap = d.cfg?.cap ?? 95; RS.resetAt = d.resetAt || 0; RS.serverActive = d.active?.id || null; RS.adOk = d.adOk !== false;
+    const loc = s ? rentalOf(s) : null; const RF = RS.serverActive && !loc ? await import('./rentFlow') : null; if (RF && !RF.renting() && !(await RF.recover(d.active))) { await api('POST', '/api/rental/end', { id: RS.serverActive! }); RS.serverActive = null; await syncRental(s); } } catch { /* çevrimdışı: ilk yüklemede sunucu doğrular */ }
 }
 export async function reportPlayed(id: string, matchId: string) { try { const { api, getSess } = await import('./online'); if (!getSess()) return; await api('POST', '/api/rental/played', { id, matchId }); } catch { /* sunucu bir sonraki eşitlemede düzeltir */ } }

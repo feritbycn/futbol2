@@ -5,6 +5,8 @@ import type { Store } from './store';
 type Err = { ok: false; err: string };
 export interface RentalRec { id: string; offerId: string; matches: number; boost: number; left: number; via: 'free' | 'ad'; startedAt: number; status: 'active' | 'done' | 'ended' | 'expired'; endedAt?: number }
 interface Acct { n: number; freeUsed: boolean; day: number; adCount: number; active: RentalRec | null; hist: RentalRec[] }
+/** Teklif reklam izlenirken yenilenirse izlenen reklam boşa gitmesin: doğrulanmış reklamla kısa süre daha geçerlidir. */
+const AD_GRACE = 5 * 60_000;
 const dayOf = (t: number) => Math.floor((t + TZ_OFFSET_MS) / 86_400_000);
 export class Rental {
   onEnd?: (uid: number, rec: RentalRec) => void; private q: Promise<unknown> = Promise.resolve();
@@ -26,7 +28,7 @@ export class Rental {
     const c = await this.cfg(); if (!c.enabled) return { ok: false, err: 'disabled' };
     return this.lock(async () => {
       const a = await this.load(uid); this.expire(a, c); if (a.active) return { ok: false as const, err: 'already_active' };
-      const o = rentalOffers(uid, this.now(), c).find((x) => x.id === offerId); if (!o) return { ok: false as const, err: 'offer_expired' };
+      const o = rentalOffers(uid, this.now(), c).find((x) => x.id === offerId) || (via === 'ad' ? rentalOffers(uid, this.now() - AD_GRACE, c).find((x) => x.id === offerId) : undefined); if (!o) return { ok: false as const, err: 'offer_expired' };
       if (via === 'free') { if (!c.firstFree || a.freeUsed) return { ok: false as const, err: 'free_used' }; }
       else { if (a.adCount >= c.dailyAdMax) return { ok: false as const, err: 'daily_limit' }; if (!(await this.consumeAd(uid, offerId))) return { ok: false as const, err: 'ad_not_verified' }; a.adCount++; }
       if (via === 'free') a.freeUsed = true; a.n++; const rec: RentalRec = { id: `rn${uid}-${a.n}`, offerId, matches: o.matches, boost: o.boost, left: o.matches, via, startedAt: this.now(), status: 'active' }; a.active = rec; await this.save(uid, a); return { ok: true as const, rental: rec };

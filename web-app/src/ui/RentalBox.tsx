@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../game/store';
 import { getLang } from '../i18n';
 import * as R from '../game/rental';
-import { playAd } from '../game/ads';
+import { rentNow } from '../game/rentFlow';
 import type { Save } from '../game/state';
 import { Modal } from './common';
 import { PlayerCard, CardBack } from './card';
 import { FlipBox } from './FlipBox';
 import { askConfirm } from './confirmBox';
 /** Aşama 28: maç hazırlığında kompakt "Kiralık Oyuncu" alanı: 3 kart (3/2/1 maç), yerine geçecek ilk 11 oyuncusu seçilir. İlk kiralama ücretsiz; sonrası isteğe bağlı ödüllü reklam. */
-const ERR: Record<string, [string, string]> = { already_active: ['Zaten aktif bir kiralama var.', 'A rental is already active.'], offer_expired: ['Teklifin süresi doldu; yenilendi.', 'Offer expired; refreshed.'], free_used: ['Ücretsiz kiralama kullanıldı.', 'Free rental already used.'], daily_limit: ['Bugünkü reklamlı kiralama hakkı bitti.', 'Daily ad rental limit reached.'], ad_not_verified: ['Reklam doğrulanamadı; kiralama başlamadı.', 'Ad not verified; rental not started.'], disabled: ['Kiralama şu an kapalı.', 'Rentals are off.'], not_in_xi: ['Oyuncu ilk 11\'de değil.', 'Player not in XI.'], unavailable: ['Oyuncu sakat/cezalı/antrenmanda.', 'Player unavailable.'], no_gain: ['Bu oyuncu için kazanç yok (tavan).', 'No gain for this player (cap).'], ads_unavailable: ['Reklam bu cihazda kullanılamıyor.', 'Ads unavailable here.'], guest_no_reward: ['Giriş yapmadan reklamlı kiralama yok.', 'Sign in for ad rentals.'], no_fill: ['Reklam gösterilemedi; hak düşmedi.', 'Ad not shown; nothing used.'], offline: ['Sunucuya ulaşılamadı.', 'Server unreachable.'] };
+export const ERR: Record<string, [string, string]> = { already_active: ['Zaten aktif bir kiralama var.', 'A rental is already active.'], offer_expired: ['Teklifin süresi doldu; yenilendi.', 'Offer expired; refreshed.'], free_used: ['Ücretsiz kiralama kullanıldı.', 'Free rental already used.'], daily_limit: ['Bugünkü reklamlı kiralama hakkı bitti.', 'Daily ad rental limit reached.'], ad_not_verified: ['Reklam doğrulanamadı; kiralama başlamadı.', 'Ad not verified; rental not started.'], disabled: ['Kiralama şu an kapalı.', 'Rentals are off.'], not_in_xi: ['Oyuncu ilk 11\'de değil.', 'Player not in XI.'], unavailable: ['Oyuncu sakat/cezalı/antrenmanda.', 'Player unavailable.'], no_gain: ['Bu oyuncu için kazanç yok (tavan).', 'No gain for this player (cap).'], ads_unavailable: ['Reklam bu cihazda kullanılamıyor.', 'Ads unavailable here.'], guest_no_reward: ['Giriş yapmadan reklamlı kiralama yok.', 'Sign in for ad rentals.'], no_fill: ['Reklam gösterilemedi; hak düşmedi.', 'Ad not shown; nothing used.'], verification_pending: ['Reklam henüz doğrulanmadı. Biraz sonra tekrar dokun; yeniden reklam izlemen gerekmez.', 'Ad not verified yet. Tap again shortly; no second ad needed.'], total_limit: ['Bugünkü reklam hakkın doldu.', 'Daily ad limit reached.'], category_limit: ['Bugünkü reklamlı kiralama hakkı bitti.', 'Daily ad rental limit reached.'], ads_disabled: ['Reklamlar şu an kapalı.', 'Ads are off right now.'], offline: ['Sunucuya ulaşılamadı.', 'Server unreachable.'] };
 export function RentalBox({ fid }: { fid: string }) {
   const s = useStore((x) => x.save as Save), mutate = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const tr = getLang() !== 'en'; const [, bump] = useState(0); const [open, setOpen] = useState(false); const [det, setDet] = useState(false);
   useEffect(() => { void R.syncRental(useStore.getState().save as Save).then(() => bump((n) => n + 1)); }, [fid]);
@@ -36,11 +36,7 @@ function RentalPicker({ onClose, notify, mutate }: { onClose: () => void; notify
   const rent = async () => {
     if (!sel || !orig || busy) return; const e0 = R.canRent(s, slot); if (e0) return notify(er(e0));
     if (!(await askConfirm(L(`${sel.gen} GEN gücündeki ${sel.player.name}, ${orig.name} oyuncusunun yerine ${sel.matches} maç boyunca kullanılacaktır.`, `${sel.player.name} (${sel.gen} GEN) will replace ${orig.name} for ${sel.matches} match(es).`)))) return;
-    setBusy(true); const via: 'free' | 'ad' = free ? 'free' : 'ad';
-    try { if (via === 'ad') { const a = await playAd({ cat: 'rental', pid: sel.offer.id }); if (!a.ok) return notify(er(a.err)); } /* reklam bırakılırsa/doğrulanmazsa kiralama ve hak düşümü yok */
-      const { api } = await import('../game/online'); const r = await api('POST', '/api/rental/start', { offerId: sel.offer.id, via }); if (!r.ok) { notify(er((r.data as any)?.err || (r.data as any)?.error)); await R.syncRental(useStore.getState().save as Save); return; }
-      const rec = (r.data as any).rental; const res = mutate((x: Save) => R.applyRental(x, rec, slot)) as { ok: boolean; err?: string }; if (!res?.ok) { await api('POST', '/api/rental/end', { id: rec.id }); notify(er(res?.err)); } else { notify(L(`${sel.player.name} ilk 11'e eklendi.`, `${sel.player.name} added to your XI.`)); await R.syncRental(useStore.getState().save as Save); onClose(); }
-    } finally { setBusy(false); }
+    setBusy(true); try { const r = await rentNow(sel, slot, () => useStore.getState().save as Save, mutate); if (!r.ok) return notify(er(r.err)); notify(L(`${sel.player.name} ilk 11'e eklendi.`, `${sel.player.name} added to your XI.`)); onClose(); } finally { setBusy(false); }
   };
   return <Modal onClose={onClose}><div className="rb-pick" style={{ color: '#F1F5FF' }}>
     <b style={{ fontSize: 17 }}>{L('Kiralık Futbolcu Seç', 'Choose a rental player')}</b>

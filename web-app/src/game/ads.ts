@@ -51,7 +51,7 @@ export async function playAd(o: AdReq, opt: { verifyMs?: number; testMs?: number
   } else { for (let n = Math.round((opt.testMs ?? 5000) / 1000); n > 0; n--) { setUi({ kind: 'test', left: n }); await sleep(1000); } const c = await api('POST', '/api/disc/ad/commit', { nonce }); setUi(null); if (!c.ok) { await release(); return { ok: false, err: c.data?.error || 'ssv_required' }; } return { ok: true, mode: 'test', verified: true }; }
   setUi({ kind: 'verify' }); const until = Date.now() + (opt.verifyMs ?? 30_000); // doğrulama bekleniyor: SSV sunucudan sunucuya gelir
   while (Date.now() < until) { const s = await api('GET', `/api/disc/ad/status?nonce=${nonce}`); if (s.ok && s.data.state === 'done') { setUi(null); return { ok: true, mode: 'native', verified: true }; } if (s.ok && s.data.state === 'unknown') break; await sleep(1500); }
-  setUi(null); try { const q = JSON.parse(localStorage.getItem('fi.pendingAds') || '[]'); q.push({ nonce, o, t: Date.now() }); localStorage.setItem('fi.pendingAds', JSON.stringify(q.slice(-10))); } catch { /* */ } return { ok: false, err: 'verification_pending' };
+  setUi(null); if (o.cat !== 'rental') /* kiralama jetonu sunucuda bekler; rentFlow kullanır */ try { const q = JSON.parse(localStorage.getItem('fi.pendingAds') || '[]'); q.push({ nonce, o, t: Date.now() }); localStorage.setItem('fi.pendingAds', JSON.stringify(q.slice(-10))); } catch { /* */ } return { ok: false, err: 'verification_pending' };
 }
 /** Ödülü yerel oyun durumuna uygular (sunucu hakkı doğruladıktan sonra). */
 export function applyReward(s: Save, o: AdReq): D.R {
