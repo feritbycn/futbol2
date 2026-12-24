@@ -20,7 +20,7 @@ describe('V4.3.196 Otomatik Savaş satın alma: gerçek API', () => {
   it('tüm paketler × yenileme açık/kapalı (maxRenew sayısal 0 ve sınırlı) başarıyla satın alınır, fiyat/hak doğru', async () => {
     const x = await boot(); let n = 0;
     for (const [id, wars, dia] of PACKS) for (const renew of [false, true]) for (const maxRenew of renew ? [0, 3] : [0]) {
-      const L = await leader(x, `Ld${n++}`, 100000); const g = await x.j('GET', '/api/autowar', undefined, L.h); expect(g.d.build).toBe('V4.3.223');
+      const L = await leader(x, `Ld${n++}`, 100000); const g = await x.j('GET', '/api/autowar', undefined, L.h); expect(g.d.build).toBe('V4.3.224');
       const r = await x.j('POST', '/api/autowar/buy', { packId: id, opId: op(), renew, maxRenew }, L.h);
       expect(r.status, JSON.stringify(r.d)).toBe(200); expect(r.d.ok).toBe(true); expect(r.d.state.left).toBe(wars); expect(r.d.state.spent).toBe(dia); expect(r.d.balance).toBe(100000 - dia);
       expect(!!r.d.state.renew?.on).toBe(renew); if (renew) expect(r.d.state.renew.max).toBe(maxRenew);

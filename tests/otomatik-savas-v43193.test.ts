@@ -47,7 +47,7 @@ describe('V4.3.193 Otomatik Savaş: savaş motoru ve yenileme', () => {
     expect(await x.war.paidTick()).toHaveLength(1); expect((await x.aw.state(x.c.id))!.left).toBe(1); // ekip kuruldu ama hak düşmedi
     expect(await x.war.paidTick()).toHaveLength(0);
     let wid = ''; for (let i = 0; i < 60 && !wid; i++) { x.clock.t += MIN; await x.war.matchmake(); const a = (await x.war.log.active(x.c.id)); if (a.length) wid = a[0].id; }
-    expect(wid).not.toBe(''); const st = (await x.aw.state(x.c.id))!; expect(st.left).toBe(0); expect(st.started).toEqual([wid]); await x.aw.consume(x.c.id, wid); expect((await x.aw.state(x.c.id))!.left).toBe(0); // tekrar düşmez
+    expect(wid).not.toBe(''); const st = (await x.aw.state(x.c.id))!; expect(st.left).toBe(1); expect(st.renewals).toBe(1); /* V4.3.224: son hak kullanılınca savaşın bitmesi beklenmeden yenilenir */ expect(st.started).toEqual([wid]); await x.aw.consume(x.c.id, wid); expect((await x.aw.state(x.c.id))!.left).toBe(1); // tekrar düşmez
     expect((await x.war.getWar(wid))!.aw?.a).toBe(true);
     await x.aw.complete(x.c.id, wid); const s2 = (await x.aw.state(x.c.id))!; expect(s2.completed).toBe(1); expect(s2.renewals).toBe(1); expect(s2.left).toBe(1); expect(s2.spent).toBe(6); expect(x.sent).toContain('awRenewOk');
     await x.aw.complete(x.c.id, wid); expect((await x.aw.state(x.c.id))!.renewals).toBe(1); // aynı savaş ikinci kez yenileme tetiklemez
@@ -80,7 +80,7 @@ describe('V4.3.193 Otomatik Savaş: istemci / yönetim bağlantıları', () => {
   it('rota, panel ve arayüz parçaları mevcut', () => {
     const app = readFileSync('server/src/app.ts', 'utf8'); for (const t of ['/admin/autowar', 'registerAutoWar', 'war.paidHook', 'paidTick']) expect(app).toContain(t);
     const cw = readFileSync('web-app/src/screens/clanWars.tsx', 'utf8'); expect(cw).toContain('<AutoWarBtn'); expect(cw.indexOf('<AutoWarBtn />')).toBeLessThan(cw.indexOf('className="cw-ic" onClick={() => setInfo(true)}')); // bilgi simgesinin hemen solunda
-    const ui = readFileSync('web-app/src/ui/AutoWarBtn.tsx', 'utf8'); for (const t of ['Otomatik Savaş', 'Satın Al ve Başlat', 'Otomatik Yenile', 'Bakiye Yetersiz', 'Mevcut bakiye', 'Satın alma sonrası', 'Otomatik savaş sisteminin']) if (t !== 'Otomatik savaş sisteminin') expect(ui).toContain(t);
+    const ui = readFileSync('web-app/src/ui/AutoWarBtn.tsx', 'utf8'); for (const t of ['Otomatik Savaş', 'Satın Al ve Başlat', 'Otomatik Yenile', 'Elmas yetersiz', 'Mevcut bakiye', 'Satın alma sonrası', 'Otomatik savaş sisteminin']) if (t !== 'Otomatik savaş sisteminin') expect(ui).toContain(t);
     expect(ui).toContain('Otomatik Savaş sistemi, mevcut klan savaşınız tamamlandığında sizin yerinize yeni rakip arar. Oyunda olmasanız bile çalışır. Otomatik yenileme açık olduğunda paket tamamlanınca aynı paket elmas bakiyenizden tekrar satın alınır. Yetersiz bakiye durumunda sistem duraklatılır. Otomatik yenilemeyi istediğiniz zaman kapatabilirsiniz. Kullanılmamış savaş haklarınız korunur.');
     expect(ui).not.toMatch(/confirm\(|<textarea/); expect(readFileSync('web-app/src/styles.css', 'utf8')).toContain('.aw-btn');
     const adm = readFileSync('admin-panel/index.html', 'utf8'); for (const t of ['Otomatik Savaş Ayarları', '/admin/autowar/cfg', 'aw-sv']) expect(adm).toContain(t);

@@ -23,11 +23,16 @@ export const clearOpId = (): void => { try { localStorage.removeItem(PK); } catc
 export const isRetryable = (r: { status?: number; data?: any }): boolean => !r || !r.status || r.status >= 500 || !r.data || typeof r.data !== 'object';
 /** Bekleyen elmas düşümlerini yerel bakiyeye bir kez uygular ve sunucuya onaylar (aynı kayıt ikinci kez uygulanmaz). */
 export async function applyDebits(): Promise<number> {
+  let n = 0;
   try {
-    const r = await api<any>('GET', '/api/autowar/debits'); if (!r.ok || !Array.isArray(r.data?.items) || !r.data.items.length) return 0; const done: string[] = [];
-    for (const d of r.data.items as { id: string; amount: number }[]) {
-      useStore.getState().mutate((s: any) => { const ap: Record<string, number> = (s.awDeb ||= {}); if (ap[d.id]) return; ap[d.id] = 1; s.diamonds = Math.max(0, (s.diamonds ?? 0) - Math.max(0, Math.floor(d.amount))); }); done.push(d.id);
+    for (let i = 0; i < 40; i++) { // uzun süre çevrimdışı kalan hesapta 50'den fazla düşüm bekleyebilir: sırayla işlenir
+      const r = await api<any>('GET', '/api/autowar/debits'); if (!r.ok || !Array.isArray(r.data?.items) || !r.data.items.length) break; const done: string[] = [];
+      for (const d of (r.data.items as { id: string; amount: number }[]).slice(0, 50)) {
+        useStore.getState().mutate((s: any) => { const ap: Record<string, number> = (s.awDeb ||= {}); if (ap[d.id]) return; ap[d.id] = 1; s.diamonds = Math.max(0, (s.diamonds ?? 0) - Math.max(0, Math.floor(d.amount))); }); done.push(d.id);
+      }
+      const a = await api<any>('POST', '/api/autowar/debits/ack', { ids: done }); if (!a.ok) break; n += done.length;
     }
-    if (done.length) await api('POST', '/api/autowar/debits/ack', { ids: done }); return done.length;
-  } catch { return 0; }
+    if (n) void import('./adminSync').then((m) => m.syncNow()).catch(() => undefined); // sunucu güncel bakiyeyi görsün; düşüm ikinci kez sayılmasın
+  } catch { /* sonraki yüklemede sürer */ }
+  return n;
 }

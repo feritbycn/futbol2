@@ -26,7 +26,7 @@ describe('V4.3.198 Otomatik Savaş: ortak ekip kurma, bağımsız ekipler, hak r
     let wid = ''; for (let i = 0; i < 40 && !wid; i++) { x.clock.t += MIN; await x.war.matchmake(); const a = await x.war.log.active(x.c.id); if (a.length) wid = a[0].id; }
     expect(wid).not.toBe(''); const w = (await x.war.getWar(wid))!; expect(w.matches.length).toBe(0); expect(w.status).not.toBe('done'); expect((await x.aw.state(x.c.id))!.left).toBe(0);
     await x.aw.consume(x.c.id, wid); expect((await x.aw.state(x.c.id))!.left).toBe(0); // çift düşüm yok
-    expect(await x.war.paidTick()).toHaveLength(0); await x.aw.tick(); expect((await x.aw.whyOf(x.c.id))!.code).toBe('no_rights');
+    expect(await x.war.paidTick()).toHaveLength(0); await x.aw.tick(); expect((await x.aw.whyOf(x.c.id))!.code).toBe('last_wars');
   }, 60_000);
   it('bir ekip savaştayken hazır ikinci ekip bağımsız arar; aynı üye iki ekipte olmaz', async () => {
     const x = await setup(12, 'p5'); await x.war.paidTick(); const q0 = await queued(x); expect(q0.length).toBe(2);

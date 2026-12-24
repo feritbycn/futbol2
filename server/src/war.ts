@@ -536,6 +536,10 @@ export class WarService {
   }
   /** Hazır ekip / boşalan üye olayında ücretli aramayı hemen yeniden dener (zamanlayıcı yalnız yedek). */
   paidKick(): void { if (this.paidHook) void this.paidTick().catch(() => undefined); }
+  /** V4.3.224: rakip arayan ücretli ekip sayısı = rezerve savaş hakkı. */
+  async paidReserved(clanId: number): Promise<number> { return this.qs(await this.wc(clanId)).filter((x) => x.paid).length; }
+  /** Süren ücretli savaşlar ve hak sahibi klanlar. */
+  async paidLive(): Promise<{ id: string; clans: number[] }[]> { return (await this.log.active()).filter((w) => w.aw && (w.aw.a || w.aw.b)).map((w) => ({ id: w.id, clans: [...(w.aw!.a ? [w.a] : []), ...(w.aw!.b ? [w.b] : [])] })); }
   /** Yönetim/kullanıcı durumu için: klan üyelerinin uygunluk dökümü (meşgul, seçilebilir değil, yasaklı, doğrulanmamış, yapay zekâ). */
   async eligibleReport(c: Clan): Promise<Record<string, number>> {
     const st = [...(await this.memberStates(c)).values()]; const n = (x: MemberState) => st.filter((y) => y === x).length;

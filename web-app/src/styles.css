@@ -3534,3 +3534,4 @@ table.ct th.l{text-align:start}table.ct th,table.ct td{padding:6px 8px}table.ct 
 .ro-dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.ro-dl span{padding:5px 7px;border-radius:10px;border:1px solid #2a4c97;background:#0a1940}.ro-dl small{display:block;font-size:11px;color:#b4c3e6}.ro-dl b{font-size:15px;color:#f3d27a}
 .pm2-p em.ro-k{font-size:8.5px;font-weight:800;padding:1px 4px;border-radius:5px;background:#d9a93a;color:#1c1300}
 @media (max-height:380px){.ro{gap:6px}.modal .sheet:has(>.ro){padding:8px 12px!important}.ro-h b{font-size:16px}.ro-p{width:38px;height:38px}.ro-c{padding:6px 8px}.ro-gen{font-size:20px}.ro-c .ro-b{min-height:34px}.ro-go{min-height:38px}}
+.aw-btn .aw-warn,.aw-btn .aw-srch{min-width:0;overflow:hidden;text-overflow:ellipsis}

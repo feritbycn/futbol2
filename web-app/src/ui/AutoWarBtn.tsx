@@ -32,6 +32,11 @@ function InfoHead({ t }: { t: string }) { const [o, setO] = useState(false); ret
 
 /** Sunucunun gerçek arama durumu: arama sürüyorsa "Otomatik rakip aranıyor...", değilse engelleme nedeni. */
 export const whyMsg = (w?: { code: string; text: string } | null) => (!w ? '' : w.code === 'searching' ? L('Otomatik rakip aranıyor...', 'Auto searching for an opponent...') : w.text);
+/** Gösterge etiketi: sunucunun bildirdiği gerçek durum. kind: ok = çalışıyor, warn = bekliyor / işlem gerekiyor. */
+const ST: Record<string, [string, string, 'ok' | 'warn']> = {
+  active: ['Aktif', 'Active', 'ok'], members_busy: ['Aktif · üyeler savaşta', 'Active · members at war', 'ok'], last_wars: ['Son savaşlar sürüyor', 'Last wars running', 'ok'], searching: ['Rakip aranıyor', 'Searching', 'ok'], renewing: ['Paket yenileniyor', 'Renewing pack', 'ok'], repairing: ['Yarım kalan yenileme onarılıyor', 'Repairing renewal', 'warn'],
+  waiting_members: ['Uygun üye bekleniyor', 'Waiting for members', 'warn'], need_real: ['Gerçek üye bekleniyor', 'Real members needed', 'warn'], ai_off: ['Uygun üye bekleniyor', 'Waiting for members', 'warn'], insufficient: ['Elmas yetersiz', 'Not enough diamonds', 'warn'], renew_limit: ['Yenileme limiti doldu', 'Renewal limit reached', 'warn'], renew_ended: ['Yenileme sona erdi', 'Renewal ended', 'warn'], daily_limit: ['Günlük savaş limiti doldu', 'Daily war limit', 'warn'], confirm: ['Fiyat onayı bekleniyor', 'Confirm new price', 'warn'], paused: ['Duraklatıldı', 'Paused', 'warn'], server_error: ['Sunucu hatası, yeniden denenecek', 'Server error, retrying', 'warn'], renew_admin_off: ['Yenileme geçici kapalı', 'Renewal is off', 'warn'], admin_off: ['Yönetim durdurdu', 'Stopped by admins', 'warn'], system_off: ['Sistem kapalı', 'System off', 'warn'], no_rights: ['Savaş hakkı bitti', 'No war rights', 'warn'],
+};
 export function AutoWarBtn({ onChanged }: { onChanged?: () => void } = {}) {
   const [v, setV] = useState<AwView | null>(null); const [open, setOpen] = useState<'buy' | 'manage' | null>(null); const [tick, setTick] = useState(0);
   const notify = useStore((x) => x.notify);
@@ -41,7 +46,8 @@ export function AutoWarBtn({ onChanged }: { onChanged?: () => void } = {}) {
   if (!v) return null; if (!v.enabled && !v.state) return null; const s = v.state;
   const active = !!s && s.on && (s.left > 0 || s.inflight > 0 || (!!s.renew?.on && s.renew.status !== 'ended'));
   const low = !!s?.renew?.on && s.renew.status === 'insufficient'; const conf = !!s?.renew?.on && s.renew.status === 'confirm'; const renewOn = !!s?.renew?.on && s.renew.status !== 'ended';
-  const cls = !active ? 'off' : s!.paused || low || conf ? 'pause' : 'on';
+  const code = s?.on ? (s.paused ? 'paused' : low ? 'insufficient' : conf ? 'confirm' : v.why?.code || (active ? 'active' : 'no_rights')) : ''; const lb = code ? ST[code] : undefined; const warn = lb?.[2] === 'warn';
+  const cls = !active ? 'off' : warn ? 'pause' : 'on';
   const toggleRenew = async (e: React.SyntheticEvent) => {
     e.stopPropagation(); if (!active || !v.canManage) { setOpen('manage'); return; }
     const to = !renewOn; const ok = await askConfirm(to ? L('Otomatik yenileme açılsın mı? Paket bitince aynı paket elmas bakiyenden otomatik satın alınır.', 'Turn on auto renew? When the pack ends, the same pack is bought again from your diamonds.') : L('Otomatik yenileme kapatılsın mı? Mevcut paketteki savaşlar sürer, yeni paket alınmaz.', 'Turn off auto renew? Current wars continue; no new pack is bought.'), { ok: to ? L('Aç', 'Turn on') : L('Kapat', 'Turn off'), no: L('Vazgeç', 'Cancel') }); if (!ok) return;
@@ -49,11 +55,10 @@ export function AutoWarBtn({ onChanged }: { onChanged?: () => void } = {}) {
   };
   return <>
     <span className={`aw-btn ${cls}`} role="button" tabIndex={0} onClick={() => setOpen(active ? 'manage' : 'buy')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(active ? 'manage' : 'buy'); } }} aria-label={L('Otomatik Savaş', 'Auto War')}>
-      <i className={`aw-dot ${active ? (s!.paused || low || conf ? 'p' : 'g') : 'r'}`}><Svg d={!active ? X : s!.paused ? PAUSE : TICK} s={11} w={3} /></i>
+      <i className={`aw-dot ${active ? (warn ? 'p' : 'g') : 'r'}`}><Svg d={!active ? X : s!.paused ? PAUSE : TICK} s={11} w={3} /></i>
       <b className="aw-t">{L('Otomatik Savaş', 'Auto War')}</b>
       {active && <small className="aw-n">{s!.left}/{s!.total}</small>}
-      {active && !low && !conf && !s!.paused && v.why?.code === 'searching' ? <em className="aw-srch">{whyMsg(v.why)}</em> : null}
-      {low ? <em className="aw-warn">{L('Bakiye Yetersiz', 'Low balance')}</em> : conf ? <em className="aw-warn">{L('Onay Bekliyor', 'Confirm')}</em> : null}
+      {lb && code !== 'active' ? <em className={warn ? 'aw-warn' : 'aw-srch'} role="status">{L(lb[0], lb[1])}</em> : null}
       {active && <span className={`aw-loop ${renewOn ? 'on' : ''}`} role="button" tabIndex={0} onClick={(e) => void toggleRenew(e)} onKeyDown={(e) => { if (e.key === 'Enter') void toggleRenew(e); }} aria-label={L('Otomatik yenileme', 'Auto renew')} title={renewOn ? L('Otomatik yenileme açık', 'Auto renew on') : L('Otomatik yenileme kapalı', 'Auto renew off')}><Svg d={LOOP} s={14} w={2.4} /></span>}
     </span>
     {open === 'buy' && <BuyModal v={v} onClose={() => setOpen(null)} onDone={() => { setTick((n) => n + 1); }} />}
@@ -100,7 +105,7 @@ function ManageModal({ v, onClose, onBuy, onDone }: { v: AwView; onClose: () => 
       <div><span>{L('Mevcut paket ücreti', 'Pack price')}</span><b>{cur ? `${nf(cur.diamonds)} ${L('elmas', 'dia.')}` : '—'}</b></div><div><span>{L('Otomatik yenileme', 'Auto renew')}</span><b className={r?.status === 'insufficient' ? 'warn' : ''}>{rs}</b></div>
       <div><span>{L('Gerçekleşen yenileme', 'Renewals')}</span><b>{s.renewals}</b></div><div><span>{L('Toplam harcanan elmas', 'Diamonds spent')}</span><b>{nf(s.spent)}</b></div>
     </div>
-    {s.inflight > 0 && <p className="aw-sub">{L('Devam eden savaş var; yenisi o bitince aranır.', 'A war is in progress; the next one is searched when it ends.')}</p>}
+    {s.inflight > 0 && <p className="aw-sub">{L(`${s.inflight} savaş sürüyor; boştaki üyelerle yeni ekip kurulmaya devam eder.`, `${s.inflight} war(s) in progress; free members keep forming new teams.`)}</p>}
     {r?.changed && r.on && <p className="aw-note">{L(`Paket fiyatı/içeriği değişti: ${cur?.wars} savaş, ${cur?.diamonds} elmas. Otomatik yenileme için yeniden onay gerekir.`, `Pack price/content changed: ${cur?.wars} wars, ${cur?.diamonds} diamonds. Re-confirm to keep auto renew.`)}</p>}
     {v.canManage ? <>
       {!renewOn && v.renewEnabled && <label className="aw-mx"><span>{L('En fazla yenileme', 'Max renewals')}</span><Select value={max} onChange={(e) => setMax(Number(e.target.value))}><option value={0}>{L('İptal edilene kadar', 'Until cancelled')}</option>{[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}</option>)}</Select></label>}
