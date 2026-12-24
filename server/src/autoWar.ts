@@ -26,6 +26,7 @@ export class AutoWar {
   private chain: Promise<unknown> = Promise.resolve();
   notify?: (uid: number, key: string, tpl: 'awRenewOk' | 'awRenewLow' | 'awRenewConfirm' | 'awRenewOff', params: Record<string, string | number>) => Promise<unknown>;
   audit?: (e: any) => void; build = ''; /** satın alma/yenileme sonrası hazır ekibin hemen rakip aramasına başlaması için sunucu tarafından atanır */ kick?: () => void | Promise<unknown>;
+  /** V4.3.223: savaşın gerçek durumu (savaş kaydından). Sunucu, savaş biterken yeniden başlarsa tamamlanma bildirimi kaybolabilir; bakım bununla telafi eder. */ warOf?: (clanId: number, warId: string) => Promise<'done' | 'live' | 'none'>;
   constructor(private store: Store, private clans: { can(c: Clan, uid: number, p: any): boolean; getClan(id: number): Promise<Clan | undefined>; clanOf(uid: number): Promise<Clan | undefined> }, private now: () => number = Date.now) {}
   private run<T>(fn: () => Promise<T>): Promise<T> { const r = this.chain.then(fn, fn); this.chain = r.then(() => undefined, () => undefined); return r; }
 
@@ -87,7 +88,7 @@ export class AutoWar {
     return { enabled: cfg.enabled && !adminOff, globalEnabled: cfg.enabled, adminStopped: adminOff, renewEnabled: cfg.renewEnabled, maxRenewCap: cfg.maxRenewCap, packs: cfg.packs, canManage: this.canManage(c, uid), build: this.build, why: await this.whyOf(c.id), balance: av.balance, balanceKnown: av.known, state: st ? this.pub(st, cfg) : null, now: this.now() };
   }
   private pub(s: AwState, cfg: AwCfg) {
-    const inflight = s.started.length - s.done.length; const cur = cfg.packs.find((p) => p.id === s.pack?.id) || null;
+    const inflight = this.open(s).length; const cur = cfg.packs.find((p) => p.id === s.pack?.id) || null;
     return { on: s.on, paused: s.paused, left: s.left, total: s.pack?.wars ?? s.bought, completed: s.completed, inflight, spent: s.spent, renewals: s.renewals, pack: s.pack, packNow: cur, buyer: s.buyer, stopped: s.stopped || null, renew: s.renew ? { on: s.renew.on, max: s.renew.max, count: s.renew.count, status: s.renew.status, by: s.renew.by, pack: s.renew.pack, changed: !!cur && (cur.diamonds !== s.renew.pack.diamonds || cur.wars !== s.renew.pack.wars) } : null };
   }
 
@@ -150,7 +151,7 @@ export class AutoWar {
     return !!s && s.on && !s.paused && !s.stopped && s.left > 0; // V4.3.198: önceki savaşın bitmesi beklenmez; ekipler bağımsız arar, hak arama sırasında rezerve sayılır
   }
   /** V4.3.198: otomatik aramanın gerçek durumu (kullanıcıya ve yönetim loguna). Yalnız durum DEĞİŞİNCE loglanır. */
-  static WHY: Record<string, string> = { waiting_members: 'Uygun üye bekleniyor.', members_busy: 'Üyeler devam eden savaşta veya arama kuyruğunda.', need_real: 'Yapay zekâ kuralı: ekip için yeterli gerçek üye yok.', ai_off: 'Yapay zekâ oyuncuları savaşa kapalı veya etkin değil.', server_error: 'Sunucu hatası; arama yeniden denenecek.', searching: 'Rakip aranıyor.', daily_limit: 'Günlük savaş limiti doldu.', no_rights: 'Savaş hakkı kalmadı.', paused: 'Otomatik savaş duraklatıldı.', admin_off: 'Otomatik savaş yönetim tarafından durduruldu.', insufficient: 'Bakiye yetersiz; yenileme bekliyor.' };
+  static WHY: Record<string, string> = { waiting_members: 'Uygun üye bekleniyor.', members_busy: 'Üyeler devam eden savaşta veya arama kuyruğunda.', need_real: 'Yapay zekâ kuralı: ekip için yeterli gerçek üye yok.', ai_off: 'Yapay zekâ oyuncuları savaşa kapalı veya etkin değil.', server_error: 'Sunucu hatası; arama yeniden denenecek.', searching: 'Rakip aranıyor.', daily_limit: 'Günlük savaş limiti doldu.', no_rights: 'Savaş hakkı kalmadı.', last_wars: 'Son savaşlar bitince paket otomatik yenilenecek.', paused: 'Otomatik savaş duraklatıldı.', admin_off: 'Otomatik savaş yönetim tarafından durduruldu.', insufficient: 'Bakiye yetersiz; yenileme bekliyor.' };
   async setWhy(clanId: number, code: string, extra: Record<string, number> = {}): Promise<void> {
     const k = `autowar:why:${clanId}`; const cur = (await this.store.kvGet(k)) as { code: string; at: number; extra?: Record<string, number> } | undefined; const same = cur && cur.code === code && JSON.stringify(cur.extra || {}) === JSON.stringify(extra); if (same) return;
     await this.store.kvPut(k, { code, at: this.now(), extra }); if (!cur || cur.code !== code) await this.log({ clanId, uid: 0, kind: 'status', ok: code === 'searching', detail: `${code}: ${AutoWar.WHY[code] || code}${extra.eligible != null ? ` (uygun üye ${extra.eligible}${extra.members != null ? `; klan ${extra.members}, meşgul ${extra.busy ?? 0}, seçilebilir değil ${extra.optout ?? 0}, yasaklı ${extra.banned ?? 0}, doğrulanmamış ${extra.unverified ?? 0}, yapay zekâ ${extra.ai ?? 0}` : ''})` : ''} [sunucu ${this.build}]` });
@@ -180,7 +181,7 @@ export class AutoWar {
 
   // ---------------------------------------------------------------- otomatik yenileme
   private async renewIfDue(s: AwState): Promise<void> {
-    const r = s.renew; if (!r || !r.on || r.status === 'ended' || s.left > 0 || s.done.length < s.started.length) return; const cfg = await this.cfg(); const cid = s.clanId;
+    const r = s.renew; if (!r || !r.on || r.status === 'ended' || s.left > 0 || this.open(s).length) return; const cfg = await this.cfg(); const cid = s.clanId;
     const off = async (why: string, kind: 'renew_cancel') => { r.on = false; r.status = 'ended'; await this.put(s); await this.log({ clanId: cid, uid: r.by, kind, ok: true, detail: why }); try { await this.notify?.(r.by, `awoff:${cid}:${s.cycle}:${why}`, 'awRenewOff', { n: r.count }); } catch { /* bildirim hatası yenilemeyi bozmaz */ } };
     if (!cfg.renewEnabled || !cfg.enabled || (await this.store.kvGet(`autowar:stop:${cid}`))) return; // yönetici kapattıysa beklet (iptal etme)
     if (r.max > 0 && r.count >= r.max) return void (await off('max', 'renew_cancel'));
@@ -188,24 +189,34 @@ export class AutoWar {
     const c = await this.clans.getClan(cid); if (!c || !c.members[r.by] || !this.canManage(c, r.by)) return void (await off('member_left', 'renew_cancel'));
     const cur = cfg.packs.find((p) => p.id === r.pack.id); if (!cur) return void (await off('pack_removed', 'renew_cancel'));
     if (cur.diamonds !== r.pack.diamonds || cur.wars !== r.pack.wars) { if (r.status !== 'confirm') { r.status = 'confirm'; await this.put(s); await this.log({ clanId: cid, uid: r.by, kind: 'renew_confirm', ok: false, detail: `${r.pack.diamonds}->${cur.diamonds}` }); try { await this.notify?.(r.by, `awconf:${cid}:${s.cycle}`, 'awRenewConfirm', { price: cur.diamonds, wars: cur.wars }); } catch { /* */ } } return; }
-    const key = `awren:${cid}:${s.cycle}`; if (await this.store.kvGet(key)) return; // aynı paket aynı dönemde ikinci kez yenilenmez
+    const key = `awren:${cid}:${s.cycle}`; /* aynı paket aynı dönemde ikinci kez yenilenmez: dönem numarası hak verilirken aynı kayıtta artar. Anahtar var ama dönem artmamışsa yenileme yarıda kalmıştır (sunucu yeniden başladı) → tamamlanır; düşüm aynı kimlikle tek kez yazılır */ const half = !!(await this.store.kvGet(key)); const paid = half && (await this.debits(r.by)).some((d) => d.id === `renew:${cid}:${s.cycle}`);
     const av = await this.available(r.by);
-    if (av.balance < cur.diamonds) { if (r.status !== 'insufficient') { r.status = 'insufficient'; await this.put(s); await this.log({ clanId: cid, uid: r.by, kind: 'renew_fail', ok: false, detail: 'insufficient', pack: cur.id, before: av.balance }); try { await this.notify?.(r.by, `awlow:${cid}:${s.cycle}`, 'awRenewLow', { price: cur.diamonds }); } catch { /* */ } } return; }
-    if (!(await this.store.kvPutIfAbsent(key, { at: this.now(), by: r.by }))) return;
+    if (!paid && av.balance < cur.diamonds) { if (r.status !== 'insufficient') { r.status = 'insufficient'; await this.put(s); await this.log({ clanId: cid, uid: r.by, kind: 'renew_fail', ok: false, detail: 'insufficient', pack: cur.id, before: av.balance }); try { await this.notify?.(r.by, `awlow:${cid}:${s.cycle}`, 'awRenewLow', { price: cur.diamonds }); } catch { /* */ } } return; }
+    if (!half && !(await this.store.kvPutIfAbsent(key, { at: this.now(), by: r.by }))) return;
     await this.addDebit({ id: `renew:${cid}:${s.cycle}`, uid: r.by, clanId: cid, amount: cur.diamonds, kind: 'renew', at: this.now() });
     s.cycle++; s.left = cur.wars; s.bought += cur.wars; s.spent += cur.diamonds; s.renewals++; s.pack = cur; r.count++; r.status = 'ok'; r.pack = cur; await this.put(s);
     await this.log({ clanId: cid, uid: r.by, kind: 'renew', ok: true, pack: cur.id, diamonds: cur.diamonds, before: av.balance, after: av.balance - cur.diamonds, left: s.left });
     try { await this.notify?.(r.by, `awok:${cid}:${s.cycle}`, 'awRenewOk', { wars: cur.wars, price: cur.diamonds }); } catch { /* */ }
   }
+  private open(s: AwState): string[] { const d = new Set(s.done); return s.started.filter((x) => !d.has(x)); }
+  /** Bitmiş ama tamamlandı sayılmamış savaşlar sayılır; kaydı hiç oluşmamış savaşın hakkı iade edilir. Tekrar çağrı zararsız. */
+  private async reconcile(s: AwState): Promise<void> {
+    if (!this.warOf) return; let ch = false;
+    for (const id of this.open(s)) { const st = await this.warOf(s.clanId, id); if (st === 'live') continue; ch = true;
+      if (st === 'done') { s.done.push(id); s.done = s.done.slice(-400); s.completed++; } else { s.started = s.started.filter((x) => x !== id); s.left++; }
+      await this.put(s); await this.log({ clanId: s.clanId, uid: 0, kind: st === 'done' ? 'war_done' : 'refund', ok: true, war: id, left: s.left, reason: st === 'done' ? 'telafi: sunucu yeniden başlarken sayılmamış' : 'savaş kaydı yok' }); }
+    if (ch) s.at = this.now();
+  }
   /** Dakikalık bakım: bekleyen yenilemeler (bakiye sonradan yeterli olduysa), ayrılan/yetkisini yitiren talimat sahibi. */
   async tick(): Promise<void> {
     await this.run(async () => {
-      for (const s0 of await this.allStates()) {
-        const s = (await this.state(s0.clanId))!; if (s.on) { if (await this.store.kvGet(`autowar:stop:${s.clanId}`)) await this.setWhy(s.clanId, 'admin_off'); else if (s.paused) await this.setWhy(s.clanId, 'paused'); else if (s.left <= 0) await this.setWhy(s.clanId, s.renew?.on && s.renew.status === 'insufficient' ? 'insufficient' : 'no_rights'); } const r = s.renew; if (!r || !r.on) continue;
-        const c = await this.clans.getClan(s.clanId); if (!c || !c.members[r.by] || !this.canManage(c, r.by)) { r.on = false; r.status = 'ended'; await this.put(s); await this.log({ clanId: s.clanId, uid: r.by, kind: 'renew_cancel', ok: true, detail: 'member_left_or_no_perm' }); try { await this.notify?.(r.by, `awoff:${s.clanId}:${s.cycle}:perm`, 'awRenewOff', { n: r.count }); } catch { /* */ } continue; }
-        await this.renewIfDue(s);
-      }
+      for (const s0 of await this.allStates()) { try { await this.tickOne(s0.clanId); } catch (e) { console.error('[autowar] tick', s0.clanId, e); } /* bir klanın hatası diğerlerini durdurmaz */ }
     });
+  }
+  private async tickOne(clanId: number): Promise<void> {
+    const s = await this.state(clanId); if (!s) return; await this.reconcile(s); if (s.on) { if (await this.store.kvGet(`autowar:stop:${s.clanId}`)) await this.setWhy(s.clanId, 'admin_off'); else if (s.paused) await this.setWhy(s.clanId, 'paused'); else if (s.left <= 0) await this.setWhy(s.clanId, s.renew?.on && s.renew.status === 'insufficient' ? 'insufficient' : s.renew?.on && this.open(s).length ? 'last_wars' : 'no_rights'); } const r = s.renew; if (!r || !r.on) return;
+    const c = await this.clans.getClan(s.clanId); if (!c || !c.members[r.by] || !this.canManage(c, r.by)) { r.on = false; r.status = 'ended'; await this.put(s); await this.log({ clanId: s.clanId, uid: r.by, kind: 'renew_cancel', ok: true, detail: 'member_left_or_no_perm' }); try { await this.notify?.(r.by, `awoff:${s.clanId}:${s.cycle}:perm`, 'awRenewOff', { n: r.count }); } catch { /* */ } return; }
+    await this.renewIfDue(s);
   }
 
   // ---------------------------------------------------------------- yönetim paneli
