@@ -3602,3 +3602,12 @@ table.ct th.l{text-align:start}table.ct th,table.ct td{padding:6px 8px}table.ct 
 .syk-w3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0 8px 8px}.syk-w3>div{--r:#f6c647;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 6px;min-width:0;padding:4px 6px;border-radius:9px;border:1px solid color-mix(in srgb,var(--r) 50%,transparent);background:color-mix(in srgb,var(--r) 12%,#0a1940)}.syk-w3 .W{--r:#37d67a}.syk-w3 .L{--r:#ff6b6b}.syk-w3 b{font-size:16px;line-height:1.2;color:var(--r);font-variant-numeric:tabular-nums}.syk-w3 small{white-space:nowrap;font-size:11.5px;color:#dfe7fb}
 .syk-lg{display:grid;place-items:center;width:34px;height:34px;color:#8fa6dc}.syk-lg>.crest+*{display:none}.syk-i u{margin-left:6px;color:#f3d27a;font-weight:700;text-decoration:none}
 .syk-n{display:flex;flex-direction:column;gap:3px;margin-top:4px}.syk-n>button{display:flex;align-items:center;gap:6px;min-height:32px;padding:3px 8px;border:1px solid #2a4c97;border-radius:9px;background:#0d2050;color:#c5d2f0;font-size:12px;text-align:left}.syk-n>button em{margin-left:auto;font-style:normal;font-size:16px;color:#8fa6dc}.syk-n>div{display:flex;gap:8px;padding:4px 8px;border-left:2px solid #4a67ad;font-size:12px;line-height:1.3;color:#dfe7fb}.syk-n>div span{flex:1;min-width:0;overflow-wrap:anywhere}.syk-n>div small{flex:none;font-size:11px;color:#9fb2dd}
+
+/* V4.3.230 — Takımım futbolcu paneli: sütun içindeyken çentik payı paneli sağa itmesin; penaltı seçicisinin .pp-row kutusu buraya karışmasın */
+.pp .pp-row{min-height:0;padding:0;border:0;border-radius:0;background:none}
+@media (orientation:landscape) and (max-height:620px){.content>.team3 .tc-r>.pp{left:auto;right:auto;bottom:auto;width:100%;box-sizing:border-box}}
+@media (orientation:landscape) and (max-height:400px){
+  .content>.team3 .tc-r>.pp .pp-top{flex-direction:row;align-items:flex-start;padding-top:0;gap:7px;text-align:left}
+  .content>.team3 .tc-r>.pp .pp-info{align-items:flex-start;width:auto;gap:3px}.content>.team3 .tc-r>.pp .pp-tags,.content>.team3 .tc-r>.pp .pp-row{justify-content:flex-start;gap:2px 5px}
+  .content>.team3 .tc-r>.pp .pp-card .pc{width:44px!important}.content>.team3 .tc-r>.pp .pp-row .stars{zoom:.82}.content>.team3 .tc-r>.pp .pp-name{font-size:13px;padding-right:28px}.content>.team3 .tc-r>.pp .pp-row{font-size:11.5px}
+}
