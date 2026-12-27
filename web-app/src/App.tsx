@@ -21,7 +21,7 @@ import { ChampTestScreen } from './screens/champTest';
 import { WarLive } from './screens/warLive';
 import { Specialists } from './screens/specialists';
 import { Scout, Camp, Processes, Friendly } from './screens/v34';
-import { useUpdate, finishUpdate, fmtMb } from './game/appUpdate';
+import { useUpdate, finishUpdate, retryUpdate, openStore, fmtMb } from './game/appUpdate';
 import { Splash, LangSelect, Auth, ClubCreate } from './screens/onboarding';
 import { Home, Team, Tactics_, League, Transfer } from './screens/main';
 import { Training } from './screens/training';
@@ -152,10 +152,13 @@ class ScreenBoundary extends React.Component<{ screenKey: string; children: Reac
       <button className="btn full" onClick={() => useStore.getState().root('home')}>{tr ? 'Ana sayfa' : 'Home'}</button><button className="btn sec full" onClick={() => this.setState({ err: null })}>{tr ? 'Tekrar dene' : 'Try again'}</button></div>;
   }
 }
-/** V4.3.167: Play güncellemesi arka planda iner; oyun açıkken ince şerit: ilerleme + indirilen/toplam MB; hazır olunca "Yeniden başlat". */
+/** V4.3.233: zorunlu güncelleme penceresi — kapatılamaz; Play akışından vazgeçilirse ya da arka planda iniyorsa görünür. */
 function UpdateStrip() {
-  const u = useUpdate(); const tr = (useStore.getState().save?.lang || 'tr') === 'tr'; if (u.state === 'idle' || u.state === 'failed') return null;
-  return <div className="upd-strip" role="status" aria-live="polite">{u.state === 'ready' ? <><span>{tr ? 'Güncelleme hazır' : 'Update ready'}</span><button className="btn sm" onClick={() => void finishUpdate()}>{tr ? 'Yeniden başlat' : 'Restart'}</button></> : <><span>{tr ? 'Güncelleniyor' : 'Updating'} {u.total > 0 ? `${fmtMb(u.done)} MB / ${fmtMb(u.total)} MB` : '…'}</span><i><u style={{ width: `${u.total > 0 ? Math.min(100, (u.done / u.total) * 100) : 0}%` }} /></i></>}</div>;
+  const u = useUpdate(); const tr = (useStore.getState().save?.lang || 'tr') === 'tr'; if (u.state === 'idle' || u.state === 'failed') return null; const pct = u.total > 0 ? Math.min(100, (u.done / u.total) * 100) : 0;
+  return <div className="upd-gate" role="alertdialog" aria-modal="true" aria-label={tr ? 'Güncelleme gerekli' : 'Update required'}><div className="upd-box"><img src="./assets/branding/logo-192.png" alt="" width={56} height={56} />
+    {u.state === 'required' ? <><h3>{tr ? 'Güncelleme gerekli' : 'Update required'}</h3><p>{tr ? 'Oyunun yeni sürümü yayında. Devam etmek için güncelle; bitince oyun yeniden açılır. İlerlemen korunur.' : 'A new version is available. Update to continue; the game reopens when finished. Your progress is safe.'}</p><button className="btn full" onClick={() => void retryUpdate()}>{tr ? 'Güncelle' : 'Update'}</button><button className="btn sec full" onClick={() => void openStore()}>{tr ? "Google Play'de aç" : 'Open Google Play'}</button></>
+      : u.state === 'ready' ? <><h3>{tr ? 'Güncelleme kuruluyor' : 'Installing update'}</h3><p>{tr ? 'Oyun birazdan yeniden açılacak.' : 'The game will reopen shortly.'}</p><button className="btn full" onClick={() => void finishUpdate()}>{tr ? 'Yeniden başlat' : 'Restart'}</button></>
+        : <><h3>{tr ? 'Güncelleniyor' : 'Updating'}</h3><p>{u.total > 0 ? `${fmtMb(u.done)} MB / ${fmtMb(u.total)} MB` : '…'}</p><i><u style={{ width: `${pct}%` }} /></i></>}</div></div>;
 }
 export function App() {
   useEffect(() => { armLandscapeLock(); }, []);

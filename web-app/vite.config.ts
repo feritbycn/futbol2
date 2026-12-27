@@ -17,8 +17,10 @@ function copyAssets() {
     },
   };
 }
+/** Yayındaki sürüm (web açılışta kendi sürümüyle karşılaştırır). */
+function versionFile() { return { name: 'version-file', generateBundle(this: any) { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ v: process.env.VITE_APP_VERSION || 'dev' }) }); } }; }
 export default defineConfig({
-  plugins: [react(), copyAssets()],
+  plugins: [react(), copyAssets(), versionFile()],
   base: process.env.VITE_BASE || './',
   resolve: { alias: { '@fi/shared': path.resolve(__dirname, '../shared/src/index.ts'), '@fi/match-engine': path.resolve(__dirname, '../match-engine/src/index.ts') } },
   server: { fs: { allow: ['..'] } },

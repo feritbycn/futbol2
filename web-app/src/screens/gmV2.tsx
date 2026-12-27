@@ -2,7 +2,7 @@
 // Tüm kararlar sunucudadır (fiyat, süre, teklif, emanet, iade); burası yalnız gösterir ve açık onayla istek gönderir. Kartı çevirmek ASLA satın alma/teklif tetiklemez.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Select } from '../ui/Select';
-import { NATIONALITIES, countryName, isValidPrice, nearestValid, transferTax, type Player } from '@fi/shared';
+import { NATIONALITIES, countryName, isValidPrice, nearestValid, transferTax, faceStats, type Player } from '@fi/shared';
 import { getLang, t } from '../i18n';
 import { useStore } from '../game/store';
 import * as G from '../game/state';
@@ -47,12 +47,12 @@ const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); retu
 export const viewPlayer = (snap: any, view?: any, id = 'x'): Player => ({ id, name: snap.name, gender: snap.gender || 'M', age: snap.age, nationality: snap.nationality, position: snap.position, ovr: snap.ovr, potential: snap.potential, stars: view?.stars ?? snap.stars ?? 1, level: view?.level ?? 1, portrait: view?.portrait || '', attrs: (view?.attrs || {}) as any, altPositions: view?.altPositions || [], heightCm: view?.heightCm || 180, weightKg: 75, foot: view?.foot || 'R', weakFoot: view?.weakFoot || 3, xp: 0, devPoints: 0, form: view?.form ?? 70, fitness: 100, morale: 70, injury: null, suspension: 0, contract: { salary: 0, seasonsLeft: snap.seasonsLeft || 1 }, skills: view?.skills || [], marketValue: 0, style: '', stats: {} as any } as unknown as Player);
 
 function Facts({ snap, view }: { snap: any; view?: any }) {
-  return <div className="gm-facts"><b className="gm-name">{snap.name}</b><div className="sm"><Flag cc={snap.nationality} /> {snap.position} · {L('Yaş', 'Age')} {snap.age}</div><div className="sm">{L('GEN', 'OVR')} <b>{snap.ovr}</b> · {L('Pot.', 'Pot')} {snap.potential}</div><div className="sm"><Stars n={view?.stars ?? snap.stars ?? 1} small /> · {L('Gelişim sv.', 'Dev lvl')} {view?.level ?? 1}</div></div>;
+  return <div className="gm-facts"><b className="gm-name">{snap.name}</b><div className="sm"><Flag cc={snap.nationality} /> {t(`pos.${snap.position}`)} · {L('Yaş', 'Age')} {snap.age}</div><div className="sm">{L('GEN', 'OVR')} <b>{snap.ovr}</b> · {L('Pot.', 'Pot')} {snap.potential}</div><div className="sm"><Stars n={view?.stars ?? snap.stars ?? 1} small /> · {L('Gelişim sv.', 'Dev lvl')} {view?.level ?? 1}</div></div>;
 }
 /** Ön yüz: orijinal kart + temel bilgiler. Arka yüz: gerçek öznitelik ve yetenekler. Çevirme düğmesi/çift dokunuş kart alanındadır; aksiyon düğmeleri kartın DIŞINDA durur. */
-function Face({ snap, view, id }: { snap: any; view?: any; id: string }) {
+export function Face({ snap, view, id }: { snap: any; view?: any; id: string }) {
   const p = viewPlayer(snap, view, id);
-  return <div className="gm-flip"><FlipBox single={false} front={<div className="gm-top"><PlayerCard p={p} variant="medium" hideStatus /><Facts snap={snap} view={view} /></div>} back={<div className="gm-back"><CardBack p={p} /><div className="sm mut gm-backinfo">{L('Potansiyel', 'Potential')} {snap.potential} · {L('Gelişim sv.', 'Dev lvl')} {view?.level ?? 1}</div></div>} /></div>;
+  return <div className="gm-flip"><FlipBox single={false} front={<div className="gm-top"><PlayerCard p={p} variant="medium" hideStatus /><Facts snap={snap} view={view} /></div>} back={<div className="gm-bk"><CardBack p={p} /><div className="gm-bi"><b className="gm-name">{snap.name}</b><div className="gm-at">{faceStats(p).map((f) => <div key={f.key}><span>{t(`card.${f.key}`)}</span><i><u className={f.v >= 80 ? 'hi' : f.v >= 60 ? 'mid' : 'low'} style={{ width: `${Math.max(4, Math.min(100, f.v))}%` }} /></i><b>{f.v}</b></div>)}</div><small>{L('Potansiyel', 'Potential')} {snap.potential} · {L('Gelişim sv.', 'Dev lvl')} {view?.level ?? 1}</small></div></div>} /></div>;
 }
 function useAvg(snap: any) { const [v, setV] = useState<number | null>(null); useEffect(() => { let ok = true; void api('GET', `/api/gm/value?pos=${encodeURIComponent(snap.position)}&ovr=${snap.ovr}&age=${snap.age}`).then((r) => { if (ok && r.ok && (r.data as any)?.enough) setV((r.data as any).value); }); return () => { ok = false; }; }, [snap.position, snap.ovr, snap.age]); return v; }
 function Reference({ snap }: { snap: any }) { const avg = useAvg(snap); return <span>{avg ? `${L('Referans değer', 'Reference value')}: ${money(avg)} Altın` : L('Referans değer: yeterli veri yok', 'Reference value: not enough data')}</span>; }
