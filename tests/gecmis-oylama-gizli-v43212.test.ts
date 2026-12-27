@@ -17,5 +17,6 @@ describe('V4.3.212 geçmiş oylamalar oyuncuya görünmez', () => {
     expect(await titles()).toEqual(['Üçüncü öneri']);
     const adm = await call('GET', '/admin/cvote', A); if (adm.s === 200) expect(JSON.stringify(adm.j)).toContain('Birinci öneri'); server.close();
   });
+  it('SİSTEM MODERATÖRÜ mesajında rol rozeti yok; gerçek yetkililerde var', () => { const c = readFileSync('web-app/src/screens/chat.tsx', 'utf8'); expect(c).toContain('{!m.sys && rt && <RoleTag tag={rt} />}'); expect(c).not.toContain("label: 'MOD'"); });
   it('moderatör rozeti MOD yazar', () => { expect(readFileSync('server/src/roles.ts', 'utf8')).toContain("label: 'MOD'"); expect(readFileSync('web-app/src/ui/RoleTag.tsx', 'utf8')).toContain("x.role === 'mod' ? 'MOD'"); expect(readFileSync('web-app/src/screens/chat.tsx', 'utf8')).not.toContain("label: 'MODERATÖR'"); });
 });
