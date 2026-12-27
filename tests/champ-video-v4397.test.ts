@@ -11,7 +11,7 @@ const sv = (g: any, lg = 'M-TR-1') => ({ club: { name: 'Yeni FK', gender: g }, l
 beforeEach(() => { CV.finish('error'); });
 describe('V4.3.97 şampiyonluk videosu', () => {
   it('V4.3.102: kulüp adı ŞAMPİYON ile aynı boyda, büyük harf, iki videoda aynı efekt', () => {
-    for (const g of ['M', 'F'] as const) { const q = CV.CV_CFG[g]; expect(q.h).toBeGreaterThan(0.12); expect(q.maxW).toBeGreaterThan(0.6); expect(q.cy + (q.h * 0.727) / 2).toBeLessThanOrEqual(1); }
+    for (const g of ['M', 'F'] as const) { const q = CV.CV_CFG[g]; expect(q.h).toBeGreaterThan(0.07); expect(q.h).toBeLessThan(0.1); /* V4.3.235: ad ŞAMPİYON yazısından küçük ve dar */ expect(q.maxW).toBeLessThanOrEqual(0.44); expect(q.cy + (q.h * 0.727) / 2).toBeLessThanOrEqual(1); }
     const c = rd('web-app/src/ui/ChampionVideo.tsx'); expect(c).toContain("toLocaleUpperCase('tr')"); expect(c).toContain('lineHeight: 1,'); expect((c.match(/className="cv-name"/g) || []).length).toBe(1);
   });
   it('V4.3.103: tarayıcının kendi atla/medya düğmesi kapalı (yalnız "Kutlamayı Atla" kalır)', () => {

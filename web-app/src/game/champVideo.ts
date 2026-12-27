@@ -7,9 +7,10 @@ export interface CVReq { gender: CVGender; club: string; mode: 'real' | 'test'; 
  *  at = yazının göründüğü saniye; cx/cy = kulüp adı merkezi; h = harf yüksekliği (video yüksekliğine oranı); maxW = en fazla genişlik (video genişliğine oranı). */
 /** V4.3.102 — Kulüp adı videodaki "ŞAMPİYON" yazısıyla AYNI harf boyunda (büyük harf yüksekliği ≈ .104 / .111 × video yüksekliği; Inter büyük harf ≈ .727 em → h = yazı boyu/video yüksekliği),
  *  yazının hemen altında. Erkek karede altta yer dar olduğundan yazı ekran dışına taşmayacak kadar (~%89) küçülür; uzun adlar maxW'ye sığacak şekilde ayrıca küçülür. */
+/* V4.3.235: ad, videodaki "ŞAMPİYON" satırından küçük ve ondan dardır (h, maxW: video yüksekliği/genişliği oranı); uzun ad küçülür, kesilmez */
 export const CV_CFG: Record<CVGender, { file: string; at: number; cx: number; cy: number; h: number; maxW: number }> = {
-  M: { file: 'erkek.mp4', at: 8.65, cx: 0.495, cy: 0.9475, h: 0.1279, maxW: 0.62 },
-  F: { file: 'kadin.mp4', at: 9.75, cx: 0.508, cy: 0.9295, h: 0.1527, maxW: 0.62 },
+  M: { file: 'erkek.mp4', at: 8.65, cx: 0.495, cy: 0.9475, h: 0.085, maxW: 0.43 },
+  F: { file: 'kadin.mp4', at: 9.75, cx: 0.508, cy: 0.9295, h: 0.095, maxW: 0.42 },
 };
 /** Kulüp adı, "ŞAMPİYON" yazısı göründükten bu kadar saniye sonra efektle gelir. */
 export const NAME_DELAY = 0.75;
