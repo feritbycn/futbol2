@@ -20,7 +20,7 @@ export class RankFx {
     if (this.cache && this.now() - this.cache.at < this.ttlMs) return this.cache.v;
     /* V4.3.164: "Geçen Haftanın Şampiyonları" — efekt, TAMAMLANAN haftanın sunucuda arşivlenmiş kesin ilk üçüne verilir (bireysel ve klan ayrı).
        Yeni haftanın canlı sırası efekt vermez; yeni hafta kapanana kadar eski şampiyonlar korunur. Saat/tarih sunucudan gelir (cihaz saati etkisiz). */
-    const w = this.gr.weekInfo(); const arch = await this.gr.lastWeek(); const o = { user: {} as Record<number, 1 | 2 | 3>, clan: {} as Record<number, 1 | 2 | 3> };
+    const w = this.gr.weekInfo(); const arch = await ((this.gr as any).shownWeek ? this.gr.shownWeek() : this.gr.lastWeek()); const o = { user: {} as Record<number, 1 | 2 | 3>, clan: {} as Record<number, 1 | 2 | 3> };
     let week = 0, startsAt = 0;
         /* hesaplama penceresinde yeni arşiv henüz kesinleşmemiştir: önceki şampiyonlar efektlerini korur */ if (arch && (arch.week === Number(w.key) - 1 || ((this.gr as any).calculating?.().on && arch.week === Number(w.key) - 2))) {
       week = arch.week; startsAt = arch.closedAt;

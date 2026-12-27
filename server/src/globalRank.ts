@@ -165,10 +165,10 @@ export class GlobalRank {
   calculating(): { on: boolean; until: number; startedAt: number } { const w = this.weekInfo(); const startedAt = w.endsAt - 7 * 86_400_000; const until = startedAt + CALC_MS; return { on: w.serverNow < until, until, startedAt }; }
   /** Geçen hafta sekmesi: arşivlenmiş kesin sonuçlar (yeni haftadan etkilenmez) + çağıranın kendi klanı/kendisi. */
   async lastWeekView(uid: number, scope: Scope): Promise<any> {
-    const cw = this.calculating(); const key = Number(S.weekKey(this.now())) - 1; const a = await this.lastWeek();
-    if (!a || a.week !== key) return { week: key, calculating: false, rows: [], me: null, closedAt: null };
+    const cw = this.calculating(); const key = Number(S.weekKey(this.now())) - (cw.on ? 2 : 1); const a = await this.shownWeek(); const pend = cw.on ? { pending: true } : {};
+    if (!a || a.week !== key) return { week: key, calculating: false, rows: [], me: null, closedAt: null, ...pend };
     const list: any[] = scope === 'clan' ? a.clans : a.users; let myId: number | null = null; if (scope === 'clan') { const cl = await this.clans.clanOf(uid); myId = cl ? cl.id : null; } else myId = uid;
-    const mine = myId != null ? list.find((r) => r.id === myId) : undefined; return { week: a.week, closedAt: a.closedAt, calculating: false, rows: list, me: mine ? { rank: mine.rank, score: mine.score, id: mine.id, name: mine.name } : { rank: null, score: 0, id: myId }, endsAt: cw.startedAt };
+    const mine = myId != null ? list.find((r) => r.id === myId) : undefined; return { week: a.week, closedAt: a.closedAt, calculating: false, rows: list, me: mine ? { rank: mine.rank, score: mine.score, id: mine.id, name: mine.name } : { rank: null, score: 0, id: myId }, endsAt: cw.startedAt, ...pend };
   }
   /** Geçen haftayı kesin sıralamayla arşivler (ilk 100; tek kez, tekrar çağrı etkisiz). Yalnız haftalık puan arşivlenir; bakiye/EXP/seviye vb. dokunulmaz. */
   async closeWeek(): Promise<{ week: number; users: number; clans: number } | null> {
@@ -180,6 +180,8 @@ export class GlobalRank {
     return { week: prev, users: doc.users.length, clans: doc.clans.length };
   }
   async lastWeek(): Promise<{ week: number; closedAt: number; users: any[]; clans: any[] } | null> { await this.closeWeek(); const k = await this.store.kvGet('rank:wkarch:last') as number | undefined; return k ? ((await this.store.kvGet(`rank:wkarch:${k}`)) as any) || null : null; }
+  /** V4.3.231: oyuncuya "geçen hafta" olarak gösterilen arşiv. "Puanlar hesaplanıyor" sürerken yeni biten haftanın sonucu gösterilmez; bir önceki haftanın kesin sonucu kalır. Arşivleme anı ve ödüller değişmez. */
+  async shownWeek(): Promise<{ week: number; closedAt: number; users: any[]; clans: any[] } | null> { const a = await this.lastWeek(); if (!this.calculating().on) return a; return ((await this.store.kvGet(`rank:wkarch:${Number(S.weekKey(this.now())) - 2}`)) as any) || null; }
   /** Geçmiş haftalar (admin): hafta no, kapanış zamanı, ilk 3. */
   async weekHistory(n = 12) { await this.closeWeek(); const last = ((await this.store.kvGet('rank:wkarch:last')) as number | undefined) || 0; const out: any[] = []; for (let w = last; w > 0 && out.length < n && w > last - 60; w--) { const d: any = await this.store.kvGet(`rank:wkarch:${w}`); if (d) out.push({ week: d.week, closedAt: d.closedAt, users: d.users.slice(0, 3), clans: d.clans.slice(0, 3) }); } return out; }
   invalidate() { this.cache.clear(); this.aiCache.clear(); }

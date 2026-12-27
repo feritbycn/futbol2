@@ -33,13 +33,15 @@ const MED = ['#f6c647', '#cfd6e4', '#cd8b4a'];
 export const COL = 15;
 export const blocks = <T,>(rows: T[]): T[][] => Array.from({ length: Math.ceil(rows.length / (COL * 2)) }, (_, i) => rows.slice(i * COL * 2, (i + 1) * COL * 2));
 export const colRows = (g: unknown[]) => ({ '--gr': Math.min(COL, g.length) }) as React.CSSProperties;
+const PEND = () => ` ${L('Biten haftanın sonuçları, puan hesaplaması tamamlanınca burada görünecek.', 'Results of the week that just ended appear here once points are calculated.')}`;
 function LastWeekClans({ lw, scope = 'clan' }: { lw: any; scope?: 'clan' | 'user' }) {
   if (!lw) return <div className="card center mut">{L('Yükleniyor…', 'Loading…')}</div>;
-  if (!lw.rows.length) return <div className="card sm mut">{L('Geçen hafta için kesinleşmiş sıralama yok.', 'No final ranking for last week.')}</div>;
+  if (!lw.rows.length) return <div className="card sm mut">{L('Geçen hafta için kesinleşmiş sıralama yok.', 'No final ranking for last week.')}{lw.pending ? PEND() : ''}</div>;
   return <><div className="rkp" aria-label={L('Geçen hafta sonuçları', 'Last week results')}><div className="rkp-l"><span className="sp"><b>{L('Geçen hafta (kesinleşti)', 'Last week (final)')}</b><small>{lw.me?.rank ? `${L('Sıran', 'Your rank')}: #${lw.me.rank} · ${fmt(lw.me.score)} ${L('puan', 'pts')}` : L('Geçen hafta sıralamada değildin', 'Not ranked last week')}</small></span></div><div className="rkp-r"><small>{L('Kesinleşme', 'Finalized')}</small><b>{lw.closedAt ? new Date(lw.closedAt).toLocaleString('tr-TR') : ''}</b></div></div>
     {blocks<any>(lw.rows).map((g, gi) => <div className="grk-list" key={gi} style={colRows(g)}>{g.map((r: any) => <div key={r.id} className={`grk-row${lw.me?.id === r.id ? ' me' : ''}${r.rank <= 3 ? ` rkfx rk${r.rank}` : ''}`}><b className="grk-n" style={r.rank <= 3 ? { color: MED[r.rank - 1] } : undefined}>{r.rank}</b>
       <span className="grk-ic">{scope === 'user' ? <span className="grk-av">{String(r.name || '?').slice(0, 1).toUpperCase()}</span> : String(r.crest || '').startsWith('ai:') ? <img src={`./assets/ai-crests/${String(r.crest).slice(3)}.webp`} alt="" width={28} height={28} loading="lazy" style={{ objectFit: 'contain' }} /> : <Crest id={r.crest} size={28} />}</span>
       <span className="grk-nm"><b>{r.name}</b><small className="mut">{r.tag ? `[${r.tag}]` : ''}{r.rank <= 3 ? ` ${['Geçen haftanın 1.’si', 'Geçen haftanın 2.’si', 'Geçen haftanın 3.’sü'][r.rank - 1]}` : ''}</small></span><b className="gold grk-v">{fmt(r.score)}</b></div>)}</div>)}
+    {lw.pending && <p className="sm gold">{PEND().trim()}</p>}
     <p className="sm mut">{L('Bu sonuçlar sunucuda arşivlenmiştir; yeni haftanın puanlarından etkilenmez.', 'These results are archived server-side and unaffected by the new week.')}</p></>;
 }
 export function GlobalRankScreen() {
@@ -49,7 +51,10 @@ export function GlobalRankScreen() {
   const seq = React.useRef(0);
   const load = useCallback(async () => { const my = ++seq.current; setErr(''); const r: any = await Promise.race([api('GET', `/api/rank/global?scope=${scope}&cat=sport&period=wk&filter=global&page=${page}&size=${COL * 2}&q=${encodeURIComponent(q.trim())}`), new Promise((res) => setTimeout(() => res({ ok: false, data: { error: 'timeout' } }), 20000))]); if (my !== seq.current) return; /* eski istek yeni sekmenin listesini ezmesin */ if (r.ok) { setD(r.data); setErr(''); } else setErr((r.data as any)?.error === 'no_server' ? L('Çevrimiçi hesap gerekli', 'Online account required') : L('Yüklenemedi', 'Failed to load')); }, [scope, page, q]);
   useEffect(() => { load(); }, [load]); void tick;
-  useEffect(() => { setLw(null); let off = false; void api('GET', `/api/rank/lastweek?scope=${scope}`).then((r: any) => { if (!off && r.ok) setLw(r.data); }); return () => { off = true; }; }, [scope]);
+  const calcOn = !!d?.calculating;
+  useEffect(() => { setLw(null); }, [scope]);
+  useEffect(() => { let off = false; void api('GET', `/api/rank/lastweek?scope=${scope}`).then((r: any) => { if (!off && r.ok) setLw(r.data); }); return () => { off = true; }; }, [scope, calcOn]);
+  /* hesaplama sürerken dakikada bir yoklanır; bitince iki sekme de kendiliğinden yenilenir */ useEffect(() => { if (!calcOn) return; const i = setInterval(() => void load(), 60_000); return () => clearInterval(i); }, [calcOn, load]);
   const remain = wk ? wk.endsAt - (wk.serverNow + (Date.now() - wk.at)) : null; // sunucu saatine bağlı kalan süre
   const subTabs = <div className="seg grk-sub" role="tablist" aria-label={L('Sıralama dönemi', 'Ranking period')}>{([['cur', L('Bu Hafta', 'This week')], ['last', L('Geçen Hafta', 'Last week')]] as const).map(([k, lb]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{lb}</button>)}</div>;
   return <Page title={L('Haftalık Sıralama', 'Weekly Ranking')} back right={subTabs}>
