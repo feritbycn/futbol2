@@ -9,7 +9,7 @@ import React, { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { api, getSess } from '../game/online';
 import { useStore } from '../game/store';
-import { Crest, Emblem, Tag } from '../ui/common';
+import { Crest, Emblem, Modal, Tag } from '../ui/common';
 import { FxName, FxTag } from '../ui/FxName';
 import { useApi, Status } from './clanv2';
 import { WarPerf } from '../ui/WarPerf';
@@ -96,19 +96,37 @@ export function Counts({ d }: { d: any }) {
   const c = d.counts; if (!c) return null; const out = c.total - c.inWar - c.searching - c.eligible; const box = (k: string, v: number) => <span key={k}>{k} <b>{v}</b></span>;
   return <div className="cwb-cnt">{box(L('Toplam üye', 'Members'), c.total)}{box(L('Savaşta', 'In war'), c.inWar)}{box(L('Rakip arayan', 'Searching'), c.searching)}{box(L('Uygun üye', 'Eligible'), c.eligible)}{box(L('Kurulabilecek ekip', 'Teams'), c.teams)}{box(L('Bekleyen üye', 'Waiting'), c.waiting)}{out > 0 && box(L('Uygun olmayan', 'Not eligible'), out)}{(d.priority?.length ?? 0) > 0 && box(L('Savaş kadrosu', 'War squad'), d.priority.length)}</div>;
 }
-export type TeamRow = { k: 'war' | 'queue' | 'ready' | 'wait'; n: number; size: number };
-/** Ekip satırları yalnız sunucudaki gerçek savaş/arama kayıtlarından ve sayaçlardan; kurulmamış ekip "savaşta/arıyor" gösterilmez. */
+export type TeamRow = { k: 'war' | 'queue' | 'ready' | 'wait'; n: number; size: number; ids?: number[]; war?: any };
+/** Ekip satırları yalnız sunucudaki gerçek savaş/arama kayıtlarından ve sayaçlardan; kurulmamış ekip "savaşta/arıyor" gösterilmez. `ids` = o ekibin gerçek üyeleri (sunucu kaydı). */
 export function teamRows(d: any): TeamRow[] {
-  const out: TeamRow[] = []; for (const w of d.actives || []) { const r: number[] = (w.side === 'b' ? w.rosterB : w.rosterA) || []; out.push({ k: 'war', n: r.length || w.size, size: w.size }); } for (const q of d.queues || []) out.push({ k: 'queue', n: (q.roster || []).length, size: q.size });
-  const c = d.counts; if (c) { for (let i = 0; i < Math.min(6, c.teams); i++) out.push({ k: 'ready', n: 5, size: 5 }); if (c.waiting > 0 && c.waiting < 5) out.push({ k: 'wait', n: c.waiting, size: 5 }); } return out;
+  const ids = (l: any): { ids?: number[] } => (Array.isArray(l) && l.length ? { ids: l } : {});
+  const out: TeamRow[] = []; for (const w of d.actives || []) { const r: number[] = (w.side === 'b' ? w.rosterB : w.rosterA) || []; out.push({ k: 'war', n: r.length || w.size, size: w.size, ...ids(r), war: w }); } for (const q of d.queues || []) out.push({ k: 'queue', n: (q.roster || []).length, size: q.size, ...ids(q.roster) });
+  const c = d.counts; if (c) { for (let i = 0; i < Math.min(6, c.teams); i++) out.push({ k: 'ready', n: 5, size: 5, ...ids(c.teamIds?.[i]) }); if (c.waiting > 0 && c.waiting < 5) out.push({ k: 'wait', n: c.waiting, size: 5, ...ids(c.waitIds) }); } return out;
 }
-const TR_TXT: Record<TeamRow['k'], [string, string]> = { war: ['Savaşta', 'In war'], queue: ['Rakip arıyor', 'Searching'], ready: ['Kurulabilir', 'Ready'], wait: ['Uygun üye bekleniyor', 'Waiting for members'] };
+const TR_TXT: Record<TeamRow['k'], [string, string]> = { war: ['Savaşta', 'In war'], queue: ['Rakip aranıyor', 'Searching'], ready: ['Hazırlanıyor', 'Preparing'], wait: ['Uygun üye bekleniyor', 'Waiting for members'] };
+/** Bir üyenin Ekip Durumu bilgisi: üye kaydı, yoksa (klandan ayrılmışsa) savaş kaydı. */
+export function teamMember(d: any, u: number, w?: any): { id: number; name: string; cr: any; power: number | null; level: number | null; ai: boolean } {
+  const m = (d.members || []).find((x: any) => x.userId === u); const p = d.ratings?.[u] ?? m?.rating ?? w?.pw?.[u];
+  return { id: u, name: m?.name || w?.names?.[u] || L('Takım', 'Team'), cr: m?.cr || w?.crs?.[u] || null, power: typeof p === 'number' ? p : null, level: typeof m?.level === 'number' ? m.level : null, ai: u < 0 };
+}
+function TeamInfo({ d, u, onClose }: { d: any; u: number; onClose: () => void }) {
+  /* durum her yenilemede sunucu verisinden yeniden bulunur */
+  const rows = teamRows(d); let n = 0; let row: TeamRow | undefined, no = 0; for (const r of rows) { if (r.k !== 'wait') n++; if (!row && r.ids?.includes(u)) { row = r; no = n; } }
+  const x = teamMember(d, u, row?.war); const st = d.counts?.list?.find((y: any) => y.id === u)?.st; const opp = row?.war ? (row.war.side === 'b' ? row.war.A : row.war.B) : null; const own = u === d.me;
+  const status = row ? L(...TR_TXT[row.k]) : st && ST_TXT[st] ? L(...ST_TXT[st]) : '—'; const line = (k: string, v: React.ReactNode, c = '') => <div><dt>{k}</dt><dd className={c}>{v}</dd></div>;
+  return <Modal onClose={onClose}><div className="cwt"><button type="button" className="cw-ic cwt-x" onClick={onClose} aria-label={L('Kapat', 'Close')}><Ic d={P.x} /></button>
+    <div className="cwt-h"><TLogo cr={x.cr} size={56} /><div><b>{x.name}</b><small className={x.ai ? 'ai' : 'real'}>{x.ai ? L('Yapay zekâ', 'AI') : own ? L('Gerçek oyuncu · Senin takımın', 'Real player · Your team') : L('Gerçek oyuncu', 'Real player')}</small></div></div>
+    <dl>{line(L('Takım gücü', 'Team power'), x.power != null ? x.power.toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB') : '—')}{line(L('Menajer seviyesi', 'Manager level'), x.level ?? '—')}{line(L('Savaş durumu', 'War status'), <>{status}{row && row.k !== 'wait' ? ` · ${L(`Ekip ${no}`, `Team ${no}`)}` : ''}</>, row?.k || '')}{opp?.name && line(L('Rakip klan', 'Opponent clan'), opp.name)}</dl>
+    {own && <button type="button" className="btn full" onClick={() => { onClose(); useStore.getState().go('profile'); }}>{L('Takım profiline git', 'Open team profile')}</button>}</div></Modal>;
+}
 function Teams({ d }: { d: any }) {
-  const [open, setOpen] = useState(false); const c = d.counts; const rows = teamRows(d); let n = 0;
-  return <section className="ko-c cwb-t"><h4>{L('EKİP DURUMU', 'TEAM STATUS')}{c && <button type="button" className="btn sec sm" aria-expanded={open} onClick={() => setOpen((x) => !x)}>{open ? L('Üye durumlarını gizle', 'Hide member status') : L('Üye durumlarını göster', 'Show member status')}</button>}</h4>
+  const [open, setOpen] = useState(false); const [sel, setSel] = useState<number | null>(null); const c = d.counts; const rows = teamRows(d); let n = 0;
+  return <><section className="ko-c cwb-t"><h4>{L('EKİP DURUMU', 'TEAM STATUS')}{c && <button type="button" className="btn sec sm" aria-expanded={open} onClick={() => setOpen((x) => !x)}>{open ? L('Üye durumlarını gizle', 'Hide member status') : L('Üye durumlarını göster', 'Show member status')}</button>}</h4>
     {rows.length === 0 && <p className="ko-n">{L('Şu an savaşta, arayan veya bekleyen ekip yok.', 'No teams in war, searching or waiting.')}</p>}
-    {rows.map((r, i) => <div key={i} className={`cwb-r ${r.k}`}><b>{r.k === 'wait' ? L('Bekleyen üyeler', 'Waiting members') : L(`Ekip ${++n}`, `Team ${n}`)}</b><em>{L(...TR_TXT[r.k])}</em><span className="cwb-i" aria-hidden>{Array.from({ length: r.size }, (_, k) => <svg key={k} className={k < r.n ? 'on' : ''} viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M12 12a4.6 4.6 0 1 0 0-9.2A4.6 4.6 0 0 0 12 12ZM3.6 21.2a8.4 8.4 0 0 1 16.8 0Z" /></svg>)}</span><strong>{r.n}/{r.size}</strong></div>)}
-    {open && c && <div className="cw-stl">{ST_ORD.map((k) => { const l = c.list.filter((x: any) => x.st === k); return l.length ? <div key={k}><b>{L(...ST_TXT[k])} ({l.length})</b><small className="mut">{l.map((x: any) => x.name + (x.ai ? L(' (YZ)', ' (AI)') : '')).join(', ')}</small></div> : null; })}</div>}</section>;
+    {rows.map((r, i) => <div key={i} className={`cwb-r ${r.k}`}><b>{r.k === 'wait' ? L('Bekleyen üyeler', 'Waiting members') : L(`Ekip ${++n}`, `Team ${n}`)}</b><em>{L(...TR_TXT[r.k])}</em>
+      <span className="cwb-l">{Array.from({ length: r.size }, (_, k) => { const u = k < r.n ? r.ids?.[k] : undefined; if (u == null) return <i key={`e${k}`} className={k < r.n ? 'on' : ''} aria-hidden><Ic d={P.user} s={15} /></i>; /* boş kontenjan (eski sunucuda kimlik gelmezse dolu simge) */ const m = teamMember(d, u, r.war); return <button key={u} type="button" className={u === d.me ? 'me' : ''} aria-label={L(`${m.name} takım bilgisi`, `${m.name} team info`)} onClick={() => setSel(u)}><TLogo cr={m.cr} size={26} /></button>; })}</span><strong>{r.n}/{r.size}</strong></div>)}
+    {open && c && <div className="cw-stl">{ST_ORD.map((k) => { const l = c.list.filter((x: any) => x.st === k); return l.length ? <div key={k}><b>{L(...ST_TXT[k])} ({l.length})</b><small className="mut">{l.map((x: any) => x.name + (x.ai ? L(' (YZ)', ' (AI)') : '')).join(', ')}</small></div> : null; })}</div>}
+    </section>{sel != null && <TeamInfo d={d} u={sel} onClose={() => setSel(null)} />}</>; /* pencere kapsayıcının dışında: container-type sabit konumu etkilemesin */
 }
 
 /** Başka ekrandan belirli alt sekmeyle açmak için (bir kez kullanılır). */
