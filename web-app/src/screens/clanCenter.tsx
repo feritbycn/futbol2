@@ -163,9 +163,9 @@ export function Discover({ hasClan, onJoined }: { hasClan: boolean; onJoined: ()
       {list.err && <div className="card row" style={{ gap: 8 }}><span className="sm sp">{list.err}</span><button className="btn sec sm" onClick={() => list.reload()}>{L('Tekrar dene', 'Retry')}</button></div>}
       {!items.length && list.loading && <p className="sm mut" role="status">{L('Klanlar yükleniyor…', 'Loading clans…')}</p>}
       {d && !list.loading && !list.err && d.total === 0 && <p className="card center mut" role="status">{L('Aramana uygun klan bulunamadı.', 'No clan matches your search.')}</p>}
-      <div className="kd-g">{d?.total !== 0 && items.map((c) => { const s = st(c); const free = Math.max(0, c.cap - c.memberCount); return <article key={c.id} className={`kd-c${c.mine ? ' mine' : ''}`}>
+      <div className="kd-g">{d?.total !== 0 && items.map((c) => { const s = st(c); return <article key={c.id} className={`kd-c${c.mine ? ' mine' : ''}`}>
         <button type="button" className="kd-m" onClick={() => look(c)} aria-label={L(`${c.name} klanını incele`, `View ${c.name}`)}>{c.sim ? <SimCrest logo={c.logo} size={46} /> : <Crest id={c.crest} size={46} />}<span className="kd-n"><b>{c.name}</b><small><i>[{c.tag}]</i> {L('Seviye', 'Level')} {c.level}{c.mine && <em>{L('Klanın', 'Your clan')}</em>}</small></span></button>
-        <dl><div><dt>{L('Üye', 'Members')}</dt><dd>{c.memberCount}/{c.cap}</dd></div><div><dt>{L('Boş yer', 'Free')}</dt><dd className={free ? 'g' : 'r'}>{free}</dd></div><div><dt>{L('Haftalık puan', 'Weekly pts')}</dt><dd className="gold">{c.calculating ? '—' : N(c.points)}</dd></div></dl>
+        <dl><div><dt>{L('Toplam üye', 'Total members')}</dt><dd>{c.memberCount}/{c.cap}</dd></div><div><dt>{L('Bu haftaki sıra', 'Rank this week')}</dt><dd><WeekRank rank={c.rank} calc={c.calculating} /></dd></div><div><dt>{L('Haftalık puan', 'Weekly pts')}</dt><dd className="gold">{c.calculating ? '—' : N(c.points)}</dd></div></dl>
         <div className="kd-a">{s.can ? <button type="button" className="btn sm" disabled={cd.active} title={cd.active ? cd.text : undefined} onClick={() => setApplyTo(c)}>{cd.active ? cd.text : s.t}</button> : <span className={`kd-s ${s.c}`}>{s.t}</span>}<button type="button" className="btn sec sm" onClick={() => look(c)}>{L('İncele', 'View')}</button></div></article>; })}</div>
       {d && d.page < d.pages && <button type="button" className="btn sec sm kd-more" disabled={list.loading} onClick={() => setPage(d.page + 1)}>{list.loading ? L('Yükleniyor…', 'Loading…') : L(`Daha fazla göster (${items.length}/${d.total})`, `Show more (${items.length}/${d.total})`)}</button>}
       {items.some((c) => c.sim) && <small className="mut">{L('Listede simülasyon klanları da yer alır; onlara yaptığın başvuru gerçek hesabınla değerlendirilir ve kabul edilirse gerçek üyelik oluşur.', 'The list also includes simulation clans; applications to them are real and create a real membership when accepted.')}</small>}</>}
@@ -181,10 +181,16 @@ export function DiscoverBtn() { const go = useStore((x) => x.go); return <button
 export function ClanSearchBar() {
   const go = useStore((x) => x.go); const [q, setQ] = useState(''); return <form className="kd-top kd-rk" role="search" onSubmit={(e) => { e.preventDefault(); go('clanDiscover', { q: q.trim() }); }}><label className="kd-q"><Icon name="search" size={18} /><input type="search" enterKeyHint="search" maxLength={40} value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Klan adı, TAG veya klan kodu', 'Clan name, TAG or code')} aria-label={L('Klan ara', 'Search clans')} />{q.trim() && <button type="submit" className="kd-go">{L('Ara', 'Search')}</button>}</label><DiscoverBtn /><button type="button" className="btn sec sm kd-fi" aria-label={L('Filtrele', 'Filter')} title={L('Filtrele', 'Filter')} onClick={() => go('clanDiscover', { q: q.trim(), filter: true })}><FIcon /></button></form>;
 }
-/** Klan profilinde ortak bilgi satırları (gerçek/yapay zekâ üye, katılım şartı); G-B-M ve başarı oranı StatCard'dadır. */
-export function ClanFacts({ real, ai, mode, minLevel }: { real: number; ai: number; mode: string; minLevel?: number }) {
+export const MEDAL = ['#f6c647', '#cfd6e4', '#cd8b4a'];
+/** "Bu haftaki sıra" değeri: sunucudaki güncel haftalık sıra; ilk üç altın/gümüş/bronz. */
+export function WeekRank({ rank, calc }: { rank?: number; calc?: boolean }) {
+  if (calc) return <span className="kd-nr">{L('Hesaplanıyor', 'Calculating')}</span>; if (!rank || rank < 1) return <span className="kd-nr">{L('Henüz sıralamada değil', 'Not ranked yet')}</span>;
+  return <span style={rank <= 3 ? { color: MEDAL[rank - 1] } : undefined}>#{rank}</span>;
+}
+/** Klan detayındaki dört bilgi kutusu. Gerçek/yapay zekâ üye ayrımı burada gösterilmez; toplam üye sunucudan gelir. */
+export function ClanFacts({ total, rank, calc, mode, minLevel }: { total: number; rank?: number; calc?: boolean; mode: string; minLevel?: number }) {
   const R = (k: string, v: React.ReactNode) => <div><dt>{k}</dt><dd>{v}</dd></div>;
-  return <dl className="kd-facts">{R(L('Gerçek oyuncu', 'Real players'), real)}{R(L('Yapay zekâ üye', 'AI members'), ai)}{R(L('Katılım', 'Joining'), modeName(mode))}{R(L('En az menajer seviyesi', 'Min manager level'), minLevel || L('Şart yok', 'None'))}</dl>;
+  return <dl className="kd-facts">{R(L('Toplam üye', 'Total members'), total)}{R(L('Bu haftaki sıra', 'Rank this week'), <WeekRank rank={rank} calc={calc} />)}{R(L('Katılım', 'Joining'), modeName(mode))}{R(L('En az menajer seviyesi', 'Min manager level'), minLevel || L('Şart yok', 'None'))}</dl>;
 }
 
 // ------------------------------------------------------------------ GENEL BAKIŞ
@@ -366,7 +372,7 @@ function SimClanView({ c, why, onClose, onApply }: { c: any; why: string; onClos
   return <div className="cl3-modal" role="dialog" aria-modal="true" onClick={onClose}><div className="cl3-sheet" style={{ maxWidth: 520, maxHeight: '92vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
     <div className="row" style={{ gap: 10 }}><SimCrest logo={c.logo} size={56} /><div className="sp" style={{ minWidth: 0 }}><b className="cl3-nm gold" style={{ fontSize: 18 }}>[{c.tag}] {c.name}</b><div className="sm mut">{L('Seviye', 'Level')} {c.level}{c.rank >= 1 ? ` • #${c.rank}` : ''}</div></div><button className="btn sec sm" onClick={onClose} aria-label={L('Kapat', 'Close')}>✕</button></div>
     <p className="sm" style={{ margin: '8px 0' }}>{c.desc}</p>
-    <StatCard s={c.stat} rank={c.calculating ? undefined : c.rank} members={c.memberCount} cap={c.cap} trophies={c.trophies} points={c.calculating ? undefined : c.points} sim />
-    <ClanFacts real={0} ai={c.memberCount} mode={c.joinMode} minLevel={c.minLevel} />
+    <StatCard s={c.stat} members={c.memberCount} cap={c.cap} trophies={c.trophies} points={c.calculating ? undefined : c.points} sim />
+    <ClanFacts total={c.memberCount} rank={c.rank} calc={c.calculating} mode={c.joinMode} minLevel={c.minLevel} />
     <div className="row" style={{ gap: 8, justifyContent: 'flex-end', marginTop: 10 }}><button className="btn sec" onClick={onClose}>{L('Kapat', 'Close')}</button><button className="btn" disabled={!!why} onClick={onApply}>{why || L('Başvur', 'Apply')}</button></div></div></div>;
 }

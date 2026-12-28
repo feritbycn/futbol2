@@ -10,7 +10,7 @@ import { asset } from '../ui/card';
 import { teamLogoPath } from '@fi/shared';
 import { Page } from './main';
 import { ReportBtn, errText, useApi, Status } from './clanv2';
-import { L, ago, RANK_COL, ClanFacts } from './clanCenter';
+import { L, ago, MEDAL, ClanFacts } from './clanCenter';
 import { AiLogo } from './clanAiHire';
 import { validCode, validToken } from '../game/deepLink';
 import { useClanCd } from '../game/clanCooldown';
@@ -65,12 +65,12 @@ export function ClanViewScreen() {
       {(p.token || p.code) && inv.err && <div className="card" role="alert"><b>{L('Davet geçersiz', 'Invalid invite')}</b><p className="sm mut">{L('Bu davet iptal edilmiş, süresi dolmuş ya da klan artık yok. Klanları Keşfet bölümünden arayabilirsin.', 'This invite was revoked, expired or the clan no longer exists. You can browse clans in Discover.')}</p><button className="btn sm" onClick={() => go('clanDiscover')}>{L('Klanları keşfet', 'Discover clans')}</button></div>}
       <Status loading={(c.loading && !d) || (inv.loading && !!(p.token || p.code))} err={cid && c.err !== 'not_found' ? c.err : ''} />{cid !== 0 && c.err === 'not_found' && !c.loading && <div className="card sm" role="alert">{L('Bu klan artık yok. Dağılmış ya da kapatılmış olabilir.', 'This clan no longer exists.')}</div>}
       {d && <>
-        <div className="cl3-card" style={{ minWidth: 0 }}><div className="row cl3-head" style={{ gap: 10, flexWrap: 'wrap', minWidth: 0 }}><Crest id={d.crest} size={52} /><div className="sp" style={{ minWidth: 0, flex: '1 1 160px' }}><b className="cl3-nm" style={{ fontSize: 18, color: d.rank <= 3 ? RANK_COL[d.rank - 1] : undefined }}>[{d.tag}] {d.name}</b>
+        <div className="cl3-card" style={{ minWidth: 0 }}><div className="row cl3-head" style={{ gap: 10, flexWrap: 'wrap', minWidth: 0 }}><Crest id={d.crest} size={52} /><div className="sp" style={{ minWidth: 0, flex: '1 1 160px' }}><b className="cl3-nm" style={{ fontSize: 18, color: d.rank <= 3 ? MEDAL[d.rank - 1] : undefined }}>[{d.tag}] {d.name}</b>
           <div className="sm mut">{L('Seviye', 'Level')} {d.level} • {modeLbl(d.joinMode)}{d.minLevel ? ` • ${L('min. menajer sv.', 'min mgr lv.')} ${d.minLevel}` : ''}</div></div>
           <div className="row" style={{ gap: 6, flexShrink: 0 }}><ReportBtn kind="clan" target={d.id} label={L('⚑', '⚑')} /></div></div>
           {inv.d?.inviterName && <div className="sm" style={{ marginTop: 6 }}>{L('Davet eden', 'Invited by')}: <b>{inv.d.inviterName}</b></div>}</div>
-        <StatCard s={d.stat} rank={d.calculating ? undefined : d.rank} members={d.memberCount} cap={d.cap} trophies={d.trophies ?? d.cups?.length} points={d.calculating ? undefined : d.points} treasury={d.viewer?.mine ? d.treasury : undefined} sim={!!d.sim} />
-        <ClanFacts real={d.realCount ?? d.members.length} ai={d.aiCount || 0} mode={d.joinMode} minLevel={d.minLevel} />
+        <StatCard s={d.stat} members={d.memberCount} cap={d.cap} trophies={d.trophies ?? d.cups?.length} points={d.calculating ? undefined : d.points} treasury={d.viewer?.mine ? d.treasury : undefined} sim={!!d.sim} />
+        <ClanFacts total={d.memberCount} rank={d.rank} calc={d.calculating} mode={d.joinMode} minLevel={d.minLevel} />
         <div className="cl3-tabs sm">{([['info', 'Genel Bakış', 'Overview'], ['members', 'Üyeler', 'Members'], ['ach', 'Başarılar', 'Achievements'], ['rec', 'Kayıtlar', 'Records']] as const).map(([k, a, b]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{L(a, b)}</button>)}</div>
         {tab === 'info' && <div className="cl3-split"><div className="cl3-card"><b className="sm gold">{L('AÇIKLAMA', 'DESCRIPTION')}</b><ClampText text={d.desc || L('Henüz açıklama eklenmemiş.', 'No description yet.')} /></div></div>}
         {tab === 'members' && <div className="cl3-list">{!d.members.length && <p className="sm mut">{L('Üye listesi paylaşılmıyor.', 'Member list is not shared.')}</p>}{d.members.slice().sort((a: any, b: any) => (a.role === 'leader' ? -1 : 0) - (b.role === 'leader' ? -1 : 0) || b.lastActive - a.lastActive).map((m: any) => <div className="cl3-row" key={m.userId}><span className={m.online ? 'dot on' : 'dot'} aria-hidden /><div className="sp" style={{ minWidth: 0 }}><b className="cl3-nm">{m.name} <small className="mut">[{d.tag}]</small></b><small className="mut">{roleLbl(m.role)} • {L('Sv', 'Lv')}. {m.level} • {m.online ? L('çevrimiçi', 'online') : ago(m.lastActive)}</small></div></div>)}{(d.aiMembers || []).map((m: any) => <div className="cl3-row" key={`ai${m.name}`}><AiLogo logo={m.logo} size={26} /><div className="sp" style={{ minWidth: 0 }}><b className="cl3-nm">{m.name}</b><small className="mut">{L('Yapay zekâ takımı', 'AI team')} • {L('Güç', 'Power')} {m.power}</small></div></div>)}</div>}

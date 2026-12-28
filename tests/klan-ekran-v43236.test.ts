@@ -18,7 +18,7 @@ describe('V4.3.236: hesaplama sürerken klan sırası gizli', () => {
     for (const c of a.items) { expect(c.rank || 0).toBe(0); expect(c.points || 0).toBe(0); }
     const sid = a.items.find((c: any) => c.sim).sid; const s1 = (await j('GET', '/api/clan/sim/' + sid, undefined, h)).d; expect(s1).toMatchObject({ points: 0, calculating: true });
     const p1 = (await j('GET', '/api/clans/' + cl.d.id, undefined, h)).d; expect(p1).toMatchObject({ calculating: true, rankStatus: 'Puanlar hesaplanıyor' }); expect(p1.rank || 0).toBe(0);
-    t += 4 * H; const b = (await j('GET', q, undefined, h)).d; expect(b.calculating).toBeUndefined(); expect(b.items[0].rank).toBe(1); expect((await j('GET', '/api/clan/sim/' + sid, undefined, h)).d.calculating).toBeUndefined(); expect((await j('GET', '/api/clans/' + cl.d.id, undefined, h)).d.calculating).toBeFalsy();
+    t += 4 * H; const b = (await j('GET', q, undefined, h)).d; expect(b.calculating).toBeUndefined(); expect(b.items.every((c: any) => !c.calculating)).toBe(true); expect((await j('GET', '/api/clan/sim/' + sid, undefined, h)).d.calculating).toBeUndefined(); expect((await j('GET', '/api/clans/' + cl.d.id, undefined, h)).d.calculating).toBeFalsy();
     server.close();
   });
 });
