@@ -91,7 +91,7 @@ export function ClanHub() {
         {tab === 'invite' && <InvitesPanel clan={{ ...clan, memberCount: Object.keys(clan.members || {}).length, cap: clan.cap }} />}
         {tab === 'wars' && <><ClanWars clan={clan} onChange={refresh} /></>}
         {tab === 'tournaments' && <Tournaments clan={clan} onChange={refresh} />}
-        {tab === 'chat' && <ChatV3 effect={me.d.effect} />}
+        {tab === 'chat' && <ChatV3 effect={me.d.effect} onTab={setTab} />}
         {tab === 'news' && <NewsV3 clan={clan} onTab={setTab} />}
         {tab === 'donate' && <DonationCenter />}
         {tab === 'finance' && <><AiFinanceCard onLedger={() => go('clanLedger')} /><div className="cl3-card"><h4>{t('v2.vault')}</h4><div className="gold" style={{ fontSize: 22, fontWeight: 700 }}>{money(clan.balance)}</div><div className="sm mut">{t('v2.myWallet')}: {money(me.d.wallet?.balance || 0)} · 💎 {me.d.wallet?.diamonds || 0}</div><div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}><button className="btn sm" onClick={() => go('clanLedger')}>{t('v2.ledger')}</button><button className="btn sec sm" onClick={() => go('clanTasks')}>{t('v2.tasksFinance')}</button></div></div><FinanceCenter /></>}

@@ -64,7 +64,7 @@ const Crest18 = ({ id, size = 18 }: { id: string; size?: number }) => { const s 
 import { VarIcon, LiveIcon } from './VarIcon';
 import * as NL from '../game/notifLog';
 import * as EL from '../game/errlog';
-import { FxName } from './FxName';
+import { FxName, RankCup } from './FxName';
 import { RoleTag } from './RoleTag';
 import { getSess } from '../game/online';
 import * as ST from '../game/starter';
@@ -157,7 +157,7 @@ export function ProfileBar() {
       <div className="hdr-club"><button className="hc-team" onClick={() => go('profile')} aria-label={tr0(s) ? 'Profili aç' : 'Open profile'} title={s.club.name}><span className="hc-emb"><Emblem club={s.club} size={36} /></span><i className="hc-lv">Lv.{s.managerLevel}</i></button>
         <span className="pb-id"><button className="hc-l1" onClick={() => go('profile')} title={s.club.name}><FxName kind="user" id={getSess()?.id} badge={false}><b>{s.club.name}</b></FxName></button>
           <RoleTag uid={getSess()?.id} />
-          <button className="hc-l2" hidden={isOff('clan')} onClick={() => go('clan')} title={s.clan ? s.clan.name : (tr0(s) ? 'Klan yok' : 'No clan')}>{s.clan ? <><Crest id={s.clan.crest} size={13} /><FxName kind="clan" id={Number(s.clan.id) || null}>{s.clan.name}</FxName></> : <span className="mut">{tr0(s) ? 'Klan yok' : 'No clan'}</span>}</button><HdrXp xp={s.xp} level={s.managerLevel} tr={tr0(s)} /></span></div>
+          <span className="hc-l2w"><RankCup id={Number(s.clan?.id) || null} /><button className="hc-l2" hidden={isOff('clan')} onClick={() => go('clan')} title={s.clan ? s.clan.name : (tr0(s) ? 'Klan yok' : 'No clan')}>{s.clan ? <><Crest id={s.clan.crest} size={13} /><FxName kind="clan" id={Number(s.clan.id) || null} icon={false} badge={false}>{s.clan.name}</FxName></> : <span className="mut">{tr0(s) ? 'Klan yok' : 'No clan'}</span>}</button></span><HdrXp xp={s.xp} level={s.managerLevel} tr={tr0(s)} /></span></div>
       <HeaderCaps />
       <div className="hdr-bal"><Capsule kind="gold" icon="coin" img={BAL_ICON.gold} label="Altın" value={compactGem(s.money)} full={`${fullNum(s.money)} Altın`} onOpen={() => go('market', { tab: 'altin' })} /><Capsule kind="gem" icon="gem" img={BAL_ICON.diamond} label="Elmas" value={compactGem(s.diamonds)} full={`${fullNum(s.diamonds)} Elmas`} onOpen={() => go('market', { tab: 'elmas' })} /></div>
       {(() => { const pn = V34.activeCount(s); return <button className="rbtn hdr-proc" onClick={() => go('processes')} aria-label={tr0(s) ? `İşlemler (${pn})` : `Processes (${pn})`}><Icon name="clock" size={18} />{pn > 0 && <i className="dot dot-b">{pn > 99 ? '99+' : pn}</i>}</button>; })()}

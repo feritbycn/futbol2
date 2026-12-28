@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
 import { api } from '../game/online';
-import { Modal } from '../ui/common';
+import { Icon, Modal } from '../ui/common';
 import { GIcon } from '../ui/GIcon';
 import { PrioIcon, type usePriority } from '../ui/ClanBadges';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -116,15 +116,13 @@ export function AiFinanceCard({ onLedger }: { onLedger?: () => void } = {}) {
       <div className="fz-m"><span>{KI('13_sonraki_odeme', 40)}</span><div><small>Sonraki ödeme</small><b className="fz-dt">{d.nextDue ? dtf(d.nextDue) : '—'}</b>{d.nextAmount > 0 && <small>{N(d.nextAmount)} Altın</small>}</div></div>
       <div className="fz-m"><span>{KI('14_toplam_odenen', 40)}</span><div><small>Toplam ödenen</small><b>{N(d.total)}<em> Altın</em></b><small>Tüm zamanlar</small></div></div>
     </div>
-    <div className={`fz-pay ${bal.enough ? 'ok' : 'low'}`}>
-      <span className="fz-pi">{KI('15_odeme_yontemi', 34)}</span>
-      <div className="fz-pt"><small>Ödeme yöntemi</small><b>{L(...(M.find((m) => m[0] === d.payMethod)?.slice(1) as [string, string] || ['Klan kasası', 'Clan treasury']))}</b></div>
-      <div className="fz-pb"><b>{bal.enough ? 'Ödeme için bakiye yeterli' : 'Ödeme için bakiye yetersiz'}</b>
-        {!bal.enough && <small>Eksik tutar: {N(bal.shortfall)} Altın</small>}
-        {bal.afterNext != null && bal.enough && <small>Sonraki ödeme sonrası tahmini bakiye: {N(bal.afterNext)} Altın (diğer işlemler hariç)</small>}
-        {!d.autoPay && <small>Otomatik tahsilat şu an kapalı.</small>}</div>
+    <div className="fz-2">
+      <section className="fz-mt"><h4>Ödeme yöntemi</h4><div role="radiogroup" aria-label={L('Ödeme yöntemi', 'Payment method')}>{M.filter((m) => m[0] === d.payMethod || (d.isLeader && (m[0] === 'treasury' || d.personalPay))).map(([m, a, b]) => <button key={m} type="button" role="radio" aria-checked={d.payMethod === m} disabled={!d.isLeader} className={d.payMethod === m ? 'on' : ''} onClick={() => { if (d.payMethod !== m) void pick(m); }}><i aria-hidden />{L(a, b)}</button>)}</div><small className="mut">{d.isLeader ? L('Başka üyelerin bakiyesinden asla ödeme alınmaz.', "Other members' balances are never charged.") : L('Ödeme yöntemini yalnız klan başkanı değiştirebilir.', 'Only the clan leader can change this.')}</small></section>
+      <section className={`fz-st ${bal.enough ? 'ok' : 'low'}`}><b><Icon name={bal.enough ? 'check' : 'warn'} size={22} /> {bal.enough ? 'Ödeme için bakiye yeterli' : 'Ödeme için bakiye yetersiz'}</b>
+        <div><small>Sonraki ödeme tutarı</small><strong>{d.nextAmount > 0 ? `${N(d.nextAmount)} Altın` : '—'}</strong></div>
+        {bal.enough ? bal.afterNext != null && <div><small>Ödeme sonrası tahmini bakiye (diğer işlemler hariç)</small><strong className="gold">{N(bal.afterNext)} Altın</strong></div> : <div><small>Eksik tutar</small><strong className="bad">{N(bal.shortfall)} Altın</strong></div>}
+        {!d.autoPay && <small>Otomatik tahsilat şu an kapalı.</small>}</section>
     </div>
-    {d.isLeader && <div className="aih-pm" role="radiogroup" aria-label={L('Ödeme yöntemi', 'Payment method')}>{M.filter((m) => m[0] === 'treasury' || d.personalPay).map(([m, a, b]) => <button key={m} role="radio" aria-checked={d.payMethod === m} className={d.payMethod === m ? 'on' : ''} onClick={() => void pick(m)}>{L(a, b)}</button>)}<small className="mut">{L('Başka üyelerin bakiyesinden asla ödeme alınmaz.', "Other members' balances are never charged.")}</small></div>}
     {d.pending.length > 0 && <div className="aih-pend"><b>{L('Ödeme bekleyen takımlar (pasif)', 'Teams awaiting payment (passive)')}</b>{d.pending.map((p: any, i: number) => <div key={i} className="sm">{p.name} • {N(p.weekly)} {L('Altın', 'Gold')}</div>)}<button className="btn sm" onClick={() => void payNow()}>{L('Şimdi ödemeyi dene', 'Try payment now')}</button><small className="mut">{L('Pasif takım klandan çıkarılmaz; yeni savaşlara katılamaz. Ödeme yapılınca otomatik aktif olur.', 'Passive teams stay in the clan but cannot join new wars until paid.')}</small></div>}
     {d.rows.length > 0 && <div className="fz-tbl" role="table" aria-label="Yapay zekâ takımları">
       <div className="fz-th" role="row"><span>Takım</span><span className="r">Haftalık maaş</span><span>Son ödeme</span><span>Sonraki ödeme</span><span>Durum</span></div>

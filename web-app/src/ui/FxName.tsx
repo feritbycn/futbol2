@@ -22,6 +22,14 @@ export function FxName({ kind, id, children, className, badge = true, icon = tru
     {n > 0 && SPARKS.slice(0, n).map(([l, t, d], i) => <i key={i} className="fx-sp" aria-hidden style={{ left: `${l}%`, top: `${t}%`, animationDelay: `${d}s` }} />)}
   </span>;
 }
+/** Geçen haftanın derece rozeti tek başına (Genel Bakış kimlik kartında klan adının ALTINDA). Derece yoksa hiçbir şey çizilmez. */
+export function LastWeekBadge({ kind, id }: { kind: 'user' | 'clan'; id?: number | null }) { const tier = useRankFx((s) => tierOf(s, kind, id)); return tier ? <em className="fx-lbl" data-tier={tier}>{LASTWK[tier]}</em> : null; }
+/** Üst bar: uzun rozet yazısı yerine yalnız kupa; dokununca derece bilgisi açılır. */
+export function RankCup({ id }: { id?: number | null }) {
+  const tier = useRankFx((s) => tierOf(s, 'clan', id)); const [open, setOpen] = useState(false); useEffect(() => { if (!open) return; const t = setTimeout(() => setOpen(false), 4000); return () => clearTimeout(t); }, [open]);
+  if (!tier) return null;
+  return <span className="hc-cupw"><button type="button" className={`hc-cup t${tier}`} aria-expanded={open} aria-label={LASTWK[tier]} onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}><Cup /></button>{open && <span className="hc-xpt" role="status">{LASTWK[tier]}</span>}</span>;
+}
 /** Klan TAG'i: efekt yalnız KLANIN haftalık sırasından gelir ve klanın bütün üyelerinde aynıdır. Takım adı efekti (bireysel sıra) ve yetkili rozeti bundan bağımsızdır.
  *  Uzun listelerde (sohbet) parıltı yalnız opaklıkla canlanır; metin sabit kalır, okunabilirlik bozulmaz. */
 export function FxTag({ id, tag, onClick, className }: { id?: number | null; tag?: string | null; onClick?: () => void; className?: string }) {
