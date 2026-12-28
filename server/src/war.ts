@@ -19,7 +19,7 @@ export interface WarClan {
   /** Çoklu savaş: her ekip kendi kimliği, kadrosu ve kuyruğuyla ayrı bekler (kadrolar kesişmez). */
   queues?: { id: string; size: S.WarSize; roster: number[]; at: number; auto?: boolean; paid?: boolean; tid?: string; name?: string }[];
   /** Yapay zekâ yönetimi: bir sonraki otomatik ekip zamanı ve son rakip (arka arkaya aynı rakip azaltılır). */
-  autoNext?: number; lastOpp?: number; /** V4.3.193: ücretli otomatik savaş için sonraki ekip zamanı */ awNext?: number;
+  autoNext?: number; lastOpp?: number; /** V4.3.240: son rakipler (en yeni sonda) — çeşitlilik için */ opps?: number[]; /** V4.3.193: ücretli otomatik savaş için sonraki ekip zamanı */ awNext?: number;
 }
 export interface ClanCard { id: string; comp: 'war' | 'tourney'; kind: 'red' | 'secondYellow'; matches: number; at: number; appeal?: S.AppealResult; /** V4.3.207: cezayı alan futbolcu (eski kayıtlarda yok) */ playerId?: string; name?: string }
 /** V4.3.181: gerçek oyuncunun maç etkileri (sunucu hesaplar; istemci her maç için bir kez uygular). */
@@ -51,6 +51,10 @@ const RECENT_ADMIN = 300;
 type ClanCache = Map<number, Clan>;
 /** V4.3.197: ücretli Otomatik Savaş ekibi, normal "Rakip Ara" gibi önce görünür bir arama aşamasından geçer; bu süre dolmadan eşleşmez. */
 export const PAID_SEARCH_MIN_MS = 0;
+/** Kaç son rakip hatırlanır. */
+export const OPP_MEMORY = 12;
+/** 0 = yakında karşılaşılmadı … 1 = son rakip. */
+const seenRate = (v: WarClan, id: number): number => { const l = v.opps || (v.lastOpp ? [v.lastOpp] : []); const i = l.lastIndexOf(id); return i < 0 ? 0 : 1 - (l.length - 1 - i) / OPP_MEMORY; };
 type Q = NonNullable<WarClan['queues']>[number];
 export type MemberState = 'eligible' | 'war' | 'queue' | 'leaving' | 'optout' | 'inactive' | 'aiOff';
 export class WarService {
@@ -339,7 +343,7 @@ export class WarService {
         if (!q.length) continue;
         // Seçilen kadronun gücü esas alınır: ilk pencerede en dar fark/seviye, sonra genişler; çok daha güçlü rakip hiçbir zaman eşleşmez. (Eski lig kademesi eşleştirmeyi etkilemez.)
         const win = (age: number) => (age < wc.win1Ms ? { pct: wc.pct1, lvl: wc.lvl1 } : age < 300_000 ? { pct: wc.pct2, lvl: wc.lvl2 } : { pct: wc.pct2 * 1.5, lvl: 99 });
-        q.sort((x, y) => Number(x.auto) - Number(y.auto) || x.at - y.at || x.id - y.id); const used = new Set<string>(); // gerçek kullanıcıların kurduğu ekipler önce
+        const hasSim = clans.some((c) => c.id < 0), early = new Set<string>(); q.sort((x, y) => Number(y.id > 0) - Number(x.id > 0) || Number(x.auto) - Number(y.auto) || x.at - y.at || x.id - y.id); const used = new Set<string>(); // gerçek kullanıcıların kurduğu ekipler önce
         const create = async (a: E, b: { c: Clan; roster: number[]; strength: number; auto: boolean }) => {
           const n = ((await this.store.kvGet('warnext')) as number | undefined) || 1; await this.store.kvPut('warnext', n + 1); const id = `W${n}`; const sim = a.id < 0 || b.c.id < 0;
           const w: War = { id, size, a: a.id, b: b.c.id, rosterA: a.roster, rosterB: b.roster, strengthA: a.strength, strengthB: b.strength, status: 'scheduled', createdAt: now, lockAt: now + wc.lockMs, startAt: now + wc.lockMs, endAt: now + wc.lockMs + wc.durationMs, matches: [], cl: { a: lite(a.c)!, b: lite(b.c)! }, ...(sim ? { sim: true } : {}), ...(a.auto && b.auto ? { auto: true } : {}), ...(a.paid || (b as any).paid ? { aw: { ...(a.paid ? { a: true } : {}), ...((b as any).paid ? { b: true } : {}) } } : {}) };
@@ -347,18 +351,23 @@ export class WarService {
           try { void Promise.resolve(this.onPair?.(w, { a: a.c.name, b: b.c.name })).catch(() => undefined); } catch { /* bildirim hatası eşleşmeyi bozmaz */ }
           return w;
         };
-        const finish = async (id: number, qid: string | null, opp: Clan, w: War) => { const v = this.rollWc(await this.wc(id)); v.queues = this.qs(v).filter((z) => z.id !== qid); delete v.queue; v.dayCount++; v.lastOpp = opp.id; await this.putWc(id, v); wcs.set(id, v); if (id > 0) await this.clans.news(id, 'war_scheduled', { warId: w.id, size, startAt: w.startAt, opponent: opp.name, opponentId: opp.id, ...(qid ? { teamId: qid } : {}) }); };
+        const finish = async (id: number, qid: string | null, opp: Clan, w: War) => { const v = this.rollWc(await this.wc(id)); v.queues = this.qs(v).filter((z) => z.id !== qid); delete v.queue; v.dayCount++; v.opps = [...(v.opps || (v.lastOpp ? [v.lastOpp] : [])), opp.id].slice(-OPP_MEMORY); v.lastOpp = opp.id; await this.putWc(id, v); wcs.set(id, v); if (id > 0) await this.clans.news(id, 'war_scheduled', { warId: w.id, size, startAt: w.startAt, opponent: opp.name, opponentId: opp.id, ...(qid ? { teamId: qid } : {}) }); };
         for (const a of q) {
-          if (used.has(a.key)) continue; const age = now - a.at; if (a.paid && age < PAID_SEARCH_MIN_MS) continue; let best: E | null = null, bd = Infinity;
+          if (used.has(a.key)) continue; const age = now - a.at; if (a.paid && age < PAID_SEARCH_MIN_MS) continue; let best: E | null = null, bd = Infinity, bestStale = false; let alt: Awaited<ReturnType<WarService['idleSim']>> = null;
+          /* V4.3.240: gerçek klan – gerçek klan her zaman önce (son 2 rakipten biri değilse). Yapay zekâ klanı, gerçek klan simAfterMs kadar beklemeden rakip olamaz; bekleme süresi AYNIDIR. */
           for (const b of q) {
-            if (b.key === a.key || used.has(b.key) || b.id === a.id || (b.paid && now - b.at < PAID_SEARCH_MIN_MS)) continue; const w1 = win(Math.max(age, now - b.at));
-            const diff = Math.abs(a.strength - b.strength); const base = Math.max(a.strength, b.strength) || 1; if ((diff / base) * 100 > w1.pct) continue; if (base / Math.max(1, Math.min(a.strength, b.strength)) > wc.maxRatio) continue;
-            if (Math.abs((a.c.centerLevel || 1) - (b.c.centerLevel || 1)) > w1.lvl) continue; const d = diff + (a.v.lastOpp === b.id || b.v.lastOpp === a.id ? 5 : 0); if (d < bd) { bd = d; best = b; }
+            if (b.key === a.key || used.has(b.key) || b.id === a.id || (b.paid && now - b.at < PAID_SEARCH_MIN_MS)) continue; const w1 = win(Math.max(age, now - b.at)); const rr = a.id > 0 && b.id > 0; const mixed = a.id > 0 !== b.id > 0;
+            if (mixed && hasSim && now - (a.id > 0 ? a.at : b.at) < wc.simAfterMs) continue;
+            const diff = Math.abs(a.strength - b.strength); const base = Math.max(a.strength, b.strength) || 1; if ((diff / base) * 100 > (rr ? Math.max(w1.pct, wc.pct2 * 1.5) : w1.pct)) continue; if (base / Math.max(1, Math.min(a.strength, b.strength)) > wc.maxRatio) continue;
+            if (!rr && Math.abs((a.c.centerLevel || 1) - (b.c.centerLevel || 1)) > w1.lvl) continue; const stale = rr && ((a.v.opps || [a.v.lastOpp]).slice(-2).includes(b.id) || (b.v.opps || [b.v.lastOpp]).slice(-2).includes(a.id));
+            const d = diff + (rr && !stale ? 0 : 1000) + (stale ? 200 : 0) + Math.max(seenRate(a.v, b.id), seenRate(b.v, a.id)) * 100; if (d < bd) { bd = d; best = b; bestStale = stale; }
           }
+          /* aynı iki gerçek klan arka arkaya eşleşmesin: önce farklı rakip aranır, bulunamazsa yine eşleşirler */
+          if (best && bestStale && hasSim && wc.simEnabled && Math.max(age, now - best.at) < wc.simAfterMs * 3) { if (Math.min(age, now - best.at) < wc.simAfterMs) continue; alt = await this.idleSim(a, size, clans, wcs, wc, now, false); if (alt) { early.add(best.key); best = null; } /* ayrılan diğer gerçek klan da aynı turda farklı rakip alır, beklemede kalmaz */ }
           if (best) { const b = best; used.add(a.key); used.add(b.key); const w = await create(a, b); if (a.id > 0 && b.id > 0) await this.bumpStat('real'); await finish(a.id, a.qid, b.c, w); await finish(b.id, b.qid, a.c, w); if (a.paid) await this.paidStarted(a.id, w.id); if (b.paid) await this.paidStarted(b.id, w.id); made.push(w.id); continue; }
           // Gerçek rakip bulunamadı: yeterince beklediyse benzer güçte, o an boşta olan yapay zekâ klanı kullanılır (admin ayarına bağlı). Yapay zekâ klanı da aynı günlük ve eş zamanlı savaş sınırlarına uyar.
           const st = ((await this.store.kvGet('warsim:stat')) as { real: number; sim: number } | undefined) || { real: 0, sim: 0 }; const share = st.real + st.sim ? (st.sim / (st.real + st.sim)) * 100 : 0; const after = a.paid ? (share > wc.simShare ? wc.simAfterMs * 2 : wc.simAfterMs) : a.auto ? 600_000 : share > wc.simShare ? wc.simAfterMs * 2 : wc.simAfterMs;
-          if (!wc.simEnabled || age < after) continue; const opp = await this.idleSim(a, size, clans, wcs, wc, now, age >= after * 3); if (!opp) continue;
+          if (!alt && (!wc.simEnabled || (age < after && !early.has(a.key)))) continue; const opp = alt || (await this.idleSim(a, size, clans, wcs, wc, now, age >= after * 3)); if (!opp) continue;
           const w = await create(a, opp); await finish(a.id, a.qid, opp.c, w); await finish(opp.c.id, null, a.c, w); if (a.paid) await this.paidStarted(a.id, w.id); if (a.id > 0 && !a.auto) await this.bumpStat('sim'); made.push(w.id); used.add(a.key);
         }
       }
@@ -375,7 +384,7 @@ export class WarService {
       const busy = await this.busyOf(c.id); const free = Object.keys(c.members).map(Number).filter((u) => !busy.includes(u)); if (free.length < size) continue;
       const rated = (await Promise.all(free.map(async (u) => ({ u, d: Math.abs((await this.rating(u)) - a.strength) })))).sort((x, y) => x.d - y.d || y.u - x.u); const roster = rated.slice(0, size).map((x) => x.u); const strength = await this.rosterStrength(roster);
       const hi = Math.max(strength, a.strength), lo = Math.max(1, Math.min(strength, a.strength)); if (hi / lo > wc.maxRatio) continue; if (!wide && ((hi - lo) / hi) * 100 > wc.pct2) continue;
-      const d = hi - lo + act * 3 + (a.v.lastOpp === c.id ? 5 : 0) + (h32(`${c.id}:${now}`) % 100) / 100; if (d < bd) { bd = d; best = { c, roster, strength, auto: false }; }
+      /* V4.3.240: güç sınırları aynı; uygunlar arasından yakında karşılaşılmayan ve rastgele seçilir (hep aynı isimler gelmesin) */ const d = (hi - lo) * 0.5 + act * 3 + seenRate(a.v, c.id) * 100 + (h32(`${c.id}:${a.id}:${now}`) % 1000) / 100; if (d < bd) { bd = d; best = { c, roster, strength, auto: false }; }
     }
     return best;
   }
