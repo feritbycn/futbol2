@@ -25,7 +25,7 @@ export class ClanFacilities {
   private settleJob(d: CFac) { if (d.job && this.now() >= d.job.readyAt) { d.levels[d.job.fac] = Math.max(d.levels[d.job.fac] || 0, d.job.level); delete d.job; return true; } return false; }
   /** Haftalık bakım: kasa karşılıyorsa tek ödeme (hafta anahtarı idempotent); karşılamazsa faydalar askıya alınır. */
   private async upkeep(c: Clan, d: CFac) {
-    const wk = Math.floor(this.now() / WEEK); if (d.paidWeek === 0) d.paidWeek = wk; let changed = false;
+    const wk = Math.floor(this.now() / WEEK); let changed = false; if (d.paidWeek === 0) { d.paidWeek = wk; changed = true; /* başlangıç haftası kaydedilmezse bakım hiç tahsil edilmeyebiliyordu */ }
     for (let w = d.paidWeek + 1; w <= wk && w <= d.paidWeek + 8; w++) { const due = upkeepOf(d.levels); if (due <= 0) { d.paidWeek = w; changed = true; continue; } const r = await this.clans.debitPublic(c, due, `facupk:${c.id}:${w}`, 'facility:upkeep', 'Tesis bakım gideri', { reserve: false }); if (r === 'ok' || r === 'dup') { d.paidWeek = w; d.unpaid = 0; changed = true; } else { d.unpaid = wk - d.paidWeek; changed = true; break; } }
     if (wk - d.paidWeek > 8) d.paidWeek = wk - 8; return changed;
   }
@@ -33,8 +33,11 @@ export class ClanFacilities {
     const d = await this.doc(clanId); this.settleJob(d); const L = (k: string) => (d.unpaid > 0 ? 0 : d.levels[k] || 0); const st: Record<string, number> = (await (this.clans as any).staffStars?.(clanId)) || {}; // personel: yıldız başına küçük ekonomik/hizmet çarpanı
     return { practice: 1 + 0.04 * L('training'), repair: (1 - 0.03 * L('medical')) * (1 - 0.04 * (st.stadium || 0)), analysis: L('analysis') + (st.analysis || 0), media: 1 + 0.05 * L('media') + 0.03 * (st.press || 0), slots: 3 + Math.floor(L('hall') / 2), demand: (1 + 0.02 * L('fan')) * (1 + 0.02 * (st.fan || 0)), sponsor: (1 + 0.03 * L('sponsor')) * (1 + 0.03 * (st.sponsor || 0)), suspended: d.unpaid > 0 };
   }
+  /** Haftalık bakım + biten iş, klan kilidi içinde (sayfa açılışı ve saatlik görev aynı haftayı iki kez tahsil edemez). */
+  async settleClan(id: number): Promise<void> { await this.clans.run(async () => { const c = await this.clans.getPublic(id); if (!c) return; const d = await this.doc(id); const a = this.settleJob(d); const b = await this.upkeep(c, d); if (a || b) await this.put(id, d); }); }
+  async tick() { for (const e of await this.store.kvList('cfac:')) await this.settleClan(Number(String(e.key).split(':').pop())); }
   async view(uid: number): Promise<any | Err> {
-    const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id); const a = this.settleJob(d); const b = await this.upkeep(c, d); if (a || b) { await this.put(c.id, d); if (b) await this.clans.savePublic(c); }
+    const c0 = await this.clans.clanIdOf(uid); if (!c0) return { error: 'no_clan' }; await this.settleClan(c0); const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id);
     const ci = await this.clans.centerInfo(c); const role = c.members[uid].role;
     const rows = FACILITIES.map((id) => { if (id === 'center') return { id, level: ci.level, max: ci.maxLevel, cost: ci.cost, ms: 0, busy: false, benefit: `Üye kapasitesi ${ci.cap}${ci.nextCap ? ` → ${ci.nextCap}` : ''}` }; const lv = d.levels[id] || 0; const bn = BENEFIT[id]; return { id, level: lv, max: FAC_MAX, cost: lv < FAC_MAX ? facCost(lv) : null, ms: facMs(lv), busy: d.job?.fac === id, now: +(lv * bn.per).toFixed(3), next: lv < FAC_MAX ? +((lv + 1) * bn.per).toFixed(3) : null, unit: bn.unit }; });
     return { facilities: rows, job: d.job || null, upkeepWeekly: upkeepOf(d.levels), suspended: d.unpaid > 0, canManage: S.can(role, 'facility'), log: d.log.slice(-15).reverse(), openProposal: c.proposals.some((p) => p.status === 'open' && p.payload?.fac), note: 'Faydalar ekonomik/hizmet niteliğindedir; resmi sportif güç satılmaz.' };

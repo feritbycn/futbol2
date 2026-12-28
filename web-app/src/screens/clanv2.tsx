@@ -362,24 +362,24 @@ export function DonateCard({ d, avail, treasury, amt, setAmt, act }: { d?: any; 
 }
 
 const FILTERS = ['all', 'ad', 'donation', 'task', 'ticket', 'sponsor', 'tournament', 'expense'];
-const SRC: Record<string, string> = { ad: 'Reklam desteği', donation: 'Bağış', task: 'Görev', ticket: 'Bilet', sponsor: 'Sponsor', tournament: 'Turnuva', prize: 'Ödül', expense: 'Harcama', reversal: 'Düzeltme' };
 export function FinanceCenter() {
   const f = useApi<any>('/api/clan/finance/summary', []); const [open, setOpen] = useState(false); const fmt = (n: number) => n.toLocaleString('tr-TR'); const d = f.d;
   const dl = async () => { const s = getSess(); try { const r = await fetch(serverUrl() + '/api/clan/ledger/export', { headers: s ? { authorization: `Bearer ${s.token}` } : {} }); if (!r.ok) return; const u = URL.createObjectURL(await r.blob()); const el = document.createElement('a'); el.href = u; el.download = 'klan-kasa.csv'; el.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); } catch { /* çevrimdışı */ } };
-  const days: any[] = d?.daily || []; const max = Math.max(1, ...days.map((x) => Math.max(x.in, x.out))); const cats: any[] = d?.categories || []; const cmax = Math.max(1, ...cats.map((x) => x.in + x.out));
+  const days: any[] = d?.daily || []; const max = Math.max(1, ...days.map((x) => Math.max(x.in, x.out))); const cats: any[] = d?.cats || (d?.categories || []).map((x: any) => ({ ...x, cat: x.source })); const cmax = Math.max(1, ...cats.map((x) => x.in + x.out));
   return <><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => setOpen(!open)}>Finans merkezi (gelir / gider)</button>{open && d && <div className="card">
     <div className="sm mut">{fmt(d.entries)} kayıt • gelir {fmt(d.totalIn)} • gider {fmt(d.totalOut)} Altın • zincir {d.chain.ok && d.chain.balanceOk ? 'doğrulandı ✓' : 'HATA'}</div>
-    <h4>Kategori</h4>{cats.map((c) => <div key={c.source} className="sm" style={{ margin: '4px 0' }}><div className="row2"><span>{SRC[c.source] || c.source}</span><span className="sp" /><span className="mut">+{fmt(c.in)} / −{fmt(c.out)}</span></div><div style={{ height: 6, width: `${Math.max(2, ((c.in + c.out) / cmax) * 100)}%`, background: c.in >= c.out ? '#34d27a' : '#e5484d', borderRadius: 3 }} /></div>)}
+    <h4>Kategori</h4>{cats.map((c) => <div key={c.cat} className="sm" style={{ margin: '4px 0' }}><div className="row2"><span>{SRC_TR[c.cat] || c.cat}</span><span className="sp" /><span className="mut">+{fmt(c.in)} / −{fmt(c.out)}</span></div><div style={{ height: 6, width: `${Math.max(2, ((c.in + c.out) / cmax) * 100)}%`, background: c.in >= c.out ? '#34d27a' : '#e5484d', borderRadius: 3 }} /></div>)}
     <h4>Son {days.length} gün</h4><div role="img" aria-label="Günlük gelir gider" style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 80 }}>{days.map((x) => <div key={x.key} title={`${x.key}: +${fmt(x.in)} / −${fmt(x.out)}`} style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 1, height: '100%' }}><div style={{ flex: 1, height: `${(x.in / max) * 100}%`, background: '#34d27a', minHeight: x.in ? 2 : 0 }} /><div style={{ flex: 1, height: `${(x.out / max) * 100}%`, background: '#e5484d', minHeight: x.out ? 2 : 0 }} /></div>)}</div>
     <button className="btn sm sec" style={{ minHeight: 44, marginTop: 8 }} onClick={dl}>CSV dışa aktar (tüm kayıtlar)</button></div>}</>;
 }
 const LFILTERS: [string, string][] = [['all', 'Tümü'], ['donation', 'Bağışlar'], ['task', 'Görev Gelirleri'], ['expense', 'Harcamalar']];
 /** V4.3.164: klan simgeleri (şeffaf WebP, kendi lacivert zemini korunur; oran bozulmaz). Ad = dosya adı. */
 export const KIcon = ({ n, size = 36, label }: { n: string; size?: number; label?: string }) => <img className="ki" src={`./assets/klan-ikon/${n}.webp`} width={size} height={size} alt={label || ''} aria-hidden={label ? undefined : true} loading="lazy" decoding="async" />;
-const SRC_ICON: Record<string, string> = { ad: '06_duyuru', donation: '10_uye_bagisi', task: '09_gorev_odulu', ticket: '08_bilet_geliri', sponsor: '11_klan_kasasi', tournament: '05_haftalik_hedef', prize: '05_haftalik_hedef', expense: '12_haftalik_maas', refund: '11_klan_kasasi', reversal: '16_odeme_gecmisi', admin: '11_klan_kasasi' };
-const SRC_TR: Record<string, string> = { ad: 'Reklam desteği', donation: 'Bağış', task: 'Görev ödülü', ticket: 'Bilet geliri', sponsor: 'Sponsor', tournament: 'Turnuva ücreti', prize: 'Turnuva ödülü', expense: 'Gider', refund: 'İade', reversal: 'Düzeltme (ters kayıt)', admin: 'Yönetici işlemi' };
+const SRC_ICON: Record<string, string> = { ad: '06_duyuru', donation: '10_uye_bagisi', task: '09_gorev_odulu', ticket: '08_bilet_geliri', sponsor: '11_klan_kasasi', tournament: '05_haftalik_hedef', prize: '05_haftalik_hedef', expense: '12_haftalik_maas', refund: '11_klan_kasasi', reversal: '16_odeme_gecmisi', admin: '11_klan_kasasi', war: '05_haftalik_hedef', weekly: '05_haftalik_hedef', ai: '12_haftalik_maas', staff: '12_haftalik_maas', facility: '11_klan_kasasi', maint: '16_odeme_gecmisi', transfer: '11_klan_kasasi' };
+const SRC_TR: Record<string, string> = { ad: 'Reklam desteği', donation: 'Üye bağışı', task: 'Görev geliri', ticket: 'Stadyum geliri', sponsor: 'Sponsorluk geliri', tournament: 'Turnuva ücreti', prize: 'Turnuva ödülü', expense: 'Gider', refund: 'İade', reversal: 'Düzeltme (ters kayıt)', admin: 'Yönetici işlemi', war: 'Savaş galibiyet ödülü', weekly: 'Haftalık sıralama ödülü', ai: 'Yapay zekâ maaşı', staff: 'Personel gideri', facility: 'Tesis gideri', maint: 'Bakım gideri', transfer: 'Transfer bütçesi' };
+const catOf = (r: any): string => r.cat || r.source; /* eski sunucu kategori göndermez */
 const LPER: [string, string][] = [['day', 'Bugün'], ['week', 'Hafta'], ['month', 'Ay']];
-const LTYPE: [string, string][] = [['all', 'Tümü'], ['ad', 'Reklam'], ['donation', 'Bağış'], ['task', 'Görev'], ['ticket', 'Bilet'], ['sponsor', 'Sponsor'], ['tournament', 'Turnuva'], ['expense', 'Gider']];
+const LTYPE: [string, string][] = [['all', 'Tümü'], ['ad', 'Reklam'], ['donation', 'Bağış'], ['task', 'Görev'], ['war', 'Savaş ödülü'], ['ticket', 'Stadyum'], ['sponsor', 'Sponsor'], ['tournament', 'Turnuva'], ['weekly', 'Haftalık ödül'], ['expense', 'Tüm giderler'], ['ai', 'YZ maaşı'], ['facility', 'Tesis'], ['maint', 'Bakım'], ['admin', 'Yönetici']];
 const nf = (n: number) => Math.abs(Math.round(n)).toLocaleString('tr-TR');
 const ldate = (ts: number) => { const x = new Date(ts); return `${x.toLocaleDateString('tr-TR')} ${x.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`; };
 const fsz = (v: string) => (v.length > 12 ? 13 : v.length > 9 ? 16 : 20); // büyük tutarlarda otomatik küçülme
@@ -411,8 +411,8 @@ export function LedgerBody({ embedded }: { embedded?: boolean }) {
       <div className="card kx-tbl"><div className="kx-th"><span>İşlem</span><span>Açıklama</span><span>Tarih / saat</span><span className="r">Tutar</span></div>
         <div className="kx-body">
           {d.rows.length === 0 && <p className="sm mut kx-empty">Bu dönemde ve filtrede işlem yok.</p>}
-          {d.rows.map((r: any) => { const inn = r.dir === 'in'; const desc = r.note || (inn ? '' : 'Gider'); return <button key={r.id} className={`kx-r ${inn ? 'in' : 'out'}`} onClick={() => setSel(r)} aria-label={`${SRC_TR[r.source] || r.source} ${inn ? '+' : '-'}${nf(r.amount)} Altın, ayrıntı`}>
-            <span className="kx-c1"><KIcon n={SRC_ICON[r.source] || '11_klan_kasasi'} size={30} /><b>{SRC_TR[r.source] || r.source}</b></span>
+          {d.rows.map((r: any) => { const inn = r.dir === 'in'; const desc = r.note || (inn ? '' : 'Gider'); return <button key={r.id} className={`kx-r ${inn ? 'in' : 'out'}`} onClick={() => setSel(r)} aria-label={`${SRC_TR[catOf(r)] || catOf(r)} ${inn ? '+' : '-'}${nf(r.amount)} Altın, ayrıntı`}>
+            <span className="kx-c1"><KIcon n={SRC_ICON[catOf(r)] || '11_klan_kasasi'} size={30} /><b>{SRC_TR[catOf(r)] || catOf(r)}</b></span>
             <span className="kx-c2">{r.actorName ? `${r.actorName}${desc ? ' · ' : ''}` : ''}{desc || (r.actorName ? '' : '—')}</span>
             <span className="kx-c3">{ldate(r.ts)}</span><b className="kx-c4">{inn ? '+' : '-'}{nf(r.amount)} Altın</b></button>; })}
         </div>
@@ -421,9 +421,9 @@ export function LedgerBody({ embedded }: { embedded?: boolean }) {
       {!embedded && <FinanceCenter />}
       <p className="sm mut kx-note">Kasa kayıtları değiştirilemez ve silinemez; düzeltme yalnız gerekçeli ters kayıtla yapılır.</p>
     </>}
-    {sel && <Modal onClose={() => setSel(null)}><div className="kx-det" role="dialog" aria-label="İşlem ayrıntısı"><div className="kx-dh"><KIcon n={SRC_ICON[sel.source] || '11_klan_kasasi'} size={44} /><div><b>{SRC_TR[sel.source] || sel.source}</b><small>{ldate(sel.ts)}</small></div></div>
+    {sel && <Modal onClose={() => setSel(null)}><div className="kx-det" role="dialog" aria-label="İşlem ayrıntısı"><div className="kx-dh"><KIcon n={SRC_ICON[catOf(sel)] || '11_klan_kasasi'} size={44} /><div><b>{SRC_TR[catOf(sel)] || catOf(sel)}</b><small>{ldate(sel.ts)}</small></div></div>
       <dl>
-        <dt>İşlem no</dt><dd>{sel.id}</dd><dt>Kategori</dt><dd>{SRC_TR[sel.source] || sel.source}</dd>
+        <dt>İşlem no</dt><dd>{sel.id}</dd><dt>Kategori</dt><dd>{SRC_TR[catOf(sel)] || catOf(sel)}</dd>
         <dt>Tutar</dt><dd className={sel.dir === 'in' ? 'pos' : 'neg'}>{sel.dir === 'in' ? '+' : '-'}{nf(sel.amount)} Altın</dd>
         <dt>Kaynak / gönderen</dt><dd>{sel.actorName || 'Bilgi mevcut değil'}</dd>
         <dt>Açıklama</dt><dd>{sel.note || 'Bilgi mevcut değil'}</dd>

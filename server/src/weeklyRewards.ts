@@ -5,15 +5,15 @@ import type { Store } from './store';
 import type { GlobalRank } from './globalRank';
 import type { ClanService } from './clan';
 
-export interface WrCfg { version: number; enabled: boolean; user: { gold: number; diamonds: number; pack: 'premium' | 'gold' | 'silver' }[]; clan: { treasury: number; diamondsPerMember: number }[]; /** Klan üye ödülü şartları: hafta bitiminde en az bu kadar gündür üye olmak ve o hafta en az bu kadar klan savaşına katılmak. simEligible: yapay zekâ klanları ödül sırasına girer. */ minDays: number; minWars: number; simEligible: boolean }
-export const WR_DEFAULTS: WrCfg = { version: 1, enabled: true, minDays: 3, minWars: 1, simEligible: true, user: [{ gold: 250_000, diamonds: 100, pack: 'premium' }, { gold: 150_000, diamonds: 60, pack: 'gold' }, { gold: 75_000, diamonds: 30, pack: 'silver' }], clan: [{ treasury: 1_000_000, diamondsPerMember: 30 }, { treasury: 500_000, diamondsPerMember: 20 }, { treasury: 250_000, diamondsPerMember: 10 }] };
+export interface WrCfg { version: number; enabled: boolean; user: { gold: number; diamonds: number; pack: 'premium' | 'gold' | 'silver' }[]; clan: { treasury: number; diamondsPerMember: number }[]; /** Klan üye ödülü şartları: hafta bitiminde en az bu kadar gündür üye olmak ve o hafta en az bu kadar klan savaşına katılmak. simEligible: yapay zekâ klanları ödül sırasına girer. */ minDays: number; minWars: number; simEligible: boolean; /** V4.3.237: klan kasa altını yeni dengeyle kaydedildi; işaret yoksa eski kayıttaki kasa tutarı yeni değerlerle okunur. */ clanGoldV?: 2 }
+export const WR_DEFAULTS: WrCfg = { version: 1, enabled: true, minDays: 3, minWars: 1, simEligible: true, user: [{ gold: 250_000, diamonds: 100, pack: 'premium' }, { gold: 150_000, diamonds: 60, pack: 'gold' }, { gold: 75_000, diamonds: 30, pack: 'silver' }], clan: [{ treasury: S.WEEKLY_CLAN_GOLD[0], diamondsPerMember: 30 }, { treasury: S.WEEKLY_CLAN_GOLD[1], diamondsPerMember: 20 }, { treasury: S.WEEKLY_CLAN_GOLD[2], diamondsPerMember: 10 }] };
 export interface WrItem { id: string; wk: number; scope: 'user' | 'clan'; rank: number; gold: number; diamonds: number; pack?: string; clan?: string; tag?: string; crest?: string; state: 'granted' | 'claimed'; at: number; claimedAt?: number; /** V4.3.21: moderatör haftalık performans ödülü (aynı alma sistemi). */ kind?: 'mod'; score?: number }
 const num = (v: any, hi = 1e9) => Number.isInteger(v) && v >= 0 && v <= hi;
 
 export class WeeklyRewards {
   notify?: (uid: number, it: WrItem) => void | Promise<void>; audit?: (e: any) => void;
   constructor(private store: Store, private grank: GlobalRank, private clans: ClanService, private now: () => number = Date.now) {}
-  async cfg(): Promise<WrCfg> { const c = ((await this.store.kvGet('wkrew:cfg')) as Partial<WrCfg> | undefined) || {}; return { ...WR_DEFAULTS, ...c, user: c.user || WR_DEFAULTS.user, clan: c.clan || WR_DEFAULTS.clan }; }
+  async cfg(): Promise<WrCfg> { const c = ((await this.store.kvGet('wkrew:cfg')) as Partial<WrCfg> | undefined) || {}; return { ...WR_DEFAULTS, ...c, user: c.user || WR_DEFAULTS.user, clan: c.clan ? (c.clanGoldV === 2 ? c.clan : c.clan.map((x, i) => ({ ...x, treasury: S.WEEKLY_CLAN_GOLD[i] ?? x.treasury }))) : WR_DEFAULTS.clan, clanGoldV: 2 }; }
   async setCfg(p: any, by: string): Promise<{ ok: true; cfg: WrCfg } | { ok: false; err: string }> {
     if (!p || String(p.reason || '').trim().length < 3) return { ok: false, err: 'reason_required' }; const b = await this.cfg(); const n: WrCfg = { ...b };
     if (p.enabled !== undefined) { if (typeof p.enabled !== 'boolean') return { ok: false, err: 'invalid:enabled' }; n.enabled = p.enabled; }
@@ -43,8 +43,7 @@ export class WeeklyRewards {
     for (const r of await this.grank.weekTop('clan', wk, 3, cfg.simEligible)) {
       const t = cfg.clan[r.rank - 1]; if (!t) continue;
       if (r.sim && r.simId) { const key = `wkrew:${wk}`; await this.store.kvUpdate<any>(`simtreas:${Number(r.simId.replace(/\D/g, ''))}`, (x) => { const o = { bal: 0, podium: 0, keys: [], ...(x || {}) }; if (o.keys.includes(key)) return undefined; return { bal: o.bal + t.treasury, podium: o.podium + 1, keys: [...o.keys, key].slice(-60) }; }); sims++; continue; } // yapay zekâ klanı: yalnız kendi sanal kasası; üyelerine/gerçek oyunculara ödül üretilmez
-      const c = await this.clans.getPublic(r.id); if (!c) continue;
-      if (t.treasury > 0) { await this.clans.creditPublic(c, t.treasury, `wkrew:${wk}:${c.id}`, `wkrew:${wk}`, `Haftalık klan sıralaması ${r.rank}. ödülü`); await this.clans.savePublic(c); }
+      const c = await this.clans.run(async () => { const x = await this.clans.getPublic(r.id); if (x && t.treasury > 0) await this.clans.creditPublic(x, t.treasury, `wkrew:${wk}:${x.id}`, `wkrew:${wk}`, `Haftalık klan sıralaması ${r.rank}. ödülü`); return x; }); if (!c) continue; // kilit: aynı anda biten savaş/bağış kasayı ezmez
       for (const uid of await this.grank.activeMembers(c, wk)) if (t.diamondsPerMember > 0 && (await this.eligible(c, uid, wk, cfg)) && (await this.grant(uid, { id: `c:${wk}:${c.id}:${uid}`, wk, scope: 'clan', rank: r.rank, gold: 0, diamonds: t.diamondsPerMember, clan: c.name, tag: c.tag, crest: c.crest, state: 'granted', at }))) clans++;
     }
     await this.store.kvPut(`wkrew:done:${wk}`, { at, users, clans, sims }); return { wk, users, clans, sims };

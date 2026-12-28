@@ -28,16 +28,25 @@ export function useTurn(id: TurnId, on: boolean): boolean { const mine = usePres
 
 // ---- kalıcı bekleyenler (hesap/kariyer başına)
 export interface PFx { kind: string; title: string; sub?: string; player?: any; trophy?: string }
-interface Pend { fx: PFx[]; g: number; d: number }
-const KEY = (id: string) => `fi.present.${id}`; let owner = ''; let P: Pend = { fx: [], g: 0, d: 0 };
-const write = () => { if (!owner) return; try { if (P.fx.length || P.g || P.d) localStorage.setItem(KEY(owner), JSON.stringify(P)); else localStorage.removeItem(KEY(owner)); } catch { /* depolama yok: yalnız bellekte */ } };
+/** Tek kaynaklı kazanç: gelir, gider, elmas; `parts` yalnız maç günü/çevrimdışı gelir kırılımı. */
+export interface GainItem { src: string; inc: number; exp: number; d: number; parts?: Record<string, number> }
+interface Pend { fx: PFx[]; gain: GainItem[] }
+const KEY = (id: string) => `fi.present.${id}`; let owner = ''; let P: Pend = { fx: [], gain: [] };
+const nn = (v: any) => Math.max(0, Math.round(Number(v)) || 0);
+const readGain = (r: any): GainItem[] => { const l: GainItem[] = (Array.isArray(r?.gain) ? r.gain : []).filter((x: any) => x && typeof x.src === 'string').slice(0, 14).map((x: any) => ({ src: x.src.slice(0, 20), inc: nn(x.inc), exp: nn(x.exp), d: nn(x.d), ...(x.parts && typeof x.parts === 'object' ? { parts: x.parts } : {}) })); if (nn(r?.g) || nn(r?.d)) l.push({ src: 'other', inc: nn(r.g), exp: 0, d: nn(r.d) }); /* eski sürümün tek toplamı */ return l; };
+const write = () => { if (!owner) return; try { if (P.fx.length || P.gain.length) localStorage.setItem(KEY(owner), JSON.stringify(P)); else localStorage.removeItem(KEY(owner)); } catch { /* depolama yok: yalnız bellekte */ } };
 /** Aktif kariyer: önceki açılıştan kalan gösterilmemişler yüklenir; başka kariyerin bekleyenleri karışmaz. */
-export function setOwner(id: string | number | undefined) { const n = String(id || ''); if (n === owner) return; owner = n; P = { fx: [], g: 0, d: 0 }; if (n) try { const r = JSON.parse(localStorage.getItem(KEY(n)) || 'null'); if (r) P = { fx: Array.isArray(r.fx) ? r.fx.slice(0, 8) : [], g: Math.max(0, Number(r.g) || 0), d: Math.max(0, Number(r.d) || 0) }; } catch { /* bozuk kayıt: yok say */ } bump(); }
+export function setOwner(id: string | number | undefined) { const n = String(id || ''); if (n === owner) return; owner = n; P = { fx: [], gain: [] }; if (n) try { const r = JSON.parse(localStorage.getItem(KEY(n)) || 'null'); if (r) P = { fx: Array.isArray(r.fx) ? r.fx.slice(0, 8) : [], gain: readGain(r) }; } catch { /* bozuk kayıt: yok say */ } bump(); }
 export const usePend = create<{ v: number }>(() => ({ v: 0 })); const bump = () => usePend.setState((s) => ({ v: s.v + 1 }));
-export const headFx = () => P.fx[0] || null; export const gains = () => ({ g: P.g, d: P.d });
+export const headFx = () => P.fx[0] || null; /** Bekleyen toplam (brüt). */
+export const gains = () => ({ g: P.gain.reduce((a, x) => a + x.inc, 0), d: P.gain.reduce((a, x) => a + x.d, 0) });
+export const gainList = (): readonly GainItem[] => P.gain;
 /** Seviye atlama art arda gelirse yalnız son seviye gösterilir. */
 export function addFx(f: PFx) { if (f.kind === 'levelUp') P.fx = P.fx.filter((x) => x.kind !== 'levelUp'); P.fx = [...P.fx, f].slice(-8); write(); bump(); }
 export function takeFx(): PFx | null { const f = P.fx[0] || null; if (f) { P.fx = P.fx.slice(1); write(); bump(); } return f; }
-export function addGain(g: number, d: number) { if (!(g > 0 || d > 0)) return; P.g += Math.max(0, g); P.d += Math.max(0, d); write(); bump(); }
-export function takeGain() { const r = { g: P.g, d: P.d }; if (r.g || r.d) { P.g = 0; P.d = 0; write(); bump(); } return r; }
-export const __reset = () => { clearTimeout(timer); timer = undefined; owner = ''; P = { fx: [], g: 0, d: 0 }; usePresent.setState({ gate: false, cur: null, wants: {} }); };
+/** Aynı kaynaktan art arda gelenler birleşir; FARKLI kaynaklar hiçbir zaman birleşmez, sırayla gösterilir. */
+export function addGainItem(x: GainItem) { if (!(x.inc > 0 || x.d > 0)) return; const o = P.gain.find((y) => y.src === x.src); if (o) { o.inc += x.inc; o.exp += x.exp; o.d += x.d; for (const [k, v] of Object.entries(x.parts || {})) (o.parts ||= {})[k] = (o.parts[k] || 0) + v; } else P.gain = [...P.gain, { ...x, ...(x.parts ? { parts: { ...x.parts } } : {}) }]; write(); bump(); }
+export const addGain = (g: number, d: number, src = 'other') => addGainItem({ src, inc: Math.max(0, g), exp: 0, d: Math.max(0, d) });
+/** Sıradaki kazanç; alınınca saklanan listeden de çıkar (yeniden girişte ikinci kez gösterilmez). */
+export function takeGain(): GainItem | null { const r = P.gain[0] || null; if (r) { P.gain = P.gain.slice(1); write(); bump(); } return r; }
+export const __reset = () => { clearTimeout(timer); timer = undefined; owner = ''; P = { fx: [], gain: [] }; usePresent.setState({ gate: false, cur: null, wants: {} }); };

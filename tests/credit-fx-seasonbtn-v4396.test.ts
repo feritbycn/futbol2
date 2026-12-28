@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 const rd = (p: string) => readFileSync(p, 'utf8');
 it('yönerge ile Altın yüklenince efekt+toast+bildirim; 20 sn kontrol', () => {
   const a = rd('web-app/src/game/adminSync.ts'); expect(a).toContain("announceCredit(dm, dd, 'Yönetim'"); expect(a).toContain('}, 20_000)');
-  const f = rd('web-app/src/game/goldFx.ts'); expect(f).toContain('st.celebrate('); expect(f).toContain('st.notify('); expect(f).toContain('NL.addEntry(');
+  const f = rd('web-app/src/game/goldFx.ts'); expect(f).not.toContain('st.celebrate('); /* V4.3.237: tek kutlama, kaynak adıyla (gainWatch) */ expect(a).toContain("hintGain('admin'"); expect(f).toContain('st.notify('); expect(f).toContain('NL.addEntry(');
   expect(rd('web-app/src/game/gmInbox.ts')).toContain("announceCredit(gg, 0, 'Pazar'");
 });
 it('Yeni sezonu başlat düğmesi ekrana yapışık', () => {

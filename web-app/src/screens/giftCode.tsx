@@ -1,3 +1,4 @@
+import { hintGain } from '../game/earnLog';
 // V4.0.6 Aşama 4 — Ayarlar > Hediye Kodu Kullan. Sunucu otoritesi: ödül sunucuda "hak" olarak yazılır, burada uygulanır ve claim edilir (idempotent).
 import { useEffect, useRef, useState } from 'react';
 import * as G from '../game/state';
@@ -17,7 +18,9 @@ const ERR: Record<string, [string, string]> = {
 export const rwText = (r: Rw) => r.type === 'gold' ? `${r.amount} ${L('Altın', 'Gold')}` : r.type === 'diamonds' ? `${r.amount} ${L('Elmas', 'Diamonds')}` : r.type === 'money' ? `${(r.amount || 0).toLocaleString('tr-TR')} Altın` : r.type === 'xp' ? `${r.amount} ${L('Menajer EXP', 'Manager XP')}` : `${r.amount ?? 1}× ${r.pack} ${L('paket', 'pack')}`;
 /** Ödülü yerel kayda uygular (para istemcide tutulur); yalnızca sunucu hakkından gelir. */
 export function applyRewards(s: G.Save, rs: Rw[], eid: string) {
+  const m0 = s.money, d0 = s.diamonds;
   for (const r of rs) { const n = r.amount ?? 1; if (r.type === 'gold') Packs.addGold(s, n); else if (r.type === 'diamonds') s.diamonds += n; else if (r.type === 'money') s.money += n; else if (r.type === 'xp') G.addXp(s, n); else if (r.type === 'pack') for (let i = 0; i < n; i++) Packs.grantPack(s, r.pack as any, `promo:${eid}`); }
+  hintGain('gift', s.money - m0, s.diamonds - d0);
 }
 export function GiftCodeScreen() {
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);

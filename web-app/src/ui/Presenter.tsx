@@ -10,7 +10,7 @@ import * as CV from '../game/champVideo';
 import { getSess } from '../game/online';
 import { useToasts } from '../game/toastMgr';
 import { usePresent, isBusy, usePend, useTurn, setGate, CLOSED, gains, takeGain } from '../game/present';
-import { showFx } from './FeedbackUi';
+import { showGain } from './FeedbackUi';
 import { FxView } from './fx';
 
 /** İlk eşitleme sunucudan yanıt alamazsa oyun bekletilmez. */
@@ -28,8 +28,8 @@ export function useStartupGate(screen: string, hasSave: boolean): boolean {
 }
 /** Altın/elmas artış efekti: bakiye zaten kayıtlıdır; yalnız görsel sırası bekler. */
 export function GainHost() {
-  usePend((s) => s.v); const live = useStore((s) => s.screen === 'live'); const play = useRef(false); const [, bump] = useState(0); const g = gains(); const turn = useTurn('gain', play.current || (!live && (g.g > 0 || g.d > 0)));
-  useEffect(() => { if (!turn || play.current) return; play.current = true; /* sıra animasyon bitene kadar bırakılmaz */ const r = takeGain(); showFx({ gold: r.g, dia: r.d, title: '', cat: 'gain' }); setTimeout(() => { play.current = false; bump((n) => n + 1); }, 2600); }, [turn]); // eslint-disable-line react-hooks/exhaustive-deps
+  usePend((s) => s.v); const live = useStore((s) => s.screen === 'live'); const play = useRef(false); const [n, bump] = useState(0); const g = gains(); const turn = useTurn('gain', play.current || (!live && (g.g > 0 || g.d > 0)));
+  useEffect(() => { if (!turn || play.current) return; play.current = true; /* sıra animasyon bitene kadar bırakılmaz */ const r = takeGain(); if (r) showGain(r); setTimeout(() => { play.current = false; bump((x) => x + 1); }, r ? 2700 : 0); }, [turn, n]); /* her kaynak kendi gösterimiyle, art arda */ // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 /** V3/15 + V4.3.97: gerçek kupa şampiyonluğu → bir kez video, ardından kupa kutlaması. "Görüldü" işareti kutlama KAPANINCA yazılır: uygulama yarıda kapanırsa kutlama kaybolmaz, video ise iki kez oynamaz. */

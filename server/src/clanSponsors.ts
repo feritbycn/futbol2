@@ -7,6 +7,7 @@ import { ClanService, type Clan } from './clan';
 
 type Err = { error: string };
 const WEEK = 7 * 86_400_000;
+export const SPONSOR_MULT_MAX = 1.5;
 export const CSLOTS = ['main', 'stadium', 'digital', 'tournament', 'broadcast', 'champion'] as const; export type CSlot = (typeof CSLOTS)[number];
 const SLOT_W: Record<CSlot, number> = { main: 1, stadium: 0.7, digital: 0.4, tournament: 0.6, broadcast: 0.9, champion: 0.3 };
 const BRANDS = ['Aksu Enerji', 'Mavi Kıyı Bank', 'Demirpars Çelik', 'Nova Telekom', 'Kuzey Sigorta', 'Atlas Lojistik', 'Orion Yazılım', 'Helios Solar', 'Meridyen Medya', 'Rüzgar Spor'];
@@ -39,9 +40,13 @@ export class ClanSponsors {
     }
     const before = d.active.length; d.active = d.active.filter((a) => !(a.bonusPaid && a.paidWeek >= a.endWeek) || wk < a.endWeek + 1); if (d.active.length !== before) ch = true; return ch;
   }
-  private async mult(id: number) { return ((await (this.clans as any).facilityFx?.(id))?.sponsor as number) || 1; }
+  /** Tesis + personel çarpanı: bugünkü en yüksek olağan değer (tesis 10, personel 5 yıldız) ≈1,495; bozuk/şişmiş veri bunu aşamaz. */
+  private async mult(id: number) { const m = Number((await (this.clans as any).facilityFx?.(id))?.sponsor); return Number.isFinite(m) && m > 0 ? Math.min(SPONSOR_MULT_MAX, m) : 1; }
+  /** Vadesi gelen ödemeler kilit içinde işlenir: aynı anda açılan iki sayfa aynı haftayı iki kez ödeyemez. */
+  async settleClan(id: number): Promise<void> { await this.clans.run(async () => { const c = await this.clans.getPublic(id); if (!c) return; const d = await this.doc(id); if (await this.settle(c, d)) await this.store.kvPut(`cspond:${id}`, d); }); }
+  async tick() { for (const e of await this.store.kvList('cspond:')) { const d = e.value as Doc; if (d?.active?.length) await this.settleClan(Number(String(e.key).split(':').pop())); } }
   async view(uid: number): Promise<any | Err> {
-    const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id); if (await this.settle(c, d)) { await this.store.kvPut(`cspond:${c.id}`, d); await this.clans.savePublic(c); }
+    const c0 = await this.clans.clanIdOf(uid); if (!c0) return { error: 'no_clan' }; await this.settleClan(c0); const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id);
     const wk = this.wk(); const mult = await this.mult(c.id); const offers = offersOf(c, wk, mult, d.active.map((a) => a.brand)).filter((o) => !d.active.some((a) => a.slot === o.slot)).map((o) => ({ ...o, eligible: c.prestige >= o.minPrestige }));
     return { active: d.active.map((a) => ({ ...a, weeksLeft: Math.max(0, a.endWeek - wk), met: this.metOf(c, a) })), offers, multiplier: mult, canManage: this.clans.can(c, uid, 'facility'), note: 'Sponsorlar resmi spor gücü satın almaz.' };
   }

@@ -7,8 +7,18 @@ import { Store } from './store';
 import type { DonBank } from './donSrc';
 import { ClanApply, cleanNote, CHIPS, type AppSource, type AppRec } from './clanApply';
 
+/** war: klan savaşından doğan etkinlik (üst sınırlar uygulanır); 'ai' = ev sahibi kadroda yapay zekâ çoğunlukta. */
+export interface StadEvCtx { importance: number; neutral?: boolean; war?: 'real' | 'ai' }
 export type LedgerSource = 'ad' | 'donation' | 'task' | 'ticket' | 'sponsor' | 'tournament' | 'expense' | 'prize' | 'refund' | 'reversal' | 'admin';
-const LEDGER_TR: Record<string, string> = { ad: 'Reklam desteği', donation: 'Bağış', task: 'Görev ödülü', ticket: 'Bilet', sponsor: 'Sponsor', tournament: 'Turnuva', prize: 'Turnuva ödülü', expense: 'Gider', refund: 'İade', reversal: 'Düzeltme', admin: 'Yönetici işlemi' };
+const LEDGER_TR: Record<string, string> = { ad: 'Reklam desteği', donation: 'Bağış', task: 'Görev ödülü', ticket: 'Bilet', sponsor: 'Sponsor', tournament: 'Turnuva', prize: 'Turnuva ödülü', expense: 'Gider', refund: 'İade', reversal: 'Düzeltme', admin: 'Yönetici işlemi', war: 'Savaş galibiyet ödülü', weekly: 'Haftalık sıralama ödülü', ai: 'Yapay zekâ maaşı', facility: 'Tesis gideri', maint: 'Bakım gideri', staff: 'Personel gideri', transfer: 'Transfer bütçesi' };
+/** V4.3.237: finans kategorisi. Kayıtların kendisi (ve hash zinciri) değişmez; kategori kaynak + referanstan türetilir, böylece eski kayıtlar da doğru ayrışır. */
+export type LedgerCat = LedgerSource | 'war' | 'weekly' | 'ai' | 'facility' | 'maint' | 'staff' | 'transfer';
+export function ledgerCat(e: { source: string; ref: string; dir: string }): LedgerCat {
+  const r = String(e.ref || '');
+  if (e.source === 'task') return r.startsWith('war:') ? 'war' : r.startsWith('wkrew:') ? 'weekly' : r === 'transfer_budget' ? 'transfer' : 'task';
+  if (e.source === 'expense') return r.startsWith('aihire:') ? 'ai' : r === 'facility:upkeep' || r === 'stadium:repair' ? 'maint' : /^(facility|stadium|center):/.test(r) ? 'facility' : r.startsWith('staff:') ? 'staff' : r === 'transfer_budget' ? 'transfer' : 'expense';
+  return e.source as LedgerCat;
+}
 export interface LedgerEntry { id: string; seq: number; ts: number; dir: 'in' | 'out'; source: LedgerSource; amount: number; actor: number | null; anon: boolean; ref: string; prev: number; next: number; note: string; reverses?: string; verified: boolean; hash: string }
 interface LedgerDoc { entries: LedgerEntry[]; keys: Record<string, string> }
 export interface Member { userId: number; name: string; role: S.Role; joinedAt: number; lastActive: number }
@@ -115,7 +125,7 @@ export class ClanService {
   stadiumHook?: (c: Clan, p: Proposal) => Promise<boolean>;
   facilityHook?: (c: Clan, p: Proposal) => Promise<boolean>;
   /** Tek klan karşılaşması/final için tek etkinlik geliri (lock-free; savaş/turnuva kilidi altında çağrılır). */
-  stadiumEvent?: (clanId: number, key: string, ctx: { importance: number; neutral?: boolean }) => Promise<number>;
+  stadiumEvent?: (clanId: number, key: string, ctx: StadEvCtx) => Promise<number>;
   async creditPublic(c: Clan, amount: number, key: string, ref: string, note: string, source: LedgerSource = 'task') { const r = await this.post(c, { dir: 'in', source, amount, actor: null, ref, key, note }); return typeof r === 'string' ? 0 : amount; }
   async rollPublic(c: Clan) { await this.roll(c); }
   private async getClan(id: number): Promise<Clan | undefined> { return this.store.kvGet(`clan:${id}`); }
@@ -245,6 +255,8 @@ export class ClanService {
   }
   async listClans(): Promise<Clan[]> { return (await this.store.kvList('clan:')).map((x) => x.value as Clan).filter((c) => c && c.id); }
   /** Anahtar (idempotency) → kasa defteri işlem numarası; yoksa null. Salt okunur. */
+  /** Bugünün (Türkiye günü) belirli referans önekli gelir toplamı. Günlük sınırların TEK kaynağı defterdir: ayrı sayaç tutulmadığı için yeniden başlatmada/yarım kalan işlemde sapma olmaz. */
+  async inToday(clanId: number, prefix: string): Promise<number> { const l = (await this.ledgerDoc(clanId)).entries; const dk = S.istDay(this.now()); let t = 0; for (let i = l.length - 1; i >= 0 && S.istDay(l[i].ts) >= dk; i--) if (l[i].dir === 'in' && l[i].ref.startsWith(prefix)) t += l[i].amount; return t; }
   async ledgerIdOfKey(clanId: number, key: string): Promise<string | null> { const d = await this.ledgerDoc(clanId); return d.keys[key] || null; }
   private async ledgerDoc(id: number): Promise<LedgerDoc> { return (await this.store.kvGet(`clanledger:${id}`)) || { entries: [], keys: {} }; }
 
@@ -498,12 +510,12 @@ export class ClanService {
   /** Üye: özet; yetkili: ayrıntı. Anonimleştirme: ayrıntı yetkisi yoksa aktör gizlenir. */
   async ledgerView(uid: number, q: { filter?: string; search?: string; page?: number; size?: number; period?: string }): Promise<any | Err> {
     const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const detail = this.can(c, uid, 'viewFinanceDetail'); const doc = await this.ledgerDoc(c.id);
-    const map: Record<string, LedgerSource[]> = { all: [], ad: ['ad'], donation: ['donation'], task: ['task'], ticket: ['ticket'], sponsor: ['sponsor'], tournament: ['tournament', 'prize'], expense: ['expense'] };
+    const map: Record<string, LedgerCat[]> = { all: [], ad: ['ad'], donation: ['donation'], task: ['task'], war: ['war'], weekly: ['weekly'], ticket: ['ticket'], sponsor: ['sponsor'], tournament: ['tournament', 'prize'], ai: ['ai'], facility: ['facility'], maint: ['maint'], admin: ['admin', 'reversal'] };
     const f = q.filter && q.filter !== 'all' ? q.filter : 'all'; const per = q.period === 'day' || q.period === 'week' || q.period === 'month' ? q.period : 'all';
     /* V4.3.164: gün/hafta/ay sınırları SUNUCUDA, mevcut Europe/Istanbul standardıyla (istDay/weekKey/monthKey) hesaplanır; cihaz saati kullanılmaz. */
     const t = this.now(); const dk = S.istDay(t), wk = S.weekKey(t), mk = S.monthKey(t);
     const inPer = (e: LedgerEntry) => per === 'all' || (per === 'day' ? S.istDay(e.ts) === dk : per === 'week' ? S.weekKey(e.ts) === wk : S.monthKey(e.ts) === mk);
-    const byType = (e: LedgerEntry) => (f === 'all' ? true : f === 'expense' ? e.dir === 'out' : (map[f] || []).includes(e.source));
+    const byType = (e: LedgerEntry) => (f === 'all' ? true : f === 'expense' ? e.dir === 'out' : (map[f] || []).includes(ledgerCat(e)));
     const sum = (pred: (e: LedgerEntry) => boolean) => { let i = 0, o = 0, n = 0; for (const e of doc.entries) if (pred(e)) { n++; e.dir === 'in' ? (i += e.amount) : (o += e.amount); } return { in: i, out: o, net: i - o, count: n }; };
     const summary = { ...sum((e) => inPer(e) && byType(e)), period: per, filter: f, filtered: f !== 'all' };
     const stats = { day: sum((e) => S.istDay(e.ts) === dk), week: sum((e) => S.weekKey(e.ts) === wk), month: sum((e) => S.monthKey(e.ts) === mk) };
@@ -511,9 +523,9 @@ export class ClanService {
     const nameOf = async (a: number) => (this.names ? await this.names.name(a, c.members[a]?.name) : c.members[a]?.name || `#${a}`);
     const s = (q.search || '').toLowerCase().trim();
     if (s) { const names = new Map<number, string>(); for (const e of rows) if (e.actor && !e.anon && detail && !names.has(e.actor)) names.set(e.actor, String(await nameOf(e.actor)).toLowerCase());
-      rows = rows.filter((e) => e.id.toLowerCase().includes(s) || e.note.toLowerCase().includes(s) || e.source.includes(s) || (LEDGER_TR[e.source] || '').toLowerCase().includes(s) || (detail && e.ref.toLowerCase().includes(s)) || (!!e.actor && !e.anon && detail && (names.get(e.actor) || '').includes(s))); }
+      rows = rows.filter((e) => e.id.toLowerCase().includes(s) || e.note.toLowerCase().includes(s) || e.source.includes(s) || (LEDGER_TR[ledgerCat(e)] || '').toLowerCase().includes(s) || (detail && e.ref.toLowerCase().includes(s)) || (!!e.actor && !e.anon && detail && (names.get(e.actor) || '').includes(s))); }
     const size = Math.min(100, Math.max(1, q.size || 20)); const page = Math.max(1, q.page || 1); const total = rows.length; rows = [...rows].reverse().slice((page - 1) * size, page * size);
-    const view = rows.map((e) => ({ id: e.id, ts: e.ts, dir: e.dir, source: e.source, amount: e.amount, prev: e.prev, next: e.next, verified: e.verified, ref: detail ? e.ref : undefined, note: detail ? e.note : '', actor: detail && !e.anon ? e.actor : null, reverses: e.reverses }));
+    const view = rows.map((e) => ({ id: e.id, ts: e.ts, dir: e.dir, source: e.source, cat: ledgerCat(e), amount: e.amount, prev: e.prev, next: e.next, verified: e.verified, ref: detail ? e.ref : undefined, note: detail ? e.note : '', actor: detail && !e.anon ? e.actor : null, reverses: e.reverses }));
     const nm = new Map<number, { name: string; avatar: string }>(); for (const r of view) { const a = r.actor; if (a && !nm.has(a)) nm.set(a, { name: await nameOf(a), avatar: ((await this.store.kvGet(`avatar:${a}`)) as string | undefined) || '' }); }
     return { balance: c.balance, stats, summary, period: per, filter: f, serverNow: t, rows: view.map((r) => ({ ...r, actorName: r.actor ? nm.get(r.actor)?.name : undefined, actorAvatar: r.actor ? nm.get(r.actor)?.avatar : undefined })), total, page, size, detail };
   }
@@ -574,7 +586,7 @@ export class ClanService {
     const r = await this.practice(uid); await this.store.kvDel(`pracsess:${uid}`); return r;
   }
   async taskHistory(uid: number, limit = 50) {
-    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' } as Err; const doc = await this.ledgerDoc(c.id); const rows = doc.entries.filter((e: any) => e.source === 'task' && e.dir === 'in').slice(-limit).reverse().map((e: any) => ({ id: e.id, at: e.at, amount: e.amount, note: e.note, ref: e.ref }));
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' } as Err; const doc = await this.ledgerDoc(c.id); const rows = doc.entries.filter((e) => ledgerCat(e) === 'task' && e.dir === 'in').slice(-limit).reverse().map((e: any) => ({ id: e.id, at: e.at, amount: e.amount, note: e.note, ref: e.ref }));
     return { rows, total: rows.reduce((x: number, r: any) => x + r.amount, 0), dailyCap: (await this.cfg()).tasks.dailyCap, weeklyCap: (await this.cfg()).tasks.weeklyCap, paidToday: c.day.taskPaid, paidWeek: c.week.taskPaid };
   }
   async practice(uid: number): Promise<{ progress: number; need: number; paid: boolean } | Err> {
@@ -717,16 +729,16 @@ export class ClanService {
   }
   /** 18/64 finans merkezi: kategori ve zaman serileri defterin TAMAMINDAN hesaplanır (kesme yok); zincir doğrulaması ile birlikte. */
   async financeSummary(uid: number): Promise<any | Err> {
-    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const doc = await this.ledgerDoc(c.id); const cat: Record<string, { in: number; out: number; n: number }> = {}; const day: Record<string, { in: number; out: number }> = {}; const month: Record<string, { in: number; out: number }> = {};
-    for (const e of doc.entries) { const k = e.source; const b = (cat[k] ||= { in: 0, out: 0, n: 0 }); b[e.dir === 'in' ? 'in' : 'out'] += e.amount; b.n++; for (const [m, key] of [[day, S.istDayStr(e.ts)], [month, S.monthKey(e.ts)]] as const) { const r = (m[key] ||= { in: 0, out: 0 }); r[e.dir === 'in' ? 'in' : 'out'] += e.amount; } }
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const doc = await this.ledgerDoc(c.id); const cat: Record<string, { in: number; out: number; n: number }> = {}; const det: Record<string, { in: number; out: number; n: number }> = {}; const day: Record<string, { in: number; out: number }> = {}; const month: Record<string, { in: number; out: number }> = {};
+    for (const e of doc.entries) { const k = e.source; const b = (cat[k] ||= { in: 0, out: 0, n: 0 }); b[e.dir === 'in' ? 'in' : 'out'] += e.amount; b.n++; { const x = (det[ledgerCat(e)] ||= { in: 0, out: 0, n: 0 }); x[e.dir === 'in' ? 'in' : 'out'] += e.amount; x.n++; } for (const [m, key] of [[day, S.istDayStr(e.ts)], [month, S.monthKey(e.ts)]] as const) { const r = (m[key] ||= { in: 0, out: 0 }); r[e.dir === 'in' ? 'in' : 'out'] += e.amount; } }
     const arr = (m: Record<string, { in: number; out: number }>, n: number) => Object.entries(m).sort(([x], [y]) => (x < y ? -1 : 1)).slice(-n).map(([key, v]) => ({ key, ...v, net: v.in - v.out }));
     const v = await this.verifyLedger(c.id); const totIn = doc.entries.reduce((x, e) => x + (e.dir === 'in' ? e.amount : 0), 0), totOut = doc.entries.reduce((x, e) => x + (e.dir === 'out' ? e.amount : 0), 0);
-    return { balance: c.balance, entries: doc.entries.length, totalIn: totIn, totalOut: totOut, categories: Object.entries(cat).map(([source, x]) => ({ source, ...x })).sort((x, y) => y.in + y.out - (x.in + x.out)), daily: arr(day, 30), monthly: arr(month, 12), chain: v };
+    return { balance: c.balance, entries: doc.entries.length, totalIn: totIn, totalOut: totOut, categories: Object.entries(cat).map(([source, x]) => ({ source, ...x })).sort((x, y) => y.in + y.out - (x.in + x.out)), cats: Object.entries(det).map(([key, x]) => ({ cat: key, ...x })).sort((x, y) => y.in + y.out - (x.in + x.out)), daily: arr(day, 30), monthly: arr(month, 12), chain: v };
   }
   /** Tam dışa aktarım (CSV): yetkili rol; kayıt sayısı sınırı yok. */
   async ledgerCsv(uid: number): Promise<string | Err> {
     const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'viewFinanceDetail')) return { error: 'forbidden' }; const doc = await this.ledgerDoc(c.id); const q = (s: string) => `"${String(s).replace(/"/g, '""')}"`;
-    return ['id,ts,dir,source,amount,prev,next,note'].concat(doc.entries.map((e) => [e.id, new Date(e.ts).toISOString(), e.dir, e.source, e.amount, e.prev, e.next, q(e.note)].join(','))).join('\n');
+    return ['id,ts,dir,source,amount,prev,next,note,category'].concat(doc.entries.map((e) => [e.id, new Date(e.ts).toISOString(), e.dir, e.source, e.amount, e.prev, e.next, q(e.note), q(LEDGER_TR[ledgerCat(e)] || ledgerCat(e))].join(','))).join('\n');
   }
   /** 17/64 destek geçmişi + grafikler: günlük/haftalık/aylık seri defterden türetilir (grafik = defter), ömür boyu gerçek izlenme ve benzersiz katkıcı sayısı. */
   async adHistory(uid: number): Promise<any | Err> {

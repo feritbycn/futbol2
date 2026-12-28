@@ -770,6 +770,8 @@ export class WarService {
     const winner: 'a' | 'b' | 'draw' = pa !== pb ? (pa > pb ? 'a' : 'b') : ga - gb !== 0 ? (ga > gb ? 'a' : 'b') : 'draw';
     return { a: pa, b: pb, winner, tablePointsA: winner === 'a' ? 3 : winner === 'draw' ? 1 : 0, tablePointsB: winner === 'b' ? 3 : winner === 'draw' ? 1 : 0, goalsA: ga, goalsB: gb };
   }
+  /** Kadroda gerçek üyeler en az yarıysa "gerçek üye ağırlıklı" (galibiyet altını kuralıyla aynı: aiHire.payRule). Kaynak: savaşın sunucudaki kadro kaydı; yapay zekâ kimlikleri negatiftir. */
+  static realMajority(roster: number[]): boolean { return roster.filter((u) => u > 0).length * 2 >= roster.length; }
   private async finishWar(w: War) {
     const r = WarService.decide(w.matches); w.result = { a: r.a, b: r.b, winner: r.winner, tablePointsA: r.tablePointsA, tablePointsB: r.tablePointsB, goalsA: r.goalsA, goalsB: r.goalsB }; w.status = 'done'; w.doneAt = this.now(); const cfg = (await this.clans.cfg()).war;
     const wkNow = S.weekKey(this.now());
@@ -805,7 +807,7 @@ export class WarService {
       if (fresh) { v.wars.push(w.id); if (v.wars.length > 100) v.wars.shift(); await this.clans.news(id, 'war_result', { warId: w.id, size: w.size, result: res, mine, theirs, gold: paid[side].g, pts: paid[side].p, endAt: w.doneAt || w.endAt || 0, opponent: other.name, opponentId: oppId, ...(oppId < 0 ? { sim: true } : {}) }); }
       await this.putWc(id, v); await this.log.addSum(id, sum);
     }
-    { const home = createHash('sha256').update(`home:${w.id}`).digest()[0] % 2 ? w.a : w.b; if (home >= 0 && !(w.sim && !cfg.war.simRewards) && (await this.clans.getPublic(home))) await this.clans.stadiumEvent?.(home, `war:${w.id}`, { importance: 1 }); } // tek klan karşılaşması = tek stadyum geliri (bireysel maç sayısı çarpan değildir)
+    { const home = createHash('sha256').update(`home:${w.id}`).digest()[0] % 2 ? w.a : w.b; if (home >= 0 && !(w.sim && !cfg.war.simRewards) && (await this.clans.getPublic(home))) await this.clans.stadiumEvent?.(home, `war:${w.id}`, { importance: 1, war: WarService.realMajority(home === w.a ? w.rosterA : w.rosterB) ? 'real' : 'ai' }); } // tek klan karşılaşması = tek stadyum geliri (bireysel maç sayısı çarpan değildir)
     w.settled = true; await this.log.put(w); this.onSettled?.();
   }
   /** Savaş bitince yeni ekip için değişken bekleme (yönetim ayarındaki en az–en çok dakika). */

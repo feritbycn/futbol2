@@ -2,6 +2,7 @@ import { useStaff } from '../game/staffRoles';
 import * as LNf from '../game/localNotif';
 import { phoneOn } from '../game/push';
 import { askConfirm } from '../ui/confirmBox';
+import { hintGain } from '../game/earnLog';
 import React, { useState, useEffect } from 'react';
 import { capacityOfModel, STADIUM_MODELS } from '@fi/shared';
 import { modelOf, qualityOf, capacityOf } from '../game/stadium';
@@ -123,7 +124,7 @@ const ACH = [{ id: 'firstWin', k: 'ach.firstWin', f: (s: G.Save) => s.stats.won,
   { id: 'm1000', k: 'ach.matches1000', f: (s: G.Save) => s.stats.played, g: 1000 }, { id: 'tm', k: 'ach.transferMaster', f: (s: G.Save) => s.stats.bought, g: 20 }, { id: 'st100k', k: 'ach.stadium100k', f: (s: G.Save) => s.stadiumStage + 1, g: 9 }, { id: 'team90', k: 'ach.team90', f: (s: G.Save) => Math.round(G.setupPower(G.mySetup(s)).effective), g: 90 }];
 export function Achievements() {
   const s = useSave(), mut = useStore((x) => x.mutate);
-  return <Page title={t('ach.title')} back>{ACH.map((a) => { const v = Math.min(a.f(s), a.g), done = v >= a.g, got = s.claimed.includes('A' + a.id); return <div className="card row" key={a.id}><div className="sp"><div className="bold sm">{t(a.k)}</div><Bar v={v} max={a.g} kind="g" /><div className="sm mut">{v}/{a.g}</div></div><button className="btn sm" disabled={!done || got} onClick={() => mut((x: G.Save) => { x.claimed.push('A' + a.id); x.diamonds += 10; G.addXp(x, 50); })}>{got ? t('ach.claimed') : done ? '+10' : t('ach.locked')}</button></div>; })}</Page>;
+  return <Page title={t('ach.title')} back>{ACH.map((a) => { const v = Math.min(a.f(s), a.g), done = v >= a.g, got = s.claimed.includes('A' + a.id); return <div className="card row" key={a.id}><div className="sp"><div className="bold sm">{t(a.k)}</div><Bar v={v} max={a.g} kind="g" /><div className="sm mut">{v}/{a.g}</div></div><button className="btn sm" disabled={!done || got} onClick={() => mut((x: G.Save) => { x.claimed.push('A' + a.id); x.diamonds += 10; hintGain('task', 0, 10); G.addXp(x, 50); })}>{got ? t('ach.claimed') : done ? '+10' : t('ach.locked')}</button></div>; })}</Page>;
 }
 
 export { ProfileScreen as Profile } from './profile';

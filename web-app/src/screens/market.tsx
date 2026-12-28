@@ -1,3 +1,4 @@
+import { hintGain } from '../game/earnLog';
 import { useState, useRef, useEffect } from 'react';
 import * as PB from '../game/playBilling';
 import { GOLD_IAP, DIAMOND_IAP, diamondAdvantage, DIAMOND_BADGE, CLUB_MONEY, CLUB_MONEY_WEEKLY_CAP, PACK_TYPES, PACKS, type IapProduct } from '@fi/shared';
@@ -47,7 +48,7 @@ function DiamondShop() {
   useEffect(() => { let live = true; void PB.prices(DIAMOND_IAP.map((p) => p.id)).then((r) => { if (live) { setPr(r); setReady(true); } }); return () => { live = false; }; }, []);
   const can = ready && !!pr && PB.available(); const adv = diamondAdvantage(pr ? Object.fromEntries(Object.entries(pr).map(([k, v]) => [k, v.micros])) : null);
   const buy = async (id: string) => { if (busy || !can) return; setBusy(id); const r = await PB.buy(id); setBusy(null);
-    if (r.ok) { mut((x: G.Save) => { x.diamonds += r.diamonds; }); notify(L(`${num(r.diamonds)} Elmas hesabına eklendi`, `${num(r.diamonds)} Diamonds added`)); }
+    if (r.ok) { mut((x: G.Save) => { x.diamonds += r.diamonds; hintGain('buy', 0, r.diamonds); }); notify(L(`${num(r.diamonds)} Elmas hesabına eklendi`, `${num(r.diamonds)} Diamonds added`)); }
     else notify(r.err === 'cancelled' ? L('Satın alma iptal edildi', 'Purchase cancelled') : r.err === 'pending' ? L('Ödeme beklemede; onaylanınca Elmas eklenecek', 'Payment pending; Diamonds will be added once confirmed') : r.err === 'offline' ? L('Bağlantı yok; satın alma tamamlanmadı', 'Offline; purchase not completed') : L('Satın alma tamamlanamadı', 'Purchase could not be completed')); };
   return <><div className="card sm mut dm-note">{can ? L('Fiyatlar Google Play tarafından yerel para biriminde gösterilir.', 'Prices are shown by Google Play in your local currency.') : L('Google Play Faturalandırma şu an hazır değil; hazır olana kadar satın alma kapalıdır.', 'Google Play Billing is not ready; purchases are disabled until it is.')}</div>
     <div className="dm-grid">{DIAMOND_IAP.map((p) => { const b = DIAMOND_BADGE[p.id], a = adv[p.id], q = pr?.[p.id];

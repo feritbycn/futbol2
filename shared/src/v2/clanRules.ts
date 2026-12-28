@@ -1,6 +1,10 @@
 // Şartname 21–25, 29–32, 56: klan kuralları (saf fonksiyonlar, sunucu ve istemci aynı kodu kullanır).
 export const TZ_OFFSET_MS = 3 * 3600_000; // Europe/Istanbul sabit UTC+3 (DST yok); DB UTC saklar
 /** V4.3.202: günlük klan savaşı sınırı; 0 = sınırsız. */
+/** V4.3.237: klan savaşından doğan stadyum gelirinin üst sınırları (garanti ödeme DEĞİL; hesaplanan gelir düşükse o ödenir). Yapay zekâ günlük sınırı genel günlük sınıra dahildir; gün Türkiye saatiyle döner. */
+export const WAR_STADIUM_CAP = { real: 2_000, ai: 250, daily: 10_000, aiDaily: 1_500 } as const;
+/** Haftalık sıralamada klan kasasına giden altın (1., 2., 3.). */
+export const WEEKLY_CLAN_GOLD = [250_000, 125_000, 60_000] as const;
 export const warDayCap = (perDay: number) => (perDay > 0 ? perDay : Number.MAX_SAFE_INTEGER);
 export const istDay = (ts: number) => Math.floor((ts + TZ_OFFSET_MS) / 86_400_000);
 export const istDayStr = (ts: number) => new Date(ts + TZ_OFFSET_MS).toISOString().slice(0, 10);

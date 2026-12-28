@@ -1,5 +1,6 @@
 // Aşama 88: ödül bildirimi (altın ikonu + küçük kutlama animasyonu). Tutar sunucudan gelen ödül kaydındandır; burada yalnız gösterilir.
-import { useTurn } from '../game/present';
+import { useTurn, type GainItem } from '../game/present';
+import { TRADE } from '../game/gainWatch';
 import React from 'react';
 import { getLang } from '../i18n';
 import { useFb, closePopup } from '../game/feedback';
@@ -48,15 +49,30 @@ export function Ic({ n, size = 22 }: { n: string; size?: number }) { return <svg
 
 /** Aşama 90: efektli ödül alma. Başarılı SUNUCU işleminden sonra çağrılır: parlama, parçacıklar, büyük tutar, bakiyeye uçuş, bakiye vurgusu (≈2 sn).
  *  Düşük performans / azaltılmış harekette yalnız kısa sade bildirim. Bakiye zaten kalıcı olarak eklenmiştir; animasyon yalnız görseldir. */
-export function showFx(p: { gold: number; dia: number; title: string; cat: string }, from?: HTMLElement | null) {
+export function showFx(p: { gold: number; dia: number; title: string; cat: string; text?: string }, from?: HTMLElement | null) {
   if (typeof document === 'undefined') return; const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches; const low = typeof navigator !== 'undefined' && ((navigator as any).deviceMemory || 4) <= 2;
   /* Altın ve elmas birlikte gösterilir; ikisi de kendi bakiye kapsülüne uçar. */
   const parts: { kind: 'gold' | 'gem'; icon: string; n: number; word: string }[] = []; if (p.gold > 0) parts.push({ kind: 'gold', icon: BAL_ICON.gold, n: p.gold, word: L('altın', 'gold') }); if (p.dia > 0) parts.push({ kind: 'gem', icon: BAL_ICON.diamond, n: p.dia, word: L('elmas', 'diamonds') }); if (!parts.length) return;
   const root = document.createElement('div'); root.className = 'fbx'; root.setAttribute('role', 'status');
-  root.innerHTML = `<div class="fbx-box"><div class="fbx-row">${parts.map((x) => `<span class="fbx-it"><img src="${x.icon}" width="56" height="56" alt=""/><b class="fbx-amt">+${num(x.n)} ${x.word}</b></span>`).join('')}</div><div class="fbx-t">${L('Tebrikler! Ödülün hesabına eklendi.', 'Congratulations! Reward added.')}</div></div>`;
+  root.innerHTML = `<div class="fbx-box"><div class="fbx-row">${parts.map((x) => `<span class="fbx-it"><img src="${x.icon}" width="56" height="56" alt=""/><b class="fbx-amt">+${num(x.n)} ${x.word}</b></span>`).join('')}</div><div class="fbx-t">${p.text || L('Tebrikler! Ödülün hesabına eklendi.', 'Congratulations! Reward added.')}</div></div>`;
   const tgts = parts.map((x) => document.querySelector<HTMLElement>(`.hdr-bal .cap.${x.kind}`)); document.body.appendChild(root); const done = () => { root.remove(); tgts.forEach((t) => t?.classList.remove('fbx-pulse')); };
   if (reduce || low) { setTimeout(done, 1800); return; }
   const box = root.querySelector('.fbx-box') as HTMLElement; const r0 = (from || box).getBoundingClientRect(); const cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
   parts.forEach((x, pi) => { const tr = tgts[pi]?.getBoundingClientRect(); const tx = tr ? tr.left + tr.width / 2 : window.innerWidth - 60 - pi * 80, ty = tr ? tr.top + tr.height / 2 : 30; for (let i = 0; i < 10; i++) { const c = document.createElement('img'); c.src = x.icon; c.className = 'fbx-coin'; c.width = 22; c.height = 22; const a = (i / 10) * Math.PI * 2; c.style.cssText = `left:${cx}px;top:${cy}px;--dx:${Math.cos(a) * 60}px;--dy:${Math.sin(a) * 60}px;--tx:${tx - cx}px;--ty:${ty - cy}px;animation-delay:${i * 40 + pi * 200}ms`; root.appendChild(c); } });
   setTimeout(() => tgts.forEach((t) => t?.classList.add('fbx-pulse')), 1100); setTimeout(done, 2500);
+}
+
+/** V4.3.237: kazanç kaynağının oyuncuya gösterilen adı. */
+export const GAIN_TXT: Record<string, [string, string]> = {
+  match: ['Maç günü geliri', 'Matchday income'], ticket: ['Stadyum bilet geliri', 'Stadium ticket income'], sponsor: ['Sponsorluk geliri', 'Sponsorship income'], tv: ['Yayın geliri', 'Broadcast income'], shop: ['Kulüp mağazası ve işletme geliri', 'Club shop and business income'], sale: ['Futbolcu satış geliri', 'Player sale income'], offline: ['Çevrimdışı kazanılan gelir', 'Income earned while away'], loan: ['Kredi hesabına geçti', 'Loan received'], buy: ['Satın alma hesabına eklendi', 'Purchase added'], admin: ['Yönetim tarafından bakiye eklendi', 'Balance added by administration'], other: ['Bakiyene eklendi', 'Added to your balance'],
+  task: ['Görev ödülü', 'Task reward'], cup: ['Turnuva ödülü', 'Tournament prize'], league: ['Lig sıralama ödülü', 'League placement prize'], champion: ['Şampiyonluk ödülü', 'Championship prize'], award: ['Sezon ödülü', 'Season award'], event: ['Etkinlik geliri', 'Event income'], clan: ['Klan ödülü', 'Clan reward'], weekly: ['Haftalık sıralama ödülü', 'Weekly ranking reward'], mod: ['Moderatör haftalık ödülü', 'Weekly moderator reward'], gift: ['Hediye', 'Gift'],
+};
+/** Ödüller kutlamayla; olağan ticari gelirler sade kartla (gelir / gider / net ayrı). Bakiye önceden değişmiştir: burası yalnız gösterir. */
+export function showGain(x: GainItem) {
+  if (typeof document === 'undefined') return; const lb = (k: string) => { const t = GAIN_TXT[k] || GAIN_TXT.other; return L(t[0], t[1]); };
+  if (!TRADE.has(x.src) && x.src !== 'event') return showFx({ gold: x.inc, dia: x.d, title: '', cat: 'gain', text: `${L('Tebrikler!', 'Congratulations!')} ${lb(x.src)} ${L('hesabına eklendi.', 'added.')}` });
+  const W = L(' Altın', ' Gold'); const net = x.inc - x.exp; const row = (k: string, v: string, c = '') => `<div class="${c}"><span>${k}</span><b>${v}</b></div>`; const parts = Object.entries(x.parts || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const root = document.createElement('div'); root.className = 'gnx'; root.setAttribute('role', 'status');
+  root.innerHTML = `<div class="gnx-b"><h4>${lb(x.src)}</h4>${parts.length > 1 ? `<p>${parts.map(([k, v]) => `${lb(k)}: ${num(v)}`).join(' · ')}</p>` : ''}${x.exp > 0 ? row(L('Gelir', 'Income'), `${num(x.inc)}${W}`, 'g') + row(L('Gider', 'Expense'), `${num(x.exp)}${W}`, 'r') + row(L('Net kazanç', 'Net'), `${net < 0 ? '-' : ''}${num(Math.abs(net))}${W}`, net < 0 ? 'n r' : 'n') : x.inc > 0 ? row(L('Gelir', 'Income'), `+${num(x.inc)}${W}`, 'n') : ''}${x.d > 0 ? row(L('Elmas', 'Diamonds'), `+${num(x.d)}`, 'd') : ''}</div>`;
+  document.body.appendChild(root); const t = net > 0 ? document.querySelector<HTMLElement>('.hdr-bal .cap.gold') : null; t?.classList.add('fbx-pulse'); setTimeout(() => { root.remove(); t?.classList.remove('fbx-pulse'); }, 2600);
 }

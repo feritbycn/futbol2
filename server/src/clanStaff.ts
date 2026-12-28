@@ -27,8 +27,10 @@ export class ClanStaff {
       const r = await this.clans.debitPublic(c, due, `cstaffpay:${c.id}:${w}`, 'staff:payroll', 'Personel maaşları', { reserve: false }); if (r === 'ok' || r === 'dup') { d.paidWeek = w; d.unpaid = 0; ch = true; } else { d.unpaid = wk - d.paidWeek; ch = true; break; } }
     const before = d.crew.length; d.crew = d.crew.filter((m) => m.endsWeek > wk); if (d.crew.length !== before) ch = true; if (wk - d.paidWeek > 8) d.paidWeek = wk - 8; return ch;
   }
+  async settleClan(id: number): Promise<void> { await this.clans.run(async () => { const c = await this.clans.getPublic(id); if (!c) return; const d = await this.doc(id); if (await this.payroll(c, d)) await this.store.kvPut(`cstaffd:${id}`, d); }); }
+  async tick() { for (const e of await this.store.kvList('cstaffd:')) await this.settleClan(Number(String(e.key).split(':').pop())); }
   async view(uid: number): Promise<any | Err> {
-    const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id); if (await this.payroll(c, d)) { await this.store.kvPut(`cstaffd:${c.id}`, d); await this.clans.savePublic(c); } const wk = this.wk();
+    const c0 = await this.clans.clanIdOf(uid); if (!c0) return { error: 'no_clan' }; await this.settleClan(c0); const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id); const wk = this.wk();
     return { roles: CLAN_ROLES.map((r) => ({ role: r, member: d.crew.find((m) => m.role === r) || null, market: d.crew.some((m) => m.role === r) ? [] : marketOf(c.id, wk, r) })), weeklyPayroll: d.crew.reduce((a, m) => a + m.salary, 0), suspended: d.unpaid > 0, canManage: this.clans.can(c, uid, 'facility'), log: d.log.slice(-15).reverse() };
   }
   async hire(uid: number, role: string, candId: string): Promise<{ ok: true } | Err> {

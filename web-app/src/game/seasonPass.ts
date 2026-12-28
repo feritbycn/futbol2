@@ -1,3 +1,4 @@
+import { hintGain } from './earnLog';
 import type { Save } from './state';
 import * as P from './packs';
 
@@ -39,7 +40,7 @@ export function claim(s: Save, level: number, track: 'free' | 'premium', now = D
   const a = s as any; const p = (a.pass as PassState | undefined) ?? passOf(s, now); if (level < 1 || level > PASS_LEVELS) return { ok: false, err: 'bad_level' };
   if (levelOf(p.xp) < level) return { ok: false, err: 'locked' }; if (track === 'premium' && !p.premium) return { ok: false, err: 'premium_required' }; if (now >= p.end + GRACE_MS) return { ok: false, err: 'expired' };
   const k = `${track}:${level}`; if (p.claimed[k]) return { ok: false, err: 'claimed' }; const r = rewardAt(level, track === 'premium'); p.claimed[k] = now;
-  if (r.kind === 'money') s.money += r.amount || 0; else if (r.kind === 'gold') P.addGold(s, r.amount || 0); else if (r.kind === 'pack_bronze') P.grantPack(s, 'bronze', 'season_pass'); else if (r.kind === 'pack_silver') P.grantPack(s, 'silver', 'season_pass');
+  if (r.kind === 'money') { s.money += r.amount || 0; hintGain('task', r.amount || 0); } else if (r.kind === 'gold') { const d0 = s.diamonds ?? 0; P.addGold(s, r.amount || 0); hintGain('task', 0, s.diamonds - d0); } else if (r.kind === 'pack_bronze') P.grantPack(s, 'bronze', 'season_pass'); else if (r.kind === 'pack_silver') P.grantPack(s, 'silver', 'season_pass');
   else if (r.kind === 'dev_card') a.devCards = (a.devCards || 0) + 1; else { a.passCosmetics = [...(a.passCosmetics || []), r.id]; }
   return { ok: true, reward: r };
 }

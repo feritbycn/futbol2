@@ -5,7 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { api, getSess } from '../game/online';
 import { useStore } from '../game/store';
-import { noteEarn } from '../game/earnLog';
+import { noteEarn, hintGain } from '../game/earnLog';
 import * as P from '../game/packs';
 import { Crest, Emblem } from './common';
 import { BAL_ICON, onIconErr } from './balIcons';
@@ -13,9 +13,9 @@ import { FxTag } from './FxName';
 import { asset } from './card';
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const PACK_TR: Record<string, string> = { premium: 'Premium Paket', gold: 'Altın Paket', silver: 'Gümüş Paket' };
-function applyOnce(it: any): boolean {
+function applyOnce(it: any, shown = false): boolean {
   const st = useStore.getState(); if (!st.save) return false; let added = false;
-  st.mutate((y: any) => { const ap: Record<string, number> = (y.wkApplied ||= {}); if (ap[it.id]) return; if (it.gold > 0) { y.money += it.gold; noteEarn('feedback', it.gold); } if (it.diamonds > 0) y.diamonds = (y.diamonds ?? 0) + it.diamonds; if (it.pack) P.grantPack(y, it.pack, 'weekly-rank'); ap[it.id] = Date.now(); added = true; });
+  st.mutate((y: any) => { const ap: Record<string, number> = (y.wkApplied ||= {}); if (ap[it.id]) return; if (it.gold > 0) { y.money += it.gold; noteEarn('feedback', it.gold); } if (it.diamonds > 0) y.diamonds = (y.diamonds ?? 0) + it.diamonds; if (it.pack) P.grantPack(y, it.pack, 'weekly-rank'); hintGain(shown ? 'shown' : it.kind === 'mod' ? 'mod' : it.scope === 'clan' ? 'clan' : 'weekly', it.gold || 0, it.diamonds || 0); ap[it.id] = Date.now(); added = true; });
   return added;
 }
 /** Ödül alınınca tutar 0'dan hedefe sayar (azaltılmış harekette doğrudan yazılır). */
@@ -36,7 +36,7 @@ export function WeeklyReward() {
   }, []);
   const live = useStore((x) => x.screen === 'live'); const turn = useTurn('weekly', !!it && !live);
   if (!it || !turn) return null; const isMod = it.kind === 'mod';
-  const claim = async () => { if (busy) return; setBusy(true); const r = await api<any>('POST', `/api/rankings/rewards/claim/${encodeURIComponent(it.id)}`, {}); setBusy(false); if (r.ok) { applyOnce(r.data.reward); setDone(true); useStore.getState().mutate((x: any) => { NL.resolveSrv(x, isMod ? `modrew:${it.wk}` : `wkr:${it.id}`); }); } else if (r.data?.error === 'already_claimed') setIt(null); };
+  const claim = async () => { if (busy) return; setBusy(true); const r = await api<any>('POST', `/api/rankings/rewards/claim/${encodeURIComponent(it.id)}`, {}); setBusy(false); if (r.ok) { applyOnce(r.data.reward, true); setDone(true); useStore.getState().mutate((x: any) => { NL.resolveSrv(x, isMod ? `modrew:${it.wk}` : `wkr:${it.id}`); }); } else if (r.data?.error === 'already_claimed') setIt(null); };
   const title = isMod ? L('Moderatör Haftalık Ödülü', 'Weekly moderator reward') : it.scope === 'clan' ? L('Haftalık Klan Ödülü', 'Weekly clan reward') : L('Haftalık Sıralama Ödülü', 'Weekly ranking reward');
   return <div className="modal swl-wrap" role="dialog" aria-modal="true"><div className="swl">
     {isMod ? <img className="wkr-modlogo" src={asset('branding/mod-logo-512.png')} alt="" /> : <div className={`wkr-crest t${it.rank}`}>{it.scope === 'clan' ? <Crest id={it.crest} size={72} /> : club ? <Emblem club={club} size={72} /> : null}</div>}
