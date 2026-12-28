@@ -26,7 +26,7 @@ export function Cd({ until, done }: { until: number; done?: () => void }) {
   const [, f] = useState(0); useEffect(() => { const i = setInterval(() => { f((x) => x + 1); if (until <= Date.now()) done?.(); }, 1000); return () => clearInterval(i); }, [until]);
   const sec = Math.max(0, Math.ceil((until - Date.now()) / 1000)); return <>{String(Math.floor(sec / 60)).padStart(2, '0')}:{String(sec % 60).padStart(2, '0')}</>;
 }
-const TIERS: [string, string, string][] = [['all', 'Tümü', 'All'], ['start', 'Başlangıç', 'Starter'], ['mid', 'Orta', 'Mid'], ['strong', 'Güçlü', 'Strong']];
+const TIERS: [string, string, string][] = [['all', 'Tümü', 'All'], ['start', 'Başlangıç', 'Starter'], ['mid', 'Orta', 'Mid'], ['strong', 'Pro', 'Pro']];
 const WHY: Record<string, [string, string]> = { clan_level: ['Klan seviyesi yetersiz', 'Clan level too low'], clan_full: ['Klan dolu', 'Clan full'], ai_limit: ['Sınıra ulaşıldı', 'Limit reached'], taken: ['Başka klanda', 'In another clan'], mine: ['Kadronuzda', 'In your roster'], disabled: ['Kapalı', 'Off'], tier_limit: ['Kategori sınırı', 'Category limit'] };
 /** Üyeler sayfasının sağ üstündeki modern "Oyuncu Al" butonu (yalnız yetkililer görür). */
 export function AiHireButton({ onChange, auto }: { onChange: () => void; auto?: boolean }) {
@@ -35,6 +35,18 @@ export function AiHireButton({ onChange, auto }: { onChange: () => void; auto?: 
     <button className="btn sm aih-btn" onClick={() => setOpen(true)} aria-label={L('Oyuncu Al', 'Hire player')}><GIcon n="userplus" size={16} /> {L('Oyuncu Al', 'Hire')}</button>
     {open && <AiHireList onClose={() => setOpen(false)} onChange={onChange} />}
   </>;
+}
+/** Klan seviyesine göre kategori hakları: kullanılan/toplam, kalan; yetersiz seviyede kilitli. Değerler sunucudan. */
+export function QuotaBoxes({ q, level }: { q: Record<string, any>; level: number }) {
+  return <div className="aiq" aria-label={L('Kiralama hakları', 'Hiring slots')}>{(['start', 'mid', 'strong'] as const).map((k) => { const i = q[k]; if (!i) return null; return <div key={k} className={`aiq-b tier-${k}${i.locked ? ' lock' : ''}`}>
+    <b>{i.name}{i.power && <small> {i.power[0]}–{i.power[1]}</small>}</b><strong>{i.locked ? <><Icon name="lock" size={15} /> {L('Kilitli', 'Locked')}{i.used > 0 ? ` (${i.used})` : ''}</> : `${i.used}/${i.max}`}</strong>
+    <small>{i.locked ? L(`Klan seviyesi ${i.needLevel} gerekli`, `Clan level ${i.needLevel} required`) : `${i.left != null ? L(`${i.left} hak kaldı`, `${i.left} left`) : ''}${i.price != null ? ` • ${i.price ? `${N(i.price)} ${L('Altın/hf', 'Gold/wk')}` : L('Ücretsiz', 'Free')}` : ''}`}</small></div>; })}<span className="aiq-l">{L(`Klan seviyesi ${level}`, `Clan level ${level}`)}</span></div>;
+}
+/** Seviye kuralları nedeniyle yapılan kadro değişikliklerinin ayrıntısı. */
+function RulesCard({ d }: { d: any }) {
+  const r = d.rules; if (!r) return null; return <details className="aiq-r"><summary><b>{L('Yeni klan seviye kuralları nedeniyle yapay zekâ takım kadronuz güncellendi', 'Your AI teams were updated under the new clan level rules')}</b> <em>{L('Ayrıntılar', 'Details')}</em></summary>
+    <ul>{r.changes.map((c: any, i: number) => <li key={i}>{c.from} <small>({c.fromTierName})</small> → {c.to ? <>{c.to} <small>({c.toTierName})</small></> : L('uygun boş takım yoktu, yer boş', 'no free team, slot left empty')}</li>)}{r.pending.map((c: any) => <li key={c.from}>{c.from} <small>({c.fromTierName})</small> → {L('savaşı bitince değişecek', 'will change after its war')}</li>)}</ul>
+    <p>{L('Bu değişiklik için ücret veya ceza kesilmedi; ayrılan takımların gelecekteki maaşları durduruldu.', 'No fee or penalty was charged; future salaries of removed teams are stopped.')}</p></details>;
 }
 function AiHireList({ onClose, onChange, swapFrom }: { onClose: () => void; onChange: () => void; swapFrom?: any }) {
   const [d, setD] = useState<any>(null), [tier, setTier] = useState('all'), [err, setErr] = useState(''), [info, setInfo] = useState<any>(null), [cf, setCf] = useState<any>(null), [tick, setTick] = useState(0);
@@ -48,7 +60,7 @@ function AiHireList({ onClose, onChange, swapFrom }: { onClose: () => void; onCh
     {err && <p className="sm" style={{ color: '#ff9b9b' }}>{err}</p>}
     {d && !d.enabled && <p className="sm" style={{ color: '#ffb066' }}>{L('Yapay zekâ oyuncusu alımı şu an kapalı.', 'AI hiring is currently off.')}</p>}
     {d && <div className="aih-sum"><span><b>{N(d.treasury)}</b><small>{L('Klan kasası (Altın)', 'Treasury (Gold)')}</small></span><span><b>{d.real + d.ai}/{d.cap}</b><small>{L('Kadro', 'Roster')}</small></span><span><b>{d.ai}/{d.maxAi}</b><small>{L('Yapay zekâ', 'AI')}</small></span></div>}
-    {d?.tierInfo && <div className="aih-cats">{(['start', 'mid', 'strong'] as const).map((k) => { const i = d.tierInfo[k]; return <span key={k} className={`aih-cat tier-${k}`}><b>{i.name}</b> {i.power[0]}–{i.power[1]} • {i.price ? `${N(i.price)} ${L('Altın/hf', 'Gold/wk')}` : L('Ücretsiz', 'Free')} • {i.used}/{i.max}</span>; })}</div>}
+    {d?.tierInfo && <QuotaBoxes q={d.tierInfo} level={d.clanLevel} />}
     <div className="aih-tabs" role="tablist">{TIERS.map(([k, a, b]) => <button key={k} role="tab" aria-selected={tier === k} className={tier === k ? 'on' : ''} onClick={() => setTier(k)}>{L(a, b)}</button>)}</div>
     {!d && !err && <p className="sm mut">{L('Yükleniyor…', 'Loading…')}</p>}
     <div className="aih-grid">{teams.map((t) => <div key={t.n} className={`aih-card ai-card tier-${t.tier}${t.reason ? ' off' : ''}`}>
@@ -56,7 +68,7 @@ function AiHireList({ onClose, onChange, swapFrom }: { onClose: () => void; onCh
       <div className="aih-tags"><span className={`aih-cat tier-${t.tier}`}>{t.tierName}</span>{t.cost === 0 && <span className="aih-free">{L('ÜCRETSİZ', 'FREE')}</span>}<AiBadge /></div>
       <div className="aih-stats"><span><b>{t.power}</b><small>{L('Takım gücü', 'Power')}</small></span><span><b>{t.winPct == null ? '—' : `%${t.winPct}`}</b><small>{L('Kazanma', 'Win rate')}</small></span><span><b>{t.played}</b><small>{L('Savaş', 'Battles')}</small></span><span><b>{t.w}-{t.d}-{t.l}</b><small>{L('G-B-M', 'W-D-L')}</small></span></div>
       <div className="aih-meta"><span><GIcon n="bolt" size={13} /> {t.styleName}</span><span className="gold"><GIcon n="coin" size={13} /> {t.cost ? `${N(t.cost)} ${L('Altın / hafta', 'Gold / wk')}` : L('Ücretsiz', 'Free')}</span></div>
-      <div className="row" style={{ gap: 6, marginTop: 6 }}><button className="btn sec sm" style={{ flex: 1 }} onClick={() => void showInfo(t)}>{L('İncele', 'Inspect')}</button><button className="btn sm" style={{ flex: 1 }} disabled={!!t.reason || !d?.canHire || !d?.enabled} onClick={() => setCf(t)}>{t.reason ? L(...(WHY[t.reason] || ['Alınamaz', 'Unavailable'])) : swapFrom ? L('Bu Takımı Seç', 'Choose') : L('Klana Al', 'Hire')}</button></div>
+      <div className="row" style={{ gap: 6, marginTop: 6 }}><button className="btn sec sm" style={{ flex: 1 }} onClick={() => void showInfo(t)}>{L('İncele', 'Inspect')}</button><button className="btn sm" style={{ flex: 1 }} disabled={!!t.reason || !d?.canHire || !d?.enabled} onClick={() => setCf(t)}>{t.reason === 'clan_level' ? <><Icon name="lock" size={14} /> {L(`Klan sv. ${d.minLevels?.[t.tier] ?? ''} gerekli`, `Clan lv. ${d.minLevels?.[t.tier] ?? ''}`)}</> : t.reason ? L(...(WHY[t.reason] || ['Alınamaz', 'Unavailable'])) : swapFrom ? L('Bu Takımı Seç', 'Choose') : L('Klana Al', 'Hire')}</button></div>
     </div>)}</div>
     {d && !d.canHire && <p className="sm mut">{L('Oyuncu alma yetkisi yalnız klan lideri ve yetkili yardımcılardadır.', 'Only the leader and authorised deputies can hire.')}</p>}
     {info && <Modal onClose={() => setInfo(null)}><div className="aih"><div className="row" style={{ gap: 8, alignItems: 'center' }}><AiLogo logo={info.logo} size={48} /><div className="sp"><b style={{ fontSize: 16 }}>{info.name}</b><div className="sm mut">{info.tierName} • {info.styleName}</div></div><button className="btn sec sm" onClick={() => setInfo(null)}>✕</button></div>
@@ -82,10 +94,10 @@ function ConfirmHire({ team, d, onClose, onDone, swapFrom }: { team: any; d: any
 export function AiMembers({ canManage, prio, tick, onChange, onCount }: { canManage: boolean; prio: ReturnType<typeof usePriority>; tick?: number; onChange: () => void; onCount?: (n: number) => void }) {
   const notify = useStore((x) => x.notify); const [d, setD] = useState<any>(null), [menu, setMenu] = useState(0), [info, setInfo] = useState<any>(null), [t2, setT2] = useState(0), [swap, setSwap] = useState<any>(null);
   useEffect(() => { let off = false; void api<any>('GET', '/api/clan/ai/members').then((r) => { if (!off && r.ok) { setD(r.data); onCount?.(r.data.hires.length); } }); return () => { off = true; }; }, [tick, t2]);
-  if (!d || !d.hires.length) return null;
+  if (!d || (!d.hires.length && !d.rules)) return null;
   const rm = async (h: any) => { const { askConfirm } = await import('../ui/confirmBox'); if (!(await askConfirm(L(`${h.name} kadrodan çıkarılsın mı? Ödenen haftalık ücret iade edilmez.`, `Remove ${h.name}? The paid weekly fee is not refunded.`)))) return; const r = await api<any>('POST', '/api/clan/ai/dismiss', { uid: h.uid }); notify(r.ok ? (r.data.ended ? L('Kadrodan çıkarıldı', 'Removed') : L('Savaş bitince kadrodan çıkacak', 'Will leave after the battle')) : errText(r.data?.error)); if (r.ok) { setT2((x) => x + 1); onChange(); } };
-  const st = (h: any) => (h.status === 'passive' || h.status === 'grace' ? L('Pasif • ödeme bekleniyor', 'Passive • payment pending') : h.status === 'ending' ? L('Ayrılıyor', 'Leaving') : L('Aktif', 'Active'));
-  return <div className="aih-mem"><b className="gold">{L('YAPAY ZEKÂ OYUNCULARI', 'AI PLAYERS')} • {d.hires.length}</b>
+  const st = (h: any) => (h.status === 'passive' || h.status === 'grace' ? L('Pasif • ödeme bekleniyor', 'Passive • payment pending') : h.status === 'ending' ? (h.endReason === 'level_rules' ? L('Savaşı bitince değişecek', 'Changes after its war') : L('Ayrılıyor', 'Leaving')) : L('Aktif', 'Active'));
+  return <div className="aih-mem"><b className="gold">{L('YAPAY ZEKÂ OYUNCULARI', 'AI PLAYERS')} • {d.hires.length}{d.total ? `/${d.total.max}` : ''}</b>{d.quota && <QuotaBoxes q={d.quota} level={d.clanLevel} />}<RulesCard d={d} />
     {d.hires.map((h: any) => <div key={h.uid} className="aih-row"><AiLogo logo={h.logo} size={34} /><div className="sp" style={{ minWidth: 0 }}><b className="aih-nm">{h.name}</b> <AiBadge />{prio.ids.has(h.uid) && <PrioIcon size={18} />}<div className="sm mut">{L('Güç', 'Power')} {h.power} • {h.styleName} • {h.w}-{h.d}-{h.l} • <span className="gold">{N(h.cost)} {L('Altın/hafta', 'Gold/wk')}</span> • {st(h)}</div></div>
       {d.canManage && <span style={{ position: 'relative' }}><button className="btn sec sm" aria-label={L('İşlemler', 'Actions')} onClick={() => setMenu(menu === h.uid ? 0 : h.uid)}>⋯</button>{menu === h.uid && <div className="cl3-menu" onClick={() => setMenu(0)}>
         <button onClick={() => setInfo({ ...h, mode: 'team' })}>{L('Takımı incele', 'Inspect team')}</button><button onClick={() => setInfo({ ...h, mode: 'stats' })}>{L('Savaş istatistikleri', 'Battle stats')}</button><button onClick={() => setInfo({ ...h, mode: 'pay' })}>{L('Maaş bilgileri', 'Salary info')}</button>

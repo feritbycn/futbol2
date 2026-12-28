@@ -11,7 +11,7 @@ const T0 = Date.UTC(2026, 0, 5) - S.TZ_OFFSET_MS + 3600_000;
 async function world() {
   const st = new MemoryStore(); const clock = { t: T0 }; const svc = new ClanService(st, () => clock.t); const war = new WarService(svc, st, () => clock.t); const hire = new AiHire(st, svc, () => clock.t); war.hire = hire; svc.seats = (id) => hire.seats(id);
   const users: number[] = []; for (let i = 0; i < 3; i++) { const u: any = await st.createUser({ username: `k${i}`, passHash: 'x', guest: false }); users.push(u.id); }
-  const c: any = await svc.createClan(users[0], 'k0', { name: 'Kasa Klan', tag: 'KSK' });
+  const c: any = await svc.createClan(users[0], 'k0', { name: 'Kasa Klan', tag: 'KSK' }); { const x = await st.kvGet(`clan:${c.id}`); x.centerLevel = 15; await st.kvPut(`clan:${c.id}`, x); }
   return { st, svc, hire, users, c };
 }
 describe('V4.3.33 Kadro Kontrol Merkezi + klan alımı ödeme onayı', () => {

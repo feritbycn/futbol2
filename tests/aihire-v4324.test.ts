@@ -11,26 +11,26 @@ async function world(sizes: number[]) {
   const st = new MemoryStore(); const clock = { t: T0 }; const svc = new ClanService(st, () => clock.t); const war = new WarService(svc, st, () => clock.t); const hire = new AiHire(st, svc, () => clock.t); war.hire = hire; svc.seats = (id) => hire.seats(id); hire.busy = (cid) => war.busyOf(cid);
   const sent: any[] = []; hire.notify = async (u, key, tpl, text) => { sent.push({ u, key, tpl, text }); };
   const clans: { id: number; users: number[] }[] = [];
-  for (const [k, n] of sizes.entries()) { const users: number[] = []; for (let i = 0; i < n; i++) { const u: any = await st.createUser({ username: `h${k}u${i}`, passHash: 'x', guest: false }); users.push(u.id); } const c: any = await svc.createClan(users[0], `h${k}u0`, { name: `HKlan${k}`, tag: `H${k}A`, joinMode: 'open' }); for (let i = 1; i < n; i++) await svc.join(users[i], `h${k}u${i}`, c.id); clans.push({ id: c.id, users }); }
+  for (const [k, n] of sizes.entries()) { const users: number[] = []; for (let i = 0; i < n; i++) { const u: any = await st.createUser({ username: `h${k}u${i}`, passHash: 'x', guest: false }); users.push(u.id); } const c: any = await svc.createClan(users[0], `h${k}u0`, { name: `HKlan${k}`, tag: `H${k}A`, joinMode: 'open' }); for (let i = 1; i < n; i++) await svc.join(users[i], `h${k}u${i}`, c.id); { const x = await st.kvGet(`clan:${c.id}`); x.centerLevel = 15; await st.kvPut(`clan:${c.id}`, x); /* V4.3.239: orta/Pro için klan seviyesi gerekir */ } clans.push({ id: c.id, users }); }
   const fund = async (id: number, v: number) => { const c = await st.kvGet(`clan:${id}`); c.balance = v; await st.kvPut(`clan:${id}`, c); };
   const bal = async (id: number) => (await st.kvGet(`clan:${id}`)).balance as number;
   const lvl = async (id: number, l: number) => { const c = await st.kvGet(`clan:${id}`); c.centerLevel = l; await st.kvPut(`clan:${id}`, c); };
   return { st, svc, war, hire, clock, clans, sent, fund, bal, lvl };
 }
 describe('V4.3.24 klan yapay zekâ takımları: kategoriler, ödeme, pasif, değiştirme, gerçek oyuncu önceliği', () => {
-  it('yeni sınıflar: 45–60 ücretsiz (4), 61–75 1.000 (4), 76–90 2.500 (2), toplam 10; boş kasalı yeni klan 4 ücretsiz takımla 5v5 kurabilir', async () => {
+  it('yeni sınıflar: 45–60 ücretsiz (5), 61–75 1.000 (3), 76–90 2.500 (2), toplam 10; boş kasalı yeni klan 4 ücretsiz takımla 5v5 kurabilir', async () => {
     const w = await world([1]); const l = w.clans[0].users[0]; const cid = w.clans[0].id; expect(w.hire).toBeDefined(); const cat = await w.hire.catalog();
-    expect(HIRE_DEFAULTS.power).toEqual({ start: [45, 60], mid: [61, 75], strong: [76, 90] }); expect(HIRE_DEFAULTS.price).toEqual({ start: 0, mid: 1000, strong: 2500 }); expect(HIRE_DEFAULTS.tierMax).toEqual({ start: 4, mid: 4, strong: 2 }); expect(HIRE_DEFAULTS.maxCount).toBe(10);
+    expect(HIRE_DEFAULTS.power).toEqual({ start: [45, 60], mid: [61, 75], strong: [76, 90] }); expect(HIRE_DEFAULTS.price).toEqual({ start: 0, mid: 1000, strong: 2500 }); expect(HIRE_DEFAULTS.tierMax).toEqual({ start: 5, mid: 3, strong: 2 }); expect(HIRE_DEFAULTS.maxCount).toBe(10);
     for (const t of cat) { const [lo, hi] = HIRE_DEFAULTS.power[t.tier]; expect(t.power >= lo && t.power <= hi).toBe(true); }
-    await w.fund(cid, 0); const starts = cat.filter((t) => t.tier === 'start'); for (const t of starts.slice(0, 4)) expect(((await w.hire.hire(l, t.n, true)) as any).ok).toBe(true);
-    expect(await w.bal(cid)).toBe(0); expect(await w.hire.hire(l, starts[4].n, true)).toMatchObject({ error: 'tier_limit' }); const fin: any = await w.hire.finance(l); expect(fin.total).toBe(0); expect(fin.weekly).toBe(0);
+    await w.fund(cid, 0); const starts = cat.filter((t) => t.tier === 'start'); for (const t of starts.slice(0, 5)) expect(((await w.hire.hire(l, t.n, true)) as any).ok).toBe(true);
+    expect(await w.bal(cid)).toBe(0); expect(await w.hire.hire(l, starts[5].n, true)).toMatchObject({ error: 'tier_limit' }); const fin: any = await w.hire.finance(l); expect(fin.total).toBe(0); expect(fin.weekly).toBe(0);
     w.clock.t += 30 * DAY; expect(await w.hire.tick()).toMatchObject({ charged: 0, failed: 0 }); expect((await w.hire.hiresOf(cid)).every((h) => h.status === 'active')).toBe(true); // ücretsiz takımdan hiç maaş yok
     expect(await w.hire.rosterCheck(cid, [l, ...(await w.hire.hiresOf(cid)).map((h) => h.uid)])).toBe('ok'); // 1 gerçek + 4 YZ = 5v5 kadrosu
   });
-  it('orta 4, güçlü 2 sınırı; toplam üst sınır; ilk alımda ayrıca giriş ücreti yok (yalnız ilk hafta maaşı)', async () => {
-    const w = await world([1]); const l = w.clans[0].users[0]; const cid = w.clans[0].id; await w.lvl(cid, 10); await w.fund(cid, 1_000_000); const cat = await w.hire.catalog(); const mids = cat.filter((t) => t.tier === 'mid'), strongs = cat.filter((t) => t.tier === 'strong');
-    for (const t of mids.slice(0, 4)) expect(((await w.hire.hire(l, t.n, true)) as any).ok).toBe(true); expect(await w.bal(cid)).toBe(1_000_000 - 4000); expect(await w.hire.hire(l, mids[4].n, true)).toMatchObject({ error: 'tier_limit' });
-    for (const t of strongs.slice(0, 2)) expect(((await w.hire.hire(l, t.n, true)) as any).ok).toBe(true); expect(await w.bal(cid)).toBe(1_000_000 - 4000 - 5000); expect(await w.hire.hire(l, strongs[2].n, true)).toMatchObject({ error: 'tier_limit' });
+  it('orta 3, Pro 2 sınırı (sv. 15); toplam üst sınır; ilk alımda ayrıca giriş ücreti yok (yalnız ilk hafta maaşı)', async () => {
+    const w = await world([1]); const l = w.clans[0].users[0]; const cid = w.clans[0].id; await w.lvl(cid, 15); await w.fund(cid, 1_000_000); const cat = await w.hire.catalog(); const mids = cat.filter((t) => t.tier === 'mid'), strongs = cat.filter((t) => t.tier === 'strong');
+    for (const t of mids.slice(0, 3)) expect(((await w.hire.hire(l, t.n, true)) as any).ok).toBe(true); expect(await w.bal(cid)).toBe(1_000_000 - 3000); expect(await w.hire.hire(l, mids[3].n, true)).toMatchObject({ error: 'tier_limit' });
+    for (const t of strongs.slice(0, 2)) expect(((await w.hire.hire(l, t.n, true)) as any).ok).toBe(true); expect(await w.bal(cid)).toBe(1_000_000 - 3000 - 5000); expect(await w.hire.hire(l, strongs[2].n, true)).toMatchObject({ error: 'tier_limit' });
   });
   it('ödeme yöntemi: yalnız lider seçer; kişisel/karma için lider onayı şart; yalnız liderin bakiyesinden; üyelerin bakiyesine asla dokunulmaz', async () => {
     const w = await world([3]); const [l, m] = w.clans[0].users; const cid = w.clans[0].id; await w.fund(cid, 0); const mid = (await w.hire.catalog()).filter((t) => t.tier === 'mid');
@@ -42,7 +42,7 @@ describe('V4.3.24 klan yapay zekâ takımları: kategoriler, ödeme, pasif, değ
     await w.hire.setPayMethod(l, 'treasury_first', true); await w.fund(cid, 1000); const r2: any = await w.hire.hire(l, mid[1].n, true); expect(r2.hire.src).toBe('treasury'); expect(await w.bal(cid)).toBe(0);
     const r3: any = await w.hire.hire(l, mid[2].n, true); expect(r3.hire.src).toBe('personal'); expect((await w.svc.wallet(l)).balance).toBe(3000); // kasa yetmedi → lider bakiyesi
     await w.hire.setCfg({ reason: 'kisisel kapat', cfg: { personalPay: false } }, 'a'); expect(await w.hire.setPayMethod(l, 'personal', true)).toMatchObject({ error: 'personal_disabled' });
-    await w.fund(cid, 0); expect(await w.hire.hire(l, mid[3].n, true)).toMatchObject({ error: 'insufficient_funds' }); expect((await w.svc.wallet(l)).balance).toBe(3000); // admin kapattı: kişisel bakiyeden kesinti yok
+    await w.fund(cid, 0); expect(await w.hire.hire(l, (await w.hire.catalog()).find((t) => t.tier === 'strong')!.n, true)).toMatchObject({ error: 'insufficient_funds' }); expect((await w.svc.wallet(l)).balance).toBe(3000); // admin kapattı: kişisel bakiyeden kesinti yok
   });
   it('maaş: yetersiz bakiyede takım PASİF olur ama klandan çıkmaz; yeni savaşa katılamaz; ödeme gelince aktif; 24 saat önce bildirim; çift kesinti yok', async () => {
     const w = await world([3]); const l = w.clans[0].users[0]; const cid = w.clans[0].id; await w.fund(cid, 1000); const t = (await w.hire.catalog()).find((x) => x.tier === 'mid')!; await w.hire.hire(l, t.n, true);
@@ -66,7 +66,7 @@ describe('V4.3.24 klan yapay zekâ takımları: kategoriler, ödeme, pasif, değ
   });
   it('gerçek oyuncu önceliği: klan doluyken lider onayıyla YZ takımı çıkar, başvuran kabul edilir; onaysız/yetkisiz olmaz; geçmiş silinmez', async () => {
     const w = await world([2]); const [l, m] = w.clans[0].users; const cid = w.clans[0].id; await w.fund(cid, 0); const cat = await w.hire.catalog(); const s = cat.filter((t) => t.tier === 'start');
-    const cap = S.memberCap(1); let k = 0; for (const t of s) { if ((await w.hire.hiresOf(cid)).length >= 4 || 2 + (await w.hire.hiresOf(cid)).length >= cap) break; await w.hire.hire(l, t.n, true); k++; }
+    const cap = S.memberCap(15); let k = 0; for (const t of s) { if ((await w.hire.hiresOf(cid)).length >= 4 || 2 + (await w.hire.hiresOf(cid)).length >= cap) break; await w.hire.hire(l, t.n, true); k++; }
     // kapasiteyi doldur: gerçek üye + YZ = kapasite olacak şekilde ayarla
     const hires = await w.hire.hiresOf(cid); const need = cap - 2 - hires.length; expect(need).toBeGreaterThanOrEqual(0);
     const u: any = await w.st.createUser({ username: 'newbie', passHash: 'x', guest: false }); const c0: any = await w.st.kvGet(`clan:${cid}`); c0.joinMode = 'approval'; await w.st.kvPut(`clan:${cid}`, c0); expect(await w.svc.join(u.id, 'newbie', cid)).toMatchObject({ status: 'applied' });
@@ -85,12 +85,12 @@ describe('V4.3.24 klan yapay zekâ takımları: kategoriler, ödeme, pasif, değ
   });
   it('admin: yeni ayarlar (tierMax, personalPay, cooldownMin, noticeHours) doğrulanır; özet pasif takımları ve geçmişi verir', async () => {
     const w = await world([3]); const h = w.hire; expect(await h.setCfg({ reason: 'abc', cfg: { tierMax: { start: -1 } } }, 'a')).toMatchObject({ ok: false }); expect(await h.setCfg({ reason: 'abc', cfg: { cooldownMin: 'x' } }, 'a')).toMatchObject({ ok: false });
-    const r: any = await h.setCfg({ reason: 'ayar', cfg: { tierMax: { strong: 1 }, personalPay: false, cooldownMin: 30, noticeHours: 12 } }, 'a'); expect(r.cfg.tierMax).toEqual({ start: 4, mid: 4, strong: 1 }); expect(r.cfg.personalPay).toBe(false); expect(r.cfg.cooldownMin).toBe(30); expect(r.cfg.noticeHours).toBe(12);
+    const r: any = await h.setCfg({ reason: 'ayar', cfg: { tierMax: { strong: 1 }, personalPay: false, cooldownMin: 30, noticeHours: 12 } }, 'a'); expect(r.cfg.tierMax).toEqual({ start: 5, mid: 3, strong: 2 }); expect(r.cfg.personalPay).toBe(false); expect(r.cfg.cooldownMin).toBe(30); expect(r.cfg.noticeHours).toBe(12);
     const l = w.clans[0].users[0]; await w.hire.hire(l, (await h.catalog()).find((t) => t.tier === 'start')!.n, true); const ov: any = await h.overview(); expect(ov.history.length).toBe(1); expect(Array.isArray(ov.passive)).toBe(true);
   });
   it('bağlantılar: yeni uçlar, ekran, yönetim ekranı', async () => {
     const { readFileSync } = await import('node:fs'); const rt = readFileSync('server/src/aiHireRoutes.ts', 'utf8'); for (const p of ['/clan/ai/swap', '/clan/ai/replace', '/clan/ai/paymethod', '/clan/ai/paynow']) expect(rt).toContain(p);
     const ui = readFileSync('web-app/src/screens/clanAiHire.tsx', 'utf8'); for (const k of ['paymethod', 'swap', 'ai-card', 'Klandan çıkar', 'Takımı değiştir']) expect(ui).toContain(k);
-    const adm = readFileSync('admin-panel/index.html', 'utf8'); for (const k of ['tierMax', 'cooldownMin', 'personalPay']) expect(adm).toContain(k);
+    const adm = readFileSync('admin-panel/index.html', 'utf8'); for (const k of ['sabit kural', 'cooldownMin', 'personalPay']) expect(adm).toContain(k);
   });
 });

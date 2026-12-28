@@ -3,7 +3,7 @@ import * as S from '@fi/shared';
 import { MemoryStore } from '../server/src/store';
 import { ClanService } from '../server/src/clan';
 import { WarService } from '../server/src/war';
-import { AiHire, isHireUid, HIRE_DEFAULTS } from '../server/src/aiHire';
+import { AiHire, isHireUid, HIRE_DEFAULTS, hireQuota } from '../server/src/aiHire';
 
 const DAY = 86_400_000, H = 3_600_000;
 const T0 = Date.UTC(2026, 0, 5) - S.TZ_OFFSET_MS + 3600_000;
@@ -11,7 +11,7 @@ async function world(sizes: number[]) {
   const st = new MemoryStore(); const clock = { t: T0 }; const svc = new ClanService(st, () => clock.t); const war = new WarService(svc, st, () => clock.t); const hire = new AiHire(st, svc, () => clock.t); war.hire = hire; svc.seats = (id) => hire.seats(id); hire.busy = (cid) => war.busyOf(cid);
   const sent: any[] = []; hire.notify = async (u, key, tpl, text) => { sent.push({ u, key, tpl, text }); };
   const clans: { id: number; users: number[] }[] = [];
-  for (const [k, n] of sizes.entries()) { const users: number[] = []; for (let i = 0; i < n; i++) { const u: any = await st.createUser({ username: `h${k}u${i}`, passHash: 'x', guest: false }); users.push(u.id); } const c: any = await svc.createClan(users[0], `h${k}u0`, { name: `HKlan${k}`, tag: `H${k}A`, joinMode: 'open' }); for (let i = 1; i < n; i++) await svc.join(users[i], `h${k}u${i}`, c.id); clans.push({ id: c.id, users }); }
+  for (const [k, n] of sizes.entries()) { const users: number[] = []; for (let i = 0; i < n; i++) { const u: any = await st.createUser({ username: `h${k}u${i}`, passHash: 'x', guest: false }); users.push(u.id); } const c: any = await svc.createClan(users[0], `h${k}u0`, { name: `HKlan${k}`, tag: `H${k}A`, joinMode: 'open' }); for (let i = 1; i < n; i++) await svc.join(users[i], `h${k}u${i}`, c.id); { const x = await st.kvGet(`clan:${c.id}`); x.centerLevel = 15; await st.kvPut(`clan:${c.id}`, x); /* V4.3.239: orta/Pro için klan seviyesi gerekir */ } clans.push({ id: c.id, users }); }
   const fund = async (id: number, v: number) => { const c = await st.kvGet(`clan:${id}`); c.balance = v; await st.kvPut(`clan:${id}`, c); };
   const bal = async (id: number) => (await st.kvGet(`clan:${id}`)).balance as number;
   const lvl = async (id: number, l: number) => { const c = await st.kvGet(`clan:${id}`); c.centerLevel = l; await st.kvPut(`clan:${id}`, c); };
@@ -37,7 +37,7 @@ describe('V4.3.15 klana yapay zekâ oyuncusu alma', () => {
   });
   it('kapasite: %50 oranı, klan seviyesi, tek takım tek klan, yetersiz kasa', async () => {
     const w = await world([3, 3]); const [a, b] = w.clans; await w.fund(a.id, 5_000_000); await w.fund(b.id, 5_000_000); const cat = await w.hire.catalog(); const starts = cat.filter((t) => t.tier === 'start'); const cap = S.memberCap(1);
-    const maxAi = Math.min(HIRE_DEFAULTS.maxCount, Math.floor((cap * HIRE_DEFAULTS.maxRatioPct) / 100)); expect(maxAi).toBeGreaterThan(0);
+    const maxAi = Math.min(hireQuota(15).start, cap); expect(maxAi).toBeGreaterThan(0);
     let ok = 0; for (const t of starts) { const r: any = await w.hire.hire(a.users[0], t.n, true); if (r.ok) ok++; else { expect(['ai_limit', 'clan_full', 'tier_limit']).toContain(r.error); break; } } expect(ok).toBeLessThanOrEqual(maxAi); expect(ok).toBeGreaterThan(0);
     const first = starts[0]; expect(await w.hire.hire(b.users[0], first.n, true)).toMatchObject({ error: 'taken' }); // aynı takım iki klanda olamaz
     const mid = cat.find((t) => t.tier === 'mid')!; await w.fund(b.id, 100); expect(await w.hire.hire(b.users[0], mid.n, true)).toMatchObject({ error: 'insufficient_treasury' }); expect(await w.bal(b.id)).toBe(100);

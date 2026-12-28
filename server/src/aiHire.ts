@@ -14,7 +14,7 @@ export type Tier = 'start' | 'mid' | 'strong';
 export type Style = 'balanced' | 'attack' | 'defense' | 'counter' | 'press' | 'possession';
 export const STYLES: Style[] = ['balanced', 'attack', 'defense', 'counter', 'press', 'possession'];
 export const STYLE_TR: Record<Style, string> = { balanced: 'Dengeli', attack: 'Hücum ağırlıklı', defense: 'Savunma ağırlıklı', counter: 'Kontra atak', press: 'Baskılı oyun', possession: 'Topa sahip olma' };
-export const TIER_TR: Record<Tier, string> = { start: 'Başlangıç', mid: 'Orta', strong: 'Güçlü' };
+export const TIER_TR: Record<Tier, string> = { start: 'Başlangıç', mid: 'Orta', strong: 'Pro' };
 export interface HireTeam { n: number; uid: number; name: string; logo: string; level: number; power: number; tier: Tier; style: Style; active: boolean; w: number; d: number; l: number; manual?: boolean }
 export type PayMethod = 'treasury' | 'personal' | 'treasury_first';
 export interface HireCfg {
@@ -22,19 +22,26 @@ export interface HireCfg {
   periodDays: number; graceHours: number; war: boolean; chat: boolean; minReal: number; weeklyPointCap: number; refundPct: number; suggestGapHours: number; winRate: Record<Tier, [number, number]>;
   personalPay: boolean; cooldownMin: number; noticeHours: number;
 }
-/** V4.3.24: Başlangıç 45–60 (ücretsiz, 4), Orta 61–75 (1.000 Altın/hafta, 4), Güçlü 76–90 (2.500 Altın/hafta, 2); toplam en çok 10. */
+/** V4.3.239: kiralama hakları KLAN MERKEZ SEVİYESİNE göre. Tek kaynak bu tablodur; yönetim paneli ayarları bunu değiştiremez/gevşetemez. */
+export const HIRE_LEVELS: { from: number; start: number; mid: number; strong: number }[] = [{ from: 1, start: 5, mid: 0, strong: 0 }, { from: 5, start: 5, mid: 1, strong: 0 }, { from: 10, start: 5, mid: 2, strong: 1 }, { from: 15, start: 5, mid: 3, strong: 2 }];
+export const HIRE_MIN_LEVEL: Record<Tier, number> = { start: 1, mid: 5, strong: 10 };
+export type Quota = Record<Tier, number> & { total: number };
+export function hireQuota(level: number): Quota { const r = HIRE_LEVELS.filter((x) => (Number(level) || 1) >= x.from).pop() || HIRE_LEVELS[0]; return { start: r.start, mid: r.mid, strong: r.strong, total: r.start + r.mid + r.strong }; }
+/** Başlangıç 45–60 (ücretsiz), Orta 61–75 (1.000 Altın/hafta), Pro 76–90 (2.500 Altın/hafta). */
 export const HIRE_DEFAULTS: HireCfg = {
-  enabled: true, suggest: true, maxRatioPct: 100, maxCount: 10, minClanLevel: { start: 1, mid: 1, strong: 1 }, power: { start: [45, 60], mid: [61, 75], strong: [76, 90] }, price: { start: 0, mid: 1000, strong: 2500 }, tierMax: { start: 4, mid: 4, strong: 2 },
+  enabled: true, suggest: true, maxRatioPct: 100, maxCount: 10, minClanLevel: HIRE_MIN_LEVEL, power: { start: [45, 60], mid: [61, 75], strong: [76, 90] }, price: { start: 0, mid: 1000, strong: 2500 }, tierMax: { start: 5, mid: 3, strong: 2 },
   periodDays: 7, graceHours: 24, war: true, chat: true, minReal: 0, weeklyPointCap: 30, refundPct: 0, suggestGapHours: 48, winRate: { start: [35, 45], mid: [45, 60], strong: [60, 75] },
   personalPay: true, cooldownMin: 60, noticeHours: 24,
 };
-export interface Hire { n: number; uid: number; name: string; logo: string; tier: Tier; power: number; style: Style; cost: number; hiredAt: number; hiredBy: number; lastPaid: number; nextDue: number; status: 'active' | 'passive' | 'grace' | 'ending'; graceUntil?: number; endReason?: string; slot?: number; src?: 'free' | 'treasury' | 'personal'; key?: string }
+export interface Hire { n: number; uid: number; name: string; logo: string; tier: Tier; power: number; style: Style; cost: number; hiredAt: number; hiredBy: number; lastPaid: number; nextDue: number; status: 'active' | 'passive' | 'grace' | 'ending'; graceUntil?: number; endReason?: string; slot?: number; src?: 'free' | 'treasury' | 'personal'; key?: string; /** seviye kuralı değişimi beklerken önceki durum */ was?: 'active' | 'passive' }
 export interface Pay { at: number; n: number; name: string; amount: number; kind: 'first' | 'weekly' | 'failed' | 'swap'; ok: boolean; src?: 'free' | 'treasury' | 'personal'; key?: string }
 export interface Hist { at: number; kind: 'hire' | 'swap' | 'dismiss'; n: number; name: string; from?: string; by: number; reason?: string }
 export interface PaySet { method: PayMethod; consent: boolean; by: number; at: number }
-interface ClanDoc { hires: Hire[]; pay: Pay[]; spent: number; ended: { n: number; name: string; at: number; reason: string }[]; notified?: Record<string, number>; slotUntil?: Record<number, number>; hist?: Hist[] }
+interface ClanDoc { hires: Hire[]; pay: Pay[]; spent: number; ended: { n: number; name: string; at: number; reason: string }[]; notified?: Record<string, number>; slotUntil?: Record<number, number>; hist?: Hist[]; /** 1 = V4.3.239 seviye kurallarına bir kez uyumlandı */ rulesV?: number; rules?: RuleLog }
+/** Uyumlaştırma kaydı (detay ekranı). `to` yoksa kontenjan boş kaldı. */
+export interface RuleLog { at: number; level: number; told?: boolean; changes: { from: string; fromTier: Tier; to?: string; toTier?: Tier; at: number }[] }
 const DAY = 86_400_000;
-const emptyDoc = (): ClanDoc => ({ hires: [], pay: [], spent: 0, ended: [], slotUntil: {}, hist: [] });
+const emptyDoc = (): ClanDoc => ({ hires: [], pay: [], spent: 0, ended: [], slotUntil: {}, hist: [], rulesV: 1 });
 const HMIN = 60_000, HHOUR = 3_600_000;
 type Err = { error: string };
 const pick = <T,>(a: T[], h: number) => a[h % a.length];
@@ -45,7 +52,7 @@ export class AiHire {
   audit: (e: any) => void = () => undefined;
   clean?: (t: string) => Promise<boolean>;
   constructor(private store: Store, private clans: ClanService, private now: () => number = Date.now) {}
-  async cfg(): Promise<HireCfg> { const c = ((await this.store.kvGet('aihire:cfg')) as Partial<HireCfg>) || {}; return { ...HIRE_DEFAULTS, ...c, minClanLevel: { ...HIRE_DEFAULTS.minClanLevel, ...(c.minClanLevel || {}) }, power: { ...HIRE_DEFAULTS.power, ...(c.power || {}) }, tierMax: { ...HIRE_DEFAULTS.tierMax, ...(c.tierMax || {}) }, price: { ...HIRE_DEFAULTS.price, ...(c.price || {}) }, winRate: { ...HIRE_DEFAULTS.winRate, ...(c.winRate || {}) } }; }
+  async cfg(): Promise<HireCfg> { const c = ((await this.store.kvGet('aihire:cfg')) as Partial<HireCfg>) || {}; /* seviye sınırları kayıtlı ayardan OKUNMAZ (HIRE_LEVELS) */ return { ...HIRE_DEFAULTS, ...c, maxCount: HIRE_DEFAULTS.maxCount, maxRatioPct: HIRE_DEFAULTS.maxRatioPct, minClanLevel: { ...HIRE_DEFAULTS.minClanLevel }, power: { ...HIRE_DEFAULTS.power, ...(c.power || {}) }, tierMax: { ...HIRE_DEFAULTS.tierMax }, price: { ...HIRE_DEFAULTS.price, ...(c.price || {}) }, winRate: { ...HIRE_DEFAULTS.winRate, ...(c.winRate || {}) } }; }
   async setCfg(p: any, by: string): Promise<{ ok: true; cfg: HireCfg } | { ok: false; err: string }> {
     if (!p?.reason || String(p.reason).trim().length < 3) return { ok: false, err: 'reason_required' }; const b = await this.cfg(); const c = p.cfg || {}; const n: HireCfg = JSON.parse(JSON.stringify(b)); const int = (v: any, lo: number, hi: number) => Number.isInteger(v) && v >= lo && v <= hi;
     for (const k of ['enabled', 'suggest', 'war', 'chat'] as const) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return { ok: false, err: 'invalid:' + k }; n[k] = c[k]; }
@@ -56,6 +63,7 @@ export class AiHire {
     for (const k of ['personalPay'] as const) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return { ok: false, err: 'invalid:' + k }; n[k] = c[k]; }
     for (const [k, lo, hi] of [['cooldownMin', 0, 10080], ['noticeHours', 1, 168]] as [keyof HireCfg, number, number][]) if (c[k] !== undefined) { if (!int(c[k], lo, hi)) return { ok: false, err: 'invalid:' + k }; (n as any)[k] = c[k]; }
     if (c.tierMax !== undefined) for (const t of ['start', 'mid', 'strong'] as const) if (c.tierMax[t] !== undefined) { if (!int(c.tierMax[t], 0, 100)) return { ok: false, err: 'invalid:tierMax' }; n.tierMax[t] = c.tierMax[t]; }
+    n.tierMax = { ...HIRE_DEFAULTS.tierMax }; n.minClanLevel = { ...HIRE_MIN_LEVEL }; n.maxCount = HIRE_DEFAULTS.maxCount; n.maxRatioPct = HIRE_DEFAULTS.maxRatioPct; // seviye kuralı panelden değişmez
     await this.store.kvPut('aihire:cfg', n); this.audit({ method: 'GAME', path: 'aihire.cfg', admin: by, before: b, after: n, reason: String(p.reason).slice(0, 200), status: 200 }); return { ok: true, cfg: n };
   }
   // ── katalog ──
@@ -105,11 +113,11 @@ export class AiHire {
     await this.store.kvUpdate<any[]>(`aihire:log:${n}`, (cur) => [{ at: this.now(), res, war: info?.war || key.split(':')[0], opp: info?.opp || '' }, ...(cur || [])].slice(0, 30));
   }
   // ── görünümler ──
-  private async ctx(c: Clan) { const cfg = await this.cfg(); const d = await this.doc(c.id); const cap = (await import('@fi/shared')).memberCap(c.centerLevel, await this.clans.cfg()); const real = Object.keys(c.members).length; const ai = d.hires.length; const maxAi = Math.min(cfg.maxCount, Math.floor((cap * cfg.maxRatioPct) / 100)); return { cfg, d, cap, real, ai, maxAi, free: cap - real - ai }; }
+  private async ctx(c: Clan) { const cfg = await this.cfg(); const d = await this.doc(c.id); const cap = (await import('@fi/shared')).memberCap(c.centerLevel, await this.clans.cfg()); const real = Object.keys(c.members).length; const ai = d.hires.length; const quota = hireQuota(c.centerLevel); const maxAi = quota.total; return { cfg, d, quota, cap, real, ai, maxAi, free: cap - real - ai }; }
   private reason(t: HireTeam, x0: Awaited<ReturnType<AiHire['ctx']>>, c: Clan, owner?: number, excl?: number): string | null {
     const x = excl === undefined ? x0 : { ...x0, d: { ...x0.d, hires: x0.d.hires.filter((h) => h.n !== excl) }, ai: x0.ai - 1, free: x0.free + 1 };
-    if (!x.cfg.enabled) return 'disabled'; if (!t.active) return 'passive'; if (owner && owner !== c.id) return 'taken'; if (x.d.hires.some((h) => h.n === t.n)) return 'mine'; if (c.centerLevel < x.cfg.minClanLevel[t.tier]) return 'clan_level';
-    if (x.free <= 0) return 'clan_full'; if (x.ai >= x.maxAi) return 'ai_limit'; if (x.d.hires.filter((h) => h.tier === t.tier).length >= x.cfg.tierMax[t.tier]) return 'tier_limit'; return null;
+    if (!x.cfg.enabled) return 'disabled'; if (!t.active) return 'passive'; if (owner && owner !== c.id) return 'taken'; if (x.d.hires.some((h) => h.n === t.n)) return 'mine'; if (c.centerLevel < HIRE_MIN_LEVEL[t.tier] || x.quota[t.tier] <= 0) return 'clan_level';
+    if (x.free <= 0) return 'clan_full'; if (x.d.hires.filter((h) => h.tier === t.tier).length >= x.quota[t.tier]) return 'tier_limit'; if (x.ai >= x.maxAi) return 'ai_limit'; return null;
   }
   /** Kadro yeri: her zaman en küçük boş numara; o yer bekleme süresindeyse başka boş yer kullanılamaz (bekleme süresi aşılamaz). */
   private nextSlot(d: ClanDoc, max: number, now: number): { slot: number } | { error: string; retryAt?: number } {
@@ -144,9 +152,9 @@ export class AiHire {
       { const d = await this.doc(clanId); let slot = 0; for (const h of d.hires) { h.slot = ++slot; h.cost = D.price[h.tier]; const t = cat[h.n]; if (t) h.power = t.power; if (h.status === 'grace') { h.status = 'passive'; delete h.graceUntil; } h.src = h.src || (h.cost > 0 ? 'treasury' : 'free'); } d.slotUntil = d.slotUntil || {}; d.hist = d.hist || []; await this.put(clanId, d); } }
   }
   async list(uid: number): Promise<any | Err> {
-    await this.mig(); const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const x = await this.ctx(c); const can = this.clans.can(c, uid, 'finance'); const cat = (await this.catalog()).filter((t) => t.active); const owners = new Map<number, number>((await this.store.kvList('aihire:own:')).map((o) => [Number(String(o.key).split(':').pop()), Number(o.value)]));
-    const ns = this.nextSlot(x.d, x.maxAi, this.now()); const ps = await this.paySet(c.id); const tierInfo: Record<string, any> = {}; for (const t of ['start', 'mid', 'strong'] as Tier[]) tierInfo[t] = { name: TIER_TR[t], power: x.cfg.power[t], price: x.cfg.price[t], max: x.cfg.tierMax[t], used: x.d.hires.filter((h) => h.tier === t).length };
-    return { enabled: x.cfg.enabled, canHire: can, isLeader: c.leaderId === uid, treasury: Math.round(c.balance || 0), cap: x.cap, real: x.real, ai: x.ai, maxAi: x.maxAi, periodDays: x.cfg.periodDays, noticeHours: x.cfg.noticeHours, cooldownMin: x.cfg.cooldownMin, retryAt: 'error' in ns && ns.error === 'slot_cooldown' ? ns.retryAt || 0 : 0, tierInfo, payMethod: ps.method, payConsent: ps.consent, personalPay: x.cfg.personalPay, refundPct: x.cfg.refundPct, clanLevel: c.centerLevel, minLevels: x.cfg.minClanLevel,
+    await this.mig(); const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; await this.clans.run(async () => { const k = await this.clans.getPublic(c.id); if (k) await this.settleRules(k, await this.doc(c.id)); }); const x = await this.ctx(c); const can = this.clans.can(c, uid, 'finance'); const cat = (await this.catalog()).filter((t) => t.active); const owners = new Map<number, number>((await this.store.kvList('aihire:own:')).map((o) => [Number(String(o.key).split(':').pop()), Number(o.value)]));
+    const ns = this.nextSlot(x.d, x.maxAi, this.now()); const ps = await this.paySet(c.id); const tierInfo: Record<string, any> = {}; for (const t of ['start', 'mid', 'strong'] as Tier[]) tierInfo[t] = { name: TIER_TR[t], power: x.cfg.power[t], price: x.cfg.price[t], ...this.tierUse(x.d, c.centerLevel, t) };
+    return { enabled: x.cfg.enabled, canHire: can, isLeader: c.leaderId === uid, treasury: Math.round(c.balance || 0), cap: x.cap, real: x.real, ai: x.ai, maxAi: x.maxAi, periodDays: x.cfg.periodDays, noticeHours: x.cfg.noticeHours, cooldownMin: x.cfg.cooldownMin, retryAt: 'error' in ns && ns.error === 'slot_cooldown' ? ns.retryAt || 0 : 0, tierInfo, payMethod: ps.method, payConsent: ps.consent, personalPay: x.cfg.personalPay, refundPct: x.cfg.refundPct, clanLevel: c.centerLevel, minLevels: HIRE_MIN_LEVEL, nextLevel: HIRE_LEVELS.find((l) => l.from > c.centerLevel) || null,
       teams: cat.map((t) => ({ n: t.n, name: t.name, logo: t.logo, level: t.level, power: t.power, tier: t.tier, tierName: TIER_TR[t.tier], style: t.style, styleName: STYLE_TR[t.style], cost: x.cfg.price[t.tier], played: t.w + t.d + t.l, w: t.w, d: t.d, l: t.l, winPct: t.w + t.d + t.l ? Math.round((t.w / (t.w + t.d + t.l)) * 100) : null, reason: this.reason(t, x, c, owners.get(t.n)) })) };
   }
   async info(uid: number, n: number): Promise<any | Err> {
@@ -156,7 +164,7 @@ export class AiHire {
   async hire(uid: number, n: number, confirm: boolean, payPersonal = false): Promise<{ ok: true; hire: Hire; fromBank?: number } | Err> {
     return this.clans.run(async () => {
       await this.mig(); const cfg = await this.cfg(); if (!cfg.enabled) return { error: 'disabled' }; const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'finance')) return { error: 'forbidden' }; if (confirm !== true) return { error: 'confirm_required' };
-      const t = await this.team(n); if (!t || !t.active) return { error: 'not_found' }; const x = await this.ctx(c); const owner = (await this.store.kvGet(`aihire:own:${n}`)) as number | undefined; const why = this.reason(t, x, c, owner); if (why) return { error: why };
+      const t = await this.team(n); if (!t || !t.active) return { error: 'not_found' }; await this.settleRules(c, await this.doc(c.id)); const x = await this.ctx(c); const owner = (await this.store.kvGet(`aihire:own:${n}`)) as number | undefined; const why = this.reason(t, x, c, owner); if (why) return { error: why };
       const now = this.now(); const sl = this.nextSlot(x.d, x.maxAi, now); if ('error' in sl) return sl; const cost = cfg.price[t.tier]; { const lim = await this.clans.finLimitCheck(c, uid, cost); if (lim) return lim as any; }
       if (!(await this.store.kvPutIfAbsent(`aihire:own:${n}`, c.id))) return { error: 'taken' }; // aynı takım aynı anda tek klanda
       const d = x.d; const key = `aihire:first:${c.id}:${n}:${now}:${d.pay.length}:${d.ended.length}`; const r = await this.charge(c, cost, key, `aihire:${n}`, `Yapay zekâ oyuncusu alımı: ${t.name}`, uid, payPersonal ? uid : undefined);
@@ -170,7 +178,7 @@ export class AiHire {
   async swap(uid: number, oldUid: number, newN: number, confirm: boolean, payPersonal = false): Promise<{ ok: true; hire: Hire; retryAt: number; fromBank?: number } | Err> {
     return this.clans.run(async () => {
       await this.mig(); const cfg = await this.cfg(); if (!cfg.enabled) return { error: 'disabled' }; const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'finance')) return { error: 'forbidden' }; if (confirm !== true) return { error: 'confirm_required' };
-      const d = await this.doc(c.id); const old = d.hires.find((h) => h.uid === oldUid); if (!old) return { error: 'not_found' }; const busy = (await this.busy?.(c.id).catch(() => [])) || []; if (old.status === 'ending' || busy.includes(old.uid)) return { error: 'in_war' };
+      const d = await this.doc(c.id); await this.settleRules(c, d); const old = d.hires.find((h) => h.uid === oldUid); if (!old) return { error: 'not_found' }; const busy = (await this.busy?.(c.id).catch(() => [])) || []; if (old.status === 'ending' || busy.includes(old.uid)) return { error: 'in_war' };
       const now = this.now(); const until = d.slotUntil?.[old.slot || 0] || 0; if (until > now) return { error: 'slot_cooldown', retryAt: until } as any;
       const t = await this.team(newN); if (!t || !t.active) return { error: 'not_found' }; if (t.n === old.n) return { error: 'same_team' }; const x = await this.ctx(c); const owner = (await this.store.kvGet(`aihire:own:${newN}`)) as number | undefined; const why = this.reason(t, x, c, owner, old.n); if (why) return { error: why };
       if (!(await this.store.kvPutIfAbsent(`aihire:own:${newN}`, c.id))) return { error: 'taken' }; const cost = cfg.price[t.tier]; const key = `aihire:swap:${c.id}:${newN}:${now}:${d.pay.length}:${(d.hist || []).length}`; const r = await this.charge(c, cost, key, `aihire:${newN}`, `Yapay zekâ takımı değişimi: ${old.name} → ${t.name}`, uid, payPersonal ? uid : undefined);
@@ -204,7 +212,9 @@ export class AiHire {
   }
   async members(uid: number): Promise<any | Err> {
     await this.mig(); const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const d = await this.doc(c.id); const cat = await this.catalog(); const can = this.clans.can(c, uid, 'finance'); const cfg = await this.cfg(); const now = this.now();
-    return { canManage: can, cooldownMin: cfg.cooldownMin, hires: d.hires.map((h) => { const t = cat.find((x) => x.n === h.n); const until = d.slotUntil?.[h.slot || 0] || 0; return { uid: h.uid, n: h.n, slot: h.slot || 0, name: h.name, logo: h.logo, tier: h.tier, tierName: TIER_TR[h.tier], power: h.power, style: h.style, styleName: STYLE_TR[h.style], cost: h.cost, status: h.status, nextDue: h.nextDue, lastPaid: h.lastPaid, swapAt: until > now ? until : 0, w: t?.w || 0, d: t?.d || 0, l: t?.l || 0, level: t?.level || 0 }; }) };
+    const quota: Record<string, any> = {}; for (const t of ['start', 'mid', 'strong'] as Tier[]) quota[t] = { name: TIER_TR[t], ...this.tierUse(d, c.centerLevel, t) }; const pend = d.hires.filter((h) => h.status === 'ending' && h.endReason === 'level_rules').map((h) => ({ from: h.name, fromTierName: TIER_TR[h.tier] }));
+    const rules = d.rules && (pend.length || now - d.rules.at < 14 * DAY) ? { at: d.rules.at, changes: d.rules.changes.map((x) => ({ ...x, fromTierName: TIER_TR[x.fromTier], toTierName: x.toTier ? TIER_TR[x.toTier] : null })), pending: pend } : null;
+    return { canManage: can, cooldownMin: cfg.cooldownMin, clanLevel: c.centerLevel, total: { used: d.hires.length, max: hireQuota(c.centerLevel).total }, quota, rules, hires: d.hires.map((h) => { const t = cat.find((x) => x.n === h.n); const until = d.slotUntil?.[h.slot || 0] || 0; return { uid: h.uid, n: h.n, slot: h.slot || 0, name: h.name, logo: h.logo, tier: h.tier, tierName: TIER_TR[h.tier], power: h.power, style: h.style, styleName: STYLE_TR[h.style], cost: h.cost, status: h.status, endReason: h.status === 'ending' ? h.endReason || '' : '', nextDue: h.nextDue, lastPaid: h.lastPaid, swapAt: until > now ? until : 0, w: t?.w || 0, d: t?.d || 0, l: t?.l || 0, level: t?.level || 0 }; }) };
   }
   async finance(uid: number): Promise<any | Err> {
     const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.clans.can(c, uid, 'viewFinance')) return { error: 'forbidden' }; const d = await this.doc(c.id); const cfg = await this.cfg(); const ps = await this.paySet(c.id); const paid = d.hires.filter((h) => h.cost > 0 && h.status !== 'ending'); const now = this.now();
@@ -223,6 +233,41 @@ export class AiHire {
     const c0 = await this.clans.clanOf(uid); if (!c0) return { error: 'no_clan' }; if (!this.clans.can(c0, uid, 'viewFinance') || !this.clans.can(c0, uid, 'finance')) return { error: 'forbidden' };
     const o = await this.tickClan(c0.id, payPersonal ? uid : undefined); return { ok: true as const, paid: o.charged, pending: o.failed, fromBank: o.pocket };
   }
+  private tierUse(d: ClanDoc, level: number, t: Tier) { const max = hireQuota(level)[t]; const used = d.hires.filter((h) => h.tier === t).length; return { max, used, left: Math.max(0, max - used), locked: max === 0, needLevel: HIRE_MIN_LEVEL[t] }; }
+  // ── V4.3.239: seviye kurallarına uyumlaştırma ──
+  /** Klan başına TEK SEFER (d.rulesV). Fazla/yasaklı takımlar işaretlenir; boşta olan hemen, savaşta/aramada olan işi bitince değiştirilir. Çağıran klan kilidindedir.
+   *  Yeni ücret, ceza, bekleme süresi YOK; ücretliden ücretliye geçişte ödenmiş dönem aynen sürer. Uygun boş takım yoksa bot ÜRETİLMEZ, yer boş kalır. */
+  private async settleRules(c: Clan, d: ClanDoc): Promise<void> {
+    const now = this.now(); const PEND = (h: Hire) => h.status === 'ending' && h.endReason === 'level_rules'; let dirty = false;
+    if (d.rulesV !== 1) {
+      const q = hireQuota(c.centerLevel); d.rulesV = 1; dirty = true; const out: Hire[] = [];
+      for (const h of d.hires) { if (h.status === 'ending') continue; const o = (await this.store.kvGet(`aihire:own:${h.n}`)) as number | undefined; if (o === undefined) await this.store.kvPutIfAbsent(`aihire:own:${h.n}`, c.id); else if (Number(o) !== c.id) { if ((await this.doc(Number(o))).hires.some((x) => x.n === h.n)) out.push(h); /* aynı takım iki klanda: sahiplik kaydı olmayan bırakır */ else await this.store.kvPut(`aihire:own:${h.n}`, c.id); } }
+      for (const t of ['strong', 'mid', 'start'] as Tier[]) out.push(...d.hires.filter((h) => h.tier === t && h.status !== 'ending' && !out.includes(h)).sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active') || b.power - a.power || a.hiredAt - b.hiredAt).slice(q[t]));
+      for (const h of out) { h.was = h.status === 'active' ? 'active' : 'passive'; h.status = 'ending'; h.endReason = 'level_rules'; }
+      if (out.length) d.rules = { at: now, level: c.centerLevel, changes: [] };
+    }
+    const wait = d.hires.filter(PEND); const freed: Hire[] = []; const done: RuleLog['changes'] = [];
+    if (wait.length) {
+      let busy: number[]; try { busy = (await this.busy?.(c.id)) || []; } catch { if (dirty) await this.put(c.id, d); return; } // savaş durumu okunamadıysa dokunma
+      const q = hireQuota(c.centerLevel); const cfg = await this.cfg(); const cat = await this.catalog(); const room = (t: Tier) => q[t] - d.hires.filter((h) => h.tier === t && !PEND(h)).length;
+      for (const h of wait) {
+        if (busy.includes(h.uid)) continue; dirty = true; const own = Number(await this.store.kvGet(`aihire:own:${h.n}`)) === c.id;
+        if (own && room(h.tier) > 0) { h.status = h.was || 'active'; delete h.endReason; delete h.was; continue; } // bekleme sırasında klan seviyesi yükseldi: artık kurallara uygun
+        const order: Tier[] = h.was === 'passive' ? ['start'] : h.tier === 'strong' ? ['mid', 'start'] : h.tier === 'mid' ? ['start'] : []; if (!own) order.unshift(h.tier); let nw: HireTeam | undefined;
+        for (const t of order) { if (nw || room(t) <= 0) continue; for (const x of cat.filter((k) => k.active && k.tier === t && !d.hires.some((y) => y.n === k.n)).sort((a, b) => b.power - a.power || a.n - b.n)) if ((await this.store.kvPutIfAbsent(`aihire:own:${x.n}`, c.id)) || Number(await this.store.kvGet(`aihire:own:${x.n}`)) === c.id) { nw = x; break; } }
+        d.hires = d.hires.filter((x) => x !== h); d.ended.push({ n: h.n, name: h.name, at: now, reason: 'level_rules' }); if (own) freed.push(h);
+        if (nw) { const cost = cfg.price[nw.tier]; const keep = cost > 0 && h.cost > 0 && h.nextDue > now; d.hires.push({ n: nw.n, uid: nw.uid, name: nw.name, logo: nw.logo, tier: nw.tier, power: nw.power, style: nw.style, cost, hiredAt: now, hiredBy: h.hiredBy, lastPaid: keep ? h.lastPaid : now, nextDue: keep ? h.nextDue : now + cfg.periodDays * DAY, status: 'active', slot: h.slot, src: cost > 0 ? h.src : 'free' }); }
+        /* mevcut iade kuralı (panel: refundPct, varsayılan %0): yalnız kasadan ödenmiş ve devredilmeyen kullanılmamış süre */
+        if (!(nw && cfg.price[nw.tier] > 0) && cfg.refundPct > 0 && h.cost > 0 && h.src === 'treasury' && h.nextDue > now) { const r = Math.floor((h.cost * Math.min(1, (h.nextDue - now) / (cfg.periodDays * DAY)) * cfg.refundPct) / 100); if (r > 0) await this.clans.creditPublic(c, r, `aihire:rulesrf:${c.id}:${h.n}:${h.nextDue}`, `aihire:${h.n}`, `Yapay zekâ takımı kullanılmayan süre iadesi: ${h.name}`, 'refund'); }
+        (d.hist = d.hist || []).push(nw ? { at: now, kind: 'swap', n: nw.n, name: nw.name, from: h.name, by: 0, reason: 'level_rules' } : { at: now, kind: 'dismiss', n: h.n, name: h.name, by: 0, reason: 'level_rules' }); done.push({ from: h.name, fromTier: h.tier, ...(nw ? { to: nw.name, toTier: nw.tier } : {}), at: now });
+      }
+    }
+    const tell = done.length > 0 && !d.rules?.told; if (done.length) { d.hist = (d.hist || []).slice(-200); d.rules = d.rules || { at: now, level: c.centerLevel, changes: [] }; d.rules.changes.push(...done); d.rules.at = now; d.rules.told = true; }
+    if (dirty) await this.put(c.id, d); for (const h of freed) await this.store.kvDel(`aihire:own:${h.n}`); // önce yeni kadro kaydı, sonra eski takımın serbest kalması
+    if (!done.length) return; this.audit({ method: 'GAME', path: 'aihire.rules', target: c.id, after: { level: c.centerLevel, changes: done }, reason: 'V4.3.239 klan seviyesine göre yapay zekâ takım hakları', status: 200 });
+    await this.clans.news(c.id, 'ai_rules', { level: c.centerLevel, changes: done.map((x) => ({ from: x.from, fromTier: TIER_TR[x.fromTier], to: x.to || '', toTier: x.toTier ? TIER_TR[x.toTier] : '' })) }).catch(() => undefined);
+    if (tell) await this.notify?.(c.leaderId, `aihire:rules:${c.id}`, 'clanAiRules', c.name);
+  }
   // ── periyodik ücret / pasif durum / 24 saat önce bildirim ──
   async tick(): Promise<{ charged: number; failed: number; ended: number }> {
     await this.mig(); const out = { charged: 0, failed: 0, ended: 0 };
@@ -234,7 +279,9 @@ export class AiHire {
     await this.clans.run(async () => {
       const d = await this.doc(clanId); if (!d.hires.length) return; const c = await this.clans.getPublic(clanId); let dirty = false;
       if (!c) { for (const h of [...d.hires]) { d.hires = d.hires.filter((x) => x !== h); d.ended.push({ n: h.n, name: h.name, at: now, reason: 'clan_closed' }); await this.store.kvDel(`aihire:own:${h.n}`); out.ended++; } await this.put(clanId, d); return; }
+      await this.settleRules(c, d);
       for (const h of [...d.hires]) {
+        if (h.status === 'ending' && h.endReason === 'level_rules') continue; // savaşı bitince değiştirilecek; maaş kesilmez
         if (h.status === 'ending') { if (await this.finish(clanId, d, h, h.endReason || 'ended')) { out.ended++; dirty = true; } continue; }
         if (h.status === 'grace') { h.status = 'passive'; dirty = true; }
         if (!(h.cost > 0)) continue; // ücretsiz takım: hiçbir koşulda maaş yok
@@ -270,8 +317,9 @@ export class AiHire {
   async overview() {
     const cat = await this.catalog(); const cfg = await this.cfg(); const dist: { clanId: number; name: string; ai: number; spent: number; weekly: number }[] = []; let total = 0, spent = 0; const pays: any[] = [];
     for (const e of await this.store.kvList('aihire:clan:')) { const clanId = Number(String(e.key).split(':').pop()); const d = e.value as ClanDoc; const c = await this.clans.getPublic(clanId).catch(() => null); total += d.hires.length; spent += d.spent; if (d.hires.length || d.spent) dist.push({ clanId, name: c?.name || `#${clanId}`, ai: d.hires.length, spent: d.spent, weekly: d.hires.reduce((a, h) => a + h.cost, 0) }); for (const p of d.pay.slice(-20)) pays.push({ ...p, clanId, clan: c?.name || `#${clanId}` }); }
+    const owned = new Set((await this.store.kvList('aihire:own:')).map((o) => Number(String(o.key).split(':').pop())));
     const passive: any[] = [], hist: any[] = []; for (const e of await this.store.kvList('aihire:clan:')) { const clanId = Number(String(e.key).split(':').pop()); const d = e.value as ClanDoc; const c = await this.clans.getPublic(clanId).catch(() => null); const cn = c?.name || `#${clanId}`; for (const h of d.hires) if (h.status !== 'active') passive.push({ clanId, clan: cn, name: h.name, status: h.status, cost: h.cost, nextDue: h.nextDue }); for (const x of (d.hist || []).slice(-30)) hist.push({ ...x, clanId, clan: cn }); }
-    return { passive, history: hist.sort((a, b) => b.at - a.at).slice(0, 100), cfg, teams: cat.map((t) => ({ ...t, tierName: TIER_TR[t.tier], styleName: STYLE_TR[t.style], played: t.w + t.d + t.l, winPct: t.w + t.d + t.l ? Math.round((t.w / (t.w + t.d + t.l)) * 100) : null, price: cfg.price[t.tier] })), totalHired: total, totalSpent: spent, distribution: dist.sort((a, b) => b.ai - a.ai).slice(0, 50), payments: pays.sort((a, b) => b.at - a.at).slice(0, 80) };
+    return { levels: HIRE_LEVELS, passive, history: hist.sort((a, b) => b.at - a.at).slice(0, 100), cfg, teams: cat.map((t) => ({ ...t, owned: owned.has(t.n), tierName: TIER_TR[t.tier], styleName: STYLE_TR[t.style], played: t.w + t.d + t.l, winPct: t.w + t.d + t.l ? Math.round((t.w / (t.w + t.d + t.l)) * 100) : null, price: cfg.price[t.tier] })), totalHired: total, totalSpent: spent, distribution: dist.sort((a, b) => b.ai - a.ai).slice(0, 50), payments: pays.sort((a, b) => b.at - a.at).slice(0, 80) };
   }
   async wars(n: number) { return ((await this.store.kvGet(`aihire:log:${n}`)) as any[]) || []; }
 }
