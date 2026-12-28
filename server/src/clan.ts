@@ -415,6 +415,8 @@ export class ClanService {
       await this.addMember(c, target, u?.username || `u${target}`, rec); await this.ap.audit(c.id, actor, 'app_accept', { target }); this.emit({ type: 'decision', clanId: c.id, uid: target, actor, accepted: true, key: `dec:${c.id}:${target}:${this.now()}` }); return { ok: true as const };
     });
   }
+  /** Klan profili: kiralık yapay zekâ takımlarının herkese açık kısa listesi. */
+  aiList?: (clanId: number) => Promise<{ name: string; logo: string; power: number }[]>;
   async invite(actor: number, target: number): Promise<{ ok: true } | Err> {
     return this.lock(async () => { const c = await this.clanOf(actor); if (!c) return { error: 'no_clan' }; if (!this.can(c, actor, 'invite')) return { error: 'forbidden' }; if (!c.invites.includes(target)) c.invites.push(target); await this.putClan(c); return { ok: true as const }; });
   }

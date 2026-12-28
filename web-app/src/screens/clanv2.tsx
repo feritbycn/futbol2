@@ -16,7 +16,7 @@ import { ClanWars } from './clanWars';
 import { FxName, FxTag } from '../ui/FxName';
 import { AiSuggest, AiFinanceCard, AiLogo } from './clanAiHire';
 import { Modal } from '../ui/common';
-import { Discover, OverviewV3, MembersV3, ChatV3, NewsV3, TabRow, ImgCard, clanImg, type CTab } from './clanCenter';
+import { Discover, DiscoverBtn, OverviewV3, MembersV3, ChatV3, NewsV3, TabRow, ImgCard, clanImg, type CTab } from './clanCenter';
 
 /** Şampiyonluk efekt çerçevesi. kind 'none' ise çerçevesiz çizer. */
 export function EffectFrame({ kind, animated = true, children }: { kind: S.EffectKind; animated?: boolean; children: React.ReactNode }) {
@@ -77,7 +77,7 @@ export function ClanHub() {
   if (saveLv < C.CLAN.minLevel) return <Page title={t('clan.title')} nav><div className="card center" data-testid="clan-locked"><Icon name="lock" size={36} /><h3>{t('clan.locked')}</h3><p className="sm mut">{t('clan.lockedLevel', { n: C.CLAN.minLevel, me: saveLv })}</p></div></Page>;
   if (!sess && auto === 'busy') return <Page title={t('clan.title')} nav><div className="card sm mut" role="status">{t('v2.loading')}</div></Page>;
   if (!sess) return <Page title={t('clan.title')} nav>{(DEFAULT_SERVER || serverUrl()) && <WeeklyBoard />}<Account onDone={() => setS(getSess())} /><div className="card"><p className="sm mut">{t('v2.clanNeedsAccount')}</p><button className="btn sm" onClick={() => setAuto('idle')}>{L('Tekrar dene', 'Retry')}</button></div></Page>;
-  return <Page title={clan ? clan.name : t('clan.title')} nav>
+  return <Page title={clan ? clan.name : t('clan.title')} nav right={clan && tab === 'overview' ? <DiscoverBtn /> : undefined}>
     <Status loading={me.loading} err={me.err} />
     <Status loading={me.loading && !me.d} err={me.err} />
     {me.d && !clan && <Discover hasClan={false} onJoined={refresh} />}

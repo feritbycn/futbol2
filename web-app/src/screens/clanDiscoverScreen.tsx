@@ -10,5 +10,5 @@ import { getLang } from '../i18n';
 export function DiscoverScreen() {
   const [has, setHas] = useState(false); const go = useStore((x) => x.go);
   useEffect(() => { if (getSess()) void api<any>('GET', '/api/clan/me').then((r) => setHas(!!r.data?.clan)); }, []);
-  return <Page title={getLang() === 'tr' ? 'Klan keşfet' : 'Discover clans'} back>{getSess() ? <Discover hasClan={has} onJoined={() => go('clan')} /> : <div className="card sm">{getLang() === 'tr' ? 'Klanları görmek için çevrimiçi hesap gerekir.' : 'An online account is required.'}</div>}</Page>;
+  return <Page title={getLang() === 'tr' ? 'Klan Keşfet' : 'Discover clans'} back>{getSess() ? <Discover hasClan={has} onJoined={() => go('clan')} /> : <div className="card sm">{getLang() === 'tr' ? 'Klanları görmek için çevrimiçi hesap gerekir.' : 'An online account is required.'}</div>}</Page>;
 }

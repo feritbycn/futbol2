@@ -1,6 +1,7 @@
 /** Kayıt güvenliği: şema sürümü, sağlama toplamı, çift aşamalı (atomik) yazım, dönen yedekler, bozuk kayıt kurtarma ve cihaz çakışması.
  *  Bağımlılığı yok (state.ts içe aktarır). Eski düz kayıt (fi-save-v1) migration ile aynen okunur ve zarfa dönüştürülür. */
 import { checksum } from '@fi/shared';
+import { pack, unpack, isPacked, compactNow, compactLater } from './packStore';
 export const SCHEMA = 2;
 export const MAIN = 'fi-save-v2', TMP = 'fi-save-tmp', LEGACY = 'fi-save-v1', BAK = (i: number) => `fi-bak-${i}`, META = 'fi-save-meta', BACKUPS = 3, BACKUP_EVERY_MS = 5 * 60_000;
 
@@ -19,7 +20,7 @@ export function seal(json: string, rev: number, now = Date.now()): Envelope { re
 /** Zarfı doğrular; geçerliyse JSON metnini döndürür. */
 export function open(raw: string | null): { ok: true; env: Envelope; json: string } | { ok: false; why: string } {
   if (!raw) return { ok: false, why: 'empty' };
-  let env: Envelope; try { env = JSON.parse(raw); } catch { return { ok: false, why: 'corrupt_json' }; }
+  let env: Envelope; try { env = JSON.parse(unpack(raw) ?? ''); } catch { return { ok: false, why: 'corrupt_json' }; }
   if (!env || typeof env !== 'object' || typeof env.data !== 'string' || typeof env.sum !== 'string') return { ok: false, why: 'bad_envelope' };
   if (env.schema > SCHEMA) return { ok: false, why: 'newer_schema' };
   if (checksum(env.data) !== env.sum) return { ok: false, why: 'checksum' };
@@ -35,20 +36,23 @@ function refreshBackups() { const ls = store(); status.backups = []; if (!ls) re
 /** Dönen yedek: 1 en yeni. Yalnız geçerli ana kayıt yedeklenir (bozuk kayıt iyi yedeği ezmez). */
 function rotate(prevRaw: string | null, now: number) {
   const ls = store(); if (!ls || !prevRaw || !open(prevRaw).ok) return;
-  for (let i = BACKUPS; i > 1; i--) { const v = ls.getItem(BAK(i - 1)); if (v) { try { ls.setItem(BAK(i), v); } catch { /* */ } } }
-  try { ls.setItem(BAK(1), prevRaw); } catch { /* */ }
+  const put = (k: string, v: string) => { try { ls.setItem(k, v); } catch { try { ls.setItem(k, isPacked(v) ? v : pack(v)); } catch { /* */ } } }; // yer darsa yedek sıkıştırılarak tutulur
+  for (let i = BACKUPS; i > 1; i--) { const v = ls.getItem(BAK(i - 1)); if (v) put(BAK(i), v); }
+  put(BAK(1), prevRaw);
   const m = readMeta(); m.lastBackup = now; writeMeta(m);
 }
 
+/** Bu oturumda düz metin sığmadıysa ana kayıt sıkıştırılarak yazılır (yeni oturumda yeniden düz denenir). */
+let tight = false;
 /** Atomik yazım: önce geçici anahtara yaz, geri okuyup doğrula, sonra ana kayda al. Hata görünür (status + dönüş değeri). */
 export function write(json: string, opts: { force?: boolean; now?: number } = {}): { ok: boolean; error?: string } {
   const ls = store(); const now = opts.now ?? Date.now();
   if (!ls) { status.ok = false; status.lastError = 'no_storage'; status.failures++; emit(); return { ok: false, error: 'no_storage' }; }
-  const meta = readMeta(); const rev = meta.rev + 1; const env = seal(json, rev, now); const raw = JSON.stringify(env);
+  const meta = readMeta(); const rev = meta.rev + 1; const env = seal(json, rev, now); const plain = JSON.stringify(env); let raw = tight ? pack(plain) : plain;
   const commit = (viaTmp: boolean) => {
     if (viaTmp) { ls.setItem(TMP, raw); const back = open(ls.getItem(TMP)); if (!back.ok || back.json !== json) throw new Error('verify_failed'); }
     const prev = ls.getItem(MAIN);
-    if (viaTmp && prev && (opts.force || now - meta.lastBackup >= BACKUP_EVERY_MS)) rotate(prev, now);
+    if (viaTmp && prev && (opts.force || now - meta.lastBackup >= BACKUP_EVERY_MS)) { rotate(prev, now); setTimeout(() => { void compactLater(); }, 3000); }
     ls.setItem(MAIN, raw); try { ls.removeItem(TMP); } catch { /* */ }
   };
   const isQuota = (e: any) => e?.name === 'QuotaExceededError' || e?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || /quota|storage/i.test(String(e?.message));
@@ -56,11 +60,17 @@ export function write(json: string, opts: { force?: boolean; now?: number } = {}
     try { commit(true); }
     catch (e: any) {
       if (!isQuota(e)) throw e;
+      // V4.3.241: depolama dolu → önce hiçbir şey silmeden yer aç: yedek/arşivleri sıkıştır; yetmezse ana kaydı da sıkıştırarak yaz.
+      try { ls.removeItem(TMP); } catch { /* */ }
+      let fit = false; if (compactNow() > 0) try { commit(true); fit = true; } catch (e1: any) { if (!isQuota(e1)) throw e1; }
+      if (!fit) { try { ls.removeItem(TMP); } catch { /* */ } tight = true; raw = pack(plain); try { commit(true); fit = true; } catch (e1: any) { if (!isQuota(e1)) throw e1; } }
+      if (!fit) {
       // Depolama dolu: önce eski yedekleri sırayla boşalt (en eskiden), geçici kaydı kaldır, sonra doğrudan ana kayda yaz. Ana kayıt asla önceden silinmez.
       let done = false; try { ls.removeItem(TMP); } catch { /* */ }
       for (let i = BACKUPS; i >= 1 && !done; i--) { try { ls.removeItem(BAK(i)); } catch { /* */ } try { commit(i > 1); done = true; } catch (e2: any) { if (!isQuota(e2)) throw e2; } }
       if (!done) { try { commit(false); done = true; } catch { /* */ } }
       if (!done) throw e;
+      }
     }
     writeMeta({ rev, lastBackup: readMeta().lastBackup });
     status.ok = true; status.lastError = null; status.lastOkAt = now; status.rev = rev; refreshBackups(); emit(); return { ok: true };
@@ -89,7 +99,7 @@ export function read(): { json: string; from: 'main' | 'tmp' | 'backup' | 'legac
 export function init(): SaveStatus { const m = readMeta(); status.rev = m.rev; refreshBackups(); return { ...status }; }
 export function restoreBackup(slot: number): string | null { const o = open(store()?.getItem(BAK(slot)) ?? null); if (!o.ok) return null; const r = write(o.json, { force: true }); return r.ok ? o.json : null; }
 export function wipeAll() { try { discardHook?.(); } catch { /* */ } const ls = store(); if (!ls) return; for (const k of [MAIN, TMP, LEGACY, META, ...Array.from({ length: BACKUPS }, (_, i) => BAK(i + 1))]) { try { ls.removeItem(k); } catch { /* */ } } status.backups = []; }
-export function exportText(): string | null { try { flushHook?.(); } catch { /* */ } const ls = store(); return ls?.getItem(MAIN) ?? null; }
+export function exportText(): string | null { try { flushHook?.(); } catch { /* */ } const ls = store(); return unpack(ls?.getItem(MAIN) ?? null); }
 export function importText(text: string): { ok: boolean; json?: string; why?: string } { const o = open(text); if (o.ok) return { ok: true, json: o.json }; try { JSON.parse(text); return { ok: true, json: text }; } catch { return { ok: false, why: (o as any).why }; } }
 
 /** İki cihaz çakışması: bulut/uzak kayıt ile yerel kayıt karşılaştırılır; sessizce ezilmez. */

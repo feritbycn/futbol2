@@ -16,7 +16,7 @@ describe('depolama dolu ve antrenman düzeltmeleri', () => {
     const r = SG.write(big, { force: true, now: 9_000_000 }); expect(r.ok).toBe(true); expect(SG.read()!.json).toBe(big);
   });
   it('kayıt gerçekten sığmıyorsa hata görünür ve eski geçerli kayıt korunur (silinmez)', () => {
-    const ok = JSON.stringify({ x: 'a'.repeat(100_000) }); expect(SG.write(ok, { now: 1 }).ok).toBe(true); const huge = JSON.stringify({ x: 'z'.repeat(2_000_000) }); const r = SG.write(huge, { force: true, now: 2 }); expect(r.ok).toBe(false); expect(r.error).toBe('quota'); expect(SG.read()!.json).toBe(ok);
+    const ok = JSON.stringify({ x: 'a'.repeat(100_000) }); expect(SG.write(ok, { now: 1 }).ok).toBe(true); let n = 7; const huge = JSON.stringify({ x: Array.from({ length: 2_000_000 }, () => String.fromCharCode(48 + ((n = (n * 16807) % 2147483647) % 70) + (n % 9000))).join('') }); /* sıkışmayan veri */ const r = SG.write(huge, { force: true, now: 2 }); expect(r.ok).toBe(false); expect(r.error).toBe('quota'); expect(SG.read()!.json).toBe(ok);
   });
   it('toplu antrenman: 11+ oyuncuda %10, 18+ oyuncuda %20 indirim; toplam = birim × oyuncu; para tek tek düşer', () => {
     expect(G.bulkDiscount(10)).toBe(0); expect(G.bulkDiscount(11)).toBe(0.1); expect(G.bulkDiscount(22)).toBe(0.2);

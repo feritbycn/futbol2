@@ -12,7 +12,8 @@ import { NotifPrefs } from '../ui/NotifPrefs';
 import { askConfirm } from '../ui/confirmBox';
 import { useWide } from '../ui/useWide';
 import { AnnIcon } from '../ui/AnnIcon';
-import { useAnn, forNotif, annKey, isAnnEntry, loadAnn, AnnItem } from '../game/announce';
+import { useCv } from '../ui/CommunityVote';
+import { useAnn, forNotif, annKey, isAnnEntry, loadAnn, voteOver, AnnItem } from '../game/announce';
 
 const useSave = () => useStore((s) => s.save as G.Save);
 const PAGE = 30;
@@ -45,7 +46,7 @@ export function Notifications() {
     if (!NL.srvPending(cur())) return; const { api, getSess } = await import('../game/online'); if (!getSess()) return; const [r, d] = await Promise.all([api<any>('GET', '/api/rankings/rewards').catch(() => null), api<any>('GET', '/api/td/mine').catch(() => null)]); if (off) return;
     const o = { rewards: r?.ok ? r.data?.items : undefined, deals: d?.ok && d.data?.enabled !== false ? d.data?.deals : undefined }; if (NL.settleSrv(cur(), o, true)) mut((x: G.Save) => { NL.settleSrv(x, o); });
   })(); return () => { off = true; }; }, []);
-  const anns = useAnn(); useEffect(() => { void loadAnn(); }, []);
+  const cv = useCv(); /* süren oylama yoksa oylama bildirimlerinde buton çıkmaz */ const anns = useAnn(); useEffect(() => { void loadAnn(); }, []);
   const vis = useMemo(() => NL.visible(s), [s]);
   const all = useMemo(() => NL.groupsOf(vis.filter((x) => !isAnnEntry(x.id))).filter((g) => tab === 'all' || g.e.cat === tab).sort((a, b) => b.e.at - a.e.at), [vis, tab]);
   // V4.3.112: aktif duyurular otomatik olarak listenin en üstünde (Tümü + Sistem); süresi dolan veya kapatılan kalkar
@@ -60,7 +61,7 @@ export function Notifications() {
   const now = Date.now();
   const open1 = (g: NL.NGroup) => { setSel(g.e.id); seen(g.e, g.sub); if (!wide) setDet(true); };
   const cur = sel ? all.find((g) => g.e.id === sel) : undefined; useEffect(() => { if (wide) setDet(false); }, [wide]);
-  const AnnDetail = ({ a }: { a: AnnItem }) => <div className="ann-det"><div className="ann-dh"><AnnIcon icon={a.icon} image={a.image} size={64} /><div><b>{a.title}</b>{a.kind === 'mod' && <span className="ann-open">{T('AÇIK', 'OPEN')}</span>}</div></div><hr className="adv-hr" /><p>{a.detail || a.short}</p><button className="ann-cta" onClick={() => { setAnnM(null); go(a.route); }}>{a.labelNotif || a.label} <span aria-hidden="true">›</span></button></div>;
+  const AnnDetail = ({ a }: { a: AnnItem }) => <div className="ann-det"><div className="ann-dh"><AnnIcon icon={a.icon} image={a.image} size={64} /><div><b>{a.title}</b>{a.kind === 'mod' && <span className="ann-open">{T('AÇIK', 'OPEN')}</span>}</div></div><hr className="adv-hr" /><p>{a.detail || a.short}</p>{voteOver(a) ? <small className="mut">{T('Bu oylama sona erdi.', 'This vote has ended.')}</small> : <button className="ann-cta" onClick={() => { setAnnM(null); go(a.route); }}>{a.labelNotif || a.label} <span aria-hidden="true">›</span></button>}</div>;
   const groups: [string, NL.NGroup[]][] = [['today', []], ['yesterday', []], ['older', []]]; for (const g of page) groups[['today', 'yesterday', 'older'].indexOf(NL.dayGroup(g.e.at, now))][1].push(g);
   const GL: Record<string, string> = { today: T('Bugün', 'Today'), yesterday: T('Dün', 'Yesterday'), older: T('Daha Önce', 'Earlier') };
   const chips = (g: NL.NGroup) => g.sub.filter((x) => x.key?.startsWith('news.')).map((x) => SUB_TR[x.key!]?.[tr ? 0 : 1]).filter(Boolean).slice(0, 3).join(' · ');
@@ -77,7 +78,7 @@ export function Notifications() {
   const Detail = ({ g }: { g: NL.NGroup }) => { const e = g.e, ic = iconOf(e); return <div className="nd-in"><div className="ndt"><span className="ni" style={{ color: ic.col, borderColor: ic.col }}><Icon name={ic.name} size={21} /></span><div><b>{titleOf(e, tr)}</b><small>{TT[e.cat]} · {new Date(e.at).toLocaleString(tr ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</small></div></div>
     {e.body && <p>{e.body}</p>}{g.sub.filter((x) => x.key !== 'notif.autoLast' && !x.k).length > 0 && <div className="nd-sub"><b>{T('Bu olayın ayrıntıları', 'Details')}</b>{g.sub.filter((x) => x.key !== 'notif.autoLast' && !x.k).map((x) => { const i = iconOf(x); return <div key={x.id}><span style={{ color: i.col }}><Icon name={x.icon || i.name} size={14} /></span>{NL.title(x)}</div>; })}</div>}
     {e.pend && <p className="nd-wait"><Icon name="warn" size={14} /> {T('İşlem bekliyor. Sonuçlanana kadar bu bildirim silinmez.', 'Action needed. This stays until it is resolved.')}</p>}
-    <div className="nd-f">{e.go && e.go !== 'notifications' && <button className="btn sm" onClick={() => go(String(e.go).split('/')[0], e.params)}>{e.pend ? T('İşleme Git', 'Take action') : T('Aç', 'Open')}</button>}{!e.pend && <button className="btn sm sec" onClick={() => { mut((x: G.Save) => NL.archive(x, e.id)); setSel(null); setDet(false); }}>{T('Temizle', 'Clear')}</button>}</div>{e.go === 'press' && <PressEffects />}</div>; };
+    <div className="nd-f">{e.go && e.go !== 'notifications' && !(e.go === 'communityVote' && !cv?.active) && <button className="btn sm" onClick={() => go(String(e.go).split('/')[0], e.params)}>{e.pend ? T('İşleme Git', 'Take action') : T('Aç', 'Open')}</button>}{!e.pend && <button className="btn sm sec" onClick={() => { mut((x: G.Save) => NL.archive(x, e.id)); setSel(null); setDet(false); }}>{T('Temizle', 'Clear')}</button>}</div>{e.go === 'press' && <PressEffects />}</div>; };
   const F = ({ k, n, l }: { k: Show; n?: number; l: string }) => <button className={`nf${show === k ? ' on' : ''}`} aria-pressed={show === k} onClick={() => setShow(k)}>{l}{n ? <em className={k === 'pend' ? 'w' : ''}>{cnt(n)}</em> : null}</button>;
   return <Page title={T('Bildirim Merkezi', 'Notification Center')} back><EventsCard />
     <div className="nhead span2">

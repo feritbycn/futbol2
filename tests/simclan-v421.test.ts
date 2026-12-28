@@ -27,9 +27,8 @@ describe('Aşama 91: AI klanlara gerçek başvuru', () => {
     const s3: any = await (await j('GET', '/api/clans/search?limit=50', undefined, h3)).json(); expect(s3.items.filter((c: any) => c.sim).length).toBe(0);
     server.close();
   });
-  it('arayüz: sekmeler Sıralama|Keşfet|Başvurularım|büyüteç|Klan Kur, büyük arama kutusu ve popüler bölüm yok, hoş geldin penceresi', () => {
-    const c = readFileSync(new URL('../web-app/src/screens/clanCenter.tsx', import.meta.url), 'utf8'); expect(c).toContain('cl3-mag'); expect(c).toContain('cl3-fpop'); expect(c).not.toContain('<Popular />'); const dsc = c.slice(c.indexOf('export function Discover'), c.indexOf('// ------------------------------------------------------------------ GENEL BAKIŞ')); expect(dsc).not.toContain('cl3-search');
-    const i = c.indexOf('cl3-tabs cl3-tabs2'); const seg = c.slice(i, i + 1500); expect(seg.indexOf('Sıralama')).toBeLessThan(seg.indexOf('Keşfet')); expect(seg.indexOf('Keşfet')).toBeLessThan(seg.indexOf('Başvurularım')); expect(seg.indexOf('Başvurularım')).toBeLessThan(seg.indexOf('cl3-mag')); expect(seg.indexOf('cl3-mag')).toBeLessThan(seg.indexOf('Klan Kur'));
+  it('arayüz: arama kutusu, Filtrele, Başvurularım, Klan Kur; popüler bölüm yok; hoş geldin penceresi', () => {
+    const c = readFileSync(new URL('../web-app/src/screens/clanCenter.tsx', import.meta.url), 'utf8'); expect(c).not.toContain('<Popular />'); const dsc = c.slice(c.indexOf('export function Discover('), c.indexOf('export function DiscoverBtn')); for (const t of ['kd-q', 'Filtrele', 'Başvurularım', 'Klan Kur', 'Katılınabilir', 'Aktif klanlar']) expect(dsc).toContain(t);
     const w = readFileSync(new URL('../web-app/src/ui/SimWelcome.tsx', import.meta.url), 'utf8'); for (const t of ['Klanıma Git', 'Kapat', 'Başvurun Kabul Edildi']) expect(w).toContain(t);
   });
 });

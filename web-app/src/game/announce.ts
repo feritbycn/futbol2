@@ -5,7 +5,7 @@ import { api, getSess } from './online';
 import * as NL from './notifLog';
 import type { Save } from './state';
 
-export interface AnnItem { id: string; kind: string; title: string; short: string; detail: string; icon: string; image: string; label: string; labelNotif: string; route: string; startAt: number; endAt: number; priority: number; home: boolean; notif: boolean; publishedAt: number; rev: number; auto?: boolean }
+export interface AnnItem { id: string; kind: string; title: string; short: string; detail: string; icon: string; image: string; label: string; labelNotif: string; route: string; startAt: number; endAt: number; priority: number; home: boolean; notif: boolean; publishedAt: number; rev: number; auto?: boolean; /** yalnız oylama duyurularında: şu an süren oylama var mı */ voteOpen?: boolean }
 let ITEMS: AnnItem[] = []; let LOADED = false; const subs = new Set<() => void>(); let ver = 0;
 const emit = () => { ver++; subs.forEach((f) => f()); };
 export const annList = () => ITEMS;
@@ -13,7 +13,9 @@ export const annKey = (a: Pick<AnnItem, 'id' | 'publishedAt'>) => `ann:${a.id}:$
 export const isAnnEntry = (id: string) => id.startsWith('ann:');
 export function useAnn(): AnnItem[] { useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => ver); return ITEMS; }
 export const forHome = (l: AnnItem[]) => l.filter((a) => a.home);
-export const forNotif = (l: AnnItem[]) => l.filter((a) => a.notif);
+/** Oylama bitti/iptal: buton yok; sonuç duyurusu 3 gün bilgi olarak kalır, sonra listeden kalkar (sunucu kaydı silinmez). */
+export const voteOver = (a: AnnItem) => a.route === 'communityVote' && a.voteOpen === false;
+export const forNotif = (l: AnnItem[], now = Date.now()) => l.filter((a) => a.notif && !(voteOver(a) && now - a.publishedAt > 3 * 86_400_000));
 export async function loadAnn(): Promise<boolean> {
   if (!getSess()) { if (ITEMS.length) { ITEMS = []; emit(); } return false; }
   const r = await api<{ now: number; items: AnnItem[] }>('GET', '/api/announcements'); if (!r.ok || !Array.isArray(r.data?.items)) return false;

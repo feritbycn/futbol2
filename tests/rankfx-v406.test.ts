@@ -50,7 +50,7 @@ describe('Sıralama isim efektleri (istemci/statik)', () => {
     expect(rd('web-app/src/screens/clanCenter.tsx').match(/<FxName/g)!.length).toBeGreaterThanOrEqual(4);
   });
   it('podyum/büyük kart yok: sıralama satırları tek tip, çerçeve renkleri kaldırıldı; bireysel varsayılan', () => {
-    const g = rd('web-app/src/screens/globalRank.tsx'); expect(g).not.toMatch(/podium|podyum|FRAME|borderLeft|frame/i); expect(g).toContain("useState<'clan' | 'user'>('user')"); expect(g).toContain('grk-row');
+    const g = rd('web-app/src/screens/globalRank.tsx'); expect(g).not.toMatch(/podium|podyum|FRAME|borderLeft|frame/i); expect(g).toContain("pr?.scope === 'clan' ? 'clan' : 'user')"); expect(g).toContain('grk-row');
     expect(rd('web-app/src/styles.css')).toMatch(/\.grk-row\{[^}]*height:52px/);
   });
   it('efekt kaynağı sunucu haritası; kıdem/kategori yok; reduced-motion ve başlatma bağlı', () => {

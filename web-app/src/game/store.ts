@@ -1,3 +1,4 @@
+import { compactLater } from './packStore';
 import { markSaveLoad, isGainToast } from './gainWatch';
 import * as NL from './notifLog';
 import * as MD from './matchday';
@@ -30,6 +31,7 @@ export function flushSave() { if (tmr) { clearTimeout(tmr); tmr = 0; } if (!pend
 function queueSave(s: Save, force: boolean) { pend = { s, force: force || !!pend?.force }; if (force) { flushSave(); return; } if (!tmr) tmr = setTimeout(flushSave, 350); }
 const discardSave = () => { if (tmr) { clearTimeout(tmr); tmr = 0; } pend = null; };
 SG.setFlushHook(flushSave, discardSave);
+if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(() => { void compactLater(); }, 15_000); // V4.3.241: eski düz yedek/arşivler açılıştan sonra sessizce küçültülür
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && typeof document !== 'undefined' && typeof document.addEventListener === 'function') { window.addEventListener('pagehide', flushSave); window.addEventListener('beforeunload', flushSave); document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') flushSave(); }); }
 /** Geri dönüşte hangi maçın açık olduğu unutulmaz (aksi halde özet son maça, canlı ekran boşa düşerdi). */
 const KEEP_PARAMS = new Set(['live', 'matchsummary']); const kept: Record<string, any> = {};

@@ -1,4 +1,5 @@
 // V3.7: maç tekrarı — orijinal maç olaylarının DEĞİŞMEZ kaydı. Tekrar izleme salt okunurdur: kayıt yalnız maç kesinleşirken (tek yetkili işlem) yazılır; izleme hiçbir kariyer verisini değiştirmez.
+import { unpack, packAsync } from './packStore';
 import * as PL from './posLib';
 import type { MatchResult } from '@fi/match-engine';
 import type { Save } from './state';
@@ -29,11 +30,11 @@ const MEM: Record<string, Store> = {}; const timers: Record<string, any> = {};
 const SKEY = (s: Save) => `fi.replay.v37.${(s as any).username || 'x'}`;
 export const st = (s: Save): Store => {
   const a = s as any; const k = SKEY(s); let m = MEM[k];
-  if (!m) { try { const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null; if (raw) m = JSON.parse(raw); } catch { /* */ } m ||= { rec: {}, order: [], fav: {} }; MEM[k] = m; }
+  if (!m) { try { const raw = typeof localStorage !== 'undefined' ? unpack(localStorage.getItem(k)) : null; if (raw) m = JSON.parse(raw); } catch { /* */ } m ||= { rec: {}, order: [], fav: {} }; MEM[k] = m; }
   if (a.v37) { for (const x of Object.keys(a.v37.rec || {})) m.rec[x] ||= a.v37.rec[x]; for (const x of a.v37.order || []) if (!m.order.includes(x)) m.order.push(x); Object.assign(m.fav, a.v37.fav || {}); delete a.v37; flush(s); } // eski kayıttan taşı
   return m;
 };
-export const flush = (s: Save) => { const k = SKEY(s); clearTimeout(timers[k]); timers[k] = setTimeout(() => { try { if (typeof localStorage !== 'undefined' && MEM[k]) localStorage.setItem(k, JSON.stringify(MEM[k])); } catch { /* kota dolu: arşiv bellekte kalır, kariyer etkilenmez */ } }, 1500); };
+export const flush = (s: Save) => { const k = SKEY(s); clearTimeout(timers[k]); timers[k] = setTimeout(() => { void (async () => { try { if (typeof localStorage === 'undefined' || !MEM[k]) return; const raw = JSON.stringify(MEM[k]); const v = raw.length > 20_000 ? await packAsync(raw) : raw; /* sıkıştırırken daha yeni kayıt gelmişse o yazar */ if (MEM[k] && JSON.stringify(MEM[k]).length === raw.length) localStorage.setItem(k, v); } catch { /* kota dolu: arşiv bellekte kalır, kariyer etkilenmez */ } })(); }, 1500); };
 export const wipeAll = () => { for (const k of Object.keys(MEM)) { delete MEM[k]; try { localStorage.removeItem(k); } catch { /* */ } } };
 const SKIP = new Set(['throwIn', 'tired', 'counter', 'attack', 'tactic', 'advantage']);
 export const KEY_TYPES = new Set(['goal', 'penaltyAwarded', 'penaltyScored', 'penaltyMissed', 'penaltySaved', 'penaltyCancelled', 'goalDisallowed', 'varReview', 'varDecision', 'red', 'secondYellow', 'injury', 'sub', 'halftime', 'fulltime', 'extraTime', 'shootoutKick']);

@@ -30,7 +30,7 @@ describe('1/64 kayıt güvenliği', () => {
     SG.write(r.json, { force: true }); expect(SG.open(ls.getItem(SG.MAIN)).ok).toBe(true); expect(ls.getItem(SG.LEGACY)).not.toBeNull(); // eski kayıt silinmez
   });
   it('depolama dolu: yazım görünür biçimde başarısız olur, önceki iyi kayıt ve yedekler bozulmaz', () => {
-    SG.write(J(1), { force: true }); const before = ls.getItem(SG.MAIN)!; ls.quota = before.length + 50; const r = SG.write(J(2) + ' '.repeat(5000), { force: true });
+    SG.write(J(1), { force: true }); const before = ls.getItem(SG.MAIN)!; ls.quota = 60; const r = SG.write(J(2) + ' '.repeat(200_000), { force: true });
     expect(r.ok).toBe(false); expect(r.error).toBe('quota'); expect(SG.status.ok).toBe(false); expect(SG.status.lastError).toBe('quota'); expect(SG.status.failures).toBe(1);
     expect(ls.getItem(SG.MAIN)).toBe(before); expect(ls.getItem(SG.TMP)).toBeNull(); expect(JSON.parse(SG.read()!.json).money).toBe(1);
     ls.quota = Infinity; expect(SG.write(J(3)).ok).toBe(true); expect(SG.status.ok).toBe(true); // yeniden dene çalışır
