@@ -55,6 +55,9 @@ export const PAID_SEARCH_MIN_MS = 0;
 export const OPP_MEMORY = 12;
 /** 0 = yakında karşılaşılmadı … 1 = son rakip. */
 const seenRate = (v: WarClan, id: number): number => { const l = v.opps || (v.lastOpp ? [v.lastOpp] : []); const i = l.lastIndexOf(id); return i < 0 ? 0 : 1 - (l.length - 1 - i) / OPP_MEMORY; };
+/** V4.3.249: son kaç rakip "yeni karşılaşıldı" sayılır; başka uygun rakip varken bunlar seçilmez. */
+export const OPP_FRESH = 8;
+const recentOpp = (v: WarClan, id: number): boolean => (v.opps || (v.lastOpp ? [v.lastOpp] : [])).slice(-OPP_FRESH).includes(id);
 type Q = NonNullable<WarClan['queues']>[number];
 export type MemberState = 'eligible' | 'war' | 'queue' | 'leaving' | 'optout' | 'inactive' | 'aiOff';
 export class WarService {
@@ -364,6 +367,8 @@ export class WarService {
           }
           /* aynı iki gerçek klan arka arkaya eşleşmesin: önce farklı rakip aranır, bulunamazsa yine eşleşirler */
           if (best && bestStale && hasSim && wc.simEnabled && Math.max(age, now - best.at) < wc.simAfterMs * 3) { if (Math.min(age, now - best.at) < wc.simAfterMs) continue; alt = await this.idleSim(a, size, clans, wcs, wc, now, false); if (alt) { early.add(best.key); best = null; } /* ayrılan diğer gerçek klan da aynı turda farklı rakip alır, beklemede kalmaz */ }
+          /* V4.3.249: kuyruktaki yapay zekâ klanıyla yeni oynandıysa boştaki farklı bir yapay zekâ klanı tercih edilir (gerçek klan önceliği değişmez) */
+          if (best && !alt && a.id > 0 && best.id < 0 && wc.simEnabled && recentOpp(a.v, best.id)) { const o = await this.idleSim(a, size, clans, wcs, wc, now, false, true); if (o && !recentOpp(a.v, o.c.id)) { alt = o; best = null; } }
           if (best) { const b = best; used.add(a.key); used.add(b.key); const w = await create(a, b); if (a.id > 0 && b.id > 0) await this.bumpStat('real'); await finish(a.id, a.qid, b.c, w); await finish(b.id, b.qid, a.c, w); if (a.paid) await this.paidStarted(a.id, w.id); if (b.paid) await this.paidStarted(b.id, w.id); made.push(w.id); continue; }
           // Gerçek rakip bulunamadı: yeterince beklediyse benzer güçte, o an boşta olan yapay zekâ klanı kullanılır (admin ayarına bağlı). Yapay zekâ klanı da aynı günlük ve eş zamanlı savaş sınırlarına uyar.
           const st = ((await this.store.kvGet('warsim:stat')) as { real: number; sim: number } | undefined) || { real: 0, sim: 0 }; const share = st.real + st.sim ? (st.sim / (st.real + st.sim)) * 100 : 0; const after = a.paid ? (share > wc.simShare ? wc.simAfterMs * 2 : wc.simAfterMs) : a.auto ? 600_000 : share > wc.simShare ? wc.simAfterMs * 2 : wc.simAfterMs;
@@ -376,17 +381,22 @@ export class WarService {
   }
   private async bumpStat(k: 'real' | 'sim') { const st = ((await this.store.kvGet('warsim:stat')) as { real: number; sim: number } | undefined) || { real: 0, sim: 0 }; st[k]++; await this.store.kvPut('warsim:stat', st); }
   /** Boşta, sınırları dolmamış ve gücü en yakın yapay zekâ klanı. Güç farkı önce pct2 içinde aranır; uzun beklemede en yüksek güç oranına kadar genişler. */
-  private async idleSim(a: { id: number; strength: number; v: WarClan }, size: number, clans: Clan[], wcs: Map<number, WarClan>, wc: S.ClanCfg['war'], now: number, wide: boolean) {
-    let best: { c: Clan; roster: number[]; strength: number; auto: boolean } | null = null, bd = Infinity;
+  private async idleSim(a: { id: number; strength: number; v: WarClan }, size: number, clans: Clan[], wcs: Map<number, WarClan>, wc: S.ClanCfg['war'], now: number, wide: boolean, /** kuyrukta uygun ama yeni oynanmış rakip var: beklemek yerine farklı klan aranır */ other = false) {
+    type Cand = { c: Clan; roster: number[]; strength: number; auto: boolean; pct: number; d: number }; const cand: Cand[] = [];
+    /* V4.3.249: "… Kurtları" gibi aynı sözcüklü adlar art arda gelip aynı klan sanılmasın */ const words = (x: string) => x.toLocaleLowerCase('tr').split(/\s+/).filter((k) => k.length > 2); const lastWords = new Set((a.v.opps || []).slice(-3).flatMap((id) => words(clans.find((c) => c.id === id)?.name || '')));
     for (const c of clans) {
       if (c.id >= 0 || c.id === a.id) continue; const v = this.rollWc(wcs.get(c.id) || (await this.wc(c.id))); if (v.dayCount + this.qs(v).length >= S.warDayCap(wc.perDay)) continue;
       const act = (await this.log.active(c.id)).filter((w) => w.status !== 'done').length; /* V4.3.45: ekip sayısı üye sayısına bağlı */
       const busy = await this.busyOf(c.id); const free = Object.keys(c.members).map(Number).filter((u) => !busy.includes(u)); if (free.length < size) continue;
       const rated = (await Promise.all(free.map(async (u) => ({ u, d: Math.abs((await this.rating(u)) - a.strength) })))).sort((x, y) => x.d - y.d || y.u - x.u); const roster = rated.slice(0, size).map((x) => x.u); const strength = await this.rosterStrength(roster);
-      const hi = Math.max(strength, a.strength), lo = Math.max(1, Math.min(strength, a.strength)); if (hi / lo > wc.maxRatio) continue; if (!wide && ((hi - lo) / hi) * 100 > wc.pct2) continue;
-      /* V4.3.240: güç sınırları aynı; uygunlar arasından yakında karşılaşılmayan ve rastgele seçilir (hep aynı isimler gelmesin) */ const d = (hi - lo) * 0.5 + act * 3 + seenRate(a.v, c.id) * 100 + (h32(`${c.id}:${a.id}:${now}`) % 1000) / 100; if (d < bd) { bd = d; best = { c, roster, strength, auto: false }; }
+      const hi = Math.max(strength, a.strength), lo = Math.max(1, Math.min(strength, a.strength)); if (hi / lo > wc.maxRatio) continue; const pct = ((hi - lo) / hi) * 100;
+      /* V4.3.240: güç sınırları aynı; uygunlar arasından yakında karşılaşılmayan ve rastgele seçilir (hep aynı isimler gelmesin) */ const d = (hi - lo) * 0.5 + act * 3 + seenRate(a.v, c.id) * 100 + (words(c.name).some((k) => lastWords.has(k)) ? 15 : 0) + (h32(`${c.id}:${a.id}:${now}`) % 1000) / 100; cand.push({ c, roster, strength, auto: false, pct, d });
     }
-    return best;
+    const pickIn = (lim: number, fresh: boolean) => cand.filter((x) => x.pct <= lim && (!fresh || !recentOpp(a.v, x.c.id))).sort((x, y) => x.d - y.d)[0] || null;
+    const near = pickIn(wide ? 100 : wc.pct2, false); if (!near && !other) return null; /* bekleme kuralı aynı: yakın güçte rakip yoksa beklenir */
+    /* V4.3.249: yakın güçteki klanların hepsiyle yeni oynandıysa (güçlü klanlarda yalnız 2–3 aday kalıyordu) aralık kademeli açılır; en yüksek güç oranı (maxRatio) hiç aşılmaz */
+    if (!near || recentOpp(a.v, near.c.id)) for (const k of [1, 1.5, 2, 2.5]) { const f = pickIn(wc.pct2 * k, true); if (f) return f; }
+    return near;
   }
 
   // ------------------------------------------------------------ kilitleme / oynama / sonuç
