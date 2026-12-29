@@ -25,6 +25,12 @@ services:
       # Android App Links (/.well-known/assetlinks.json): Play Console > Uygulama bütünlüğü > SHA-256; birden çoksa virgülle
       ANDROID_SHA256: "${ANDROID_SHA256:-}"
       ANDROID_PKG: "${ANDROID_PKG:-}"
+      # Google Play satın alma doğrulaması (servis hesabı JSON'unun base64 hâli; yalnız .env dosyasında durur, paylaşılmaz)
+      GOOGLE_PLAY_SERVICE_ACCOUNT_B64: "${GOOGLE_PLAY_SERVICE_ACCOUNT_B64:-}"
+      PLAY_PACKAGE_NAME: "${PLAY_PACKAGE_NAME:-com.futbolimparatorlugu.app}"
+      # Google Play Integrity: 1 = açık. PLAY_INTEGRITY_PROJECT: Google Cloud proje numarası (gizli değildir)
+      PLAY_INTEGRITY: "${PLAY_INTEGRITY:-}"
+      PLAY_INTEGRITY_PROJECT: "${PLAY_INTEGRITY_PROJECT:-}"
       NODE_ENV: production
       PORT: "3000"
     ports: ["127.0.0.1:3000:3000"]

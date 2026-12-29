@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NextMatchWidgetPlugin.class); // V4.0.2: ana ekran widget köprüsü
         registerPlugin(AppUpdatePlugin.class); // V4.3.167: Play uygulama içi güncelleme
         registerPlugin(PlayBillingPlugin.class); // V4.3.154: Google Play Faturalandırma köprüsü
+        registerPlugin(PlayIntegrityPlugin.class); // V4.3.248: Google Play Integrity
         super.onCreate(savedInstanceState);
         Window w = getWindow();
         w.setBackgroundDrawableResource(R.color.gameNavy);

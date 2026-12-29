@@ -89,7 +89,7 @@ export class AutoWar {
   async available(uid: number): Promise<{ balance: number; known: boolean }> {
     const prof = (await this.store.kvGet(`prof:${uid}`)) as { diamonds?: number; at?: number } | undefined; const known = typeof prof?.diamonds === 'number';
     const pend = (await this.debits(uid)).filter((d) => !d.ackAt || (prof?.at ?? 0) <= d.ackAt).reduce((a, d) => a + d.amount, 0);
-    return { balance: Math.max(0, Math.floor(num(prof?.diamonds)) - pend), known };
+    return { balance: Math.max(0, Math.floor(num(prof?.diamonds)) - pend - ((await this.heldOf?.(uid)) || 0)), known };
   }
   private async addDebit(d: Deb) { await this.store.kvUpdate<Deb[]>(`awdeb:${d.uid}`, (c) => { const cur = c || []; if (cur.some((x) => x.id === d.id)) return undefined; /* onaysız düşüm hiçbir zaman silinmez; yalnız onaylı ve eskimiş kayıtlar temizlenir */ const acked = cur.filter((x) => x.ackAt && this.now() - x.ackAt <= 30 * DAY).slice(-200); const keep = new Set(acked.map((x) => x.id)); return [...cur.filter((x) => !x.ackAt || keep.has(x.id)), d]; }); }
   /** Bekleyen düşümler (en eski önce, en çok 50): onay isteği 50 kimlik kabul eder; fazlası sonraki istekte gelir. */
@@ -109,7 +109,8 @@ export class AutoWar {
   }
 
   // ---------------------------------------------------------------- satın alma
-  async buy(uid: number, o: { packId: string; opId: string; renew?: boolean; maxRenew?: number }): Promise<any> {
+  /** V4.3.248: app.ts bağlar. */ sec?: import('./shop').SecFn; heldOf?: (uid: number) => Promise<number>;
+  async buy(uid: number, o: { packId: string; opId: string; renew?: boolean; maxRenew?: number; price?: number }): Promise<any> {
     return this.run(async () => {
       const c = await this.clans.clanOf(uid); if (!c) return { error: 'no_clan' }; const cid = c.id;
       const fail = async (error: string, extra: Record<string, unknown> = {}) => { await this.log({ clanId: cid, uid, kind: 'buy_fail', ok: false, detail: error, pack: o.packId }); return { error, ...extra }; };
@@ -117,7 +118,7 @@ export class AutoWar {
       const dup = (await this.store.kvGet(`awop:${uid}:${o.opId}`)) as any; if (dup) return { ...dup, replay: true };
       { const sx = await this.state(cid); if (sx?.ops?.includes(o.opId)) { await this.flush(sx); return { ok: true as const, state: this.pub(sx, await this.cfg()), balance: (await this.available(uid)).balance, replay: true }; } } /* işlem yazılmış ama yanıt kaydı yarım kalmış */
       const cfg = await this.cfg(); if (!cfg.enabled || (await this.store.kvGet(`autowar:stop:${cid}`))) return fail('disabled');
-      const pack = cfg.packs.find((p) => p.id === o.packId); if (!pack) return fail('unknown_pack');
+      const pack = cfg.packs.find((p) => p.id === o.packId); if (!pack) return fail('unknown_pack'); if (o.price !== undefined && o.price !== pack.diamonds) { const old = ((await this.store.kvGet('autowar:prices')) as Record<string, number[]> | undefined)?.[pack.id] || []; const was = old.includes(o.price); await this.sec?.({ uid, kind: was ? 'price_stale' : 'price_manip', op: 'Otomatik Savaş paketi', product: `${pack.wars} savaş`, server: pack.diamonds, client: o.price, diff: o.price - pack.diamonds, tx: o.opId, dk: `${pack.id}:${o.price}`, src: 'Klan', reason: was ? 'Cihaz eski fiyatı gösteriyordu; güncel fiyat gönderildi' : 'Cihazın bildirdiği fiyat sunucudaki fiyattan farklı', risk: was ? 'low' : o.price < pack.diamonds ? 'high' : 'low', result: was ? 'safe' : 'blocked' }); return fail('price_changed', { price: pack.diamonds }); } await this.store.kvUpdate<Record<string, number[]>>('autowar:prices', (c) => (c?.[pack.id]?.includes(pack.diamonds) ? undefined : { ...(c || {}), [pack.id]: [...(c?.[pack.id] || []), pack.diamonds].slice(-10) }));
       const wantRenew = !!o.renew; if (wantRenew && !cfg.renewEnabled) return fail('renew_disabled');
       const maxRenew = Math.max(0, Math.min(1000, Math.floor(num(o.maxRenew)))); const s0 = (await this.state(cid)) || this.empty(cid);
       if (s0.left + pack.wars > cfg.maxWarsPerClan) return fail('limit_wars');

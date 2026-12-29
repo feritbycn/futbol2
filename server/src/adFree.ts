@@ -2,7 +2,7 @@
 // Hak SUNUCUDA hesaba bağlıdır; süre sunucu saatiyle hesaplanır (telefon saati etkisiz). Satın alma Google Play ile doğrulanır; aynı jeton bir kez uygulanır.
 // Ödüllü reklamlar ve onların ödülleri bu pakette DEĞİŞMEZ (yalnız geçiş reklamı devre dışı kalır).
 import type { Store } from './store';
-import type { PlayVerifier } from './shop';
+import { verdictIssue, type PlayVerifier, type PlayVerdict, type SecFn } from './shop';
 
 type Err = { error: string };
 export const DAY = 86_400_000;
@@ -20,6 +20,8 @@ const UNIT_RE = /^ca-app-pub-\d{10,20}\/\d{6,15}$/;
 export class AdFreeService {
   private chain: Promise<unknown> = Promise.resolve();
   constructor(private store: Store, private now: () => number = Date.now, private verifier?: PlayVerifier, public audit: Audit = async () => {}) {}
+  sec?: SecFn; testOk?: (uid: number) => Promise<boolean>;
+  private async log(uid: number, o: { sku: string; token: string; orderId?: string }, code: string, reason: string, risk: 'medium' | 'high', play: string) { await this.sec?.({ uid, kind: 'fake_purchase', op: 'Reklam kaldırma satın alma', product: o.sku, tx: String(o.orderId || '').slice(0, 60) || undefined, dk: `${code}:${o.token.slice(-24)}`, src: 'Google Play', reason, risk, result: 'blocked', play, token: `${o.token.slice(0, 4)}…${o.token.slice(-4)}` }); }
   private lock<T>(f: () => Promise<T>): Promise<T> { if (this.store.withLock) return this.store.withLock('adfree', f); const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; }
   billingReady() { return !!this.verifier; }
   // ---- ayarlar
@@ -54,10 +56,11 @@ export class AdFreeService {
     if (!this.verifier) return { error: 'billing_not_configured' }; if (!isSku(o.sku)) return { error: 'unknown_sku' };
     return this.lock(async () => {
       const key = `adfree:pur:${o.token}`; const own = (await this.store.kvGet(key)) as { uid: number } | undefined; const list = await this.recs(uid);
-      if (own) { if (own.uid !== uid) return { error: 'token_owned_by_other' }; await this.finish(uid, list, o.token); return { ok: true as const, ent: AdFreeService.entOf(await this.recs(uid), this.now()), replay: true }; } // aynı satın alma ikinci kez UYGULANMAZ
+      if (own) { if (own.uid !== uid) { await this.log(uid, o, 'other', `Ödeme belirteci başka hesapta kullanılmış (#${own.uid})`, 'high', 'Kayıtlı satın alma'); return { error: 'token_owned_by_other' }; } await this.finish(uid, list, o.token); return { ok: true as const, ent: AdFreeService.entOf(await this.recs(uid), this.now()), replay: true }; } // aynı satın alma ikinci kez UYGULANMAZ
       const cur = AdFreeService.entOf(list, this.now()); if (cur.permanent) return { error: 'already_permanent' }; // kalıcı sahibine yeni paket uygulanmaz (onaylanmaz: Play kendiliğinden iade eder)
-      let v; try { v = await this.verifier!.verify(o.sku, o.token); } catch { return { error: 'billing_retry' }; } // geçici hata: hak VERİLMEZ, istemci tekrar dener
-      if (!v.valid || v.state !== 'purchased') return { error: v.state === 'pending' ? 'pending' : 'invalid_purchase' };
+      let v: PlayVerdict; try { v = await this.verifier!.verify(o.sku, o.token); } catch { return { error: 'billing_retry' }; } // geçici hata: hak VERİLMEZ, istemci tekrar dener
+      if (v.state === 'pending') return { error: 'pending' }; if (!v.valid || v.state !== 'purchased') { await this.log(uid, o, 'invalid', 'Google Play bu ödeme kaydını doğrulamadı (sahte, iptal veya iade)', 'high', 'Geçersiz / iptal'); return { error: 'invalid_purchase' }; }
+      const bad = await verdictIssue(v, uid, o.sku, this.testOk); if (bad) { await this.log(uid, { ...o, orderId: v.orderId || o.orderId }, bad.code, bad.why, bad.risk, 'Satın alındı'); return { error: bad.code === 'account_mismatch' ? 'token_owned_by_other' : 'invalid_purchase' }; }
       const d = ADFREE_SKUS[o.sku as AdFreeSku]; const rec: Rec = { id: `p:${o.token.slice(0, 24)}`, kind: 'play', sku: o.sku, token: o.token, orderId: String(o.orderId || '').slice(0, 80), days: d.days, permanent: d.permanent, t: this.now(), state: 'granted', ack: false, consumed: false };
       await this.store.kvPut(key, { uid }); list.push(rec); await this.put(uid, list); await this.finish(uid, list, o.token);
       return { ok: true as const, ent: AdFreeService.entOf(await this.recs(uid), this.now()) };

@@ -7,6 +7,7 @@ import * as S from '@fi/shared';
 import type { Store } from './store';
 import { creditVerified, getTrust, verifyTrust } from './trust';
 import type { DonBank } from './donSrc';
+import { diamondGrants } from './saveAudit';
 
 export type EarnStatus = 'auto' | 'manual' | 'review' | 'partial' | 'invalid' | 'quar' | 'dup' | /** yalnız kariyer içinde kullanılabilir (banka kredisi); inceleme gerektirmez */ 'local';
 export type Src = 'match' | 'league' | 'champion' | 'cup' | 'national' | 'award' | 'sponsor' | 'broadcast' | 'sale' | 'task' | 'daily' | 'ad' | 'purchase' | 'adminGift' | 'ranking' | 'feedback' | 'market' | 'loan' | 'refund' | 'clubBiz' | 'coach' | 'legacy' | 'unknown';
@@ -180,12 +181,12 @@ export class Earnings {
     const sum = { local: 0, ok: 0, held: 0, auto: 0, open: 0 }; const by: Record<string, number> = {}; for (const r of all) if (r.cur === 'money') { sum.ok += r.ok; if (r.st === 'local') sum.local += r.bad; if (OPEN.includes(r.st)) { sum.open++; sum.held += r.bad; } if (r.st === 'auto') sum.auto++; by[r.src] = (by[r.src] || 0) + r.ok; }
     return { items: l.slice(off, off + lim), total: l.length, sum, by, trust: tr ? { money: tr.money, quar: tr.quar } : null, checkedAt: st?.at || 0, labels: SRC_TR };
   }
-  /** Elmas: sunucuda kaydı bulunan yüklemeler (satın alma, hediye). Cihazdaki diğer elmas hareketleri için mevcut elmas sınırları geçerlidir. */
+  /** Elmas: sunucuda kaydı bulunan tüm yüklemeler + yönetimin verdiği Altın. Miktarı ne olursa olsun bu kayıtlar güvenilirdir; veren yönetici, neden ve tarih görünür. */
   private async diamonds(uid: number): Promise<EarnRec[]> {
-    const o: EarnRec[] = []; const add = (id: string, amt: number, src: Src, at: number, ref: string) => { if (amt > 0) o.push({ id: `D${uid}-${id}`, uid, at, src, cur: 'diamond', amt, exp: amt, x: 'E', ok: amt, bad: 0, before: -1, after: -1, ref, st: 'auto' }); };
-    for (const g of ((await this.store.kvGet(`grants:${uid}`)) as any[]) || []) if (g.claimed) add(String(g.id), n0(g.diamonds), String(g.reason).startsWith('iap:') ? 'purchase' : 'adminGift', n0(g.t), String(g.reason || g.id)); for (const e of ((await this.store.kvGet(`promo:ent:${uid}`)) as any[]) || []) if (e.claimed) for (const r of e.rewards || []) if (r.type === 'diamonds') add(String(e.id), n0(r.amount), 'adminGift', n0(e.claimedAt || e.at), String(e.id));
-    for (const g of ((await this.store.kvGet(`gift:u:${uid}`)) as any[]) || []) if (g.st === 'claimed') { const c = (await this.store.kvGet(`gift:c:${g.cid}`)) as any; for (const r of c?.rewards || []) if (r.type === 'diamonds') add(String(g.id), n0(r.amount), 'adminGift', n0(g.claimedAt), String(g.id)); }
-    for (const e of ((await this.store.kvGet(`wkrew:u:${uid}`)) as any[]) || []) if (e.claimedAt || e.state === 'claimed') add(String(e.id), n0(e.diamonds), 'ranking', n0(e.claimedAt || e.at), String(e.id)); return o;
+    const o: EarnRec[] = []; const add = (id: string, amt: number, src: Src, at: number, ref: string, cur: 'diamond' | 'money', why?: string, set = false) => { if (amt > 0) o.push({ id: `${cur === 'diamond' ? 'D' : 'A'}${uid}-${id}`, uid, at, src, cur, amt, exp: amt, x: 'E', ok: amt, bad: 0, before: -1, after: set ? amt : -1, ref, st: 'auto', ...(why ? { why } : {}) }); };
+    const trust = (g: { by?: string; note?: string; src: string }) => (g.src === 'adminGift' && g.by ? `Güvenilir işlem – Admin hediyesi · ${g.by}${g.note ? ` · ${g.note.slice(0, 80)}` : ''}` : undefined);
+    for (const g of await diamondGrants(this.store, uid)) if (g.src !== 'restore') add(g.k, g.amt, (g.src in SRC_TR ? g.src : 'adminGift') as Src, g.at, g.k, 'diamond', trust(g), g.set !== undefined);
+    for (const d of ((await this.store.kvGet(`dir:${uid}`)) as any[]) || []) if (d.type === 'patch' && d.status !== 'failed') { const w = trust({ by: String(d.by || ''), note: String(d.reason || ''), src: 'adminGift' }); add(`${d.id}:s`, n0(d.params?.set?.money), 'adminGift', d.appliedAt || d.at, d.id, 'money', w, true); add(String(d.id), n0(d.params?.add?.money), 'adminGift', d.appliedAt || d.at, d.id, 'money', w); } return o;
   }
   /** Tüm oyuncularda karar bekleyenler. */
   async open(limit = 200) { const l = (await this.store.kvList('earnhold:')).map((x) => x.value as EarnRec).filter((r) => OPEN.includes(r.st)); return { items: l.sort((a, b) => b.at - a.at).slice(0, limit), total: l.length, sum: l.reduce((a, r) => a + r.bad, 0) }; }

@@ -80,7 +80,9 @@ public class PlayBillingPlugin extends Plugin implements com.android.billingclie
                     bridge.saveCall(call); buyCall = call;
                     List<BillingFlowParams.ProductDetailsParams> pl = Collections.singletonList(BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details.get(0)).build());
                     act.runOnUiThread(() -> {
-                        BillingResult fr = client.launchBillingFlow(act, BillingFlowParams.newBuilder().setProductDetailsParamsList(pl).build());
+                        BillingFlowParams.Builder fb = BillingFlowParams.newBuilder().setProductDetailsParamsList(pl);
+                        String account = call.getString("account"); if (account != null && account.matches("[0-9a-f]{64}")) fb.setObfuscatedAccountId(account); // V4.3.248: satın alma bu oyun hesabına bağlanır (sunucu denetler)
+                        BillingResult fr = client.launchBillingFlow(act, fb.build());
                         if (fr.getResponseCode() != BillingClient.BillingResponseCode.OK) finishBuy(null, fr.getResponseCode() == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED ? "owned" : "failed");
                     });
                 });

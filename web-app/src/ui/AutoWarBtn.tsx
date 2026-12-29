@@ -24,7 +24,7 @@ const errToast = (r: any, srvBuild?: string) => { const k = String(r?.data?.erro
   else if (ERR[k]) msg = errTxt(r.data.error);
   else { const mine = APP_VERSION; const diff = srvBuild && mine !== 'dev' && srvBuild !== mine ? L(` Sunucu ${srvBuild}, uygulama ${mine}: sürümler farklı, güncelle.`, ` Server ${srvBuild}, app ${mine}: versions differ, update.`) : ''; msg = errTxt(r?.data?.error) + ` (${k || (r?.status ? 'HTTP ' + r.status : 'bağlantı')}${r?.data?.detail ? ': ' + r.data.detail : ''})` + diff; }
   toastPush({ msg, cat: 'error' }); };
-const errTxt = (e?: string) => { const k = String(e || '').split(':')[0]; return ERR[k] ? L(...ERR[k]) : L('İşlem tamamlanamadı.', 'Could not complete.'); };
+const errTxt = (e?: string) => { if (e === 'op_restricted') return L('İşlem tamamlanamadı.', 'Could not complete.'); const k = String(e || '').split(':')[0]; return ERR[k] ? L(...ERR[k]) : L('İşlem tamamlanamadı.', 'Could not complete.'); };
 const INFO_TXT = 'Otomatik Savaş sistemi, mevcut klan savaşınız tamamlandığında sizin yerinize yeni rakip arar. Oyunda olmasanız bile çalışır. Otomatik yenileme açık olduğunda paket tamamlanınca aynı paket elmas bakiyenizden tekrar satın alınır. Yetersiz bakiye durumunda sistem duraklatılır. Otomatik yenilemeyi istediğiniz zaman kapatabilirsiniz. Kullanılmamış savaş haklarınız korunur.';
 const INFO_EN = 'Auto War looks for a new opponent for you when your current clan war is finished. It works even when you are offline. With auto renew on, the same pack is bought again from your diamonds when the pack is used up. If your balance is not enough the system pauses. You can turn auto renew off at any time. Unused war rights are kept.';
 
@@ -74,8 +74,9 @@ function BuyModal({ v, onClose, onDone }: { v: AwView; onClose: () => void; onDo
   const buy = async () => { if (!p || !can) return; setBusy(true); try {
     const wantRenew = !!(renew && v.renewEnabled); const maxRenew = wantRenew && Number.isInteger(max) && max >= 0 ? max : 0; // "İptal edilene kadar" = sayısal 0
     const opId = opIdFor(`${p.id}|${wantRenew ? 1 : 0}|${maxRenew}`);
-    const r = await api<any>('POST', '/api/autowar/buy', { packId: p.id, opId, renew: wantRenew, maxRenew });
+    const r = await api<any>('POST', '/api/autowar/buy', { packId: p.id, opId, renew: wantRenew, maxRenew, price: p.diamonds });
     if (r.ok && r.data?.ok) { clearOpId(); await applyDebits(); notify(L(`Otomatik Savaş başladı: ${p.wars} savaş hakkı. `, `Auto War started: ${p.wars} war rights. `) + whyMsg(r.data?.why)); onDone(); onClose(); }
+    else if (r.data?.error === 'price_changed') { clearOpId(); notify(L('Bilgiler güncellendi. Tekrar deneyin.', 'Details updated. Try again.')); onDone(); onClose(); } /* güncel fiyat yüklenir; yeniden onay gerekir */
     else { if (!isRetryable(r)) clearOpId(); errToast(r, v.build); if (isRetryable(r)) notify(L('Bağlantı kesilmiş olabilir; tekrar bastığında aynı işlem kimliği kullanılır, elmas iki kez düşmez.', 'The connection may have dropped; retrying reuses the same operation id, so diamonds are not charged twice.')); }
   } catch { toastPush({ msg: L('Bağlantı hatası, satın alma tamamlanamadı. Tekrar denersen aynı işlem kimliği kullanılır.', 'Connection error. Retrying reuses the same operation id.'), cat: 'error' }); } finally { setBusy(false); } };
   return <div className="modal aw-modal" role="dialog" aria-modal="true" onClick={onClose}><div className="aw-sheet" onClick={(e) => e.stopPropagation()}>

@@ -11,7 +11,7 @@ const okVer = (calls: string[] = []): PlayVerifier => ({ verify: async () => ({ 
 describe('42/64 mağaza', () => {
   it('katalog: 20 ürün (Gözlemci Paketi dahil), fiyat sunucu ayarından; yanlış fiyat/bilinmeyen/kapalı ürün reddedilir', async () => {
     const { sh, disc } = mk(); const c = await sh.catalog(); expect(c.products.length).toBe(Object.keys(S.DISC_PRODUCTS).length); expect(c.products.find((p) => p.id === 'scoutPack')).toBeTruthy();
-    const price = (await disc.cfg()).prices.redReduce; expect(await sh.buy(1, 'tx-aaaaaaaa', 'redReduce', price + 1)).toEqual({ error: 'price_mismatch' }); expect(await sh.buy(1, 'tx-bbbbbbbb', 'nope')).toEqual({ error: 'unknown_product' });
+    const price = (await disc.cfg()).prices.redReduce; expect(await sh.buy(1, 'tx-aaaaaaaa', 'redReduce', price + 1)).toMatchObject({ error: 'price_mismatch', price }); expect(await sh.buy(1, 'tx-bbbbbbbb', 'nope')).toEqual({ error: 'unknown_product' });
     await disc.setCfg({ enabled: { redReduce: false } }); expect(await sh.buy(1, 'tx-cccccccc', 'redReduce', price)).toEqual({ error: 'disabled' }); expect((await sh.me(1)).inv.redReduce || 0).toBe(0);
   });
   it('aynı tx ID ikinci kez stok/harcama eklemez; farklı üründe aynı ID çakışır', async () => {

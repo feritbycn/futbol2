@@ -7,6 +7,7 @@ export class TestAccess {
   constructor(private store: Store, private now: () => number = Date.now, private audit: (e: any) => void = () => undefined) {}
   async get(uid: number): Promise<TAcc | undefined> { return (await this.store.kvGet(key(uid))) as TAcc | undefined; }
   active(a: TAcc | undefined, t = this.now()): boolean { return !!a && a.enabled && a.skipWait && (a.from == null || t >= a.from) && (a.to == null || t <= a.to); }
+  async active2(uid: number): Promise<boolean> { return this.active(await this.get(uid)); }
   async status(uid: number) { const a = await this.get(uid); const t = this.now(); return { active: this.active(a, t), skipWait: !!a?.skipWait, from: a?.from ?? null, to: a?.to ?? null, remainingMs: a?.to != null ? Math.max(0, a.to - t) : null }; }
   /** Yönetici görünümü (kayıt + aktif mi). */
   async view(uid: number) { const a = await this.get(uid); return { access: a || null, active: this.active(a) }; }

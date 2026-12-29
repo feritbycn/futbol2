@@ -34,7 +34,7 @@ export class WarSnaps {
   }
   async submit(uid: number, b: any): Promise<{ ok: true; power: number; rev: number } | Err> {
     if (!b || !Array.isArray(b.players) || b.players.length < 11 || b.players.length > 26) return { error: 'bad_squad' };
-    const seen = new Set<string>(); const players: S.Player[] = []; for (const r of b.players) { const p = this.cleanPlayer(r, seen); if ('error' in p) return p; players.push(p); }
+    const caps = ((await this.store.kvGet(`ovrcap:${uid}`)) as Record<string, number> | undefined) || {}; const seen = new Set<string>(); const players: S.Player[] = []; for (const r of b.players) { const p = this.cleanPlayer(r, seen); if ('error' in p) return p; const c = caps[p.id]; if (c > 0) for (let i = 0; i < 99 && p.ovr > c; i++) { for (const k of Object.keys(p.attrs) as (keyof typeof p.attrs)[]) (p.attrs as any)[k] = Math.max(1, (p.attrs as any)[k] - 1); p.ovr = S.computeOvr(p.attrs, p.position); } /* V4.3.248: gücü doğrulanamayan futbolcu, sunucunun bildiği son güçle sayılır */ players.push(p); }
     const ids = new Set(players.map((p) => p.id)); const lineupIds: string[] = Array.isArray(b.lineupIds) ? b.lineupIds.map(String) : []; const benchIds: string[] = Array.isArray(b.benchIds) ? b.benchIds.map(String).slice(0, 9) : [];
     if (lineupIds.length !== 11 || new Set(lineupIds).size !== 11 || !lineupIds.every((i) => ids.has(i))) return { error: 'bad_lineup' }; if (!benchIds.every((i) => ids.has(i) && !lineupIds.includes(i))) return { error: 'bad_bench' };
     const byId = new Map(players.map((p) => [p.id, p])); if (lineupIds.filter((i) => byId.get(i)!.position === 'GK').length !== 1) return { error: 'need_one_gk' };

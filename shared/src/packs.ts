@@ -29,3 +29,5 @@ export function rollOvr(d: PackDef, u1: number, u2: number): number {
   let acc = 0; const x = u1 * 100; for (const [a, b, p] of d.table) { acc += p; if (x < acc) return a + Math.min(b - a, Math.floor(u2 * (b - a + 1))); }
   const last = d.table[d.table.length - 1]; return last[1];
 }
+/** Altın ile satılan paketlerin fiyatı (oyun ve sunucu denetimi aynı tabloyu kullanır). */
+export const PACK_MONEY: Record<PackType, number> = { bronze: 10_000, silver: 25_000, gold: 75_000, premium: 150_000, gk: 30_000, def: 30_000, mid: 30_000, fwd: 30_000, wing: 30_000, youth: 25_000, veteran: 35_000 };
