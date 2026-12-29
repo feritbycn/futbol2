@@ -4,6 +4,7 @@
 import { useStore } from './store';
 import { api, getSess } from './online';
 import { nativePlugin, isTest, initAds } from './ads';
+import { adPaused } from './adPause';
 import { readCfg, writeCfg, writeEnt, adxDue, type AdxCfg } from './adxCount';
 
 const TEST_INTER = 'ca-app-pub-3940256099942544/1033173712'; // Google resmi test geçiş birimi
@@ -24,7 +25,7 @@ const resetN = () => { try { useStore.getState().mutate((x: any) => { x.adx = { 
 export const unitFor = (c: AdxCfg): string => (isTest() ? TEST_INTER : String(((import.meta as any).env?.VITE_ADMOB_INTERSTITIAL_UNIT) || '') || c.unitId);
 /** Sonuç ekranına girilince: sıra geldiyse reklamı arka planda yükle. Hiçbir adım ilerlemeyi bekletmez. */
 export async function preload(): Promise<boolean> {
-  if (ready || loading) return ready; const s = save(); if (!s || s.screen === 'live' || !adxDue(s)) return false; loading = true;
+  if (ready || loading) return ready; const s = save(); if (!s || adPaused() || s.screen === 'live' || !adxDue(s)) return false; loading = true;
   try {
     const cfg = await loadCfg(); if (!cfg || !cfg.enabled || (s.managerLevel || 1) < cfg.startLevel) return false;
     const p = nativePlugin(); const unit = unitFor(cfg); if (!p || !unit) return false;
@@ -34,7 +35,7 @@ export async function preload(): Promise<boolean> {
 }
 /** Sonuç ekranından çıkışta: hazırsa göster (sayaç sıfırlanır); değilse hiçbir şey yapma (sayaç korunur, sonraki maçta yeniden denenir). */
 export async function showIfReady(): Promise<boolean> {
-  if (!ready) return false; ready = false; const p = nativePlugin(); if (!p) return false;
+  if (!ready || adPaused()) return false; ready = false; const p = nativePlugin(); if (!p) return false;
   try { await p.showInterstitial(); resetN(); return true; } catch { return false; } // gösterim hatası ilerlemeyi etkilemez
 }
 let started = false;

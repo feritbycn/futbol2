@@ -1,3 +1,5 @@
+import { adPaused } from '../game/adPause';
+import { AdPauseNote } from '../ui/AdPauseNote';
 import { useEffect, useState } from 'react';
 import { askConfirm } from '../ui/confirmBox';
 import { getLang } from '../i18n';
@@ -61,8 +63,8 @@ export function VdDeal() {
     {d.state === 'ready' && <div className="card"><b style={{ color: '#ffd24a' }}>{L('Transfer hazır', 'Ready')}</b><div className="sm">{L('Transfer dönemi açıldı. Fiyat, bakiye, kadro kapasitesi ve sözleşme yeniden doğrulanır; ücret yalnız başarıda bir kez kesilir.', 'Revalidated at finalize; charged once.')}</div><button className="btn full" style={{ minHeight: 46, marginTop: 6 }} disabled={busy || !win?.open} title={win?.open ? '' : L('Transfer dönemi kapalı', 'Window closed')} onClick={fin}>{L('Anlaşmayı kesinleştir', 'Finalize')} · {fmt(d.offer.fee)} Altın</button></div>}
     {live && d.state !== 'ready' && <div className="card"><div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><label className="sm">{L('Bedel', 'Fee')}<input className="inp" inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value.replace(/\D/g, ''))} /></label><label className="sm">{L('Maaş', 'Wage')}<input className="inp" inputMode="numeric" value={sal} onChange={(e) => setSal(e.target.value.replace(/\D/g, ''))} /></label><label className="sm">{L('Sezon', 'Years')}<input className="inp" inputMode="numeric" value={yrs} onChange={(e) => setYrs(e.target.value.replace(/\D/g, ''))} /></label></div>
       <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}><button className="btn" style={{ minHeight: 44 }} disabled={busy} onClick={upd}>{L('Teklifi güncelle', 'Update offer')}</button>
-        <button className="btn sec" style={{ minHeight: 44 }} disabled={busy || d.adRights < 1 || d.risk <= minRisk} title={d.adRights < 1 ? L('Reklam hakkı yok: her uygun rakip teklif 1 hak açar', 'No right') : d.risk <= minRisk ? L('Risk zaten en düşük', 'At floor') : ''} onClick={ad}>{L('Reklam izle', 'Watch ad')} · %{d.risk} → %{afterAd}</button>
-        <button className="btn sec" style={{ minHeight: 44 }} disabled={busy} onClick={out}>{L('Görüşmeden çekil', 'Withdraw')}</button></div>
+        <button className="btn sec" style={{ minHeight: 44 }} disabled={adPaused() || busy || d.adRights < 1 || d.risk <= minRisk} title={d.adRights < 1 ? L('Reklam hakkı yok: her uygun rakip teklif 1 hak açar', 'No right') : d.risk <= minRisk ? L('Risk zaten en düşük', 'At floor') : ''} onClick={ad}>{L('Reklam izle', 'Watch ad')} · %{d.risk} → %{afterAd}</button>
+        <button className="btn sec" style={{ minHeight: 44 }} disabled={busy} onClick={out}>{L('Görüşmeden çekil', 'Withdraw')}</button></div><AdPauseNote />
       <div className="sm mut" style={{ marginTop: 4 }}>{L('Mevcut teklifi korumak için hiçbir şey yapma. Reklam isteğe bağlıdır ve transfer garantisi vermez.', 'Keep your offer by doing nothing. Ads are optional and no guarantee.')}</div></div>}
     {msg && <div className="card sm" style={{ color: '#ffd166' }}>{msg}</div>}
     <div className="card sm"><b>{L('Geçmiş', 'History')}</b>{[...d.hist].reverse().slice(0, 12).map((h, i) => <div key={i} className="mut">{new Date(h.at).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })} · {h.note}</div>)}</div>

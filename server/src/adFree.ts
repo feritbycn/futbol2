@@ -35,7 +35,9 @@ export class AdFreeService {
     n.v = cur.v + 1; await this.store.kvPut('adfree:cfg', n); await this.audit({ admin, method: 'PUT', path: '/admin/adfree/cfg', status: 200, before: cur, after: n, reason }); return { ok: true, cfg: n };
   }
   /** İstemciye açık ayar (gizli veri yok). */
-  async publicCfg() { const c = await this.cfg(); return { enabled: c.enabled, startLevel: c.startLevel, every: c.every, unitId: c.unitId, sale: c.sale, billing: this.billingReady(), serverNow: this.now(), skus: Object.entries(ADFREE_SKUS).map(([sku, d]) => ({ sku, days: d.days, permanent: d.permanent })) }; }
+  /** V4.3.243: reklam arasında geçiş reklamı birimi gönderilmez → istemci reklam istemez; ayar (enabled) değişmez, ara bitince kendiliğinden sürer. */
+  paused?: () => Promise<boolean>;
+  async publicCfg() { const c = { ...(await this.cfg()) }; const adsPaused = !!(await this.paused?.()); if (adsPaused) c.unitId = ''; return { enabled: c.enabled, startLevel: c.startLevel, every: c.every, unitId: c.unitId, sale: c.sale, billing: this.billingReady(), serverNow: this.now(), ...(adsPaused ? { adsPaused } : {}), skus: Object.entries(ADFREE_SKUS).map(([sku, d]) => ({ sku, days: d.days, permanent: d.permanent })) }; }
   // ---- hak hesaplama: kayıtlardan TÜRETİLİR (iade/iptal tek kaydı düşürünce süre doğru yeniden hesaplanır)
   private async recs(uid: number): Promise<Rec[]> { return ((await this.store.kvGet(`adfree:u:${uid}`)) || []) as Rec[]; }
   static entOf(list: Rec[], now: number): Ent {

@@ -1,5 +1,7 @@
 // V4.3.167: Klan Bağış Merkezi. Sol: reklamla bağış (reklam başı 250 Altın, günde 4; ödül doğrudan klan kasasına). Sağ: bakiyeden bağış.
 // Alt: bağış geçmişim + haftalık üye sıralaması. Tüm kurallar sunucuda denetlenir; burada yalnız gösterim ve istek vardır.
+import { adPaused } from '../game/adPause';
+import { AdPauseNote } from '../ui/AdPauseNote';
 import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../game/store';
 import { api } from '../game/online';
@@ -39,7 +41,7 @@ export function DonationCenter() {
       <section className="dn-card" aria-label="Reklamla bağış"><h4>Reklamla bağış</h4><p className="sm mut">Her tamamlanan ödüllü reklam {N(ad.reward)} Altın; kişisel bakiyen değişmez, tutar doğrudan klan kasasına gider.</p>
         <div className="dn-prog"><div className="dn-pl"><span>Reklam</span><b>{ad.used}/{ad.perDay}</b></div><i><u style={{ width: `${Math.min(100, (ad.used / ad.perDay) * 100)}%` }} /></i><div className="dn-pl"><span>Bugünkü bağış</span><b>{N(dayAd)}/{N(ad.dayCap)}</b></div><i><u style={{ width: `${Math.min(100, (dayAd / ad.dayCap) * 100)}%` }} /></i></div>
         <button className="btn full" disabled={!!adBusy || ad.left <= 0 || adMode() === 'off'} onClick={watchAd}>{adBusy || (ad.left > 0 ? 'Reklam izle ve bağışla' : 'Bugünkü hakkın doldu')}</button>
-        {ad.left <= 0 && <p className="sm mut">Yenilenmesine: <b>{cdText(left)}</b></p>}{ad.left > 0 && adMode() === 'off' && <p className="sm mut">Reklam bu cihazda/sürümde kullanılamıyor.</p>}
+        {ad.left <= 0 && <p className="sm mut">Yenilenmesine: <b>{cdText(left)}</b></p>}<AdPauseNote />{ad.left > 0 && adMode() === 'off' && !adPaused() && <p className="sm mut">Reklam bu cihazda/sürümde kullanılamıyor.</p>}
         <p className="sm mut">Hak her gün sunucu saatiyle 00:00'da yenilenir; klan değiştirmek veya yeniden kurmak hakkı sıfırlamaz.</p></section>
       <section className="dn-card" aria-label="Bakiyeden bağış"><h4>Bakiyeden bağış</h4><p className="sm mut">Bağışlanabilir bakiyen: <b>{N(avail)} Altın</b></p>
         <div className="dn-q">{QUICK.map((q) => <button key={q} className="btn sec sm" disabled={busy || q > avail || (lim && (q > lim.max || q > lim.leftDay || q > lim.leftWeek))} onClick={() => donate(q)}>{N(q)}</button>)}</div>

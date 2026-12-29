@@ -1,3 +1,5 @@
+import { adPaused } from '../game/adPause';
+import { AdPauseNote } from './AdPauseNote';
 import { useEffect, useState } from 'react';
 import { useStore } from '../game/store';
 import { getLang } from '../i18n';
@@ -20,8 +22,8 @@ export function RentalBox({ fid }: { fid: string }) {
     <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}><div className="sp" style={{ minWidth: 0 }}><b className="sm">🤝 {L('Kiralık Futbolcu', 'Rental player')}</b>
       <div className="sm mut" style={{ overflowWrap: 'anywhere' }}>{cur ? `${L('Aktif kiralama', 'Active rental')} · ${cur.left}/${cur.matches} ${L('maç', 'matches')}` : L('Takımını geçici olarak güçlendir.', 'Temporarily strengthen your team.')}</div>
       {!cur && <div className="sm" style={{ color: free ? '#46d17a' : '#EAC34E', fontWeight: 700 }}>{free ? L('İlk kiralaman ücretsiz!', 'Your first rental is free!') : L('Reklam izle, takımına geçici destek sağla.', 'Watch an ad for a temporary boost.')}</div>}
-      {!cur && <div className="sm mut">{rights}</div>}</div>
-      {!cur && <button className="btn sm" style={{ minHeight: 44, flexShrink: 0 }} disabled={!R.RS.offers.length || (!free && R.RS.adLeft <= 0)} title={!R.RS.offers.length ? L('Teklifler için giriş yapmış ve çevrimiçi olmalısın.', 'Sign in and go online.') : ''} onClick={() => setOpen(true)}>{L('Futbolcu Seç', 'Choose player')}</button>}</div>
+      {!cur && <div className="sm mut">{rights}</div>}{!cur && !free && <AdPauseNote />}</div>
+      {!cur && <button className="btn sm" style={{ minHeight: 44, flexShrink: 0 }} disabled={!R.RS.offers.length || (!free && (adPaused() || R.RS.adLeft <= 0))} title={!R.RS.offers.length ? L('Teklifler için giriş yapmış ve çevrimiçi olmalısın.', 'Sign in and go online.') : ''} onClick={() => setOpen(true)}>{L('Futbolcu Seç', 'Choose player')}</button>}</div>
     {cur && <button className="rb-act" onClick={() => setDet(true)} aria-label={L('Kiralık futbolcu detayı', 'Rental details')}><img src={`./assets/player-portraits/${cur.player.portrait}.webp`} alt="" width={40} height={40} onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }} /><span><b>{cur.player.name}</b><small>{cur.player.position} · GEN {Math.round(cur.player.ovr)} · {L('kalan', 'left')} {cur.left}/{cur.matches}</small></span><em>{L('KİRALIK', 'RENTAL')}</em></button>}
     {cur && st === 'orig_out' && <div className="sm mut">{L(`${cur.origName} ilk 11'de değil; kiralama beklemede (maç düşmez).`, `${cur.origName} is not in the XI; rental inactive (no match used).`)}</div>}
     {open && !cur && <RentalPicker onClose={() => { setOpen(false); bump((n) => n + 1); }} notify={notify} mutate={mutate} />}
@@ -46,7 +48,7 @@ function RentalPicker({ onClose, notify, mutate }: { onClose: () => void; notify
       : <div className="rb-cards">{cands.map((c) => <button key={c.offer.id} className={`rb-c${pickId === c.offer.id ? ' on' : ''}`} onClick={() => setPickId(c.offer.id)} aria-pressed={pickId === c.offer.id}><PlayerCard p={c.player} variant="mini" width={118} /><b className="gold">{c.gen} GEN</b><small>{c.matches} {L('maç', 'match(es)')}</small>{pickId === c.offer.id && <i className="rb-ck">✓</i>}</button>)}</div>}
     {sel && orig && <div className="sm rb-sum"><div>{L('Mevcut', 'Current')}: <b>{orig.name}</b> · {Math.round(orig.ovr)} GEN</div><div>{L('Kiralık', 'Rental')}: <b>{sel.player.name}</b> · {sel.gen} GEN</div><div>{L('Süre', 'Duration')}: <b>{sel.matches} {L('maç', 'match(es)')}</b> · {rights2(free, R.RS.adLeft, tr)}</div><button className="btn sec sm" onClick={() => setFlip(sel.player)}>{L('Kartı incele', 'Inspect card')}</button></div>}
     <div className="row" style={{ gap: 8, position: 'sticky', bottom: 0, paddingTop: 6 }}><button className="btn sec" style={{ minHeight: 44 }} onClick={onClose}>{L('Vazgeç', 'Cancel')}</button>
-      <button className="btn" style={{ minHeight: 44, flex: 1 }} disabled={!sel || busy || (!free && R.RS.adLeft <= 0)} onClick={() => void rent()}>{busy ? '…' : free ? L('ÜCRETSİZ KİRALA', 'RENT FREE') : sel ? `${L('REKLAM İZLE VE KİRALA', 'WATCH AD & RENT')} — ${sel.matches} ${L('Maç', 'match')}` : L('REKLAM İZLE VE KİRALA', 'WATCH AD & RENT')}</button></div>
+      <button className="btn" style={{ minHeight: 44, flex: 1 }} disabled={!sel || busy || (!free && (adPaused() || R.RS.adLeft <= 0))} onClick={() => void rent()}>{busy ? '…' : free ? L('ÜCRETSİZ KİRALA', 'RENT FREE') : sel ? `${L('REKLAM İZLE VE KİRALA', 'WATCH AD & RENT')} — ${sel.matches} ${L('Maç', 'match')}` : L('REKLAM İZLE VE KİRALA', 'WATCH AD & RENT')}</button></div>
     {flip && <Modal onClose={() => setFlip(null)}><FlipBox front={<PlayerCard p={flip} variant="large" />} back={<CardBack p={flip} />} /><button className="btn full" style={{ minHeight: 44 }} onClick={() => setFlip(null)}>{L('Tamam', 'OK')}</button></Modal>}
   </div></Modal>;
 }

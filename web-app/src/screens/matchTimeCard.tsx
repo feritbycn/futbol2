@@ -1,3 +1,5 @@
+import { adPaused } from '../game/adPause';
+import { AdPauseNote } from '../ui/AdPauseNote';
 import { nextIsCup } from '../ui/NextCupBar';
 import { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
@@ -60,9 +62,10 @@ export function MatchTimeCard() {
     <div className="mtc-gt">{L('Süreyi ilerlet', 'Advance time')}</div>
     <div className="mtc-btns two">
       <button className="btn sm" disabled={busy || (matchDay && MD.view(s).canStart) || !started || !js || js.left <= 0} onClick={() => run(async () => { const r = await jumpToMatch(); return r; }, L('Maç gününe gelindi.', 'Match day reached.'))}><Icon name="clock" size={15} /> {jumpLbl}</button>
-      <button className="btn sm sec" disabled={busy || matchDay || !started || !ad || ad.left <= 0} onClick={() => run(adSpeedUp, L('Kalan süre yarıya indi.', 'Remaining time cut.'))}><Icon name="ads" size={15} /> {L('Reklamla Süreyi Azalt', 'Watch Ad to Cut Time')}</button>
+      <button className="btn sm sec" disabled={adPaused() || busy || matchDay || !started || !ad || ad.left <= 0} onClick={() => run(adSpeedUp, L('Kalan süre yarıya indi.', 'Remaining time cut.'))}><Icon name="ads" size={15} /> {L('Reklamla Süreyi Azalt', 'Watch Ad to Cut Time')}</button>
       {ta.active && <button className="btn sm" style={{ borderColor: '#34d399' }} disabled={busy || !started || MD.view(s).status === 'IN_PROGRESS' || (matchDay && MD.gate(s).ok)} title={MD.view(s).status === 'IN_PROGRESS' ? L('Devam eden maç bitmeden kullanılamaz', 'Not available during a live match') : (matchDay && MD.gate(s).ok) ? L('Maç zaten başlatılabilir', 'Match can already be started') : ''} onClick={() => run(testSkip, L('Sonraki maça geçildi (test yetkisi).', 'Advanced to next match (test access).'))}>{L('Sonraki Maça Geç (Test)', 'Skip to Next Match (Test)')}</button>}
     </div>
+    <AdPauseNote />
     <div className="mtc-gt">{L('Hazırlık', 'Preparation')}</div>
     <div className="mtc-btns">
       <button className="btn sm sec" onClick={() => go('autotd')}><Icon name="staff" size={15} /> {L('Teknik Ekibe Devret', 'Hand to Staff')}</button>

@@ -30,10 +30,12 @@ export class AdPackService {
   private async load(uid: number): Promise<UState> { const u = ((await this.store.kvGet(`adpack:u:${uid}`)) as UState | undefined) || { pend: {}, done: {}, txs: [], grants: [], sus: 0 }; const t = this.now(); for (const [k, c] of Object.entries(u.pend)) if (c.exp <= t) delete u.pend[k]; return u; }
   private save(uid: number, u: UState) { u.txs = u.txs.slice(-200); u.grants = u.grants.slice(-300); const ds = Object.keys(u.done).sort(); while (ds.length > 30) delete u.done[ds.shift()!]; return this.store.kvPut(`adpack:u:${uid}`, u); }
   private nextReset(): number { const d = S.istDay(this.now()); return (d + 1) * 86_400_000 - 3 * 3600_000; }
+  /** V4.3.243: reklam arası açık mı? (yeni reklam başlatılmaz; kazanılmış ödüller verilmeye devam eder) */
+  paused?: () => Promise<boolean>;
   /** İstemci durumu: güncel yapılandırma (gösterilen oranlar), bugünün hakkı, sıfırlanma zamanı ve henüz alınmamış (kalıcı) ödüller. */
   async state(uid: number) {
     const c = await this.cfg(), u = await this.load(uid), day = S.istDay(this.now()); const used = u.done[String(day)] || 0; const pend = Object.values(u.pend).filter((p) => p.day === day).length;
-    return { enabled: c.enabled && c.daily > 0, daily: c.daily, used, left: Math.max(0, c.daily - used - pend), pending: pend, resetAt: this.nextReset(), odds: S.adPackOdds(c), cfgv: c.v, grants: u.grants.filter((g) => !g.claimed) };
+    return { enabled: c.enabled && c.daily > 0 && !(await this.paused?.()), daily: c.daily, used, left: Math.max(0, c.daily - used - pend), pending: pend, resetAt: this.nextReset(), odds: S.adPackOdds(c), cfgv: c.v, grants: u.grants.filter((g) => !g.claimed) };
   }
   async start(uid: number, gender: unknown): Promise<{ nonce: string; expires: number; odds: { label: string; pct: number }[]; cfgv: number; left: number } | Err> {
     if (gender !== 'M' && gender !== 'F') return { error: 'invalid' };

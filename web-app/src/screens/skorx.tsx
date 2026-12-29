@@ -1,3 +1,5 @@
+import { adPaused } from '../game/adPause';
+import { AdPauseNote } from '../ui/AdPauseNote';
 import React, { useState } from 'react';
 import { PRED_TYPES, PICKS, SKX_LEVELS, SKX_COSMETICS, accuracy, rankedByAccuracy } from '@fi/match-engine';
 import { clubCfg } from '@fi/shared';
@@ -78,7 +80,7 @@ function Analysis({ m, onClose, left }: { m: C.SkxMatch; onClose: () => void; le
       return <div className="card sm"><div className="seg" style={{ marginBottom: 6 }}>{[5, 10].map((n) => <button key={n} className={last === n ? 'on' : ''} style={{ minHeight: 44 }} onClick={() => setLast(n)}>{L(`Son ${n} maç`, `Last ${n}`)}</button>)}</div>
         <b>{L('Olasılık (zorluk göstergesi)', 'Probability (difficulty indicator)')}</b><div className="row2" style={{ justifyContent: 'space-around', marginTop: 4 }}>{(['1', 'X', '2'] as const).map((k2) => <span key={k2} className="tag"><small className="mut">{k2}</small> <b className="gold">%{an.probs[k2]}</b></span>)}</div>
         <div className="mut" style={{ marginTop: 4 }}>{L(`Toplam %100 • model belirsizliği ±${an.margin} puan • veri kalitesi: ${q} (${an.samples} maç)`, `Total 100% • model uncertainty ±${an.margin} pts • data quality: ${q} (${an.samples} matches)`)}. {L('Kesin sonuç vaadi değildir.', 'Not a promise of any result.')}</div>
-        {!detail && <button className="btn sm sec full" style={{ minHeight: 44, marginTop: 6 }} onClick={async () => { const r = await playAd({ cat: 'analysis', pid: `skx-${m.id}` }); if (r.ok) setDetail(true); else notify(L('Reklam gösterilemedi; temel analiz her zaman ücretsiz.', 'Ad unavailable; basic analysis is always free.')); }}>{L('Ayrıntılı rapor (isteğe bağlı reklam)', 'Detailed report (optional ad)')}</button>}
+        {!detail && <AdPauseNote />}{!detail && <button className="btn sm sec full" disabled={adPaused()} style={{ minHeight: 44, marginTop: 6 }} onClick={async () => { const r = await playAd({ cat: 'analysis', pid: `skx-${m.id}` }); if (r.ok) setDetail(true); else notify(L('Reklam gösterilemedi; temel analiz her zaman ücretsiz.', 'Ad unavailable; basic analysis is always free.')); }}>{L('Ayrıntılı rapor (isteğe bağlı reklam)', 'Detailed report (optional ad)')}</button>}
         {detail && <div style={{ marginTop: 6 }}>{an.factors.map((f) => <div key={f.key} className="row sm"><b>{f.h}</b><span className="sp center mut">{({ power: L('Güç', 'Power'), form: L('Form', 'Form'), rank: L('Lig sırası', 'Rank'), goals: L('Atılan gol ort.', 'Goals for avg'), conceded: L('Yenilen gol ort.', 'Conceded avg'), h2h: L('Karşılaşma geçmişi', 'H2H played'), home: L('İç saha', 'Home') } as any)[f.key]}</span><b>{f.a}</b></div>)}
           <b>{L('Olası skorlar', 'Likely scores')}</b>{an.scenarios.map((sc) => <div key={sc.score} className="row sm"><span>{sc.score}</span><span className="sp" /><Bar v={Math.min(100, sc.pct * 4)} kind="g" /><b>%{sc.pct}</b></div>)}</div>}</div>; })()}
     <p className="sm mut">{t('skx.estSquad')}</p>

@@ -3,6 +3,7 @@
 import type { Save } from './state';
 import * as D from './discipline';
 import * as J from './jobs';
+import { adPaused } from './adPause';
 
 export type AdReq = { cat: 'penalty' | 'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'analysis' | 'time' | 'rental' | 'daily' | 'lowpack'; pid: string; pen?: string; kind?: any };
 export type AdOutcome = { ok: true; mode: 'native' | 'test'; verified: boolean } | { ok: false; err: string };
@@ -35,11 +36,11 @@ async function showNative(p: any): Promise<boolean> {
     });
   } finally { for (const h of hs) { try { h?.remove?.(); } catch { /* */ } } }
 }
-export const adMode = (): 'native' | 'test' | 'off' => (nativePlugin() ? 'native' : (env().DEV === true || env().DEV === 'true' || env().VITE_ADS_TEST === '1') ? 'test' : 'off');
+export const adMode = (): 'native' | 'test' | 'off' => (adPaused() ? 'off' : nativePlugin() ? 'native' : (env().DEV === true || env().DEV === 'true' || env().VITE_ADS_TEST === '1') ? 'test' : 'off');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function playAd(o: AdReq, opt: { verifyMs?: number; testMs?: number } = {}): Promise<AdOutcome> {
-  const mode = adMode(); if (mode === 'off') return { ok: false, err: 'ads_unavailable' };
+  const mode = adMode(); if (mode === 'off') return { ok: false, err: adPaused() ? 'ads_paused' : 'ads_unavailable' };
   const { api, getSess } = await on(); const sess = getSess();
   if (!sess) { if (mode === 'native') return { ok: false, err: 'guest_no_reward' }; // misafire cihaz saatiyle gerçek ödül verilmez
     for (let n = Math.round((opt.testMs ?? 5000) / 1000); n > 0; n--) { setUi({ kind: 'test', left: n }); await sleep(1000); } setUi(null); return { ok: true, mode: 'test', verified: false }; } // yalnız TEST: açıkça işaretli, doğrulanmamış

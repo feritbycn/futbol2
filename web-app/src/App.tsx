@@ -80,6 +80,7 @@ import { SeasonPassScreen } from './screens/seasonPass';
 import { LiveScoreScreen } from './screens/liveScore';
 import { startFriendsLive } from './game/friendsLive';
 import { startInterstitial } from './game/adInter';
+import { startAdPause } from './game/adPause';
 import { startRankFx } from './game/rankFx';
 import { StaffTeamScreen } from './screens/staffTeam';
 import { GiftCodeScreen } from './screens/giftCode';
@@ -163,7 +164,7 @@ function UpdateStrip() {
 export function App() {
   useEffect(() => { armLandscapeLock(); }, []);
   const [guardHit, setGuardHit] = React.useState(() => { try { return AS.blocked(); } catch { return false; } }); // Lucky Patcher/Game Guardian benzeri araç, imza değişikliği, hook: oyun açılmaz
-  useEffect(() => { startFriendsLive(); startRankFx(); startInterstitial(); }, []);
+  useEffect(() => { startFriendsLive(); startRankFx(); startAdPause(); startInterstitial(); }, []);
   useEffect(() => { const t = setInterval(() => { try { if (AS.blocked()) setGuardHit(true); } catch { /* */ } }, 15000); return () => clearInterval(t); }, []);
   useEffect(() => { const run = () => { if (!document.hidden && getSess()) void syncGmInbox(); }; const first = setTimeout(run, 4000); const t = setInterval(run, 45_000); return () => { clearTimeout(first); clearInterval(t); }; }, []); // Global Pazar teslimatı: satılan/alınan futbolcular kayıtlara işlenir
   const ban = React.useSyncExternalStore(subscribeBan, getBan);
