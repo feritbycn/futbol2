@@ -1,3 +1,4 @@
+import { adFree } from '../game/adPause';
 import { useRef, useState } from 'react';
 import { useStore } from '../game/store';
 import { getLang } from '../i18n';
@@ -27,12 +28,12 @@ export function RentOffer({ onClose, onStart }: { onClose: () => void; onStart: 
       <button type="button" className="btn full ro-go" onClick={() => { notify(L(`${cur.player.name} ilk 11'de.`, `${cur.player.name} is in your XI.`)); onClose(); }}>{L('Maç Hazırlığına Dön', 'Back to match prep')}</button>
     </div></Modal>; }
   return <Modal onClose={close}><div className="ro">
-    <div className="ro-h"><div><b>{L('Kadronu Güçlendir', 'Strengthen Your Squad')}</b><small>{free ? L('İlk kiralaman reklamsız ve ücretsiz.', 'Your first rental is free, no ad needed.') : L('Reklam izleyerek ücretsiz futbolcu kiralayabilirsin.', 'Watch an ad to rent a player for free.')}</small></div>{X}</div>
+    <div className="ro-h"><div><b>{L('Kadronu Güçlendir', 'Strengthen Your Squad')}</b><small>{free ? L('İlk kiralaman reklamsız ve ücretsiz.', 'Your first rental is free, no ad needed.') : adFree('rental') ? L('Günlük ücretsiz kiralama hakkını kullan.', 'Use your free daily rental.') : L('Reklam izleyerek ücretsiz futbolcu kiralayabilirsin.', 'Watch an ad to rent a player for free.')}</small></div>{X}</div>
     {orig && <div className="ro-y">{L('Kiralık futbolcu, en güçsüz oyuncun', 'The rental replaces your weakest player,')} <b>{orig.name}</b> ({orig.position} · {Math.round(orig.ovr)}) {L('yerine oynar.', '')}</div>}
     {cands.length ? <div className="ro-g">{cands.map((c) => <div key={c.offer.id} className="ro-c">
       <span className="ro-p"><img src={`./assets/player-portraits/${c.player.portrait}.webp`} alt="" width={46} height={46} onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }} /><i>{c.player.position}</i></span>
       <b className="ro-gen">{c.gen} <em>GEN</em></b><span className="ro-m">{c.matches} {L('maçlık', c.matches > 1 ? 'matches' : 'match')}</span>
-      <button type="button" className="btn ro-b" disabled={!!busy || none} onClick={() => void rent(c)}>{busy === c.offer.id ? L('Bekle…', 'Wait…') : free ? L('Ücretsiz Kirala', 'Rent Free') : L('Reklam İzle', 'Watch Ad')}</button></div>)}</div>
+      <button type="button" className="btn ro-b" disabled={!!busy || none} onClick={() => void rent(c)}>{busy === c.offer.id ? L('Bekle…', 'Wait…') : free || adFree('rental') ? L('Ücretsiz Kirala', 'Rent Free') : L('Reklam İzle', 'Watch Ad')}</button></div>)}</div>
       : <p className="ro-e">{L('Şu an kadrona uygun kiralık futbolcu yok.', 'No suitable rental right now.')}</p>}
     <div className="ro-s" role="status">{msg ? <span className="bad">{msg}</span> : !free && <span>{L('Bugün kalan hak', 'Left today')}: <b>{R.RS.adLeft}</b></span>}</div>
     <button type="button" className="btn full ro-go" disabled={!!busy} onClick={start}>{L('Kiralamadan Maça Başla', 'Start Without Renting')}</button>

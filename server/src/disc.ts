@@ -5,7 +5,7 @@ import * as S from '@fi/shared';
 import type { Store } from './store';
 
 type Err = { error: string };
-export type AdCat = 'penalty' | 'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'clan' | 'analysis' | 'time' | 'rental' | 'daily' | 'lowpack';
+export type AdCat = 'penalty' | 'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'clan' | 'analysis' | 'time' | 'rental' | 'daily' | 'lowpack' | 'gold' | 'diamond';
 interface Pend { cat: AdCat; pid: string; pen?: string; kind?: S.PenaltyKind; exp: number }
 interface UState { day: number; total: number; cats: Record<string, number>; players: string[]; byTarget: Record<string, number>; pen: Record<string, number>; penDay: Record<string, number>; pend: Record<string, Pend>; done: string[]; log: any[] }
 const CAT_LIMIT = (cat: AdCat, c: S.DiscCfg) => (cat === 'penalty' ? c.catAdsPerDay : c.limits[cat]);
@@ -47,9 +47,9 @@ export class DiscService {
   async me(uid: number) { const c = await this.cfg(), u = await this.load(uid); const ca = await this.clanAds(uid); return { day: u.day, total: u.total + ca, clanAds: ca, cats: u.cats, players: u.players.length, progress: u.pen, resetInMs: S.resetInMs(this.now()), cfg: c, log: u.log.slice(0, 50) }; }
 
   /** Reklam başlatma: haklar KONTROL edilir ama tüketilmez; yalnız commit (doğrulanmış tamamlanma) tüketir. */
-  async start(uid: number, o: { cat: AdCat; pid: string; pen?: string; kind?: S.PenaltyKind; official?: boolean }): Promise<{ nonce: string; need: number; progress: number; expires: number } | Err> {
+  async start(uid: number, o: { cat: AdCat; pid: string; pen?: string; kind?: S.PenaltyKind; official?: boolean }, free?: { limit: number }): Promise<{ nonce: string; need: number; progress: number; expires: number } | Err> {
     return this.lock(async () => {
-      const c = await this.cfg(), u = await this.load(uid), t = this.now(); const ca = await this.clanAds(uid);
+      const c = await this.cfg(), u = await this.load(uid), t = this.now(); const ca = await this.clanAds(uid); if (free) { if (o.cat === 'penalty') c.catAdsPerDay = Math.min(c.catAdsPerDay, free.limit); else c.limits[o.cat] = Math.min(c.limits[o.cat], free.limit); }
       const SPORT: AdCat[] = ['penalty', 'health', 'fitness', 'morale', 'training']; // sunucu resmi durumu kendi doğrular; istemci bayrağına güvenilmez
       if ((o.official || (SPORT.includes(o.cat) && (await this.isOfficial(uid)))) ) { await this.suspicious(uid, 'official_attempt'); return { error: 'official_forbidden' }; }
       if (!c.adsEnabled) return { error: 'ads_disabled' }; if (u.total + ca >= c.totalAdsPerDay) { await this.suspicious(uid, 'total_limit'); return { error: 'total_limit' }; } if ((u.cats[o.cat] || 0) >= CAT_LIMIT(o.cat, c)) return { error: 'category_limit' };
@@ -61,9 +61,11 @@ export class DiscService {
       for (const [k, p] of Object.entries(u.pend)) if (p.exp <= t) delete u.pend[k]; // süresi dolan rezervasyon hak tutmaz
       const live = Object.values(u.pend); if (u.total + ca + live.length >= c.totalAdsPerDay) { await this.suspicious(uid, 'parallel_total'); return { error: 'total_limit' }; } if ((u.cats[o.cat] || 0) + live.filter((p) => p.cat === o.cat).length >= CAT_LIMIT(o.cat, c)) return { error: 'category_limit' }; // bekleyen (oynatılan) reklamlar da hakkı tutar: paralel reklamla limit aşılamaz
       if (o.cat === 'penalty' && o.pen && live.some((p) => p.pen === o.pen)) return { error: 'ad_in_progress' }; if ((o.cat === 'fitness' || o.cat === 'morale') && live.some((p) => p.cat === o.cat && p.pid === o.pid)) return { error: 'ad_in_progress' };
-      const nonce = 'd' + randomBytes(16).toString('hex'); u.pend[nonce] = { cat: o.cat, pid: o.pid, pen: o.pen, kind: o.kind, exp: t + RESERVE_MS }; await this.save(uid, u); await this.bump((d) => { d.starts++; }); return { nonce, need, progress, expires: t + RESERVE_MS };
+      const nonce = 'd' + randomBytes(16).toString('hex'); u.pend[nonce] = { cat: o.cat, pid: o.pid, pen: o.pen, kind: o.kind, exp: t + RESERVE_MS, ...(free ? { free: true } : {}) }; await this.save(uid, u); if (!free) await this.bump((d) => { d.starts++; }); return { nonce, need, progress, expires: t + RESERVE_MS };
     });
   }
+  /** V4.3.244 — Ücretsiz mod: aynı hak kontrolleri ve aynı günlük sayaçlar; reklam başlatma/tamamlama istatistiği ve reklam kaydı OLUŞMAZ (günlükte 'free'). */
+  async free(uid: number, o: { cat: AdCat; pid: string; pen?: string; kind?: S.PenaltyKind }, limit: number) { const s = await this.start(uid, o, { limit }); if ('error' in s) return s; return this.commit(uid, s.nonce, undefined); }
   /** Doğrulanmış tamamlanma (SSV veya test modu). Aynı nonce ikinci kez ödül vermez; tx tekrarında da vermez. */
   /** Reklam yüklenemedi (no-fill) / kullanıcı kapattı / hata: rezervasyon bırakılır, hak tüketilmez. Tamamlanmış (ödüllenmiş) nonce iptal edilemez. */
   async cancel(uid: number, nonce: string): Promise<{ ok: true; released: boolean } | Err> { return this.lock(async () => { const u = await this.load(uid); if (u.done.includes(nonce)) return { error: 'already_done' }; const had = !!u.pend[nonce]; delete u.pend[nonce]; await this.save(uid, u); return { ok: true as const, released: had }; }); }
@@ -80,12 +82,12 @@ export class DiscService {
       if (p.cat === 'penalty') { need = S.adsNeeded(p.kind!, c); progress = (u.pen[p.pen!] || 0) + 1; if (!u.players.includes(p.pid)) u.players.push(p.pid);
         if (progress >= need) { delete u.pen[p.pen!]; u.penDay[p.pen!] = 1; } else { u.pen[p.pen!] = progress; reduced = false; } }
       else if (p.cat === 'fitness' || p.cat === 'morale') u.byTarget[`${p.cat}:${p.pid}`] = 1;
-      else if (p.cat === 'rental' || p.cat === 'daily' || p.cat === 'lowpack') u.byTarget[`ok:${p.cat}:${p.pid}`] = 1; // Aşama 28/30: doğrulanmış reklamın tek kullanımlık jetonu (ilgili servis tüketir)
-      u.log.unshift({ t, id: nonce.slice(0, 8), cat: p.cat, pid: p.pid, pen: p.pen, progress, need, reduced, verified: !!tx || 'test' }); await this.save(uid, u); await this.bump((d) => { d.commits++; d.cats[p.cat] = (d.cats[p.cat] || 0) + 1; if (p.cat === 'penalty' && reduced) d.reduced++; }); return { ok: true, reduced, progress, need, cat: p.cat };
+      else if (p.cat === 'rental' || p.cat === 'daily' || p.cat === 'lowpack') u.byTarget[`ok:${p.cat}:${p.pid}`] = (p as any).free ? 2 : 1; // Aşama 28/30: doğrulanmış reklamın tek kullanımlık jetonu (ilgili servis tüketir)
+      u.log.unshift({ t, id: nonce.slice(0, 8), cat: p.cat, pid: p.pid, pen: p.pen, progress, need, reduced, verified: (p as any).free ? 'free' : !!tx || 'test' }); await this.save(uid, u); await this.bump((d) => { if ((p as any).free) { d.free = (d.free || 0) + 1; return; } d.commits++; d.cats[p.cat] = (d.cats[p.cat] || 0) + 1; if (p.cat === 'penalty' && reduced) d.reduced++; }); return { ok: true, reduced, progress, need, cat: p.cat };
     });
   }
   /** Doğrulanmış (SSV/test commit) reklam jetonunu tek seferlik tüketir; yoksa false. Başka servis (kiralama, günlük bonus) ödülü yalnız bununla verir. */
-  async consumeAd(uid: number, cat: 'rental' | 'daily' | 'lowpack', pid: string): Promise<boolean> { return this.lock(async () => { const u = await this.load(uid); const k = `ok:${cat}:${pid}`; if (!u.byTarget[k]) return false; delete u.byTarget[k]; await this.save(uid, u); return true; }); }
+  async consumeAd(uid: number, cat: 'rental' | 'daily' | 'lowpack', pid: string): Promise<false | 'ad' | 'free'> { return this.lock(async () => { const u = await this.load(uid); const k = `ok:${cat}:${pid}`; const v = u.byTarget[k]; if (!v) return false as const; delete u.byTarget[k]; await this.save(uid, u); return v === 2 ? 'free' as const : 'ad' as const; }); }
   /** Ceza doğal yoldan bitince ilerleme kapatılır. */
   async closePenalty(uid: number, pen: string) { return this.lock(async () => { const u = await this.load(uid); delete u.pen[pen]; await this.save(uid, u); return { ok: true }; }); }
 }

@@ -1,3 +1,4 @@
+import { adPaused } from './adPause';
 // Kulüp yönetimi entegrasyonu: taraftar, bilet, işletme, mağaza, sponsor, itibar, finans, haber, kriz, SkorX (yerel demo).
 // Saf kural kodu shared paketindedir; burası Save ile köprüdür. Para değişimi yalnızca book()/note() üzerinden olur.
 import { TC } from './stadiumTierCfg';
@@ -241,7 +242,7 @@ export function startFanEvent(s: Save, id: string, adHelp = false): { ok: boolea
 
 // ------------------------------------------------------------------ reklam ödülü (günlük sınır, saat geri alma korumalı)
 export function adToday(s: Save, serverNow?: number) { return dayKey(ensureEco(s), Date.now(), serverNow); }
-export function claimAd(s: Save, kind: string, serverNow?: number): { ok: boolean; err?: string } {
+export function claimAd(s: Save, kind: string, serverNow?: number): { ok: boolean; err?: string } { if (adPaused('club')) return { ok: false, err: 'eco.adLimit' } as any;
   const e = ensureEco(s), today = adToday(s, serverNow); if (!adUse(e, kind, today)) return { ok: false, err: 'store.adLimit' };
   switch (kind) {
     case 'speedup': for (const j of e.jobs) if (j.kind === 'build' || j.kind === 'maint') j.doneRound = Math.max(s.round, j.doneRound - 1); break;

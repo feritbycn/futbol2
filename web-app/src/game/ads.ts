@@ -3,10 +3,10 @@
 import type { Save } from './state';
 import * as D from './discipline';
 import * as J from './jobs';
-import { adPaused } from './adPause';
+import { adPaused, adModeOf, loadAdPause, type AdF } from './adPause';
 
-export type AdReq = { cat: 'penalty' | 'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'analysis' | 'time' | 'rental' | 'daily' | 'lowpack'; pid: string; pen?: string; kind?: any };
-export type AdOutcome = { ok: true; mode: 'native' | 'test'; verified: boolean } | { ok: false; err: string };
+export type AdReq = { cat: 'penalty' | 'health' | 'fitness' | 'morale' | 'training' | 'stadium' | 'scout' | 'analysis' | 'time' | 'rental' | 'daily' | 'lowpack' | 'gold' | 'diamond'; pid: string; pen?: string; kind?: any };
+export type AdOutcome = { ok: true; mode: 'native' | 'test' | 'free'; verified: boolean } | { ok: false; err: string };
 export type AdUi = { kind: 'test' | 'verify'; left?: number } | null;
 let ui: AdUi = null; const subs = new Set<() => void>(); const setUi = (v: AdUi) => { ui = v; subs.forEach((f) => f()); };
 export const adUiStore = { get: () => ui, sub: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; } };
@@ -36,11 +36,18 @@ async function showNative(p: any): Promise<boolean> {
     });
   } finally { for (const h of hs) { try { h?.remove?.(); } catch { /* */ } } }
 }
-export const adMode = (): 'native' | 'test' | 'off' => (adPaused() ? 'off' : nativePlugin() ? 'native' : (env().DEV === true || env().DEV === 'true' || env().VITE_ADS_TEST === '1') ? 'test' : 'off');
+/** k: özellik. 'free' = reklamsız ücretsiz mod (reklam eklentisi aranmaz, reklam istenmez). */
+export const adMode = (k?: AdF): 'native' | 'test' | 'free' | 'off' => ((k ? adPaused(k) : adPaused()) ? 'off' : k && adModeOf(k) === 'free' ? 'free' : nativePlugin() ? 'native' : (env().DEV === true || env().DEV === 'true' || env().VITE_ADS_TEST === '1') ? 'test' : 'off');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Ücretsiz mod: reklam gösterilmez; günlük hak sunucuda düşer. Misafir/çevrimdışı ödül almaz. */
+export async function freeUse(f: AdF, body: Record<string, unknown>): Promise<AdOutcome & { data?: any }> {
+  const { api, getSess } = await on(); if (!getSess()) return { ok: false, err: 'guest_no_reward' }; const r = await api('POST', '/api/ads/free', { f, ...body }); if (r.ok) return { ok: true, mode: 'free', verified: true, data: r.data };
+  const e = r.data?.error || 'offline'; if (e === 'mode_changed' || e === 'ads_paused') await loadAdPause(true); return { ok: false, err: e === 'limit' || e === 'daily_limit' ? 'limit' : e };
+}
+
 export async function playAd(o: AdReq, opt: { verifyMs?: number; testMs?: number } = {}): Promise<AdOutcome> {
-  const mode = adMode(); if (mode === 'off') return { ok: false, err: adPaused() ? 'ads_paused' : 'ads_unavailable' };
+  const fk = o.cat as AdF; const mode = adMode(fk); if (mode === 'off') return { ok: false, err: adPaused(fk) ? 'ads_paused' : 'ads_unavailable' }; if (mode === 'free') return freeUse(fk, { pid: o.pid, pen: o.pen, kind: o.kind });
   const { api, getSess } = await on(); const sess = getSess();
   if (!sess) { if (mode === 'native') return { ok: false, err: 'guest_no_reward' }; // misafire cihaz saatiyle gerçek ödül verilmez
     for (let n = Math.round((opt.testMs ?? 5000) / 1000); n > 0; n--) { setUi({ kind: 'test', left: n }); await sleep(1000); } setUi(null); return { ok: true, mode: 'test', verified: false }; } // yalnız TEST: açıkça işaretli, doğrulanmamış
@@ -68,6 +75,6 @@ export async function resumePending(apply: (o: AdReq) => void): Promise<number> 
 
 /** V4.3.167: Klan Bağış Merkezi için ödüllü reklam: nonce sunucudan alınır; ödül YALNIZ SSV doğrulamasıyla (sunucu→sunucu) yazılır. Native eklenti yoksa 'unavailable'. */
 export async function showForNonce(nonce: string): Promise<'shown' | 'no_fill' | 'unavailable'> {
-  if (adMode() !== 'native') return 'unavailable'; const { getSess } = await on(); const sess: any = getSess(); if (!sess) return 'unavailable';
+  if (nativePlugin() === undefined) return 'unavailable'; const { getSess } = await on(); const sess: any = getSess(); if (!sess) return 'unavailable';
   try { const p = nativePlugin(); await initAds(p); await p.prepareRewardVideoAd({ adId: adUnitId(), isTesting: isTest(), ssv: { userId: String(sess.id ?? sess.user?.id ?? sess.userId ?? ''), customData: nonce } }); return (await showNative(p)) ? 'shown' : 'no_fill'; } catch { return 'no_fill'; }
 }

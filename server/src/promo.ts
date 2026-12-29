@@ -87,7 +87,7 @@ export class Promo {
   /** V4.3.13: Yönetimden tek/toplu altın-elmas hediyesi. Her kullanıcıya "hak" yazılır; oyuncu Hediye ekranından/bildirimden alır (sunucuda tek sefer). */
   async grantDirect(uids: number[], gold: number, dia: number, title: string, by: string): Promise<{ ok: true; n: number; batch: string } | Err> {
     const g = Math.floor(Number(gold) || 0), d = Math.floor(Number(dia) || 0); if (g < 0 || d < 0 || (g === 0 && d === 0) || g > 1_000_000_000 || d > 1_000_000) return { error: 'invalid' } as any; if (!uids.length || uids.length > 100_000) return { error: 'invalid' } as any;
-    const t = this.now(); const batch = `G${t.toString(36)}${Math.random().toString(36).slice(2, 5)}`; const rewards: Reward[] = []; if (g) rewards.push({ type: 'gold', amount: g }); if (d) rewards.push({ type: 'diamonds', amount: d }); let n = 0;
+    const t = this.now(); const batch = `G${t.toString(36)}${Math.random().toString(36).slice(2, 5)}`; const rewards: Reward[] = []; if (g) rewards.push({ type: 'money', amount: g }); /* V4.3.244: 'gold' eski premium birimdi; istemci onu elmasa çeviriyordu → Altın hediyesi artık gerçekten Altın */ if (d) rewards.push({ type: 'diamonds', amount: d }); let n = 0;
     for (const uid of uids) { const ent: Ent = { id: `${batch}-${uid}`, cid: `direct:${batch}`, ver: 1, code: 'YÖNETİM', title: String(title || 'Yönetim hediyesi').slice(0, 80), at: t, rewards, claimed: false }; await this.store.kvUpdate<Ent[]>(`promo:ent:${uid}`, (c) => [ent, ...(c || [])].slice(0, 300)); n++; }
     await this.store.kvPut(`promo:direct:${batch}`, { batch, at: t, by, gold: g, dia: d, n, title }); return { ok: true, n, batch };
   }

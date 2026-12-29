@@ -137,7 +137,17 @@ export class PlayerOps {
   async linkedSet(): Promise<Set<number>> { return new Set((await this.store.kvList('oidl:')).filter((x) => Array.isArray(x.value) && x.value.length).map((x) => Number(String(x.key).split(':')[1]))); }
   private seenAt = new Map<number, number>();
   /** Her kimliği doğrulanmış istekte çağrılır; 30 sn'de bir yazılır. */
-  async seen(uid: number) { const t = this.now(); if (t - (this.seenAt.get(uid) || 0) < 30_000) return; this.seenAt.set(uid, t); await this.store.kvPut(`seen:${uid}`, t); }
+  async seen(uid: number) { const t = this.now(); if (t - (this.seenAt.get(uid) || 0) < 30_000) return; this.seenAt.set(uid, t); await this.store.kvPut(`seen:${uid}`, t); await this.dauMark(uid, t); }
+  /** V4.3.244 — Günlük aktif kullanıcı: kullanıcı × İstanbul günü bir kez sayılır; sayı kalıcıdır. */
+  private dauDay = 0; private dauSet = new Set<number>(); private readonly dayOf = (t: number) => Math.floor((t + 3 * 3600_000) / 86_400_000);
+  private async dauMark(uid: number, t: number) { const d = this.dayOf(t); if (d !== this.dauDay) { this.dauDay = d; this.dauSet.clear(); } if (this.dauSet.has(uid)) return; this.dauSet.add(uid); await this.store.kvUpdate<{ ids: number[] }>(`dau:${d}`, (c) => (c?.ids.includes(uid) ? undefined : { ids: [...(c?.ids || []), uid] })); }
+  /** Ortalama yalnız TAMAMLANMIŞ günlerden hesaplanır (bugün hariç). Sayaçtan önceki günler, oyuncu işlem günlüklerinden bir kez geriye dönük çıkarılır (günlük sınırlı tutulduğundan "en az" değeridir, est:true). */
+  async dau() {
+    const td = this.dayOf(this.now()); let bf = (await this.store.kvGet('dau:past')) as { from: number; n: Record<string, number> } | undefined;
+    if (!bf) { const m = new Map<number, Set<number>>(); for (const x of await this.store.kvList('ulog:')) { const u = Number(String(x.key).split(':')[1]); for (const e of (x.value as { at: number }[]) || []) { const d = this.dayOf(e.at); if (d < td && d >= td - 30) { const s = m.get(d) || new Set<number>(); s.add(u); m.set(d, s); } } } bf = { from: td, n: Object.fromEntries([...m].map(([d, s]) => [d, s.size])) }; await this.store.kvPut('dau:past', bf); }
+    const days: { d: string; n: number; est?: boolean }[] = []; for (let d = td; d >= td - 30; d--) { const c = (await this.store.kvGet(`dau:${d}`)) as { ids: number[] } | undefined; const k = new Date(d * 86_400_000).toISOString().slice(0, 10); const old = bf.n[d] || 0; if (d < bf.from && old) days.push({ d: k, n: Math.max(old, c?.ids.length || 0), est: true }); else if (c || d >= bf.from) days.push({ d: k, n: c?.ids.length || 0 }); }
+    const full = days.slice(1); const avg = (n: number) => { const l = full.slice(0, n); return l.length ? { v: Math.round((l.reduce((a, x) => a + x.n, 0) / l.length) * 10) / 10, days: l.length } : null; }; return { today: days[0]?.n || 0, yesterday: full[0]?.n ?? null, avg7: avg(7), avg30: avg(30), days };
+  }
   /** Sayaçlar: aktif (son N dk), kayıtlı/misafir, yeni, yasaklı. */
   async stats() {
     const t = this.now(); const users = await this.store.listUsers(); const profs = new Map<number, Profile>((await this.store.kvList('prof:')).map((x) => [x.value.uid as number, x.value as Profile])); const sn = new Map<number, number>((await this.store.kvList('seen:')).map((x) => [Number(String(x.key).split(':')[1]), x.value as number]));

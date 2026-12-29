@@ -1,3 +1,4 @@
+import { EarnCard } from '../ui/EarnCard';
 import { hintGain } from '../game/earnLog';
 import { useState, useRef, useEffect } from 'react';
 import * as PB from '../game/playBilling';
@@ -70,10 +71,10 @@ export function MarketHub() {
   return <Page title={L('Market', 'Market')} back><div className="span2 mk-wrap">
     <div className="mk-tabs" role="tablist" ref={bar}>{TABS.map(([k, a, b]) => <button key={k} role="tab" aria-selected={tab === k} className={`mk-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}><img src={MK_IMG[k]} alt="" onError={onIconErr} /><span>{L(a, b)}</span></button>)}</div>
     <SponsorStrip slot={tab === 'paketler' ? 'packs' : 'market'} compact />
-    {tab === 'altin' && <><div className="card sm mut">{L(`ALTIN, oyun içi normal paradır; ELMAS ile alınır (gerçek para değil). Altın elmasa veya gerçek paraya çevrilemez, başkasına gönderilemez. Haftalık sınır: ${num(CLUB_MONEY_WEEKLY_CAP)} Altın · bu hafta kalan: ${num(CM.cmLeft(s))} Altın. Seçenekler menajer seviyene göre açılır.`, `ALTIN is the normal in-game currency, bought with DIAMONDS (not real money). It cannot be converted back or sent. Weekly limit: ${num(CLUB_MONEY_WEEKLY_CAP)} Altın · left this week: ${num(CM.cmLeft(s))} Altın. Options unlock by manager level.`)}</div>
+    {tab === 'altin' && <><EarnCard k="gold" /><div className="card sm mut">{L(`ALTIN, oyun içi normal paradır; ELMAS ile alınır (gerçek para değil). Altın elmasa veya gerçek paraya çevrilemez, başkasına gönderilemez. Haftalık sınır: ${num(CLUB_MONEY_WEEKLY_CAP)} Altın · bu hafta kalan: ${num(CM.cmLeft(s))} Altın. Seçenekler menajer seviyene göre açılır.`, `ALTIN is the normal in-game currency, bought with DIAMONDS (not real money). It cannot be converted back or sent. Weekly limit: ${num(CLUB_MONEY_WEEKLY_CAP)} Altın · left this week: ${num(CM.cmLeft(s))} Altın. Options unlock by manager level.`)}</div>
       <div className="mk-grid">{CLUB_MONEY.map((o) => { const dc = P.dCost(o.gold); const lock = s.managerLevel < o.minLevel, cap = CM.cmOf(s).bought + o.money > CLUB_MONEY_WEEKLY_CAP, poor = dia < dc; const why = lock ? L(`Seviye ${o.minLevel} gerekir`, `Level ${o.minLevel} needed`) : cap ? L('Haftalık sınır', 'Weekly limit') : poor ? L('Elmas yetersiz', 'Not enough diamonds') : '';
         return <div key={o.money} className="card mk-prod"><img className="mk-pi" src={BAL_ICON.gold} alt="" onError={onIconErr} /><b>{num(o.money)} Altın</b><div className="sm gold">{num(dc)} {L('Elmas', 'Diamonds')}</div><button className="btn sm full" style={{ minHeight: 44, marginTop: 6 }} disabled={!!why} title={why} onClick={() => buyCM(o)}>{why || L('Satın al', 'Buy')}</button></div>; })}</div></>}
-    {tab === 'elmas' && <DiamondShop />}
+    {tab === 'elmas' && <><EarnCard k="diamond" /><DiamondShop /></>}
     {tab === 'reklam' && <AdFreeShop />}
     {tab === 'paketler' && <><AdPackCard />
       <div className="seg mk-pcats" role="tablist" aria-label={L('Paket kategorileri', 'Pack categories')}>{PACK_CATS.map(([k, a2, b2]) => <button key={k} role="tab" aria-selected={cat === k} className={cat === k ? 'on' : ''} onClick={() => setCat(k)}>{L(a2, b2)}</button>)}</div>

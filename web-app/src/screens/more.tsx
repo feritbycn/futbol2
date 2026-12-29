@@ -1,3 +1,4 @@
+import { EarnCard } from '../ui/EarnCard';
 import { useStaff } from '../game/staffRoles';
 import * as LNf from '../game/localNotif';
 import { phoneOn } from '../game/push';
@@ -86,7 +87,6 @@ const PACKS = [{ id: 'bronze', cost: 20, odds: { 'Bronz/Bronze': 70, 'Gümüş/S
 const CATS: [string, string, string][] = [['feat', 'Öne Çıkanlar', 'Featured'], ['gold', 'Altın ve Paketler', 'Gold & Packs'], ['trainBox', 'Antrenman Kartları', 'Training Cards'], ['gems', 'Elmas Paketleri', 'Gem Packs'], ['disc', 'Disiplin', 'Discipline'], ['health', 'Sağlık', 'Health'], ['energy', 'Kondisyon', 'Fitness'], ['morale', 'Motivasyon', 'Motivation'], ['speed', 'Hızlandırıcılar', 'Speed-ups'], ['prog', 'Antrenman ve Gözlemci', 'Training & Scout'], ['cos', 'Kozmetik Ürünler', 'Cosmetics'], ['inv', 'Envanterim', 'Inventory']];
 export function Store() {
   const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go); const [got, setGot] = useState<any>(null); const [cat, setCat] = useState('feat');
-  const today = new Date().getDate();
   const open = (pk: typeof PACKS[0]) => {
     if (s.diamonds < pk.cost) return notify(t('common.insufficient'));
     let pl: any;
@@ -94,7 +94,6 @@ export function Store() {
       const ovr = Math.round(pk.lo + ((pk.hi - pk.lo) * (i + rng.next())) / w.length); pl = generatePlayer(rng.fork('x'), { gender: x.club.gender, ovr: Math.min(ovr, pk.hi), index: 100 + (Date.now() % 4000) }); pl.id = `PK${Date.now()}`; pl.contract.salary = 40; x.players.push(pl); });
     setGot(pl);
   };
-  const ad = () => { if (s.adsDay === today && s.adsToday >= 5) return notify(t('store.adLimit')); mut((x: G.Save) => { if (x.adsDay !== today) { x.adsDay = today; x.adsToday = 0; } x.adsToday++; x.diamonds += 5; }); notify('+5 (test)'); };
   return (
     <Page title={t('store.title')} back>
       <div className="card row" style={{ gap: 8 }}><b className="sp">{L('Yeni Market: Altın · Elmas · Para · Paketler · Takviyeler', 'New Market: Gold · Diamonds · Money · Packs · Boosts')}</b><button className="btn sm" style={{ minHeight: 44 }} onClick={() => go('market', { tab: 'paketler' })}>{L('Aç', 'Open')}</button></div>
@@ -102,7 +101,7 @@ export function Store() {
       {cat === 'feat' && <ProductPanel mode="store" only={['disciplinePack', 'treatPro', 'energyTeam', 'moraleTeam', 'speed24']} />}
       {cat === 'gold' && <GoldShop only="gold" />}{cat === 'trainBox' && <GoldShop only="cards" />}
       {cat === 'gems' && <>      <div className="card"><p className="sm" style={{ color: 'var(--gold)' }}>{t('store.demoNote')}</p><p className="sm mut">{t('store.noPayToWin')}</p></div>
-      <div className="card"><h3>{t('store.ads')}</h3><button className="btn full" onClick={ad}>{I_AD} {t('store.adReward')} · {t('store.adLimit')} 5</button><p className="sm mut">{t('store.adNoMatch')}</p></div>
+      <EarnCard k="diamond" />
       <div className="card"><h3>{t('store.packs')}</h3>{PACKS.map((pk) => <div key={pk.id} className="plist"><div className="sp"><div className="bold">{t(`store.pack.${pk.id}`)}</div><div className="sm mut">{t('store.odds')}: {Object.entries(pk.odds).map(([k, v]) => `${k.split('/')[getLang() === 'tr' ? 0 : 1]} %${v}`).join(' · ')}</div></div><button className="btn sm" onClick={() => open(pk)}>{I_GEM}{pk.cost}</button></div>)}</div>
       <div className="card"><h3>{t('store.iap')}</h3>{['100', '550', t('store.removeAds'), t('store.seasonPass')].map((x) => <div key={x} className="plist"><span className="sp">{x}</span><button className="btn sm sec" disabled>{t('common.needsServer')}</button></div>)}</div>
 </>}

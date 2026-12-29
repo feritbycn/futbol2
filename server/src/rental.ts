@@ -10,7 +10,9 @@ const AD_GRACE = 5 * 60_000;
 const dayOf = (t: number) => Math.floor((t + TZ_OFFSET_MS) / 86_400_000);
 export class Rental {
   onEnd?: (uid: number, rec: RentalRec) => void; private q: Promise<unknown> = Promise.resolve();
-  constructor(private store: Store, private now: () => number, private audit: (e: any) => void, private consumeAd: (uid: number, pid: string) => Promise<boolean>) {}
+  constructor(private store: Store, private now: () => number, private audit: (e: any) => void, private consumeAd: (uid: number, pid: string) => Promise<boolean | 'ad' | 'free'>) {}
+  /** V4.3.244: ücretsiz modda geçerli günlük hak (yoksa ayardaki reklam hakkı). */
+  limitHook?: () => Promise<number | undefined>; private async adMax(c: RentalCfg) { const l = await this.limitHook?.(); return l === undefined ? c.dailyAdMax : Math.min(l, c.dailyAdMax); }
   private lock<T>(f: () => Promise<T>): Promise<T> { const r = this.q.then(f, f); this.q = r.catch(() => undefined); return r; }
   async cfg(): Promise<RentalCfg> { const c = ((await this.store.kvGet('rental:cfg')) as Partial<RentalCfg> | undefined) || {}; return { ...RENTAL_DEFAULTS, ...c } as RentalCfg; }
   async setCfg(p: Partial<RentalCfg> & { reason?: string }, by: string): Promise<{ ok: true; cfg: RentalCfg } | Err> {
@@ -21,17 +23,17 @@ export class Rental {
   private save(uid: number, a: Acct) { a.hist = a.hist.slice(-20); return this.store.kvPut(`rental:acct:${uid}`, a); }
   private expire(a: Acct, c: RentalCfg) { if (a.active && this.now() - a.active.startedAt > c.maxActiveDays * 86_400_000) { a.active.status = 'expired'; a.active.endedAt = this.now(); a.hist.push(a.active); a.active = null; } }
   async state(uid: number): Promise<{ cfg: Pick<RentalCfg, 'enabled' | 'cap' | 'dailyAdMax' | 'firstFree'>; offers: RentalOffer[]; active: RentalRec | null; freeAvailable: boolean; adLeft: number; resetAt: number }> {
-    const c = await this.cfg(); return this.lock(async () => { const a = await this.load(uid); this.expire(a, c); await this.save(uid, a); const t = this.now();
-      return { cfg: { enabled: c.enabled, cap: c.cap, dailyAdMax: c.dailyAdMax, firstFree: c.firstFree }, offers: c.enabled ? rentalOffers(uid, t, c) : [], active: a.active, freeAvailable: c.firstFree && !a.freeUsed, adLeft: Math.max(0, c.dailyAdMax - a.adCount), resetAt: (dayOf(t) + 1) * 86_400_000 - TZ_OFFSET_MS }; });
+    const c = await this.cfg(); const mx = await this.adMax(c); return this.lock(async () => { const a = await this.load(uid); this.expire(a, c); await this.save(uid, a); const t = this.now();
+      return { cfg: { enabled: c.enabled, cap: c.cap, dailyAdMax: c.dailyAdMax, firstFree: c.firstFree }, offers: c.enabled ? rentalOffers(uid, t, c) : [], active: a.active, freeAvailable: c.firstFree && !a.freeUsed, adLeft: Math.max(0, mx - a.adCount), resetAt: (dayOf(t) + 1) * 86_400_000 - TZ_OFFSET_MS }; });
   }
   async start(uid: number, offerId: string, via: 'free' | 'ad'): Promise<{ ok: true; rental: RentalRec } | Err> {
-    const c = await this.cfg(); if (!c.enabled) return { ok: false, err: 'disabled' };
+    const c = await this.cfg(); if (!c.enabled) return { ok: false, err: 'disabled' }; const mx = await this.adMax(c);
     return this.lock(async () => {
       const a = await this.load(uid); this.expire(a, c); if (a.active) return { ok: false as const, err: 'already_active' };
       const o = rentalOffers(uid, this.now(), c).find((x) => x.id === offerId) || (via === 'ad' ? rentalOffers(uid, this.now() - AD_GRACE, c).find((x) => x.id === offerId) : undefined); if (!o) return { ok: false as const, err: 'offer_expired' };
-      if (via === 'free') { if (!c.firstFree || a.freeUsed) return { ok: false as const, err: 'free_used' }; }
-      else { if (a.adCount >= c.dailyAdMax) return { ok: false as const, err: 'daily_limit' }; if (!(await this.consumeAd(uid, offerId))) return { ok: false as const, err: 'ad_not_verified' }; a.adCount++; }
-      if (via === 'free') a.freeUsed = true; a.n++; const rec: RentalRec = { id: `rn${uid}-${a.n}`, offerId, matches: o.matches, boost: o.boost, left: o.matches, via, startedAt: this.now(), status: 'active' }; a.active = rec; await this.save(uid, a); return { ok: true as const, rental: rec };
+      let rv: 'free' | 'ad' = via; if (via === 'free') { if (!c.firstFree || a.freeUsed) return { ok: false as const, err: 'free_used' }; }
+      else { if (a.adCount >= mx) return { ok: false as const, err: 'daily_limit' }; const tk = await this.consumeAd(uid, offerId); if (!tk) return { ok: false as const, err: 'ad_not_verified' }; a.adCount++; if (tk === 'free') rv = 'free'; }
+      if (via === 'free') a.freeUsed = true; a.n++; const rec: RentalRec = { id: `rn${uid}-${a.n}`, offerId, matches: o.matches, boost: o.boost, left: o.matches, via: rv, startedAt: this.now(), status: 'active' }; a.active = rec; await this.save(uid, a); return { ok: true as const, rental: rec };
     });
   }
   /** Oynanan her maç için bir kez (maç kimliğiyle idempotent). Sıfıra inince biter, bildirim tetiklenir. */

@@ -31,18 +31,20 @@ export class AdPackService {
   private save(uid: number, u: UState) { u.txs = u.txs.slice(-200); u.grants = u.grants.slice(-300); const ds = Object.keys(u.done).sort(); while (ds.length > 30) delete u.done[ds.shift()!]; return this.store.kvPut(`adpack:u:${uid}`, u); }
   private nextReset(): number { const d = S.istDay(this.now()); return (d + 1) * 86_400_000 - 3 * 3600_000; }
   /** V4.3.243: reklam arası açık mı? (yeni reklam başlatılmaz; kazanılmış ödüller verilmeye devam eder) */
-  paused?: () => Promise<boolean>;
+  paused?: () => Promise<boolean>; freeLimit?: () => Promise<number | undefined>;
   /** İstemci durumu: güncel yapılandırma (gösterilen oranlar), bugünün hakkı, sıfırlanma zamanı ve henüz alınmamış (kalıcı) ödüller. */
   async state(uid: number) {
-    const c = await this.cfg(), u = await this.load(uid), day = S.istDay(this.now()); const used = u.done[String(day)] || 0; const pend = Object.values(u.pend).filter((p) => p.day === day).length;
+    const c = await this.cfg(), u = await this.load(uid), day = S.istDay(this.now()); const used = u.done[String(day)] || 0; const pend = Object.values(u.pend).filter((p) => p.day === day).length; { const f = await this.freeLimit?.(); if (f !== undefined) c.daily = Math.min(c.daily, f); }
     return { enabled: c.enabled && c.daily > 0 && !(await this.paused?.()), daily: c.daily, used, left: Math.max(0, c.daily - used - pend), pending: pend, resetAt: this.nextReset(), odds: S.adPackOdds(c), cfgv: c.v, grants: u.grants.filter((g) => !g.claimed) };
   }
-  async start(uid: number, gender: unknown): Promise<{ nonce: string; expires: number; odds: { label: string; pct: number }[]; cfgv: number; left: number } | Err> {
+  /** V4.3.244 — Ücretsiz mod: aynı günlük hak ve aynı çekiliş; reklam kaydı/işlem kimliği yok (tx 'free:' ön ekli). */
+  async free(uid: number, gender: unknown, limit: number) { const s = await this.start(uid, gender, { limit }); return 'error' in s ? s : this.commit(uid, s.nonce, `free:${s.nonce}`); }
+  async start(uid: number, gender: unknown, free?: { limit: number }): Promise<{ nonce: string; expires: number; odds: { label: string; pct: number }[]; cfgv: number; left: number } | Err> {
     if (gender !== 'M' && gender !== 'F') return { error: 'invalid' };
     return this.lock(async () => {
-      const c = await this.cfg(); if (!c.enabled || c.daily <= 0) return { error: 'disabled' }; const u = await this.load(uid), day = S.istDay(this.now()); const used = u.done[String(day)] || 0, pend = Object.values(u.pend).filter((p) => p.day === day).length;
+      const c0 = await this.cfg(); const c = free ? { ...c0, daily: Math.min(c0.daily, free.limit) } : c0; if (!c.enabled || c.daily <= 0) return { error: 'disabled' }; const u = await this.load(uid), day = S.istDay(this.now()); const used = u.done[String(day)] || 0, pend = Object.values(u.pend).filter((p) => p.day === day).length;
       if (used + pend >= c.daily) { await this.save(uid, u); return { error: 'limit' }; }
-      const nonce = 'f' + randomBytes(16).toString('hex'); u.pend[nonce] = { nonce, day, cfgv: c.v, cfg: c, gender, exp: this.now() + RESERVE_MS }; await this.save(uid, u); await this.bump((d) => { d.starts++; });
+      const nonce = 'f' + randomBytes(16).toString('hex'); u.pend[nonce] = { nonce, day, cfgv: c.v, cfg: c, gender, exp: this.now() + RESERVE_MS }; await this.save(uid, u); if (!free) await this.bump((d) => { d.starts++; });
       return { nonce, expires: u.pend[nonce].exp, odds: S.adPackOdds(c), cfgv: c.v, left: c.daily - used - pend - 1 };
     });
   }
@@ -63,7 +65,7 @@ export class AdPackService {
       const r = S.drawAdPack(p.cfg, this.rnd(), this.rnd()); const g: Grant = { id: randomBytes(8).toString('hex'), nonce, day: p.day, cfgv: p.cfgv, band: r.band, gen: r.gen, gender: p.gender, seed: randomBytes(6).toString('hex'), claimed: false, t: this.now() };
       delete u.pend[nonce]; u.done[String(p.day)] = used0 + 1; u.txs.push(tx); u.grants.push(g);
       await this.store.kvPut(`adpack:tx:${tx}`, { uid, nonce, t: this.now() }); await this.save(uid, u);
-      await this.bump((d) => { d.packs++; d.gen[g.gen] = (d.gen[g.gen] || 0) + 1; const bl = `${p.cfg.bands[g.band].min}-${p.cfg.bands[g.band].max}`; d.bands[bl] = (d.bands[bl] || 0) + 1; });
+      await this.bump((d) => { d.packs++; if (tx.startsWith('free:')) d.free = (d.free || 0) + 1; d.gen[g.gen] = (d.gen[g.gen] || 0) + 1; const bl = `${p.cfg.bands[g.band].min}-${p.cfg.bands[g.band].max}`; d.bands[bl] = (d.bands[bl] || 0) + 1; });
       return { ok: true, grant: g };
     });
   }

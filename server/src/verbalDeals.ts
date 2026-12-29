@@ -87,14 +87,14 @@ export class VerbalDeals {
     return this.lock(async () => { const d = await this.deal(id); if (!d) return { ok: false, err: 'not_found' }; const r = d.rivals.find((x) => x.uid === rivalUid && x.status === 'live'); if (!r) return { ok: false, err: 'not_found' }; r.status = 'withdrawn'; if (!d.rivals.some((x) => x.status === 'live')) { d.evalEndsAt = undefined; if (d.state === 'rival') d.state = 'verbal'; } await this.put(d, 'rival_withdraw', 'rakip çekildi: geçersiz teklif kazanamaz; risk/hak kayıtlı kurala göre korunur'); return { ok: true }; });
   }
   /** Ödüllü reklam: benzersiz rewardId (tekrar callback ödül vermez); sağlayıcı doğrulaması `verified` ile dışarıdan gelir. Risk −5, hak −1; en düşük riskte hak HARCANMAZ. */
-  async watchAd(uid: number, id: string, rewardId: string, verified: boolean): Promise<{ ok: true; deal: Deal; before: number; after: number } | { ok: false; err: VdErr }> {
+  async watchAd(uid: number, id: string, rewardId: string, verified: boolean, free?: { limit: number }): Promise<{ ok: true; deal: Deal; before: number; after: number } | { ok: false; err: VdErr }> {
     return this.lock(async () => {
       const cfg = await this.cfg(); const d = await this.deal(id); if (!d || d.uid !== uid) return { ok: false, err: 'not_found' }; if (FIN.includes(d.state)) return { ok: false, err: 'closed' }; if (!cfg.adsEnabled) return { ok: false, err: 'ads_off' };
       if (!verified || !/^[\w.:-]{6,120}$/.test(rewardId || '')) return { ok: false, err: 'unverified' }; if (d.adRights < 1) return { ok: false, err: 'no_rights' }; const rules = await this.rules(d.rulesV, cfg); if (d.risk <= rules.floor) return { ok: false, err: 'at_floor' };
-      const day = new Date(this.now() + 3 * 3600_000).toISOString().slice(0, 10); const dk = `vd:adday:${uid}:${day}`; const used = ((await this.store.kvGet(dk)) as number) || 0; if (used >= cfg.dailyAdLimit) return { ok: false, err: 'daily_limit' };
+      const day = new Date(this.now() + 3 * 3600_000).toISOString().slice(0, 10); const dk = `vd:adday:${uid}:${day}`; const used = ((await this.store.kvGet(dk)) as number) || 0; if (used >= Math.min(cfg.dailyAdLimit, free?.limit ?? Infinity)) return { ok: false, err: 'daily_limit' };
       if (!(await this.store.kvPutIfAbsent(`vd:ad:${rewardId}`, { uid, id, at: this.now() }))) return { ok: false, err: 'duplicate' };
-      const before = d.risk; d.risk = Math.max(rules.floor, d.risk - rules.adStep); d.adRights -= 1; d.adsUsed += 1; await this.store.kvPut(dk, used + 1); await this.put(d, 'ad', `reklam doğrulandı; risk %${before} → %${d.risk}`);
-      await this.emit(d, 'risk_down', `${d.playerName}: reklam başarılı. Risk %${before} → %${d.risk}.`); return { ok: true, deal: d, before, after: d.risk };
+      const before = d.risk; d.risk = Math.max(rules.floor, d.risk - rules.adStep); d.adRights -= 1; if (!free) d.adsUsed += 1; await this.store.kvPut(dk, used + 1); await this.put(d, 'ad', `${free ? 'ücretsiz hak kullanıldı' : 'reklam doğrulandı'}; risk %${before} → %${d.risk}`);
+      await this.emit(d, 'risk_down', `${d.playerName}: ${free ? 'ücretsiz hak kullanıldı' : 'reklam başarılı'}. Risk %${before} → %${d.risk}.`); return { ok: true, deal: d, before, after: d.risk };
     });
   }
 
@@ -103,6 +103,8 @@ export class VerbalDeals {
     return this.lock(async () => { const cfg = await this.cfg(); const d = await this.deal(id); if (!d || d.uid !== uid) return { ok: false, err: 'not_found' }; if (FIN.includes(d.state)) return { ok: false, err: 'closed' }; if (!cfg.adsEnabled) return { ok: false, err: 'ads_off' }; const rules = await this.rules(d.rulesV, cfg);
       if (d.adRights < 1) return { ok: false, err: 'no_rights' }; if (d.risk <= rules.floor) return { ok: false, err: 'at_floor' }; const nonce = 'v' + randomUUID().replace(/-/g, ''); const exp = this.now() + 10 * 60_000; await this.store.kvPut(`vd:adn:${nonce}`, { uid, id, exp }); return { ok: true, nonce, expires: exp, before: d.risk, after: Math.max(rules.floor, d.risk - rules.adStep) }; });
   }
+  /** V4.3.244 — Ücretsiz mod: reklam yok; hak ve günlük sınır aynı. */
+  async freeUse(uid: number, id: string, limit: number) { return this.watchAd(uid, id, `free:${randomUUID()}`, true, { limit }); }
   async adCommitSsv(tx: string, uidStr: string, nonce: string, adUnit: string, expectedUnit: string): Promise<{ ok: true } | { ok: false; err: string }> {
     if (!expectedUnit || adUnit !== expectedUnit) return { ok: false, err: 'bad_ad_unit' }; const p = (await this.store.kvGet(`vd:adn:${nonce}`)) as { uid: number; id: string; exp: number } | undefined; if (!p) return { ok: false, err: 'unknown_nonce' }; if (String(p.uid) !== uidStr) return { ok: false, err: 'user_mismatch' }; if (p.exp <= this.now()) { await this.store.kvDel(`vd:adn:${nonce}`); return { ok: false, err: 'expired' }; }
     const r = await this.watchAd(p.uid, p.id, tx, true); await this.store.kvDel(`vd:adn:${nonce}`); return r.ok ? { ok: true } : { ok: false, err: r.err };

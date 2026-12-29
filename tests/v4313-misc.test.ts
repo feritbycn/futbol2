@@ -7,7 +7,7 @@ const rd = (f: string) => readFileSync(f, 'utf8');
 describe('V4.3.13 genel', () => {
   it('yönetim hediyesi: kişiye hak yazılır, aynı hediye tek sefer alınır', async () => {
     const st = new MemoryStore(); const pr = new Promo(st, () => 1000 as any); const r: any = await pr.grantDirect([5, 6], 5000, 10, 'Test', 'adm'); expect(r).toMatchObject({ ok: true, n: 2 });
-    const h = await pr.history(5); expect(h[0].rewards).toEqual([{ type: 'gold', amount: 5000 }, { type: 'diamonds', amount: 10 }]); expect(h[0].claimed).toBe(false);
+    const h = await pr.history(5); expect(h[0].rewards).toEqual([{ type: 'money', amount: 5000 }, { type: 'diamonds', amount: 10 }]); expect(h[0].claimed).toBe(false);
     expect(((await pr.grantDirect([5], 0, 0, 'x', 'a')) as any).error).toBe('invalid');
     const c1: any = await pr.claim(5, h[0].id); expect(c1.ok).toBe(true); const c2: any = await pr.claim(5, h[0].id); expect(c2.replay || c2.error).toBeTruthy();
   });

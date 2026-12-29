@@ -54,7 +54,7 @@ export function needOf(s: Save): Need {
 }
 export function shouldOffer(s: Save, fid: string, now = Date.now()): boolean {
   const S = R.RS; if (!S.loaded || !S.enabled || !S.adOk && !S.freeAvailable) return false; if (R.rentalOf(s)) return false;
-  if (!S.freeAvailable && (S.adLeft <= 0 || adMode() === 'off')) return false;
+  if (!S.freeAvailable && (S.adLeft <= 0 || adMode('rental') === 'off')) return false;
   if (!S.offers.some((o) => o.expiresAt > now)) return false; const a = askOf(s); if (a.shown === fid) return false;
   const need = needOf(s); if (need ? !!a.shown && a.n < GAP : a.n < GAP_CALM) return false;
   const slot = R.suggestSlot(s); return !!slot && !R.canRent(s, slot) && R.candidates(s, slot).length > 0;

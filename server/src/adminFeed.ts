@@ -1,7 +1,7 @@
 // V4.3.11: yönetim paneli bildirim akışı — yeni şikâyet / öneri / hata / destek talebi ve yaptırım (susturma, yasak) olayları.
 // Yalnız sunucu olaylarından yazılır; okunma durumu panelde (kullanıcı başına) tutulur. Son 300 olay saklanır.
 import type { Store } from './store';
-export type FeedType = 'report' | 'feedback' | 'support' | 'ban' | 'mute' | 'case';
+export type FeedType = 'report' | 'feedback' | 'support' | 'ban' | 'mute' | 'case' | 'ads';
 export interface FeedItem { id: number; at: number; type: FeedType; text: string; go?: string; meta?: Record<string, any> }
 export class AdminFeed {
   constructor(private store: Store, private now: () => number = Date.now) {}

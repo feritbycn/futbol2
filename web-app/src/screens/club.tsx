@@ -1,3 +1,4 @@
+import { adPaused } from '../game/adPause';
 import * as FINR from '../game/finReport';
 import { SeasonFinanceReport } from '../ui/SeasonFinanceReport';
 import { ModAnnounce } from '../ui/ModApplyUi';
@@ -85,7 +86,7 @@ export function Fans() {
           return <div key={d.id} className="biz" style={lock ? { opacity: 0.55 } : undefined}><div className="bi"><Icon name={d.icon} size={22} /></div>
             <div className="sp"><b className="sm">{t(`fev.${d.id}`)}</b><div className="sm mut">{t('fans.eventInfo', { cost: money(cost), sat: d.sat, n: d.rounds, cd: d.cd })}</div>{cd > 0 && <small style={{ color: '#f0b323' }}>{t('fans.cooldown', { n: cd })}</small>}</div>
             <div className="col" style={{ gap: 4 }}><button className="btn sm" disabled={lock || cd > 0 || busy || s.money < cost} onClick={() => start(d.id, false)}>{t('common.start')}</button>
-              <button className="btn sec sm" disabled={lock || cd > 0 || busy || C.adRemain(s, 'eventHelp') <= 0} onClick={() => start(d.id, true)}><Icon name="ads" size={12} /> -30% ({C.adRemain(s, 'eventHelp')})</button></div></div>; })}
+              <button className="btn sec sm" disabled={lock || cd > 0 || busy || adPaused('club') || C.adRemain(s, 'eventHelp') <= 0} onClick={() => start(d.id, true)}><Icon name="ads" size={12} /> -30% ({C.adRemain(s, 'eventHelp')})</button></div></div>; })}
         <p className="sm mut">{t('fans.noInstant')}</p></div>
     </Page>
   );
@@ -155,7 +156,7 @@ export function BizPanel() {
         <div className="row sm"><span>{t('biz.maintLevel')}</span><span className="sp" /><b>{Math.round(e.maint)}%</b></div><Bar v={e.maint} kind={e.maint >= 60 ? 'g' : e.maint >= 40 ? 'y' : 'r'} />
         {e.maint < 60 && <p className="sm" style={{ color: '#f0b323' }}><Icon name="warn" size={12} /> {t('biz.maintWarn', { u: Math.round((1 - usableFrac(e.maint)) * 100) })}</p>}
         <div className="grid2" style={{ marginTop: 8 }}><button className="btn sm" disabled={!!maintJob || e.maint >= 97 || s.money < mc} onClick={() => { const r = mut((x: G.Save) => C.doMaintenance(x)); notify(r.ok ? t('common.success') : errMsg(r.err)); }}>{maintJob ? t('biz.inProgress', { n: Math.max(1, maintJob.doneRound - s.round) }) : `${t('biz.doMaint')} · ${money(mc)}`}</button>
-          <button className="btn sec sm" disabled={C.adRemain(s, 'speedup') <= 0 || !e.jobs.some((j) => j.kind === 'build' || j.kind === 'maint')} onClick={() => { const r = mut((x: G.Save) => C.claimAd(x, 'speedup')); notify(r.ok ? t('common.success') : errMsg(r.err)); }}><Icon name="ads" size={12} /> {t('biz.speedAd')} ({C.adRemain(s, 'speedup')})</button></div></div>
+          <button className="btn sec sm" disabled={adPaused('club') || C.adRemain(s, 'speedup') <= 0 || !e.jobs.some((j) => j.kind === 'build' || j.kind === 'maint')} onClick={() => { const r = mut((x: G.Save) => C.claimAd(x, 'speedup')); notify(r.ok ? t('common.success') : errMsg(r.err)); }}><Icon name="ads" size={12} /> {t('biz.speedAd')} ({C.adRemain(s, 'speedup')})</button></div></div>
       {BIZ.map((b) => { const lvl = e.biz[b.id] || 0, un = bizUnlocked(b, s.stadiumStage, s.managerLevel), cost = bizBuildCost(b, lvl, lg.tier), job = e.jobs.find((j) => j.kind === 'build' && j.ref === b.id);
         const res = b.weekly ? bizWeekly(e, b, { fans: e.fans, sat: e.sat, tier: lg.tier, rep: e.rep }) : bizMatchDay(e, b, { att, sat: e.sat, tier: lg.tier, fans: e.fans, vipSold: Math.round(att * 0.05), rep: e.rep });
         return <div key={b.id} className={`biz ${un ? '' : 'lock'}`}><div className="bi"><Icon name={b.icon} size={24} /></div>
@@ -187,8 +188,8 @@ export function ClubShop() {
               <div className="row2" style={{ marginTop: 4 }}><span className="step"><button onClick={() => set(p.id, Math.max(ref * 0.3, price - ref * 0.1))}>−</button><b>{price}</b><button onClick={() => set(p.id, Math.min(ref * 3, price + ref * 0.1))}>+</button></span><small className="mut">{t('tix.rec')} {ref}</small></div></>
               : <div className="sm" style={{ color: '#f0b323' }}><Icon name="lock" size={11} /> {p.id === 'star' ? t('shop.needStar') : p.id === 'champ' ? t('shop.needTitle') : t('shop.locked', { rep: p.rep, lvl: p.mgr })}</div>}</div>
           {ok && <div className="col" style={{ gap: 4 }}><button className="btn sm" disabled={s.money < cost * 50} onClick={() => order(p.id, 50)}>+50</button><button className="btn sec sm" disabled={s.money < cost * 200} onClick={() => order(p.id, 200)}>+200</button></div>}</div>; })}
-      <div className="grid2"><button className="btn sec" disabled={C.adRemain(s, 'kitSpeed') <= 0 || (!e.shop.prod.length)} onClick={() => { const r = mut((x: G.Save) => C.claimAd(x, 'kitSpeed')); notify(r.ok ? t('common.success') : errMsg(r.err)); }}><Icon name="ads" size={14} /> {t('shop.speedAd')} ({C.adRemain(s, 'kitSpeed')})</button>
-        <button className="btn sec" disabled={C.adRemain(s, 'shopPromo') <= 0} onClick={() => { const r = mut((x: G.Save) => C.claimAd(x, 'shopPromo')); notify(r.ok ? t('common.success') : errMsg(r.err)); }}><Icon name="ads" size={14} /> {t('shop.promoAd')} ({C.adRemain(s, 'shopPromo')})</button></div>
+      <div className="grid2"><button className="btn sec" disabled={adPaused('club') || C.adRemain(s, 'kitSpeed') <= 0 || (!e.shop.prod.length)} onClick={() => { const r = mut((x: G.Save) => C.claimAd(x, 'kitSpeed')); notify(r.ok ? t('common.success') : errMsg(r.err)); }}><Icon name="ads" size={14} /> {t('shop.speedAd')} ({C.adRemain(s, 'kitSpeed')})</button>
+        <button className="btn sec" disabled={adPaused('club') || C.adRemain(s, 'shopPromo') <= 0} onClick={() => { const r = mut((x: G.Save) => C.claimAd(x, 'shopPromo')); notify(r.ok ? t('common.success') : errMsg(r.err)); }}><Icon name="ads" size={14} /> {t('shop.promoAd')} ({C.adRemain(s, 'shopPromo')})</button></div>
       <p className="sm mut" style={{ marginTop: 8 }}>{t('shop.note')}</p>
     </Page>
   );
@@ -222,7 +223,7 @@ export function Sponsors() {
         {active.map((a) => <div key={a.id} className="biz"><BrandLogo name={a.brand} /><div className="sp"><b className="sm">{a.brand}</b><div className="sm mut">{t(`slot.${a.slot}`)} · {money(sponsorPayment(a))}/{t('shop.wk')} · {t('spons.left', { n: a.seasonsLeft })}{a.seasonsLeft <= 1 ? ` · ${getLang() === 'tr' ? 'bitiş yaklaşıyor' : 'ending soon'}` : ''}</div>
           <button className="btn sec sm" onClick={async () => { if (await askConfirm(getLang() === 'tr' ? 'Erken fesih cezası ödenecek. Onaylıyor musun?' : 'An early-termination fee applies. Confirm?')) { const r = mut((x: G.Save) => C.terminateSponsor(x, a.id)); notify(r.ok ? `${getLang() === 'tr' ? 'Feshedildi' : 'Terminated'}: -${money(r.paid || 0)}` : errMsg(r.err)); } }}>{getLang() === 'tr' ? 'Erken fesih' : 'Terminate early'}</button>
           {a.conds.map((c, i) => <small key={i} className="mut" style={{ display: 'block' }}>• {condText(c)} (+{money(c.bonus)})</small>)}</div></div>)}
-        <button className="btn sec sm full" disabled={C.adRemain(s, 'sponsorOffer') <= 0} onClick={() => { const r = mut((x: G.Save) => C.claimAd(x, 'sponsorOffer')); notify(r.ok ? t('spons.moreOffers') : errMsg(r.err)); }}><Icon name="ads" size={13} /> {t('spons.adOffers')} ({C.adRemain(s, 'sponsorOffer')})</button></div>
+        <button className="btn sec sm full" disabled={adPaused('club') || C.adRemain(s, 'sponsorOffer') <= 0} onClick={() => { const r = mut((x: G.Save) => C.claimAd(x, 'sponsorOffer')); notify(r.ok ? t('spons.moreOffers') : errMsg(r.err)); }}><Icon name="ads" size={13} /> {t('spons.adOffers')} ({C.adRemain(s, 'sponsorOffer')})</button></div>
       {SLOTS.filter((sl) => s.stadiumStage >= sl.stage).map((sl) => { const taken = active.find((a) => a.slot === sl.id), offers = e.sponsors.offers[sl.id] || [];
         return <div className="card" key={sl.id}><h3>{t(`slot.${sl.id}`)} {taken && <Tag c="g">{taken.brand}</Tag>}</h3>
           {taken ? <p className="sm mut">{t('spons.slotTaken')}</p> : offers.length === 0 ? <p className="sm mut">{t('spons.noOffers')}</p> : offers.map((o) => { const ok = sponsorEligible(e, o);

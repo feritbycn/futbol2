@@ -3,7 +3,7 @@
 import type { Save } from './state';
 import * as P from './packs';
 import { api, getSess } from './online';
-import { adMode, showForNonce } from './ads';
+import { adMode, showForNonce, freeUse } from './ads';
 
 export interface AdState { enabled: boolean; daily: number; used: number; left: number; pending: number; resetAt: number; odds: { label: string; pct: number }[]; cfgv: number; grants: { id: string; gen: number; seed: string; gender: 'M' | 'F' }[] }
 export const adPackState = async (): Promise<AdState | null> => { if (!getSess()) return null; const r = await api<AdState>('GET', '/api/adpack/state'); return r.ok ? r.data : null; };
@@ -17,7 +17,8 @@ export async function applyGrants(mut: (f: (s: Save) => any) => any, grants: AdS
   return ids;
 }
 export async function watch(mut: (f: (s: Save) => any) => any, gender: 'M' | 'F', setBusy?: (m: string | null) => void): Promise<WatchResult> {
-  if (!getSess()) return { ok: false, err: 'guest' }; const mode = adMode(); if (mode === 'off') return { ok: false, err: 'ads_unavailable' };
+  if (!getSess()) return { ok: false, err: 'guest' }; const mode = adMode('adpack'); if (mode === 'off') return { ok: false, err: 'ads_unavailable' };
+  if (mode === 'free') { const f = await freeUse('adpack', { gender }); if (!f.ok) return { ok: false, err: f.err === 'limit' ? 'limit' : f.err === 'offline' ? 'offline' : f.err === 'ads_paused' || f.err === 'disabled' ? 'disabled' : 'failed' }; const ids = f.data?.grant ? await applyGrants(mut, [f.data.grant]) : []; return ids[0] ? { ok: true, packId: ids[0] } : { ok: false, err: 'failed' }; }
   const st = await api<any>('POST', '/api/adpack/start', { gender }); if (!st.ok) return { ok: false, err: st.status === 0 ? 'offline' : st.data?.error === 'limit' ? 'limit' : st.data?.error === 'disabled' ? 'disabled' : 'failed' }; const nonce: string = st.data.nonce;
   const release = async () => { try { await api('POST', '/api/adpack/cancel', { nonce }); } catch { /* süresi dolunca bırakılır */ } };
   setBusy?.('ad');

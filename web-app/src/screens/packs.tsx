@@ -7,6 +7,7 @@ import * as Shop from '../game/shop';
 import { BUNDLES } from '../game/shop';
 import { CARD_STORE_MAX, PACK_TYPES, PACKS, type PackType, type Player } from '@fi/shared';
 import { Page } from './main';
+import { noteOpened } from '../game/gifts';
 import { Modal, PlayerCard, money } from '../ui/common';
 import { askConfirm } from '../ui/confirmBox';
 import { asset } from '../ui/card';
@@ -30,7 +31,7 @@ export function PacksScreen() {
   const [res, setRes] = useState<{ rec: P.OpenRec; player?: Player } | null>(null); const [anim, setAnim] = useState(false);
   const rec = P.pOf(s); const reduce = !!(s.settings as any).reduceMotion || s.settings.quality === 'low';
   const [det, setDet] = useState<string | null>(null);
-  const open = (id: string) => { const r = mut((x: G.Save) => P.open(x, id)); if (!r.ok) { notify(L(...(ERR[r.err || ''] || ['Açılamadı', 'Cannot open']))); return; } { const sv = useStore.getState().save as G.Save | null; if (sv && !r.again) { G.persist(sv, true); if (getSess()) void syncNow().catch(() => undefined); } } /* sonuç animasyondan önce hemen kalıcı: uygulama kapansa da futbolcu kaybolmaz */ setRes({ rec: r.rec!, player: r.player }); setAnim(!reduce && !r.again && !!r.player); }; // sonuç (r) animasyondan ÖNCE belirlendi ve kaydedildi
+  const open = (id: string) => { const gc = P.pOf(useStore.getState().save as G.Save).inv.find((x) => x.id === id)?.gc; const r = mut((x: G.Save) => P.open(x, id)); if (!r.ok) { notify(L(...(ERR[r.err || ''] || ['Açılamadı', 'Cannot open']))); return; } { const sv = useStore.getState().save as G.Save | null; if (sv && !r.again) { if (gc) noteOpened(gc); G.persist(sv, true); if (getSess()) void syncNow().catch(() => undefined); } } /* sonuç animasyondan önce hemen kalıcı: uygulama kapansa da futbolcu kaybolmaz */ setRes({ rec: r.rec!, player: r.player }); setAnim(!reduce && !r.again && !!r.player); }; // sonuç (r) animasyondan ÖNCE belirlendi ve kaydedildi
   const pOpen = useStore((x) => (x.params as any)?.open) as string | undefined; const doneOpen = useRef('');
   useEffect(() => { if (pOpen && doneOpen.current !== pOpen) { doneOpen.current = pOpen; open(pOpen); } }, [pOpen]); // eslint-disable-line
   const pc = P.compareTo(s, res?.player || ({} as any)); const curTxt = (c: P.Cur, n: number) => (c === 'money' ? `${money(n)} Altın` : c === 'gold' ? `${money(n)} ${L('altın', 'gold')}` : `${money(n)} ${L('elmas', 'diamonds')}`);

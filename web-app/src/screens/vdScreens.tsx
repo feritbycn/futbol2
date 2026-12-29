@@ -1,4 +1,4 @@
-import { adPaused } from '../game/adPause';
+import { adPaused, adLbl, adFree } from '../game/adPause';
 import { AdPauseNote } from '../ui/AdPauseNote';
 import { useEffect, useState } from 'react';
 import { askConfirm } from '../ui/confirmBox';
@@ -9,7 +9,7 @@ import * as WM from '../game/worldmkt';
 import * as V from '../game/vdClient';
 import { Page } from './main';
 import { PlayerCard } from '../ui/card';
-import { adMode } from '../game/ads';
+import { adMode, freeUse } from '../game/ads';
 import * as TW from '../game/transferWindow';
 
 const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
@@ -44,7 +44,7 @@ export function VdDeal() {
   const pid = d?.playerId || params?.p || ''; const p = pid ? WM.playerOf(s, pid) : undefined; const live = d && !['chosen_other', 'completed', 'cancelled', 'expired'].includes(d.state);
   const upd = async () => { setBusy(true); const r = await V.updateOffer(id, { fee: Number(fee) || 0, salary: Number(sal) || 0, seasons: Math.min(6, Math.max(1, Number(yrs) || 1)), signing: d?.offer.signing || 0 }); setBusy(false); setMsg(r.ok ? L('Teklif güncellendi (risk değişmedi).', 'Offer updated.') : errT((r.data as any)?.error)); void load(); };
   const out = async () => { if (!(await askConfirm(L('Görüşmeden çekilmek istiyor musun?', 'Withdraw?')))) return; const r = await V.withdraw(id); setMsg(r.ok ? L('Görüşmeden çekildin.', 'Withdrawn.') : errT((r.data as any)?.error)); void load(); };
-  const ad = async () => { if (!d) return; if (adMode() !== 'native') { setMsg(L('Ödüllü reklam bu ortamda desteklenmiyor; ödül verilmez (yalnız Android uygulamasında doğrulanmış reklamla).', 'Rewarded ads need the Android app; no reward here.')); return; } setBusy(true); const st = await V.adStart(id); if (!st.ok) { setBusy(false); setMsg(errT((st.data as any)?.error)); return; }
+  const ad = async () => { if (!d) return; if (adFree('vd')) { setBusy(true); try { const f = await freeUse('vd', { pid: id }); if (!f.ok) { setMsg(f.err === 'limit' ? L('Bugünkü hakkın doldu.', 'Daily limit reached.') : (V.ERR[f.err] || [L('İşlem yapılamadı.', 'Could not complete.')])[0]); return; } const x = await V.deal(id); if (x.ok) setD(x.data.deal); notify(L('Risk düştü', 'Risk reduced')); } finally { setBusy(false); } return; } if (adMode('vd') !== 'native') { setMsg(L('Ödüllü reklam bu ortamda desteklenmiyor; ödül verilmez (yalnız Android uygulamasında doğrulanmış reklamla).', 'Rewarded ads need the Android app; no reward here.')); return; } setBusy(true); const st = await V.adStart(id); if (!st.ok) { setBusy(false); setMsg(errT((st.data as any)?.error)); return; }
     try { const { api, getSess } = await import('../game/online'); void api; const sess: any = getSess(); const plug: any = (window as any).Capacitor?.Plugins?.AdMob; if (!plug) throw new Error('no_plugin'); await plug.prepareRewardVideoAd({ ssv: { userId: String(sess?.id ?? sess?.user?.id ?? ''), customData: st.data.nonce } }); await plug.showRewardVideoAd(); } catch { setBusy(false); setMsg(L('Reklam gösterilemedi; hak harcanmadı.', 'Ad not shown; no right used.')); return; }
     const until = Date.now() + 30000; const r0 = d.risk; while (Date.now() < until) { await new Promise((r) => setTimeout(r, 1500)); const x = await V.deal(id); if (x.ok && x.data.deal.risk < r0) { setD(x.data.deal); setMsg(L(`Reklam doğrulandı: risk %${r0} → %${x.data.deal.risk}`, 'Verified.')); notify(L('Risk düştü', 'Risk down')); setBusy(false); return; } } setBusy(false); setMsg(L('Doğrulama bekleniyor; tamamlanırsa risk otomatik düşer.', 'Verification pending.')); };
   const fin = async () => { if (!d || !win?.open) return; setBusy(true); const st = await V.deal(id); if (!st.ok || st.data.deal.state !== 'ready') { setBusy(false); setMsg(errT('closed')); return; }
@@ -63,8 +63,8 @@ export function VdDeal() {
     {d.state === 'ready' && <div className="card"><b style={{ color: '#ffd24a' }}>{L('Transfer hazır', 'Ready')}</b><div className="sm">{L('Transfer dönemi açıldı. Fiyat, bakiye, kadro kapasitesi ve sözleşme yeniden doğrulanır; ücret yalnız başarıda bir kez kesilir.', 'Revalidated at finalize; charged once.')}</div><button className="btn full" style={{ minHeight: 46, marginTop: 6 }} disabled={busy || !win?.open} title={win?.open ? '' : L('Transfer dönemi kapalı', 'Window closed')} onClick={fin}>{L('Anlaşmayı kesinleştir', 'Finalize')} · {fmt(d.offer.fee)} Altın</button></div>}
     {live && d.state !== 'ready' && <div className="card"><div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><label className="sm">{L('Bedel', 'Fee')}<input className="inp" inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value.replace(/\D/g, ''))} /></label><label className="sm">{L('Maaş', 'Wage')}<input className="inp" inputMode="numeric" value={sal} onChange={(e) => setSal(e.target.value.replace(/\D/g, ''))} /></label><label className="sm">{L('Sezon', 'Years')}<input className="inp" inputMode="numeric" value={yrs} onChange={(e) => setYrs(e.target.value.replace(/\D/g, ''))} /></label></div>
       <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}><button className="btn" style={{ minHeight: 44 }} disabled={busy} onClick={upd}>{L('Teklifi güncelle', 'Update offer')}</button>
-        <button className="btn sec" style={{ minHeight: 44 }} disabled={adPaused() || busy || d.adRights < 1 || d.risk <= minRisk} title={d.adRights < 1 ? L('Reklam hakkı yok: her uygun rakip teklif 1 hak açar', 'No right') : d.risk <= minRisk ? L('Risk zaten en düşük', 'At floor') : ''} onClick={ad}>{L('Reklam izle', 'Watch ad')} · %{d.risk} → %{afterAd}</button>
-        <button className="btn sec" style={{ minHeight: 44 }} disabled={busy} onClick={out}>{L('Görüşmeden çekil', 'Withdraw')}</button></div><AdPauseNote />
+        <button className="btn sec" style={{ minHeight: 44 }} disabled={adPaused('vd') || busy || d.adRights < 1 || d.risk <= minRisk} title={d.adRights < 1 ? L('Reklam hakkı yok: her uygun rakip teklif 1 hak açar', 'No right') : d.risk <= minRisk ? L('Risk zaten en düşük', 'At floor') : ''} onClick={ad}>{adLbl('vd', L('Reklam izle', 'Watch ad'), L('Ücretsiz azalt', 'Reduce free'))} · %{d.risk} → %{afterAd}</button>
+        <button className="btn sec" style={{ minHeight: 44 }} disabled={busy} onClick={out}>{L('Görüşmeden çekil', 'Withdraw')}</button></div><AdPauseNote k="vd" />
       <div className="sm mut" style={{ marginTop: 4 }}>{L('Mevcut teklifi korumak için hiçbir şey yapma. Reklam isteğe bağlıdır ve transfer garantisi vermez.', 'Keep your offer by doing nothing. Ads are optional and no guarantee.')}</div></div>}
     {msg && <div className="card sm" style={{ color: '#ffd166' }}>{msg}</div>}
     <div className="card sm"><b>{L('Geçmiş', 'History')}</b>{[...d.hist].reverse().slice(0, 12).map((h, i) => <div key={i} className="mut">{new Date(h.at).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })} · {h.note}</div>)}</div>

@@ -1,4 +1,4 @@
-import { adPaused } from '../game/adPause';
+import { adPaused, adLbl } from '../game/adPause';
 import { AdPauseNote } from '../ui/AdPauseNote';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Select } from '../ui/Select';
@@ -126,7 +126,7 @@ export function Training() {
 
   const jobsL = TR.jobs(s).map((j) => ({ j, q: s.players.find((x) => x.id === j.pid)! })).filter((e) => e.q).sort((a, b) => a.j.endAt - b.j.endAt);
   const watch = async (j: TR.TJob, q: Player) => { setAdBusy(j.id); try { const rid = `${j.id}:${Date.now().toString(36)}`; const r = await playAd({ cat: 'training', pid: q.id }); if (!r.ok) { notify(/limit/.test(r.err) ? T('Günlük reklam limiti doldu; süre değişmedi.', 'Daily ad limit reached; time unchanged.') : T('Reklam gösterilemedi; süre değişmedi.', 'Ad unavailable; time unchanged.')); return; } const out = mut((x: G.Save) => TR.halveWithAd(x, q.id, rid, r.verified || r.mode === 'test')); notify(out.ok ? T('Kalan süre %50 azaldı.', 'Remaining time reduced by 50%.') : T('Bu antrenmanda reklam avantajı zaten kullanıldı.', 'Ad bonus already used for this training.')); } finally { setAdBusy(null); } };
-  const am = adMode();
+  const am = adMode('training');
 
   const Left = <section className="tc-col tc-left" aria-label={T('Futbolcular', 'Players')}>
     <header className="tc-ch"><h3>{T('Futbolcular', 'Players')}</h3><span>{s.players.length} {T('oyuncu', 'players')}</span></header>
@@ -179,10 +179,10 @@ export function Training() {
             <small>{j.kind === 'rest' ? T('Dinlenme', 'Rest') : `${IN[j.intensity!]} · ${t(`attr.${j.attr}`)}`}</small>
             <div className="tc-jb"><span><i style={{ width: `${pct}%` }} /></span><em>%{pct}</em></div>
             <small className="mut">{T('Bitiş', 'Ends')} {clock(j.endAt)}</small>
-            {j.kind === 'train' && <div className="tc-jbtn"><button className="btn sm tc-ad" disabled={!!j.boost || adBusy === j.id || am === 'off'} title={am === 'off' && !adPaused() ? T('Reklam sağlayıcı bu sürümde yapılandırılmadı', 'Ad provider not configured') : ''} onClick={(e) => { e.stopPropagation(); void watch(j, q); }}><Icon name="ads" size={13} /> {j.boost ? T('Reklam avantajı kullanıldı', 'Ad bonus used') : am === 'test' ? T('Süreyi %50 azalt (TEST)', 'Halve time (TEST)') : T('Süreyi %50 azalt (reklam)', 'Halve time (ad)')}</button>
+            {j.kind === 'train' && <div className="tc-jbtn"><button className="btn sm tc-ad" disabled={!!j.boost || adBusy === j.id || am === 'off'} title={am === 'off' && !adPaused('training') ? T('Reklam sağlayıcı bu sürümde yapılandırılmadı', 'Ad provider not configured') : ''} onClick={(e) => { e.stopPropagation(); void watch(j, q); }}><Icon name="ads" size={13} /> {j.boost ? T('Reklam avantajı kullanıldı', 'Ad bonus used') : am === 'free' ? T('Süreyi %50 azalt (ücretsiz)', 'Halve time (free)') : am === 'test' ? T('Süreyi %50 azalt (TEST)', 'Halve time (TEST)') : T('Süreyi %50 azalt (reklam)', 'Halve time (ad)')}</button>
               <button className="btn sm tc-x" onClick={(e) => { e.stopPropagation(); setCancelFor(q.id); }}><Icon name="close" size={12} /> {T('İptal', 'Cancel')}</button></div>}
             {j.kind === 'train' && !j.boost && am !== 'off' && <small className="mut">{T('Reklam hakkı: bu seans için 1 (günlük ortak limit geçerli)', 'Ad: 1 for this session (daily shared limit applies)')}</small>}
-            {j.kind === 'train' && am === 'off' && <small className="mut">{adPaused() ? <AdPauseNote /> : T('Reklam sağlayıcı yapılandırılmadı', 'Ad provider not configured')}</small>}
+            {j.kind === 'train' && am === 'off' && <small className="mut">{adPaused('training') ? <AdPauseNote k="training" /> : T('Reklam sağlayıcı yapılandırılmadı', 'Ad provider not configured')}</small>}
           </div></div>; })}
       <div className="tc-lab"><Icon name="friends" size={14} /> {T('Toplu işlemler', 'Bulk actions')}</div>
       <div className="tc-bulk">{([['xi', T('İlk 11\'i antrene et', 'Train XI'), 'friends', s.lineupIds.length], ['bench', T('Yedekleri antrene et', 'Train bench'), 'bench', s.benchIds.length], ['sel', T(`Seçili futbolcular (${selected.length})`, `Selected (${selected.length})`), 'check', selected.length], ['pos', T('Mevkiye göre', 'By position') + (p ? ` (${posGroup(p.position)})` : ''), 'formation', 1], ['tired', T('Yorgunları dinlendir', 'Rest tired'), 'heart', 1]] as const).map(([k, lab, ic, n]) => <button key={k} className="tc-bb" disabled={!n || (k === 'sel' && !selected.length)} onClick={() => openBulk(k as any)}><Icon name={ic} size={15} /><span>{lab}</span><i>›</i></button>)}</div>
