@@ -1,6 +1,7 @@
 import { hintGain } from './earnLog';
 import type { Save } from './state';
 import * as P from './packs';
+import * as C from './club';
 
 /** 44: Sezon Bileti — 30 GERÇEK gün, 50 seviye, ücretsiz + premium yol. Kariyer takvimiyle karışmaz (gerçek zaman). Resmi klan üstünlüğü YOK. */
 export const PASS_DAYS = 30; export const PASS_LEVELS = 50; export const XP_PER_LEVEL = 100; export const PREMIUM_GOLD = 120; export const DAILY_XP_CAP = 150; export const DAY_MS = 86_400_000;
@@ -40,7 +41,7 @@ export function claim(s: Save, level: number, track: 'free' | 'premium', now = D
   const a = s as any; const p = (a.pass as PassState | undefined) ?? passOf(s, now); if (level < 1 || level > PASS_LEVELS) return { ok: false, err: 'bad_level' };
   if (levelOf(p.xp) < level) return { ok: false, err: 'locked' }; if (track === 'premium' && !p.premium) return { ok: false, err: 'premium_required' }; if (now >= p.end + GRACE_MS) return { ok: false, err: 'expired' };
   const k = `${track}:${level}`; if (p.claimed[k]) return { ok: false, err: 'claimed' }; const r = rewardAt(level, track === 'premium'); p.claimed[k] = now;
-  if (r.kind === 'money') { s.money += r.amount || 0; hintGain('task', r.amount || 0); } else if (r.kind === 'gold') { const d0 = s.diamonds ?? 0; P.addGold(s, r.amount || 0); hintGain('task', 0, s.diamonds - d0); } else if (r.kind === 'pack_bronze') P.grantPack(s, 'bronze', 'season_pass'); else if (r.kind === 'pack_silver') P.grantPack(s, 'silver', 'season_pass');
+  if (r.kind === 'money') { if (!s.leagueId || !s.club || !C.book(s, { cat: 'other', amt: r.amount || 0, key: `pass:${p.id}:${track}:${level}`, note: 'pass' })) { s.money += r.amount || 0; hintGain('task', r.amount || 0); } } else if (r.kind === 'gold') { const d0 = s.diamonds ?? 0; P.addGold(s, r.amount || 0); hintGain('task', 0, s.diamonds - d0); } else if (r.kind === 'pack_bronze') P.grantPack(s, 'bronze', 'season_pass'); else if (r.kind === 'pack_silver') P.grantPack(s, 'silver', 'season_pass');
   else if (r.kind === 'dev_card') a.devCards = (a.devCards || 0) + 1; else { a.passCosmetics = [...(a.passCosmetics || []), r.id]; }
   return { ok: true, reward: r };
 }

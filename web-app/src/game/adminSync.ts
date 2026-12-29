@@ -75,9 +75,12 @@ export async function syncNow(): Promise<boolean> {
     await pushClub(scopedApi, s); if (!active()) return false;
     try { const c = await api<any>('GET', '/api/clan/me'); if (c.ok && c.data && 'clan' in c.data) { const C = await import('./club'); if (!active()) return false; const k = c.data.clan; const cur: any = s.clan; if (String(cur?.id || '') !== String(k?.id || '') || cur?.crest !== k?.crest) useStore.getState().mutate((x: any) => C.syncClan(x, k ? { id: k.id, name: k.name, tag: k.tag, crest: k.crest, memberCount: k.memberCount ?? Object.keys(k.members || {}).length, leaderId: k.leaderId } : null)); } } catch { /* sonraki eşitlemede */ } // üst bölümdeki klan adı, klan ekranı açılmadan da günceldir
     try { await (await import('./autoWar')).applyDebits(); } catch { /* Otomatik Savaş düşümü eşitlemeyi engellemez */ }
-    if (!active()) return false; const r = await api<any>('POST', '/api/me/ops/sync', summary(useStore.getState().save || s)); if (active() && r.ok && Array.isArray(r.data?.directives)) await applyDirectives(r.data.directives); return r.ok;
+    if (!active()) return false; await sendLedger(); /* V4.3.247: kazanç önce kanıtıyla (finans defteri) gider, bakiye sonra */ if (!active()) return false; const r = await api<any>('POST', '/api/me/ops/sync', summary(useStore.getState().save || s)); if (active() && r.ok && Array.isArray(r.data?.directives)) await applyDirectives(r.data.directives); return r.ok;
   } catch { return false; } finally { busy = false; tried = true; }
 }
+/** Deftere yeni gelir/gider yazıldıysa kaydı hemen yükler; sunucu gelirleri bununla doğrular (en sık 45 sn'de bir). */
+let ledSent = -1, ledAt = 0;
+async function sendLedger(): Promise<void> { try { const { useStore } = await store(); const n = Number((useStore.getState().save as any)?.eco?.nextLedger) || 0; if (n === ledSent || Date.now() - ledAt < 45_000) return; ledAt = Date.now(); if (await backupNow(true)) ledSent = n; } catch { /* sonraki eşitlemede */ } }
 let lastBackup = 0, lastBackupOwner = '';
 export async function backupNow(force = false): Promise<boolean> {
   try {

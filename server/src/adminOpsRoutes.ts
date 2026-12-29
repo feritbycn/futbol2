@@ -1,4 +1,5 @@
 import { csvCell, CSV_HEAD } from './logExplain';
+import { SRC_TR } from './earnings';
 import express from 'express';
 import { z } from 'zod';
 import type { RequestHandler } from 'express';
@@ -49,7 +50,11 @@ export function registerAdminOps(app: express.Express, ops: PlayerOps, auth: Req
   A.put('/cfg', async (q, r) => r.json({ cfg: await ops.setCfg(q.body || {}) }));
   A.put('/srcmax', async (q, r) => { const b = z.object({ source: z.string(), max: z.number() }).safeParse(q.body); if (!b.success) return r.status(400).json({ error: 'invalid' }); r.json({ ok: await ops.setSourceMax(b.data.source, b.data.max) }); });
   A.get('/purchases', async (q, r) => r.json({ purchases: await ops.purchases({ uid: int(q.query.uid) }) }));
-  A.get('/earnings/:id', async (q, r) => { const id = Number(q.params.id); const rows = deps.central ? await deps.central.query({ accountId: `u:${id}`, limit: 200 }).catch(() => []) : []; r.json({ ledger: rows, history: await ops.history(id, 30), profile: (await deps.store.kvGet(`prof:${id}`)) || null }); });
+  A.get('/earn/cfg', async (_q, r) => r.json({ cfg: await ops.earn!.cfg(), labels: SRC_TR }));
+  A.put('/earn/cfg', async (q, r) => { const x: any = await ops.earn!.setCfg(q.body || {}, who(q)); r.status(x.error ? 400 : 200).json(x.error ? { error: 'invalid', field: x.error } : { cfg: x }); });
+  A.get('/earn/open', async (_q, r) => { const o = await ops.earn!.open(); const pm = new Map((await ops.players({})).map((x) => [x.id, x])); r.json({ ...o, items: o.items.map((x) => ({ ...x, player: pm.get(x.uid) || null })), labels: SRC_TR }); });
+  A.post('/earnings/:id/decide', async (q, r) => { const b = z.object({ rec: z.string().min(3).max(80), action: z.enum(['approve', 'reject']), note: z.string().min(3).max(200) }).safeParse(q.body); const id = int(q.params.id); if (!b.success || !id) return r.status(400).json({ error: 'invalid' }); const x: any = await ops.earn!.decide(id, b.data.rec, b.data.action, b.data.note, who(q)); r.status(x.error ? 409 : 200).json(x); });
+  A.get('/earnings/:id', async (q, r) => { const id = Number(q.params.id); const nq = (v: any) => (v === undefined || v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v)); const earn = await ops.earn?.list(id, { st: q.query.st ? String(q.query.st) : undefined, src: q.query.src ? String(q.query.src) : undefined, from: nq(q.query.from), to: nq(q.query.to), min: nq(q.query.min), max: nq(q.query.max), offset: nq(q.query.offset), limit: nq(q.query.limit) }); const u = await deps.store.byId(id); const rows = deps.central ? await deps.central.query({ accountId: `u:${id}`, limit: 200 }).catch(() => []) : []; r.json({ user: u ? { id, name: u.username } : null, earn, ledger: rows, history: await ops.history(id, 30), profile: (await deps.store.kvGet(`prof:${id}`)) || null }); });
   A.get('/words', async (_q, r) => r.json({ words: await ops.words() }));
   A.put('/words', async (q, r) => { const b = z.object({ words: z.array(z.string()).max(500) }).safeParse(q.body); if (!b.success) return r.status(400).json({ error: 'invalid' }); r.json({ words: await ops.setWords(b.data.words) }); });
   A.get('/chat', async (_q, r) => r.json({ messages: await ops.chatMessages(150) }));

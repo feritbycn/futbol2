@@ -22,7 +22,7 @@ export function srcOf(e: Row): string {
     case 'sales': return 'sale'; case 'tickets': case 'combine': return 'ticket'; case 'sponsor': return 'sponsor'; case 'tv': case 'broadcast': return 'tv'; case 'loanIn': case 'loans': return 'loan'; case 'events': return 'event';
     case 'prizes': return /^prz:.*:p1$/.test(k) ? 'champion' : k.startsWith('prz:') ? 'cup' : k.startsWith('prize:') ? 'league' : k.startsWith('board:') ? 'task' : 'award';
     case 'adminGift': return 'adminGift';
-    case 'other': return /^(guide|event):/.test(k) || n === 'starter' ? 'task' : n === 'clubmoney' ? 'buy' : 'other';
+    case 'other': return /^(guide|event|mis|pass):/.test(k) || n === 'starter' ? 'task' : n === 'clubmoney' ? 'buy' : 'other';
     default: return 'shop';
   }
 }

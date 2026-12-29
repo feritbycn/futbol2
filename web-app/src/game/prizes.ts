@@ -3,13 +3,9 @@ import * as S from '@fi/shared';
 import type { Save } from './state';
 import { leagueOf } from './state';
 import * as C from './club';
-export type Comp = 'league' | S.CupKind;
-export interface PrizeCfg { version: number; table: Record<Comp, [number, number, number]>; champExtra: { entry: number; win: number; draw: number; R16: number; QF: number; SF: number; F: number } }
-export const DEFAULT_PRIZE_CFG: PrizeCfg = {
-  version: 1,
-  table: { league: [60000, 40000, 25000], national: [100000, 65000, 35000], continents: [150000, 90000, 50000], europe: [200000, 125000, 70000], champions: [300000, 180000, 90000], world: [500000, 300000, 150000] },
-  champExtra: { entry: 15000, win: 5000, draw: 2000, R16: 15000, QF: 25000, SF: 40000, F: 60000 },
-};
+export type Comp = S.PrizeComp; export type PrizeCfg = S.PrizeCfg;
+/** Tablo shared/earnTable.ts'te: sunucu kazanç doğrulaması aynı değerleri kullanır. */
+export const DEFAULT_PRIZE_CFG = S.DEFAULT_PRIZE_CFG;
 export const PRIZE = { cfg: structuredClone(DEFAULT_PRIZE_CFG) as PrizeCfg };
 /** Yönetim ayarı: yalnız sayısal, makul sınırlı değerler kabul edilir; sürüm yükselir. */
 export function setPrizeCfg(o: Partial<PrizeCfg> | undefined | null) {

@@ -31,6 +31,8 @@ export class PlayerOps {
   /** Aşama 14: para birimi geçişi zamanı; öncesindeki olaylar eski etiketiyle (TL) kalır. */
   curSince?: () => Promise<number>;
   /** V4.3.56: klan servisi bağlantısı (app.ts): kaynağın klan üyeliği/başkanlığını hedefe aktarır. */
+  /** V4.3.247: akıllı kazanç doğrulama (app.ts bağlar). */
+  earn?: import('./earnings').Earnings;
   clanHook?: (from: number, to: number, by: string, reason: string, toName: string) => Promise<{ note?: string; info?: any } | undefined>;
   constructor(private store: Store, private now: () => number = Date.now) {}
   private lock<T>(f: () => Promise<T>): Promise<T> { if (this.store.withLock) return this.store.withLock('ops', f); const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; } /* V4.3.125: süreçler arası kilit */
@@ -46,9 +48,11 @@ export class PlayerOps {
       const dev = typeof p.deviceId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(p.deviceId) ? p.deviceId : undefined;
       const cur: Profile = { uid, at: t, firstSeen: prev?.firstSeen ?? t, deviceId: dev ?? prev?.deviceId, appVersion: String(p.appVersion || '').slice(0, 20), platform: String(p.platform || '').slice(0, 12), username: String(p.username || '').slice(0, 40) || prev?.username, club: String(p.club || '').slice(0, 40) || prev?.club, money: money ?? prev?.money, diamonds: diamonds ?? prev?.diamonds, gold, level, xp, skewMs: Number.isFinite(Number(p.skewMs)) ? Math.round(Number(p.skewMs)) : undefined, clockJumps: Number(p.clockJumps) > 0 ? Math.min(1e6, Math.round(Number(p.clockJumps))) : undefined, seasonDay: num(p.seasonDay, 100000), players: num(p.players, 1000), flags: (Array.isArray(p.flags) ? p.flags : []).filter((x) => typeof x === 'string').map((x) => x.slice(0, 30)).slice(0, 8), earn: sanitizeEarn(p.earn) };
       let flagged = 0; const sus = async (kind: string, detail: string, delta?: number) => { flagged++; await this.addSuspect({ uid, kind, detail, delta }); };
+      /* V4.3.247: finans defteri incelenen oyuncuda artışın kararı defter değerlendirmesinde verilir (yalnız tutar yüzünden şüpheli sayılmaz). Defter 30 dk'dır gelmiyorsa eski uyarılar aynen çalışır; para her durumda karantinadadır. */
+      const evAt = this.earn ? await this.earn.hasEvidence(uid) : 0; const wait = evAt > 0 ? (((await this.store.kvGet(`earnwait:${uid}`)) as number | undefined) ?? 0) : 0; let defer = evAt > 0 && (wait === 0 || t - wait < 30 * 60_000);
       if (prev) {
         const dm = (money ?? 0) - (prev.money ?? 0), dd = (diamonds ?? 0) - (prev.diamonds ?? 0), dg = (gold ?? 0) - (prev.gold ?? 0), dl = (level ?? 0) - (prev.level ?? 0);
-        if (prev.money !== undefined && money !== undefined && dm > cfg.maxGainMoney) await sus('money_jump', `Para ${prev.money} → ${money} (son eşitlemeden bu yana +${dm}; üst sınır ${cfg.maxGainMoney})`, dm);
+        if (prev.money !== undefined && money !== undefined && dm > cfg.maxGainMoney && !defer) await sus('money_jump', `Para ${prev.money} → ${money} (son eşitlemeden bu yana +${dm}; üst sınır ${cfg.maxGainMoney})`, dm);
         if (prev.diamonds !== undefined && diamonds !== undefined && dd > cfg.maxGainDiamond) await sus('diamond_jump', `Elmas ${prev.diamonds} → ${diamonds} (+${dd}; üst sınır ${cfg.maxGainDiamond})`, dd);
         if (prev.gold !== undefined && gold !== undefined && dg > cfg.maxGainGold) await sus('gold_jump', `Altın ${prev.gold} → ${gold} (+${dg}; üst sınır ${cfg.maxGainGold})`, dg);
         if (prev.level !== undefined && level !== undefined && dl > cfg.maxLevelJump) await sus('level_jump', `Seviye ${prev.level} → ${level} (+${dl}; üst sınır ${cfg.maxLevelJump})`, dl);
@@ -57,7 +61,8 @@ export class PlayerOps {
         for (const [k, a, b] of [['money', prev.money, money], ['diamond', prev.diamonds, diamonds], ['gold', prev.gold, gold], ['level', prev.level, level]] as const) if (a !== undefined && b !== undefined && a !== b) ev.push({ at: t, k, d: b - a, from: a, to: b, src: b > a ? top || undefined : undefined });
         if (ev.length) await this.store.kvUpdate<EconEv[]>(`elog:${uid}`, (c) => [...(c || []), ...ev].slice(-400)); }
       let gainOk = 0; /* bağış havuzu yalnız sunucunun kabul ettiği (karantinasız) artış kadar büyüyebilir */
-      if (money !== undefined) { /* V4.3.125: istemci bakiyesi doğrulanmadan harcanamaz — sınırlı izin, fazlası karantina + yönetici güvenlik kaydı */ const open = (await this.store.kvList('susp:')).filter((x) => x.value?.uid === uid && x.value?.status !== 'clean' && x.value?.kind === 'money_jump').reduce((a, x) => a + Math.max(0, Number(x.value.delta) || 0), 0); const tr = await trustSync(this.store, uid, money, prev, t, open, { maxGainPerSync: cfg.maxGainMoney, maxGainPerDay: cfg.maxGainMoney * 20 }); gainOk = tr.gainAccepted; if (tr.newExcess > 0) await sus('gold_quarantine', `Altın ${tr.newExcess} kadar KARANTİNAYA alındı (doğrulanmamış artış; harcanamaz). Güvenilen: ${tr.trusted}, bildirilen: ${money}`, tr.newExcess); }
+      if (money !== undefined) { /* V4.3.125: istemci bakiyesi doğrulanmadan harcanamaz — sınırlı izin, fazlası karantina + yönetici güvenlik kaydı */ const open = (await this.store.kvList('susp:')).filter((x) => x.value?.uid === uid && x.value?.status !== 'clean' && x.value?.kind === 'money_jump').reduce((a, x) => a + Math.max(0, Number(x.value.delta) || 0), 0); const tr = await trustSync(this.store, uid, money, prev, t, open, { maxGainPerSync: cfg.maxGainMoney, maxGainPerDay: cfg.maxGainMoney * 20 }); gainOk = tr.gainAccepted; if (evAt > 0) { if (tr.newExcess > 0 && wait === 0) await this.store.kvPut(`earnwait:${uid}`, t); else if (wait > 0 && !defer) { await sus('gold_quarantine', 'Bakiye arttı ama 30 dakikadır finans kaydı gelmedi; artış karantinada (harcanamaz)', tr.quarantined); defer = true; } }
+        if (tr.newExcess > 0 && !defer) await sus('gold_quarantine', `Altın ${tr.newExcess} kadar KARANTİNAYA alındı (doğrulanmamış artış; harcanamaz). Güvenilen: ${tr.trusted}, bildirilen: ${money}`, tr.newExcess); }
       { /* V4.3.35: meşru gelir kategorilerinden bağışlanabilir havuz (yönetici/test/belirsiz kaynak sayılmaz; tek eşitlemede üst sınırı aşan kaynak havuza girmez) */ let add = 0; for (const [src, amt] of Object.entries(cur.earn || {})) if (isLegitSrc(src) && amt > 0 && amt <= cfg.maxGainMoney) add += Math.round(amt); add = Math.min(add, gainOk); /* V4.3.125: uydurma/tekrar eden 'kazanç' bildirimi bağış havuzunu şişiremez */ if (add > 0) await this.store.kvUpdate<DonBank>(`donbank:${uid}`, (c) => ({ legit: (c?.legit || 0) + add, used: c?.used || 0 })); }
       const sk = Number(p.skewMs); if (Number.isFinite(sk) && Math.abs(sk) > cfg.maxClockSkewMs) await sus('clock_skew', `Telefon saati sunucudan ${Math.round(Math.abs(sk) / 60000)} dk ${sk > 0 ? 'İLERİ' : 'geri'} (sınır ${Math.round(cfg.maxClockSkewMs / 60000)} dk)`, sk);
       if (Number(p.clockJumps) > 0) await sus('clock_jump', `Oyun sırasında telefon saati ${Number(p.clockJumps)} kez ani değiştirildi (saat oynama şüphesi)`, Number(p.clockJumps));
@@ -83,12 +88,24 @@ export class PlayerOps {
   async backup(uid: number, data: string, by: 'client' | 'admin' | 'pre-restore' = 'client'): Promise<{ ok: true; ts: number } | { error: string }> {
     if (typeof data !== 'string' || data.length < 2 || data.length > 20_000_000) return { error: 'bad_size' }; let obj: any; try { obj = JSON.parse(data); } catch { return { error: 'bad_json' }; }
     return this.lock(async () => {
+      if (by === 'client') await this.verifyEarn(uid, obj); /* yedek aralığından bağımsız: yeni gelirler hemen doğrulanır */
       const t = this.now(); const cfg = await this.cfg(); const last = (await this.store.kvGet(`snaplast:${uid}`)) as number | undefined; if (by === 'client' && last && t - last < cfg.backupMinGapMs) return { error: 'too_soon' };
       const sum = S.checksum(data); const prevSum = (await this.store.kvGet(`snapsum:${uid}`)) as string | undefined; if (by === 'client' && prevSum === sum) return { ok: true as const, ts: last || t };
       await this.store.kvPut(`snap:${uid}:${pad(t, 15)}`, { ts: t, by, size: data.length, sum, summary: summarize(obj), data }); await this.store.kvPut(`snaplast:${uid}`, t); await this.store.kvPut(`snapsum:${uid}`, sum);
       await this.prune(uid, cfg); return { ok: true as const, ts: t };
     });
   }
+  /** Yüklenen kayıttaki finans defterini doğrular; ilk seferde önceki yedeklerdeki kadrolar da kanıt olarak kullanılır. Hata yedeklemeyi bozmaz (para karantinada kalır). */
+  private async verifyEarn(uid: number, obj: any) {
+    if (!this.earn) return; try { let hist: any[] = []; if (!(await this.earn.hasEvidence(uid))) hist = (await this.store.kvList(`snap:${uid}:`)).sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, 8).map((x) => { try { const o = JSON.parse(x.value.data); return { createdAt: o.createdAt, players: o.players }; } catch { return null; } }).filter(Boolean); await this.earn.process(uid, obj, hist); await this.store.kvDel(`earnwait:${uid}`); } catch (e) { console.error('[kazanç doğrulama]', uid, String((e as Error)?.message || e).slice(0, 200)); }
+  }
+  /** Güncelleme öncesi karantinalar: oyuncu girmese de sunucudaki son yedeğiyle yeniden değerlendirilir. Her çağrıda en çok n hesap. */
+  async reviewOld(n = 20): Promise<number> {
+    if (!this.earn) return 0; let done = 0; for (const x of await this.store.kvList('trust:')) { if (done >= n) break; const uid = Number(x.key.split(':')[1]); if (!(Number(x.value?.quar) > 0) || !Number.isInteger(uid) || (await this.earn.hasEvidence(uid)) || (await this.store.kvGet(`earnold:${uid}`))) continue;
+      done++; await this.store.kvPut(`earnold:${uid}`, this.now()); await this.lock(async () => { const sn = (await this.store.kvList(`snap:${uid}:`)).sort((a, b) => (a.key < b.key ? 1 : -1))[0]; if (!sn) return; let o: any; try { o = JSON.parse(sn.value.data); } catch { return; } await this.verifyEarn(uid, o); }); } return done;
+  }
+  /** Doğrulama tamamlanınca, para artışı yüzünden açılmış ESKİ otomatik uyarılar kapanır (yönetici kararı verilmiş kayıtlara dokunulmaz). */
+  async settleSuspects(uid: number, clear: boolean) { for (const x of await this.store.kvList('susp:')) { const s = x.value as Suspect; if (s?.uid !== uid || s.status !== 'open' || !(s.kind === 'gold_quarantine' || (clear && ['money_jump', 'earn_review'].includes(s.kind)))) continue; await this.setSuspect(s.id, 'clean', clear ? 'Kazançlar sunucu kayıtlarıyla otomatik doğrulandı' : 'Kazançlar sekmesindeki kayda taşındı', 'sistem'); } }
   private async prune(uid: number, cfg: OpsCfg) {
     const all = (await this.store.kvList(`snap:${uid}:`)).map((x) => ({ key: x.key, ts: x.value.ts as number, by: x.value.by as string })).sort((a, b) => b.ts - a.ts); const keepDays = new Set<string>(); const keep = new Set<string>(); let intraday = 0;
     let other = 0; for (const s of all) { if (s.by !== 'client') { if (++other <= 20) keep.add(s.key); continue; } const d = day(s.ts); if (intraday < cfg.keepIntraday) { intraday++; keep.add(s.key); continue; } if (!keepDays.has(d) && keepDays.size < cfg.keepDaily) { keepDays.add(d); keep.add(s.key); } }

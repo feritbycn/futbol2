@@ -1,7 +1,7 @@
 // V4.3.130: istemci özeti telemetridir; çevrimiçi Altın yalnız sunucu kaynaklı işlemlerle artar.
 import type { Store } from './store';
 import { DEFAULT_ECONOMY } from '@fi/shared';
-export interface Trust { money: number; lastM: number; day: string; dayGain: number; quar: number; v: 1; credits?: Record<string, 1> }
+export interface Trust { money: number; lastM: number; day: string; dayGain: number; quar: number; v: 1; credits?: Record<string, 1>; /** V4.3.247: gelirden önce düşülmüş/ödenmemiş harcama dengesi (kazanç doğrulaması net artışı bulur) */ owe?: number; abs?: number }
 const key = (uid: number | string) => `trust:${uid}`;
 const dayOf = (t: number) => new Date(t + 3 * 3_600_000).toISOString().slice(0, 10);
 export const TRUST_DEFAULTS = { maxGainPerSync: 0, maxGainPerDay: 0 };
@@ -44,7 +44,20 @@ export async function applySync(store: Store, uid: number, claimed: number, _pre
     const t = { ...(c || fresh(now)) }; const oldExcess = t.quar;
     // Düşüş, yerel harcamanın çevrimiçi kullanılabilir tutarı yeniden canlandırmasını önler.
     // Sunucu kredileri ve bekleyen teslimatlar lastM ile izlenir; artış asla istemciden kabul edilmez.
-    if (!pendingAdminGrant) t.money = Math.min(t.money, m); t.lastM = m; t.quar = Math.max(0, m - t.money); t.day = dayOf(now); t.dayGain = 0;
+    if (!pendingAdminGrant && m < t.money) { t.abs = (t.abs || 0) + t.money - m; t.money = m; } t.lastM = m; t.quar = Math.max(0, m - t.money); t.day = dayOf(now); t.dayGain = 0;
     out.trusted = t.money; out.quarantined = t.quar; out.newExcess = Math.max(0, t.quar - oldExcess); return t;
+  }); return out;
+}
+
+/** V4.3.247 — Doğrulanmış kazancın güvenilen bakiyeye geçirilmesi (tek atomik işlem). Sonuç asla bildirilen bakiyeyi (claimed) geçmez; güvenilen bakiye yalnız defterdeki gerçek harcama kadar azalır.
+ *  Karantinası olan hesapta yerel harcamalar önce doğrulanmış gelirden düşülür: karantinadaki para harcanarak temizlenemez. */
+export async function verifyTrust(store: Store, uid: number, o: { claimed: number | null; inc: number; exp: number; /** sunucunun zaten yatırdığı satırlar: yalnız eşitleme sırasında geçici düşmüş tutar geri konur */ srv?: number; /** yedeğe dönüş sonrası yeniden kazanılan (çağıran, düşülen tutar + harcama ile sınırlar) */ re?: number; first: boolean; start: number }): Promise<{ credited: number; money: number; quar: number }> {
+  const out = { credited: 0, money: 0, quar: 0 };
+  await store.kvUpdate<Trust>(key(uid), (c) => {
+    const t = { ...(c || fresh()) }; const cap = o.claimed ?? t.lastM; const m0 = t.money; let want: number;
+    if (o.first) { want = Math.max(t.money, o.start + o.inc - o.exp); t.owe = 0; t.abs = 0; } /* ilk değerlendirme: tüm defterin neti; önceki krediler üstüne EKLENMEZ */
+    else { const re = o.re || 0; const b = o.inc + re - o.exp - (t.owe || 0) + Math.max(0, (t.abs || 0) - re); const lim = o.inc + re + (o.srv || 0); want = t.money + Math.min(b, lim); t.owe = Math.max(0, -want); t.abs = Math.max(0, b - lim); want = Math.max(0, want); }
+    if (!Number.isSafeInteger(want)) want = t.money; t.money = want < m0 ? want : Math.max(m0, Math.min(cap, want)); if (o.claimed !== null) t.lastM = Math.max(t.lastM, cap); t.quar = Math.max(0, (o.claimed ?? t.lastM) - t.money);
+    out.credited = t.money - m0; out.money = t.money; out.quar = t.quar; return t;
   }); return out;
 }
