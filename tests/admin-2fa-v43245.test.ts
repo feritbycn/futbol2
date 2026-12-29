@@ -99,6 +99,21 @@ describe('cihaz ve oturum', () => {
   });
 });
 
+describe('30 gün hatırla', () => {
+  const L = (b: Br, h: any = { token: TOK }) => b.j('POST', '/admin/login', h); const rem = async (b: Br, key: string, cd?: string) => { const l = await L(b); const r = await b.j('POST', '/admin/2fa/verify', { ticket: l.b.ticket, code: cd ?? code(key), remember: true }); tick(); return r; };
+  it('işaretlenen cihazda 30 gün yalnız parola yeter; yanlış parola, başka cihaz ve süre sonu kod ister', async () => {
+    const e = await enroll(new Br()); const b = new Br(UA2); expect((await rem(b, e.key)).s).toBe(200); await b.j('POST', '/admin/security/logout', {}); expect((await b.j('GET', '/admin/me')).s).toBe(401); expect((await L(b, { token: 'yanlis' })).s).toBe(401); expect((await b.j('GET', '/admin/me')).s).toBe(401);
+    now += 29 * 86400_000; const l = await L(b); expect(l.b).toEqual({ ok: true, step: 'done' }); expect((await b.j('GET', '/admin/me')).s).toBe(200); expect((await L(new Br(UA2))).b.step).toBe('code'); now += 2 * 86400_000; expect((await L(b)).b.step).toBe('code');
+  });
+  it('işaretlenmezse ve kurtarma koduyla girilirse hatırlanmaz', async () => { const e = await enroll(new Br()); const b = new Br(); await login(b, e.key); tick(); expect((await L(b)).b.step).toBe('code'); const c = new Br(); expect((await rem(c, e.key, e.codes[0])).s).toBe(200); expect((await L(c)).b.step).toBe('code'); });
+  it('uzaktan sonlandırma, diğerlerini kapatma, hatırlamayı kaldırma, tüm cihazlardan çıkış, 2FA ve parola değişimi hatırlamayı siler', async () => {
+    const a = new Br(); const e = await enroll(a); const b = new Br(UA2); let k = e.key; const sec = async () => (await a.j('GET', '/admin/security')).b;
+    const acts: (() => Promise<any>)[] = [async () => a.j('POST', `/admin/security/session/${(await sec()).sessions.find((x: any) => !x.current).id}/end`, {}), () => a.j('POST', '/admin/security/end-others', {}), async () => a.j('POST', `/admin/security/device/${(await sec()).devices.find((x: any) => x.trust).id}/forget`, {}), async () => { await a.j('POST', '/admin/accounts', { name: 'ferit', password: PW, roles: ['owner'] }); return a.j('PUT', '/admin/accounts/ferit', { password: PW + '2' }); },
+      async () => { const q = await a.j('POST', '/admin/security/2fa/change', { password: TOK, code: code(k) }); tick(); k = q.b.key.replace(/ /g, ''); const r = await a.j('POST', '/admin/security/2fa/change-confirm', { ticket: q.b.ticket, code: code(k) }); tick(); return r; }, () => a.j('POST', '/admin/security/end-all', {})];
+    for (const f of acts) { expect((await rem(b, k)).s).toBe(200); expect((await f()).s).toBe(200); expect((await L(b)).b.step).toBe('code'); }
+  });
+});
+
 describe('anahtar güvenliği', () => {
   it('2FA değiştirme parola + kod ister; eski telefon geçersiz olur, diğer oturumlar kapanır', async () => {
     const a = new Br(); const e = await enroll(a); const b = new Br(UA2); await login(b, e.key); tick(); expect((await a.j('POST', '/admin/security/2fa/change', { password: 'yanlis', code: code(e.key) })).b.error).toBe('bad_credentials'); expect((await a.j('POST', '/admin/security/2fa/change', { password: TOK, code: '12' })).b.error).toBe('bad_code'); const q = await a.j('POST', '/admin/security/2fa/change', { password: TOK, code: code(e.key) }); expect(q.s).toBe(200); tick(); const nk = q.b.key.replace(/ /g, '');

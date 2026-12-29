@@ -9,7 +9,7 @@ import type { Store } from './store';
 import type { AdminAuth } from './adminAuth';
 
 const MIN = 60_000, H = 60 * MIN, DAY = 24 * H;
-export const SES_MS = 8 * H, IDLE_MS = 2 * H, DEV_MS = 180 * DAY, TICKET_MS = 10 * MIN, LOCK_MS = 15 * MIN, MAX_FAIL = 5, STEP = 30;
+export const SES_MS = 8 * H, IDLE_MS = 2 * H, DEV_MS = 180 * DAY, TICKET_MS = 10 * MIN, LOCK_MS = 15 * MIN, TRUST_MS = 30 * DAY, MAX_FAIL = 5, STEP = 30;
 /** Panel tek kişiye (kurucu) aittir: hangi giriş yolu kullanılırsa kullanılsın TEK 2FA kaydı geçerlidir; ikinci bir giriş yolunu ele geçiren biri kendi telefonunu tanıtamaz. */
 const SUB = 'kurucu';
 export const C_SES = 'fi_adm', C_DEV = 'fi_adm_dev';
@@ -32,7 +32,7 @@ export function parseUa(raw: unknown): UaInfo {
 
 interface Tfa { ct: string; at: number; last: number; rec: string[] }
 interface Ses { id: string; sub: string; name: string; dev: string; ua: UaInfo; ip: string; at: number; seen: number; exp: number }
-interface Dev { id: string; sub: string; name: string; ua: UaInfo; ip: string; at: number; seen: number; exp: number }
+interface Dev { /** V4.3.246 "30 gün hatırla": bu ana kadar bu cihazda parola yeter, kod sorulmaz */ trust?: number; id: string; sub: string; name: string; ua: UaInfo; ip: string; at: number; seen: number; exp: number }
 interface Tick { sub: string; name: string; via: 'acct' | 'token'; exp: number; setup?: string }
 interface Ev { at: number; ev: string; name: string; ip: string; dev: string; ok: boolean }
 export interface Who { name: string; roles: string[]; legacy: boolean; uid?: number; sid?: string; sub?: string }
@@ -70,13 +70,15 @@ export class AdminSecurity {
   private setSes(q: express.Request, r: express.Response, v: string, ms: number) { this.setC(q, r, C_SES, v, ms, '/'); }
 
   // ---- giriş
-  /** 1. adım: parola (veya kurulum/acil durum jetonu). Oturum AÇMAZ; yalnız 10 dk geçerli bilet verir. */
-  async first(q: express.Request): Promise<any> {
+  /** 1. adım: parola (veya kurulum/acil durum jetonu). Oturum AÇMAZ; yalnız 10 dk geçerli bilet verir. Tek istisna: kurucunun kodla doğrulayıp "30 gün hatırla" dediği, sunucu kaydı geçerli cihaz. */
+  async first(q: express.Request, r: express.Response): Promise<any> {
     const b = q.body || {}; let via: 'acct' | 'token' = 'acct', name = String(b.name || '').toLowerCase().slice(0, 32); const ipk = `admfail:tok:${sha(String(q.ip || '')).slice(0, 16)}`;
     if (typeof b.token === 'string' && b.token) { via = 'token'; name = 'kurucu-jetonu'; const f = ((await this.store.kvGet(ipk)) || { n: 0, until: 0 }) as { n: number; until: number }; if (f.until > this.now()) return { error: 'locked', until: f.until }; const t = this.o.legacyToken || ''; if (!t || !eq(b.token.trim(), t)) { f.n++; if (f.n >= MAX_FAIL) { f.n = 0; f.until = this.now() + LOCK_MS; } await this.store.kvPut(ipk, f); await this.ev('login.password', name, q, false); return { error: 'bad_credentials' }; } }
     else { const o: any = await this.auth.login(name, String(b.password || '')); if (o.error) { await this.ev('login.password', name, q, false); return { error: o.error }; } if (!this.allowed(o.roles)) { await this.ev('login.not_allowed', name, q, false); return { error: 'not_allowed' }; } }
-    const sub = SUB; const u = await this.locked(sub); if (u) return { error: 'locked', until: u }; const t = await this.tfa(sub); const tk = rnd(); await this.store.kvPut(`admtick:${sha(tk)}`, { sub, name, via, exp: this.now() + TICKET_MS } as Tick); await this.ev('login.password', name, q, true);
-    return { ok: true, step: t ? 'code' : 'setup', ticket: tk, device: { ...parseUa(q.headers['user-agent']), ip: String(q.ip || ''), at: this.now(), known: !!(await this.device(q, sub)) } };
+    const sub = SUB; const u = await this.locked(sub); if (u) return { error: 'locked', until: u }; const t = await this.tfa(sub); const dv = await this.device(q, sub);
+    if (t && dv && (dv.trust || 0) > this.now()) { await this.ev('login.trusted', name, q, true); await this.open(q, r, { sub, name, via, exp: 0 }); return { ok: true, step: 'done' }; }
+    const tk = rnd(); await this.store.kvPut(`admtick:${sha(tk)}`, { sub, name, via, exp: this.now() + TICKET_MS } as Tick); await this.ev('login.password', name, q, true);
+    return { ok: true, step: t ? 'code' : 'setup', ticket: tk, device: { ...parseUa(q.headers['user-agent']), ip: String(q.ip || ''), at: this.now(), known: !!dv } };
   }
   /** Panele yalnız kurucu (owner) girebilir; 2FA doğru olsa bile diğer roller reddedilir. */
   private allowed(roles: string[]) { return roles.includes('owner'); }
@@ -91,13 +93,13 @@ export class AdminSecurity {
   async confirm(q: express.Request, r: express.Response): Promise<any> { const x = await this.tick(q.body?.ticket); if (!x || !x.t.setup) return { error: 'ticket_expired' }; const e = await this.enroll(x.t.sub, x.t.setup, q.body?.code, false); if ('error' in e) { await this.ev('2fa.setup', x.t.name, q, false); return e; } await this.store.kvDel(x.k); await this.ev('2fa.setup', x.t.name, q, true); await this.open(q, r, x.t); return { ok: true, codes: e.codes }; }
   async verify(q: express.Request, r: express.Response): Promise<any> {
     const x = await this.tick(q.body?.ticket); if (!x) return { error: 'ticket_expired' }; if (!(await this.identity(x.t.name))) return { error: 'not_allowed' }; const c = await this.consume(x.t.sub, q.body?.code); if ('error' in c) { await this.ev(c.error === 'locked' ? '2fa.locked' : '2fa.code', x.t.name, q, false); return c; }
-    await this.store.kvDel(x.k); await this.ev(c.rec ? '2fa.recovery' : '2fa.code', x.t.name, q, true); await this.open(q, r, x.t); if (c.rec) await this.o.notify?.(`Yönetim paneline kurtarma koduyla giriş yapıldı (${parseUa(q.headers['user-agent']).name}, IP ${q.ip}). Kalan kod: ${c.left}.`); return { ok: true, ...(c.rec ? { recoveryLeft: c.left } : {}) };
+    await this.store.kvDel(x.k); await this.ev(c.rec ? '2fa.recovery' : '2fa.code', x.t.name, q, true); await this.open(q, r, x.t, q.body?.remember === true && !c.rec); if (c.rec) await this.o.notify?.(`Yönetim paneline kurtarma koduyla giriş yapıldı (${parseUa(q.headers['user-agent']).name}, IP ${q.ip}). Kalan kod: ${c.left}.`); return { ok: true, ...(c.rec ? { recoveryLeft: c.left } : {}) };
   }
   // ---- cihaz + oturum
   private async device(q: express.Request, sub: string): Promise<Dev | null> { const v = this.cookies(q)[C_DEV]; if (!v || v.length > 80) return null; const d = (await this.store.kvGet(`admdev:${sha(v)}`)) as Dev | undefined; return d && d.sub === sub && d.exp > this.now() ? d : null; }
-  private async open(q: express.Request, r: express.Response, t: Tick) {
-    const ua = parseUa(q.headers['user-agent']), ip = String(q.ip || ''), n = this.now(); let d = await this.device(q, t.sub); const isNew = !d;
-    if (d) await this.store.kvPut(`admdev:${sha(this.cookies(q)[C_DEV])}`, { ...d, ua, name: ua.name, ip, seen: n }); else { const v = rnd(); d = { id: randomBytes(8).toString('hex'), sub: t.sub, name: ua.name, ua, ip, at: n, seen: n, exp: n + DEV_MS }; await this.store.kvPut(`admdev:${sha(v)}`, d); this.setC(q, r, C_DEV, v, DEV_MS, '/admin'); }
+  private async open(q: express.Request, r: express.Response, t: Tick, remember = false) {
+    const ua = parseUa(q.headers['user-agent']), ip = String(q.ip || ''), n = this.now(); let d = await this.device(q, t.sub); const isNew = !d; const tr = remember ? { trust: n + TRUST_MS } : {};
+    if (d) await this.store.kvPut(`admdev:${sha(this.cookies(q)[C_DEV])}`, { ...d, ua, name: ua.name, ip, seen: n, ...tr }); else { const v = rnd(); d = { id: randomBytes(8).toString('hex'), sub: t.sub, name: ua.name, ua, ip, at: n, seen: n, exp: n + DEV_MS, ...tr }; await this.store.kvPut(`admdev:${sha(v)}`, d); this.setC(q, r, C_DEV, v, DEV_MS, '/admin'); }
     const old = this.cookies(q)[C_SES]; if (old) await this.store.kvDel(`admsess:${sha(old)}`); const v = rnd(); const s: Ses = { id: randomBytes(8).toString('hex'), sub: t.sub, name: t.name, dev: d.id, ua, ip, at: n, seen: n, exp: n + SES_MS }; await this.store.kvPut(`admsess:${sha(v)}`, s); this.setSes(q, r, v, SES_MS); await this.ev('session.open', t.name, q, true);
     if (isNew) { await this.ev('device.new', t.name, q, true); await this.o.notify?.(`Yönetim paneline yeni cihazdan giriş: ${ua.type}, ${ua.name}, IP ${ip}. Sen değilsen "Güvenlik ve Oturumlar"dan oturumu sonlandır ve parolanı değiştir.`); }
   }
@@ -110,12 +112,16 @@ export class AdminSecurity {
   }
   private async all<T>(p: string) { return (await this.store.kvList(p)).map((x) => ({ k: x.key, v: x.value as T })); }
   async endWhere(f: (s: Ses) => boolean) { let n = 0; for (const x of await this.all<Ses>('admsess:')) if (f(x.v)) { await this.store.kvDel(x.k); n++; } return n; }
+  /** Cihaz(lar)ın "30 gün hatırla" iznini kaldırır; sonraki girişte kod yine istenir. */
+  async forget(f: (d: Dev) => boolean) { let n = 0; for (const x of await this.all<Dev>('admdev:')) if (x.v.trust && f(x.v)) { await this.store.kvUpdate<Dev>(x.k, (c) => (c ? { ...c, trust: undefined } : undefined)); n++; } return n; }
+  /** Oturumu uzaktan kapatılan cihaz hatırlanmaz da. */
+  private async endAndForget(f: (s: Ses) => boolean) { const ds = new Set((await this.all<Ses>('admsess:')).filter((x) => f(x.v)).map((x) => x.v.dev)); const n = await this.endWhere(f); await this.forget((d) => ds.has(d.id)); return n; }
   /** Hesabın parolası değişince/kapatılınca açık oturumları düşer. */
-  endAccount(name: string, keep?: string) { return this.endWhere((s) => s.name === name.toLowerCase() && s.id !== keep); }
+  async endAccount(name: string, keep?: string) { await this.forget(() => true); return this.endWhere((s) => s.name === name.toLowerCase() && s.id !== keep); }
   async view(w: Who) {
     const t = this.now(); const own = w.roles.includes('owner'); const ss = (await this.all<Ses>('admsess:')).map((x) => x.v).filter((s) => s.exp > t && t - s.seen <= IDLE_MS && (own || s.sub === w.sub)); const ds = (await this.all<Dev>('admdev:')).map((x) => x.v).filter((d) => d.exp > t && (own || d.sub === w.sub)); const f = await this.tfa(w.sub!);
     const pub = (x: Ses | Dev) => ({ id: x.id, name: x.name, type: x.ua.type, browser: x.ua.browser, os: x.ua.os, ip: x.ip, at: x.at, seen: x.seen }); const first = new Map(ds.map((d) => [d.id, d.at]));
-    return { sessions: ss.sort((a, b) => b.seen - a.seen).map((s) => ({ ...pub(s), account: s.name, name: s.ua.name, firstLogin: first.get(s.dev) || s.at, exp: s.exp, current: s.id === w.sid })), devices: ds.sort((a, b) => b.seen - a.seen).map((d) => ({ ...pub(d), current: ss.some((s) => s.id === w.sid && s.dev === d.id) })), tfa: { at: f?.at || 0, recoveryLeft: f?.rec.length || 0 }, log: own ? (((await this.store.kvGet('admsec:log')) as Ev[]) || []).slice(0, 60) : [], serverNow: t };
+    return { sessions: ss.sort((a, b) => b.seen - a.seen).map((s) => ({ ...pub(s), account: s.name, name: s.ua.name, firstLogin: first.get(s.dev) || s.at, exp: s.exp, current: s.id === w.sid })), devices: ds.sort((a, b) => b.seen - a.seen).map((d) => ({ ...pub(d), trust: (d.trust || 0) > t ? d.trust : 0, current: ss.some((s) => s.id === w.sid && s.dev === d.id) })), tfa: { at: f?.at || 0, recoveryLeft: f?.rec.length || 0 }, log: own ? (((await this.store.kvGet('admsec:log')) as Ev[]) || []).slice(0, 60) : [], serverNow: t };
   }
   /** 2FA değiştirme ve kurtarma kodu yenileme: parola + geçerli 2FA kodu yeniden istenir. */
   async reauth(q: express.Request, w: Who): Promise<{ ok: true } | Err> {
@@ -123,19 +129,20 @@ export class AdminSecurity {
     const c = await this.consume(w.sub!, b.code); await this.ev('reauth', w.name, q, 'ok' in c); return 'ok' in c ? { ok: true } : c;
   }
   async rotate(q: express.Request, w: Who): Promise<any> { const a = await this.reauth(q, w); if ('error' in a) return a; const p = await this.pack(w.sub!, w.name); const tk = rnd(); await this.store.kvPut(`admtick:${sha(tk)}`, { sub: w.sub!, name: w.name, via: 'acct', exp: this.now() + TICKET_MS, setup: p.ct } as Tick); return { ...p.out, ticket: tk }; }
-  async rotateConfirm(q: express.Request, w: Who): Promise<any> { const x = await this.tick(q.body?.ticket); if (!x || !x.t.setup || x.t.sub !== w.sub) return { error: 'ticket_expired' }; const e = await this.enroll(w.sub!, x.t.setup, q.body?.code, true); await this.ev('2fa.changed', w.name, q, 'ok' in e); if ('error' in e) return e; await this.store.kvDel(x.k); await this.endWhere((s) => s.sub === w.sub && s.id !== w.sid); await this.o.notify?.('Yönetim panelinin iki aşamalı doğrulaması değiştirildi; diğer oturumlar kapatıldı.'); return e; }
+  async rotateConfirm(q: express.Request, w: Who): Promise<any> { const x = await this.tick(q.body?.ticket); if (!x || !x.t.setup || x.t.sub !== w.sub) return { error: 'ticket_expired' }; const e = await this.enroll(w.sub!, x.t.setup, q.body?.code, true); await this.ev('2fa.changed', w.name, q, 'ok' in e); if ('error' in e) return e; await this.store.kvDel(x.k); await this.endWhere((s) => s.sub === w.sub && s.id !== w.sid); await this.forget(() => true); await this.o.notify?.('Yönetim panelinin iki aşamalı doğrulaması değiştirildi; diğer oturumlar kapatıldı.'); return e; }
   async newRecovery(q: express.Request, w: Who): Promise<any> { const a = await this.reauth(q, w); if ('error' in a) return a; const codes = this.newCodes(); await this.store.kvUpdate<Tfa>(`adm2fa:${w.sub}`, (t) => (t ? { ...t, rec: codes.map(this.recH) } : undefined)); await this.ev('2fa.recovery_renewed', w.name, q, true); return { ok: true, codes }; }
   async sweep() { const t = this.now(); for (const p of ['admsess:', 'admdev:', 'admtick:']) for (const x of await this.all<{ exp: number }>(p)) if (x.v.exp <= t) await this.store.kvDel(x.k); }
 
   register(app: express.Express, admin: express.RequestHandler) {
     const lim = rateLimit({ windowMs: 15 * MIN, limit: 60, standardHeaders: true, legacyHeaders: false }); const ST: Record<string, number> = { locked: 429, bad_credentials: 401, bad_code: 401, ticket_expired: 410, not_allowed: 403, already_set: 409, key_changed: 409 }; const send = (r: express.Response, x: any) => r.status(x?.error ? ST[x.error] || 400 : 200).json(x); const w = (q: express.Request) => (q as any).admin as Who;
     app.use('/admin', (q, r, n) => { r.setHeader('Cache-Control', 'no-store'); if (String(q.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'http' && !/"https"/.test(String(q.headers['cf-visitor'] || ''))) return r.status(426).json({ error: 'https_required' }); n(); });
-    app.post('/admin/login', lim, async (q, r) => send(r, await this.first(q))); app.post('/admin/2fa/setup', lim, async (q, r) => send(r, await this.setup(q))); app.post('/admin/2fa/confirm', lim, async (q, r) => send(r, await this.confirm(q, r))); app.post('/admin/2fa/verify', lim, async (q, r) => send(r, await this.verify(q, r)));
+    app.post('/admin/login', lim, async (q, r) => send(r, await this.first(q, r))); app.post('/admin/2fa/setup', lim, async (q, r) => send(r, await this.setup(q))); app.post('/admin/2fa/confirm', lim, async (q, r) => send(r, await this.confirm(q, r))); app.post('/admin/2fa/verify', lim, async (q, r) => send(r, await this.verify(q, r)));
     app.get('/admin/security', admin, async (q, r) => r.json(await this.view(w(q))));
     app.post('/admin/security/logout', admin, async (q, r) => { await this.endWhere((s) => s.id === w(q).sid); await this.ev('session.logout', w(q).name, q, true); this.setSes(q, r, '', 0); r.json({ ok: true }); });
-    app.post('/admin/security/end-others', admin, async (q, r) => { const n = await this.endWhere((s) => s.id !== w(q).sid && (w(q).roles.includes('owner') || s.sub === w(q).sub)); await this.ev('session.end_others', w(q).name, q, true); r.json({ ok: true, n }); });
+    app.post('/admin/security/end-others', admin, async (q, r) => { const n = await this.endAndForget((s) => s.id !== w(q).sid && (w(q).roles.includes('owner') || s.sub === w(q).sub)); await this.ev('session.end_others', w(q).name, q, true); r.json({ ok: true, n }); });
     app.post('/admin/security/end-all', admin, async (q, r) => { const own = w(q).roles.includes('owner'), sub = w(q).sub; const n = await this.endWhere((s) => own || s.sub === sub); for (const x of await this.all<Dev>('admdev:')) if (own || x.v.sub === sub) await this.store.kvDel(x.k); await this.ev('session.end_all', w(q).name, q, true); this.setSes(q, r, '', 0); r.json({ ok: true, n }); });
-    app.post('/admin/security/session/:id/end', admin, async (q, r) => { const n = await this.endWhere((s) => s.id === q.params.id && (w(q).roles.includes('owner') || s.sub === w(q).sub)); if (n) await this.ev('session.end', w(q).name, q, true); r.status(n ? 200 : 404).json(n ? { ok: true } : { error: 'not_found' }); });
+    app.post('/admin/security/session/:id/end', admin, async (q, r) => { const n = await this.endAndForget((s) => s.id === q.params.id && (w(q).roles.includes('owner') || s.sub === w(q).sub)); if (n) await this.ev('session.end', w(q).name, q, true); r.status(n ? 200 : 404).json(n ? { ok: true } : { error: 'not_found' }); });
+    app.post('/admin/security/device/:id/forget', admin, async (q, r) => { const n = await this.forget((d) => d.id === q.params.id && (w(q).roles.includes('owner') || d.sub === w(q).sub)); if (n) await this.ev('device.forget', w(q).name, q, true); r.status(n ? 200 : 404).json(n ? { ok: true } : { error: 'not_found' }); });
     app.post('/admin/security/device/:id/revoke', admin, async (q, r) => { let n = 0; for (const x of await this.all<Dev>('admdev:')) if (x.v.id === q.params.id && (w(q).roles.includes('owner') || x.v.sub === w(q).sub)) { await this.store.kvDel(x.k); n++; } if (n) { await this.endWhere((s) => s.dev === q.params.id); await this.ev('device.revoke', w(q).name, q, true); } r.status(n ? 200 : 404).json(n ? { ok: true } : { error: 'not_found' }); });
     app.post('/admin/security/2fa/change', admin, lim, async (q, r) => send(r, await this.rotate(q, w(q)))); app.post('/admin/security/2fa/change-confirm', admin, lim, async (q, r) => send(r, await this.rotateConfirm(q, w(q)))); app.post('/admin/security/2fa/recovery', admin, lim, async (q, r) => send(r, await this.newRecovery(q, w(q))));
   }
