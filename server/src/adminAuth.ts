@@ -62,6 +62,8 @@ const hashPw = (pw: string, salt: string) => scryptSync(pw, salt, 32).toString('
 export class AdminAuth {
   private chain: Promise<unknown> = Promise.resolve();
   constructor(private store: Store, private secret: string, private legacyToken: string, private now: () => number = Date.now, private legacyOn = true) {}
+  /** V4.3.245: tanımlıysa yönetim API'sine YALNIZ 2FA'dan geçmiş sunucu oturumu girebilir; başlıkla gelen jeton/JWT hiç değerlendirilmez. */
+  session?: (req: express.Request) => Promise<{ name: string; roles: string[]; legacy: boolean; uid?: number; sid?: string } | null>;
   private lock<T>(f: () => Promise<T>): Promise<T> { const r = this.chain.then(f, f); this.chain = r.catch(() => undefined); return r; }
   async accounts() { return ((await this.store.kvList('admacct:')).map((x) => x.value as Acct)).map((a) => ({ uid: a.uid, name: a.name, roles: a.roles, disabled: !!a.disabled, createdAt: a.createdAt, by: a.by })); }
   private validRoles = (r: any): r is string[] => Array.isArray(r) && r.length > 0 && r.length <= 4 && r.every((x) => typeof x === 'string' && x in ROLES);
@@ -86,6 +88,7 @@ export class AdminAuth {
     await this.store.kvPut(fk, { n: 0, until: 0 }); const exp = this.now() + 8 * 3600_000; return { token: jwt.sign({ adm: a!.name, typ: 'admin' }, this.secret, { expiresIn: '8h' }), roles: a!.roles, exp };
   }
   async who(req: express.Request): Promise<{ name: string; roles: string[]; legacy: boolean; uid?: number } | null> {
+    if (this.session) return this.session(req);
     const tk = String(req.headers.authorization || '').replace(/^Bearer /, '');
     if (tk) { try { const p: any = jwt.verify(tk, this.secret); if (p.typ !== 'admin') return null; const a = (await this.store.kvGet(`admacct:${p.adm}`)) as Acct | undefined; if (!a || a.disabled) return null; return { name: a.name, roles: a.roles, legacy: false, uid: a.uid }; } catch { return null; } }
     const lt = String(req.headers['x-admin-token'] || ''); if (this.legacyOn && this.legacyToken && lt.length === this.legacyToken.length && timingSafeEqual(Buffer.from(lt), Buffer.from(this.legacyToken))) return { name: 'legacy-token', roles: ['owner'], legacy: true };
@@ -95,8 +98,8 @@ export class AdminAuth {
   middleware(): express.RequestHandler {
     return async (req, res, next) => {
       const path = req.originalUrl.split('?')[0]; const perm = permFor(req.method, path); const w = await this.who(req);
-      const log = (status: number) => this.audit({ admin: w?.name || 'anon', roles: w?.roles || [], legacy: !!w?.legacy, method: req.method, path, perm: String(perm), status, body: req.method === 'GET' ? undefined : redact(req.body) });
-      if (!w) { res.on('finish', () => void log(res.statusCode)); return res.status(w === null && (req.headers.authorization || req.headers['x-admin-token']) ? 403 : 401).json({ error: 'forbidden' }); }
+      const log = (status: number) => this.audit({ admin: w?.name || 'anon', roles: w?.roles || [], legacy: !!w?.legacy, method: req.method, path, perm: String(perm), status, body: req.method === 'GET' || path.startsWith('/admin/security') ? undefined /* doğrulama kodu günlüğe yazılmaz */ : redact(req.body) });
+      if (!w) { res.on('finish', () => void log(res.statusCode)); return res.status(!this.session && (req.headers.authorization || req.headers['x-admin-token']) ? 403 : 401).json({ error: 'forbidden' }); }
       if (!(path === '/admin/me' || can(w.roles, perm))) { res.on('finish', () => void log(res.statusCode)); return res.status(403).json({ error: 'forbidden', need: String(perm) }); }
       (req as any).admin = w; if (req.method !== 'GET' || w.legacy) res.on('finish', () => void log(res.statusCode)); next();
     };

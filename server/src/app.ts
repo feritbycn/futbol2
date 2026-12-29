@@ -125,6 +125,7 @@ import express from 'express';
 import http from 'http';
 import cors from 'cors';
 import helmet from 'helmet';
+import { AdminSecurity } from './adminSecurity';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
@@ -139,7 +140,7 @@ import { registerClanApply, certList } from './clanApplyRoutes';
 import { registerClan } from './clanRoutes';
 import { GoogleKeys, KeyProvider } from './ssv';
 
-export interface Cfg { /** V4.3.244: ilk kurulumdaki reklam planı (yoksa tüm reklamlar açık). Yönetim panelindeki kayıt önceliklidir. */ adPlan?: AdDefault; /** false: klan savaşı maçları anında sonuçlanır (yalnız test) */ warLive?: boolean; founderIds?: number[]; legacyDirectBan?: boolean; oauth?: import('./oauth').OAuthCfg; adminLegacy?: boolean; fcmSender?: FcmSender; playVerifier?: PlayVerifier; jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number; botWaitMs?: number; workerId?: string; leaseMs?: number; tickMs?: number }
+export interface Cfg { /** V4.3.245: yönetim panelinde zorunlu 2FA + sunucu oturumu. Üretimde HER ZAMAN açıktır (kapatılamaz). */ admin2fa?: boolean; /** V4.3.244: ilk kurulumdaki reklam planı (yoksa tüm reklamlar açık). Yönetim panelindeki kayıt önceliklidir. */ adPlan?: AdDefault; /** false: klan savaşı maçları anında sonuçlanır (yalnız test) */ warLive?: boolean; founderIds?: number[]; legacyDirectBan?: boolean; oauth?: import('./oauth').OAuthCfg; adminLegacy?: boolean; fcmSender?: FcmSender; playVerifier?: PlayVerifier; jwtSecret: string; adminToken: string; now?: () => number; ssvKeys?: KeyProvider; adUnit?: string; discTest?: boolean; apiLimit?: number; botWaitMs?: number; workerId?: string; leaseMs?: number; tickMs?: number }
 const NAME_RE = /^[\p{L}\p{N}_.]{3,16}$/u;
 
 /** Sunucu, kulüp kadrosunu KENDİ üretir (istemci kadro gönderemez) → hile engeli. */
@@ -185,7 +186,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.244' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.245' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -254,15 +255,19 @@ export function createApp(store: Store, cfg: Cfg) {
 
   // --- Admin ---
   const adminAuth = new AdminAuth(store, cfg.jwtSecret, cfg.adminToken, cfg.now || Date.now, cfg.adminLegacy !== false); const admin = adminAuth.middleware(); // RBAC + denetim kaydı (ADMIN_TOKEN yalnız acil/ilk kurulum, kapatılabilir)
+  /* V4.3.245: 2FA + cihaz + oturum. Üretimde koşulsuz zorunludur; yalnız otomatik test ortamı (vitest) eski jeton başlığını kullanabilir. */
+  const admin2fa = process.env.NODE_ENV === 'production' || (cfg.admin2fa ?? !process.env.VITEST);
+  const adminSec = new AdminSecurity(store, adminAuth, { key: cfg.jwtSecret, legacyToken: cfg.adminLegacy === false ? '' : cfg.adminToken, now: cfg.now, notify: async (text) => { await adminFeed.push('security', text, 'sessions'); for (const f of await roles.founderIds()) await pushRef?.notify(f, `admsec:${(cfg.now || Date.now)()}`, { tpl: 'adminSec', go: '', params: { name: text }, ack: true }).catch(() => undefined); } });
+  if (admin2fa) { adminAuth.session = (q) => adminSec.who(q); adminSec.register(app, admin); setInterval(() => void adminSec.sweep().catch(() => undefined), 3600_000).unref(); }
   app.get('/admin/users', admin, async (q, r) => { /* V4.3.125: sayfalı (limit ≤ 1000, after=id imleci) + doğru toplam; parametre yoksa eski davranış gibi tümü */ const lim = q.query.limit === undefined ? 0 : Math.max(1, Math.min(1000, Number(q.query.limit) || 100)); const rows = lim ? await store.listUsersPage({ afterId: q.query.after ? Number(q.query.after) : undefined, limit: lim }) : await store.listUsers(); const c = await store.countUsers(); r.json(lim ? { total: c.total, items: rows.map((u) => ({ id: u.id, username: u.username, banned: u.banned, guest: u.guest, createdAt: u.createdAt })), next: rows.length === lim ? rows[rows.length - 1].id : null } : rows.map((u) => ({ id: u.id, username: u.username, banned: u.banned, guest: u.guest, createdAt: u.createdAt }))); });
   app.post('/admin/ban/:id', admin, async (q, r) => { if (!cfg.legacyDirectBan) return r.status(409).json({ error: 'case_required', hint: 'Hesap yasağı yalnız kurucu onaylı ceza vakasıyla uygulanır.' }); await store.ban(Number(q.params.id), !!q.body?.banned); if (q.body?.banned) kick(Number(q.params.id)); r.json({ ok: true }); });
   // ---- yönetici hesapları (RBAC): giriş, roller, hesap yönetimi, denetim geçmişi
   const admErr = (r: any) => (r && r.error ? ({ locked: 429, bad_credentials: 401, exists: 409, not_found: 404 } as Record<string, number>)[r.error] || 400 : 200);
-  app.post('/admin/login', async (q, r) => { const o: any = await adminAuth.login(String(q.body?.name || ''), String(q.body?.password || '')); await adminAuth.audit({ admin: String(q.body?.name || '').slice(0, 32).toLowerCase(), roles: [], legacy: false, method: 'POST', path: '/admin/login', perm: 'login', status: admErr(o) }); r.status(admErr(o)).json(o); });
+  if (!admin2fa) app.post('/admin/login', async (q, r) => { const o: any = await adminAuth.login(String(q.body?.name || ''), String(q.body?.password || '')); await adminAuth.audit({ admin: String(q.body?.name || '').slice(0, 32).toLowerCase(), roles: [], legacy: false, method: 'POST', path: '/admin/login', perm: 'login', status: admErr(o) }); r.status(admErr(o)).json(o); });
   app.get('/admin/me', admin, async (q, r) => r.json({ uid: (q as any).admin.uid || null, name: (q as any).admin.name, roles: (q as any).admin.roles, legacy: (q as any).admin.legacy, perms: ROLES }));
   app.get('/admin/accounts', admin, async (_q, r) => r.json({ accounts: await adminAuth.accounts(), roles: Object.keys(ROLES) }));
   app.post('/admin/accounts', admin, async (q, r) => { const o: any = await adminAuth.create((q as any).admin.name, q.body || {}); r.status(admErr(o)).json(o); });
-  app.put('/admin/accounts/:name', admin, async (q, r) => { const o: any = await adminAuth.update(String(q.params.name), q.body || {}); r.status(admErr(o)).json(o); });
+  app.put('/admin/accounts/:name', admin, async (q, r) => { const o: any = await adminAuth.update(String(q.params.name), q.body || {}); if (o.ok && (q.body?.password !== undefined || q.body?.disabled || q.body?.roles)) await adminSec.endAccount(String(q.params.name), (q as any).admin.sid); r.status(admErr(o)).json(o); });
   app.get('/admin/admin-audit', admin, async (q, r) => r.json(await adminAuth.auditList(Number(q.query.before) || undefined, Number(q.query.limit) || 50)));
   app.get('/admin/audit-search', admin, async (q, r) => { const g = (k: string) => (q.query[k] === undefined ? undefined : String(q.query[k])); const w = (q as any).admin; const lg = g('role') === undefined && g('currentRole') === undefined; void lg;
     const cur = g('currentRole'); const res = await adminAuth.auditSearch({ q: g('q'), actor: g('actor'), role: g('role'), target: g('target'), cat: g('cat'), action: g('action'), result: g('result'), caseId: g('caseId'), src: g('src'), sanction: g('sanction'), from: g('from') ? Number(g('from')) : undefined, to: g('to') ? Number(g('to')) : undefined, changed: g('changed') === undefined ? undefined : g('changed') === '1', before: g('before') ? Number(g('before')) : undefined, limit: Number(g('limit')) || 50 });
@@ -685,7 +690,7 @@ export function createApp(store: Store, cfg: Cfg) {
     /* V4.3.167: savaş bitince iki klanın tüm gerçek üyelerine "hazır ver" bildirimi (yeni savaşa hazır olunması için); savaş başına üye başına tek kez */
     for (const cid of [w.a, w.b]) { const cl = await clans.getPublic(cid as number); for (const u of Object.keys(cl?.members || {}).map(Number).filter((x) => x > 0)) await push.notify(u, `wready:${w.id}:${u}`, { tpl: 'clanWarReady', go: 'clan/wars', params: {} }); } };
   /* V4.3.193: ücretli otomatik savaş — savaş motoru bağlantıları, bildirimler, bakım */
-  autoWar.build = 'V4.3.244'; autoWar.warOf = async (cid, wid) => { const w = await war.log.get(wid); if (w) return w.status === 'done' ? 'done' : 'live'; return (await war.log.sums(cid)).some((x) => x.i === wid) ? 'done' : 'none'; }; autoWar.liveWars = () => war.paidLive(); autoWar.reservedOf = (cid) => war.paidReserved(cid); autoWar.nameOf = async (u) => dnames.name(u, (await store.byId(u))?.username || `#${u}`); autoWar.credit = async (u, id, n, why) => opsRef?.refundDiamonds(u, id, n, why); autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
+  autoWar.build = 'V4.3.245'; autoWar.warOf = async (cid, wid) => { const w = await war.log.get(wid); if (w) return w.status === 'done' ? 'done' : 'live'; return (await war.log.sums(cid)).some((x) => x.i === wid) ? 'done' : 'none'; }; autoWar.liveWars = () => war.paidLive(); autoWar.reservedOf = (cid) => war.paidReserved(cid); autoWar.nameOf = async (u) => dnames.name(u, (await store.byId(u))?.username || `#${u}`); autoWar.credit = async (u, id, n, why) => opsRef?.refundDiamonds(u, id, n, why); autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
   war.paidHook = { active: () => autoWar.activeClans(), consume: (cid, wid) => autoWar.consume(cid, wid), rights: (cid) => autoWar.rights(cid), status: (cid, code, extra) => autoWar.setWhy(cid, code, extra) };
   { const prev = war.onWarDone; war.onWarDone = async (w) => { /* sayaç önce: yavaş/takılan bildirim yenilemeyi bekletmesin */ for (const [on, cid] of [[w.aw?.a, w.a], [w.aw?.b, w.b]] as const) if (on) try { await autoWar.complete(cid, w.id); } catch (e) { console.error('[autowar] complete', cid, w.id, e); } try { await prev?.(w); } finally { try { void Promise.resolve(war.paidTick()).catch(() => undefined); } catch { /* sayaç hatası savaş sonucunu bozmaz */ } } }; }
   { const t = setInterval(() => { void (async () => { try { await autoWar.tick(); } catch (e) { console.error('auto-war-paid', e); } try { await war.paidTick(); } catch (e) { console.error('auto-war-paid', e); } })(); }, 15_000); (t as any).unref?.(); }

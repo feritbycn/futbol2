@@ -46,7 +46,7 @@ describe('admin ops HTTP', () => {
   });
   it('klasik ayar paneli konsola gömülebilir (frame-ancestors self) ve konsol kendisi gömülemez', async () => {
     const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain("sessionStorage.getItem('adm.tok')");
+    const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain('S={};enter()');
     const c = await fetch(base + '/yonetim'); expect(c.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(await c.text()).toContain('/yonetim/klasik'); server.close();
   });
 });
@@ -65,7 +65,7 @@ describe('yönetim konsolu sayfası', () => {
   });
   it('klasik ayar paneli konsola gömülebilir (frame-ancestors self) ve konsol kendisi gömülemez', async () => {
     const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain("sessionStorage.getItem('adm.tok')");
+    const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain('S={};enter()');
     const c = await fetch(base + '/yonetim'); expect(c.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(await c.text()).toContain('/yonetim/klasik'); server.close();
   });
 });
@@ -84,7 +84,7 @@ describe('yönetim: şüpheli zenginleştirme + yasaklılar', () => {
   });
   it('klasik ayar paneli konsola gömülebilir (frame-ancestors self) ve konsol kendisi gömülemez', async () => {
     const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain("sessionStorage.getItem('adm.tok')");
+    const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain('S={};enter()');
     const c = await fetch(base + '/yonetim'); expect(c.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(await c.text()).toContain('/yonetim/klasik'); server.close();
   });
 });
@@ -105,7 +105,7 @@ describe('yönetim: aktif sayaçları, loglar, saat', () => {
   });
   it('klasik ayar paneli konsola gömülebilir (frame-ancestors self) ve konsol kendisi gömülemez', async () => {
     const { server } = createApp(new MemoryStore(), { jwtSecret: 'k'.repeat(32), adminToken: 'bootstrap-token', legacyDirectBan: true }) as any; await new Promise<void>((r) => server.listen(0, r)); const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain("sessionStorage.getItem('adm.tok')");
+    const k = await fetch(base + '/yonetim/klasik'); expect(k.status).toBe(200); expect(k.headers.get('content-security-policy')).toContain("frame-ancestors 'self'"); expect(await k.text()).toContain('S={};enter()');
     const c = await fetch(base + '/yonetim'); expect(c.headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(await c.text()).toContain('/yonetim/klasik'); server.close();
   });
 });

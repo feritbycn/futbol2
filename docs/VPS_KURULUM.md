@@ -11,6 +11,10 @@
 8. **Yedek**: `docker compose exec db pg_dump -U fi fi | gzip > yedek-$(date +%F).sql.gz` (cron ile günlük). Geri yükleme: `gunzip -c yedek.sql.gz | docker compose exec -T db psql -U fi fi`.
 9. **Güncelleme**: `git pull && docker compose up -d --build`.
 10. **Taşıma (VPS değişimi)**: eski sunucuda yedek al → yeni sunucuda 1–6 → yedeği geri yükle → DNS'i yeni IP'ye çevir. İstemci yalnızca alan adını kullandığı için **uygulamayı yeniden yayınlamak gerekmez**.
-11. **İzleme**: `docker compose logs -f server`; yönetim paneli için `admin-panel/index.html`'i tarayıcıda aç (ADMIN_TOKEN gerekir; panelin kendisini herkese açık yayınlama).
+11. **İzleme**: `docker compose logs -f server`; yönetim paneli `https://<sunucu>/yonetim` adresindedir.
+    - V4.3.245'ten itibaren giriş: parola (veya ADMIN_TOKEN) → doğrulama uygulamasındaki 6 haneli kod. Güncellemeden sonraki İLK girişte QR kurulumu istenir; güncellemenin hemen ardından yap ve 10 kurtarma kodunu sakla.
+    - `x-admin-token` başlığıyla doğrudan yönetim API'si çağrısı artık kabul edilmez.
+    - 2FA gizli anahtarı `JWT_SECRET`'tan türetilen anahtarla şifrelidir: `JWT_SECRET` değişirse aşağıdaki sıfırlama gerekir.
+    - Telefon ve kurtarma kodları birlikte kaybolursa (yalnız SSH erişimiyle): `docker compose exec server npx tsx src/admin2faReset.ts EVET`. Girişi atlatmaz; sonraki girişte parola + yeni QR kurulumu ister.
 
 **Bilinen eksikler**: Redis bağlantısı henüz kodda kullanılmıyor (ölçekleme için ayrıldı); canlı maç durumu sunucu belleğinde — sunucu yeniden başlarsa devam eden maçlar kaybolur; Google/Apple girişi, FCM, Play Billing sunucu doğrulaması yazılmadı.
