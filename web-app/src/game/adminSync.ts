@@ -1,7 +1,7 @@
 /** Yönetim köprüsü: profil eşitleme, otomatik yedek, yönerge (yönetici düzenlemesi) uygulama, bütünlük bayrakları.
  *  Yalnız çevrimiçi oturum açıkken çalışır. Hata oyunu asla durdurmaz. Yönergeler idempotent (id ile) ve tek sefer onaylanır. */
 import type { Save } from './state';
-import { takeEarn, hintGain } from './earnLog';
+import { takeEarn, takeSpent, noteSpend, hintGain } from './earnLog';
 import { skewMs, takeJumps, isSynced } from './trustedTime';
 import * as MG from './memguard';
 import { isSyncLocked } from './cloudsave';
@@ -54,7 +54,7 @@ let busy = false;
 /** Yarım kalan ödenmiş satın almalar ve (açıksa) Play Integrity denetimi: eşitlemeden sonra, oyunu bekletmeden. */
 async function after() { try { await (await import('./playBilling')).recover(); } catch { /* sonraki eşitlemede */ } try { await (await import('./integrity')).attest(); } catch { /* oyun etkilenmez */ } }
 const modelOf = (): string | undefined => { try { const j = JSON.parse((globalThis as any).FIGuard?.info?.() || 'null'); const m = [j?.manufacturer, j?.model].filter(Boolean).join(' '); return m ? m.slice(0, 60) : undefined; } catch { return undefined; } };
-function summary(s: Save) { const a: any = s; const sc = scan(); return { deviceId: deviceId(), appVersion: String((import.meta as any).env?.VITE_APP_VERSION || '').slice(0, 20), platform: (globalThis as any).Capacitor?.getPlatform?.() || 'web', model: modelOf(), username: s.username, club: s.club?.name, money: Math.max(0, Math.trunc(s.money || 0)), diamonds: Math.max(0, Math.trunc(s.diamonds || 0)), gold: Math.max(0, Math.trunc(a.gold || 0)), level: s.managerLevel, xp: s.xp, seasonDay: s.season, players: s.players?.length, flags: [...sc.flags, ...(sc.sig ? [`sig:${sc.sig}`] : [])].slice(0, 8), earn: takeEarn(), ...(isSynced() ? { skewMs: skewMs(), clockJumps: takeJumps() } : {}) }; }
+function summary(s: Save) { const a: any = s; const sc = scan(); return { deviceId: deviceId(), appVersion: String((import.meta as any).env?.VITE_APP_VERSION || '').slice(0, 20), platform: (globalThis as any).Capacitor?.getPlatform?.() || 'web', model: modelOf(), username: s.username, club: s.club?.name, money: Math.max(0, Math.trunc(s.money || 0)), diamonds: Math.max(0, Math.trunc(s.diamonds || 0)), gold: Math.max(0, Math.trunc(a.gold || 0)), level: s.managerLevel, xp: s.xp, seasonDay: s.season, players: s.players?.length, flags: [...sc.flags, ...(sc.sig ? [`sig:${sc.sig}`] : [])].slice(0, 8), earn: takeEarn(), spent: takeSpent(), ...(isSynced() ? { skewMs: skewMs(), clockJumps: takeJumps() } : {}) }; }
 /** Takım adı/arma/renk değişince sunucudaki kulüp kaydını güncelle: sıralama, arkadaş, klan ve sohbette görünen ad bu kayıttan gelir. */
 let lastClubSig = '', lastCrestSig = '', lastClubOwner = '';
 async function pushClub(api: any, s: Save) {
@@ -78,7 +78,7 @@ export async function syncNow(): Promise<boolean> {
     await pushClub(scopedApi, s); if (!active()) return false;
     try { const c = await api<any>('GET', '/api/clan/me'); if (c.ok && c.data && 'clan' in c.data) { const C = await import('./club'); if (!active()) return false; const k = c.data.clan; const cur: any = s.clan; if (String(cur?.id || '') !== String(k?.id || '') || cur?.crest !== k?.crest) useStore.getState().mutate((x: any) => C.syncClan(x, k ? { id: k.id, name: k.name, tag: k.tag, crest: k.crest, memberCount: k.memberCount ?? Object.keys(k.members || {}).length, leaderId: k.leaderId } : null)); } } catch { /* sonraki eşitlemede */ } // üst bölümdeki klan adı, klan ekranı açılmadan da günceldir
     try { await (await import('./autoWar')).applyDebits(); } catch { /* Otomatik Savaş düşümü eşitlemeyi engellemez */ }
-    if (!active()) return false; await sendLedger(); /* V4.3.247: kazanç önce kanıtıyla (finans defteri) gider, bakiye sonra */ if (!active()) return false; const r = await api<any>('POST', '/api/me/ops/sync', summary(useStore.getState().save || s)); if (active() && r.ok && Array.isArray(r.data?.directives)) await applyDirectives(r.data.directives); if (active()) void after(); return r.ok;
+    if (!active()) return false; await sendLedger(); /* V4.3.247: kazanç önce kanıtıyla (finans defteri) gider, bakiye sonra */ if (!active()) return false; const sum = summary(useStore.getState().save || s); const r = await api<any>('POST', '/api/me/ops/sync', sum); if (!r.ok) for (const [k, n] of Object.entries(sum.spent)) noteSpend(k, n); if (active() && r.ok && Array.isArray(r.data?.directives)) await applyDirectives(r.data.directives); if (active()) void after(); return r.ok;
   } catch { return false; } finally { busy = false; tried = true; }
 }
 /** Deftere yeni gelir/gider yazıldıysa kaydı hemen yükler; sunucu gelirleri bununla doğrular (en sık 45 sn'de bir). */

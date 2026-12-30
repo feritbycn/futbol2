@@ -1,3 +1,4 @@
+import { noteSpend } from './earnLog';
 import { newSave, world, type Save } from './state';
 import { shortOf, DEFAULT_ECONOMY } from '@fi/shared';
 import { LIVE } from './live';
@@ -44,7 +45,7 @@ export function createTeam(s: Save, o: NewTeamOpts): { ok: true; id: string } | 
   const ns: any = newSave({ lang: s.lang, username: s.username, guest: s.guest, email: s.email, club: { name: nm, short: (o.short || shortOf(nm)).toUpperCase().slice(0, 4), country: o.country, leagueId: lg.id, gender: o.gender, colors: o.colors, emblem: o.emblem, stadiumName: o.stadiumName || `${nm} Arena`, slogan: o.slogan || '' } as any });
   ns.club.logo = o.logo || undefined; ns.logoChanges = 0; ns.rt = true; ns.money = NEW_TEAM.money; ns.fans = NEW_TEAM.fans; ns.morale = NEW_TEAM.morale; ns.seasonStarted = false;
   if (ns.eco) { ns.eco.money = NEW_TEAM.money; ns.eco.fans = NEW_TEAM.fans; ns.eco.hist = [NEW_TEAM.fans]; ns.eco.sat = NEW_TEAM.sat; ns.eco.rep = NEW_TEAM.rep; ns.eco.repParts = { ...ns.eco.repParts, success: NEW_TEAM.rep, fans: NEW_TEAM.rep, intl: NEW_TEAM.rep }; if (ns.eco.seasonStart) { ns.eco.seasonStart.money = NEW_TEAM.money; ns.eco.seasonStart.fans = NEW_TEAM.fans; ns.eco.seasonStart.rep = NEW_TEAM.rep; } }
-  s.diamonds -= c.fee; if (c.fee) t.feePaid = true; t.seq += 1; const id = `T${t.seq}`;
+  s.diamonds -= c.fee; noteSpend('d_team', c.fee); if (c.fee) t.feePaid = true; t.seq += 1; const id = `T${t.seq}`;
   t.stash[t.active] = takeTeam(x); clearTeam(x); const nt = takeTeam(ns); Object.assign(x, nt); t.active = id; t.list.push(ref(s, id)); x.teams = t; return { ok: true, id };
 }
 export const startBudget = DEFAULT_ECONOMY.startBudget;

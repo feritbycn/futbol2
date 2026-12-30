@@ -1,4 +1,5 @@
 // V4.3.193: Otomatik Savaş istemci yardımcıları. Kişisel elmas düşümü sunucunun açtığı "bekleyen düşüm" kaydıyla bir kez uygulanır.
+import { noteSpend } from './earnLog';
 import { api } from './online';
 import { useStore } from './store';
 
@@ -28,7 +29,7 @@ export async function applyDebits(): Promise<number> {
     for (let i = 0; i < 40; i++) { // uzun süre çevrimdışı kalan hesapta 50'den fazla düşüm bekleyebilir: sırayla işlenir
       const r = await api<any>('GET', '/api/autowar/debits'); if (!r.ok || !Array.isArray(r.data?.items) || !r.data.items.length) break; const done: string[] = [];
       for (const d of (r.data.items as { id: string; amount: number }[]).slice(0, 50)) {
-        useStore.getState().mutate((s: any) => { const ap: Record<string, number> = (s.awDeb ||= {}); if (ap[d.id]) return; ap[d.id] = 1; s.diamonds = Math.max(0, (s.diamonds ?? 0) - Math.max(0, Math.floor(d.amount))); }); done.push(d.id);
+        useStore.getState().mutate((s: any) => { const ap: Record<string, number> = (s.awDeb ||= {}); if (ap[d.id]) return; ap[d.id] = 1; s.diamonds = Math.max(0, (s.diamonds ?? 0) - Math.max(0, Math.floor(d.amount))); noteSpend('d_autowar', Math.floor(d.amount)); }); done.push(d.id);
       }
       const a = await api<any>('POST', '/api/autowar/debits/ack', { ids: done }); if (!a.ok) break; n += done.length;
     }

@@ -12,13 +12,13 @@ const adm = { 'x-admin-token': 'adm' };
 
 describe('Aşama 15: açıklayıcı yönetim kayıtları', () => {
   it('HTTP 200 tek başına iş başarısı sayılmaz; reddedilenler anlaşılır etiketle', () => {
-    expect(outcomeOf(200)).toEqual({ label: 'HTTP 200', tone: 'info' }); expect(outcomeOf(409)).toMatchObject({ label: 'Reddedildi (409)', tone: 'bad' }); expect(outcomeOf(429).tone).toBe('warn'); expect(outcomeOf(500).tone).toBe('bad'); expect(outcomeOf(undefined).label).toBe('Bilinmiyor');
+    expect(outcomeOf(200)).toEqual({ label: 'İstek alındı', tone: 'info' }); expect(outcomeOf(409)).toMatchObject({ label: 'Reddedildi (409)', tone: 'bad' }); expect(outcomeOf(429).tone).toBe('warn'); expect(outcomeOf(500).tone).toBe('bad'); expect(outcomeOf(undefined).label).toBe('Bilinmiyor');
     const e = explainPlayerApi({ at: 1, m: 'POST', path: '/api/me/test-access/use', status: 409 }, 14); expect(e.note).toContain('Çakışma (409)'); expect(e.note).toContain('gerçek neden kaydedilmemiş'); expect(e.action).toBe('Sonraki maça geçme (test) isteği');
   });
   it('ekonomi hareketleri: nedeni yoksa açıkça yazılır; tüm kayıtlar Altın; elmas harcaması', () => {
-    const since = 2000; const a = explainEco({ k: 'money', d: -5928, from: 117566, to: 111638, at: 3000 }, since); expect(a.action).toBe('Kulüp bakiyesinden 5.928 Altın düşüldü'); expect(a.note).toBe('Harcama nedeni eski kayıtta yok'); expect(a.outcome.label).toBe('Hareket'); expect(a.detail).toBe('117.566 → 111.638');
+    const since = 2000; const a = explainEco({ k: 'money', d: -5928, from: 117566, to: 111638, at: 3000 }, since); expect(a.action).toBe('Kulüp bakiyesinden 5.928 Altın düşüldü'); expect(a.note).toBe('Harcamanın nedeni telefondan bildirilmedi'); expect(a.outcome.label).toBe('Hareket'); expect(a.detail).toBe('117.566 → 111.638');
     const old = explainEco({ k: 'money', d: -5928, from: 117566, to: 111638, at: 1000 }, since); expect(old.action).toBe('Kulüp bakiyesinden 5.928 Altın düşüldü'); expect(old.action).not.toContain('$');
-    const d = explainEco({ k: 'diamond', d: -35, from: 50, to: 15, at: 1 }, since); expect(d.action).toBe('35 elmas harcandı'); expect(d.note).toBe('İlişkili ürün eski kayıtta belirtilmemiş'); expect(explainEco({ k: 'gold', d: 3, from: 0, to: 3, at: 1, src: 'görev' }, since).note).toBe('Kaynak: görev');
+    const d = explainEco({ k: 'diamond', d: -35, from: 50, to: 15, at: 1 }, since); expect(d.action).toBe('35 elmas harcandı'); expect(d.note).toBe('Ne alındığı telefondan bildirilmedi'); expect(explainEco({ k: 'gold', d: 3, from: 0, to: 3, at: 1, src: 'görev' }, since).note).toBe('Kaynak: görev');
   });
   it('eski yönetim anahtarı (aktör yok) açıkça "kaydedilmemiş" der; gerekçe varsa gösterilir; gizli bilgi sızmaz', () => {
     const l = explainAdmin({ at: 5, admin: 'legacy', method: 'POST', path: '/admin/ops/ban/7', status: 200, legacy: true }); expect(l.actor).toBe('legacy_admin'); expect(l.note).toBe(LEGACY_NOTE); expect(LEGACY_NOTE).toContain('aktör kaydedilmemiş');
@@ -38,7 +38,7 @@ describe('Aşama 15: açıklayıcı yönetim kayıtları', () => {
     const u = (await j('POST', '/api/register', { password: 'sifre123' })).d; const h = { authorization: `Bearer ${u.token}` };
     await j('POST', '/api/me/scout/ad', { researchId: 'res-1', opId: 'op-aaaaaa', leftMs: 600_000 }, h); await j('POST', '/api/me/test-access/use', { key: 'k1' }, h); await store.kvPut(`elog:${u.user.id}`, [{ at: now, k: 'diamond', d: -35, from: 50, to: 15 }, { at: now + 1, k: 'money', d: -5928, from: 117566, to: 111638 }]);
     await new Promise((r) => setTimeout(r, 100)); const L = (await j('GET', `/admin/ops/logs?uid=${u.user.id}`, undefined, adm)).d; expect(L.rows.length).toBeGreaterThan(3); expect(L.rows.every((r: any) => r.ex && r.ex.eventId && r.ex.action)).toBe(true);
-    const sc = L.rows.find((r: any) => r.ex.type === 'scout.ad'); expect(sc.ex.action).toContain('Gözlemci reklamıyla'); expect(sc.ex.outcome.label).toBe('HTTP 200'); expect(sc.ex.tech.method).toBe('POST');
+    const sc = L.rows.find((r: any) => r.ex.type === 'scout.ad'); expect(sc.ex.action).toContain('Gözlemci reklamıyla'); expect(sc.ex.outcome.label).toBe('İstek alındı'); expect(sc.ex.tech.method).toBe('POST');
     const rj = L.rows.find((r: any) => r.ex.type === 'test.skip'); expect(rj.ex.outcome.tone).toBe('bad'); const el = L.rows.find((r: any) => r.ex.type === 'eco.diamond_out'); expect(el.ex.action).toBe('35 elmas harcandı');
     expect((await j('GET', `/admin/ops/logs?uid=${u.user.id}&type=eco`, undefined, adm)).d.rows.every((r: any) => r.ex.type.startsWith('eco'))).toBe(true); expect((await j('GET', `/admin/ops/logs?uid=${u.user.id}&outcome=bad`, undefined, adm)).d.rows.every((r: any) => r.ex.outcome.tone === 'bad')).toBe(true);
     const csv = (await j('GET', `/admin/ops/logs.csv?uid=${u.user.id}`, undefined, adm)).d as string; expect(csv).toContain('Açıklayıcı işlem'); expect(csv).toContain('35 elmas harcandı'); expect(csv.split('\r\n')[0]).toContain('Olay ID');

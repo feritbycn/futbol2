@@ -33,7 +33,7 @@ export function addXp(s: Save, src: string, key: string, now = Date.now()): { ok
   p.dayXp[dk] = used + g; p.xp = Math.min(PASS_LEVELS * XP_PER_LEVEL, p.xp + g); return { ok: true, gained: g };
 }
 export function buyPremium(s: Save, now = Date.now()): { ok: boolean; err?: string } {
-  const p = passOf(s, now); if (p.premium) return { ok: false, err: 'owned' }; if (!P.spend(s, PREMIUM_GOLD)) return { ok: false, err: 'no_gold' }; p.premium = true; return { ok: true };
+  const p = passOf(s, now); if (p.premium) return { ok: false, err: 'owned' }; if (!P.spend(s, PREMIUM_GOLD, 'd_pass')) return { ok: false, err: 'no_gold' }; p.premium = true; return { ok: true };
 }
 /** Talep: idempotent; premium sonradan alan, eriştiği seviyelerin premium ödüllerini de alabilir; süre bitince talep edilmemiş ödül politikası: bitişten sonra 7 gün (grace) içinde ayrıca talep edilebilir. */
 export const GRACE_MS = 7 * DAY_MS;

@@ -71,7 +71,7 @@ export function grantCupReward(s: Save): Coach | null {
 export const winPct = (r: CoachRec) => (r.m ? Math.round((r.w / r.m) * 100) : 0);
 export function packInfo(t: CoachPackType) { const d = COACH_PACKS[t]; return { ...d, version: COACH_PACK_VERSION, tableTxt: 'yıldız oranları paket açılmadan önce gösterilir' }; }
 export function buyPack(s: Save, type: CoachPackType, quotedCost?: number): { ok: boolean; err?: string; pack?: CoachPack } {
-  const d = COACH_PACKS[type]; if (!d) return { ok: false, err: 'unknown' }; if (quotedCost != null && quotedCost !== d.cost) return { ok: false, err: 'price_changed' }; if (!P.spend(s, d.cost)) return { ok: false, err: 'no_gold' };
+  const d = COACH_PACKS[type]; if (!d) return { ok: false, err: 'unknown' }; if (quotedCost != null && quotedCost !== d.cost) return { ok: false, err: 'price_changed' }; if (!P.spend(s, d.cost, 'd_coachpack')) return { ok: false, err: 'no_gold' };
   const st = coachSt(s); const pk: CoachPack = { id: `CP-${s.username}-${++st.seq}`, type, cost: d.cost, version: COACH_PACK_VERSION }; st.inv.push(pk); return { ok: true, pack: pk };
 }
 /** Paket açma idempotent: aynı paket kimliği aynı kartı verir, ikinci açma reddedilir. */

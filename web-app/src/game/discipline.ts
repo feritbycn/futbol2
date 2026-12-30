@@ -1,3 +1,4 @@
+import { noteSpend } from './earnLog';
 import * as IR from './injuryRt';
 // Disiplin Merkezi: ceza kayıtları, reklamla azaltma, mağaza ürünleri, itiraz. Ücretsiz kariyer yerel kayıtta tutulur
 // (sunucu doğrulaması YOK; klan/resmi mod ayrımı için bkz. docs). Reklam akışı SDK bağlanana kadar TEST reklamıdır.
@@ -64,7 +65,7 @@ export const newTx = () => `tx${Date.now().toString(36)}${Math.random().toString
 export function buyProduct(s: Save, product: S.ProductId, tx?: string, qty = 1): R {
   if (txSeen(s, tx)) return { ok: true, info: { replay: true } };
   const cfg = cfgOf(s); if (!cfg.enabled[product]) return { ok: false, err: 'disabled' }; const n = Math.min(99, Math.max(1, Math.floor(qty) || 1)); const unit = cfg.prices[product]; const price = unit * n; if (s.diamonds < price) return { ok: false, err: 'common.insufficient' };
-  s.diamonds -= price; const iv = disc(s).inv; iv[product] = (iv[product] || 0) + n; txMark(s, tx); log(s, { ty: 'buy', msg: n > 1 ? `${product} x${n}` : product, diamonds: price, p: { price, qty: n } }); return { ok: true, info: { price, qty: n } };
+  s.diamonds -= price; noteSpend('d_disc', price); const iv = disc(s).inv; iv[product] = (iv[product] || 0) + n; txMark(s, tx); log(s, { ty: 'buy', msg: n > 1 ? `${product} x${n}` : product, diamonds: price, p: { price, qty: n } }); return { ok: true, info: { price, qty: n } };
 }
 export function openPack(s: Save, tx?: string): R {
   if (txSeen(s, tx)) return { ok: true, info: { replay: true } }; const d = disc(s); if (d.inv.disciplinePack <= 0) return { ok: false, err: 'none_owned' }; d.inv.disciplinePack--; txMark(s, tx); for (const [k, n] of Object.entries(S.PACK_CONTENT)) d.inv[k as S.ProductId] = (d.inv[k as S.ProductId] || 0) + (n as number); log(s, { ty: 'pack', msg: 'open' }); return { ok: true };

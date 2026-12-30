@@ -1,7 +1,7 @@
 // Yönetim operasyonları: oyuncu profili/telemetri, yedek-geri yükleme, yönerge (directive) kuyruğu, şüpheli kayıtlar, cihaz taşıma, yasaklı kelime.
 // DÜRÜST SINIR: oyun ilerlemesi (TL/elmas/seviye/eşya) cihazdadır. Sunucu, istemcinin gönderdiği özeti ve yedeği saklar; yönetici düzenlemesi "yönerge" olarak
 // kuyruğa girer ve oyun bir sonraki açılışta/girişte uygular (idempotent, id ile). Sunucu-otoriter değerler (seviye kaydı, defter, klan, satın alma) doğrudan değişir.
-import { explainApi, explainAdmin, explainAuth, explainSuspect, explainEco, explainPlayerApi, type Explained, enrichRow, istRange, stripRaw } from './logExplain';
+import { explainApi, explainAdmin, explainAuth, explainSuspect, explainEco, explainPlayerApi, type Explained, enrichRow, istRange, stripRaw, isBackground } from './logExplain';
 import type { Store } from './store';
 import { setBannedWords } from './chatSafety';
 import * as S from '@fi/shared';
@@ -11,7 +11,9 @@ export interface OpsCfg {
   keepDaily: number; keepIntraday: number; backupMinGapMs: number; enforceClanLevel: boolean; clanMinLevel: number; allowedSigs: string[]; maxClockSkewMs: number;
 }
 export const DEFAULT_OPS: OpsCfg = { maxGainMoney: 5_000_000, maxGainDiamond: 5_000, maxGainGold: 3_000, maxLevelJump: 3, maxMoneyAbs: 50_000_000_000, maxDiamondAbs: 100_000_000, maxDiaDay: 1_000, keepDaily: 30, keepIntraday: 6, backupMinGapMs: 3 * 60_000, enforceClanLevel: true, clanMinLevel: 5, allowedSigs: [], maxClockSkewMs: 300_000 };
-export interface SyncIn { deviceId?: string; appVersion?: string; platform?: string; username?: string; club?: string; money?: number; diamonds?: number; gold?: number; level?: number; xp?: number; seasonDay?: number; players?: number; flags?: string[]; model?: string; earn?: Record<string, number>; skewMs?: number; clockJumps?: number }
+export interface SyncIn { deviceId?: string; appVersion?: string; platform?: string; username?: string; club?: string; money?: number; diamonds?: number; gold?: number; level?: number; xp?: number; seasonDay?: number; players?: number; flags?: string[]; model?: string; earn?: Record<string, number>; skewMs?: number; clockJumps?: number; /** V4.3.257: bu aralıkta elmas nereye harcandı (yalnız günlük açıklaması) */ spent?: Record<string, number> }
+/** Günlük için defter özeti: son görülen satır ve henüz açıklanmamış net tutarlar. */
+interface LogWhy { career: number; last: number; m: Record<string, number> }
 export interface Profile extends SyncIn { uid: number; at: number; firstSeen: number }
 import { isLegitSrc, type DonBank } from './donSrc';
 import { applySync as trustSync, adminTrustPatch } from './trust';
@@ -63,7 +65,7 @@ export class PlayerOps {
       }
       let held = 0; if (this.audit && diamonds !== undefined) { if ((await this.audit.sync(uid, diamonds, prev)) > 0) flagged++; held = n0q(await this.store.kvGet(`diaudit:${uid}`)); } /* V4.3.248: miktara değil, sunucudaki karşılığına bakılır */
       if (prev) { const ev: EconEv[] = []; const top = Object.entries(cur.earn || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k}:${v}`).join(', ');
-        for (const [k, a, b] of [['money', prev.money, money], ['diamond', prev.diamonds, diamonds], ['gold', prev.gold, gold], ['level', prev.level, level]] as const) if (a !== undefined && b !== undefined && a !== b) ev.push({ at: t, k, d: b - a, from: a, to: b, src: b > a ? top || undefined : undefined });
+        for (const [k, a, b] of [['money', prev.money, money], ['diamond', prev.diamonds, diamonds], ['gold', prev.gold, gold], ['level', prev.level, level]] as const) if (a !== undefined && b !== undefined && a !== b) ev.push({ at: t, k, d: b - a, from: a, to: b, src: k === 'money' ? (await this.takeWhy(uid, b - a)) || (b > a ? top || undefined : undefined) : k === 'diamond' && b < a ? spentSrc(p.spent) : b > a ? top || undefined : undefined });
         if (ev.length) await this.store.kvUpdate<EconEv[]>(`elog:${uid}`, (c) => [...(c || []), ...ev].slice(-400)); }
       let gainOk = 0; /* bağış havuzu yalnız sunucunun kabul ettiği (karantinasız) artış kadar büyüyebilir */
       if (money !== undefined) { /* V4.3.125: istemci bakiyesi doğrulanmadan harcanamaz — sınırlı izin, fazlası karantina + yönetici güvenlik kaydı */ const open = (await this.store.kvList('susp:')).filter((x) => x.value?.uid === uid && x.value?.status !== 'clean' && x.value?.kind === 'money_jump').reduce((a, x) => a + Math.max(0, Number(x.value.delta) || 0), 0); const tr = await trustSync(this.store, uid, money, prev, t, open, { maxGainPerSync: cfg.maxGainMoney, maxGainPerDay: cfg.maxGainMoney * 20 }); gainOk = tr.gainAccepted; if (evAt > 0) { if (tr.newExcess > 0 && wait === 0) await this.store.kvPut(`earnwait:${uid}`, t); else if (wait > 0 && !defer) { await sus('gold_quarantine', 'Bakiye arttı ama 30 dakikadır finans kaydı gelmedi; artış karantinada (harcanamaz)', tr.quarantined); defer = true; } }
@@ -106,6 +108,16 @@ export class PlayerOps {
   audit?: import('./saveAudit').SaveAudit;
 
   /** Yedek: JSON kayıt anlık görüntüsü. En fazla keepDaily gün + keepIntraday gün içi; yönetici yedekleri silinmez. */
+  /** V4.3.257: yüklenen kayıttaki finans defterinin YENİ satırlarını neden özeti olarak biriktirir (kategori.not → net tutar). Yalnız günlük açıklaması; bakiyeye ve kazanç doğrulamasına etkisi yoktur. */
+  private async noteWhy(uid: number, o: any): Promise<void> {
+    const L = (Array.isArray(o?.eco?.ledger) ? o.eco.ledger : []).filter((r: any) => r && Number.isSafeInteger(r.id) && Number.isSafeInteger(r.amt) && r.amt !== 0); if (!Array.isArray(o?.eco?.ledger)) return; const max = L.reduce((a: number, r: any) => Math.max(a, r.id), 0); const career = Number(o.createdAt) || 0;
+    await this.store.kvUpdate<LogWhy>(`logwhy:${uid}`, (c) => { if (!c || c.career !== career || max < c.last) return { career, last: max, m: {} }; const m = { ...c.m }; for (const r of L) if (r.id > c.last) { const tok = (v: unknown) => String(v || '').split(':')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24); const cat = tok(r.cat) || 'other'; const n = /^[a-z0-9_-]+(:|$)/i.test(String(r.note || '')) ? tok(r.note) : tok(r.key); const k = n ? `${cat}.${n}` : cat; m[k] = (m[k] || 0) + r.amt; } return { career, last: max, m: Object.fromEntries(Object.entries(m).slice(0, 60)) }; });
+  }
+  /** Bakiye değişimini biriken defter satırlarıyla açıklar ve özeti sıfırlar; tutmayan kısım "fark" olarak AÇIKÇA yazılır. */
+  private async takeWhy(uid: number, d: number): Promise<string | undefined> {
+    const c = (await this.store.kvGet(`logwhy:${uid}`)) as LogWhy | undefined; const all = Object.entries(c?.m || {}).filter(([, v]) => v !== 0); if (!c || !all.length) return undefined; await this.store.kvPut(`logwhy:${uid}`, { ...c, m: {} });
+    const top = all.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4); const rest = d - top.reduce((a, [, v]) => a + v, 0); return [...top.map(([k, v]) => `${k}:${v}`), ...(rest ? [`${all.length > 4 ? 'other' : 'fark'}:${rest}`] : [])].join(', ');
+  }
   async backup(uid: number, data: string, by: 'client' | 'admin' | 'pre-restore' = 'client'): Promise<{ ok: true; ts: number } | { error: string }> {
     if (typeof data !== 'string' || data.length < 2 || data.length > 20_000_000) return { error: 'bad_size' }; let obj: any; try { obj = JSON.parse(data); } catch { return { error: 'bad_json' }; }
     return this.lock(async () => {
@@ -118,7 +130,7 @@ export class PlayerOps {
   }
   /** Yüklenen kayıttaki finans defterini doğrular; ilk seferde önceki yedeklerdeki kadrolar da kanıt olarak kullanılır. Hata yedeklemeyi bozmaz (para karantinada kalır). */
   private async verifyEarn(uid: number, obj: any) {
-    if (!this.earn) return; try { let hist: any[] = []; if (!(await this.earn.hasEvidence(uid))) hist = (await this.store.kvList(`snap:${uid}:`)).sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, 8).map((x) => { try { const o = JSON.parse(x.value.data); return { createdAt: o.createdAt, players: o.players }; } catch { return null; } }).filter(Boolean); await this.earn.process(uid, obj, hist); await this.store.kvDel(`earnwait:${uid}`); } catch (e) { console.error('[kazanç doğrulama]', uid, String((e as Error)?.message || e).slice(0, 200)); }
+    try { await this.noteWhy(uid, obj); } catch { /* günlük açıklaması yedeği engellemez */ } if (!this.earn) return; try { let hist: any[] = []; if (!(await this.earn.hasEvidence(uid))) hist = (await this.store.kvList(`snap:${uid}:`)).sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, 8).map((x) => { try { const o = JSON.parse(x.value.data); return { createdAt: o.createdAt, players: o.players }; } catch { return null; } }).filter(Boolean); await this.earn.process(uid, obj, hist); await this.store.kvDel(`earnwait:${uid}`); } catch (e) { console.error('[kazanç doğrulama]', uid, String((e as Error)?.message || e).slice(0, 200)); }
   }
   /** Güncelleme öncesi karantinalar: oyuncu girmese de sunucudaki son yedeğiyle yeniden değerlendirilir. Her çağrıda en çok n hesap. */
   async reviewOld(n = 20): Promise<number> {
@@ -194,12 +206,12 @@ export class PlayerOps {
     return { total: users.length, registered: users.filter((u) => !isGuest(u)).length, guests: users.filter((u) => isGuest(u)).length, banned: users.filter((u) => u.banned).length, online5: within(5 * 60_000), active1h: within(3600_000), active24h: within(86400_000), active7d: within(7 * 86400_000), new24h: users.filter((u) => t - u.createdAt <= 86400_000).length, new7d: users.filter((u) => t - u.createdAt <= 7 * 86400_000).length, neverSynced: users.filter((u) => !profs.has(u.id)).length, at: t };
   }
   /** Birleşik olay günlüğü: giriş/API (ulog) + ekonomi değişimleri + şüpheler + yönerge/yönetici işlemleri. */
-  async logs(q: { uid?: number; q?: string; cat?: string; dir?: string; from?: number; to?: number; limit?: number; source?: string; currency?: string; actor?: string; dateFrom?: string; dateTo?: string; raw?: boolean }, ulogs: (uid: number) => Promise<{ at: number; ev: string; path?: string; m?: string; status?: number; ip?: string }[]>, audit: () => Promise<{ at: number; admin: string; method: string; path: string; status: number; legacy?: boolean; reason?: string; before?: unknown; after?: unknown }[]>) {
-    const users = await this.store.listUsers(); const nm = new Map(users.map((u) => [u.id, u.username])); const rows: LogRow[] = []; const uids = q.uid ? [q.uid] : users.map((u) => u.id);
+  async logs(q: { uid?: number; q?: string; cat?: string; dir?: string; from?: number; to?: number; limit?: number; source?: string; currency?: string; actor?: string; dateFrom?: string; dateTo?: string; raw?: boolean; bg?: boolean }, ulogs: (uid: number) => Promise<{ at: number; ev: string; path?: string; m?: string; status?: number; ip?: string }[]>, audit: () => Promise<{ at: number; admin: string; method: string; path: string; status: number; legacy?: boolean; reason?: string; before?: unknown; after?: unknown }[]>) {
+    let hidden = 0; const users = await this.store.listUsers(); const nm = new Map(users.map((u) => [u.id, u.username])); const rows: LogRow[] = []; const uids = q.uid ? [q.uid] : users.map((u) => u.id);
     const catOf = (p = ''): string => /\/clan/.test(p) ? 'klan' : /(purchase|billing|iap|gold)/.test(p) ? 'satin_alma' : /(market|loan|transfer)/.test(p) ? 'pazar' : /(chat|social|friend|msg)/.test(p) ? 'sosyal' : 'islem';
     const TR: Record<string, string> = { register: 'Kayıt oldu', login: 'Giriş yaptı', login_failed: 'Hatalı giriş denemesi' };
     for (const uid of uids) {
-      for (const e of await ulogs(uid)) if (!/^\/api\/me\/ops\//.test(e.path || '')) rows.push(e.ev === 'api' ? { at: e.at, uid, cat: catOf(e.path), dir: '', title: `${e.m || ''} ${e.path || ''}`.trim(), detail: `durum ${e.status ?? ''}${e.ip ? ' · IP ' + e.ip : ''}`, username: nm.get(uid), ex: explainPlayerApi(e, uid) } : { at: e.at, uid, cat: e.ev === 'login_failed' ? 'guvenlik' : 'giris', dir: '', title: TR[e.ev] || e.ev, detail: e.ip ? 'IP ' + e.ip : undefined, username: nm.get(uid), ex: explainAuth(e.ev, e.at, uid, e.ip) });
+      for (const e of await ulogs(uid)) if (e.ev === 'api' && !q.bg && isBackground(e.path) && (e.status || 0) < 400) hidden++; else rows.push(e.ev === 'api' ? { at: e.at, uid, cat: catOf(e.path), dir: '', title: `${e.m || ''} ${e.path || ''}`.trim(), detail: `durum ${e.status ?? ''}${e.ip ? ' · IP ' + e.ip : ''}`, username: nm.get(uid), ex: explainPlayerApi(e, uid) } : { at: e.at, uid, cat: e.ev === 'login_failed' ? 'guvenlik' : 'giris', dir: '', title: TR[e.ev] || e.ev, detail: e.ip ? 'IP ' + e.ip : undefined, username: nm.get(uid), ex: explainAuth(e.ev, e.at, uid, e.ip) });
       const curSince = this.curSince ? await this.curSince() : Number.MAX_SAFE_INTEGER; for (const e of ((await this.store.kvGet(`elog:${uid}`)) as EconEv[] | undefined) || []) { const L = { money: ['para', e.at >= curSince ? '$' : 'TL'], diamond: ['elmas', 'Elmas'], gold: ['altin', 'Altın'], level: ['seviye', 'Seviye'] }[e.k]; const x = explainEco(e, curSince); rows.push({ at: e.at, uid, username: nm.get(uid), cat: L[0], dir: e.d > 0 ? 'in' : 'out', title: `${L[1]} ${e.d > 0 ? 'eklendi' : 'çıktı'} ${e.d > 0 ? '+' : ''}${e.d}`, detail: `${e.from} → ${e.to}${e.src ? ' · kaynak: ' + e.src : ''}`, amount: e.d, ex: { eventId: `eco:${uid}:${e.at}:${e.k}:${e.d}`, type: x.type, actor: 'system', action: x.action, note: x.note, outcome: x.outcome, tech: {}, before: e.from, after: e.to, correlationId: null, searchText: `${x.action} ${x.note}`.toLowerCase() } }); }
     }
     for (const s of await this.suspects({ limit: 500 })) if (!q.uid || s.uid === q.uid) rows.push({ at: s.at, uid: s.uid, username: nm.get(s.uid), cat: 'guvenlik', dir: '', title: `Şüpheli: ${s.kind}`, detail: s.detail, ex: explainSuspect(s.kind, s.detail, s.at, s.uid) });
@@ -208,7 +220,7 @@ export class PlayerOps {
     const term = String(q.q || '').toLowerCase().trim(); let out = rows.filter((r) => (!q.cat || r.cat === q.cat) && (!q.dir || r.dir === q.dir) && (!q.from || r.at >= q.from) && (!q.to || r.at <= q.to) && (!term || `${r.username || ''} #${r.uid} ${r.title} ${r.detail || ''} ${r.cat} ${r.ex?.action || ''} ${r.ex?.note || ''} ${r.ex?.eventId || ''} ${r.ex?.transactionId || ''} ${r.ex?.correlationId || ''} ${r.ex?.source || ''}`.toLowerCase().includes(term)) && (!(q as any).type || String(r.ex?.type || '').startsWith(String((q as any).type))) && (!(q as any).outcome || r.ex?.outcome.tone === (q as any).outcome));
     const ir = istRange(q.dateFrom, q.dateTo); const sx = (q.source || '').toLowerCase(), cx = (q.currency || '').toLowerCase(), ax = (q.actor || '').toLowerCase();
     out = out.filter((r) => (!sx || (r.ex?.source || '').toLowerCase() === sx) && (!cx || (r.ex?.currency || '').toLowerCase() === cx) && (!ax || (r.ex?.actorRole || '').toLowerCase() === ax) && (!ir.from || r.at >= ir.from) && (!ir.to || r.at <= ir.to));
-    out.sort((a, b) => b.at - a.at); const sl = out.slice(0, Math.min(1000, q.limit || 300)); return { total: out.length, rows: q.raw ? sl : sl.map(stripRaw), rawHidden: !q.raw };
+    out.sort((a, b) => b.at - a.at); const sl = out.slice(0, Math.min(1000, q.limit || 300)); return { total: out.length, hidden, rows: q.raw ? sl : sl.map(stripRaw), rawHidden: !q.raw };
   }
   /** Süreli/kalıcı yasak: minutes yoksa kalıcı. Süre dolunca sweepBans() yasağı kaldırır. */
   async setBan(uid: number, on: boolean, o: { minutes?: number; reason?: string; by?: string; caseNo?: string; category?: string } = {}): Promise<BanInfo | null> {
@@ -288,6 +300,7 @@ export class PlayerOps {
 }
 const maskIp = (ip?: string) => (ip ? String(ip).replace(/(\d+\.\d+)\.\d+\.\d+/, '$1.x.x').slice(0, 40) : undefined);
 const pick = (p: any) => (p ? { money: p.money, diamonds: p.diamonds, gold: p.gold, level: p.level, at: p.at } : undefined);
+const spentSrc = (v: unknown): string | undefined => { const o = Object.entries(sanitizeEarn(v) || {}).filter(([k, n]) => /^[a-z0-9_-]{1,24}$/i.test(k) && n > 0).sort((a, b) => b[1] - a[1]).slice(0, 4); return o.length ? o.map(([k, n]) => `${k}:-${n}`).join(', ') : undefined; };
 function sanitizeEarn(e: unknown): Record<string, number> | undefined { if (!e || typeof e !== 'object') return undefined; const o: Record<string, number> = {}; for (const [k, v] of Object.entries(e as any).slice(0, 30)) if (/^[a-z0-9_.-]{1,30}$/i.test(k)) { const n = num(v); if (n !== undefined) o[k] = n; } return o; }
 /** Özet: yedekten okunabilen alanlar (şema değişse de hata vermez). */
 export function summarize(o: any) { const g = (...ks: string[]) => { for (const k of ks) { const v = o?.[k]; if (typeof v === 'number') return v; } return undefined; }; return { money: g('money'), diamonds: g('diamonds'), gold: g('gold'), level: g('managerLevel', 'level'), xp: g('xp'), players: Array.isArray(o?.players) ? o.players.length : undefined, club: o?.club?.name, season: o?.season ?? o?.seasonNo }; }

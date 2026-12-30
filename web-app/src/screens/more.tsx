@@ -3,7 +3,7 @@ import { useStaff } from '../game/staffRoles';
 import * as LNf from '../game/localNotif';
 import { phoneOn } from '../game/push';
 import { askConfirm } from '../ui/confirmBox';
-import { hintGain } from '../game/earnLog';
+import { hintGain, noteSpend } from '../game/earnLog';
 import React, { useState, useEffect } from 'react';
 import { capacityOfModel, STADIUM_MODELS } from '@fi/shared';
 import { modelOf, qualityOf, capacityOf } from '../game/stadium';
@@ -90,7 +90,7 @@ export function Store() {
   const open = (pk: typeof PACKS[0]) => {
     if (s.diamonds < pk.cost) return notify(t('common.insufficient'));
     let pl: any;
-    mut((x: G.Save) => { x.diamonds -= pk.cost; const rng = createRng(`pack:${Date.now()}`); const w = Object.values(pk.odds); const r = rng.next() * 100; let acc = 0, i = 0; for (; i < w.length; i++) { acc += w[i]; if (r < acc) break; }
+    mut((x: G.Save) => { x.diamonds -= pk.cost; noteSpend('d_pack', pk.cost); const rng = createRng(`pack:${Date.now()}`); const w = Object.values(pk.odds); const r = rng.next() * 100; let acc = 0, i = 0; for (; i < w.length; i++) { acc += w[i]; if (r < acc) break; }
       const ovr = Math.round(pk.lo + ((pk.hi - pk.lo) * (i + rng.next())) / w.length); pl = generatePlayer(rng.fork('x'), { gender: x.club.gender, ovr: Math.min(ovr, pk.hi), index: 100 + (Date.now() % 4000) }); pl.id = `PK${Date.now()}`; pl.contract.salary = 40; x.players.push(pl); });
     setGot(pl);
   };

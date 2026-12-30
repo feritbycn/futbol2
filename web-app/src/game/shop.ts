@@ -20,7 +20,7 @@ export function buy(s: Save, id: string, quotedCost?: number): { ok: boolean; er
 function buy0(s: Save, id: string, quotedCost?: number): { ok: boolean; err?: 'unknown' | 'price_changed' | 'limit' | 'no_gold' } {
   const b = BUNDLES.find((x) => x.id === id); if (!b) return { ok: false, err: 'unknown' }; if (quotedCost != null && quotedCost !== b.cost) return { ok: false, err: 'price_changed' };
   const r = shopOf(s); const d = today(s); const rec = (r.bought[id] ||= { day: d, n: 0 }); if (rec.day !== d) { rec.day = d; rec.n = 0; } if (rec.n >= b.dayLimit) return { ok: false, err: 'limit' };
-  if (!P.spend(s, b.cost)) return { ok: false, err: 'no_gold' };
+  if (!P.spend(s, b.cost, 'd_shop')) return { ok: false, err: 'no_gold' };
   const c = K.cardsOf(s); for (const it of b.items) { const k = `${it.t}:${it.q}`; const pool = c.real; pool[k] = Math.min(K.MAX_STACK, (pool[k] || 0) + it.n); }
   rec.n++; r.log.unshift({ id, day: d, cost: b.cost }); if (r.log.length > 100) r.log.length = 100; return { ok: true };
 }

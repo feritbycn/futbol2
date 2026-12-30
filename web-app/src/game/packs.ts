@@ -1,5 +1,6 @@
 // Futbolcu paketleri: satın alma (altın) → envanter → açma (sonuç ÖNCEDEN tohumla belirlenir; yeniden açma/kapatma sonucu değiştirmez).
 // Açılış tek işlemde: paket tüketimi + futbolcu teslimi; başarısızlıkta hiçbiri. Gizli oran yok, garanti yok, harcamaya bağlı ayar yok.
+import { noteSpend } from './earnLog';
 import * as S from '@fi/shared';
 import { CARD_STORE_MAX, PACK_MONEY, PACKS, PACK_TYPES, PACK_PROB_VERSION, rarityOf, rollOvr, generatePlayer, createRng, type PackType, type Rarity, type Player } from '@fi/shared';
 import type { Save } from './state';
@@ -20,7 +21,7 @@ export const goldOf = (s: Save) => Math.max(0, Math.trunc(s.diamonds ?? 0));
 /** Altın kaynağı: görev/sezon başarısı/koleksiyon. Gerçek para (Play Billing) bu sürümde bağlı DEĞİL. */
 /** Eski birimle (premium altın) tanımlı ödül → elmas (yukarı yuvarla). */
 export function addGold(s: Save, n: number) { s.diamonds = Math.max(0, (s.diamonds ?? 0) + diamondsFromGold(n, RATE)); }
-export function spend(s: Save, n: number): boolean { const c = dCost(n), g = s.diamonds ?? 0; if (g < c) return false; s.diamonds = g - c; return true; }
+export function spend(s: Save, n: number, why: string): boolean { const c = dCost(n), g = s.diamonds ?? 0; if (g < c) return false; s.diamonds = g - c; noteSpend(why, c); return true; }
 export function info(type: PackType) { const d = PACKS[type]; return { ...d, count: 1, version: PACK_PROB_VERSION, tableTxt: d.table.map(([a, b, p]) => `${a === b ? a : `${a}–${b}`}: %${p}`) }; }
 /** Para birimi ve fiyat: yönetim ayarından (ECO.packs); fiyat ve düşülen bakiye AYNI birimdedir. $ fiyatları ayrı tablodadır (altın karşılığı ≠ dolar çevirisi yok). */
 const PRICE_MONEY = PACK_MONEY; /* fiyat tablosu ortak: sunucu da aynı tabloyla denetler */
@@ -33,7 +34,7 @@ export function buy(s: Save, type: PackType, source = 'store', quotedCost?: numb
   if ((quotedCost != null && quotedCost !== cost) || (quotedCur != null && quotedCur !== cur)) return { ok: false, err: 'price_changed' };
   const have = balanceOf(s, cur); if (have < cost) return { ok: false, err: cur === 'money' ? 'no_money' : cur === 'diamond' ? 'no_diamond' : 'no_gold', missing: cost - have };
   const p = pOf(s); const id = `PK-${s.username}-${p.seq + 1}`;
-  if (cur === 'money') { if (!C.book(s, { cat: 'shop', amt: -cost, key: `packbuy:${id}`, note: `pack:${type}` } as any)) return { ok: false, err: 'duplicate' }; } else if (cur === 'gold') spend(s, cost); else s.diamonds -= cost;
+  if (cur === 'money') { if (!C.book(s, { cat: 'shop', amt: -cost, key: `packbuy:${id}`, note: `pack:${type}` } as any)) return { ok: false, err: 'duplicate' }; } else if (cur === 'gold') spend(s, cost, 'd_pack'); else { s.diamonds -= cost; noteSpend('d_pack', cost); }
   p.seq++; const pk: Pack = { id, type, probVersion: PACK_PROB_VERSION, source, boughtAt: Date.now(), cost, cur, bal0: have, bal1: balanceOf(s, cur) }; p.inv.push(pk); return { ok: true, pack: pk };
 }
 /** Ücretsiz kaynaktan paket (görev ödülü vb.). */

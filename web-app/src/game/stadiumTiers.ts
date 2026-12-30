@@ -1,4 +1,5 @@
 /** Kademeli stadyum (6 görsel seviye + sınırsız gelişim): altınla küçük geliştirmeler, seviye atlama, haber/bildirim. Tek mutate içinde atomik; aynı istek anahtarı iki kez işlenmez. */
+import { noteSpend } from './earnLog';
 import * as S from '@fi/shared';
 import type { Save } from './state';
 import * as C from './club';
@@ -44,7 +45,7 @@ export function upgradeTier(s: Save, reqId: string): UpRes {
   const t = ensureStt(s), cfg = TC.cfg; if (reqId && t.keys.includes(reqId)) return { ok: true, dup: true, levelUp: false, gain: 0, cost: 0, level: t.level };
   const cap = capacityOf(s), L = t.level, post = L >= 6; if (post && cap >= cfg.maxCap) return { ok: false, err: 'max' };
   const cost = P.dCost(S.goldFor(L, t.post, cfg)); if (P.goldOf(s) < cost) return { ok: false, err: 'no_gold' };
-  const gain = S.stepGain(L, post ? t.post : t.step, t.entry, cap, cfg); s.diamonds -= cost;
+  const gain = S.stepGain(L, post ? t.post : t.step, t.entry, cap, cfg); s.diamonds -= cost; noteSpend('d_stadium', cost);
   t.bonus += gain; t.total++; if (post) t.post++; else t.step++; if (reqId) { t.keys.push(reqId); t.keys = t.keys.slice(-60); }
   const levelUp = !post && t.step >= S.needOf(L, cfg), e = C.ensureEco(s), tier = G.leagueOf(s.leagueId).tier;
   const fp = S.fanPctFor(t.total, levelUp, cfg); S.fansBump(e, fp, tier); t.fanGain += fp;
