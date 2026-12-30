@@ -178,7 +178,7 @@ function Elig({ id }: { id: string }) {
 }
 export function Tournaments({ clan, onChange }: { clan: any; onChange: () => void }) {
   const notify = useStore((x) => x.notify); const l = useApi<any[]>('/api/clan/tournaments'); const [openT, setOpenT] = useState(''); const can = clan.perms.includes('tournament');
-  const reg = async (tr: any) => { const ids = clan.members.map((m: any) => m.userId).slice(0, tr.teamSize); const r = await api('POST', `/api/clan/tournaments/${tr.id}/register`, { members: ids }); notify(r.ok ? t('common.success') : errText(r.data?.error)); if (r.ok) { onChange(); l.reload(); } };
+  const reg = async (tr: any) => { const ids = clan.members.map((m: any) => m.userId).filter((u: number) => u > 0).slice(0, tr.teamSize); const r = await api('POST', `/api/clan/tournaments/${tr.id}/register`, { members: ids }); notify(r.ok ? t('common.success') : errText(r.data?.error)); if (r.ok) { onChange(); l.reload(); } };
   const cancel = async (tr: any) => { const r = await api('POST', `/api/clan/tournaments/${tr.id}/cancel`, {}); notify(r.ok ? t('v2.refunded', { n: money(r.data.refunded) }) : errText(r.data?.error)); if (r.ok) { onChange(); l.reload(); } };
   const go = useStore((x) => x.go); return <><div className="cl3-grid5" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}><ImgCard img={clanImg('museum')} title="Ödül geçmişi / koleksiyon" sub="Kazanılan ödüller" onClick={() => go('prizes')} /></div>{openT && <TourneyDetail id={openT} myClan={clan.id} onClose={() => setOpenT('')} />}<Status loading={l.loading} err={l.err} />{l.d && l.d.length === 0 && <div className="card"><p className="sm mut">{t('v2.noTournaments')}</p></div>}
     {l.d?.map((tr) => <div className="card" key={tr.id}><div className="row2" onClick={() => setOpenT(tr.id)} style={{ cursor: 'pointer' }}><b>{tr.name}</b><Tag>{tr.teamSize}v{tr.teamSize}</Tag><span className="sp" /><small className="mut">{t('v2.tour.details')} ›</small></div><p className="sm">{t('v2.fee')}: <b>{money(tr.fee)}</b> · {t('v2.regOpen')}: {new Date(tr.opensAt).toLocaleDateString()} → {new Date(tr.locksAt).toLocaleDateString()}</p><Elig id={tr.id} /><p className="sm mut">{tr.rulesPublished}</p><p className="sm mut">{t('v2.prizeNote')}</p>
@@ -404,7 +404,7 @@ export function LedgerBody({ embedded }: { embedded?: boolean }) {
       </div>
       <div className="kx-bar">
         <div className="kx-seg" role="tablist" aria-label="Dönem">{LPER.map(([k, lb]) => <button key={k} role="tab" aria-selected={period === k} className={period === k ? 'on' : ''} onClick={() => { setPeriod(k); setPage(1); }}>{lb}</button>)}</div>
-        <div className="kx-chips" role="group" aria-label="Tür">{LTYPE.map(([k, lb]) => <button key={k} className={filter === k ? 'on' : ''} aria-pressed={filter === k} onClick={() => { setFilter(k); setPage(1); }}>{lb}</button>)}</div>
+        <div className="kx-chips" role="group" aria-label="Tür">{LTYPE.filter(([k]) => k !== 'ai' || d.aiView).map(([k, lb]) => <button key={k} className={filter === k ? 'on' : ''} aria-pressed={filter === k} onClick={() => { setFilter(k); setPage(1); }}>{lb}</button>)}</div>
         <input className="kx-q" value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} placeholder="İşlem ara..." aria-label="İşlem ara" />
       </div>
       {sm.filtered && <p className="sm mut kx-note">Özet kartları “{typeLbl}” filtresine göre hesaplandı; Klan kasası filtreden etkilenmez.</p>}

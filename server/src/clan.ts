@@ -12,6 +12,8 @@ export interface StadEvCtx { importance: number; neutral?: boolean; war?: 'real'
 export type LedgerSource = 'ad' | 'donation' | 'task' | 'ticket' | 'sponsor' | 'tournament' | 'expense' | 'prize' | 'refund' | 'reversal' | 'admin';
 const LEDGER_TR: Record<string, string> = { ad: 'Reklam desteği', donation: 'Bağış', task: 'Görev ödülü', ticket: 'Bilet', sponsor: 'Sponsor', tournament: 'Turnuva', prize: 'Turnuva ödülü', expense: 'Gider', refund: 'İade', reversal: 'Düzeltme', admin: 'Yönetici işlemi', war: 'Savaş galibiyet ödülü', weekly: 'Haftalık sıralama ödülü', ai: 'Yapay zekâ maaşı', facility: 'Tesis gideri', maint: 'Bakım gideri', staff: 'Personel gideri', transfer: 'Transfer bütçesi' };
 /** V4.3.237: finans kategorisi. Kayıtların kendisi (ve hash zinciri) değişmez; kategori kaynak + referanstan türetilir, böylece eski kayıtlar da doğru ayrışır. */
+/** Yapay zekâ takım ödemeleri, yetkisiz üyeye genel "Kadro gideri" olarak görünür (tutar, tarih ve bakiye aynı; kayıt değişmez). */
+const maskAi = (d: { entries: LedgerEntry[] }): { entries: LedgerEntry[] } => ({ ...d, entries: d.entries.map((e) => (e.ref.startsWith('aihire:') ? { ...e, ref: '', note: e.dir === 'in' ? 'Kadro gideri iadesi' : 'Kadro gideri' } : e)) });
 export type LedgerCat = LedgerSource | 'war' | 'weekly' | 'ai' | 'facility' | 'maint' | 'staff' | 'transfer';
 export function ledgerCat(e: { source: string; ref: string; dir: string }): LedgerCat {
   const r = String(e.ref || '');
@@ -74,6 +76,10 @@ export class ClanService {
   async cfg(): Promise<S.ClanCfg> { return S.mergeClanCfg(await this.store.kvGet('cfg:clan')); }
   /** Üyenin etkin klan yetkileri: rol varsayılanı + liderin üyeye özel verdiği/aldığı yetkiler. */
   permsOf(c: Clan, uid: number): S.Perm[] { const m = c.members[uid]; return m ? S.effPerms(m.role, (c as any).perms?.[uid], (c as any).rolePerms?.[S.normRole(m.role)]) : []; }
+  /** V4.3.253: hangi üyelerin yapay zekâ takımı olduğunu yalnız başkan ve takım alma/maaş yetkisi (Finans) verilen üye görür; diğerlerine sunucu bu bilgiyi göndermez. */
+  seesAi(c: Clan, uid: number): boolean { return c.leaderId === uid || this.can(c, uid, 'finance'); }
+  /** Yetkisiz görünüm: kiralık takımlar normal üye satırı biçiminde. */
+  aiRows?: (clanId: number) => Promise<{ userId: number; name: string; role: 'member'; perms: Record<string, never>; lastActive: number; joinedAt: number; level: number; online: boolean; stat: { pts: number; win: number } }[]>;
   can(c: Clan, uid: number, p: S.Perm): boolean { return this.permsOf(c, uid).includes(p); }
   /** Lider: bir üyenin yetkisini aç/kapat (rol değişmez). Yetkiler sunucuda denetlenir. */
   async setPerm(actor: number, target: number, perm: S.Perm, on: boolean): Promise<{ ok: true; perms: S.Perm[] } | Err> {
@@ -511,7 +517,7 @@ export class ClanService {
   }
   /** Üye: özet; yetkili: ayrıntı. Anonimleştirme: ayrıntı yetkisi yoksa aktör gizlenir. */
   async ledgerView(uid: number, q: { filter?: string; search?: string; page?: number; size?: number; period?: string }): Promise<any | Err> {
-    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const detail = this.can(c, uid, 'viewFinanceDetail'); const doc = await this.ledgerDoc(c.id);
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; const detail = this.can(c, uid, 'viewFinanceDetail'); const aiView = this.seesAi(c, uid); const doc = aiView ? await this.ledgerDoc(c.id) : maskAi(await this.ledgerDoc(c.id));
     const map: Record<string, LedgerCat[]> = { all: [], ad: ['ad'], donation: ['donation'], task: ['task'], war: ['war'], weekly: ['weekly'], ticket: ['ticket'], sponsor: ['sponsor'], tournament: ['tournament', 'prize'], ai: ['ai'], facility: ['facility'], maint: ['maint'], admin: ['admin', 'reversal'] };
     const f = q.filter && q.filter !== 'all' ? q.filter : 'all'; const per = q.period === 'day' || q.period === 'week' || q.period === 'month' ? q.period : 'all';
     /* V4.3.164: gün/hafta/ay sınırları SUNUCUDA, mevcut Europe/Istanbul standardıyla (istDay/weekKey/monthKey) hesaplanır; cihaz saati kullanılmaz. */
@@ -529,7 +535,7 @@ export class ClanService {
     const size = Math.min(100, Math.max(1, q.size || 20)); const page = Math.max(1, q.page || 1); const total = rows.length; rows = [...rows].reverse().slice((page - 1) * size, page * size);
     const view = rows.map((e) => ({ id: e.id, ts: e.ts, dir: e.dir, source: e.source, cat: ledgerCat(e), amount: e.amount, prev: e.prev, next: e.next, verified: e.verified, ref: detail ? e.ref : undefined, note: detail ? e.note : '', actor: detail && !e.anon ? e.actor : null, reverses: e.reverses }));
     const nm = new Map<number, { name: string; avatar: string }>(); for (const r of view) { const a = r.actor; if (a && !nm.has(a)) nm.set(a, { name: await nameOf(a), avatar: ((await this.store.kvGet(`avatar:${a}`)) as string | undefined) || '' }); }
-    return { balance: c.balance, stats, summary, period: per, filter: f, serverNow: t, rows: view.map((r) => ({ ...r, actorName: r.actor ? nm.get(r.actor)?.name : undefined, actorAvatar: r.actor ? nm.get(r.actor)?.avatar : undefined })), total, page, size, detail };
+    return { balance: c.balance, stats, summary, period: per, filter: f, serverNow: t, rows: view.map((r) => ({ ...r, actorName: r.actor ? nm.get(r.actor)?.name : undefined, actorAvatar: r.actor ? nm.get(r.actor)?.avatar : undefined })), total, page, size, detail, aiView };
   }
 
   // ---------------------------------------------------------------- gün/hafta durumu ve görevler
@@ -747,7 +753,7 @@ export class ClanService {
   }
   /** Tam dışa aktarım (CSV): yetkili rol; kayıt sayısı sınırı yok. */
   async ledgerCsv(uid: number): Promise<string | Err> {
-    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'viewFinanceDetail')) return { error: 'forbidden' }; const doc = await this.ledgerDoc(c.id); const q = (s: string) => `"${String(s).replace(/"/g, '""')}"`;
+    const c = await this.clanOf(uid); if (!c) return { error: 'no_clan' }; if (!this.can(c, uid, 'viewFinanceDetail')) return { error: 'forbidden' }; const doc = this.seesAi(c, uid) ? await this.ledgerDoc(c.id) : maskAi(await this.ledgerDoc(c.id)); const q = (s: string) => `"${String(s).replace(/"/g, '""')}"`;
     return ['id,ts,dir,source,amount,prev,next,note,category'].concat(doc.entries.map((e) => [e.id, new Date(e.ts).toISOString(), e.dir, e.source, e.amount, e.prev, e.next, q(e.note), q(LEDGER_TR[ledgerCat(e)] || ledgerCat(e))].join(','))).join('\n');
   }
   /** 17/64 destek geçmişi + grafikler: günlük/haftalık/aylık seri defterden türetilir (grafik = defter), ömür boyu gerçek izlenme ve benzersiz katkıcı sayısı. */
@@ -862,7 +868,7 @@ export class ClanService {
   /** V4.3.164: haber akışı (yalnız OLAYLAR; kullanıcı duyuruları ayrı depoda). Üye/bağış olaylarında kulüp adı OKUMA ANINDA güncel addan çözülür; sunucu zamanı döner. */
   async newsList(uid: number): Promise<any> {
     const id = await this.clanIdOf(uid); if (!id) return { error: 'no_clan' }; const c = await this.getClan(id); const raw: any[] = (await this.store.kvGet(`clannews:${id}`)) || [];
-    const items = [...raw].filter((x) => x.type !== 'announcement').reverse().slice(0, 100); const nm = async (u?: number) => (u ? (this.names ? await this.names.name(u, c?.members[u]?.name) : c?.members[u]?.name) || null : null);
+    const items = [...raw].filter((x) => x.type !== 'announcement' && (x.type !== 'ai_rules' || (!!c && this.seesAi(c, uid)))).reverse().slice(0, 100); const nm = async (u?: number) => (u ? (this.names ? await this.names.name(u, c?.members[u]?.name) : c?.members[u]?.name) || null : null);
     const out: any[] = []; for (const x of items) { const d = { ...(x.data || {}) }; if (typeof d.uid === 'number') d.memberName = await nm(d.uid); if (x.type === 'member_join' && !d.memberName) d.memberName = d.name || null; out.push({ id: x.id, type: x.type, ts: x.ts, data: d, role: typeof d.uid === 'number' ? c?.members[d.uid]?.role || null : null }); }
     return out;
   }

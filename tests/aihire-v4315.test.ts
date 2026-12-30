@@ -33,7 +33,7 @@ describe('V4.3.15 klana yapay zekâ oyuncusu alma', () => {
     const r: any = await w.hire.hire(leader, t.n, true); expect(r.ok).toBe(true); expect(await w.bal(cid)).toBe(100_000 - 1000); expect(JSON.stringify(await w.st.byId(leader))).toBe(before);
     expect(await w.hire.hire(leader, t.n, true)).toMatchObject({ error: 'mine' });
     const fin: any = await w.hire.finance(leader); expect(fin.total).toBe(1000); expect(fin.weekly).toBe(1000); expect(fin.history[0]).toMatchObject({ kind: 'first', ok: true, amount: 1000 });
-    const mem: any = await w.hire.members(m1); expect(mem.hires.length).toBe(1); expect(mem.canManage).toBe(false); expect(Object.keys((await w.svc.getPublic(cid))!.members).length).toBe(4); // üye kaydı değişmedi
+    const mem: any = await w.hire.members(m1); expect((await w.hire.members(leader) as any).hires.length).toBe(1); expect(mem.hires.length).toBe(0); /* V4.3.253: yetkisiz üye yapay zekâ listesini almaz */ expect(mem.canManage).toBe(false); expect(Object.keys((await w.svc.getPublic(cid))!.members).length).toBe(4); // üye kaydı değişmedi
   });
   it('kapasite: %50 oranı, klan seviyesi, tek takım tek klan, yetersiz kasa', async () => {
     const w = await world([3, 3]); const [a, b] = w.clans; await w.fund(a.id, 5_000_000); await w.fund(b.id, 5_000_000); const cat = await w.hire.catalog(); const starts = cat.filter((t) => t.tier === 'start'); const cap = S.memberCap(1);

@@ -23,7 +23,7 @@ describe('V4.3.241 Klan Keşfet', () => {
     const ac = same(await q('active=1')); expect(ac.every((x) => ['active', 'veryActive'].includes(x.stat.activity.level.key))).toBe(true); expect(ac.total).toBe(all.filter((x) => ['active', 'veryActive'].includes(x.stat?.activity.level.key)).length); w.close();
   }, 60_000);
   it('üye olan inceler ama ayrılmadan katılamaz; profil: gerçek/YZ sayısı var, özel veri yok', async () => {
-    const w = await boot(); const a = await w.mk('LiderA', 'Birinci Klan', 'BRN', 'open'), b = await w.mk('LiderB', 'İkinci Klan', 'IKN', 'open'); const p = (await w.j('GET', `/api/clans/${b.cid}`, undefined, a.h)).d; expect(p).toMatchObject({ name: 'İkinci Klan', realCount: 1, aiMembers: [], viewer: { inClan: true, mine: false } }); expect(JSON.stringify(p)).not.toMatch(/passHash|ledger|"chat"|inviteCode/);
+    const w = await boot(); const a = await w.mk('LiderA', 'Birinci Klan', 'BRN', 'open'), b = await w.mk('LiderB', 'İkinci Klan', 'IKN', 'open'); const p = (await w.j('GET', `/api/clans/${b.cid}`, undefined, a.h)).d; expect(p).toMatchObject({ name: 'İkinci Klan', memberCount: 1, aiMembers: [], viewer: { inClan: true, mine: false } }); expect(JSON.stringify(p)).not.toMatch(/passHash|ledger|"chat"|inviteCode|aiCount|realCount/);
     expect((await w.j('GET', '/api/clans/search?q=IKN', undefined, a.h)).d.items[0].id).toBe(b.cid); expect((await w.j('POST', '/api/clan/apply', { clanId: b.cid }, a.h)).s).toBeGreaterThanOrEqual(400); expect((await w.j('GET', '/api/clan/me', undefined, a.h)).d.clan.id).toBe(a.cid);
     const u = await w.reg('Yeni'); expect((await w.j('POST', '/api/clan/apply', { clanId: b.cid }, u.h)).d.status).toBe('joined'); w.close();
   }, 60_000);

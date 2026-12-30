@@ -12,8 +12,8 @@ describe('V4.3.252 bildirim izni sorusu', () => {
   it('girişte sistem izni sorulmaz; pencere diğer tüm pencerelerden sonra gelir', () => { expect(readFileSync('web-app/src/game/push.ts', 'utf8')).not.toContain('requestPermissions'); expect(Math.max(...Object.values(ORDER))).toBe(ORDER.notifAsk); expect(readFileSync('web-app/src/App.tsx', 'utf8')).toContain('<NotifAsk />'); });
 });
 describe('V4.3.252 üye listelerinde yapay zekâ yazısı yok', () => {
-  it('klan detayı üyeleri, klan sohbeti üye sütunu ve Üyeler satırları', () => {
+  it('klan detayı üyeleri, klan sohbeti üye sütunu', () => {
     const rd = (f: string) => readFileSync(`web-app/src/screens/${f}.tsx`, 'utf8'); const a = rd('clanApplyUi'); expect(a.slice(a.indexOf("tab === 'members' &&"), a.indexOf("tab === 'ach' &&"))).not.toMatch(/yapay zek|AI team/i);
-    const c = rd('clanCenter'); expect(c.slice(c.indexOf('const side = useMemo'), c.indexOf('HABERLER'))).not.toMatch(/yapay zek|'AI •/i); const h = rd('clanAiHire'); expect(h).not.toContain('<b className="aih-nm">{h.name}</b> <AiBadge />');
+    const c = rd('clanCenter'); expect(c.slice(c.indexOf('const side = useMemo'), c.indexOf('HABERLER'))).not.toMatch(/yapay zek|'AI •/i);
   });
 });
