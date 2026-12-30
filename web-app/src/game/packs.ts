@@ -7,7 +7,7 @@ import * as C from './club';
 import { ECO } from './ecoCfg';
 
 export type Cur = 'money' | 'gold' | 'diamond';
-export interface Pack { id: string; type: PackType; probVersion: number; source: string; boughtAt: number; cost: number; cur?: Cur; bal0?: number; bal1?: number; opened?: boolean; ad?: { id: string; gen: number; seed: string; gender: 'M' | 'F' }; /** V4.3.244: yönetim hediyesi paketi; tohum sunucudan gelir → sonuç tektir */ gc?: { gift: string; n: number; seed: string } }
+export interface Pack { id: string; type: PackType; probVersion: number; source: string; boughtAt: number; cost: number; cur?: Cur; bal0?: number; bal1?: number; opened?: boolean; ad?: { id: string; gen: number; seed: string; gender: 'M' | 'F' }; /** V4.3.244: yönetim hediyesi paketi; tohum sunucudan gelir → sonuç tektir */ gc?: { gift: string; n: number; seed: string; /** 7. gün hediyesi: özel ışıklı açılış */ vip?: boolean } }
 export interface OpenRec { txId: string; packId: string; type: PackType; at: number; cost: number; source: string; cur?: Cur; playerId: string; name: string; position: string; nation: string; ovr0: number; rarity: Rarity; probVersion: number }
 export interface PackRec { inv: Pack[]; hist: OpenRec[]; seq: number; results: Record<string, OpenRec> }
 export const pOf = (s: Save): PackRec => { const a = s as any; return (a.packs ||= { inv: [], hist: [], seq: 0, results: {} } as PackRec); };
@@ -41,7 +41,7 @@ export function buy(s: Save, type: PackType, source = 'store', quotedCost?: numb
 export function grantAdPack(s: Save, g: { id: string; gen: number; seed: string; gender: 'M' | 'F' }): Pack { const p = pOf(s); const ex = p.inv.find((x) => x.ad?.id === g.id) || Object.values(p.results).find((r) => r.packId === `ADP-${g.id}`); if (ex && 'type' in ex && (ex as Pack).ad) return ex as Pack; const pk: Pack = { id: `ADP-${g.id}`, type: 'silver', probVersion: PACK_PROB_VERSION, source: 'adreward', boughtAt: Date.now(), cost: 0, ad: { id: g.id, gen: g.gen, seed: g.seed, gender: g.gender } }; if (!p.results[pk.id]) p.inv.push(pk); return pk; }
 export const isBound = (p: { id?: string } | undefined | null) => !!p && typeof p.id === 'string' && p.id.startsWith('AR-');
 export function grantPack(s: Save, type: PackType, source: string) { const p = pOf(s); const pk: Pack = { id: `PK-${s.username}-${++p.seq}`, type, probVersion: PACK_PROB_VERSION, source, boughtAt: Date.now(), cost: 0 }; p.inv.push(pk); return pk; }
-export function grantGiftPack(s: Save, type: PackType, gc: { gift: string; n: number; seed: string }): Pack { const p = pOf(s); const id = `GF-${gc.gift}-${gc.n}`; const ex = p.inv.find((x) => x.id === id); if (ex) return ex; const pk: Pack = { id, type, probVersion: PACK_PROB_VERSION, source: 'Yönetim hediyesi', boughtAt: Date.now(), cost: 0, gc }; if (!p.results[id]) p.inv.push(pk); return pk; }
+export function grantGiftPack(s: Save, type: PackType, gc: { gift: string; n: number; seed: string; vip?: boolean }, source = 'Yönetim hediyesi'): Pack { const p = pOf(s); const id = `GF-${gc.gift}-${gc.n}`; const ex = p.inv.find((x) => x.id === id); if (ex) return ex; const pk: Pack = { id, type, probVersion: PACK_PROB_VERSION, source, boughtAt: Date.now(), cost: 0, gc }; if (!p.results[id]) p.inv.push(pk); return pk; }
 const who = (s: Save, pk: Pack) => (pk.gc ? `gift:${pk.gc.seed}` : s.username);
 /** Sonuç yalnız paket kimliğine bağlı tohumdan: tekrar açma/uygulamayı kapatma aynı futbolcuyu verir. */
 export function preview(s: Save, pk: Pack): { ovr: number; position: string; age: number } {

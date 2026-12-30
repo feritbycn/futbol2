@@ -1,35 +1,61 @@
 import { creditVerified } from './trust';
-// V4.0.7 Aşama 30: yeni menajer takvimi — sunucu: İstanbul günü, hesap başına tek ödül kimliği, kaçırılan gün sonrası devam, onay (ack) ile tekrar teslim koruması.
-import { STARTER_DEFAULTS, validateStarter, TZ_OFFSET_MS, type StarterCfg, type StarterDay } from '@fi/shared';
+// V4.3.250 — 7 günlük hediye takvimi (sunucu). Kayıt V4.0.7'den beri aynı anahtardadır (`starter:acct:{uid}`): eski ilerleme ve "bugün alındı" bilgisi korunur.
+// Gün, SUNUCU saatine göre Türkiye takvim günüdür. Kaçırılan gün ilerlemeyi sıfırlamaz, birikmez; 7. ödülden sonra ertesi gün yeni döngü başlar.
+// Tek seferlik: ilerleme, işlem kimliği (`starter:rid:{rid}`), günlük kaydı ve takviye envanteri aynı kilit altında (PostgreSQL'de tek veritabanı işleminde) yazılır.
+// Altın/Elmas/futbolcu paketi oyun kaydına aynı işlem kimliğiyle bir kez işlenir (istemci onayı = ack); yanıt yolda kaybolursa AYNI ödül aynı kimlikle yeniden sunulur, yeni ödül oluşmaz.
+import { randomBytes } from 'node:crypto';
+import { DAILY_DEFAULTS, DAILY_SOURCE, bundleItems, dailyName, normDaily, TZ_OFFSET_MS, type DailyCfg, type DailyReward } from '@fi/shared';
 import type { Store } from './store';
 type Err = { ok: false; err: string };
-interface Acct { claimed: number; lastDay: number; acked: string[]; pending: Record<string, { day: number; reward: StarterDay | { kind: 'money'; amount: number }; verifiedGold?: boolean }>; giftDay: number; startedDay: number }
-const dayOf = (t: number) => Math.floor((t + TZ_OFFSET_MS) / 86_400_000);
+export interface DTx { rid: string; uid: number; day: number; cycle: number; at: number; reward: DailyReward; source: string; st: 'wait' | 'done'; doneAt?: number }
+interface Pend { day: number; reward: any; verifiedGold?: boolean; seed?: string; at?: number }
+interface Acct { claimed: number; lastDay: number; acked: string[]; pending: Record<string, Pend>; giftDay: number; startedDay: number; /** V4.3.250 */ seq?: number; cycle?: number; /** eski takvimde alınan gün sayısı (elmas mutabakatı için dondurulur) */ legacyN?: number; log?: DTx[] }
+export type GrantItems = (uid: number, rid: string, items: Record<string, number>, note: string) => Promise<unknown>;
+const DAY = 86_400_000; const dayOf = (t: number) => Math.floor((t + TZ_OFFSET_MS) / DAY);
+export const dayKey = (t: number) => new Date(t + TZ_OFFSET_MS).toISOString().slice(0, 10);
 export class StarterCal {
-  private q: Promise<unknown> = Promise.resolve(); constructor(private store: Store, private now: () => number, private audit: (e: any) => void, private exempt: (uid: number) => Promise<boolean> = async () => false) {}
+  private q: Promise<unknown> = Promise.resolve(); constructor(private store: Store, private now: () => number, private audit: (e: any) => void, private grantItems?: GrantItems) {}
   private lock<T>(f: () => Promise<T>): Promise<T> { if (this.store.withLock) return this.store.withLock('starter', f); const r = this.q.then(f, f); this.q = r.catch(() => undefined); return r; }
-  async cfg(): Promise<StarterCfg> { const c = ((await this.store.kvGet('starter:cfg')) as Partial<StarterCfg> | undefined) || {}; return { ...STARTER_DEFAULTS, ...c, gift: { ...STARTER_DEFAULTS.gift, ...(c.gift || {}) } } as StarterCfg; }
-  async setCfg(p: Partial<StarterCfg> & { reason?: string }, by: string): Promise<{ ok: true; cfg: StarterCfg } | Err> {
-    if (!p.reason || String(p.reason).trim().length < 3) return { ok: false, err: 'reason_required' }; const { reason, ...rest } = p; const b = await this.cfg(); const n: StarterCfg = { ...b, ...(rest as any) }; const bad = validateStarter(n); if (bad.length) return { ok: false, err: 'invalid:' + bad.join(',') };
-    n.version = b.version + 1; n.updatedAt = this.now(); n.by = by; await this.store.kvPut('starter:cfg', n); this.audit({ method: 'GAME', path: 'starter.cfg', admin: by, before: b, after: n, reason: String(reason).trim().slice(0, 300) }); return { ok: true, cfg: n };
+  async cfg(): Promise<DailyCfg> { const c = ((await this.store.kvGet('starter:daily')) as Partial<DailyCfg> | undefined) || {}; return { ...DAILY_DEFAULTS, ...c } as DailyCfg; }
+  async setCfg(p: { enabled?: unknown; days?: unknown; reason?: unknown }, by: string): Promise<{ ok: true; cfg: DailyCfg } | Err> {
+    const reason = String(p.reason ?? '').trim(); if (reason.length < 3) return { ok: false, err: 'reason_required' }; const b = await this.cfg(); const n: DailyCfg = { ...b };
+    if (p.enabled !== undefined) { if (typeof p.enabled !== 'boolean') return { ok: false, err: 'invalid:enabled' }; n.enabled = p.enabled; }
+    if (p.days !== undefined) { if (!Array.isArray(p.days) || p.days.length !== 7) return { ok: false, err: 'invalid:days' }; const d = p.days.map(normDaily); const i = d.findIndex((x) => !x); if (i >= 0) return { ok: false, err: `invalid:day${i + 1}` }; n.days = d as DailyReward[]; }
+    n.version = b.version + 1; n.updatedAt = this.now(); n.by = by; await this.store.kvPut('starter:daily', n); this.audit({ method: 'GAME', path: 'daily-gift.cfg', admin: by, before: b, after: n, reason: reason.slice(0, 300), status: 200 }); return { ok: true, cfg: n };
   }
   private async load(uid: number): Promise<Acct> { return ((await this.store.kvGet(`starter:acct:${uid}`)) as Acct | undefined) || { claimed: 0, lastDay: -1, acked: [], pending: {}, giftDay: -1, startedDay: dayOf(this.now()) }; }
+  /** Döngüde tamamlanan gün: 7 tamamlandıysa ertesi gün 0'dan başlar. */
+  private pos(a: Acct, d: number) { return a.claimed >= 7 ? (a.lastDay >= d ? 7 : 0) : a.claimed; }
+  private taken(a: Acct, d: number) { return a.lastDay >= d || a.giftDay >= d; }
+  private pend(a: Acct) { return Object.entries(a.pending).map(([rid, v]) => ({ rid, day: v.day, reward: v.reward, ...(v.seed ? { seed: v.seed } : {}) })); }
   async state(uid: number) {
-    const c = await this.cfg(); return this.lock(async () => { const a = await this.load(uid); await this.store.kvPut(`starter:acct:${uid}`, a); const d = dayOf(this.now()); const done = a.claimed >= 7;
-      return { enabled: c.enabled, days: c.days, claimed: a.claimed, done, canClaim: c.enabled && !done && a.lastDay < d, nextDay: done ? null : a.claimed + 1, missedDays: a.claimed < 7 && a.lastDay >= 0 ? Math.max(0, d - a.lastDay - 1) : 0, pending: Object.entries(a.pending).map(([rid, v]) => ({ rid, day: v.day, reward: v.reward })), gift: { enabled: c.gift.enabled, money: c.gift.money, canClaim: c.gift.enabled && a.giftDay < d }, resetAt: (d + 1) * 86_400_000 - TZ_OFFSET_MS }; });
+    const c = await this.cfg(), a = await this.load(uid), t = this.now(), d = dayOf(t), claimed = this.pos(a, d), can = c.enabled && !this.taken(a, d);
+    return { enabled: c.enabled, days: c.days, claimed, canClaim: can, nextDay: claimed >= 7 ? 1 : claimed + 1, pending: this.pend(a), now: t, resetAt: (d + 1) * DAY - TZ_OFFSET_MS, cycle: a.cycle || 0 };
   }
-  /** Sıradaki günün ödülü. Aynı gün ikinci kez verilmez; teslim onaylanmadıysa (ack yok) aynı ödül kimliğiyle tekrar sunulur. */
-  async claim(uid: number): Promise<{ ok: true; rid: string; day: number; reward: StarterDay; again: boolean } | Err> {
-    const c = await this.cfg(); if (!c.enabled) return { ok: false, err: 'disabled' };
-    return this.lock(async () => { const a = await this.load(uid); const d = dayOf(this.now()); const pend = Object.entries(a.pending).find(([rid]) => rid.startsWith(`sc-${uid}-`)); if (pend) return { ok: true as const, rid: pend[0], day: pend[1].day, reward: pend[1].reward as StarterDay, again: true };
-      if (a.claimed >= 7) return { ok: false as const, err: 'completed' }; if (a.lastDay >= d) return { ok: false as const, err: 'already_today' }; const day = a.claimed + 1; const rid = `sc-${uid}-d${day}`; if (!(await this.store.kvPutIfAbsent(`starter:rid:${rid}`, 1))) return { ok: false as const, err: 'duplicate' };
-      a.claimed = day; a.lastDay = d; a.pending[rid] = { day, reward: c.days[day - 1], verifiedGold: true }; await this.store.kvPut(`starter:acct:${uid}`, a); return { ok: true as const, rid, day, reward: c.days[day - 1], again: false }; });
+  async claim(uid: number): Promise<{ ok: true; rid: string; day: number; reward: DailyReward; seed?: string; again: boolean } | Err> {
+    return this.lock(async () => {
+      const c = await this.cfg(), a = await this.load(uid), t = this.now(), d = dayOf(t);
+      /* bugünkü ödül verilmiş ama oyun kaydına işlendiği onaylanmamışsa: aynı kimlik, aynı ödül */ const p = Object.entries(a.pending).find(([rid, v]) => rid.startsWith(`sc-${uid}-g`) && v.at !== undefined && dayOf(v.at) === d); if (p) return { ok: true as const, rid: p[0], day: p[1].day, reward: p[1].reward, ...(p[1].seed ? { seed: p[1].seed } : {}), again: true };
+      if (!c.enabled) return { ok: false as const, err: 'disabled' }; if (this.taken(a, d)) return { ok: false as const, err: 'already_today' };
+      const pos = this.pos(a, d), day = pos + 1, reward = c.days[pos]; if (a.seq === undefined) { a.legacyN = a.claimed; a.seq = 0; a.cycle = 0; } if (day === 1 || !a.cycle) a.cycle = (a.cycle || 0) + 1; const rid = `sc-${uid}-g${++a.seq}`;
+      const tx: DTx = { rid, uid, day, cycle: a.cycle, at: t, reward, source: DAILY_SOURCE, st: 'wait' }; if (!(await this.store.kvPutIfAbsent(`starter:rid:${rid}`, tx))) return { ok: false as const, err: 'duplicate' };
+      a.claimed = day; a.lastDay = d; let seed: string | undefined;
+      if (reward.kind === 'bundle') { await this.grantItems?.(uid, rid, bundleItems(reward.bundle, reward.qty) as Record<string, number>, DAILY_SOURCE); tx.st = 'done'; tx.doneAt = t; }
+      else { if (reward.kind === 'pack') seed = randomBytes(9).toString('hex'); a.pending[rid] = { day, reward, at: t, verifiedGold: true, ...(seed ? { seed } : {}) }; }
+      a.log = [...(a.log || []), tx].slice(-120); await this.store.kvPut(`starter:acct:${uid}`, a); await this.store.kvPut(`dgift:log:${dayKey(t)}:${uid}`, tx); return { ok: true as const, rid, day, reward, ...(seed ? { seed } : {}), again: false };
+    });
   }
-  async gift(uid: number): Promise<{ ok: true; rid: string; money: number; again: boolean } | Err> {
-    const c = await this.cfg(); if (!c.gift.enabled) return { ok: false, err: 'disabled' };
-    return this.lock(async () => { const a = await this.load(uid); const d = dayOf(this.now()); const pend = Object.entries(a.pending).find(([rid]) => rid.startsWith(`sg-${uid}-`)); if (pend) return { ok: true as const, rid: pend[0], money: (pend[1].reward as any).amount, again: true };
-      if (a.giftDay >= d) return { ok: false as const, err: 'already_today' }; const rid = `sg-${uid}-${d}`; if (!(await this.store.kvPutIfAbsent(`starter:rid:${rid}`, 1))) return { ok: false as const, err: 'duplicate' }; a.giftDay = d; a.pending[rid] = { day: d, reward: { kind: 'money', amount: c.gift.money }, verifiedGold: true }; await this.store.kvPut(`starter:acct:${uid}`, a); return { ok: true as const, rid, money: c.gift.money, again: false }; });
+  async ack(uid: number, rid: string): Promise<{ ok: true; had: boolean }> {
+    return this.lock(async () => {
+      const a = await this.load(uid); const p = a.pending[rid]; if (!p) return { ok: true as const, had: false }; if (p.verifiedGold && p.reward.kind === 'money') await creditVerified(this.store, uid, Number(p.reward.amount), rid);
+      delete a.pending[rid]; a.acked = [...a.acked, rid].slice(-30); const tx = a.log?.find((x) => x.rid === rid); if (tx) { tx.st = 'done'; tx.doneAt = this.now(); await this.store.kvPut(`dgift:log:${dayKey(tx.at)}:${uid}`, tx); } await this.store.kvPut(`starter:acct:${uid}`, a); return { ok: true as const, had: true };
+    });
   }
-  async ack(uid: number, rid: string): Promise<{ ok: true; had: boolean }> { return this.lock(async () => { const a = await this.load(uid); const had = !!a.pending[rid]; if (had) { const p = a.pending[rid]; if (p.verifiedGold && p.reward.kind === 'money') await creditVerified(this.store, uid, Number(p.reward.amount), rid); delete a.pending[rid]; a.acked = [...a.acked, rid].slice(-30); await this.store.kvPut(`starter:acct:${uid}`, a); } return { ok: true as const, had }; }); }
-  async stats() { const all = await this.store.kvList('starter:acct:'); const by: number[] = Array(8).fill(0); for (const { value } of all) by[Math.min(7, (value as Acct).claimed)]++; return { accounts: all.length, byDays: by.map((n, i) => ({ day: i, accounts: n })) }; }
+  // ---- V4.3.249 ve öncesi uygulamalar: aynı takvim, aynı günlük tek hak; yalnız gösterim eski biçime çevrilir.
+  async legacyState(uid: number) { const s = await this.state(uid); const days = s.days.map((r, i) => (r.kind === 'bundle' ? { kind: 'diamonds', amount: dailyName(r, i + 1) } : r)); return { enabled: s.enabled, days, claimed: s.claimed, done: false, canClaim: s.canClaim, nextDay: s.nextDay, missedDays: 0, pending: s.pending, gift: { enabled: false, money: 0, canClaim: false }, resetAt: s.resetAt }; }
+  async legacyClaim(uid: number) { const o = await this.claim(uid); return o.ok && o.reward.kind === 'bundle' ? { ...o, reward: { kind: 'diamonds' as const, amount: 0 } } : o; } /* takviyeler sunucuda zaten envantere eklendi */
+  async legacyGift(uid: number): Promise<{ ok: true; rid: string; money: number; again: boolean } | Err> { const a = await this.load(uid); const p = Object.entries(a.pending).find(([rid]) => rid.startsWith(`sg-${uid}-`)); return p ? { ok: true, rid: p[0], money: Number(p[1].reward.amount), again: true } : { ok: false, err: 'already_today' }; }
+  // ---- yönetim
+  async log(q: { day?: string; uid?: number }): Promise<DTx[]> { if (q.uid) return ((await this.load(q.uid)).log || []).slice().reverse(); const k = /^\d{4}-\d\d-\d\d$/.test(q.day || '') ? q.day! : dayKey(this.now()); return (await this.store.kvList(`dgift:log:${k}:`)).map((x) => x.value as DTx).sort((a, b) => b.at - a.at); }
+  async stats() { const l = await this.log({}); const by = Array(7).fill(0) as number[]; let gold = 0, dia = 0; for (const x of l) { by[x.day - 1]++; if (x.reward.kind === 'money') gold += x.reward.amount; if (x.reward.kind === 'diamonds') dia += x.reward.amount; } return { today: l.length, waiting: l.filter((x) => x.st === 'wait').length, byDay: by, gold, diamonds: dia }; }
 }

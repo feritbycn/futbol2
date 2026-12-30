@@ -193,7 +193,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.249' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.250' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -697,7 +697,7 @@ export function createApp(store: Store, cfg: Cfg) {
     /* V4.3.167: savaş bitince iki klanın tüm gerçek üyelerine "hazır ver" bildirimi (yeni savaşa hazır olunması için); savaş başına üye başına tek kez */
     for (const cid of [w.a, w.b]) { const cl = await clans.getPublic(cid as number); for (const u of Object.keys(cl?.members || {}).map(Number).filter((x) => x > 0)) await push.notify(u, `wready:${w.id}:${u}`, { tpl: 'clanWarReady', go: 'clan/wars', params: {} }); } };
   /* V4.3.193: ücretli otomatik savaş — savaş motoru bağlantıları, bildirimler, bakım */
-  autoWar.build = 'V4.3.249'; autoWar.warOf = async (cid, wid) => { const w = await war.log.get(wid); if (w) return w.status === 'done' ? 'done' : 'live'; return (await war.log.sums(cid)).some((x) => x.i === wid) ? 'done' : 'none'; }; autoWar.liveWars = () => war.paidLive(); autoWar.reservedOf = (cid) => war.paidReserved(cid); autoWar.nameOf = async (u) => dnames.name(u, (await store.byId(u))?.username || `#${u}`); autoWar.credit = async (u, id, n, why) => opsRef?.refundDiamonds(u, id, n, why); autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
+  autoWar.build = 'V4.3.250'; autoWar.warOf = async (cid, wid) => { const w = await war.log.get(wid); if (w) return w.status === 'done' ? 'done' : 'live'; return (await war.log.sums(cid)).some((x) => x.i === wid) ? 'done' : 'none'; }; autoWar.liveWars = () => war.paidLive(); autoWar.reservedOf = (cid) => war.paidReserved(cid); autoWar.nameOf = async (u) => dnames.name(u, (await store.byId(u))?.username || `#${u}`); autoWar.credit = async (u, id, n, why) => opsRef?.refundDiamonds(u, id, n, why); autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
   war.paidHook = { active: () => autoWar.activeClans(), consume: (cid, wid) => autoWar.consume(cid, wid), rights: (cid) => autoWar.rights(cid), status: (cid, code, extra) => autoWar.setWhy(cid, code, extra) };
   { const prev = war.onWarDone; war.onWarDone = async (w) => { /* sayaç önce: yavaş/takılan bildirim yenilemeyi bekletmesin */ for (const [on, cid] of [[w.aw?.a, w.a], [w.aw?.b, w.b]] as const) if (on) try { await autoWar.complete(cid, w.id); } catch (e) { console.error('[autowar] complete', cid, w.id, e); } try { await prev?.(w); } finally { try { void Promise.resolve(war.paidTick()).catch(() => undefined); } catch { /* sayaç hatası savaş sonucunu bozmaz */ } } }; }
   { const t = setInterval(() => { void (async () => { try { await autoWar.tick(); } catch (e) { console.error('auto-war-paid', e); } try { await war.paidTick(); } catch (e) { console.error('auto-war-paid', e); } })(); }, 15_000); (t as any).unref?.(); }
@@ -971,13 +971,17 @@ export function createApp(store: Store, cfg: Cfg) {
   app.post('/api/rental/end', auth, npLim, async (q, r) => { const b = z.object({ id: z.string().min(3).max(60) }).safeParse(q.body); if (!b.success) return r.status(400).json({ ok: false, err: 'bad_input' }); r.json(await rental.end((q as any).user.id, b.data.id)); });
   app.get('/admin/rental', admin, async (_q, r) => r.json({ cfg: await rental.cfg(), stats: await rental.stats() }));
   app.put('/admin/rental', admin, async (q, r) => { const o = await rental.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
-  const starter = new StarterCal(store, cfg.now || Date.now, (e) => adminAuth.audit(e));
-  app.get('/api/starter/state', auth, npLim, async (q, r) => r.json(await starter.state((q as any).user.id)));
-  app.post('/api/starter/claim', auth, npLim, async (q, r) => { const o = await starter.claim((q as any).user.id); r.status(o.ok ? 200 : 400).json(o); });
-  app.post('/api/starter/gift', auth, npLim, async (q, r) => { const o = await starter.gift((q as any).user.id); r.status(o.ok ? 200 : 400).json(o); });
+  const starter = new StarterCal(store, cfg.now || Date.now, (e) => adminAuth.audit(e), (u, rid, items, note) => shop.grantItems(u, rid, items, note));
+  app.get('/api/starter/daily', auth, npLim, async (q, r) => r.json(await starter.state((q as any).user.id)));
+  app.post('/api/starter/daily/claim', auth, npLim, async (q, r) => { const o = await starter.claim((q as any).user.id); r.status(o.ok ? 200 : 400).json(o); });
+  /* eski uygulama sürümleri */
+  app.get('/api/starter/state', auth, npLim, async (q, r) => r.json(await starter.legacyState((q as any).user.id)));
+  app.post('/api/starter/claim', auth, npLim, async (q, r) => { const o = await starter.legacyClaim((q as any).user.id); r.status(o.ok ? 200 : 400).json(o); });
+  app.post('/api/starter/gift', auth, npLim, async (q, r) => { const o = await starter.legacyGift((q as any).user.id); r.status(o.ok ? 200 : 400).json(o); });
   app.post('/api/starter/ack', auth, npLim, async (q, r) => { const rid = String(q.body?.rid || '').slice(0, 60); if (!rid.includes(`-${(q as any).user.id}-`)) return r.status(400).json({ ok: false, err: 'bad_input' }); r.json(await starter.ack((q as any).user.id, rid)); });
-  app.get('/admin/starter', admin, async (_q, r) => r.json({ cfg: await starter.cfg(), stats: await starter.stats() }));
-  app.put('/admin/starter', admin, async (q, r) => { const o = await starter.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
+  app.get('/admin/daily-gift', admin, async (_q, r) => r.json({ cfg: await starter.cfg(), stats: await starter.stats(), bundles: S.GIFT_BUNDLES, packs: Object.fromEntries(S.PACK_TYPES.map((k) => [k, { name: S.PACK_NAME[k][0], ovr: S.PACKS[k].ovr }])) }));
+  app.get('/admin/daily-gift/log', admin, async (q, r) => { const u = Number(q.query.uid) || 0; const l = await starter.log(u > 0 ? { uid: u } : { day: String(q.query.day || '') }); const nm = new Map((await store.listUsers()).map((x) => [x.id, x.username])); r.json({ total: l.length, items: l.slice(0, 500).map((x) => ({ ...x, username: nm.get(x.uid) || '', name: S.dailyName(x.reward, x.day) })) }); });
+  app.put('/admin/daily-gift', admin, async (q, r) => { const o = await starter.setCfg({ enabled: q.body?.cfg?.enabled, days: q.body?.cfg?.days, reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   app.get('/admin/np', admin, async (_q, r) => r.json({ cfg: await np.cfg(), funnel: await np.funnel() }));
   app.put('/admin/np', admin, async (q, r) => { const o = await np.setCfg({ ...(q.body?.cfg || {}), reason: q.body?.reason }, who(q)); r.status(o.ok ? 200 : 400).json(o); });
   app.get('/api/rank/week', auth, rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), async (_q, r) => { const w = await grank.lastWeek(); r.json({ ...grank.weekInfo(), tz: 'Europe/Istanbul', last: w ? { week: w.week, closedAt: w.closedAt } : null }); });

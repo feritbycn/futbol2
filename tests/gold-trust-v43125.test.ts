@@ -25,7 +25,7 @@ describe('V4.3.130 doğrulanmış Altın', () => {
     const st=new MemoryStore(); await st.saveClub({userId:1} as any);
     await initVerifiedClub(st,1); await initVerifiedClub(st,1); expect(await spendableGold(st,1)).toBe(DEFAULT_ECONOMY.startBudget);
     const cal=new StarterCal(st,Date.now,()=>{}); const r:any=await cal.claim(1); expect(r.ok).toBe(true);
-    await cal.ack(1,r.rid); await cal.ack(1,r.rid); expect(await spendableGold(st,1)).toBe(DEFAULT_ECONOMY.startBudget + 25000);
+    await cal.ack(1,r.rid); await cal.ack(1,r.rid); expect(await spendableGold(st,1)).toBe(DEFAULT_ECONOMY.startBudget + 2500);
   });
   it('eşzamanlı pazar/klan düşümleri aynı Altın\u0027ı iki kez harcayamaz',async()=>{
     const st=new MemoryStore(); await creditVerified(st,1,1000,'verified'); await creditVerified(st,1,1000,'verified');

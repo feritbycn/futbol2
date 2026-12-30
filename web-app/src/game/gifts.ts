@@ -60,4 +60,4 @@ export async function loadGifts(): Promise<void> {
   } finally { loading = false; }
 }
 /** Paket açıldı bilgisi (yalnız rapor). */
-export const noteOpened = (pk?: { gift?: string; n?: number }) => { if (pk?.gift && getSess()) void api('POST', '/api/gifts/opened', { id: pk.gift, n: pk.n ?? 0 }).catch(() => undefined); };
+export const noteOpened = (pk?: { gift?: string; n?: number }) => { if (pk?.gift && !pk.gift.startsWith('sc-') && getSess()) void api('POST', '/api/gifts/opened', { id: pk.gift, n: pk.n ?? 0 }).catch(() => undefined); };

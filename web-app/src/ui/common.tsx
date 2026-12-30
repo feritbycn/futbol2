@@ -132,8 +132,8 @@ function GiftButton() {
   useEffect(() => { if (guest) return; void ST.syncStarter(); const i = setInterval(() => void ST.syncStarter(), 60_000); const v = () => { if (!document.hidden) void ST.syncStarter(); }; document.addEventListener('visibilitychange', v); return () => { clearInterval(i); document.removeEventListener('visibilitychange', v); }; }, [guest]);
   useEffect(() => { if (!guest && scr !== 'starter') void ST.syncStarter(); }, [scr, guest]);
   const g = ST.giftState(); if (guest || !g.show) return null; const tr = getLang() === 'tr';
-  const label = g.done ? (tr ? 'Günlük Hediyeler' : 'Daily Gifts') : (tr ? 'Yeni Menajer Takvimi' : 'New manager calendar');
-  return <button className={`rbtn hdr-gift${g.badge > 0 ? ' has' : ''}`} onClick={() => go('starter')} aria-label={`${label}${g.progress ? ' ' + g.progress : ''}${g.badge > 0 ? (tr ? ` · ${g.badge} alınabilir ödül` : ` · ${g.badge} reward(s) ready`) : ''}`}>
+  const label = tr ? 'Günlük Hediyeler' : 'Daily Gifts';
+  return <button className={`rbtn hdr-gift${g.badge > 0 ? ' has' : ''}`} onClick={() => go('starter')} aria-label={`${label}${g.progress ? ' ' + g.progress : ''}${g.badge > 0 ? (tr ? ' · bugünün hediyesi hazır' : ' · today\'s gift is ready') : ''}`}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v8a1 1 0 01-1 1H5a1 1 0 01-1-1v-8M2 8h20v4H2zM12 8v13M12 8H8.5a2.5 2.5 0 110-5C11 3 12 8 12 8zm0 0h3.5a2.5 2.5 0 100-5C13 3 12 8 12 8z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
     {g.progress && <small className="hg-p">{g.progress}</small>}{g.badge > 0 && <i className="dot" aria-hidden="true">{g.badge}</i>}</button>;
 }

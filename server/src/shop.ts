@@ -119,6 +119,14 @@ export class ShopService {
       await this.save(uid, s); return { ok: true, granted: true, eligible: true, items, inv: s.inv };
     });
   }
+  /** Sunucunun verdiği takviyeler (günlük hediye): aynı işlem kimliği ikinci kez eklenmez. Fiyat, stok ve satın alma kuralları değişmez. */
+  async grantItems(uid: number, rid: string, items: Record<string, number>, note: string): Promise<{ ok: true; inv: Inv; replay?: boolean }> {
+    return this.lock(async () => {
+      const s = await this.load(uid); if (s.tx[rid]) return { ok: true as const, inv: s.inv, replay: true }; const l = Object.entries(items).filter(([k, n]) => this.known(k) && Number.isInteger(n) && n > 0);
+      for (const [k, n] of l) { s.inv[k] = (s.inv[k] || 0) + n; await this.hist(uid, s, { ty: 'migrate', tx: rid, product: k, after: s.inv[k], effect: `${note} +${n}`.slice(0, 40), verified: true }); }
+      s.tx[rid] = { id: rid, type: 'pack', product: l[0]?.[0] || '', status: 'done', t: this.now() }; s.order.push(rid); await this.save(uid, s); return { ok: true as const, inv: s.inv };
+    });
+  }
   private async iapSec(uid: number, o: { sku: string; token: string; orderId?: string }, code: string, why: string, risk: 'low' | 'medium' | 'high', play: string) { await this.sec?.({ uid, kind: 'fake_purchase', op: 'Google Play satın alma', product: o.sku, tx: String(o.orderId || '').slice(0, 60) || undefined, dk: `${code}:${createHash('sha256').update(o.token).digest('hex').slice(0, 16)}`, src: 'Google Play', reason: why, risk, result: 'blocked', play, token: mask(o.token) }); }
   /** Google Play doğrulaması. Ağ çağrısı kilit DIŞINDADIR; kayıt kilit altında yeniden denetlenir. Ödül yalnız Play "satın alındı" derse hak olarak yazılır. */
   async iapVerify(uid: number, o: { sku: string; token: string; orderId: string }): Promise<{ ok: true; diamonds: number; grantId: string; replay?: boolean; claimed?: boolean } | Err> {

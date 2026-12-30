@@ -17,12 +17,12 @@ const OFFLINE = new Set(['match', 'ticket', 'sponsor', 'tv', 'shop']);
 type Row = { cat: string; amt: number; key?: string; note?: string };
 /** Tek defter satırının kaynağı. */
 export function srcOf(e: Row): string {
-  const k = e.key || '', n = e.note || '';
+  const k = e.key || '', n = e.note || ''; if (k.startsWith('starter:')) return 'daily'; /* günlük hediye takvimi */
   switch (e.cat) {
     case 'sales': return 'sale'; case 'tickets': case 'combine': return 'ticket'; case 'sponsor': return 'sponsor'; case 'tv': case 'broadcast': return 'tv'; case 'loanIn': case 'loans': return 'loan'; case 'events': return 'event';
     case 'prizes': return /^prz:.*:p1$/.test(k) ? 'champion' : k.startsWith('prz:') ? 'cup' : k.startsWith('prize:') ? 'league' : k.startsWith('board:') ? 'task' : 'award';
     case 'adminGift': return 'adminGift';
-    case 'other': return /^(guide|event|mis|pass):/.test(k) || n === 'starter' ? 'task' : n === 'clubmoney' ? 'buy' : 'other';
+    case 'other': return /^(guide|event|mis|pass):/.test(k) ? 'task' : n === 'clubmoney' ? 'buy' : 'other';
     default: return 'shop';
   }
 }
@@ -32,7 +32,7 @@ export function classify(rows: Row[], dm: number, dd: number, hints: Hint[], o: 
   const week = rows.some((r) => String(r.key || '').startsWith('tv:')); const list = rows.slice(); let rest = dm - rows.reduce((a, r) => a + r.amt, 0);
   if (rest < 0) { const i = list.findIndex((r, j) => r.cat === 'sales' && r.amt === -rest && list.findIndex((x) => x.cat === 'sales' && x.amt === r.amt) < j); if (i >= 0) { rest = 0; list.splice(i, 1); } } // aynı satış deftere iki satır yazılmışsa bir kez gösterilir
   for (const r of list) {
-    let src = srcOf(r); const own = ['adminGift', 'sale', 'champion', 'cup', 'league', 'award', 'task', 'event', 'buy', 'loan'].includes(src) && r.amt > 0; if (src === 'league' && o.title) src = 'champion';
+    let src = srcOf(r); const own = ['adminGift', 'daily', 'sale', 'champion', 'cup', 'league', 'award', 'task', 'event', 'buy', 'loan'].includes(src) && r.amt > 0; if (src === 'league' && o.title) src = 'champion';
     if (week && !own && r.cat !== 'transfers' && r.cat !== 'contracts') src = 'match'; else if (r.amt < 0) { if (r.cat !== 'stadiumStaff' || !list.some((x) => x.cat === 'tickets')) continue; src = 'ticket'; }
     if (o.offline && OFFLINE.has(src)) src = 'offline';
     const x = at(src); if (r.amt > 0) { x.inc += r.amt; if (src === 'match' || src === 'offline') { const p = srcOf(r); (x.parts ||= {})[p] = (x.parts[p] || 0) + r.amt; } } else x.exp -= r.amt;

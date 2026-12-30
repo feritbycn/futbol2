@@ -15,7 +15,7 @@ const POS_TR: Record<string, string> = { GK: 'Kaleci', CB: 'Stoper', LB: 'Sol be
 function Parts({ n, kind }: { n: number; kind: 'spark' | 'confetti' | 'fw' }) {
   return <>{Array.from({ length: n }, (_, i) => { const a = (i / Math.max(1, n)) * Math.PI * 2 + (i % 3) * 0.4, r = 80 + ((i * 37) % 120); return <span key={i} className={`pkc-p pkc-${kind}`} style={{ ['--dx' as any]: `${Math.cos(a) * r}px`, ['--dy' as any]: `${Math.sin(a) * r * (kind === 'confetti' ? 1.6 : 1)}px`, ['--dl' as any]: `${(i % 7) * 0.12}s`, ['--hue' as any]: `${(i * 47) % 360}` }} />; })}</>;
 }
-export interface CineProps { player: Player; packType: PackType | 'preview'; onDone: () => void; preview?: boolean; env?: FX.FxEnv }
+export interface CineProps { player: Player; packType: PackType | 'preview'; onDone: () => void; preview?: boolean; env?: FX.FxEnv; /** haftanın özel paketi: açılıştan itibaren altın ışık (yalnız görsel) */ vip?: boolean }
 const POS_EN: Record<string, string> = { GK: 'Goalkeeper', CB: 'Centre back', LB: 'Left back', RB: 'Right back', CDM: 'Defensive midfielder', CM: 'Midfielder', CAM: 'Attacking midfielder', LM: 'Left midfielder', RM: 'Right midfielder', LW: 'Left winger', RW: 'Right winger', ST: 'Forward', CF: 'Centre forward' };
 export const posName = (p: string) => L(POS_TR[p] || p, POS_EN[p] || p);
 /** Ülke adı: oyun tablosunda yoksa cihazın dil verisinden (ör. RU → Rusya). */
@@ -30,7 +30,7 @@ const TOP_CLIP = `polygon(0 0,100% 0,${[...EDGE].reverse().map(([x, y]) => `${x}
 /** Tam ekran sinematik açılış. Oyuncu animasyondan ÖNCE belirlenmiştir; bu bileşen yalnız gösterir (sonuç/olasılık değiştirmez). */
 export function PackCinematic(props: CineProps) { const [ok, setOk] = useState(!!props.preview); if (!ok) return <SponsorIntro onDone={() => setOk(true)} />; return <PackCinematicInner {...props} />; }
 /* ph: 0-1 paket gelir ve bekler · 2 yırtılır · 3 bayrak+ülke · 4 mevki · 5 GEN · 6 kart ÖN yüzü · 7 bitti (Devam Et) */
-function PackCinematicInner({ player, packType, onDone, preview, env }: CineProps) {
+function PackCinematicInner({ player, packType, onDone, preview, env, vip }: CineProps) {
   const settings = useStore((x) => x.save?.settings) as any;
   const e0: FX.FxEnv = env || { reduceMotion: !!settings?.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), lowQuality: settings?.quality === 'low', soundOn: settings?.sound !== false, lowPerf: isLowPerf() };
   const plan = useMemo(() => FX.planFor(player.ovr, e0), [player.ovr, e0.reduceMotion, e0.lowQuality, e0.soundOn, e0.lowPerf]);
@@ -58,10 +58,11 @@ function PackCinematicInner({ player, packType, onDone, preview, env }: CineProp
   const vh = typeof window !== 'undefined' ? window.innerHeight : 400, vw = typeof window !== 'undefined' ? window.innerWidth : 800; const cw = Math.round(Math.max(120, Math.min(250, (vh - 122) / 1.3, vw * 0.62))), pw = Math.round(Math.max(110, Math.min(190, (vh - 110) / 1.34, vw * 0.5)));
   const css = { ['--fxc' as any]: go ? cls.glow : (ad ? PACK_LIGHT.silver : PACK_LIGHT[packType] || '#6fa8ff'), ['--fxa' as any]: cls.accent, ['--fxl' as any]: Math.max(0.35, plan.light / 100), ['--tear' as any]: `${c.flag}ms`, ['--pw' as any]: `${pw}px`, ['--cw' as any]: `${cw}px` } as React.CSSProperties;
   const q = CLASS_TR[cls.id] || [cls.id, cls.id];
-  return <div className={`pkc pkc-q-${cls.id} pkc-ph${ph}${go ? ' pkc-go' : ''}${plan.mode === 'reduced' ? ' pkc-red' : ''}${e0.lowPerf ? ' pkc-low' : ''}`} style={css} role="dialog" aria-label={L('Paket açılışı', 'Pack opening')} data-quality={cls.id} data-mode={plan.mode}>
+  return <div className={`pkc pkc-q-${cls.id} pkc-ph${ph}${go ? ' pkc-go' : ''}${plan.mode === 'reduced' ? ' pkc-red' : ''}${e0.lowPerf ? ' pkc-low' : ''}${vip ? ' pkc-vip' : ''}`} style={css} role="dialog" aria-label={L('Paket açılışı', 'Pack opening')} data-quality={cls.id} data-mode={plan.mode}>
     <div className="pkc-arena" aria-hidden />
     <div className="pkc-lights" aria-hidden><i /><i />{top && plan.stadium && ph >= 6 && <><i /><i /></>}</div>
     <div className="pkc-glow" aria-hidden />
+    {vip && plan.mode === 'full' && <div className="pkc-vipw" aria-hidden><i className="pkc-viprays" /></div>}{vip && ph < 3 && plan.mode === 'full' && <div className="pkc-vipsp" aria-hidden><Parts n={e0.lowPerf ? 8 : 18} kind="spark" /></div>}{vip && ph < 3 && <div className="pkc-viptag">{L('7. GÜN · ÖZEL FUTBOLCU PAKETİ', 'DAY 7 · SPECIAL PLAYER PACK')}</div>}
     {ph >= 6 && plan.mode === 'full' && cls.index >= 2 && <div className="pkc-rays" aria-hidden />}
     {ph >= 6 && cls.id === 'silver' && plan.mode === 'full' && <div className="pkc-metal" aria-hidden />}
     <div className="pkc-stage">
