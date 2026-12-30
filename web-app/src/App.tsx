@@ -21,6 +21,7 @@ import { ChampTestScreen } from './screens/champTest';
 import { WarLive } from './screens/warLive';
 import { Specialists } from './screens/specialists';
 import { Scout, Camp, Processes, Friendly } from './screens/v34';
+import { Icon } from './ui/icons';
 import { useUpdate, finishUpdate, retryUpdate, openStore, fmtMb } from './game/appUpdate';
 import { Splash, LangSelect, Auth, ClubCreate } from './screens/onboarding';
 import { Home, Team, Tactics_, League, Transfer } from './screens/main';
@@ -155,13 +156,15 @@ class ScreenBoundary extends React.Component<{ screenKey: string; children: Reac
       <button className="btn full" onClick={() => useStore.getState().root('home')}>{tr ? 'Ana sayfa' : 'Home'}</button><button className="btn sec full" onClick={() => this.setState({ err: null })}>{tr ? 'Tekrar dene' : 'Try again'}</button></div>;
   }
 }
-/** V4.3.233: zorunlu güncelleme penceresi — kapatılamaz; Play akışından vazgeçilirse ya da arka planda iniyorsa görünür. */
+/** V4.3.256: oyunun kendi güncelleme ekranı — önce bu çıkar; Google Play akışı yalnız "Güncelle"ye basınca açılır. Kapatılamaz (zorunlu güncelleme). */
 function UpdateStrip() {
-  const u = useUpdate(); const tr = (useStore.getState().save?.lang || 'tr') === 'tr'; if (u.state === 'idle' || u.state === 'failed') return null; const pct = u.total > 0 ? Math.min(100, (u.done / u.total) * 100) : 0;
-  return <div className="upd-gate" role="alertdialog" aria-modal="true" aria-label={tr ? 'Güncelleme gerekli' : 'Update required'}><div className="upd-box"><img src="./assets/branding/logo-192.png" alt="" width={56} height={56} />
-    {u.state === 'required' ? <><h3>{tr ? 'Güncelleme gerekli' : 'Update required'}</h3><p>{tr ? 'Oyunun yeni sürümü yayında. Devam etmek için güncelle; bitince oyun yeniden açılır. İlerlemen korunur.' : 'A new version is available. Update to continue; the game reopens when finished. Your progress is safe.'}</p><button className="btn full" onClick={() => void retryUpdate()}>{tr ? 'Güncelle' : 'Update'}</button><button className="btn sec full" onClick={() => void openStore()}>{tr ? "Google Play'de aç" : 'Open Google Play'}</button></>
+  const u = useUpdate(); const tr = (useStore.getState().save?.lang || 'tr') === 'tr'; const [busy, setBusy] = React.useState(false), [tried, setTried] = React.useState(false);
+  if (u.state === 'idle' || u.state === 'failed') return null; const pct = u.total > 0 ? Math.min(100, (u.done / u.total) * 100) : 0;
+  const go = async () => { if (busy) return; setBusy(true); try { await retryUpdate(); } finally { setBusy(false); setTried(true); } };
+  return <div className="upd-gate" role="alertdialog" aria-modal="true" aria-label={tr ? 'Güncelleme gerekli' : 'Update required'}><div className="upd-box"><img src="./assets/branding/logo-512.webp" alt="" /><div className="upd-t">
+    {u.state === 'required' ? <><small>{tr ? 'YENİ SÜRÜM HAZIR' : 'NEW VERSION READY'}</small><h3>{tr ? 'Güncelleme gerekli' : 'Update required'}</h3><p>{tr ? 'Futbol İmparatorluğu yenilendi! Oynamaya devam etmek için oyunu güncelle.' : 'Football Empire has been updated! Update the game to keep playing.'}</p><p className="upd-s"><Icon name="shield" size={15} />{tr ? 'Takımın ve ilerlemen korunur.' : 'Your team and progress are safe.'}</p><button className="btn full" disabled={busy} onClick={() => void go()}>{busy ? (tr ? 'Açılıyor…' : 'Opening…') : tr ? 'Güncelle' : 'Update'}</button>{tried && !busy && <button className="upd-l" onClick={() => void openStore()}>{tr ? 'Güncelleme başlamadı mı? Mağaza sayfasını aç' : 'Update did not start? Open the store page'}</button>}</>
       : u.state === 'ready' ? <><h3>{tr ? 'Güncelleme kuruluyor' : 'Installing update'}</h3><p>{tr ? 'Oyun birazdan yeniden açılacak.' : 'The game will reopen shortly.'}</p><button className="btn full" onClick={() => void finishUpdate()}>{tr ? 'Yeniden başlat' : 'Restart'}</button></>
-        : <><h3>{tr ? 'Güncelleniyor' : 'Updating'}</h3><p>{u.total > 0 ? `${fmtMb(u.done)} MB / ${fmtMb(u.total)} MB` : '…'}</p><i><u style={{ width: `${pct}%` }} /></i></>}</div></div>;
+        : <><h3>{tr ? 'Güncelleniyor' : 'Updating'}</h3><p>{u.total > 0 ? `${fmtMb(u.done)} MB / ${fmtMb(u.total)} MB` : '…'}</p><i><u style={{ width: `${pct}%` }} /></i></>}</div></div></div>;
 }
 export function App() {
   useEffect(() => { armLandscapeLock(); }, []);

@@ -1,3 +1,4 @@
+// V4.3.256: açılışta Play penceresi KENDİLİĞİNDEN açılmaz; önce oyunun kendi güncelleme ekranı çıkar, Play akışı yalnız "Güncelle"ye basınca başlar.
 // V4.3.233: oyuna girerken ZORUNLU güncelleme. Android'de Google Play'in tam ekran (IMMEDIATE) akışı: indirir, kurar, oyunu yeniden açar.
 // Vazgeçilirse 'required' durumunda kapatılamayan pencere kalır. Play bu türü sunmuyorsa arka planda indirilir ve hazır olunca kendiliğinden kurulur.
 // Güncelleme bilgisi alınamazsa (çevrimdışı, Play dışından kurulum, hata) oyun normal açılır. Yalnız açılışta bakılır; oyun ortasında kimse durdurulmaz.
@@ -32,7 +33,7 @@ async function wire(p: any): Promise<void> {
 }
 export async function startUpdateCheck(): Promise<void> {
   if (started) return; started = true; if (!isNative()) { void webUpdate(); return; } const p = plug(); if (!p) return;
-  try { await wire(p); await runCheck(true); } catch { /* bilgi alınamadıysa durum 'idle' kalır; akış başlatılamadıysa 'required' kalır */ }
+  try { await wire(p); await runCheck(false); } catch { /* bilgi alınamadıysa durum 'idle' kalır */ }
 }
 /** "Güncelle" düğmesi. */
 export async function retryUpdate(): Promise<void> { if (busy) return; busy = true; try { await runCheck(true); } catch { need(); } finally { busy = false; } }
