@@ -39,8 +39,8 @@ describe('1/64 kayıt güvenliği', () => {
     SG.write(J(1), { force: true }); SG.write(J(2), { force: true }); const b1 = ls.getItem(SG.BAK(1)); ls.setItem(SG.MAIN, 'çöp'); SG.write(J(3), { force: true });
     expect(ls.getItem(SG.BAK(1))).toBe(b1); expect(JSON.parse(SG.read()!.json).money).toBe(3);
   });
-  it('dışa/içe aktarma ve yedekten geri yükleme', () => {
-    SG.write(J(1), { force: true }); SG.write(J(2), { force: true }); const txt = SG.exportText()!; expect(SG.importText(txt).ok).toBe(true); expect(SG.importText('{çöp').ok).toBe(false);
+  it('yedekten geri yükleme', () => {
+    SG.write(J(1), { force: true }); SG.write(J(2), { force: true }); 
     expect(JSON.parse(SG.restoreBackup(1)!).money).toBe(1); expect(JSON.parse(SG.read()!.json).money).toBe(1);
   });
   it('iki cihaz çakışması: aynı içerik same, farklı cihaz farklı içerik diverged (sessizce ezilmez)', () => {

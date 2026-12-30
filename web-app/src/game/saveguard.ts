@@ -99,8 +99,8 @@ export function read(): { json: string; from: 'main' | 'tmp' | 'backup' | 'legac
 export function init(): SaveStatus { const m = readMeta(); status.rev = m.rev; refreshBackups(); return { ...status }; }
 export function restoreBackup(slot: number): string | null { const o = open(store()?.getItem(BAK(slot)) ?? null); if (!o.ok) return null; const r = write(o.json, { force: true }); return r.ok ? o.json : null; }
 export function wipeAll() { try { discardHook?.(); } catch { /* */ } const ls = store(); if (!ls) return; for (const k of [MAIN, TMP, LEGACY, META, ...Array.from({ length: BACKUPS }, (_, i) => BAK(i + 1))]) { try { ls.removeItem(k); } catch { /* */ } } status.backups = []; }
+/** Yalnız sistem içi (bulut yedeği, çıkış arşivi); kullanıcıya dosya olarak sunulmaz. */
 export function exportText(): string | null { try { flushHook?.(); } catch { /* */ } const ls = store(); return unpack(ls?.getItem(MAIN) ?? null); }
-export function importText(text: string): { ok: boolean; json?: string; why?: string } { const o = open(text); if (o.ok) return { ok: true, json: o.json }; try { JSON.parse(text); return { ok: true, json: text }; } catch { return { ok: false, why: (o as any).why }; } }
 
 /** İki cihaz çakışması: bulut/uzak kayıt ile yerel kayıt karşılaştırılır; sessizce ezilmez. */
 export type Conflict = { kind: 'same' | 'local_newer' | 'remote_newer' | 'diverged'; localRev: number; remoteRev: number };

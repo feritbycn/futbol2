@@ -145,9 +145,10 @@ export function Online() {
 
 import { WidgetCard } from './widgetCard';
 import { AccountPanel } from './accountPanel';
+import { AccountBody } from './account';
 export function Settings() {
   const staff = useStaff((x) => x.me);
-  const s = useSave(), mut = useStore((x) => x.mutate), reset = useStore((x) => x.reset), notify = useStore((x) => x.notify), go = useStore((x) => x.go);
+  const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go);
   const [tab, setTab] = useState<'gen' | 'snd' | 'ntf' | 'acct'>('gen');
   const tog = (k: keyof G.Settings, label: string) => <div className="row plist"><span className="sp">{t(label)}</span><button className={`btn sm ${(s.settings as any)[k] ? '' : 'sec'}`} onClick={() => mut((x: G.Save) => { (x.settings as any)[k] = !(x.settings as any)[k]; })}>{(s.settings as any)[k] ? 'ON' : 'OFF'}</button></div>;
   const H = ({ children }: { children: string }) => <div className="set-h">{children}</div>;
@@ -180,9 +181,8 @@ export function Settings() {
     {tab === 'acct' && <>
     {staff?.role && ['founder', 'manager', 'admin'].includes(staff.role) && <div className="card"><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => go('champTest')}>Şampiyonluk Videosu Testi</button></div>}
     {(staff?.role || staff?.teamView) && <div className="card"><button className="btn sec full" style={{ minHeight: 44 }} onClick={() => go('staffTeam')}>{getLang() === 'tr' ? 'Yönetim Ekibi' : 'Staff Team'}</button></div>}
-    <div className="card"><h3>{t('settings.assets')}</h3><p className="sm mut">assets/LICENSES.md</p><p className="sm mut">{t('settings.version')}: 0.1.0 ({t('common.demo')})</p></div>
-    <div className="card"><button className="btn sec full" onClick={() => { const b = new Blob([JSON.stringify(s)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'futbol-imparatorlugu-kayit.json'; a.click(); }}>{t('settings.export')}</button>
-      <button className="btn danger full" style={{ marginTop: 8 }} onClick={async () => { if (await askConfirm(t('settings.resetConfirm'))) reset(); }}>{t('settings.reset')}</button></div></>}
+    <AccountBody />
+    </>}
     </div></div></Page>;
 }
 
