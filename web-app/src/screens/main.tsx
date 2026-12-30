@@ -23,6 +23,7 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { FlipBox } from '../ui/FlipBox';
 import * as CHist from '../game/careerHist';
 import { askConfirm } from '../ui/confirmBox';
+import { useGenMoves, useNumMove, GenNum } from '../ui/genAnim';
 import { CardBack, posWarnText, keeperMsg, BAND_TXT } from '../ui/card';
 import { CoachPanel } from '../ui/CoachPanel';
 import * as KC from '../game/coach';
@@ -199,29 +200,29 @@ export function PitchLineup({ s, selected, onTap, fill, onExpand }: { s: G.Save;
     const m = () => { /* V4.3.172: küçük (<6px) boyut değişimleri yok sayılır → kart/saha ölçüsü kendi kendine büyüyüp küçülmez (ResizeObserver geri besleme döngüsü) */ const w = el.clientWidth || 340, h = (land() || fill) && par ? Math.max(0, par.clientHeight - 4) : 0; setW((p) => (Math.abs(p - w) < 3 ? p : w)); setMaxH((p) => (h === 0 || p === 0 || Math.abs(p - h) >= 6 ? h : p)); };
     const ro = new ResizeObserver(m); ro.observe(el); if (par) ro.observe(par); m(); return () => ro.disconnect(); }, [fill]);
   const f = getFormation(s.formationId), byId = new Map(s.players.map((p) => [p.id, p]));
-  const L = useMemo(() => layoutLineup(f.slots, W, maxH || undefined, true), [f.id, W, maxH]); useEffect(() => { setPitchCw(L.cw); }, [L.cw]);
+  const L = useMemo(() => layoutLineup(f.slots, W, maxH || undefined, true), [f.id, W, maxH]); useEffect(() => { setPitchCw(L.cw); }, [L.cw]); const moves = useGenMoves(s.lineupIds.map((id, i) => ({ p: byId.get(id), pos: f.slots[i]?.pos })));
   return (
     <div className="pitch" ref={ref} style={{ height: L.H }}>
       <PitchBg />
       {L.cells.map((c) => { const p = byId.get(s.lineupIds[c.i]); if (!p) return null; const sl = f.slots[c.i];
-        return <div key={p.id} className="pslot" data-pid={p.id} style={{ left: c.x, top: c.y }}><i className="fatdot" title={fatLevel(effFatigue(p))} style={{ background: FAT_COLOR[fatLevel(effFatigue(p))] }} /><PlayerCard p={p} variant="mini" width={L.cw} pos={sl.pos} warnPos={wrongPos(p, sl.pos)} bad={!isAvailable(p)} selected={selected === p.id} onClick={() => onTap(p.id)} /></div>; })}
+        return <div key={p.id} className="pslot" data-pid={p.id} style={{ left: c.x, top: c.y }}><i className="fatdot" title={fatLevel(effFatigue(p))} style={{ background: FAT_COLOR[fatLevel(effFatigue(p))] }} /><PlayerCard p={p} variant="mini" width={L.cw} pos={sl.pos} move={moves.get(p.id)} warnPos={wrongPos(p, sl.pos)} bad={!isAvailable(p)} selected={selected === p.id} onClick={() => onTap(p.id)} /></div>; })}
     </div>
   );
 }
 function PowerPanel({ s }: { s: G.Save }) {
-  const pw = G.setupPower(G.mySetup(s)); const k = usePulse(pw.effective);
+  const pw = G.setupPower(G.mySetup(s)); const k = usePulse(pw.effective), pm = useNumMove(pw.effective);
   const stars = Math.round(pw.stars * 2) / 2;
   const row = (icon: string, label: string, v: number, kind: string) => <div className="pi"><div className="t"><Icon name={icon} size={14} />{label}</div><b>{v}</b><Bar v={v} max={100} kind={kind} /></div>;
   return (
     <div className="card">
-      <div className="pw-sum"><small>{t('team.power')}</small><b>{pw.effective}</b><span className="stars pstars">{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < Math.round(stars) ? 'on' : ''}>★</i>)}</span></div>
+      <div className="pw-sum"><small>{t('team.power')}</small><b><GenNum v={pw.effective} move={pm} dec={1} /></b><span className="stars pstars">{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < Math.round(stars) ? 'on' : ''}>★</i>)}</span></div>
       <div className="power">
         <div className="pshield">
           <svg viewBox="0 0 120 126"><defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3a8" /><stop offset=".5" stopColor="#e8b923" /><stop offset="1" stopColor="#8a5c00" /></linearGradient></defs>
             {Array.from({ length: 9 }, (_, i) => <ellipse key={'l' + i} cx={14 + i * 1.4} cy={92 - i * 7.5} rx="3" ry="6.5" fill="url(#gs)" transform={`rotate(${-30 + i * 6} ${14 + i * 1.4} ${92 - i * 7.5})`} />)}
             {Array.from({ length: 9 }, (_, i) => <ellipse key={'r' + i} cx={106 - i * 1.4} cy={92 - i * 7.5} rx="3" ry="6.5" fill="url(#gs)" transform={`rotate(${30 - i * 6} ${106 - i * 1.4} ${92 - i * 7.5})`} />)}
             <path d="M30 14H90L102 28V74Q102 94 84 104L60 118 36 104Q18 94 18 74V28Z" fill="url(#gs)" /><path d="M34 20H86L96 31V73Q96 90 80 99L60 110 40 99Q24 90 24 73V31Z" fill="#0a1330" /></svg>
-          <div className="pin"><small>{t('team.power')}</small><b key={k} className={k ? 'pulse' : ''}>{pw.effective}</b><span className="stars pstars">{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < Math.round(stars) ? 'on' : ''}>★</i>)}</span></div>
+          <div className="pin"><small>{t('team.power')}</small><b key={k} className={k ? 'pulse' : ''}><GenNum v={pw.effective} move={pm} dec={1} /></b><span className="stars pstars">{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < Math.round(stars) ? 'on' : ''}>★</i>)}</span></div>
         </div>
         <div className="pgrid">{row('sword', t('team.attack'), Math.round(pw.attack), '')}{row('target', t('team.midfield'), Math.round(pw.midfield), 'g')}{row('shield', t('team.defense'), Math.round(pw.defense), '')}{row('glove', t('team.keeper'), Math.round(pw.keeper), 'y')}</div>
       </div>

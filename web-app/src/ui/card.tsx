@@ -5,6 +5,7 @@ import { Player, cardClass, CARD_CLASSES, flag, faceStats, isAvailable, position
 import { useStore } from '../game/store';
 import { t, getLang } from '../i18n';
 import { Icon, SkillBadge } from './icons';
+import { GenNum, type GenMove } from './genAnim';
 
 const OUTER = 'M30 6H170L194 32V178Q194 208 168 226L100 256 32 226Q6 208 6 178V32Z';
 const INNER = 'M34 15H166L184 36V176Q184 200 164 214L100 243 36 214Q16 200 16 176V36Z';
@@ -98,7 +99,7 @@ const FX_OF = (q?: string) => (q === 'medium' ? 'normal' : q === 'low' ? 'low' :
 
 const SZ = { mini: 64, medium: 92, large: 220 } as const;
 export interface CardProps {
-  p: Player; variant?: 'mini' | 'medium' | 'large'; small?: boolean; selected?: boolean; bad?: boolean; pos?: string; warnPos?: boolean; boost?: number; onClick?: () => void; upgrade?: boolean; width?: number; hideStatus?: boolean;
+  p: Player; variant?: 'mini' | 'medium' | 'large'; small?: boolean; selected?: boolean; bad?: boolean; pos?: string; warnPos?: boolean; boost?: number; onClick?: () => void; upgrade?: boolean; width?: number; /** Mevki değişiminde sayı animasyonu */ move?: GenMove; hideStatus?: boolean;
 }
 export function Stars({ n, max = 7, small }: { n: number; max?: number; small?: boolean }) {
   return <span className={`stars ${small ? 's' : ''}`}>{Array.from({ length: max }, (_, i) => <i key={i} className={i < n ? 'on' : ''}>★</i>)}</span>;
@@ -134,7 +135,7 @@ export function FitName({ text, basePct = 10.5, className = 'pc-name', style, ba
   return <div ref={ref} className={className} style={style}>{text}</div>;
 }
 
-export const PlayerCard = React.memo(function PlayerCard({ p, variant, small, selected, bad, pos, warnPos, boost, onClick, upgrade, width, hideStatus }: CardProps) {
+export const PlayerCard = React.memo(function PlayerCard({ p, variant, small, selected, bad, pos, warnPos, boost, onClick, upgrade, width, hideStatus, move }: CardProps) {
   const v = variant || (small ? 'mini' : 'medium'); if (p.portrait) preload(asset(`player-portraits/${p.portrait}.webp`));
   const g = p.gender, cls = cardClass(p.ovr, g), w = width || SZ[v]; const et = eliteTier(p.ovr); const fx = useStore((s) => (s.save?.settings as any)?.cardFx || FX_OF(s.save?.settings.quality));
   const last = p.name.split(' ').slice(-1)[0]; const eff = pos && p.attrs ? ovrAt(p, pos as any) : p.ovr, band = pos && p.altPositions ? fitBand(p, pos as any) : undefined; // yerleştiği mevkideki etkin GEN; kart sınıfı/nadirlik orijinal GEN'den gelir
@@ -155,8 +156,7 @@ export const PlayerCard = React.memo(function PlayerCard({ p, variant, small, se
         <path d={OUTER} fill="none" stroke={cls.frame[2]} strokeOpacity=".7" strokeWidth="1" transform="translate(0 1)" />
         {et && <EliteArt e={et} />}
       </svg>
-      <div className={`pc-ovr${band && eff < p.ovr ? ` ef-${band}` : ''}`} style={{ color: cls.text }}>{eff}{boost ? <b className="boost">+{boost}</b> : null}</div>
-      {eff < p.ovr && <div className="pc-loss" title={posWarnText(p, pos!)}><b>{eff - p.ovr}</b><i><em>GEN </em>{p.ovr}</i></div>}
+      <div className="pc-ovr" style={{ color: cls.text }}><GenNum v={eff} move={move} />{boost ? <b className="boost">+{boost}</b> : null}</div>
       <div className={`pc-pos${band ? ` ft-${band}` : ''}`}>{t(`pos.${pos || p.position}`)}</div>
       {v !== 'mini' && <div className="pc-flag"><Flag cc={p.nationality} /></div>}
       {!hideStatus && <StatusIcons p={p} warnPos={warnPos} warnTip={warnPos && pos ? posWarnText(p, pos) : undefined} />}

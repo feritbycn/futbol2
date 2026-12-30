@@ -145,6 +145,7 @@ export function Online() {
 
 import { WidgetCard } from './widgetCard';
 import { AccountPanel } from './accountPanel';
+import { openRating } from '../game/rateApp';
 import { AccountBody } from './account';
 export function Settings() {
   const staff = useStaff((x) => x.me);
@@ -159,6 +160,7 @@ export function Settings() {
     <div className="set2-r">
     {tab === 'gen' && <>
       <AccountPanel />
+      <div className="card setc"><H>{getLang() === 'tr' ? 'Destek ve Geri Bildirim' : 'Support & Feedback'}</H><button className="rate-b" onClick={() => void openRating()}><Icon name="star" size={26} /><span><b>{getLang() === 'tr' ? 'Bizi Değerlendir' : 'Rate Us'}</b><small>{getLang() === 'tr' ? "Google Play'de puan ver ve yorum yaz." : 'Rate and review on Google Play.'}</small></span><i aria-hidden>›</i></button></div>
 
       <div className="card setc">    <label>{t('settings.language')}</label><Select value={s.lang} onChange={(e) => { setLang(e.target.value); mut((x: G.Save) => { x.lang = e.target.value; }); }}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</Select>
       <H>{getLang() === 'tr' ? 'Görünüm' : 'Appearance'}</H><label>{getLang() === 'tr' ? 'Yazı boyutu' : 'Text size'}</label><div className="seg">{(['small', 'normal', 'large'] as const).map((z) => <button key={z} className={(s.settings.textScale || 'normal') === z ? 'on' : ''} onClick={() => mut((x: G.Save) => { x.settings.textScale = z; })}>{getLang() === 'tr' ? { small: 'Küçük', normal: 'Normal', large: 'Büyük' }[z] : { small: 'Small', normal: 'Normal', large: 'Large' }[z]}</button>)}</div>

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { sortBench, canPlayAt, ovrAt, teamStrength } from '@fi/shared';
 import { PlayerCard, keeperMsg } from './card';
+import { useGenMoves } from './genAnim';
 import { Icon } from './common';
 
 /** V3.2 A13: gerçek kartlarla oyuncu değişikliği. Sürükle-bırak (pointer, eşikli) + dokun-seç + klavye (Enter/Space). Doğrulamanın asıl kaynağı motor (engine.command 'sub'). */
@@ -46,9 +47,10 @@ export function SubView(P: SubViewProps) {
   const key = (e: React.KeyboardEvent, id: string, kind: 'out' | 'in') => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(id, kind); } };
   const apply = () => { if (busy || !out || !inn) return; const r = reason(out, 'out') || reason(inn, 'in'); if (r) return setMsg(r); setBusy(true); const fin = (res: { ok: boolean; error?: string }) => { setTimeout(() => setBusy(false), 350); if (res.ok) { setOut(''); setInn(''); setMsg(L('Değişiklik yapıldı.', 'Substitution made.')); } else setMsg(err(res.error)); }; const res0 = P.onApply(out, inn); if (res0 instanceof Promise) void res0.then(fin, () => fin({ ok: false })); else fin(res0); };
   const rows = [0, 1, 2, 3].map((r) => P.active.filter((l) => ROW(l.pos) === r));
-  const card = (l: SubLine, kind: 'out' | 'in') => { const p = P.byId.get(l.id); if (!p) return null; const sel = (kind === 'out' ? out : inn) === l.id; const no = kind === 'in' && !!out && !!keeperErr(out, l.id); const bad = !!(p.injury || p.suspension > 0) || no; const at = kind === 'out' ? l.pos : out && !no ? posOf(out) : undefined;
+  const moves = useGenMoves(P.active.map((l) => ({ p: P.byId.get(l.id), pos: l.pos })));
+  const card = (l: SubLine, kind: 'out' | 'in') => { const p = P.byId.get(l.id); if (!p) return null; const sel = (kind === 'out' ? out : inn) === l.id; const no = kind === 'in' && !!out && !!keeperErr(out, l.id); const bad = !!(p.injury || p.suspension > 0) || no; const at = kind === 'out' ? l.pos : undefined; // yedekte doğal GEN
     return <div key={l.id} role="button" tabIndex={0} data-sub-id={l.id} data-sub-kind={kind} aria-pressed={sel} aria-label={`${p.name} ${l.pos} ${p.ovr} ${l.fit}%`} className={`sv-c${sel ? ' sel' : ''}${bad ? ' bad' : ''}${drag?.id === l.id ? ' drg' : ''}`} onPointerDown={(e) => down(e, l.id, kind)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { st.current = null; setDrag(null); }} onKeyDown={(e) => key(e, l.id, kind)}>
-      <PlayerCard p={p} variant="mini" selected={sel} bad={bad} hideStatus width={cw} pos={at} /><i className="sv-f" style={{ color: l.fit < 50 ? '#ff7676' : l.fit < 75 ? '#ffd166' : '#9fe3a0' }}>{l.fit}%</i></div>; };
+      <PlayerCard p={p} variant="mini" selected={sel} bad={bad} hideStatus width={cw} pos={at} move={kind === 'out' ? moves.get(l.id) : undefined} /><i className="sv-f" style={{ color: l.fit < 50 ? '#ff7676' : l.fit < 75 ? '#ffd166' : '#9fe3a0' }}>{l.fit}%</i></div>; };
   const benchL = (() => { const m = new Map(P.bench.map((l) => [l.id, l])); const ps = P.bench.map((l) => P.byId.get(l.id)).filter(Boolean); return sortBench(ps as any[], (out ? posOf(out) : null) as any).map((p) => m.get(p.id)!); })();
   /** Onaydan önce takım gücü etkisi: Takımım ekranıyla aynı teamStrength hesabı, sahadaki mevkiler ve güncel kondisyonla. */
   const power = (swap: boolean) => { const fitOf = (id: string) => (P.active.find((l) => l.id === id) || P.bench.find((l) => l.id === id))?.fit ?? 100; const at = (id: string) => ({ ...P.byId.get(id), fitness: fitOf(id) }); const ids = P.active.map((l) => (swap && l.id === out ? inn : l.id)); if (ids.some((i) => !P.byId.get(i)?.attrs)) return null; const rest = P.bench.map((l) => (swap && l.id === inn ? out : l.id)).filter((i) => P.byId.get(i)?.attrs).map(at); return teamStrength(P.active.map((l, i) => ({ player: at(ids[i]), slot: { pos: l.pos, x: 0, y: 0 }, slotIndex: i })) as any, rest as any, P.power); };

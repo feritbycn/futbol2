@@ -3778,11 +3778,13 @@ table.ct th.l{text-align:start}table.ct th,table.ct td{padding:6px 8px}table.ct 
 
 /* V4.3.254 mevki uyumu: etiket renkleri, etkin GEN ve güç farkı */
 .pc-pos.ft-good{color:#5df29b}.pc-pos.ft-near{color:#ffe14d}.pc-pos.ft-mid{color:#ff9f38}.pc-pos.ft-bad{color:#ff5a5a}
-.pc-ovr.ef-near{color:#ffe14d!important}.pc-ovr.ef-mid{color:#ff9f38!important}.pc-ovr.ef-bad{color:#ff5a5a!important}
-.pc-loss{left:7cqw;top:47cqw;display:flex;flex-direction:column;align-items:center;gap:1.5cqw;line-height:1;z-index:3;padding:2.5cqw 3cqw;border-radius:5cqw;background:#080d1ee6;border:1px solid #ff5a5a88}
-.pc-loss b{font-size:14cqw;font-weight:900;color:#ff6464}.pc-loss i{font-style:normal;font-weight:800;font-size:9cqw;color:#e6edff;white-space:nowrap}
-.pc.mini .pc-loss b{font-size:18cqw}.pc.mini .pc-loss i{font-size:13cqw}.pc.mini .pc-loss i em{display:none}.pc-loss em{font-style:normal}
-.pc-ovr.ef-near,.pc-ovr.ef-mid,.pc-ovr.ef-bad,.pc-pos.ft-near,.pc-pos.ft-mid,.pc-pos.ft-bad{background:#080d1ed9;border-radius:4cqw;padding:0 2cqw;margin-left:-2cqw}
+.pc-pos.ft-near,.pc-pos.ft-mid,.pc-pos.ft-bad{background:#080d1ed9;border-radius:4cqw;padding:0 2cqw;margin-left:-2cqw}
+/* V4.3.255: yalnız mevki değişirken sayan rakam (bitince kartın kendi rengi) */
+.gen-an.dn{color:#ff4d4d}.gen-an.up{color:#4fe08a}
 .fit-t{font-style:normal;font-weight:800;font-size:10.5px;padding:1px 6px;border-radius:7px;background:#ffffff12;white-space:nowrap}
 .fit-t.ft-good{color:#5df29b}.fit-t.ft-near{color:#ffe14d}.fit-t.ft-mid{color:#ff9f38}.fit-t.ft-bad{color:#ff6b6b}
 .cmp-pw{display:grid;gap:3px;margin:6px auto;max-width:300px;font-size:12px}.cmp-pw>div{display:grid;grid-template-columns:1fr auto 48px;gap:8px;align-items:center}.cmp-pw span{color:#9fb3e0}.cmp-pw i{font-style:normal;font-weight:800;text-align:right;color:#9fb3e0}.cmp-pw i.up{color:#4fe08a}.cmp-pw i.dn{color:#ff6b6b}
+
+/* V4.3.255 Ayarlar > Destek ve Geri Bildirim */
+.rate-b{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:9px 14px;border-radius:14px;border:1px solid #c9962e;background:linear-gradient(180deg,#10285e,#08173c);color:#eaf1ff;text-align:start}
+.rate-b:active{filter:brightness(1.15)}.rate-b>svg{color:#ffcb2f;flex:none}.rate-b span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.rate-b b{font-size:15px;color:#ffd95e}.rate-b small{font-size:12px;color:#a9bde6;white-space:normal}.rate-b i{font-style:normal;opacity:.7}

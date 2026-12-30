@@ -36,7 +36,9 @@ export async function startUpdateCheck(): Promise<void> {
 }
 /** "Güncelle" düğmesi. */
 export async function retryUpdate(): Promise<void> { if (busy) return; busy = true; try { await runCheck(true); } catch { need(); } finally { busy = false; } }
-export async function openStore(): Promise<void> { try { await plug()?.store(); } catch { /* */ } }
+export async function openStore(): Promise<void> { await openStorePage(); }
+/** Android'de Play sayfası açıldıysa true; web'de veya açılamadıysa false. */
+export async function openStorePage(): Promise<boolean> { const p = plug(); if (!p) return false; try { await p.store(); return true; } catch { return false; } }
 export async function finishUpdate(): Promise<void> { try { await plug()?.complete(); } catch { /* */ } }
 /** Web: aynı sürüm için oturumda en çok bir yenileme (önbellek inatçıysa döngüye girmez). */
 export const needReload = (live: unknown, cur: string, tried: string | null): live is string => typeof live === 'string' && /^[\w.-]{2,80}$/.test(live) && cur !== 'dev' && live !== cur && tried !== live;

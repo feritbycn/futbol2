@@ -93,7 +93,7 @@ public class AppUpdatePlugin extends Plugin {
     @PluginMethod
     public void store(final PluginCall call) {
         String id = getContext().getPackageName();
-        try { getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + id))); call.resolve(); }
+        try { getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + id)).setPackage("com.android.vending")); call.resolve(); }
         catch (Exception e) {
             try { getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + id))); call.resolve(); } catch (Exception e2) { call.reject("failed"); }
         }
