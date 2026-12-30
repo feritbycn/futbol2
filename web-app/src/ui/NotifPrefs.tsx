@@ -34,7 +34,7 @@ export function NotifPrefs({ onClose }: { onClose: () => void }) {
   const edit = (f: (n: typeof d) => typeof d) => { touched.current = true; setD(f); };
   const setIn = (v: boolean, c?: string) => edit((n) => ({ ...n, inapp: Object.fromEntries(Object.entries(n.inapp).map(([k, o]) => [k, !c || k === c ? v : o])) }));
   const setPh = (v: boolean, c?: string) => edit((n) => ({ ...n, phone: Object.fromEntries(Object.entries(n.phone).map(([k, o]) => [k, !c || k === c ? v : o])) as any }));
-  const ask = async () => { await LNf.permission(true); await LNf.ensureChannels(); await check(); };
+  const ask = async () => { const sv = useStore.getState().save; if (sv) { await LNf.enableNow(sv); LNf.markAsked(true); } await check(); };
   const save = async () => {
     if (busy) return; setBusy(true); const was = read().phone; const opened = P.PUSH_CATS.filter((c) => d.phone[c] && !was[c]); if (opened.length) mut((x: any) => { for (const c of opened) LNf.enableFor(x, c); });
     const r = await P.storePrefs(d); setBusy(false);

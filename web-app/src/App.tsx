@@ -82,6 +82,7 @@ import { startFriendsLive } from './game/friendsLive';
 import { startInterstitial } from './game/adInter';
 import { startAdPause } from './game/adPause';
 import { GiftPopup } from './ui/GiftPopup';
+import { NotifAsk } from './ui/NotifAsk';
 import { startRankFx } from './game/rankFx';
 import { StaffTeamScreen } from './screens/staffTeam';
 import { GiftCodeScreen } from './screens/giftCode';
@@ -195,5 +196,5 @@ export function App() {
   const booted = useStartupGate(screen, !!save); // V4.3.11/218: uyarı, kutlama ve efektler açılış ekranı ve ilk eşitleme bitince, sırayla gelir
   if (ban.banned) return <BanScreen />;
   if (guardHit) return <div className="app" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24, background: '#081326', color: '#fff', minHeight: '100vh' }}><div><h2 className="gold">{(save?.lang || 'tr') === 'en' ? 'Security violation detected' : 'Güvenlik ihlali tespit edildi'}</h2><p className="sm mut">{(save?.lang || 'tr') === 'en' ? 'A tool that modifies the game (patcher, memory editor or hook) or a modified app was detected on this device. Remove it and reinstall the official app from the store.' : 'Bu cihazda oyunu değiştiren bir araç (yama, bellek düzenleyici, hook) ya da değiştirilmiş uygulama tespit edildi. Aracı kaldırıp uygulamayı resmî mağazadan yeniden yükleyin.'}</p></div></div>;
-  return <div className="app"><RotateGate /><UpdateStrip /><ConfirmHost /><ChampionVideoHost /><AuthToastHost />{booted && <><RewardPopup /><AwayDigest /><CupChampion /><GainHost /><SeasonGo /><SimWelcome /><StarterGift /><WeeklyReward /><GiftPopup /><AlertHost /><LiveBubble /><MarketPicker /><NewSeasonSplash /></>}<CardDefs /><ScreenBoundary screenKey={screen}>{GC ? <GateScreen screen={screen} g={GC} onBack={() => (useStore.getState().stack.length ? useStore.getState().back() : useStore.getState().root('home'))} /> : <C />}</ScreenBoundary>{booted && <><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay /></>}<ToastHost /><ResultHost /></div>;
+  return <div className="app"><RotateGate /><UpdateStrip /><ConfirmHost /><ChampionVideoHost /><AuthToastHost />{booted && <><RewardPopup /><AwayDigest /><CupChampion /><GainHost /><SeasonGo /><SimWelcome /><StarterGift /><WeeklyReward /><GiftPopup /><NotifAsk /><AlertHost /><LiveBubble /><MarketPicker /><NewSeasonSplash /></>}<CardDefs /><ScreenBoundary screenKey={screen}>{GC ? <GateScreen screen={screen} g={GC} onBack={() => (useStore.getState().stack.length ? useStore.getState().back() : useStore.getState().root('home'))} /> : <C />}</ScreenBoundary>{booted && <><FxOverlay /><MiniMatch /><MatchToast /><TierBanner /><AdOverlay /></>}<ToastHost /><ResultHost /></div>;
 }

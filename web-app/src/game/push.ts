@@ -10,13 +10,13 @@ const plugin = (): any => (typeof window !== 'undefined' ? (window as any).Capac
 const fcmEnabled = (): boolean => { try { return (import.meta as any).env?.VITE_FCM_ENABLED === '1' || (globalThis as any).__fiFcm === true; } catch { return false; } };
 let state: PushState = 'unavailable'; export const pushState = () => state;
 const CHANNELS = [{ id: 'match', name: 'Match', importance: 4 }, { id: 'general', name: 'General', importance: 3 }];
-/** Giriş sonrası çağrılır: izin iste, kanalı oluştur, jetonu sunucuya kaydet, bildirime dokununca ilgili ekranı aç. */
+/** Giriş sonrası çağrılır (izin SORMAZ; soru ilk maçtan sonra ui/NotifAsk'ta): izin verilmişse kanalı oluştur, jetonu sunucuya kaydet, bildirime dokununca ilgili ekranı aç. */
 export async function setupPush(lang: string): Promise<PushState> {
   /* Firebase (google-services.json) yoksa register() yerel tarafta yakalanamayan bir hata verip uygulamayı çökertir; yalnız derlemede FCM açıkça etkinse (VITE_FCM_ENABLED=1) dene. */
   if (!fcmEnabled()) return (state = 'unavailable');
   const p = plugin(); if (!p) return (state = 'unavailable'); const { api, getSess } = await on(); if (!getSess()) return state;
   try {
-    const perm = await p.requestPermissions(); if (perm?.receive !== 'granted') return (state = 'denied');
+    if (state === 'registered') return state; const perm = await p.checkPermissions(); if (perm?.receive !== 'granted') return (state = 'denied');
     for (const c of CHANNELS) { try { await p.createChannel?.({ ...c, visibility: 1 }); } catch { /* kanal zaten var */ } }
     await p.addListener('registration', async (t: { value: string }) => { const r = await api('POST', '/api/push/device', { token: t.value, platform: 'android', lang: lang === 'en' ? 'en' : 'tr' }); (await on()).pushTokenRef.token = t.value; state = r.ok ? 'registered' : 'pending'; });
     await p.addListener('registrationError', () => { state = 'pending'; });

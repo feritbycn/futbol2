@@ -51,12 +51,21 @@ export async function permission(ask: boolean): Promise<'granted' | 'denied' | '
   if (!isNative()) return 'unavailable'; const ln = await LN(); if (!ln) return 'unavailable';
   try { const c = await ln.p.checkPermissions(); if (c.display === 'granted' || !ask) return c.display as any; const r = await ln.p.requestPermissions(); return r.display as any; } catch { return 'unavailable'; }
 }
+// ---- V4.3.252: ilk maçtan sonra bildirim izni sorusu. Android izni iki kez reddedilince bir daha sormaz; bu yüzden önce oyun içi pencere, yalnız "Evet" denirse sistem izni açılır.
+const ASK_KEY = 'fi.notifAsk'; export const ASK_MAX = 2, ASK_AGAIN_MS = 3 * 86_400_000;
+const askLog = (): { n: number; at: number } => { try { const r = JSON.parse(localStorage.getItem(ASK_KEY) || 'null'); return { n: Number(r?.n) || 0, at: Number(r?.at) || 0 }; } catch { return { n: 0, at: 0 }; } };
+/** İzin cihaza aittir: kayıt da cihazda tutulur. `final`: kullanıcı "Evet" dedi, sistem yanıtı ne olursa olsun pencere bir daha açılmaz. */
+export const markAsked = (final = false, now = Date.now()) => { try { localStorage.setItem(ASK_KEY, JSON.stringify({ n: final ? ASK_MAX : askLog().n + 1, at: now })); } catch { /* depolama yok */ } };
+/** Sorulacak mı: en az bir maç oynanmış, telefon bildirimleri tercihte kapatılmamış, sistem izni henüz sorulmamış; "Şimdi değil" denirse 3 gün sonra yalnız bir kez daha. */
+export function shouldAsk(s: Save | null, perm: string, now = Date.now()): boolean { if (!s || (s as any).pendingClub || !((s.stats?.played || 0) >= 1) || !(perm === 'prompt' || perm === 'prompt-with-rationale')) return false; if ((s as any).settings?.phone?.enabled === false) return false; const a = askLog(); return a.n < ASK_MAX && (a.n === 0 || now - a.at >= ASK_AGAIN_MS); }
+/** Sistem iznini ister; verilirse kanallar, hatırlatma planı ve (Firebase kuruluysa) anlık bildirim kaydı hemen hazırlanır. */
+export async function enableNow(s: Save): Promise<'granted' | 'denied' | 'prompt' | 'unavailable'> { const r = await permission(true); if (r === 'granted') { await ensureChannels(); await sync(s); void import('./push').then((m) => m.setupPush(s.lang || 'tr')); } return r; }
 /** Gerekli kanallar (sistem kanal ayarları önceliklidir). */
 export async function ensureChannels() { const ln = await LN(); if (!ln || !isNative()) return; const defs = [['match', 'Maç / önemli olay', 4], ['team', 'Takım', 3], ['transfer', 'Transfer', 3], ['task', 'Görev', 3], ['finance', 'Finans', 2], ['social', 'Sosyal', 3], ['quiet', 'Sessiz hatırlatma', 2]] as const; for (const [id, name, importance] of defs) { try { await ln.p.createChannel({ id, name, importance, visibility: 1 } as any); } catch { /* */ } } }
 /** Planı cihaza uygular: durum imzası değişmediyse hiçbir şey yapmaz; aynı anahtar aynı kimlikle güncellenir. */
 export async function sync(s: Save, now = Date.now()) {
-  if (!isNative()) return; const items = plan(s, now); const sig = JSON.stringify(items.map((x) => [x.key, x.at])); if (sig === lastSig) return; lastSig = sig;
-  const ln = await LN(); if (!ln) return; if ((await permission(false)) !== 'granted') return;
+  if (!isNative()) return; const items = plan(s, now); const sig = JSON.stringify(items.map((x) => [x.key, x.at])); if (sig === lastSig) return;
+  const ln = await LN(); if (!ln) return; if ((await permission(false)) !== 'granted') return; lastSig = sig; /* izin yokken 'uygulandı' sayılmaz: izin sonradan verilince plan hemen kurulur */
   try { const pend = await ln.p.getPending(); if (pend.notifications.length) await ln.p.cancel({ notifications: pend.notifications.map((n) => ({ id: n.id })) }); } catch { /* */ }
   if (!items.length) return; try { await ln.p.schedule({ notifications: items.map((x) => ({ id: hash(x.key), title: x.title, body: x.body, channelId: x.channel, schedule: { at: new Date(x.at), allowWhileIdle: true }, extra: { go: x.go, key: x.key }, group: 'fi', smallIcon: 'ic_stat_notify' })) }); } catch { /* */ }
 }
