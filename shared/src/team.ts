@@ -1,5 +1,5 @@
 import { Formation, FormationSlot, getFormation } from './formations';
-import { ovrAt } from './ratings';
+import { ovrAt, canPlayAt } from './ratings';
 import { Player, Position, posGroupOf } from './types-helpers';
 import { clamp } from './rng';
 
@@ -28,8 +28,9 @@ export function autoLineup(players: Player[], formation: Formation): Assigned[] 
   const used = new Set<string>(); const ids = new Set<string>();
   const result: (Assigned | null)[] = new Array(slots.length).fill(null);
   for (const { s, i } of order) {
-    let best: Player | null = null, bs = -1;
+    let best: Player | null = null, bs = -1; const keeperIn = s.pos === 'GK' && players.some((p) => p.position === 'GK'); // kalede yalnız kaleci; havuzda hiç kaleci yoksa acil durum
     for (const p of players) {
+      if (keeperIn && p.position !== 'GK') continue;
       if (used.has(p.id) || ids.has(identityKey(p))) continue;
       if (s.pos === 'GK' !== (p.position === 'GK') && p.position === 'GK') continue; // kaleci sahaya çıkmasın
       const sc = slotScore(p, s.pos);
@@ -59,6 +60,31 @@ export function autoLineup(players: Player[], formation: Formation): Assigned[] 
   }
   return result.filter(Boolean) as Assigned[];
 }
+
+/** Kaleci kuralını kadroya uygular (tek kaynak: istemci kaydı, maç kurulumu ve sunucu aynı işlevi kullanır). Kaleci sahada, saha oyuncusu kaledeyse yer değiştirir; kadroda yoksa
+ *  havuzdaki uygun kaleci girer. Hiç kaleci yoksa kadro aynen kalır (zorunlu acil durum). Kurala uyan kadro AYNI dizi olarak döner. */
+export function enforceKeeper(players: Player[], lineupIds: string[], slots: Pick<FormationSlot, 'pos'>[]): string[] {
+  const by = new Map(players.map((p) => [p.id, p])); const gi = slots.findIndex((s) => s.pos === 'GK'); if (gi < 0 || lineupIds.length !== slots.length) return lineupIds;
+  const legal = (id: string, i: number) => { const p = by.get(id); return !p || canPlayAt(p, slots[i].pos); }; if (lineupIds.every(legal)) return lineupIds;
+  const ids = [...lineupIds]; const spare = () => { const keys = new Set(ids.map((x) => by.get(x)).filter(Boolean).map(identityKey)); return players.filter((p) => isAvailable(p) && !(p as any)._loanedOut && !ids.includes(p.id) && !keys.has(identityKey(p))); };
+  const pick = (list: Player[], pos: Position) => list.filter((p) => canPlayAt(p, pos)).sort((a, b) => slotScore(b, pos) - slotScore(a, pos))[0];
+  if (!legal(ids[gi], gi)) {
+    const inXi = ids.map((id, i) => ({ p: by.get(id), i })).filter((x) => x.i !== gi && x.p?.position === 'GK').sort((a, b) => slotScore(b.p!, 'GK') - slotScore(a.p!, 'GK'))[0];
+    if (inXi) [ids[gi], ids[inXi.i]] = [ids[inXi.i], ids[gi]]; else { const k = pick(spare(), 'GK'); if (k) ids[gi] = k.id; }
+  }
+  ids.forEach((id, i) => { if (i === gi || legal(id, i)) return; const q = pick(spare(), slots[i].pos); if (q) ids[i] = q.id; });
+  return ids;
+}
+
+const GROUP_ORDER = { GK: 0, DEF: 1, MID: 2, ATT: 3 } as const;
+/** Yedek kulübesi sırası: Kaleci → Defans → Orta saha → Forvet; grup içinde GEN yüksekten düşüğe. Mevki verilirse uygun (sağlam, cezasız, kurala uyan) yedekler etkin GEN'e göre önde. */
+export function sortBench<T extends Player>(bench: T[], slot?: Position | null): T[] {
+  const byGroup = (a: T, b: T) => GROUP_ORDER[posGroupOf(a.position)] - GROUP_ORDER[posGroupOf(b.position)] || b.ovr - a.ovr || a.id.localeCompare(b.id);
+  if (!slot) return [...bench].sort(byGroup); const ok = (p: T) => (!canPlayAt(p, slot) ? 0 : isAvailable(p) ? 2 : 1);
+  return [...bench].sort((a, b) => ok(b) - ok(a) || ovrAt(b, slot) - ovrAt(a, slot) || byGroup(a, b));
+}
+/** İlk 11'in saha üzerindeki etkin GEN ortalaması (0,1 hassasiyet). */
+export const xiPower = (xi: { player: Player; pos: Position }[]): number => (xi.length ? round1(avg(xi.map((a) => ovrAt(a.player, a.pos)))) : 0);
 
 export function autoBench(players: Player[], xi: Assigned[], size = 7): Player[] {
   const inXI = new Set(xi.map((a) => a.player.id));

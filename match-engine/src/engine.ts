@@ -1,5 +1,5 @@
 import {
-  AttrKey, Position, Tactics, Player, createRng, Rng, clamp, positionFit, getRole, roleEffect, skillBonus,
+  AttrKey, Position, Tactics, Player, createRng, Rng, clamp, positionFit, ovrAt, canPlayAt, getRole, roleEffect, skillBonus,
   FORMATIONS, getFormation, fullMatchInjury, hazardFor, pickInjury, injuryStrengthK, recoveryAgeK, DEFAULT_TACTICS, RoleId, posGroup,
 } from '@fi/shared';
 import { TUNING } from './tuning';
@@ -82,11 +82,15 @@ export class MatchEngine {
     this.updateBall();
   }
   private preAuto: { side: Side; out: Player; inn: Player }[] = [];
+  /** Yedek adayları: kaleye kaleci, sahaya saha oyuncusu. Kaleci yedeği hiç yoksa kale için saha oyuncuları döner (zorunlu acil durum). */
+  private subPool<T>(list: T[], pos: Position, get: (t: T) => Player): T[] { const l = list.filter((x) => canPlayAt(get(x), pos)); return l.length || pos !== 'GK' ? l : [...list]; }
+  /** Mevki uyum çarpanı: takım toplamında ve kişisel pay (şut/asist/top kapma seçimi) hesabında ortak kaynak. */
+  private fitOf(l: Live) { return positionFit(l.p, l.pos); }
   /** Sakat/cezalı ilk 11 oyuncusu, otomatik TD açıksa en uygun uygun yedekle değiştirilir (değişiklik hakkı harcanmaz). */
   private fixUnavailable(side: Side, setup: TeamSetup, log: { side: Side; out: Player; inn: Player }[]): TeamSetup {
     const rules = { ...DEFAULT_AUTO_RULES, ...(setup.autoRules || {}) }; if (setup.mode === 'manual' || !rules.unavailableStarter) return setup;
     const bad = (p: Player) => !!p.injury || p.suspension > 0; if (!setup.lineup.some((l) => bad(l.player))) return setup;
-    let bench = setup.bench.filter((p) => !bad(p)); const used = new Set<string>(); const lineup = setup.lineup.map((l) => { if (!bad(l.player)) return l; const cand = bench.filter((p) => !used.has(p.id)).sort((x, y) => y.ovr * positionFit(y, l.pos) - x.ovr * positionFit(x, l.pos))[0]; if (!cand) return l; used.add(cand.id); log.push({ side, out: l.player, inn: cand }); return { ...l, player: cand }; });
+    let bench = setup.bench.filter((p) => !bad(p)); const used = new Set<string>(); const lineup = setup.lineup.map((l) => { if (!bad(l.player)) return l; const cand = this.subPool(bench.filter((p) => !used.has(p.id)), l.pos, (p) => p).sort((x, y) => ovrAt(y, l.pos) - ovrAt(x, l.pos))[0]; if (!cand) return l; used.add(cand.id); log.push({ side, out: l.player, inn: cand }); return { ...l, player: cand }; });
     const outs = new Set(log.filter((x) => x.side === side).map((x) => x.out.id)); bench = setup.bench.filter((p) => !used.has(p.id)); const takers = { ...setup.setPieces } as any; for (const k of Object.keys(takers)) if (outs.has(takers[k])) takers[k] = lineup.filter((l) => l.pos !== 'GK').sort((x, y) => y.player.ovr - x.player.ovr)[0]?.player.id || takers[k];
     return { ...setup, lineup, bench, setPieces: takers };
   }
@@ -140,7 +144,7 @@ export class MatchEngine {
       if (!l.active) continue;
       n++;
       const ff = 0.72 + 0.28 * (l.fit / 100);
-      const fit = positionFit(l.p, l.pos);
+      const fit = this.fitOf(l);
       const rf = l.role !== 'none' ? roleEffect(l.p, l.role) : { shot: 1, create: 1, defend: 1, press: 1, support: 1 };
       if (l.pos === 'GK') { K = l.gk0 * ff * fit * (1 + skillBonus(l.p, 'reflexMaster')); leaderBonus += skillBonus(l.p, 'leader'); continue; }
       let a = wA(l.dep), d = wD(l.dep), m = wM(l.dep);
@@ -216,7 +220,7 @@ export class MatchEngine {
     const ws = act.map((l) => {
       if (l.pos === 'GK' && this.depth > 0.12) return 0;
       const dd = Math.pow(l.dep - this.depth, 2) / 0.05 + Math.pow(l.lat - lat, 2) / 0.1;
-      return Math.exp(-dd) * (0.4 + l.cre0 / 100) + 0.0005;
+      return Math.exp(-dd) * (0.4 + (l.cre0 * this.fitOf(l)) / 100) + 0.0005;
     });
     return this.rng.weighted(act, ws);
   }
@@ -300,7 +304,13 @@ export class MatchEngine {
       this.emit('fulltime', s.side, { data: { abandoned: true, reason: 'minPlayers', min: 7 } }); this.phase = 'ended'; return;
     }
     if (!act.some((x) => x.pos === 'GK') && act.length) {
-      const k = act.map((x) => ({ x, sc: positionFit(x.p, 'GK') * x.p.ovr })).sort((a, b) => b.sc - a.sc)[0].x; k.pos = 'GK';
+      // yedek kaleci ve hak varsa (otomatik TD): bir saha oyuncusu çıkar, kaleci kaleye geçer
+      const bk = s.auto && s.subsUsed < this.rules.maxSubs ? this.benchOf(s).filter((b) => b.p.position === 'GK').sort((a, b) => b.p.ovr - a.p.ovr)[0] : undefined;
+      if (bk) {
+        const out = [...act].sort((a, b) => (posGroup(b.pos) === 'ATT' ? 1 : 0) - (posGroup(a.pos) === 'ATT' ? 1 : 0) || ovrAt(a.p, a.pos) * (0.72 + 0.28 * (a.fit / 100)) - ovrAt(b.p, b.pos) * (0.72 + 0.28 * (b.fit / 100)))[0];
+        this.doSub(s, out, bk, false, 'keeperSub'); bk.pos = 'GK'; bk.lat = l.lat; bk.dep = l.dep; bk.role = 'none'; if (s.auto) { this.layout(s.side); this.emit('tactic', s.side, { data: { kind: 'auto', rule: 'shapeAfterLoss', out: l.p.id, men: act.length } }); } return;
+      }
+      const k = act.map((x) => ({ x, sc: ovrAt(x.p, 'GK') })).sort((a, b) => b.sc - a.sc || b.x.p.ovr - a.x.p.ovr)[0].x; k.pos = 'GK'; k.lat = l.lat; k.dep = l.dep; k.role = 'none';
       this.emit('tactic', s.side, { playerId: k.p.id, playerName: k.p.name, data: { kind: 'auto', rule: 'emergencyKeeper', out: l.p.id } });
     }
     if (s.auto) { this.layout(s.side); this.emit('tactic', s.side, { data: { kind: 'auto', rule: 'shapeAfterLoss', out: l.p.id, men: act.length } }); }
@@ -380,7 +390,7 @@ export class MatchEngine {
     else {
       // serbest: kanat oyuncularının gücü
       let l = 0, r = 0, c = 0;
-      for (const x of P.live) if (x.active) { const q = x.cre0 * 0.5 + x.atk0 * 0.5; if (x.lat < 0.35) l += q; else if (x.lat > 0.65) r += q; else c += q; }
+      for (const x of P.live) if (x.active) { const q = (x.cre0 * 0.5 + x.atk0 * 0.5) * this.fitOf(x); if (x.lat < 0.35) l += q; else if (x.lat > 0.65) r += q; else c += q; }
       w = [l || 1, (c || 1) * 0.9, r || 1].map((v) => Math.pow(v / 60, 2));
     }
     if (this.rng.chance(0.55)) this.lane = this.rng.weighted([0, 1, 2], w);
@@ -388,14 +398,14 @@ export class MatchEngine {
   }
   private pickForward(s: SideState): Live | null {
     const act = this.active(s).filter((l) => l.pos !== 'GK');
-    return act.length ? this.rng.weighted(act, act.map((l) => Math.pow(l.atk0 / 50, 3) * wA(l.dep) + 0.01)) : null;
+    return act.length ? this.rng.weighted(act, act.map((l) => Math.pow((l.atk0 * this.fitOf(l)) / 50, 3) * wA(l.dep) + 0.01)) : null;
   }
 
   private turnover(to: SideState, newDepth: number, tackled: boolean) {
     const from = this.sides[other(to.side)];
     const lostAt = this.depth;
     if (tackled && lostAt > 0.2) {
-      const tk = this.rng.weighted(this.active(to).filter((l) => l.pos !== 'GK'), this.active(to).filter((l) => l.pos !== 'GK').map((l) => l.def0 * wD(l.dep) + 5));
+      const tk = this.rng.weighted(this.active(to).filter((l) => l.pos !== 'GK'), this.active(to).filter((l) => l.pos !== 'GK').map((l) => l.def0 * this.fitOf(l) * wD(l.dep) + 5));
       if (tk) { tk.tk++; to.stats.tackles++; }
     }
     // kontra atak
@@ -418,12 +428,12 @@ export class MatchEngine {
     const act = this.active(P).filter((l) => l.pos !== 'GK');
     const w = act.map((l) => {
       const rf = l.role !== 'none' ? roleEffect(l.p, l.role).shot : 1;
-      return Math.pow(l.atk0 / 55, 3) * Math.pow(wA(l.dep), 1.4) * rf + 0.01;
+      return Math.pow((l.atk0 * this.fitOf(l)) / 55, 3) * Math.pow(wA(l.dep), 1.4) * rf + 0.01;
     });
     let shooter = takerOverride || this.rng.weighted(act, w);
     if (kind === 'corner') { const hw = act.map((l) => (l.p.attrs.heading * 0.5 + l.p.attrs.strength * 0.2 + l.p.attrs.positioning * 0.3) / 55 * (l.dep > 0.4 || l.pos === 'CB' ? 1 : 0.15) + 0.01); shooter = this.rng.weighted(act, hw); }
     const assisterPool = act.filter((l) => l !== shooter);
-    const assister = kind === 'open' && assisterPool.length && this.rng.chance(0.78) ? this.rng.weighted(assisterPool, assisterPool.map((l) => Math.pow(l.cre0 / 55, 2) * wM(l.dep) + 0.01)) : null;
+    const assister = kind === 'open' && assisterPool.length && this.rng.chance(0.78) ? this.rng.weighted(assisterPool, assisterPool.map((l) => Math.pow((l.cre0 * this.fitOf(l)) / 55, 2) * wM(l.dep) + 0.01)) : null;
     // kalite (xG)
     const d = clamp((this.depth - 0.72) / 0.28, 0, 1);
     const laneMul = this.lane === 1 ? 1 : 0.72;
@@ -666,13 +676,11 @@ export class MatchEngine {
     const key: AttrKey = k === 'penalty' ? 'penalties' : k === 'freeKick' ? 'freeKick' : k === 'captain' ? 'leadership' : 'crossing';
     return act.sort((a, b) => b.p.attrs[key] - a.p.attrs[key])[0]?.p.id || '';
   }
+  private benchOf(s: SideState) { return s.live.filter((l) => !l.active && !l.sentOff && !l.injured && !l.p.injury && !(l.p.suspension > 0) && l.offTick < 0 && !l.started); }
   private autoSub(s: SideState, out: Live, injured = false, rule = 'lowFitnessSub'): boolean {
     if (s.subsUsed >= this.rules.maxSubs) return false;
-    const bench = s.live.filter((l) => !l.active && !l.sentOff && !l.injured && l.offTick < 0 && !l.started);
-    if (!bench.length) return false;
-    const pos = out.pos;
-    const best = bench.map((b) => ({ b, sc: b.p.ovr * positionFit(b.p, pos) * (0.9 + b.p.fitness / 1000) })).sort((x, y) => y.sc - x.sc)[0].b;
-    if (pos === 'GK' && best.p.position !== 'GK' && bench.some((b) => b.p.position === 'GK')) return this.doSubOk(s, out, bench.find((b) => b.p.position === 'GK') as Live, rule);
+    const pos = out.pos; const bench = this.subPool(this.benchOf(s), pos, (l) => l.p); if (!bench.length) return false;
+    const best = bench.map((b) => ({ b, sc: ovrAt(b.p, pos) * (0.9 + b.p.fitness / 1000) })).sort((x, y) => y.sc - x.sc)[0].b;
     return this.doSubOk(s, out, best, rule);
   }
   private doSubOk(s: SideState, out: Live, inn: Live, rule?: string) { this.doSub(s, out, inn, false, rule); return true; }
@@ -703,12 +711,18 @@ export class MatchEngine {
         if (inn.active || inn.sentOff || inn.offTick >= 0 || inn.started) return { ok: false, error: 'unavailable' };
         if (inn.injured || inn.p.injury) return { ok: false, error: 'injured' };
         if (s.subsUsed >= this.rules.maxSubs) return { ok: false, error: 'noSubsLeft' };
-        this.doSub(s, out, inn, false, undefined, typeof cmd.reason === 'string' ? cmd.reason.slice(0, 24) : undefined); s.lastManual = this.tick; log(); return { ok: true };
+        const kp = this.active(s).find((l) => l.pos === 'GK'); const emergency = !!kp && kp.p.position !== 'GK'; // kalede zorunlu olarak saha oyuncusu var
+        if (!canPlayAt(inn.p, out.pos) && !(emergency && (out === kp || inn.p.position === 'GK'))) return { ok: false, error: out.pos === 'GK' ? 'gk' : 'gkField' };
+        this.doSub(s, out, inn, false, undefined, typeof cmd.reason === 'string' ? cmd.reason.slice(0, 24) : undefined); 
+        if (emergency && kp && inn !== kp && inn.p.position === 'GK' && inn.pos !== 'GK') this.swapPos(inn, kp); // giren kaleci kaleye, kaledeki saha oyuncusu boşalan mevkiye
+        s.lastManual = this.tick; log(); return { ok: true };
       }
       case 'swap': {
         const a = this.find(s, cmd.aId), b = this.find(s, cmd.bId);
         if (!a || !b || !a.active || !b.active) return { ok: false, error: 'notOnPitch' };
-        [a.pos, b.pos] = [b.pos, a.pos]; [a.lat, b.lat] = [b.lat, a.lat]; [a.dep, b.dep] = [b.dep, a.dep]; [a.role, b.role] = [b.role, a.role];
+        const keeperOn = this.active(s).some((l) => l.p.position === 'GK'); const okAt = (p: Player, pos: Position) => canPlayAt(p, pos) || (!keeperOn && pos === 'GK');
+        if (!okAt(a.p, b.pos) || !okAt(b.p, a.pos)) return { ok: false, error: a.pos === 'GK' || b.pos === 'GK' ? 'gk' : 'gkField' };
+        this.swapPos(a, b);
         s.disruption += 0.6; s.lastManual = this.tick; log(); return { ok: true };
       }
       case 'role': {
@@ -728,6 +742,7 @@ export class MatchEngine {
       }
     }
   }
+  private swapPos(a: Live, b: Live) { [a.pos, b.pos] = [b.pos, a.pos]; [a.lat, b.lat] = [b.lat, a.lat]; [a.dep, b.dep] = [b.dep, a.dep]; [a.role, b.role] = [b.role, a.role]; }
   private applyFormation(s: SideState, slots: { pos: Position; x: number; y: number }[]) {
     const act = this.active(s);
     const gk = act.find((l) => l.pos === 'GK') || act[0];
@@ -737,7 +752,7 @@ export class MatchEngine {
       let cand = act.filter((l) => !used.has(l));
       if (sl.pos === 'GK') cand = [gk];
       if (!cand.length) break;
-      const best = cand.sort((a, b) => b.p.ovr * positionFit(b.p, sl.pos) - a.p.ovr * positionFit(a.p, sl.pos))[0];
+      const best = cand.sort((a, b) => ovrAt(b.p, sl.pos) - ovrAt(a.p, sl.pos))[0];
       used.add(best); best.pos = sl.pos; best.lat = sl.x; best.dep = sl.y;
     }
   }

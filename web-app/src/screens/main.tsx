@@ -2,7 +2,7 @@ import { ModAnnounce } from '../ui/ModApplyUi';
 import { useWide } from '../ui/useWide';
 import * as TX from '../game/tactics';
 import * as TR from '../game/train';
-import { fatLevel, effFatigue, FAT_COLOR } from '@fi/shared';
+import { fatLevel, effFatigue, FAT_COLOR, sortBench, canPlayAt, ovrAt, fitBand } from '@fi/shared';
 import { FormationMini } from '../ui/FormationMini';
 import { BenchStrip, setPitchCw } from '../ui/BenchStrip';
 import * as MDY from '../game/matchday';
@@ -23,7 +23,7 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { FlipBox } from '../ui/FlipBox';
 import * as CHist from '../game/careerHist';
 import { askConfirm } from '../ui/confirmBox';
-import { CardBack, posWarnText } from '../ui/card';
+import { CardBack, posWarnText, keeperMsg, BAND_TXT } from '../ui/card';
 import { CoachPanel } from '../ui/CoachPanel';
 import * as KC from '../game/coach';
 import { PlayerPicker } from '../ui/PlayerPicker';
@@ -231,18 +231,20 @@ function PowerPanel({ s }: { s: G.Save }) {
 }
 export const FORM5 = (s: G.Save): ('W' | 'D' | 'L')[] => [...s.history].slice(0, 5).reverse().map((h) => (h.gf > h.ga ? 'W' : h.gf === h.ga ? 'D' : 'L'));
 
-/** Yedek↔ilk 11 değişim karşılaştırması: değişim ONAYA kadar uygulanmaz. Güç tahmini gerçek takım gücü fonksiyonundan hesaplanır. */
+/** Değişim karşılaştırması (yedek↔ilk 11 ve saha içi yer değiştirme): değişim ONAYA kadar uygulanmaz. Güç tahmini gerçek takım gücü fonksiyonundan hesaplanır. */
 function SwapCompare({ s, a, b, onClose, onOk }: { s: G.Save; a: string; b: string; onClose: () => void; onOk: () => void }) {
   const tr = getLang() === 'tr'; const pa = s.players.find((p) => p.id === a), pb = s.players.find((p) => p.id === b); const idx = s.lineupIds.indexOf(b);
-  if (!pa || !pb || idx < 0) return null; const f = getFormation(s.formationId); const slot = f.slots[idx]?.pos;
-  const after = { ...s, lineupIds: s.lineupIds.map((i) => (i === b ? a : i)), benchIds: s.benchIds.map((i) => (i === a ? b : i)) } as G.Save;
-  const p0 = Math.round(G.setupPower(G.mySetup(s)).effective), p1 = Math.round(G.setupPower(G.mySetup(after)).effective), d = p1 - p0;
-  const warns: string[] = []; if (wrongPos(pa, slot)) warns.push(tr ? `${pa.name} bu mevkide (${slot}) oynamaya uygun değil, ceza alır.` : `${pa.name} is out of position at ${slot}; penalty applies.`);
+  if (!pa || !pb || idx < 0) return null; const f = getFormation(s.formationId); const slot = f.slots[idx]?.pos; const ai = s.lineupIds.indexOf(a), aSlot = ai >= 0 ? f.slots[ai]?.pos : undefined; const pit = !!aSlot; // pit = saha içi yer değiştirme
+  const after = { ...s, lineupIds: s.lineupIds.map((i) => (i === b ? a : i === a ? b : i)), benchIds: s.benchIds.map((i) => (i === a ? b : i)) } as G.Save;
+  const w0 = G.setupPower(G.mySetup(s)), w1 = G.setupPower(G.mySetup(after)); const r1 = (n: number) => Math.round(n * 10) / 10; const p0 = w0.effective, p1 = w1.effective, d = r1(p1 - p0);
+  const warns: string[] = []; if (wrongPos(pa, slot)) warns.push(`${pa.name}: ${posWarnText(pa, slot)}`); if (aSlot && wrongPos(pb, aSlot)) warns.push(`${pb.name}: ${posWarnText(pb, aSlot)}`);
   if (pa.injury) warns.push(tr ? 'Sakat oyuncu sahaya konulamaz.' : 'Injured player cannot start.'); if (pa.suspension > 0) warns.push(tr ? 'Oyuncu cezalı.' : 'Player is suspended.'); if (fatLevel(effFatigue(pa)) === 'exhausted') warns.push(tr ? 'Aşırı yorgun: sakatlık riski yüksek.' : 'Exhausted: high injury risk.');
-  const blocked = !!pa.injury || pa.suspension > 0; const row = (p: Player, lab: string) => <div className="cmp-p"><small className="mut">{lab}</small><PlayerCard p={p} variant="mini" width={64} /><b className="sm">{p.name.split(' ').slice(-1)[0]}</b><span className="sm">OVR {p.ovr} · {Math.round(p.fitness)}%</span></div>;
-  return <Modal onClose={onClose}><h3 style={{ marginTop: 0 }}>{tr ? 'Oyuncu değişikliği' : 'Swap players'}</h3>
-    <div className="cmp"><div>{row(pb, tr ? 'Çıkan' : 'Out')}</div><span className="cmp-ar">⇄</span><div>{row(pa, tr ? 'Giren' : 'In')}</div></div>
-    <p className="sm" style={{ textAlign: 'center' }}>{tr ? 'Takım gücü' : 'Team power'}: <b>{p0}</b> → <b style={{ color: d > 0 ? 'var(--green)' : d < 0 ? 'var(--red)' : undefined }}>{p1}</b> ({d > 0 ? '+' : ''}{d}) · {tr ? 'Mevki' : 'Slot'}: {slot}</p>
+  const blocked = !pit && (!!pa.injury || pa.suspension > 0); const row = (p: Player, lab: string, at: string) => <div className="cmp-p"><small className="mut">{lab}</small><PlayerCard p={p} variant="mini" width={64} pos={at} /><b className="sm">{p.name.split(' ').slice(-1)[0]}</b><span className="sm">GEN {ovrAt(p, at as any)}{ovrAt(p, at as any) !== p.ovr ? ` (${p.ovr})` : ''} · {Math.round(p.fitness)}%</span><span className={`fit-t ft-${fitBand(p, at as any)}`}>{BAND_TXT[fitBand(p, at as any)][tr ? 0 : 1]}</span></div>;
+  const line = (lab: string, x: number, y: number) => { const q = r1(y - x); return <div><span>{lab}</span><b>{x} → {y}</b><i className={q > 0 ? 'up' : q < 0 ? 'dn' : ''}>{q > 0 ? '+' : ''}{q}</i></div>; };
+  return <Modal onClose={onClose}><h3 style={{ marginTop: 0 }}>{pit ? (tr ? 'Yer değiştirme' : 'Switch positions') : tr ? 'Oyuncu değişikliği' : 'Swap players'}</h3>
+    <div className="cmp"><div>{row(pb, pit ? `${t(`pos.${slot}`)} → ${t(`pos.${aSlot}`)}` : tr ? 'Çıkan' : 'Out', aSlot || slot)}</div><span className="cmp-ar">⇄</span><div>{row(pa, pit ? `${t(`pos.${aSlot}`)} → ${t(`pos.${slot}`)}` : tr ? 'Giren' : 'In', slot)}</div></div>
+    <p className="sm" style={{ textAlign: 'center' }}>{tr ? 'Takım gücü' : 'Team power'}: <b>{p0}</b> → <b style={{ color: d > 0 ? 'var(--green)' : d < 0 ? 'var(--red)' : undefined }}>{p1}</b> ({d > 0 ? '+' : ''}{d}) · {tr ? 'Mevki' : 'Slot'}: {t(`pos.${slot}`)}</p>
+    <div className="cmp-pw">{line(tr ? 'Hücum' : 'Attack', w0.attack, w1.attack)}{line(tr ? 'Orta saha' : 'Midfield', w0.midfield, w1.midfield)}{line(tr ? 'Defans' : 'Defence', w0.defense, w1.defense)}{slot === 'GK' && line(tr ? 'Kaleci' : 'Keeper', w0.keeper, w1.keeper)}</div>
     {warns.map((w) => <p key={w} className="sm" style={{ color: 'var(--red)', margin: '2px 0' }}>⚠ {w}</p>)}
     <div className="row" style={{ gap: 8, marginTop: 10 }}><button className="btn sec sp" onClick={onClose}>{tr ? 'Vazgeç' : 'Cancel'}</button><button className="btn sp" disabled={blocked} title={blocked ? (tr ? 'Bu oyuncu şu an oynayamaz' : 'This player cannot play now') : ''} onClick={onOk}>{tr ? 'Onayla' : 'Confirm'}</button></div></Modal>;
 }
@@ -290,13 +292,17 @@ export function Team() {
       x.benchIds = [...new Set(x.benchIds)].filter((q) => !x.lineupIds.includes(q)).slice(0, 9);
     }); setPanelId(null); setSwapFrom(null); };
   const [cmp, setCmp] = useState<{ a: string; b: string } | null>(null); // a = yedek, b = sahadaki
-  const benchP = s.benchIds.map((i) => byId.get(i)).filter(Boolean) as Player[]; const locked = MDY.isLocked(s);
-  const askSwap = (a: string, b: string) => { const inL = (i: string) => s.lineupIds.includes(i); if (inL(a) === inL(b)) return swap(a, b); const ben = inL(a) ? b : a, pit = inL(a) ? a : b; setCmp({ a: ben, b: pit }); };
+  const selSlot = (() => { const id = swapFrom || panelId; const i = id ? s.lineupIds.indexOf(id) : -1; return i >= 0 ? getFormation(s.formationId).slots[i]?.pos : undefined; })(); const benchP = sortBench(s.benchIds.map((i) => byId.get(i)).filter(Boolean) as Player[], selSlot); const locked = MDY.isLocked(s);
+  const notify = useStore((x) => x.notify); const slotOf = (id: string | null) => { const i = id ? s.lineupIds.indexOf(id) : -1; return i >= 0 ? getFormation(s.formationId).slots[i]?.pos : undefined; };
+  const noKeeper = !s.players.some((p) => p.position === 'GK' && isAvailable(p)); // hiç uygun kaleci yoksa kale için zorunlu acil durum
+  /** Kaleci kuralı: iki futbolcu da gideceği mevkide oynayabilmeli. Kuralı bozan değişim yapılmaz, nedeni yazılır. */
+  const keeperBlock = (a: string, b: string): boolean => { for (const [id, to] of [[a, slotOf(b)], [b, slotOf(a)]] as const) { const p = byId.get(id); if (!p || !to || canPlayAt(p, to) || (to === 'GK' && noKeeper)) continue; setSwapFrom(null); notify(keeperMsg(to)); return true; } return false; };
+  const askSwap = (a: string, b: string) => { const inL = (i: string) => s.lineupIds.includes(i); if (keeperBlock(a, b)) return; if (inL(a) && inL(b)) return setCmp({ a, b }); if (inL(a) === inL(b)) return; const ben = inL(a) ? b : a, pit = inL(a) ? a : b; setCmp({ a: ben, b: pit }); };
   const doSwapFlow = (sel: string, id: string) => {
     const inL = (i: string) => s.lineupIds.includes(i);
     if (inL(sel) !== inL(id)) return askSwap(sel, id);
     if (!inL(sel)) return; // yedek↔yedek: işlem yok
-    swap(sel, id);
+    askSwap(sel, id);
   };
   /** Kart seçimi tek başına değişiklik yapmaz: ilk dokunuş yalnız seçer ve işlem panelini açar; değişim "Değiştir" ile başlar. */
   const tap = (id: string) => {
@@ -344,7 +350,7 @@ export function Team() {
       </div>
           <div className="o-pitch"><button type="button" className="pit-fs" aria-label={getLang() === 'tr' ? 'Sahayı tam ekran yap' : 'Expand pitch'} title={getLang() === 'tr' ? 'Tam ekran saha' : 'Full-screen pitch'} onClick={() => setFs(true)}><Icon name="expand" size={18} /></button>{fs ? null : <><div className="pit-area"><PitchLineup s={s} selected={sel} onTap={tap} onExpand={() => setFs(true)} /></div>
           <p className="sm mut pit-hint" style={{ margin: '6px 2px 6px' }}>{t('team.dragHint')}</p><PosWarnNote s={s} />
-          <BenchStrip bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={tap} onDropOn={(bid, pid) => askSwap(bid, pid)} /></>}</div>
+          <BenchStrip slot={selSlot} bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={tap} onDropOn={(bid, pid) => askSwap(bid, pid)} /></>}</div>
         </div>
         <div className={`tc-r o-mgr${mgrOpen ? ' open' : ''}`}>
       {panelId && byId.get(panelId) ? ppEl : <div className="mgrid" style={{ gridTemplateColumns: 'repeat(12,1fr)' }}>
@@ -358,7 +364,7 @@ export function Team() {
       {fs && <div className="team-fsv" role="dialog" aria-modal="true" aria-label={getLang() === 'tr' ? 'Genişletilmiş saha' : 'Expanded pitch'}>
         <div className="fsv-bar"><div className="row" style={{ background: 'linear-gradient(180deg,#12306e,#0a1a45)', border: '1px solid #2a6bff', borderRadius: 14, padding: '2px 6px', gap: 4 }}><button className="rbtn" style={{ width: 30, height: 30 }} onClick={() => step(-1)} aria-label="-"><Icon name="back" size={15} /></button><b className="center" style={{ fontSize: 15, minWidth: 54 }}>{s.formationId}</b><button className="rbtn" style={{ width: 30, height: 30 }} onClick={() => step(1)} aria-label="+"><Icon name="chev" size={15} /></button></div><button className="btn sm" onClick={() => mut((x: G.Save) => G.autoSetup(x))}>{t('team.autoSetup')}</button><button className="btn sec sm" onClick={() => mut((x: G.Save) => G.autoPick(x))}>{t('team.best11')}</button><span className="sp" /><button className="btn sec sm" onClick={() => setFs(false)}><Icon name="shrink" size={15} /> {getLang() === 'tr' ? 'Normal görünüm' : 'Normal view'}</button></div>
         <div className={`fsv-body${ppP ? ' pp-on' : ''}`}><div className="fsv-main"><div className="fsv-pit"><PitchLineup s={s} selected={sel} onTap={tap} fill /></div>
-        <BenchStrip bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={tap} onDropOn={(bid, pid) => askSwap(bid, pid)} /></div>{ppEl}</div></div>}
+        <BenchStrip slot={selSlot} bench={benchP} selected={sel && s.benchIds.includes(sel) ? sel : null} locked={locked} onPick={tap} onDropOn={(bid, pid) => askSwap(bid, pid)} /></div>{ppEl}</div></div>}
       {cmp && <SwapCompare s={s} a={cmp.a} b={cmp.b} onClose={() => setCmp(null)} onOk={() => { const c = cmp; setCmp(null); const enter = byId.get(c.a); if (enter && enter.suspension > 0) return setBlock(enter); if (enter && fatLevel(effFatigue(enter)) === 'exhausted' && !riskOk.has(enter.id)) return setRiskP({ p: enter, a: c.a, b: c.b }); swap(c.a, c.b); }} />}
       {detail && <PlayerDetail p={byId.get(detail.id) || detail} tab0={detailTab} ctx="squad" onClose={() => setDetail(null)} extra={s.benchIds.includes(detail.id) && !locked ? <button className="btn full" style={{ minHeight: 44, marginTop: 8 }} onClick={() => { setPanelId(detail.id); setDetail(null); }}>{t('team.dragHint') ? (getLang() === 'tr' ? 'Kadro değişikliği için seç' : 'Select for a squad change') : ''}</button> : undefined} />}
     </Page>
@@ -450,7 +456,7 @@ export function Tactics_() {
     </button>); })}</div>;
   const Pitch = <div className="tpit"><div className="row2" style={{ marginBottom: 6 }}><b className="sp">{preview.formationId}{dirty ? <small className="mut"> · {L('önizleme', 'preview')}</small> : ''}</b><span className="sm mut">{L('Önizleme: oyuncular yeni yerlerine geçer', 'Players move to their new spots')}</span></div>
     <PitchLineup s={preview} selected={null} onTap={() => undefined} />
-    <div className="sm mut" style={{ marginTop: 6 }}>{xi.some((p, i) => wrongPos(p, getFormation(pv).slots[i].pos)) ? L('Kırmızı çerçeveli oyuncular kendi mevkisi dışında oynar (mevki uyumsuzluğu cezası uygulanır).', 'Highlighted players are out of position (mismatch penalty applies).') : L('Tüm oyuncular uygun mevkide.', 'All players are in position.')}</div></div>;
+    <div className="sm mut" style={{ marginTop: 6 }}>{xi.some((p, i) => wrongPos(p, getFormation(pv).slots[i].pos)) ? L('Sarı, turuncu ve kırmızı mevki etiketli oyuncular kendi mevkisi dışında oynar; kartta etkin GEN görünür.', 'Yellow, orange and red position tags mark players out of position; cards show their effective rating.') : L('Tüm oyuncular uygun mevkide.', 'All players are in position.')}</div></div>;
   const Right = <div className="tright">
     {sug && <div className="card tsug"><div className="kick"><Icon name="profile" size={13} /> {L('TEKNİK DİREKTÖR ÖNERİSİ', 'COACH SUGGESTION')}</div><div className="row" style={{ gap: 10, alignItems: 'center' }}><FormationMini id={sug.id} w={34} /><div className="sp"><b>{L('ÖNERİLEN DİZİLİŞ', 'SUGGESTED')}: {sug.id}</b><div className="sm mut">{L(...reasons[sug.reason])}</div></div></div>
       <button className="btn sm sec" disabled={pv === sug.id} onClick={() => setPv(sug.id)}>{L('Önizle', 'Preview')}</button></div>}
@@ -637,11 +643,11 @@ function TodayList({ all = true }: { all?: boolean }) {
 /** V3.2/9: ana sayfa sağ alt paneli — sekmeler: Bugün · Maçlar · Görevler · Haberler · Asistan. Hepsi gerçek veriden; uzun sütun yok. */
 function PosWarnNote({ s }: { s: G.Save }) {
   const f = getFormation(s.formationId), tr = getLang() === 'tr'; const byId = new Map(s.players.map((p) => [p.id, p]));
-  const bad = f.slots.map((sl, i) => { const p = byId.get(s.lineupIds[i]); return p && wrongPos(p, sl.pos) ? { p, pos: sl.pos } : null; }).filter(Boolean) as { p: any; pos: string }[];
+  const bad = f.slots.map((sl, i) => { const p = byId.get(s.lineupIds[i]); return p && wrongPos(p, sl.pos) ? { p, pos: sl.pos } : null; }).filter(Boolean) as { p: any; pos: any }[];
   if (!bad.length) return null;
   return <div className="sm" style={{ margin: '2px 2px 8px', padding: '8px 10px', borderRadius: 10, background: '#f0b32314', border: '1px solid #f0b32355' }}>
-    <b style={{ color: '#f0b323', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="warn" size={14} />{tr ? 'Sarı uyarı işareti: oyuncu mevki dışında oynuyor' : 'Yellow warning: player is out of position'}</b>
-    {bad.map(({ p, pos }) => <div key={p.id} className="mut" style={{ marginTop: 3 }}>{p.name}: {posWarnText(p, pos)}</div>)}
+    <b style={{ color: '#f0b323', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="warn" size={14} />{tr ? 'Mevki dışında oynayan futbolcular' : 'Players out of position'}</b>
+    {bad.map(({ p, pos }) => <div key={p.id} className="mut" style={{ marginTop: 3 }}><i className={`fit-t ft-${fitBand(p, pos)}`}>{BAND_TXT[fitBand(p, pos)][tr ? 0 : 1]}</i> {p.name}: {posWarnText(p, pos)}</div>)}
   </div>;
 }
 function HomePanels() {

@@ -6,6 +6,6 @@ describe('V4.3.76 Lig sekmesi başta, mevki uyarısı açıklaması', () => {
     expect(main).toContain("'asst'>('table')"); expect(main).toMatch(/const tabs: \[typeof tab, string, string\?\]\[\] = \[\['table'/); expect(main).toContain("Sıran: ${myRank}. / ${rows.length}");
   });
   it('uyarı simgesi tooltip ve sahanın altında neden notu', () => {
-    expect(card).toContain('posWarnText'); expect(card).toContain('Mevki dışı: doğal mevkisi'); expect(main).toContain('PosWarnNote'); expect(main).toContain('Sarı uyarı işareti: oyuncu mevki dışında oynuyor');
+    expect(card).toContain('posWarnText'); expect(card).toContain('Mevki dışı: doğal mevkisi'); expect(main).toContain('PosWarnNote'); expect(main).toContain('Mevki dışında oynayan futbolcular');
   });
 });

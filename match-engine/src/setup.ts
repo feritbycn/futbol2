@@ -1,4 +1,4 @@
-import { Formation, FormationSlot, Player, RoleId, Tactics, DEFAULT_TACTICS, Gender, autoLineup, autoBench, getFormation, Assigned, ovrAt } from '@fi/shared';
+import { Formation, FormationSlot, Player, RoleId, Tactics, DEFAULT_TACTICS, Gender, autoLineup, autoBench, getFormation, Assigned, ovrAt, enforceKeeper } from '@fi/shared';
 import { LineupEntry, ManageMode, SetPieceTakers, TeamSetup } from './types';
 
 export interface BuildSetupOpts {
@@ -15,7 +15,8 @@ export function buildSetup(o: BuildSetupOpts): TeamSetup {
   const byId = new Map(o.players.map((p) => [p.id, p]));
   let assigned: Assigned[];
   if (o.lineupIds && o.lineupIds.length === 11 && o.lineupIds.every((id) => byId.has(id))) {
-    assigned = o.lineupIds.map((id, i) => ({ player: byId.get(id) as Player, slot: formation.slots[i], slotIndex: i }));
+    const ids = enforceKeeper(o.players, o.lineupIds, formation.slots); // V4.3.254: kaleci kuralı tüm maç türlerinde kurulumda da zorlanır
+    assigned = ids.map((id, i) => ({ player: byId.get(id) as Player, slot: formation.slots[i], slotIndex: i }));
   } else assigned = autoLineup(o.players, formation);
   const lineup: LineupEntry[] = assigned.map((a) => ({ player: a.player, pos: a.slot.pos, x: a.slot.x, y: a.slot.y, role: o.roles?.[a.player.id] || 'none' }));
   const inXI = new Set(lineup.map((l) => l.player.id));

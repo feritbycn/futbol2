@@ -43,17 +43,17 @@ export function apply(s: Save, id: string): ApplyResult {
   const why = new Map(R.warnings.map((w) => [w.id, w.kind]));
   t.lineupIds.forEach((pid, i) => { const p = by.get(pid); if (p && S.isAvailable(p) && !used.has(pid)) { xi[i] = pid; used.add(pid); } });
   const pool = squad(s).filter((p) => S.isAvailable(p) && !used.has(p.id));
-  xi.forEach((v, i) => { if (v) return; const slot = f.slots[i]; if (!slot) return; const best = [...pool].filter((p) => !used.has(p.id)).sort((a, b) => S.slotScore(b, slot.pos) - S.slotScore(a, slot.pos) || a.id.localeCompare(b.id))[0]; if (!best) return; used.add(best.id); xi[i] = best.id; R.replaced.push({ slot: i, from: t.lineupIds[i], to: best.id, why: (why.get(t.lineupIds[i]) as WarnKind) || 'missing' }); });
+  xi.forEach((v, i) => { if (v) return; const slot = f.slots[i]; if (!slot) return; const best = [...pool].filter((p) => !used.has(p.id) && (S.canPlayAt(p, slot.pos) || (slot.pos === 'GK' && !pool.some((q) => q.position === 'GK' && !used.has(q.id))))).sort((a, b) => S.slotScore(b, slot.pos) - S.slotScore(a, slot.pos) || a.id.localeCompare(b.id))[0]; if (!best) return; used.add(best.id); xi[i] = best.id; R.replaced.push({ slot: i, from: t.lineupIds[i], to: best.id, why: (why.get(t.lineupIds[i]) as WarnKind) || 'missing' }); });
   if (xi.some((x) => !x)) return { ...R, err: 'not_enough_players' };
-  s.formationId = t.formationId; s.tactics = { ...t.tactics }; s.lineupIds = xi as string[]; const rs: Record<string, RoleId> = {}; for (const pid of s.lineupIds) if (t.roles[pid]) rs[pid] = t.roles[pid]; s.roles = rs;
-  s.benchIds = t.benchIds.filter((b) => by.has(b) && !used.has(b) && S.isAvailable(by.get(b)!)).slice(0, 7); for (const p of S.autoBench(squad(s).filter(S.isAvailable), S.autoLineup(squad(s).filter((p) => s.lineupIds.includes(p.id)), f)).map((p) => p.id)) if (s.benchIds.length < 7 && !s.benchIds.includes(p) && !s.lineupIds.includes(p)) s.benchIds.push(p);
+  s.formationId = t.formationId; s.tactics = { ...t.tactics }; s.lineupIds = S.enforceKeeper(squad(s), xi as string[], f.slots); const rs: Record<string, RoleId> = {}; for (const pid of s.lineupIds) if (t.roles[pid]) rs[pid] = t.roles[pid]; s.roles = rs;
+  s.benchIds = t.benchIds.filter((b) => by.has(b) && !used.has(b) && !s.lineupIds.includes(b) && S.isAvailable(by.get(b)!)).slice(0, 7); for (const p of S.autoBench(squad(s).filter(S.isAvailable), S.autoLineup(squad(s).filter((p) => s.lineupIds.includes(p.id)), f)).map((p) => p.id)) if (s.benchIds.length < 7 && !s.benchIds.includes(p) && !s.lineupIds.includes(p)) s.benchIds.push(p);
   tOf(s).active = t.id; return { ...R, ok: true };
 }
 /** Otomatik rotasyon: yorgun (<55) ilk 11 oyuncusu, aynı mevki grubunda dinç (≥70) ve GEN farkı ≤6 olan yedekle değişir. */
 export function rotate(s: Save): { slot: number; out: string; in: string }[] {
   const by = new Map(s.players.map((p) => [p.id, p])); const done: { slot: number; out: string; in: string }[] = [];
-  s.lineupIds.forEach((pid, i) => { const p = by.get(pid); if (!p || p.fitness >= TIRED) return; const g = S.posGroup(p.position);
-    const cand = s.benchIds.map((b) => by.get(b)).filter((b): b is Player => !!b && S.isAvailable(b) && b.fitness >= FRESH && S.posGroup(b.position) === g && p.ovr - b.ovr <= ROT_GAP).sort((a, b) => b.ovr - a.ovr || a.id.localeCompare(b.id))[0];
+  s.lineupIds.forEach((pid, i) => { const p = by.get(pid); if (!p || p.fitness >= TIRED) return; const g = S.posGroup(p.position); const pos = S.getFormation(s.formationId).slots[i]?.pos || p.position;
+    const cand = s.benchIds.map((b) => by.get(b)).filter((b): b is Player => !!b && S.isAvailable(b) && b.fitness >= FRESH && S.posGroup(b.position) === g && S.canPlayAt(b, pos) && S.ovrAt(p, pos) - S.ovrAt(b, pos) <= ROT_GAP).sort((a, b) => S.ovrAt(b, pos) - S.ovrAt(a, pos) || a.id.localeCompare(b.id))[0];
     if (!cand) return; s.lineupIds[i] = cand.id; s.benchIds = s.benchIds.map((x) => (x === cand.id ? pid : x)); done.push({ slot: i, out: pid, in: cand.id }); });
   return done;
 }

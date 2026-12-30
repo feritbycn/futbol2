@@ -50,10 +50,13 @@ const COORD: Record<Position, [number, number]> = {
   GK: [0, 0], CB: [0, 1], LB: [-1, 1.3], RB: [1, 1.3], LWB: [-1, 1.8], RWB: [1, 1.8], CDM: [0, 2], CM: [0, 3],
   LM: [-1, 3.5], RM: [1, 3.5], CAM: [0, 4], LW: [-1, 4.5], RW: [1, 4.5], CF: [0, 5], ST: [0, 5.5],
 };
+/** Kaleci kuralı (tek kaynak): kaleye yalnız kaleci, sahaya yalnız saha oyuncusu yerleştirilir. */
+export const canPlayAt = (p: Pick<Player, 'position'>, slot: Position): boolean => (p.position === 'GK') === (slot === 'GK');
+const KEEPER_MISFIT = 0.45;
 export function positionFit(player: Pick<Player, 'position' | 'altPositions'>, slot: Position): number {
   if (player.position === slot) return 1;
+  if (!canPlayAt(player, slot)) return KEEPER_MISFIT; // yalnız zorunlu acil durumda (sahada kaleci kalmadıysa) görülür
   if (player.altPositions.includes(slot)) return 0.97;
-  if (slot === 'GK' || player.position === 'GK') return 0.45;
   let best = 0.4;
   for (const p of [player.position, ...player.altPositions]) {
     const [a, b] = COORD[p];
@@ -61,7 +64,12 @@ export function positionFit(player: Pick<Player, 'position' | 'altPositions'>, s
     const dist = Math.hypot((a - c) * 0.9, b - d);
     best = Math.max(best, 1 - 0.11 * dist - (p === player.position ? 0 : 0.02));
   }
-  return clamp(best, 0.55, 0.99);
+  return clamp(best, 0.55, 0.95);
+}
+/** Uyum seviyesi (tek kaynak): iyi = doğal/alternatif (yeşil), yakın %85–95 (sarı), orta %65–84 (turuncu), kötü %55–64 (kırmızı). */
+export type FitBand = 'good' | 'near' | 'mid' | 'bad';
+export function fitBand(player: Pick<Player, 'position' | 'altPositions'>, slot: Position): FitBand {
+  const f = Math.round(positionFit(player, slot) * 100); return f >= 97 ? 'good' : f >= 85 ? 'near' : f >= 65 ? 'mid' : 'bad';
 }
 
 /** Oyuncunun belirli bir mevkideki etkin gücü (yanlış mevki cezası dahil). */

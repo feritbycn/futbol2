@@ -6,7 +6,7 @@ import { CT } from './careerTime';
 import {
   Player, Tactics, DEFAULT_TACTICS, RoleId, Gender, buildWorld, ClubDef, LeagueDef, World, generateBotSquad, generatePlayer, createRng, hashString,
   roundRobin, Fixture, Row, applyResult, sortTable, emptyRow, DEFAULT_ECONOMY, applyXp, marketValue, weeklySalary, contractFee as S_contractFee, maxSalePrice, transferTax, loanFee,
-  LoanTerm, LOAN_MATCHES, STADIUM_STAGES, stadiumUpgradeCost, attendance, getFormation, autoLineup, autoBench, teamStrength, TRAININGS, TrainingId, TC,
+  LoanTerm, LOAN_MATCHES, STADIUM_STAGES, stadiumUpgradeCost, attendance, getFormation, autoLineup, autoBench, teamStrength, enforceKeeper, xiPower, TRAININGS, TrainingId, TC,
   getTraining, applyTraining, canStarUp, ovrAt, isAvailable, posGroup, FORMATIONS, clamp, refreshOvr, emptyStats, COUNTRIES, SkillId, SKILL_FOR_GK, SKILL_FOR_FIELD,
 } from '@fi/shared';
 import { shiftPlayers, identityKey } from '@fi/shared';
@@ -162,7 +162,8 @@ export function newSave(o: NewGameOpts): Save {
 
 /** Ligdeki kulüpler: bot kulüplerden biri çıkarılır, yerine oyuncunun kulübü girer. */
 /** İlk 11 ortalama GEN (takım gücü göstergesi; yalnız istatistik için). */
-export function lineupPower(s: Save): number { const xi = s.players.filter((p) => s.lineupIds.includes(p.id)); return xi.length ? Math.round((xi.reduce((a, p) => a + p.ovr, 0) / xi.length) * 10) / 10 : 0; }
+/** İlk 11'in saha üzerindeki etkin GEN ortalaması (yanlış mevki cezası dahil; kiralık futbolcu asıl oyuncunun yerinde sayılır). */
+export function lineupPower(s: Save, rent?: { origId: string; player: any } | null): number { const f = getFormation(s.formationId); return xiPower(s.lineupIds.map((id, i) => ({ player: rent && rent.origId === id ? rent.player : s.players.find((p) => p.id === id), pos: f.slots[i]?.pos })).filter((a) => a.player && a.pos) as any); }
 export function startSeason(s: Save) {
   try { FinR.recordOpenIfMissing(s); } catch { /* */ }
   const lg = leagueOf(s.leagueId);
@@ -397,7 +398,8 @@ export function repairLineup(s: Save) {
   const ids = new Set(avail.map((p) => p.id));
   const bad = s.lineupIds.length !== 11 || s.lineupIds.some((id) => !ids.has(id)) || new Set(s.lineupIds.map((id) => identityKey(avail.find((p) => p.id === id)))).size < 11;
   if (bad) { const pool = avail.filter(isAvailable); const xi = autoLineup(pool.length >= 11 ? pool : avail, f); s.lineupIds = xi.map((a) => a.player.id); s.benchIds = autoBench(pool, xi).map((p) => p.id); } /* yeterli uygun oyuncu yoksa sakat/cezalılarla 11 tamamlanır (kadro asla 11'in altına düşmez) */
-  else s.benchIds = identityGuard(s, s.lineupIds, s.benchIds.filter((id) => ids.has(id) && !s.lineupIds.includes(id))).benchIds;
+  if (!bad) { const ids = enforceKeeper(avail, s.lineupIds, f.slots); if (ids !== s.lineupIds) { const out = s.lineupIds.filter((x) => !ids.includes(x)); s.lineupIds = ids; s.benchIds = [...out, ...s.benchIds].slice(0, 9); } /* V4.3.254: kalede kaleci, sahada saha oyuncusu */ }
+  if (!bad) s.benchIds = identityGuard(s, s.lineupIds, s.benchIds.filter((id) => ids.has(id) && !s.lineupIds.includes(id))).benchIds;
 }
 export function autoPick(s: Save) {
   const f = getFormation(s.formationId);
