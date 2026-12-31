@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import { adPaused, adPauseText, adLbl } from '../game/adPause';
 import { AdPauseNote } from '../ui/AdPauseNote';
 import React, { useEffect, useState } from 'react';
@@ -62,7 +63,7 @@ function ClanCards() {
 export function Discipline() {
   useCfgSync();
   const focus = (useStore((x) => x.params) as any)?.focus as string | undefined; const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
-  const [sel, setSel] = useState<string | null>(focus || null); const [confirm, setConfirm] = useState<{ pid: string; kind: 'prod' | 'appeal'; prod?: S.ProductId } | null>(null); const [res, setRes] = useState<any>(null); const [pick, setPick] = useState<S.ProductId | null>(null); const [tab, setTab] = useState<'list' | 'rew' | 'store' | 'inv' | 'hist'>('list');
+  const [sel, setSel] = useState<string | null>(focus || null); const [confirm, setConfirm] = useState<{ pid: string; kind: 'prod' | 'appeal'; prod?: S.ProductId } | null>(null); const [res, setRes] = useState<any>(null); const [pick, setPick] = useState<S.ProductId | null>(null); const [tab, setTab] = useState<'list' | 'rew' | 'store' | 'inv' | 'hist'>('list'); useSubPage('discipline', tab);
   const d = D.disc(s), cfg = D.cfgOf(s), u = D.todayUse(s), sus = D.suspended(s); const hrs = Math.ceil(S.resetInMs(Date.now()) / 3600_000);
   const run = (f: (x: G.Save) => D.R, ok?: (r: D.R) => string) => { const r = mut((x: G.Save) => f(x)) as D.R; notify(r.ok ? (ok ? ok(r) : 'OK') : errTxt(r.err)); return r; };
   const adw = useAdWatch(); const start = async (pid: string) => { const a = D.activeOf(s, pid)!; const chk = S.canComplete(u, pid, a.kind, d.ads[a.id] || 0, cfg); if (!chk.ok) return notify(errTxt(chk.reason)); await adw({ cat: 'penalty', pid, pen: a.id, kind: a.kind }, (r) => { if (!r.info.reduced) return `${L('Reklam', 'Ad')} ${r.info.watched}/${r.info.need}`; const pl0 = s.players.find((x) => x.id === pid); const bf = Math.max(1, (pl0?.suspension ?? 1)); const sp = penaltyProductOk({ player: pl0?.name, productName: L('Reklam ile ceza azaltma', 'Ad ban reduction'), penaltyKind: a.kind }, bf, Math.max(0, bf - 1)); return { ...sp, spent: { text: L(`${r.info.need} reklam hakkı kullanıldı.`, `${r.info.need} ad view(s) used.`), tone: 'info' as const } }; }); };

@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import * as IRT from '../game/injuryRt';
 import { injuryText } from '../game/subFeed';
 import { ModAnnounce } from '../ui/ModApplyUi';
@@ -448,7 +449,7 @@ export function TacticsPanel({ tactics, onChange }: { tactics: Tactics; onChange
 }
 export function Tactics_() {
   const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const tr = getLang() !== 'en'; const L = (a: string, b: string) => (tr ? a : b);
-  const [pv, setPv] = useState<string>(s.formationId); const [tab, setTab] = useState<'form' | 'pitch' | 'tact'>('form'); const { ref: wref, wide } = useWide(720);
+  const [pv, setPv] = useState<string>(s.formationId); const [tab, setTab] = useState<'form' | 'pitch' | 'tact'>('form'); useSubPage('tactics', tab); const { ref: wref, wide } = useWide(720);
   useEffect(() => { setPv(s.formationId); }, [s.formationId]);
   const dirty = pv !== s.formationId;
   const preview = useMemo(() => ({ ...s, formationId: pv, lineupIds: TX.slotOrder(s, pv) }) as G.Save, [s, pv]);
@@ -484,7 +485,7 @@ export function Tactics_() {
 export function League() {
   const s = useSave(); const rows = G.standings(s); const lg = G.leagueOf(s.leagueId);
   const top = [...s.players].sort((a, b) => b.stats.goals - a.stats.goals)[0];
-  const [comp, setComp] = useState<'league' | CupKind>('league'); const [tab, setTab] = useState<'table' | 'fx'>('table'); const [fr, setFr] = useState(Math.min(s.round, G.totalRounds(s)));
+  const [comp, setComp] = useState<'league' | CupKind>('league'); const [tab, setTab] = useState<'table' | 'fx'>('table'); useSubPage('league', comp === 'league' ? tab : 'cup'); const [fr, setFr] = useState(Math.min(s.round, G.totalRounds(s)));
   const when = (r: number) => s.seasonStarted === true && s.nextMatchAt ? new Date(s.nextMatchAt + (r - s.round) * G.MATCH_INTERVAL_MS).toLocaleString(getLang(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const fxs = s.fixtures.filter((x) => x.round === fr);
   return (
@@ -541,7 +542,7 @@ function TransferRow({ p, s, mode, onOpen, onBuy, onLoan, onSell }: { p: Player;
 }
 export function Transfer() {
   const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), celebrate = useStore((x) => x.celebrate);
-  const [tab, setTab] = useState<TTab>('market'), [pos, setPos] = useState('ALL'), [det, setDet] = useState<{ p: Player; ctx: 'market' | 'squad' } | null>(null);
+  const [tab, setTab] = useState<TTab>('market'), [pos, setPos] = useState('ALL'), [det, setDet] = useState<{ p: Player; ctx: 'market' | 'squad' } | null>(null); useSubPage('transfer', tab);
   const [q, setQ] = useState(''), [sort, setSort] = useState('ovr'), [flt, setFlt] = useState<Flt>(FLT0), [showF, setShowF] = useState(false), [confirm, setConfirm] = useState<{ p: Player; kind: 'buy' | 'loan' | 'sell'; term?: LoanTerm } | null>(null), [limit, setLimit] = useState(30);
   const watch = s.watchlist || [];
   const base = tab === 'mine' ? s.players : tab === 'watch' ? Watch.rows(s).map((r) => r.p).filter(Boolean) as Player[] : tab === 'loans' ? s.players.filter((p) => (p as any)._loanLeft != null) : s.market;
@@ -658,7 +659,7 @@ function PosWarnNote({ s }: { s: G.Save }) {
 }
 function HomePanels() {
   const s = useSave(), go = useStore((x) => x.go), mut = useStore((x) => x.mutate); const tr = getLang() === 'tr';
-  const [tab, setTab] = useState<'today' | 'table' | 'matches' | 'tasks' | 'news' | 'asst'>('table'); const [more, setMore] = useState(false);
+  const [tab, setTab] = useState<'today' | 'table' | 'matches' | 'tasks' | 'news' | 'asst'>('table'); useSubPage('home', tab); const [more, setMore] = useState(false);
   const e = C.ensureEco(s); const hist = (s.history || []).slice(0, more ? 8 : 3);
   const done = MISSIONS.filter((m) => m.f(s) >= m.goal), claimable = MISSIONS.filter((m) => m.f(s) >= m.goal && !s.claimed.includes(m.id));
   const asst = assistantMsgs(s);

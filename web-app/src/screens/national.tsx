@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import React, { useState } from 'react';
 import * as S from '@fi/shared';
 import { getLang } from '../i18n';
@@ -18,7 +19,7 @@ const STAGE: Record<string, [string, string]> = { Q: ['Elemeler', 'Qualifier'], 
 
 /** Milli takım görevi: teklifler, kadro (yalnız vatandaşlar), eleme grubu/final takvimi, ayrı istatistik ve başarılar. Kulüp kaydınız ve oyuncu mülkiyeti değişmez. */
 export function NationalScreen() {
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'duty' | 'squad'>('duty'); const [view, setView] = useState<string | null>(null);
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'duty' | 'squad'>('duty'); useSubPage('national', tab); const [view, setView] = useState<string | null>(null);
   const st = N.nof(s), el = N.eligible(s), offers = st.active ? [] : el.ok ? N.refreshOffers(s) : []; const j = st.active; const ns = j ? j.seasons.find((x) => x.season === s.season) : null; const base = Math.max(500, Math.round(G.leagueOf(s.leagueId).prizeFirst * 0.01 / 100) * 100);
   const money = (n: number) => `${Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB')} Altın`;
   if (!j) return <Page title={L('Milli Takım', 'National Team')} back>

@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import { adPaused, adLbl } from '../game/adPause';
 import { AdPauseNote } from '../ui/AdPauseNote';
 import React, { useState } from 'react';
@@ -25,7 +26,7 @@ function Form5({ f }: { f: string }) { return <span className="form5">{(f || '--
 
 export function SkorX() {
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
-  const [tab, setTab] = useState<Tab>('matches'); const [dayF, setDayF] = useState<string>('all'); const [sel, setSel] = useState<C.SkxMatch | null>(null); const [gen, setGen] = useState<'all' | 'M' | 'F'>('all'); const [csub, setCsub] = useState<'build' | 'mine' | 'stats'>('build');
+  const [tab, setTab] = useState<Tab>('matches'); useSubPage('skorx', tab); const [dayF, setDayF] = useState<string>('all'); const [sel, setSel] = useState<C.SkxMatch | null>(null); const [gen, setGen] = useState<'all' | 'M' | 'F'>('all'); const [csub, setCsub] = useState<'build' | 'mine' | 'stats'>('build');
   const e = C.ensureEco(s), cfg = clubCfg().skorx, k = e.skx, lvl = (() => { const l = [...SKX_LEVELS].reverse().find(([m]) => k.tp >= m); return l ? l[1] : 'rookie'; })();
   const acc = accuracy(k.correct, k.settled), left = C.skxLeft(s);
   const matches = C.skxMatches(s).filter((m) => gen === 'all' || G.clubDef(s, m.home).gender === gen);

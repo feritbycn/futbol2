@@ -1,4 +1,5 @@
 // V4.0.6 — Ayarlar > Yönetim Ekibi. Herkese: halka açık yetkili listesi. Kurucuya: Yetki Yönetimi, İşlem Geçmişi (+ sonraki aşamalarda Ceza/Onay/Performans).
+import { useSubPage } from '../game/friendsLive';
 import { useEffect, useState } from 'react';
 import { Select } from '../ui/Select';
 import { getLang } from '../i18n';
@@ -12,7 +13,7 @@ import { raise } from '../game/alerts';
 const ROLES: [string, string, string][] = [['manager', 'Yönetici', 'Manager'], ['admin', 'Admin', 'Admin'], ['mod', 'Moderatör', 'Moderator'], ['support', 'Destek', 'Support']];
 type Tab = 'team' | 'roles' | 'hist' | 'cases' | 'pending';
 export function StaffTeamScreen() {
-  const tr = getLang() === 'tr'; const me = useStaff((s) => s.me); const [tab, setTab] = useState<Tab>('team'); const [team, setTeam] = useState<any[] | null>(null); const [err, setErr] = useState('');
+  const tr = getLang() === 'tr'; const me = useStaff((s) => s.me); const [tab, setTab] = useState<Tab>('team'); useSubPage('staffTeam', tab); const [team, setTeam] = useState<any[] | null>(null); const [err, setErr] = useState('');
   const load = async () => { const r = await api('GET', '/api/roles/team'); if (r.ok) { setTeam(r.data.team); setErr(''); } else setErr(r.status === 403 ? (tr ? 'Yönetim ekibi listesini görüntüleme yetkin yok.' : 'You do not have permission to view the staff list.') : r.status === 401 ? (tr ? 'Bu özellik için çevrimiçi hesap gerekir.' : 'An online account is required.') : (tr ? 'Liste alınamadı.' : 'Could not load.')); };
   useEffect(() => { void refreshMe(); void load(); const i = setInterval(() => { if (!document.hidden) { void refreshMe(); void load(); } }, 30_000); return () => clearInterval(i); }, []);
   useEffect(() => { if (!me?.founder && (tab === 'roles' || tab === 'hist' || tab === 'pending')) setTab('team'); if (!me?.role && tab === 'cases') setTab('team'); }, [me?.founder, me?.role, tab]);

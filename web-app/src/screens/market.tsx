@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import { EarnCard } from '../ui/EarnCard';
 import { useState, useRef, useEffect } from 'react';
 import * as PB from '../game/playBilling';
@@ -59,7 +60,7 @@ function DiamondShop() {
 }
 export function MarketHub() {
   const s = useStore((x) => x.save as G.Save), go = useStore((x) => x.go), notify = useStore((x) => x.notify), mut = useStore((x) => x.mutate); const prm = (useStore((x) => x.params) || {}) as { tab?: MTab };
-  const [tab, setTab] = useState<MTab>(TABS.some((t) => t[0] === prm.tab) ? (prm.tab as MTab) : 'paketler'); const bar = useRef<HTMLDivElement>(null); const [buyT, setBuyT] = useState<string | null>(null); const [oddsT, setOddsT] = useState<string | null>(null); const [cat, setCat] = useState<PCat>('all'); const gold = P.goldOf(s); const dia = s.diamonds;
+  const [tab, setTab] = useState<MTab>(TABS.some((t) => t[0] === prm.tab) ? (prm.tab as MTab) : 'paketler'); useSubPage('market', tab); const bar = useRef<HTMLDivElement>(null); const [buyT, setBuyT] = useState<string | null>(null); const [oddsT, setOddsT] = useState<string | null>(null); const [cat, setCat] = useState<PCat>('all'); const gold = P.goldOf(s); const dia = s.diamonds;
   useEffect(() => { if (prm.tab && TABS.some((x) => x[0] === prm.tab)) setTab(prm.tab as MTab); }, [prm.tab]);
   useEffect(() => { const el = bar.current?.querySelector('[aria-selected="true"]') as HTMLElement | null; el?.scrollIntoView?.({ inline: 'center', block: 'nearest' }); }, [tab]);
   const iap = (p: IapProduct, unit: string, ic?: string) => <div key={p.id} className="card mk-prod">{ic && <img className="mk-pi" src={ic} alt="" onError={onIconErr} />}<b>{num(p.amount)} {unit}</b>{p.bonus > 0 && <div className="sm gold">{L(`Bonus dahil (+${num(p.bonus)})`, `Bonus included (+${num(p.bonus)})`)}</div>}

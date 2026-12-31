@@ -199,7 +199,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.263' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.264' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -367,7 +367,7 @@ export function createApp(store: Store, cfg: Cfg) {
   app.put('/admin/chat/cfg', admin, async (q, r) => { const o = await cgate.setCfg(q.body || {}, 'console'); r.status(o.ok ? 200 : 400).json(o); });
   app.post('/admin/chat/mute', admin, async (q, r) => { const uid = Number(q.body?.uid); const reason = String(q.body?.reason || ''); if (!Number.isInteger(uid) || reason.trim().length < 3) return r.status(400).json({ error: 'invalid' }); const min = Number(q.body?.minutes); await cgate.setMute(uid, q.body?.unmute ? null : (Number.isFinite(min) && min > 0 ? Date.now() + min * 60000 : 0), reason, 'console'); r.json({ ok: true }); });
   registerSocial(app, socialSvc, auth, admin);
-  const liveUse = new LiveUse(cfg.now || Date.now); socialSvc.onPing = (u, b) => liveUse.ping(u, b);
+  const liveUse = new LiveUse(cfg.now || Date.now); socialSvc.onPing = (u, b) => liveUse.ping(u, b); liveUse.onUnknown = (code, uid) => adminAuth.audit({ method: 'GAME', path: 'live.unknown_page', admin: 'sistem', target: code, after: { code, uid }, reason: 'Canlı takipte adı tanımlı olmayan sayfa kodu', status: 200 });
   const roles = new Roles(store, cfg.now || Date.now, cfg.founderIds || [], (e) => adminAuth.audit(e), async (uid, key, role, text) => { await (pushRef as any)?.notify(uid, key, { tpl: 'roleChange', go: '', params: { name: role === 'none' || role === 'suspended' ? text : `Yeni görevin: ${text}` }, ack: true }).catch(() => undefined); }, (uid) => { io.to(`u:${uid}`).emit('role:changed', { at: Date.now() }); });
   registerRoles(app, roles, auth, admin);
   const caseAp = {
@@ -706,7 +706,7 @@ export function createApp(store: Store, cfg: Cfg) {
     /* V4.3.167: savaş bitince iki klanın tüm gerçek üyelerine "hazır ver" bildirimi (yeni savaşa hazır olunması için); savaş başına üye başına tek kez */
     for (const cid of [w.a, w.b]) { const cl = await clans.getPublic(cid as number); for (const u of Object.keys(cl?.members || {}).map(Number).filter((x) => x > 0)) await push.notify(u, `wready:${w.id}:${u}`, { tpl: 'clanWarReady', go: 'clan/wars', params: {} }); } };
   /* V4.3.193: ücretli otomatik savaş — savaş motoru bağlantıları, bildirimler, bakım */
-  autoWar.build = 'V4.3.263'; autoWar.warOf = async (cid, wid) => { const w = await war.log.get(wid); if (w) return w.status === 'done' ? 'done' : 'live'; return (await war.log.sums(cid)).some((x) => x.i === wid) ? 'done' : 'none'; }; autoWar.liveWars = () => war.paidLive(); autoWar.reservedOf = (cid) => war.paidReserved(cid); autoWar.nameOf = async (u) => dnames.name(u, (await store.byId(u))?.username || `#${u}`); autoWar.credit = async (u, id, n, why) => opsRef?.refundDiamonds(u, id, n, why); autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
+  autoWar.build = 'V4.3.264'; autoWar.warOf = async (cid, wid) => { const w = await war.log.get(wid); if (w) return w.status === 'done' ? 'done' : 'live'; return (await war.log.sums(cid)).some((x) => x.i === wid) ? 'done' : 'none'; }; autoWar.liveWars = () => war.paidLive(); autoWar.reservedOf = (cid) => war.paidReserved(cid); autoWar.nameOf = async (u) => dnames.name(u, (await store.byId(u))?.username || `#${u}`); autoWar.credit = async (u, id, n, why) => opsRef?.refundDiamonds(u, id, n, why); autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
   war.paidHook = { active: () => autoWar.activeClans(), consume: (cid, wid) => autoWar.consume(cid, wid), rights: (cid) => autoWar.rights(cid), status: (cid, code, extra) => autoWar.setWhy(cid, code, extra) };
   { const prev = war.onWarDone; war.onWarDone = async (w) => { /* sayaç önce: yavaş/takılan bildirim yenilemeyi bekletmesin */ for (const [on, cid] of [[w.aw?.a, w.a], [w.aw?.b, w.b]] as const) if (on) try { await autoWar.complete(cid, w.id); } catch (e) { console.error('[autowar] complete', cid, w.id, e); } try { await prev?.(w); } finally { try { void Promise.resolve(war.paidTick()).catch(() => undefined); } catch { /* sayaç hatası savaş sonucunu bozmaz */ } } }; }
   { const t = setInterval(() => { void (async () => { try { await autoWar.tick(); } catch (e) { console.error('auto-war-paid', e); } try { await war.paidTick(); } catch (e) { console.error('auto-war-paid', e); } })(); }, 15_000); (t as any).unref?.(); }

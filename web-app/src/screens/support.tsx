@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import React, { useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -15,7 +16,7 @@ export async function shrink(file: File): Promise<string> { const url = await ne
 
 /** Kariyer yuvaları (aç / arşivle / geri al / kalıcı sil), hata bildir, özellik öner, geçmiş bildirimlerim. */
 export function SupportScreen() {
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go); const [tab, setTab] = useState<'career' | 'bug' | 'feature' | 'mine'>('career');
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go); const [tab, setTab] = useState<'career' | 'bug' | 'feature' | 'mine'>('career'); useSubPage('support', tab);
   const [text, setText] = useState(''), [code, setCode] = useState(''), [shot, setShot] = useState<string | null>(null), [consent, setConsent] = useState(false), [busy, setBusy] = useState(false), [list, setList] = useState<any[] | null>(null), [ask, setAsk] = useState<{ id: string; kind: 'archive' | 'purge'; name: string } | null>(null), [typed, setTyped] = useState('');
   const cerr = (e?: string) => L(...(CERR[e || 'unknown'] || ['Hata', 'Error'])); const slots = Cr.slots(s);
   useEffect(() => { if (tab === 'mine') void Sp.mine().then((r) => setList(r.ok ? r.data : [])); }, [tab]);

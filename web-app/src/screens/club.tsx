@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import { adPaused } from '../game/adPause';
 import * as FINR from '../game/finReport';
 import { SeasonFinanceReport } from '../ui/SeasonFinanceReport';
@@ -266,7 +267,7 @@ export function NewsList({ limit }: { limit?: number }) {
 const NEWS_TABS = ['all', 'club', 'league', 'transfer', 'fans', 'cups', 'clan', 'world'] as const;
 /** 30/64 haber merkezi: kategori sekmeleri, arama, tarih, ilgili ekrana bağlantı, klan haberleri/duyurular. Haberler salt gösterimdir (ikinci ekonomik etki yok). */
 export function NewsCenter() {
-  const { e } = useEco(); const go = useStore((x) => x.go); const notify = useStore((x) => x.notify); const [tab, setTab] = useState<(typeof NEWS_TABS)[number]>('all'); const [q, setQ] = useState(''); const [clan, setClan] = useState<any[] | null>(null); const [ann, setAnn] = useState('');
+  const { e } = useEco(); const go = useStore((x) => x.go); const notify = useStore((x) => x.notify); const [tab, setTab] = useState<(typeof NEWS_TABS)[number]>('all'); useSubPage('news', tab); const [q, setQ] = useState(''); const [clan, setClan] = useState<any[] | null>(null); const [ann, setAnn] = useState('');
   React.useEffect(() => { if (tab !== 'clan') return; let ok = true; api<any[]>('GET', '/api/clan/news').then((r) => ok && setClan(r.ok ? (r.data as any[]) : [])); return () => { ok = false; }; }, [tab]);
   const [pg, setPg] = useState(1); const mut = useStore((x) => x.mutate); const unread = newsUnread(e);
   const items = e.news.filter((n) => (tab === 'all' || newsCatOf(n) === tab) && (!q.trim() || newsText(n).toLowerCase().includes(q.trim().toLowerCase())));

@@ -1,4 +1,5 @@
 // 38/64 arkadaşlar ve mesajlar: arkadaş ekle/kabul/red/engelle, DM (yalnız iki kişi), klan duyuruları (yalnız güncel üyeler), şikayet, gizlilik, ezeli rakip/dostluk/rövanş, haftalık rapor. Sunucu otoriterdir.
+import { useSubPage } from '../game/friendsLive';
 import { Flag } from '../ui/Flag';
 import { FxName, FxTag } from '../ui/FxName';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -16,7 +17,7 @@ const ERR: Record<string, [string, string]> = { chal_daily: ['Bugünkü dostluk 
 const msg = (e?: string) => (e && ERR[e] ? ERR[e][getLang() === 'tr' ? 0 : 1] : e || 'err');
 const pres = (p: any) => (p?.state === 'online' ? L('Çevrimiçi', 'Online') : p?.state === 'recent' ? L(`Son aktif ${p.minutes} dk`, `Active ${p.minutes} min ago`) : p?.state === 'hidden' ? L('Gizli', 'Hidden') : L('Çevrimdışı', 'Offline'));
 export function FriendsScreen() {
-  const notify = useStore((x) => x.notify); const [tab, setTab] = useState<'friends' | 'req' | 'msg' | 'clan' | 'week' | 'priv'>('friends'); const [d, setD] = useState<any>(null); const [name, setName] = useState(''); const [peer, setPeer] = useState<any>(null); const [text, setText] = useState(''); const [th, setTh] = useState<any>(null); const [ann, setAnn] = useState<any>(null); const [wk, setWk] = useState<any>(null); const [inbox, setInbox] = useState<any[]>([]); const [h2h, setH2h] = useState<any>(null);
+  const notify = useStore((x) => x.notify); const [tab, setTab] = useState<'friends' | 'req' | 'msg' | 'clan' | 'week' | 'priv'>('friends'); useSubPage('friends', tab); const [d, setD] = useState<any>(null); const [name, setName] = useState(''); const [peer, setPeer] = useState<any>(null); const [text, setText] = useState(''); const [th, setTh] = useState<any>(null); const [ann, setAnn] = useState<any>(null); const [wk, setWk] = useState<any>(null); const [inbox, setInbox] = useState<any[]>([]); const [h2h, setH2h] = useState<any>(null);
   const [ffl, setFfl] = useState<'all' | 'on'>('all'); const [menu, setMenu] = useState<any>(null); const [prof, setProf] = useState<any>(null); const [loadErr, setLoadErr] = useState('');
   const seqR = React.useRef(0); const guest = !!(useStore((x) => x.save) as any)?.guest && !getSess(); /* V4.3.161: misafir de geçerli çevrimiçi sunucu oturumu varsa arkadaşlık kullanabilir */ const load = useCallback(async () => { if (guest) return; const my = ++seqR.current; const r = await api('GET', '/api/social/friends'); if (my !== seqR.current) return; if (r.ok) { setD(r.data); setLoadErr(''); void refreshBadge(); } else { const m = r.status === 0 ? L('Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.', 'Server unreachable. Check your connection and try again.') : msg((r.data as any)?.error); setLoadErr(m); notify(m); } }, [guest]); // eslint-disable-line
   useEffect(() => { load(); }, [load]);

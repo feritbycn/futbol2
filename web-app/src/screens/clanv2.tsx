@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import { Flag } from '../ui/Flag';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StatCard } from '../ui/ClanStatChips';
@@ -66,7 +67,7 @@ const tabState: { tab: CTab } = { tab: 'overview' }; // ekran bazlı sekme (geri
 /** V4.3.45: bildirime dokunulunca Klan > Savaşlar sekmesi açılır. */
 export const openClanWars = () => { tabState.tab = 'wars' as CTab; };
 export function ClanHub() {
-  const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [sess, setS] = useState(getSess()); const [tab, setTabS] = useState<CTab>(tabState.tab); const [tick, setTick] = useState(0), [aiAuto, setAiAuto] = useState(0);
+  const go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [sess, setS] = useState(getSess()); const [tab, setTabS] = useState<CTab>(tabState.tab); useSubPage('clan', tab); const [tick, setTick] = useState(0), [aiAuto, setAiAuto] = useState(0);
   const setTab = (x: CTab) => { tabState.tab = x; setTabS(x); };
   const me = useApi<any>(sess ? '/api/clan/me' : '', [sess, tick]); const refresh = () => setTick((x) => x + 1);
   const clan = me.d?.clan; const mutate = useStore((x) => x.mutate); const saveLv = useStore((x) => ((x.save as any)?.clanUnlock ? 999 : (x.save?.managerLevel ?? 1)));
@@ -308,7 +309,7 @@ export function ClanSponsorsScreen() {
 }
 export function ClanTasks() {
   const notify = useStore((x) => x.notify), mut = useStore((x) => x.mutate); const [tick, setTick] = useState(0); const tk = useApi<any>('/api/clan/tasks', [tick]); const [amt, setAmt] = useState('1000'); const w = useApi<any>('/api/me/wallet', [tick]);
-  const sm = useApi<any>('/api/clan/ledger?filter=all&page=1&size=1', [tick]); const [tab, setTab] = useState<'tasks' | 'donate' | 'ledger'>('tasks');
+  const sm = useApi<any>('/api/clan/ledger?filter=all&page=1&size=1', [tick]); const [tab, setTab] = useState<'tasks' | 'donate' | 'ledger'>('tasks'); useSubPage('clanTasks', tab);
   useEffect(() => { api('POST', '/api/clan/checkin'); }, []);
   const act = async (path: string, body?: any) => { const r = await api<any>('POST', path, body || {}); notify(r.ok ? t('common.success') : errText(r.data?.error)); if (r.ok && path === '/api/clan/donate' && r.data?.fromBank > 0) mut((x: any) => { x.money = Math.max(0, x.money - r.data.fromBank); }); setTick((x) => x + 1); return !!r.ok; };
   const d = tk.d; const donatable = w.d?.donatable ?? w.d?.earned ?? 0; const st = sm.d?.stats;

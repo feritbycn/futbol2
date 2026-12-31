@@ -1,4 +1,5 @@
 // 34/64 sözleşme merkezi: kalan gün/uyarı, maaş talebi + teklif, serbest kalma, ön sözleşme, geçmiş kayıt, kadro kuralı.
+import { useSubPage } from '../game/friendsLive';
 import React, { useState } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -14,7 +15,7 @@ const L = (tr: string, en: string) => (getLang() === 'tr' ? tr : en);
 const fmt = (n: number) => n.toLocaleString('tr-TR');
 const COL: Record<K.CStatus, string> = { ok: '#22c55e', warn: '#f59e0b', urgent: '#ef4444', expired: '#9ca3af' };
 export function ContractCenter() {
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const prm = (useStore((x) => x.params) || {}) as { pid?: string }; const [sel, setSel] = useState<string | null>(prm.pid || null); const [tab, setTab] = useState<'mine' | 'bulk' | 'td' | 'pre' | 'log'>('mine');
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const prm = (useStore((x) => x.params) || {}) as { pid?: string }; const [sel, setSel] = useState<string | null>(prm.pid || null); const [tab, setTab] = useState<'mine' | 'bulk' | 'td' | 'pre' | 'log'>('mine'); useSubPage('contracts', tab);
   const list = [...s.players].filter((p) => (p as any)._loanLeft == null).sort((a, b) => K.daysLeft(s, a) - K.daysLeft(s, b)); const p = sel ? s.players.find((x) => x.id === sel) : null; const rule = K.squadRule(s); const cs = K.cOf(s);
   const open = (id: string) => setSel(id);
   const pre = tab === 'pre' ? K.preCandidates(s, 25) : [];

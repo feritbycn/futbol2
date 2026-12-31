@@ -1,4 +1,5 @@
 // 33/64 kalıcı dünya pazarı ekranı: futbolcu ara (10.000 kalıcı kimlik), kulüp kadroları, serbest oyuncular, pazarlık/teklif, takas, oyuncu geçmişi.
+import { useSubPage } from '../game/friendsLive';
 import { friendlyErr } from '../game/errText';
 import React, { useMemo, useState } from 'react';
 import { getLang } from '../i18n';
@@ -19,7 +20,7 @@ const fmt = (n: number) => n.toLocaleString('tr-TR');
 const ownTag = (s: G.Save, id: string) => ((s.purchases as any)?.[id] ? L('Satın alındı', 'Purchased') : L('Kadronda', 'In squad'));
 const KIND_TR: Record<string, [string, string]> = { buy: ['Satın alındı', 'Purchased'], free: ['Serbest imza', 'Free signing'], release: ['Serbest bırakıldı', 'Released'], sell: ['Satıldı', 'Sold'], swap: ['Takas', 'Swap'], bot: ['Bot transferi', 'Bot move'], loan: ['Kiralık', 'Loan'] };
 export function WorldMarket() {
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'search' | 'clubs' | 'free' | 'coach'>('search'); const [q, setQ] = useState(''); const [pos, setPos] = useState(''); const [minOvr, setMinOvr] = useState(0);
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'search' | 'clubs' | 'free' | 'coach'>('search'); useSubPage('worldMarket', tab); const [q, setQ] = useState(''); const [pos, setPos] = useState(''); const [minOvr, setMinOvr] = useState(0);
   const [club, setClub] = useState(''); const [sel, setSel] = useState<string | null>(null); const [bid, setBid] = useState(0); const [msg, setMsg] = useState('');
   const clubs = useMemo(() => G.world().clubs.filter((c) => c.gender === s.club.gender && c.leagueId === s.leagueId), [s.leagueId, s.club.gender]);
   const rows = useMemo(() => WM.search(s, { q, pos: pos || undefined, minOvr: minOvr || undefined, club: tab === 'clubs' ? club || clubs[0]?.id : undefined, free: tab === 'free', limit: 40 }), [s, q, pos, minOvr, tab, club]);

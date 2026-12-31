@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import { EarnCard } from '../ui/EarnCard';
 import { useStaff } from '../game/staffRoles';
 import * as LNf from '../game/localNotif';
@@ -40,7 +41,7 @@ export function More() {
 export function Stadium() {
   const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
   const st = s.stadiumStage, cap = capacityOf(s), nextCap = cap + capacityOfModel(modelOf(s), st + 1) - capacityOfModel(modelOf(s), st), n = Math.min(9, st + 1), lvl = extLevel(st), art = STADIUM_STAGES[Math.min(st, STADIUM_STAGES.length - 1)];
-  const cost = stadiumUpgradeCost(st); const [tab, setTab] = useState<'tickets' | 'bizs'>('tickets'); const e = C.ensureEco(s);
+  const cost = stadiumUpgradeCost(st); const [tab, setTab] = useState<'tickets' | 'bizs'>('tickets'); useSubPage('stadium', tab); const e = C.ensureEco(s);
   const q = qualityOf(s), stars = qualityStars(q); void e;
   return (
     <Page title={t('stadium.title')} back>
@@ -86,7 +87,7 @@ export function Facilities() {
 const PACKS = [{ id: 'bronze', cost: 20, odds: { 'Bronz/Bronze': 70, 'Gümüş/Silver': 25, 'Altın/Gold': 5 }, lo: 45, hi: 70 }, { id: 'silver', cost: 60, odds: { 'Bronz/Bronze': 25, 'Gümüş/Silver': 50, 'Altın/Gold': 22, 'Safir/Sapphire': 3 }, lo: 55, hi: 78 }, { id: 'gold', cost: 150, odds: { 'Gümüş/Silver': 30, 'Altın/Gold': 50, 'Safir/Sapphire': 17, 'Elmas/Diamond': 3 }, lo: 65, hi: 88 }];
 const CATS: [string, string, string][] = [['feat', 'Öne Çıkanlar', 'Featured'], ['gold', 'Altın ve Paketler', 'Gold & Packs'], ['trainBox', 'Antrenman Kartları', 'Training Cards'], ['gems', 'Elmas Paketleri', 'Gem Packs'], ['disc', 'Disiplin', 'Discipline'], ['health', 'Sağlık', 'Health'], ['energy', 'Kondisyon', 'Fitness'], ['morale', 'Motivasyon', 'Motivation'], ['speed', 'Hızlandırıcılar', 'Speed-ups'], ['prog', 'Antrenman ve Gözlemci', 'Training & Scout'], ['cos', 'Kozmetik Ürünler', 'Cosmetics'], ['inv', 'Envanterim', 'Inventory']];
 export function Store() {
-  const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go); const [got, setGot] = useState<any>(null); const [cat, setCat] = useState('feat');
+  const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go); const [got, setGot] = useState<any>(null); const [cat, setCat] = useState('feat'); useSubPage('store', cat);
   const open = (pk: typeof PACKS[0]) => {
     if (s.diamonds < pk.cost) return notify(t('common.insufficient'));
     let pl: any;
@@ -150,7 +151,7 @@ import { AccountBody } from './account';
 export function Settings() {
   const staff = useStaff((x) => x.me);
   const s = useSave(), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify), go = useStore((x) => x.go);
-  const [tab, setTab] = useState<'gen' | 'snd' | 'ntf' | 'acct'>('gen');
+  const [tab, setTab] = useState<'gen' | 'snd' | 'ntf' | 'acct'>('gen'); useSubPage('settings', tab);
   const tog = (k: keyof G.Settings, label: string) => <div className="row plist"><span className="sp">{t(label)}</span><button className={`btn sm ${(s.settings as any)[k] ? '' : 'sec'}`} onClick={() => mut((x: G.Save) => { (x.settings as any)[k] = !(x.settings as any)[k]; })}>{(s.settings as any)[k] ? 'ON' : 'OFF'}</button></div>;
   const H = ({ children }: { children: string }) => <div className="set-h">{children}</div>;
   return <Page title={t('settings.title')} back>

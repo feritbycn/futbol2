@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import React, { useState } from 'react';
 import { askConfirm } from '../ui/confirmBox';
 import { getLang } from '../i18n';
@@ -15,7 +16,7 @@ const ST: Record<string, [string, string]> = { active: ['Aktif', 'Active'], retu
 /** NPC kiralama pazarı: sahiplik değişmez; hak yalnız fiilen oynanan resmî maçla düşer. Kullanıcılar arası mod KAPALI. */
 export function LoansScreen() {
   const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify);
-  const [tab, setTab] = useState<'market' | 'trial' | 'mine' | 'hist'>('market'); const [pick, setPick] = useState<Ln.LoanOffer | null>(null); const [term, setTerm] = useState<LoanMatches>(3); const [pl, setPl] = useState<Ln.Placement>('td'); const [minOvr, setMinOvr] = useState(70); const [pos, setPos] = useState('');
+  const [tab, setTab] = useState<'market' | 'trial' | 'mine' | 'hist'>('market'); useSubPage('loans', tab); const [pick, setPick] = useState<Ln.LoanOffer | null>(null); const [term, setTerm] = useState<LoanMatches>(3); const [pl, setPl] = useState<Ln.Placement>('td'); const [minOvr, setMinOvr] = useState(70); const [pos, setPos] = useState('');
   const list = (tab === 'trial' ? Ln.trials(s) : Ln.offers(s)).filter((o) => o.player.ovr >= minOvr && (!pos || o.player.position === pos));
   const q = pick ? Ln.quote(s, pick.id, pick.trial ? (pick.trialMatches as LoanMatches) : term) : null; const day = (s as any).cal?.day ?? 0;
   const go = () => { if (!pick || !q) return; const r = mut((x: G.Save) => Ln.rent(x, pick.id, pick.trial ? (pick.trialMatches as LoanMatches) : term, pl, q.price)); notify(r.ok ? L('Kiralandı', 'Loaned') : L(...(ERR[r.err || ''] || ['Başarısız', 'Failed']))); if (r.ok) setPick(null); };

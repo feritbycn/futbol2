@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import { useState } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -11,7 +12,7 @@ const PER: Record<Gl.Period, [string, string]> = { daily: ['Günlük', 'Daily'],
 const RESET: Record<Gl.Period, [string, string]> = { daily: ['Her gün yenilenir', 'Resets daily'], weekly: ['Her hafta yenilenir', 'Resets weekly'], season: ['Sezon sonunda yenilenir', 'Resets at season end'] };
 /** Görev Merkezi: üç ince sekme; ilerleme gerçek işlemlerden. Süresi dolan tamamlanmış ödül otomatik tahsil edilir (kaybolmaz). */
 export function GoalsScreen() {
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const v = Gl.view(s); const [tab, setTab] = useState<Gl.Period>('daily');
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const v = Gl.view(s); const [tab, setTab] = useState<Gl.Period>('daily'); useSubPage('goals', tab);
   const ready = (p: Gl.Period) => v.filter((g) => g.period === p && g.done && !g.claimed).length; const auto = ((s as any).goalsAuto || []) as { id: string; period: Gl.Period; xp: number }[];
   return <Page title={L('Görev Merkezi', 'Task Center')} back>
     <div className="seg">{(['daily', 'weekly', 'season'] as Gl.Period[]).map((p) => <button key={p} className={tab === p ? 'on' : ''} onClick={() => setTab(p)}>{L(...PER[p])}{ready(p) > 0 && <b className="hpan-dot" aria-label="ready" />}</button>)}</div>

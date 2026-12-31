@@ -1,4 +1,5 @@
 // 39/64 klan üye katkıları: SPORTİF katkı tablosu (galibiyet/gol/asist/savunma/turnuva) ve DESTEK tablosu (bağış/görev/faaliyet) AYRI; haftanın yıldızı, unvan/rozet geçmişi, kişisel reklam gizliliği.
+import { useSubPage } from '../game/friendsLive';
 import React, { useCallback, useEffect, useState } from 'react';
 import { getLang } from '../i18n';
 import { api } from '../game/online';
@@ -10,7 +11,7 @@ const fmt = (n: number) => n.toLocaleString('tr-TR');
 const TITLE: Record<string, [string, string]> = { hero: ['Kahraman', 'Hero'], striker: ['Golcü', 'Striker'], playmaker: ['Oyun kurucu', 'Playmaker'], wall: ['Duvar', 'Wall'], star: ['Haftanın yıldızı', 'Star of the week'] };
 const tt = (k?: string | null) => (k && TITLE[k] ? TITLE[k][getLang() === 'tr' ? 0 : 1] : '');
 export function ClanContribScreen() {
-  const notify = useStore((x) => x.notify); const [per, setPer] = useState<'wk' | 'mo' | 'all'>('wk'); const [tab, setTab] = useState<'sport' | 'support' | 'awards'>('sport'); const [d, setD] = useState<any>(null); const [err, setErr] = useState(''); const [aw, setAw] = useState<any[]>([]);
+  const notify = useStore((x) => x.notify); const [per, setPer] = useState<'wk' | 'mo' | 'all'>('wk'); const [tab, setTab] = useState<'sport' | 'support' | 'awards'>('sport'); useSubPage('clanContrib', tab); const [d, setD] = useState<any>(null); const [err, setErr] = useState(''); const [aw, setAw] = useState<any[]>([]);
   const load = useCallback(async () => { const r = await api('GET', `/api/clan/contrib?period=${per}`); if (r.ok) { setD(r.data); setErr(''); } else setErr((r.data as any)?.error === 'no_clan' ? L('Klan üyeliği gerekli', 'Clan membership required') : L('Çevrimiçi hesap gerekli', 'Online account required')); }, [per]);
   useEffect(() => { load(); }, [load]); useEffect(() => { if (tab === 'awards') api('GET', '/api/clan/contrib/awards').then((r) => r.ok && setAw((r.data as any).awards)); }, [tab]);
   if (err) return <Page title={L('Katkı sıralaması', 'Contribution ranking')} back><div className="card center mut">{err}</div></Page>;

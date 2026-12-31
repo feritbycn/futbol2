@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import React, { useState } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -14,7 +15,7 @@ const Rec = ({ title, rows, unit, seasonCol }: { title: string; rows: Lg.RecRow[
 
 /** Şeref salonu: efsaneler, kulüp rekorları ve jübile. Unvan satın alınamaz; jübile resmi maç değildir. */
 export function Legends() {
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'hall' | 'rec' | 'tri'>('hall');
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), go = useStore((x) => x.go), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'hall' | 'rec' | 'tri'>('hall'); useSubPage('legends', tab);
   const hall = Lg.hallOfFame(s), rec = Lg.records(s), st = Lg.lof(s); const est = Lg.estimate(s);
   const plan = (id: string) => { const r = Lg.canPlan(s, id); if (!r.ok) return notify(L(...ERR[r.err])); mut((x: G.Save) => Lg.plan(x, id)); notify(L('Jübile planlandı', 'Testimonial planned')); };
   return <Page title={L('Şeref Salonu', 'Hall of Fame')} back>

@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import { adPaused, adLbl } from '../game/adPause';
 import { AdPauseNote } from '../ui/AdPauseNote';
 import * as TE from '../game/tdEco';
@@ -146,7 +147,7 @@ function SellModal({ c, onClose }: { c: K.Coach; onClose: () => void }) {
     <div className="row2" style={{ gap: 8 }}><button className="btn sec" style={{ flex: 1, minHeight: 44 }} onClick={onClose}>{L('Vazgeç', 'Cancel')}</button><button className="btn danger" style={{ flex: 1, minHeight: 44 }} disabled={busy || !!why} title={why} onClick={go}>{L('Sat', 'Sell')} · {q.net.toLocaleString()} Altın</button></div></Modal>;
 }
 export function CoachHubScreen() {
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'coach' | 'coll' | 'slump' | 'prime'>('coach'); const [sub, setSub] = useState<'packs' | 'mine' | 'hire'>('packs'); const [oddsOnly, setOddsOnly] = useState<K.CoachPackType | null>(null); const [buy, setBuy] = useState<K.CoachPackType | null>(null), [rev, setRev] = useState<K.Coach | null>(null), [det, setDet] = useState<K.Coach | null>(null), [sell, setSell] = useState<K.Coach | null>(null); const st = K.coachSt(s); const f = G.myFixture(s);
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'coach' | 'coll' | 'slump' | 'prime'>('coach'); useSubPage('coachHub', tab); const [sub, setSub] = useState<'packs' | 'mine' | 'hire'>('packs'); const [oddsOnly, setOddsOnly] = useState<K.CoachPackType | null>(null); const [buy, setBuy] = useState<K.CoachPackType | null>(null), [rev, setRev] = useState<K.Coach | null>(null), [det, setDet] = useState<K.Coach | null>(null), [sell, setSell] = useState<K.Coach | null>(null); const st = K.coachSt(s); const f = G.myFixture(s);
   const run = <T extends { ok: boolean; err?: string }>(fn: (x: G.Save) => T, okMsg: string) => { const r = mut((x: G.Save) => fn(x)) as T; notify(r.ok ? okMsg : er(r.err)); };
   const sl = Pr.slumpActive(s); const used = Pr.tempOf(s)?.used || [];
   return <Page title={L('Teknik Direktör', 'Head Coach')} back><div className="span2 ch-wrap">

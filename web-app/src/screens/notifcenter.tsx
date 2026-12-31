@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import { splitRoute } from '../game/arena';
 import React, { useEffect, useMemo, useState } from 'react';
 import { PressEffects } from './press';
@@ -38,7 +39,7 @@ type Show = 'all' | 'unread' | 'pend';
 export function Notifications() {
   const s = useSave(), go = useStore((x) => x.go), notify = useStore((x) => x.notify), mut = useStore((x) => x.mutate);
   const tr = getLang() !== 'en'; const T = (a: string, b: string) => (tr ? a : b); const TT = tr ? TAB_TR : TAB_EN;
-  const [tab, setTab] = useState<'all' | NL.NCat>('all'); const [show, setShow] = useState<Show>('all'); const [shown, setShown] = useState(PAGE);
+  const [tab, setTab] = useState<'all' | NL.NCat>('all'); useSubPage('notifications', tab); const [show, setShow] = useState<Show>('all'); const [shown, setShown] = useState(PAGE);
   const [keep, setKeep] = useState<Set<string>>(new Set()); const [sel, setSel] = useState<string | null>(null); const [open, setOpen] = useState(false); const [det, setDet] = useState(false);
   const { ref: wref, wide } = useWide(500);
   // sunucu gelen kutusu → günlük (kimlikle tekilleştirilir; sahte kayıt yok); bekleyen ödül/teklif gerçek sunucu durumuyla karşılaştırılır

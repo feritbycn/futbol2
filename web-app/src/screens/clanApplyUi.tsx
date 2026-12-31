@@ -1,4 +1,5 @@
 // V3.9.1: klan detay sayfası, başvuru penceresi, Başvurularım, davet kartı/ekranı, yönetici başvuru ekranı. Tüm veri sunucudan; yeni i18n anahtarı yok (L).
+import { useSubPage } from '../game/friendsLive';
 import { GIcon } from '../ui/GIcon';
 import { StatCard } from '../ui/ClanStatChips';
 import React, { useEffect, useRef, useState } from 'react';
@@ -55,7 +56,7 @@ function ClampText({ text }: { text: string }) {
 }
 export function ClanViewScreen() {
   const cd = useClanCd();
-  const p: CV = useStore((x) => x.params) || {}; const go = useStore((x) => x.go); const [tab, setTab] = useState<'info' | 'members' | 'ach' | 'rec'>('info'); const [ap, setAp] = useState(false); const [tick, setTick] = useState(0);
+  const p: CV = useStore((x) => x.params) || {}; const go = useStore((x) => x.go); const [tab, setTab] = useState<'info' | 'members' | 'ach' | 'rec'>('info'); useSubPage('clanView', tab); const [ap, setAp] = useState(false); const [tick, setTick] = useState(0);
   const inv = useApi<any>(p.token || p.code ? `/api/invite/resolve?${p.token ? 'token=' + encodeURIComponent(p.token) : 'code=' + encodeURIComponent(p.code || '')}` : '', []);
   const cid = p.id || inv.d?.clan?.id || 0; const c = useApi<any>(cid ? `/api/clans/${cid}` : '', [tick]); const d = c.d; const invite = inv.d ? { code: p.code, token: p.token, inviterName: inv.d.inviterName } : p.code ? { code: p.code } : null;
   const action = () => { if (!d) return null; const v = d.viewer; if (v.mine) return <button className="btn sm" onClick={() => go('clan')}>{L('Klanıma dön', 'My clan')}</button>; if (v.inClan) return <button className="btn sm" disabled>{L('Zaten bir klandasın', 'Already in a clan')}</button>; if (v.status === 'pending') return <button className="btn sm" disabled>{L('Başvuruldu', 'Applied')}</button>; if (cd.active) return <button className="btn sm" disabled>{cd.text}</button>; if (d.full) return <button className="btn sm" disabled>{L('Klan Dolu', 'Clan Full')}</button>; if (d.joinMode === 'invite' && !invite) return <button className="btn sm" disabled>{L('Davet Gerekli', 'Invite Required')}</button>; if (v.retryAfter > Date.now()) return <button className="btn sm" disabled>{L(`Tekrar başvuru: ${fmtT(v.retryAfter)}`, `Re-apply: ${fmtT(v.retryAfter)}`)}</button>; return <button className="btn sm" onClick={() => setAp(true)}>{d.joinMode === 'open' || (d.joinMode === 'invite' && invite) ? L('Klana Katıl', 'Join Clan') : L('Başvuru Yap', 'Apply')}</button>; };

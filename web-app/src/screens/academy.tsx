@@ -1,4 +1,5 @@
 // 35/64 akademi ve gözlemciler: gençler (geliştir/profesyonel yap/sat), gözlemci araştırması (ülke+uzmanlık, süreli job), raporlar (güven aralığı).
+import { useSubPage } from '../game/friendsLive';
 import React, { useEffect, useState } from 'react';
 import * as S from '@fi/shared';
 import { getLang } from '../i18n';
@@ -14,7 +15,7 @@ const fmt = (n: number) => n.toLocaleString('tr-TR');
 const TR_TRAIT: Record<A.Trait, [string, string]> = { sprint: ['Hız canavarı', 'Sprinter'], vision: ['Oyun vizyonu', 'Vision'], wall: ['Duvar', 'Wall'], sniper: ['Keskin nişancı', 'Sniper'], engine: ['Motor', 'Engine'], lateBloom: ['Geç açılan', 'Late bloomer'] };
 const errTxt = (e?: string) => ({ squad_full: L('Kadro dolu', 'Squad full'), too_young: L('Henüz yaşı uygun değil', 'Too young'), academy_full: L('Akademi dolu', 'Academy full'), 'common.insufficient': L('Yetersiz bakiye', 'Insufficient funds'), no_scout: L('Önce gözlemci işe alın', 'Hire a scout first'), job_exists: L('Zaten bir araştırma sürüyor', 'A research job is running'), already: L('Bu sezon yapıldı', 'Done this season'), too_old: L('Aday çok büyük', 'Too old') } as Record<string, string>)[e || ''] || e || 'err';
 export function AcademyScreen() {
-  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'youth' | 'scout' | 'rep'>('youth'); const [country, setCountry] = useState('TR'); const [spec, setSpec] = useState<string>('any'); const [open, setOpen] = useState<string | null>(null);
+  const s = useStore((x) => x.save as G.Save), mut = useStore((x) => x.mutate), notify = useStore((x) => x.notify); const [tab, setTab] = useState<'youth' | 'scout' | 'rep'>('youth'); useSubPage('academy', tab); const [country, setCountry] = useState('TR'); const [spec, setSpec] = useState<string>('any'); const [open, setOpen] = useState<string | null>(null);
   useEffect(() => { if (A.aOf(s).intake < s.season) mut((x) => { A.intake(x as G.Save); }); }, []); // eslint-disable-line
   const a = A.aOf(s), info = A.scoutInfo(s), job = J.jobsOf(s).find((j: any) => j.kind === 'scout' && !j.done && j.meta?.mode === 'youth');
   const act = (f: (x: G.Save) => { ok: boolean; err?: string }, ok: string) => { const r = mut((x) => f(x as G.Save)); notify(r.ok ? ok : errTxt(r.err)); };

@@ -1,3 +1,4 @@
+import { useSubPage } from '../game/friendsLive';
 import React, { useState } from 'react';
 import { t, getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -30,7 +31,7 @@ export function Center() {
 /** Tam sayfa yönetim merkezi: sol sekmeler, sağda o sekmenin işlevleri (mevcut ekranlara gider). */
 export function CenterHub() {
   useGatesTick(); const go = useStore((x) => x.go), root = useStore((x) => x.root), params = (useStore((x) => x.params) || {}) as { cat?: string; tab?: string };
-  const cat = CENTER_CATS.find((c) => c.id === params.cat) || CENTER_CATS[0]; const [tab, setTab] = useState(params.tab || cat.tabs[0].id); const cur = cat.tabs.find((x) => x.id === tab) || cat.tabs[0];
+  const cat = CENTER_CATS.find((c) => c.id === params.cat) || CENTER_CATS[0]; const [tab, setTab] = useState(params.tab || cat.tabs[0].id); useSubPage('centerHub', `${cat.id}.${tab}`); const cur = cat.tabs.find((x) => x.id === tab) || cat.tabs[0];
   return (
     <Page title={L(cat.tr, cat.en)} nav>
       <div className="chub">

@@ -1,5 +1,6 @@
 // V4.3.47 — Global Pazar V2 arayüzü: Satılık / Açık Artırma / İlanlarım / Tekliflerim / Favoriler / Geçmiş.
 // Tüm kararlar sunucudadır (fiyat, süre, teklif, emanet, iade); burası yalnız gösterir ve açık onayla istek gönderir. Kartı çevirmek ASLA satın alma/teklif tetiklemez.
+import { useSubPage } from '../game/friendsLive';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Select } from '../ui/Select';
 import { NATIONALITIES, countryName, isValidPrice, nearestValid, transferTax, faceStats, type Player } from '@fi/shared';
@@ -114,7 +115,7 @@ function IncomingOffers() {
 
 export function GlobalMarketScreen() {
   const params = useStore((x) => x.params) as any; const s = useStore((x) => x.save)!, notify = useStore((x) => x.notify); const online = !!getSess(); const tr = getLang() === 'tr';
-  const [tab, setTab] = useState<Tab>(params?.tab === 'sell' ? 'mine' : 'sale'); const [selling, setSelling] = useState<boolean>(params?.tab === 'sell'); const [f, setF] = useState<F>(F0); const [applied, setApplied] = useState<F>(F0); const [ferr, setFerr] = useState<string | null>(null); const [showF, setShowF] = useState(false);
+  const [tab, setTab] = useState<Tab>(params?.tab === 'sell' ? 'mine' : 'sale'); useSubPage('gmarket', tab); const [selling, setSelling] = useState<boolean>(params?.tab === 'sell'); const [f, setF] = useState<F>(F0); const [applied, setApplied] = useState<F>(F0); const [ferr, setFerr] = useState<string | null>(null); const [showF, setShowF] = useState(false);
   const [sort, setSort] = useState<string>(''); const [items, setItems] = useState<any[]>([]); const [total, setTotal] = useState(0); const [lock, setLock] = useState<{ minLevel: number; level: number } | null>(null); const [enabled, setEnabled] = useState<boolean | null>(null);
   const [next, setNext] = useState(0); const [minInc, setMinInc] = useState(1000); const [mine, setMine] = useState<any[]>([]); const [bids, setBids] = useState<any[]>([]); const [hist, setHist] = useState<any[]>([]); const [bal, setBal] = useState(0); const [busy, setBusy] = useState(false); const [det, setDet] = useState<any>(null);
   const [, tick] = useState(0); const alive = useRef(true); useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);

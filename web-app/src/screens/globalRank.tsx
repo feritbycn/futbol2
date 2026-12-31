@@ -1,6 +1,6 @@
 // 40/64 global sıralamalar: yalnız sunucu verisi (klan ve menajer/takım), kategori/dönem değiştirme, sayfalama, kendi sıram. Altın/gümüş/bronz çerçeve yalnız sportif tablodan.
 import { Flag } from '../ui/Flag';
-import { setSubPage } from '../game/friendsLive';
+import { useSubPage } from '../game/friendsLive';
 import { ClanSearchBar } from './clanCenter';
 import { RoleTag } from '../ui/RoleTag';
 import { CalcPanel } from '../ui/CalcArt';
@@ -57,7 +57,7 @@ export function GlobalRankScreen() {
   const load = useCallback(async () => { const my = ++seq.current; setErr(''); const r: any = await Promise.race([api('GET', `/api/rank/global?scope=${scope}&cat=sport&period=wk&filter=global&page=${page}&size=${COL * 2}&q=${encodeURIComponent(q.trim())}`), new Promise((res) => setTimeout(() => res({ ok: false, data: { error: 'timeout' } }), 20000))]); if (my !== seq.current) return; /* eski istek yeni sekmenin listesini ezmesin */ if (r.ok) { setD(r.data); setErr(''); } else setErr((r.data as any)?.error === 'no_server' ? L('Çevrimiçi hesap gerekli', 'Online account required') : L('Yüklenemedi', 'Failed to load')); }, [scope, page, q]);
   useEffect(() => { load(); }, [load]); void tick;
   const calcOn = !!d?.calculating;
-  useEffect(() => { setLw(null); }, [scope]); useEffect(() => { setSubPage('globalRank', ar ? 'arena' : scope); }, [ar, scope]);
+  useEffect(() => { setLw(null); }, [scope]); useSubPage('globalRank', ar ? 'arena' : scope);
   useEffect(() => { let off = false; void api('GET', `/api/rank/lastweek?scope=${scope}`).then((r: any) => { if (!off && r.ok) setLw(r.data); }); return () => { off = true; }; }, [scope, calcOn]);
   /* hesaplama sürerken dakikada bir yoklanır; bitince iki sekme de kendiliğinden yenilenir */ useEffect(() => { if (!calcOn) return; const i = setInterval(() => void load(), 60_000); return () => clearInterval(i); }, [calcOn, load]);
   const remain = wk ? wk.endsAt - (wk.serverNow + (Date.now() - wk.at)) : null; // sunucu saatine bağlı kalan süre
