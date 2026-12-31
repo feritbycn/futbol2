@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 
 /** Küçük = önce. Özet → şampiyonluk → ödüller → sezon ekranı (kutlama → finans raporu) → yeni sezon → diğer karşılama pencereleri. */
-export const ORDER = { crit: 5, digest: 10, cup: 20, fx: 30, gain: 31, feedback: 35, weekly: 36, gift: 37, seasonGo: 39, season: 40, seasonFin: 41, newSeason: 50, simWelcome: 60, starter: 61, notifAsk: 62 } as const;
+export const ORDER = { crit: 5, digest: 10, cup: 20, fx: 30, gain: 31, feedback: 35, weekly: 36, gift: 37, seasonGo: 39, season: 40, seasonFin: 41, newSeason: 50, simWelcome: 60, starter: 61, notifAsk: 62, clubName: 58 } as const;
 export type TurnId = keyof typeof ORDER;
 /** Oyun ana ekranının henüz açılmadığı ekranlar. */
 export const CLOSED = new Set<string>(['splash', 'lang', 'auth', 'login', 'onboarding', 'club']);

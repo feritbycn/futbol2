@@ -51,4 +51,6 @@ export function applyLocal(s: Save, kind: Kind, value: string, price: number, op
 
 /** Aşama 86: takım adı anlık denetimi (sunucu). Eski yanıtlar yeniyi ezmesin diye çağıran sıra numarası tutar. */
 export type CnRes = { state: 'ok'; value: string } | { state: 'taken'; value: string; suggestions: string[] } | { state: 'invalid'; reason: string; value: string } | { state: 'offline' } | { state: 'idle' };
-export async function checkClubName(v: string): Promise<CnRes> { if (!getSess()) return { state: 'idle' }; const r = await api<any>('POST', '/api/clubname/check', { value: v }); return r.ok && r.data?.state ? (r.data as CnRes) : { state: 'offline' }; }
+export async function checkClubName(v: string): Promise<CnRes> {
+  if (!getSess()) { const r = await api<any>('POST', '/api/clubname/precheck', { value: v }, undefined, { timeoutMs: 6000 }); return r.ok && r.data?.state ? (r.data as CnRes) : { state: 'idle' }; } /* oturum yokken de denetlenir; bağlantı yoksa takım kurmak engellenmez, çakışma sonradan ClubNameFix ile çözülür */
+  const r = await api<any>('POST', '/api/clubname/check', { value: v }); return r.ok && r.data?.state ? (r.data as CnRes) : { state: 'offline' }; }

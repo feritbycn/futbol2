@@ -3795,3 +3795,6 @@ table.ct th.l{text-align:start}table.ct th,table.ct td{padding:6px 8px}table.ct 
 
 /* V4.3.258 Futbolcu Detayı: sakatlık durumu ve tedavi */
 .pd2-inj{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:8px 10px;border-radius:12px;border:1px solid #ff5a5a88;background:#3a0f1c99}.pd2-inj>svg{color:#ff6b6b;flex:none}.pd2-inj>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.pd2-inj small{color:#d7def0}.pd2-inj .btn{flex:none;min-height:42px;width:auto;margin:0}
+
+/* V4.3.259 takım adı düzeltme penceresi */
+.cnf-in{width:100%;box-sizing:border-box;height:46px;padding:0 12px;border-radius:12px;border:2px solid #2f6fe0;background:#0a1a3c;color:#fff;font-size:17px;font-weight:700}.so-go:disabled{opacity:.5}

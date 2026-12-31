@@ -1,5 +1,6 @@
 /** Yönetim köprüsü: profil eşitleme, otomatik yedek, yönerge (yönetici düzenlemesi) uygulama, bütünlük bayrakları.
  *  Yalnız çevrimiçi oturum açıkken çalışır. Hata oyunu asla durdurmaz. Yönergeler idempotent (id ile) ve tek sefer onaylanır. */
+import { create } from 'zustand';
 import type { Save } from './state';
 import { takeEarn, takeSpent, noteSpend, hintGain } from './earnLog';
 import { skewMs, takeJumps, isSynced } from './trustedTime';
@@ -56,13 +57,15 @@ async function after() { try { await (await import('./playBilling')).recover(); 
 const modelOf = (): string | undefined => { try { const j = JSON.parse((globalThis as any).FIGuard?.info?.() || 'null'); const m = [j?.manufacturer, j?.model].filter(Boolean).join(' '); return m ? m.slice(0, 60) : undefined; } catch { return undefined; } };
 function summary(s: Save) { const a: any = s; const sc = scan(); return { deviceId: deviceId(), appVersion: String((import.meta as any).env?.VITE_APP_VERSION || '').slice(0, 20), platform: (globalThis as any).Capacitor?.getPlatform?.() || 'web', model: modelOf(), username: s.username, club: s.club?.name, money: Math.max(0, Math.trunc(s.money || 0)), diamonds: Math.max(0, Math.trunc(s.diamonds || 0)), gold: Math.max(0, Math.trunc(a.gold || 0)), level: s.managerLevel, xp: s.xp, seasonDay: s.season, players: s.players?.length, flags: [...sc.flags, ...(sc.sig ? [`sig:${sc.sig}`] : [])].slice(0, 8), earn: takeEarn(), spent: takeSpent(), ...(isSynced() ? { skewMs: skewMs(), clockJumps: takeJumps() } : {}) }; }
 /** Takım adı/arma/renk değişince sunucudaki kulüp kaydını güncelle: sıralama, arkadaş, klan ve sohbette görünen ad bu kayıttan gelir. */
+/** V4.3.259: kulüp adı sunucuda kaydedilemedi → ClubNameFix penceresi yeni ad ister (ücretsiz; sunucuda kulüp kaydı hiç açılmamış oyuncular için). */
+export const useNameFix = create<{ name: string; err: string; body: any }>(() => ({ name: '', err: '', body: null }));
 let lastClubSig = '', lastCrestSig = '', lastClubOwner = '';
 async function pushClub(api: any, s: Save) {
   try {
     const c: any = s.club; if (!c || (s as any).pendingClub || !c.name || !c.colors || !c.emblem) return;
     const body = { name: String(c.name).slice(0, 28), short: String(c.short || c.name).slice(0, 4).padEnd(2, 'X'), country: String(c.country || 'TR').slice(0, 2), gender: c.gender === 'F' ? 'F' : 'M', colors: [c.colors[0], c.colors[1]], emblem: { shape: +c.emblem.shape || 0, icon: +c.emblem.icon || 0, pattern: +c.emblem.pattern || 0 } };
     const cr = { colors: body.colors, emblem: body.emblem, ...(c.logo ? { logo: String(c.logo) } : {}) }; const cs = JSON.stringify(cr); if (cs !== lastCrestSig) { const k = await api('PUT', '/api/me/crest', cr); if (k.ok) lastCrestSig = cs; } // logo, takım adı kaydından bağımsız: ad çakışsa da sohbette logo görünür
-    const sig = JSON.stringify(body); if (sig === lastClubSig) return; const r = await api('POST', '/api/club', body); if (r.ok || (r as any).status === 409) lastClubSig = sig; /* 409: kulüp adı başkasında; aynı istek tekrar tekrar denenmez (ad değişince yeniden denenir) */
+    const sig = JSON.stringify(body); if (sig === lastClubSig) return; const r = await api('POST', '/api/club', body); const ce = String((r as any).data?.error || ''); const bad = !r.ok && /^club_name_(taken|invalid)$/.test(ce); if (r.ok || (r as any).status === 409 || bad) lastClubSig = sig; if (bad) useNameFix.setState({ name: body.name, err: ce, body }); else if (r.ok) useNameFix.setState({ name: '', err: '', body: null }); /* 409: kulüp adı başkasında; aynı istek tekrar tekrar denenmez (ad değişince yeniden denenir) */
   } catch { /* sessiz: bir sonraki eşitlemede yeniden denenir */ }
 }
 /** Bu oturumda en az bir eşitleme denemesi sonuçlandı mı (görsel sıra bunu bekler). */
@@ -74,7 +77,7 @@ export async function syncNow(): Promise<boolean> {
     const active = () => !isSyncLocked() && getSess()?.token === token && useStore.getState().save?.createdAt === s.createdAt && !opening(useStore.getState().screen);
     const scopedApi: typeof api = (method, path, body, url, opts) => active() ? api(method, path, body, url, opts) : Promise.resolve({ ok: false, status: 0, data: { error: 'session_changed' } as any });
     if (!active()) return false;
-    const owner = String(getSess()?.id) + '@' + getSess()?.url; if (owner !== lastClubOwner) { lastClubOwner = owner; lastClubSig = ''; lastCrestSig = ''; }
+    const owner = String(getSess()?.id) + '@' + getSess()?.url; if (owner !== lastClubOwner) { lastClubOwner = owner; lastClubSig = ''; lastCrestSig = ''; useNameFix.setState({ name: '', err: '', body: null }); }
     await pushClub(scopedApi, s); if (!active()) return false;
     try { const c = await api<any>('GET', '/api/clan/me'); if (c.ok && c.data && 'clan' in c.data) { const C = await import('./club'); if (!active()) return false; const k = c.data.clan; const cur: any = s.clan; if (String(cur?.id || '') !== String(k?.id || '') || cur?.crest !== k?.crest) useStore.getState().mutate((x: any) => C.syncClan(x, k ? { id: k.id, name: k.name, tag: k.tag, crest: k.crest, memberCount: k.memberCount ?? Object.keys(k.members || {}).length, leaderId: k.leaderId } : null)); } } catch { /* sonraki eşitlemede */ } // üst bölümdeki klan adı, klan ekranı açılmadan da günceldir
     try { await (await import('./autoWar')).applyDebits(); } catch { /* Otomatik Savaş düşümü eşitlemeyi engellemez */ }
