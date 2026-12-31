@@ -54,3 +54,4 @@ export * from './cardUpgrade';
 export * from './adpack';
 export * from './earnTable';
 export * from './arena';
+export * from './countries';

@@ -1,3 +1,5 @@
+import { CountryRow } from '../ui/CountryPicker';
+import { Flag } from '../ui/Flag';
 import React from 'react';
 // V4.0.5 — Premium menajer profili: kimlik/kariyer özeti • ücretli özelleştirme • tuttuğum takım + canlı skor tercihleri.
 // Logo katalogları ana sayfada AÇIK DURMAZ; "Değiştir" ile kompakt, kaydırılabilir seçim penceresi açılır. Fiyatlar sunucudan (admin) gelir.
@@ -94,7 +96,7 @@ export function ProfileScreen() { const pid = usePlayerId();
   const Row = ({ k, label, value, icon }: { k: Kind; label: string; value: string; icon: React.ReactNode }) => { const p = priceOf(s, k, prices); return <button className="pf-row" onClick={() => setKind(k)}><span className="pf-ic">{icon}</span><span className="sp"><b>{label}</b><small className="mut" style={{ display: 'block' }}>{value}</small></span><span className="pf-pr">{p === 0 ? L('Ücretsiz', 'Free') : `${num(p)} Altın`}</span><span aria-hidden>›</span></button>; };
   return <Page title={L('Menajer Profili', 'Manager Profile')} back><div className="pf">
     <section className="pf-c pf-id" aria-label={L('Kimlik', 'Identity')}>
-      <div className="pf-who"><Emblem club={s.club} size={64} /><div className="sp"><div className="pf-role"><RoleTag uid={getSess()?.id} size="lg" /></div><b className="pf-nm"><FxName kind="user" id={getSess()?.id} badge={false}>{s.club.name}</FxName>{s.clan && <small style={{ display: 'block', fontWeight: 400 }}><FxTag id={Number(s.clan.id) || null} tag={(s.clan as any).tag} /> <FxName kind="clan" id={Number(s.clan.id) || null} icon={false}>{s.clan.name}</FxName></small>}</b> {s.guest && <Tag>{L('Misafir', 'Guest')}</Tag>}
+      <div className="pf-who"><Emblem club={s.club} size={64} /><div className="sp"><div className="pf-role"><RoleTag uid={getSess()?.id} size="lg" /></div><b className="pf-nm"><FxName kind="user" id={getSess()?.id} badge={false}>{s.club.name}</FxName> <Flag uid={getSess()?.id} w={20} />{s.clan && <small style={{ display: 'block', fontWeight: 400 }}><FxTag id={Number(s.clan.id) || null} tag={(s.clan as any).tag} /> <FxName kind="clan" id={Number(s.clan.id) || null} icon={false}>{s.clan.name}</FxName></small>}</b> {s.guest && <Tag>{L('Misafir', 'Guest')}</Tag>}
         <div className="sm mut">{L('Menajer seviyesi', 'Manager level')} {s.managerLevel}</div><div className="sm mut">{country(s.club.country)} • {leagueName(lg, getLang())}</div></div></div>
       {need > 0 && <div className="pf-xp" title={`${num(s.xp)} / ${num(need)} XP`}><i style={{ width: `${Math.min(100, Math.round((s.xp / need) * 100))}%` }} /><small>{num(s.xp)} / {num(need)} XP</small></div>}
       <div className="pf-st"><div><b>{noData ? '—' : st.played}</b><small>{L('Toplam maç', 'Matches')}</small></div><div><b>{noData ? '—' : `${st.won}-${st.drawn}-${st.lost}`}</b><small>{L('G-B-M', 'W-D-L')}</small></div><div><b>{noData ? '—' : `%${rate}`}</b><small>{L('Kazanma oranı', 'Win rate')}</small></div><div><b>{s.trophies}</b><small>{L('Kupa', 'Trophies')}</small></div></div>
@@ -105,6 +107,7 @@ export function ProfileScreen() { const pid = usePlayerId();
     <section className="pf-c pf-cu" aria-label={L('Özelleştirme', 'Customization')}><h3 className="pf-h">{L('Profil Özelleştirme', 'Customization')}</h3>
       <Row k="clubName" label={L('Kulüp adı', 'Club name')} value={s.club.name} icon={<Icon name="pen" size={18} />} />
       <Row k="teamLogo" label={L('Takım simgesi', 'Team crest')} value={ALL_LOGOS.find(([k]) => k === s.club.logo)?.[1] || L('Varsayılan', 'Default')} icon={<Emblem club={s.club} size={26} />} />
+      <CountryRow />
       <p className="sm mut" style={{ margin: '6px 2px 0' }}>{L('Ücretler oyun altınıyla alınır; onayınızdan önce hiçbir şey düşülmez. İlk logo seçimi ücretsizdir. Aynı değeri seçmek ücret doğurmaz.', 'Prices are paid in in-game Altın (not real money); nothing is charged before you confirm. The first logo pick is free. Re-picking the same value costs nothing.')}</p>
       <div className="pf-money">{L('Bakiye', 'Balance')}: <b>{num(s.money)} Altın</b></div>
     </section>

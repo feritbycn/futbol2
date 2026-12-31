@@ -23,6 +23,11 @@ export async function syncWarSquad(force = false): Promise<number | null> {
   const sig = sigOf(b); if (!force && sig === lastSig) return null; busy = true;
   try { const r = await api<any>('POST', '/api/war/team-squad', b); if (r.ok) { lastSig = sig; return r.data?.power ?? null; } return null; } finally { busy = false; }
 }
+/** V4.3.263 — Arena maçından önce GÜNCEL kadroyu sunucuya yazar ve sonucu bildirir. Süren arka plan gönderimi beklenir (o sırada yapılan kadro değişikliği atlanmaz); gönderilemezse maç eski kadroyla başlatılmaz. */
+export async function pushSquad(): Promise<{ ok: true; power: number | null } | { ok: false; err: string }> {
+  if (!getSess()) return { ok: false, err: 'network' }; for (let i = 0; busy && i < 80; i++) await new Promise((r) => setTimeout(r, 100)); const s = useStore.getState().save as Save | null; if (!s) return { ok: false, err: 'no_squad' }; let b: ReturnType<typeof buildSnapshot>; try { b = buildSnapshot(s); } catch { return { ok: false, err: 'no_squad' }; }
+  busy = true; try { const r = await api<any>('POST', '/api/war/team-squad', b, undefined, { timeoutMs: 9000 }); if (r.ok) { lastSig = sigOf(b); return { ok: true, power: r.data?.power ?? null }; } return { ok: false, err: r.status === 0 ? 'network' : r.data?.error || 'squad_sync' }; } finally { busy = false; }
+}
 export interface FxItem { key: string; idx: number; ga: number; gb: number; mine: 'a' | 'b'; fx: any }
 /** Bir klan maçının etkilerini oyuncu kayıtlarına işler; aynı anahtar ikinci kez UYGULANMAZ. */
 export function applyFx(s: Save, it: FxItem): boolean {

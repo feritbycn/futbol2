@@ -20,6 +20,7 @@ import { Gifts, registerGifts } from './gifts';
 import { AdManager, registerAdManager, type AdDefault, type AdFeature } from './adManager';
 import { registerSocial } from './socialRoutes';
 import { LiveUse, liveView } from './liveUse';
+import { Countries } from './country';
 import { Roles } from './roles';
 import { ClubNames } from './clubNames';
 import { SystemMod } from './chatSys';
@@ -198,7 +199,7 @@ export function createApp(store: Store, cfg: Cfg) {
   };
   const auth = authCore(false); const authB = authCore(true);
   app.get('/api/time', (_q, r) => { r.setHeader('cache-control', 'no-store'); r.json({ now: (cfg.now ? cfg.now() : Date.now()) }); }); // oyun saati kaynağı: telefon saatine güvenilmez
-  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.262' })); /* VPS'te hangi sürümün çalıştığını görmek için */
+  app.get('/health', (_q, r) => r.json({ ok: true, name: 'futbol-imparatorlugu-server', version: '0.1.0', build: 'V4.3.263' })); /* VPS'te hangi sürümün çalıştığını görmek için */
 
   // --- Hesap ---
   const pids = new PublicIds(store); const dnames = new DisplayNames(store, cfg.now || Date.now);
@@ -705,7 +706,7 @@ export function createApp(store: Store, cfg: Cfg) {
     /* V4.3.167: savaş bitince iki klanın tüm gerçek üyelerine "hazır ver" bildirimi (yeni savaşa hazır olunması için); savaş başına üye başına tek kez */
     for (const cid of [w.a, w.b]) { const cl = await clans.getPublic(cid as number); for (const u of Object.keys(cl?.members || {}).map(Number).filter((x) => x > 0)) await push.notify(u, `wready:${w.id}:${u}`, { tpl: 'clanWarReady', go: 'clan/wars', params: {} }); } };
   /* V4.3.193: ücretli otomatik savaş — savaş motoru bağlantıları, bildirimler, bakım */
-  autoWar.build = 'V4.3.262'; autoWar.warOf = async (cid, wid) => { const w = await war.log.get(wid); if (w) return w.status === 'done' ? 'done' : 'live'; return (await war.log.sums(cid)).some((x) => x.i === wid) ? 'done' : 'none'; }; autoWar.liveWars = () => war.paidLive(); autoWar.reservedOf = (cid) => war.paidReserved(cid); autoWar.nameOf = async (u) => dnames.name(u, (await store.byId(u))?.username || `#${u}`); autoWar.credit = async (u, id, n, why) => opsRef?.refundDiamonds(u, id, n, why); autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
+  autoWar.build = 'V4.3.263'; autoWar.warOf = async (cid, wid) => { const w = await war.log.get(wid); if (w) return w.status === 'done' ? 'done' : 'live'; return (await war.log.sums(cid)).some((x) => x.i === wid) ? 'done' : 'none'; }; autoWar.liveWars = () => war.paidLive(); autoWar.reservedOf = (cid) => war.paidReserved(cid); autoWar.nameOf = async (u) => dnames.name(u, (await store.byId(u))?.username || `#${u}`); autoWar.credit = async (u, id, n, why) => opsRef?.refundDiamonds(u, id, n, why); autoWar.kick = () => war.paidTick(); autoWar.audit = (e) => adminAuth.audit(e); autoWar.notify = async (u, key, tpl, params) => { await push.notify(u, key, { tpl, go: 'clan/wars', params }); };
   war.paidHook = { active: () => autoWar.activeClans(), consume: (cid, wid) => autoWar.consume(cid, wid), rights: (cid) => autoWar.rights(cid), status: (cid, code, extra) => autoWar.setWhy(cid, code, extra) };
   { const prev = war.onWarDone; war.onWarDone = async (w) => { /* sayaç önce: yavaş/takılan bildirim yenilemeyi bekletmesin */ for (const [on, cid] of [[w.aw?.a, w.a], [w.aw?.b, w.b]] as const) if (on) try { await autoWar.complete(cid, w.id); } catch (e) { console.error('[autowar] complete', cid, w.id, e); } try { await prev?.(w); } finally { try { void Promise.resolve(war.paidTick()).catch(() => undefined); } catch { /* sayaç hatası savaş sonucunu bozmaz */ } } }; }
   { const t = setInterval(() => { void (async () => { try { await autoWar.tick(); } catch (e) { console.error('auto-war-paid', e); } try { await war.paidTick(); } catch (e) { console.error('auto-war-paid', e); } })(); }, 15_000); (t as any).unref?.(); }
@@ -751,6 +752,15 @@ export function createApp(store: Store, cfg: Cfg) {
     emit: (us, ev, d) => { for (const u of us) io.to(`u:${u}`).emit(ev, d); }, onFriendly: async (m) => socialSvc?.liveResult(m.a.uid, m.b.uid, m.chal || m.id, m.score!), audit: (e) => adminAuth.audit(e), alert: (x) => adminFeed.push('case', x, 'arena') }, cfg.now || Date.now);
   gifts.onArena = (u, e) => { if (e.c?.arena) void arena.noteClaim(u, e.c.arena.rank, e.c.arena.wk).catch(() => undefined); }; grank.arena = (u) => arena.splash(u);
   socialSvc!.startLive = async (from, to, id) => { const o = await arena.friendlyPair(from, to, id); if (!('error' in o)) await push.notify(from, `arst:${id}`, { tpl: 'arenaStart', go: 'arena/friendly', params: { name: await dnames.name(to, `#${to}`) } }).catch(() => undefined); return o; };
+  // V4.3.263: profil ülkesi (yalnız gösterim) ve ülke istatistikleri (listede olmayan yönetim yolu = yalnız kurucu hesabı)
+  const cty = new Countries(store, cfg.now || Date.now); cty.audit = (e) => adminAuth.audit(e); const ctyLim = rateLimit({ windowMs: 60_000, limit: 90, keyGenerator: (q: any) => `cty:${q.user?.id || q.ip}`, standardHeaders: false, legacyHeaders: false });
+  app.get('/api/profile/country', auth, ctyLim, async (q, r) => { r.setHeader('Cache-Control', 'no-store'); r.json({ ...(await cty.of((q as any).user.id)), now: (cfg.now || Date.now)() }); });
+  app.post('/api/profile/country', auth, ctyLim, async (q, r) => { const o = await cty.set((q as any).user.id, q.body?.c); r.status('ok' in o ? 200 : o.error === 'cooldown' ? 429 : 400).json(o); });
+  app.get('/api/country-flags', auth, ctyLim, async (q, r) => r.json({ f: await cty.flags(String(q.query.ids || '').split(',').map(Number).filter((x) => Number.isInteger(x) && x > 0)) }));
+  app.get('/admin/countries', admin, async (q, r) => { const d = (v: unknown, z: number) => { const t = Date.parse(`${String(v || '')}T00:00:00Z`); return Number.isFinite(t) ? Math.floor(t / 86_400_000) : z; }; const td = Math.floor(((cfg.now || Date.now)() + 3 * 3_600_000) / 86_400_000); const a = d(q.query.from, 0), b = Math.min(td, d(q.query.to, td)); if (a > b) return r.status(400).json({ error: 'invalid_range' }); r.setHeader('Cache-Control', 'no-store'); r.json({ ...(await cty.stats(a, b)), log: (await cty.log()).slice(0, 50) }); });
+  app.get('/admin/countries/assets', admin, (_q, r) => { const c = [pathRes(process.cwd(), '../admin-panel/countries.json'), pathRes(process.cwd(), 'admin-panel/countries.json'), pathRes(process.cwd(), '../../admin-panel/countries.json')].find((x) => fsHas(x)); if (!c) return r.status(404).json({ error: 'not_found' }); r.type('json').send(fsRead(c, 'utf8')); });
+  app.put('/admin/countries/cfg', admin, async (q, r) => { const o = await cty.setCfg(q.body, String((q as any).admin?.name || 'admin')); r.status('ok' in o ? 200 : 400).json(o); });
+  app.get('/admin/countries/:c/players', admin, async (q, r) => { const o: any = await cty.players(String(q.params.c), { name: (u) => dnames.name(u, `#${u}`), level: async (u) => (await levelOf(store, u)) || 1 }); r.status(o.error ? 400 : 200).json(o); });
   app.get('/admin/live-users', admin, async (_q, r) => { r.setHeader('Cache-Control', 'no-store'); r.json(await liveView(liveUse, { name: (u) => dnames.name(u, `#${u}`), user: async (u) => (await store.byId(u))?.username || `#${u}`, level: async (u) => (await levelOf(store, u)) || 1, clan: async (u) => (await clans.clanOf(u).catch(() => undefined))?.name || null, wars: () => war.liveNow(), arena: () => arena.liveNow() })); });
   registerArena(app, arena, auth, admin, { social: socialSvc!, clans, name: async (u) => dnames.name(u, (await store.byId(u))?.username || `#${u}`), cr: (u) => crestOf(store, u).catch(() => null) });
   { let on = false; const t = setInterval(() => { if (on) return; on = true; void arena.tick().catch((e) => console.error('[arena]', e)).finally(() => { on = false; }); }, 5000); (t as any).unref?.(); }
