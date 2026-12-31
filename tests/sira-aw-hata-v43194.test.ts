@@ -10,7 +10,7 @@ describe('V4.3.194', () => {
   it('rota beklenmeyen hatada JSON server_error döner', () => { expect(R('server/src/autoWarRoutes.ts')).toContain("'server_error'"); });
   it('açılış ekranı ilk 10 dışında da sıra ve puanı gösterir', () => {
     expect(R('server/src/globalRank.ts')).toContain('V4.3.194: ilk 10');
-    expect(R('web-app/src/ui/SplashRank.tsx')).toContain('me.user.score');
+    expect(R('web-app/src/ui/SplashRank.tsx')).toContain('R.fmtScore(am.pts)');
     expect(R('web-app/src/ui/SplashRank.tsx')).toContain('me.clan.score');
   });
   it('aktiflik çubuğu taşma düzeltmesi', () => { expect(R('web-app/src/styles.css')).toContain('aktiflik çubuğu hücreden taşmasın'); });

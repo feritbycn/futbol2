@@ -1263,7 +1263,7 @@ input:focus-visible,.sel-b:focus-visible,button:focus-visible{outline:2px solid 
 .splash.sp3::after{display:none}
 .sp3-rank{position:absolute;inset:0;pointer-events:none;color:#fff}
 .sp3-panel{position:absolute;top:max(3%,env(safe-area-inset-top));bottom:max(3%,env(safe-area-inset-bottom));width:22%;container-type:size;font-family:inherit}
-.splash.sp3 .sp3-panel.l{left:max(1.2%,env(safe-area-inset-left))}.splash.sp3 .sp3-panel:is(.r,.a){right:max(1.2%,env(safe-area-inset-right))}
+.splash.sp3 .sp3-panel.l{left:max(1.2%,env(safe-area-inset-left))}.splash.sp3 .sp3-panel.r{right:max(1.2%,env(safe-area-inset-right))}
 .sp3-fr{height:100%;display:flex;flex-direction:column;border-radius:3cqw;border:.7cqw solid transparent;box-sizing:border-box;padding:0 0 2cqh;background:linear-gradient(180deg,#101a40f2,#070d26f7) padding-box,linear-gradient(135deg,var(--f1),var(--f2) 35%,var(--f3) 60%,var(--f1)) border-box;box-shadow:0 0 4cqw var(--fg),inset 0 0 6cqw rgba(0,0,0,.5)}
 .sp3-panel.l{--f1:#ffe08a;--f2:#c58a1c;--f3:#6d430a;--fg:rgba(244,180,0,.28)}.sp3-panel.r{--f1:#d9c6ff;--f2:#8b5cf6;--f3:#40208a;--fg:rgba(139,92,246,.34)}
 .sp3-head{text-align:center;padding:1.2cqh 3cqw .8cqh;flex:none}
@@ -3861,21 +3861,11 @@ table.ct th.l{text-align:start}table.ct th,table.ct td{padding:6px 8px}table.ct 
 .aro-row>.sp>small{display:block}
 @media (orientation:landscape) and (max-width:780px){.aro-new.nav{right:-15px;font-size:7px;padding:1px 3px}.arm-o{flex-direction:column;align-items:stretch;gap:4px}}
 
-/* V4.3.261 — açılışta Online Arena bölümü (turkuaz + lacivert); sağda bireysel ilk 5 + arena ilk 3 */
-.sp3-panel.a{--f1:#9ff5ee;--f2:#14b8b0;--f3:#0b3f73;--fg:rgba(20,200,190,.34)}
-.sp3-rank.duo .sp3-panel.r{bottom:43.5%}.sp3-rank.duo .sp3-panel.a{top:58%;bottom:3%}
-.sp3-panel.a .sp3-fr{background:linear-gradient(180deg,#06304af2,#051530f7) padding-box,linear-gradient(135deg,var(--f1),var(--f2) 35%,var(--f3) 60%,var(--f1)) border-box}
-.sp3-rank.duo :is(.r,.a) .sp3-head{display:flex;align-items:center;justify-content:center;gap:2cqw;padding:2cqh 2cqw 1cqh}.sp3-rank.duo :is(.r,.a) .sp3-head p{display:none}.sp3-rank.duo :is(.r,.a) .sp3-head h2{font-size:min(5.6cqw,8cqh);min-width:0}
-.sp3-rank.duo .r .sp3-hicon{height:min(10cqw,11cqh);margin:0}.sp3-rank.duo .a .sp3-hicon{height:min(15cqw,18cqh);aspect-ratio:1;object-fit:contain;margin:0;filter:none;flex:none}
-.sp3-panel.a .sp3-head h2{background-image:linear-gradient(180deg,#fff,#a9f7f1 55%,#22c7be);-webkit-background-clip:text;background-clip:text}
-.sp3-rank.duo :is(.r,.a) .sp3-list,.sp3-rank.duo .r .sp3-list.many{gap:1.4cqh;padding-top:.6cqh}.sp3-rank.duo .r .sp3-row{flex:1 1 0;max-height:15cqh}.sp3-rank.duo .a .sp3-row{flex:1 1 0;max-height:21cqh}
-.sp3-rank.duo :is(.r,.a) .sp3-nm{font-size:min(4.2cqw,6.4cqh)}.sp3-rank.duo :is(.r,.a) .sp3-sc{font-size:min(3.6cqw,5.4cqh)}.sp3-rank.duo :is(.r,.a) .sp3-tx{gap:0}.sp3-rank.duo :is(.r,.a) .sp3-rk{width:min(9.5cqw,13cqh)}.sp3-rank.duo :is(.r,.a) .sp3-rk b{font-size:min(4.4cqw,6.4cqh)}
-.sp3-rank.duo .r .sp3-me{margin-top:1.6cqh;padding:.8cqh 2.4cqw;min-height:0}.sp3-rank.duo .r .sp3-met{font-size:min(3.3cqw,5cqh)}.sp3-rank.duo .r .sp3-mer{font-size:min(3.9cqw,5.8cqh)}.sp3-rank.duo .r .sp3-ownem{width:22px;height:22px}.sp3-rank.duo .r .sp3-ownem>*{max-width:22px;max-height:22px}.sp3-rank.duo .r .sp3-empty,.sp3-rank.duo .a .sp3-empty{font-size:min(3.6cqw,6cqh)}
-.sp3-aem{flex:none;display:grid;place-items:center;width:min(11cqw,16cqh);height:min(11cqw,16cqh)}.sp3-aem>*{max-width:100%;max-height:100%}
+/* V4.3.266 — açılışta sağ panel: Online Arena sıralaması (lacivert + altın; klan paneliyle aynı çerçeve) */
+.sp3-panel.r{--f1:#ffe08a;--f2:#c58a1c;--f3:#6d430a;--fg:rgba(244,180,0,.28)}.sp3-panel.r .sp3-head h2{background-image:linear-gradient(180deg,#fff6c4,#f7c437 55%,#b87600);-webkit-background-clip:text;background-clip:text;font-size:min(5.6cqw,3.3cqh)}.sp3-panel.r .sp3-hicon.sp3-alogo{height:min(21cqw,12cqh);aspect-ratio:1;object-fit:contain;filter:none;margin-bottom:.2cqh}
+.sp3-aem{height:86%;max-width:11cqw}.sp3-aem>*{position:absolute;inset:0;width:100%!important;height:100%!important}.sp3-aem>span:not(.sp3-ini)>svg{width:100%;height:100%}.sp3-tx.one{flex-direction:row;align-items:center;gap:1.6cqw}.sp3-tx.one .sp3-nm{flex:1;font-size:min(4.7cqw,2.8cqh)}.sp3-tx.one .sp3-sc{flex:none;font-size:min(4cqw,2.4cqh)}.sp3-tx.one .sp3-sc b{font-size:1.15em;color:#ffd76a}.sp3-panel.r .sp3-wk{font-size:max(8px,min(4.3cqw,2.2cqh))}.sp3-fl{flex:none;display:inline-flex}.sp3-fl .flg{height:min(3.1cqw,1.8cqh);width:auto}
+.sp3-me.arn{background:linear-gradient(95deg,#12295f,#0a1638);box-shadow:0 0 0 .4cqw #d9a52b,0 0 2.4cqw rgba(244,180,0,.4);background-clip:padding-box}.sp3-me.arn::before{background:linear-gradient(105deg,transparent 40%,rgba(255,220,130,.22) 50%,transparent 60%)}.sp3-me.arn .sp3-mer small{font-size:.85em;color:#cdd8ff}.sp3-me.arn .sp3-alg{position:relative;flex:none;font-size:min(3.4cqw,2cqh)}
 .sp3-alg{font-style:normal;font-weight:800;font-size:.88em;margin-left:auto;padding:.05em .6em;border-radius:99px;border:1px solid #c98a55;color:#ffd0a6;background:#0006;white-space:nowrap}.sp3-alg.l-silver{border-color:#b9c6dc;color:#e4ecf8}.sp3-alg.l-gold{border-color:#f0c24a;color:#ffe08a}.sp3-alg.l-diamond{border-color:#62d6ff;color:#b5ecff}.sp3-alg.l-elite{border-color:#b48bff;color:#dcc8ff}.sp3-alg.l-empire{border-color:#ff7d5c;color:#ffc6b5}
-.sp3-ame{flex:none;display:flex;align-items:center;gap:2cqw;margin:1.6cqh 3cqw 0;padding:1cqh 2.4cqw;border-radius:2cqw;border:1px solid #22c7be;background:#07304a;font-size:min(3.5cqw,6cqh);font-weight:700}.sp3-ame span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sp3-ame b{color:#7ff3ea}
-.sp3-awk{flex:none;text-align:center;font-size:min(3.2cqw,5.4cqh);color:#b8e9e6;padding-top:.8cqh}.sp3-awk b{color:#7ff3ea}
-.lay-alt.duo .sp3-panel.r{bottom:52%}.lay-alt.duo .sp3-panel.a{top:49.5%;bottom:17%}.lay-alt.alt-0 .sp3-panel.a{opacity:0}
 /* arena kupası, unvan, geçen haftanın ilk 3'ü, ödül listesi */
 .acup{flex:none;display:inline-block;vertical-align:middle}.acup.c1{filter:drop-shadow(0 0 4px #ffcf4a99)}.acup-t{display:inline-block;font-style:normal;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:10.5px;font-weight:900;letter-spacing:0;text-transform:none;color:#2a1a00;background:linear-gradient(180deg,#ffe58a,#f0b62c);white-space:nowrap;vertical-align:middle}
 .aro-top>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.aro-top>div>div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 5px;border-radius:12px;border:1px solid #2f5cb4;background:#0a1a40;min-width:0;text-align:center}.aro-top b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.aro-top small{font-size:11.5px;color:#a9bde6}.aro-top .r1,.aro-pz .r1{border-color:#f0c24a!important}.aro-top .r2,.aro-pz .r2{border-color:#b9c6dc!important}.aro-top .r3,.aro-pz .r3{border-color:#c98a55!important}
@@ -3888,8 +3878,7 @@ table.ct th.l{text-align:start}table.ct th,table.ct td{padding:6px 8px}table.ct 
 @media (orientation:landscape) and (max-height:430px){.apz{padding:9px 14px}.apz-l{width:120px}.apz-l .acup{width:86px;height:86px}.apz-l img{width:50px;height:50px}.apz-r{gap:4px}.apz-r h2{font-size:20px}.apz-pk img{height:46px}.apz-b .btn{min-height:40px}}
 @media (max-width:560px){.apz{flex-direction:column}.apz ul{grid-template-columns:minmax(0,1fr)}.aro-pz,.aro-top>div{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.apz-ray{animation:none}}
-.sp3-aem{overflow:hidden}.sp3-aem>*{max-width:100%!important;max-height:100%!important}
-.splash.sp3 .lay-alt .sp3-panel:is(.l,.r,.a){left:50%;right:auto}
+.splash.sp3 .lay-alt .sp3-panel:is(.l,.r){left:50%;right:auto}
 /* V4.3.262 — Online Arena canlı maç: hazırlık, mola, karşılaştırma, karşı plan, maç sonu */
 .arl-prep{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;gap:6px;padding:8px 14px;background:radial-gradient(circle at 50% 0,#17357c,#060d22 70%);color:#eaf1ff;overflow:auto}
 .arl-h{display:flex;align-items:center;justify-content:center;gap:14px;flex:none}.arl-h h2{margin:0;font-size:20px;color:#ffd76a}.arl-h span{font-size:13px;color:#c4d3f3}.arl-h span b{display:inline-block;min-width:34px;padding:1px 6px;border-radius:9px;background:#f0c24a;color:#1b1300;font-size:18px;text-align:center}
