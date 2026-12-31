@@ -3792,3 +3792,6 @@ table.ct th.l{text-align:start}table.ct th,table.ct td{padding:6px 8px}table.ct 
 /* V4.3.255 Ayarlar > Destek ve Geri Bildirim */
 .rate-b{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:9px 14px;border-radius:14px;border:1px solid #c9962e;background:linear-gradient(180deg,#10285e,#08173c);color:#eaf1ff;text-align:start}
 .rate-b:active{filter:brightness(1.15)}.rate-b>svg{color:#ffcb2f;flex:none}.rate-b span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.rate-b b{font-size:15px;color:#ffd95e}.rate-b small{font-size:12px;color:#a9bde6;white-space:normal}.rate-b i{font-style:normal;opacity:.7}
+
+/* V4.3.258 Futbolcu Detayı: sakatlık durumu ve tedavi */
+.pd2-inj{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:8px 10px;border-radius:12px;border:1px solid #ff5a5a88;background:#3a0f1c99}.pd2-inj>svg{color:#ff6b6b;flex:none}.pd2-inj>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.pd2-inj small{color:#d7def0}.pd2-inj .btn{flex:none;min-height:42px;width:auto;margin:0}

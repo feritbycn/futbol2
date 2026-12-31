@@ -1,8 +1,12 @@
 // V3.5: gerçek zamanlı sakatlık tedavisi. Bitiş zamanı (endAt) tek otorite; matchesLeft yalnız eski kodlar için türetilmiş göstergedir.
+import { injMin } from '@fi/shared';
 import type { Player } from '@fi/shared';
 import type { Save } from './state';
 import * as NL from './notifLog';
 
+/** V4.3.258: tedavi bu sakatlığı daha kısaltabilir mi? (kural injMin'dedir, burada değiştirilmez) Kısaltamıyorsa reklam/ürün hiç başlatılmaz. */
+export const canTreat = (p: Pick<Player, 'injury'>): boolean => !!p.injury && !(p.injury.matchesLeft <= injMin(p.injury.type));
+export const noTreatMsg = (tr = true) => (tr ? 'Tedaviyle daha fazla kısaltılamaz; kalan süre kendiliğinden iyileşir.' : 'Treatment cannot shorten it further; it heals on its own.');
 export const MATCH_MIN = 120; // matchesLeft göstergesi: ~2 saat = 1 maç
 export const leftMs = (p: Player, at: number) => (p.injury?.endAt ? Math.max(0, p.injury.endAt - at) : 0);
 const matchesOf = (ms: number) => Math.max(1, Math.ceil(ms / 60000 / MATCH_MIN));

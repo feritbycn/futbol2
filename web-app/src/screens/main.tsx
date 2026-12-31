@@ -1,3 +1,5 @@
+import * as IRT from '../game/injuryRt';
+import { injuryText } from '../game/subFeed';
 import { ModAnnounce } from '../ui/ModApplyUi';
 import { useWide } from '../ui/useWide';
 import * as TX from '../game/tactics';
@@ -399,6 +401,7 @@ export function PlayerDetail({ p, onClose, ctx = 'squad', extra, tab0 }: { p: Pl
             <div className="pd2-mini"><span className="chip" style={{ borderColor: cls.accent, color: cls.accent }}>{t(cls.nameKey)}</span><span className="chip">{t('player.foot')}: {p.foot === 'L' ? t('player.left') : t('player.right')}</span><span className="chip">{p.heightCm} cm</span></div></div>
           <div className="pd2-r"><div className="pd2-tabs" role="tablist">{([['gen', tr ? 'Genel' : 'General'], ['skill', tr ? 'Yetenekler' : 'Skills'], ['career', tr ? 'Kariyer' : 'Career'], ['act', tr ? 'İşlemler' : 'Actions']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={`pd2-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
             <div className="pd2-pane">
+              {p.injury && (tab === 'gen' || tab === 'act') && <div className="pd2-inj"><Icon name="injury" size={22} /><span><b>{tr ? 'Sakat' : 'Injured'} · {IRT.kindName(p, tr) || injuryText(p.injury.type, tr)}</b><small>{tr ? 'Kalan iyileşme' : 'Recovery left'}: {p.injury.endAt ? IRT.fmtLeft(p.injury.endAt - Date.now()) : `${p.injury.matchesLeft} ${tr ? 'maç' : 'match'}`}{isMine && !IRT.canTreat(p) && <><br />{IRT.noTreatMsg(tr)}</>}</small></span>{isMine && !loan && <button className="btn" onClick={() => { onClose(); go('health', { pid: p.id }); }}>{IRT.canTreat(p) ? (tr ? 'Tedavi Et' : 'Treat') : tr ? 'Sağlık Merkezi' : 'Health Center'}</button>}</div>}
               {tab === 'gen' && <><div className="grid3">{[...info.slice(0, 6), [t('player.value'), `${money(p.marketValue)} Altın`], [t('player.salary'), `${money(p.contract.salary)} Altın/${tr ? 'hf' : 'wk'}`], ...info.slice(8), ...(isMine ? [[tr ? 'Alış fiyatı' : 'Bought for', GM.buyCostOf(s, p.id) ? `${money(GM.buyCostOf(s, p.id)!)} Altın` : (tr ? 'Kayıtlı değil' : 'Not recorded')]] : [])].map(([k, v]) => <div key={k as string}><div className="sm mut">{k}</div><b>{v}</b></div>)}</div></>}
               {tab === 'skill' && <><div className="grid3 sm center">{six.map(([k, v]) => <span key={k}>{k}<br /><b>{v}</b></span>)}</div><div className="pd2-attrs">{keys.map((k) => <div key={k} className="sm"><span>{tr ? ATR_TR[k] || k : k}</span><b>{at(k)}</b></div>)}</div>
                 <div className="sm" style={{ marginTop: 6 }}><b>{tr ? 'Öğrenilen yetenekler' : 'Learned skills'}:</b> {p.skills.length ? p.skills.map((k) => `${k.id} (${k.tier})`).join(', ') : (tr ? 'Henüz yok' : 'None yet')}</div></>}

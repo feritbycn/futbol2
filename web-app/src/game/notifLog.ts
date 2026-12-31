@@ -44,10 +44,10 @@ export function sync(s: Save, now = Date.now()): void {
   prune(s, now); const L = log(s); const first = !(s as any).nlogInit; (s as any).nlogInit = 1;
   const derived = G.notifications(s); const live = new Set<string>();
   for (const d of derived) {
-    const id = `d:${d.sig}`; live.add(id); const act = ACTION.has(d.key);
+    const id = `d:${d.sig}`; live.add(id); const act = ACTION.has(d.key) && !d.info;
     const ex = L.find((x) => x.id === id);
     if (!ex) { addEntry(s, { id, cat: catOfDerived(d), icon: d.icon, key: d.key, p: d.p, go: d.go, params: d.params, ...(act ? { pend: 1 as const } : {}), ...(first || (d as any).seen ? { read: 1 as const } : {}) }, now); }
-    else if (act) ex.pend = 1;
+    else { ex.go = d.go; ex.params = d.params; if (act) ex.pend = 1; else delete ex.pend; } // önceden kaydedilmiş bildirim de güncel hedefe gider
   }
   for (const x of L) if (x.id.startsWith('d:') && !live.has(x.id)) { delete x.pend; x.read = 1; } // durum çözüldü / değişti → geçmişte kalır, sayıdan düşer
   const e = (s as any).eco; if (e?.news) for (const n of e.news.slice(0, 80)) { const id = `n:${n.id}`; if (L.some((x) => x.id === id)) continue; addEntry(s, { id, cat: catOfNews(n), icon: n.icon, tone: n.tone, key: n.key, p: n.p, go: n.go, ...(n.read || first ? { read: 1 as const } : {}) }, now); }

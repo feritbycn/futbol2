@@ -134,7 +134,7 @@ describe('penaltı: skor sonuç açıklanana kadar değişmez; bildirimler ve t�
     expect(t('yellow').pid).toBe('p1'); expect(t('injury').pid).toBe('p1'); expect(t('sub', { sub: { side: 'home', outName: 'A', inName: 'X', outPid: 'o', inPid: 'i', reasonKey: 'user' } }).pid).toBeUndefined();
   });
   it('bildirim listesi: tek sakat/cezalı oyuncu doğrudan o oyuncuya; birden fazlaysa takım ekranı', () => {
-    const s = mkU('nt'); s.players[0].injury = { matches: 2 } as any; let n = G.notifications(s).find((x) => x.key === 'notif.injured')!; expect(n).toMatchObject({ go: 'roster', params: { pid: s.players[0].id } });
-    s.players[1].injury = { matches: 1 } as any; n = G.notifications(s).find((x) => x.key === 'notif.injured')!; expect(n.go).toBe('team');
+    const s = mkU('nt'); s.players[0].injury = { matches: 2 } as any; let n = G.notifications(s).find((x) => x.key === 'notif.injured')!; expect(n).toMatchObject({ go: 'health', params: { pid: s.players[0].id } });
+    s.players[1].injury = { matches: 1 } as any; n = G.notifications(s).find((x) => x.key === 'notif.injured')!; expect(n.go).toBe('health');
   });
 });
