@@ -25,7 +25,7 @@ const resetN = () => { try { useStore.getState().mutate((x: any) => { x.adx = { 
 export const unitFor = (c: AdxCfg): string => (isTest() ? TEST_INTER : String(((import.meta as any).env?.VITE_ADMOB_INTERSTITIAL_UNIT) || '') || c.unitId);
 /** Sonuç ekranına girilince: sıra geldiyse reklamı arka planda yükle. Hiçbir adım ilerlemeyi bekletmez. */
 export async function preload(): Promise<boolean> {
-  if (ready || loading) return ready; const s = save(); if (!s || adPaused('inter') || s.screen === 'live' || !adxDue(s)) return false; loading = true;
+  if (ready || loading) return ready; const s = save(); if (!s || adPaused('inter') || s.screen === 'live' || (s.screen as string) === 'arenaMatch' || !adxDue(s)) return false; loading = true;
   try {
     const cfg = await loadCfg(); if (!cfg || !cfg.enabled || (s.managerLevel || 1) < cfg.startLevel) return false;
     const p = nativePlugin(); const unit = unitFor(cfg); if (!p || !unit) return false;

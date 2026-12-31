@@ -11,7 +11,7 @@ export const GATEABLE: Record<string, string> = {
   team: 'Takım', tactics: 'Taktik', league: 'Lig', matches: 'Maçlar', transfer: 'Transfer', training: 'Antrenman', market: 'Market', store: 'Mağaza', worldMarket: 'Dünya Transfer Pazarı',
   friends: 'Arkadaşlar ve Mesajlar', clan: 'Klan', chat: 'Sohbet', globalRank: 'Genel Sıralama', ranking: 'Sıralama', skorx: 'SkorX', academy: 'Akademi', locker: 'Soyunma Odası', scout: 'Gözlemci',
   press: 'Basın', fans: 'Taraftar', tickets: 'Bilet', sponsors: 'Sponsorlar', shop: 'Kulüp Mağazası', stadiumCatalog: 'Stadyum', career: 'Kariyer', achievements: 'Başarımlar', news: 'Haber Merkezi',
-  calendar: 'Takvim', contracts: 'Sözleşmeler', fixtures: 'Fikstür', friendly: 'Hazırlık Maçı', camp: 'Kamp', social: 'Topluluk', online: 'Çevrimiçi', gmarket: 'Global Market', packs: 'Paketler', cards: 'Kartlar', loans: 'Krediler', bank: 'Banka',
+  calendar: 'Takvim', contracts: 'Sözleşmeler', fixtures: 'Fikstür', friendly: 'Hazırlık Maçı', camp: 'Kamp', social: 'Topluluk', online: 'Çevrimiçi', gmarket: 'Global Market', packs: 'Paketler', cards: 'Kartlar', loans: 'Krediler', bank: 'Banka', arena: 'Online Arena',
 };
 export const PROTECTED = new Set(['splash', 'lang', 'auth', 'club', 'home', 'settings', 'profile', 'saveSafety', 'feedback', 'support', 'banScreen']);
 type Audit = (e: any) => Promise<void> | void;

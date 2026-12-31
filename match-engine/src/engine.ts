@@ -79,7 +79,16 @@ export class MatchEngine {
     for (const s of ['home', 'away'] as Side[]) this.layout(s, true);
     this.emit('kickoff', this.poss);
     for (const x of this.preAuto) this.emit('tactic', x.side, { playerId: x.inn.id, playerName: x.inn.name, otherId: x.out.id, otherName: x.out.name, data: { kind: 'auto', rule: 'unavailableStarter' } });
+    if (cfg.start) this.applyStart(cfg.start);
     this.updateBall();
+  }
+  /** V4.3.260: senaryo başlangıcı — dakika, skor, eksik oyuncu ve kondisyon; sonrası normal motor akışıdır. */
+  private applyStart(st: NonNullable<MatchConfig['start']>) {
+    const m = clamp(Math.round(st.minute) || 0, 0, 88); this.half = m >= 45 ? 2 : 1; this.tickInHalf = Math.round(((m - (this.half === 2 ? 45 : 0)) / 45) * this.halfLen); this.tick = (this.half === 2 ? this.halfLen : 0) + this.tickInHalf;
+    if (st.score) { this.sides.home.score = st.score[0]; this.sides.away.score = st.score[1]; }
+    for (const sd of ['home', 'away'] as Side[]) { const s = this.sides[sd]; if (st.fit) for (const l of s.live) if (l.active) l.fit = clamp(l.fit - st.fit * (l.pos === 'GK' ? 0.3 : 1), 20, 100);
+      for (let i = 0; i < (st.red?.[sd] || 0); i++) { const out = this.active(s).filter((l) => l.pos !== 'GK').sort((a, b) => a.p.ovr - b.p.ovr)[0]; if (out) { out.active = false; out.sentOff = true; out.rc++; out.offTick = this.tick; s.stats.red++; } } }
+    this.carrier = null; for (const s of ['home', 'away'] as Side[]) this.layout(s, true);
   }
   private preAuto: { side: Side; out: Player; inn: Player }[] = [];
   /** Yedek adayları: kaleye kaleci, sahaya saha oyuncusu. Kaleci yedeği hiç yoksa kale için saha oyuncuları döner (zorunlu acil durum). */

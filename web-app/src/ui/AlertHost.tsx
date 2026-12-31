@@ -1,5 +1,6 @@
 // V4.3.209: uyarılar ekranı karartmaz. Bilgi/başarı/hata üst ortada 4 sn'lik kompakt bildirimdir (toastMgr); yalnız kritik (güvenlik/kayıt) uyarı düğmeli üst kart olarak kalır.
 // Kaçırılan bildirim kaybolmaz: sunucu olayları gelen kutusunda, yerel olaylar Bildirimler günlüğünde durur.
+import { splitRoute } from '../game/arena';
 import React, { useEffect, useRef } from 'react';
 import { getLang } from '../i18n';
 import { useStore } from '../game/store';
@@ -47,7 +48,7 @@ export function AlertHost() {
   // kısa bildirimler: ekranda başka bildirim yokken sıradaki gösterilir ve onaylanmış sayılır (tekrar açılmaz)
   const [vis, setVis] = React.useState(0); useEffect(() => { const f = () => setVis((n) => n + 1); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
   useEffect(() => {
-    if (toastOn || live || isBusy() || document.hidden) return; const a = nextSoft({ live }); if (!a) return; const open = a.go ? () => { if (a.serverId) useStore.getState().mutate((x: any) => { NL.markRead(x, [`srv:${a.serverId}`]); }); go(a.go!.split('/')[0] as any, a.params); } : undefined;
+    if (toastOn || live || isBusy() || document.hidden) return; const a = nextSoft({ live }); if (!a) return; const open = a.go ? () => { if (a.serverId) useStore.getState().mutate((x: any) => { NL.markRead(x, [`srv:${a.serverId}`]); }); const q = splitRoute(a.go!); go(q.screen as any, a.params || q.params); } : undefined;
     if (NL.catOn(save as any, alCat(a.cat))) toastPush({ key: `al:${a.key}`, cat: toastCatOf(a), title: a.title.toLocaleUpperCase(tr ? 'tr-TR' : 'en-US'), msg: a.msg, onOpen: open, logo: a.logo === 'mod' ? asset('branding/mod-logo-512.png') : undefined }); ack(a.id);
     if (a.serverId) void syncServer(api as any, tr ? 'tr' : 'en', inboxIn); else if (a.go && useStore.getState().save) useStore.getState().mutate((x: any) => { NL.addEntry(x, { id: `al:${a.key}`, cat: alCat(a.cat), icon: 'bell', title: a.title, body: a.msg, go: a.go }); });
   }, [pending, toastOn, live, vis, busy]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -57,6 +58,6 @@ export function AlertHost() {
     <div className="alm-h">{cur.logo === 'mod' ? <img className="alm-logo" src={asset('branding/mod-logo-512.png')} alt="" /> : <span className="alm-ic"><Icon name={cur.sev === 'security' || cur.sev === 'blocking' ? 'lock' : 'swap'} size={20} /></span>}<b id="alm-t">{cur.title}</b></div>
     <div className="alm-b" id="alm-m">{cur.msg}{cur.count > 1 ? <span className="mut"> ×{cur.count}</span> : null}</div>
     {rest > 0 && <div className="alm-n">{tr ? `${rest} uyarı daha bekliyor` : `${rest} more waiting`}</div>}
-    <div className="alm-f">{cur.go && <button className="btn sec" onClick={() => { snooze(cur.id); go(cur.go!.split('/')[0] as any); }}>{tr ? 'Detayları Gör' : 'View details'}</button>}<button ref={btn} className="btn" onClick={() => { const sid = (cur as any).serverId as string | undefined; ack(cur.id); if (sid) { try { useStore.getState().mutate((x: any) => { NL.markRead(x, [`srv:${sid}`]); }); } catch { /* sayaç bir sonraki eşitlemede güncellenir */ } void syncServer(api as any, tr ? 'tr' : 'en', inboxIn); } }}>{tr ? 'Tamam' : 'OK'}</button></div>
+    <div className="alm-f">{cur.go && <button className="btn sec" onClick={() => { snooze(cur.id); { const q = splitRoute(cur.go!); go(q.screen as any, q.params); } }}>{tr ? 'Detayları Gör' : 'View details'}</button>}<button ref={btn} className="btn" onClick={() => { const sid = (cur as any).serverId as string | undefined; ack(cur.id); if (sid) { try { useStore.getState().mutate((x: any) => { NL.markRead(x, [`srv:${sid}`]); }); } catch { /* sayaç bir sonraki eşitlemede güncellenir */ } void syncServer(api as any, tr ? 'tr' : 'en', inboxIn); } }}>{tr ? 'Tamam' : 'OK'}</button></div>
   </div></div>;
 }

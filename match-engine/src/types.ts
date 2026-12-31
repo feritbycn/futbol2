@@ -30,7 +30,9 @@ export interface MatchRules {
   neutral: boolean;
   /** VAR var mı (organizasyon seçeneği). Varsayılan true. */ var?: boolean; varFreq?: Partial<Record<'penVarGive' | 'penCheckClear' | 'redCheckClear' | 'goalQuickCheck', number>>; ruleVersion?: string;
 }
-export interface MatchConfig { id: string; seed: number | string; home: TeamSetup; away: TeamSetup; rules?: Partial<MatchRules> }
+/** V4.3.260: maçın ortasından başlayan senaryo (Taktik Savaşları). Verilmezse maç her zamanki gibi 0. dakikadan başlar. */
+export interface MatchStart { minute: number; score?: [number, number]; red?: Partial<Record<Side, number>>; /** başlangıçta düşülecek kondisyon */ fit?: number }
+export interface MatchConfig { id: string; seed: number | string; home: TeamSetup; away: TeamSetup; rules?: Partial<MatchRules>; start?: MatchStart }
 
 export type EventType =
   | 'kickoff' | 'goal' | 'shot' | 'save' | 'post' | 'block' | 'miss' | 'bigChance' | 'corner' | 'throwIn' | 'offside' | 'foul'

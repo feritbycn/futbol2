@@ -35,11 +35,11 @@ export function WeeklyReward() {
     void poll(); const i = setInterval(() => void poll(), 60_000); return () => { live = false; clearInterval(i); };
   }, []);
   const live = useStore((x) => x.screen === 'live'); const turn = useTurn('weekly', !!it && !live);
-  if (!it || !turn) return null; const isMod = it.kind === 'mod';
+  if (!it || !turn) return null; const isMod = it.kind === 'mod', isAr = it.kind === 'arena';
   const claim = async () => { if (busy) return; setBusy(true); const r = await api<any>('POST', `/api/rankings/rewards/claim/${encodeURIComponent(it.id)}`, {}); setBusy(false); if (r.ok) { applyOnce(r.data.reward, true); setDone(true); useStore.getState().mutate((x: any) => { NL.resolveSrv(x, isMod ? `modrew:${it.wk}` : `wkr:${it.id}`); }); } else if (r.data?.error === 'already_claimed') setIt(null); };
-  const title = isMod ? L('Moderatör Haftalık Ödülü', 'Weekly moderator reward') : it.scope === 'clan' ? L('Haftalık Klan Ödülü', 'Weekly clan reward') : L('Haftalık Sıralama Ödülü', 'Weekly ranking reward');
+  const title = isMod ? L('Moderatör Haftalık Ödülü', 'Weekly moderator reward') : isAr ? L('Haftalık Arena Ödülü', 'Weekly Arena reward') : it.scope === 'clan' ? L('Haftalık Klan Ödülü', 'Weekly clan reward') : L('Haftalık Sıralama Ödülü', 'Weekly ranking reward');
   return <div className="modal swl-wrap" role="dialog" aria-modal="true"><div className="swl">
-    {isMod ? <img className="wkr-modlogo" src={asset('branding/mod-logo-512.png')} alt="" /> : <div className={`wkr-crest t${it.rank}`}>{it.scope === 'clan' ? <Crest id={it.crest} size={72} /> : club ? <Emblem club={club} size={72} /> : null}</div>}
+    {isMod ? <img className="wkr-modlogo" src={asset('branding/mod-logo-512.png')} alt="" /> : isAr ? <img src="./assets/arena/08_arena_siralamasi.png" alt="" width={84} height={84} /> : <div className={`wkr-crest t${it.rank}`}>{it.scope === 'clan' ? <Crest id={it.crest} size={72} /> : club ? <Emblem club={club} size={72} /> : null}</div>}
     <h3>{title}</h3><div className="swl-nm">{isMod ? L(`Haftalık performans: ${it.score ?? 0}/100`, `Weekly performance: ${it.score ?? 0}/100`) : <>{it.rank}. {L('sıra', 'place')}{it.clan ? <> · <FxTag tag={it.tag} /> {it.clan}</> : ''}</>}</div>
     <div className={`wkr-row${done ? ' got' : ''}`}>{it.gold > 0 && <b><img src={BAL_ICON.gold} alt="" width={26} height={26} onError={onIconErr} />{done ? '+' : ''}<Count to={it.gold} run={done} /> <small>Altın</small></b>}{it.diamonds > 0 && <b><img src={BAL_ICON.diamond} alt="" width={26} height={26} onError={onIconErr} />{done ? '+' : ''}<Count to={it.diamonds} run={done} /> <small>{L('Elmas', 'Diamonds')}</small></b>}{it.pack && <b>{PACK_TR[it.pack] || it.pack}</b>}</div>
     {done ? <><div className="swl-ok">{L('Ödül hesabına eklendi', 'Reward added')}</div><button className="btn" onClick={() => { setDone(false); setIt(null); }}>{L('Kapat', 'Close')}</button></>

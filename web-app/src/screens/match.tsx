@@ -24,6 +24,7 @@ import * as Contracts from '../game/contracts';
 import { useStore } from '../game/store';
 import * as TD from '../game/autoTd';
 import { LineupFix, problemsOf } from './lineupFix';
+import { WaitArena } from '../ui/WaitArena';
 import { MatchTimeCard, jumpToMatch, fmtMs, SkipWaitBtn } from './matchTimeCard';
 import * as G from '../game/state';
 import * as SF from '../game/seasonFlow';
@@ -437,7 +438,7 @@ export function Matches() {
   const up = s.fixtures.filter((f) => !f.played && f.round >= s.round && (f.home === G.MY_ID || f.away === G.MY_ID)).sort((a, b) => a.round - b.round).slice(0, 5);
   return (
     <Page title={t('nav.matches')} nav>
-      <div className="mt-l"><NextCupBar /><MatchTimeCard /></div>
+      <div className="mt-l"><NextCupBar /><MatchTimeCard /><WaitArena /></div>
       <div className="mt-r">
         <div className="mt-acts"><button className="btn mt-go" disabled={G.seasonOver(s) || s.seasonStarted === false || nextIsCup(s)} onClick={() => go('prematch')}><Icon name="ball" size={18} /> {t('home.playMatch')}</button>
           <button className="btn sec sm" onClick={() => go('prematch')}><Icon name="clipboard" size={15} /> {tr ? 'Maç hazırlığı' : 'Match prep'}</button><button className="btn sec sm" onClick={() => go('friendly')}><Icon name="handshake" size={15} /> {tr ? 'Dostluk maçı' : 'Friendly'}</button></div>

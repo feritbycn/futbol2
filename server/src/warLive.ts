@@ -11,8 +11,8 @@ export const LIVE_TPS = 3, AUTO_TPS = 7.5;
 export const HOLD_MS: Record<string, number> = { halftime: 15_000, goal: 2_000, penaltyScored: 2_000, varReview: 2_500 };
 export const PAUSE_MAX_MS = 120_000; const RING = 700, MAX_CMDS = 80;
 export interface LiveRef { idx: number; at: number; auto: boolean; by?: number }
-export interface LiveDoc { v: 1; war: string; idx: number; ua: number; ub: number; na: string; nb: string; auto: boolean; at: number; tps: number; sp: 1 | 2 | 4; clk: { at: number; n: number }; hold?: 'half' | 'pause' | 'fx'; paused?: boolean; pausedMs: number; cmds: StepCmd[]; ended?: boolean }
-interface Rt { doc: LiveDoc; cfg: MatchConfig; run: StepRunner; frames: number[][]; evs: (MatchEvent & { n: number })[] }
+export interface LiveDoc { v: 1; war: string; idx: number; ua: number; ub: number; na: string; nb: string; auto: boolean; at: number; tps: number; sp: 1 | 2 | 4; clk: { at: number; n: number }; hold?: 'half' | 'pause' | 'fx'; paused?: boolean; pausedMs: number; cmds: StepCmd[]; ended?: boolean; /** V4.3.260 (arena): devre arası bekleme süresi */ halfMs?: number }
+export interface Rt { doc: LiveDoc; cfg: MatchConfig; run: StepRunner; frames: number[][]; evs: (MatchEvent & { n: number })[]; /** V4.3.260: bu adıma kadar kararlar komut kaydından gelir */ from?: number; dirty?: boolean }
 export type LiveAct = { act: 'cmd'; cmd: Command } | { act: 'speed'; sp: 1 | 2 | 4 } | { act: 'pause'; on: boolean } | { act: 'continue' } | { act: 'skip' };
 
 const VALS: Record<string, readonly unknown[]> = { mentality: ['veryDefensive', 'defensive', 'balanced', 'attacking', 'veryAttacking'], passing: ['short', 'mixed', 'long', 'direct'], attackSide: ['left', 'right', 'center', 'both', 'free'], press: ['low', 'normal', 'high', 'full'], defLine: ['deep', 'balanced', 'high'], tempo: ['slow', 'normal', 'fast'], possession: ['low', 'normal', 'high'], marking: ['zonal', 'man'], tackling: ['aggressive', 'careful'] };
@@ -29,23 +29,25 @@ const q3 = (x: number) => Math.round(x * 1000);
 
 export class WarLives {
   private rt = new Map<string, Promise<Rt | null>>();
-  constructor(private store: Store, private now: () => number) {}
-  private k(war: string, idx: number) { return `warlm:${war}:${idx}`; }
-  async start(d: Omit<LiveDoc, 'v' | 'clk' | 'sp' | 'pausedMs' | 'cmds' | 'tps' | 'at'>, cfg: MatchConfig): Promise<LiveDoc> {
-    const at = this.now(); const doc: LiveDoc = { v: 1, ...d, at, tps: d.auto ? AUTO_TPS : LIVE_TPS, sp: 1, clk: { at, n: 0 }, pausedMs: 0, cmds: [] };
+  /** V4.3.260: her adımdan sonra çalışan karar vericisi (arena yapay zekâsı / asistan). Klan savaşında tanımsızdır; kabul edilen komutlar maç kaydına girer. */
+  brain?: (r: Rt) => void;
+  constructor(private store: Store, private now: () => number, private pre = 'warlm') {}
+  private k(war: string, idx: number) { return `${this.pre}:${war}:${idx}`; }
+  async start(d: Omit<LiveDoc, 'v' | 'clk' | 'sp' | 'pausedMs' | 'cmds' | 'tps' | 'at'> & { tps?: number }, cfg: MatchConfig): Promise<LiveDoc> {
+    const at = this.now(); const doc: LiveDoc = { v: 1, ...d, at, tps: d.tps ?? (d.auto ? AUTO_TPS : LIVE_TPS), sp: 1, clk: { at, n: 0 }, pausedMs: 0, cmds: [] };
     await this.store.kvPut(`${this.k(d.war, d.idx)}:cfg`, cfg); await this.store.kvPut(this.k(d.war, d.idx), doc); this.rt.delete(this.k(d.war, d.idx)); return doc;
   }
   /** Bellekte yoksa kayıttan kurar: komut kaydıyla saatin bulunduğu adıma kadar birebir yeniden oynatır. */
   get(war: string, idx: number): Promise<Rt | null> {
     const k = this.k(war, idx); let p = this.rt.get(k); if (p) return p;
-    p = (async () => { const doc = (await this.store.kvGet(k)) as LiveDoc | undefined; const cfg = (await this.store.kvGet(`${k}:cfg`)) as MatchConfig | undefined; if (!doc || !cfg) return null; const rt: Rt = { doc, cfg, run: new StepRunner(cfg, doc.cmds), frames: [], evs: [] }; this.shot(rt, []); while (!rt.run.done && rt.run.n < doc.clk.n) this.one(rt); return rt; })();
+    p = (async () => { const doc = (await this.store.kvGet(k)) as LiveDoc | undefined; const cfg = (await this.store.kvGet(`${k}:cfg`)) as MatchConfig | undefined; if (!doc || !cfg) return null; const rt: Rt = { doc, cfg, run: new StepRunner(cfg, doc.cmds), frames: [], evs: [], from: Math.max(doc.clk.n, ...doc.cmds.map((c) => c.n), 0) }; this.shot(rt, []); while (!rt.run.done && rt.run.n < doc.clk.n) this.one(rt); return rt; })();
     this.rt.set(k, p); p.then((r) => { if (!r) this.rt.delete(k); }, () => this.rt.delete(k)); return p;
   }
   private shot(r: Rt, evs: MatchEvent[]) {
     const f = r.run.e.frame(); const sc = r.run.e.score; const row = [r.run.n, r.run.e.minute, r.run.e.extra, sc[0], sc[1], q3(f.ball.x), q3(f.ball.y), f.players.findIndex((p) => p.hasBall)]; for (const p of f.players) row.push(p.side === 'home' ? 0 : 1, p.num, q3(p.x), q3(p.y));
     r.frames.push(row); if (r.frames.length > RING) r.frames.shift(); for (const e of evs) r.evs.push({ ...e, n: r.run.n });
   }
-  private one(r: Rt) { const s = r.run.step(); this.shot(r, s.events); return s.events; }
+  private one(r: Rt) { const s = r.run.step(); this.shot(r, s.events); if (this.brain && r.run.n > (r.from || 0) && !r.run.done) { const k = r.doc.cmds.length; this.brain(r); if (r.doc.cmds.length !== k) r.dirty = true; } return s.events; }
   private save(r: Rt) { return this.store.kvPut(this.k(r.doc.war, r.doc.idx), r.doc); }
   /** Saati ilerletir. Devre arası / gol / VAR beklemeleri saate eklenir (elle oynanan maçta). */
   adv(r: Rt): boolean {
@@ -53,7 +55,7 @@ export class WarLives {
     for (;;) {
       if (r.run.done) { d.ended = true; return true; } if (t < d.clk.at) return false; d.hold = undefined; const rate = (d.tps * d.sp) / 1000; const want = d.clk.n + Math.floor((t - d.clk.at) * rate); let held = false;
       while (r.run.n < want && !r.run.done) {
-        const evs = this.one(r); if (d.auto) continue; let h = 0; let kind: 'half' | 'fx' = 'fx'; for (const e of evs) { const x = HOLD_MS[e.type] || 0; if (x > h) { h = x; kind = e.type === 'halftime' ? 'half' : 'fx'; } }
+        const evs = this.one(r); if (d.auto) continue; let h = 0; let kind: 'half' | 'fx' = 'fx'; for (const e of evs) { const x = e.type === 'halftime' && d.halfMs ? d.halfMs : HOLD_MS[e.type] || 0; if (x > h) { h = x; kind = e.type === 'halftime' ? 'half' : 'fx'; } }
         if (h > 0 && !r.run.done) { const reach = d.clk.at + (r.run.n - d.clk.n) / rate; d.clk = { at: reach + h, n: r.run.n }; d.hold = kind; held = true; break; }
       }
       if (!held) { if (r.run.done) { d.ended = true; return true; } return false; }
@@ -75,6 +77,8 @@ export class WarLives {
     else if (a.act === 'skip') { while (!r.run.done) this.one(r); d.ended = true; }
     await this.save(r); return { ok: true };
   }
+  /** V4.3.260: karar vericinin verdiği komutlar kalıcı kayda yazılır. */
+  async flush(r: Rt) { if (r.dirty) { r.dirty = false; await this.save(r); } }
   async brief(war: string, idx: number) { const r = await this.get(war, idx); if (!r) return null; this.adv(r); return { min: r.run.e.displayMinute, sc: r.run.e.score, done: r.run.done }; }
   /** İzleyiciye giden canlı veri: `since` adımından sonraki kareler ve olaylar. */
   async view(war: string, idx: number, uid: number, since: number) {

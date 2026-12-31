@@ -1,3 +1,4 @@
+import { splitRoute } from '../game/arena';
 import React, { useEffect, useMemo, useState } from 'react';
 import { PressEffects } from './press';
 import { getLang } from '../i18n';
@@ -78,7 +79,7 @@ export function Notifications() {
   const Detail = ({ g }: { g: NL.NGroup }) => { const e = g.e, ic = iconOf(e); return <div className="nd-in"><div className="ndt"><span className="ni" style={{ color: ic.col, borderColor: ic.col }}><Icon name={ic.name} size={21} /></span><div><b>{titleOf(e, tr)}</b><small>{TT[e.cat]} · {new Date(e.at).toLocaleString(tr ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</small></div></div>
     {e.body && <p>{e.body}</p>}{g.sub.filter((x) => x.key !== 'notif.autoLast' && !x.k).length > 0 && <div className="nd-sub"><b>{T('Bu olayın ayrıntıları', 'Details')}</b>{g.sub.filter((x) => x.key !== 'notif.autoLast' && !x.k).map((x) => { const i = iconOf(x); return <div key={x.id}><span style={{ color: i.col }}><Icon name={x.icon || i.name} size={14} /></span>{NL.title(x)}</div>; })}</div>}
     {e.pend && <p className="nd-wait"><Icon name="warn" size={14} /> {T('İşlem bekliyor. Sonuçlanana kadar bu bildirim silinmez.', 'Action needed. This stays until it is resolved.')}</p>}
-    <div className="nd-f">{e.go && e.go !== 'notifications' && !(e.go === 'communityVote' && !cv?.active) && <button className="btn sm" onClick={() => go(String(e.go).split('/')[0], e.params)}>{e.pend ? T('İşleme Git', 'Take action') : T('Aç', 'Open')}</button>}{!e.pend && <button className="btn sm sec" onClick={() => { mut((x: G.Save) => NL.archive(x, e.id)); setSel(null); setDet(false); }}>{T('Temizle', 'Clear')}</button>}</div>{e.go === 'press' && <PressEffects />}</div>; };
+    <div className="nd-f">{e.go && e.go !== 'notifications' && !(e.go === 'communityVote' && !cv?.active) && <button className="btn sm" onClick={() => (() => { const q = splitRoute(String(e.go)); go(q.screen, e.params || q.params); })()}>{e.pend ? T('İşleme Git', 'Take action') : T('Aç', 'Open')}</button>}{!e.pend && <button className="btn sm sec" onClick={() => { mut((x: G.Save) => NL.archive(x, e.id)); setSel(null); setDet(false); }}>{T('Temizle', 'Clear')}</button>}</div>{e.go === 'press' && <PressEffects />}</div>; };
   const F = ({ k, n, l }: { k: Show; n?: number; l: string }) => <button className={`nf${show === k ? ' on' : ''}`} aria-pressed={show === k} onClick={() => setShow(k)}>{l}{n ? <em className={k === 'pend' ? 'w' : ''}>{cnt(n)}</em> : null}</button>;
   return <Page title={T('Bildirim Merkezi', 'Notification Center')} back><EventsCard />
     <div className="nhead span2">

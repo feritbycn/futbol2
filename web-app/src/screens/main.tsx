@@ -16,6 +16,7 @@ import { nextUserMatch } from '../game/fixtureHub';
 import type { CupKind } from '@fi/shared';
 import { CompPicker, CupStandings } from './compStandings';
 import { HomeMatchCard } from '../ui/HomeMatchCard';
+import { WaitArena } from '../ui/WaitArena';
 import { HomeAnnounce } from '../ui/HomeAnnounce';
 import { NextCupBar, nextIsCup } from '../ui/NextCupBar';
 import { sectionOf, TAB_LABEL } from '../game/sectionTabs';
@@ -105,6 +106,7 @@ export function Home() {
           </div>
           <button className="btn full" onClick={() => openMatch(lvm.id)}>{t('match.resume')} ›</button></div></div>
       : <HomeMatchCard />}
+      <WaitArena />
       <HomeAnnounce />
         </div>
         <div className="hcol hcol-r">

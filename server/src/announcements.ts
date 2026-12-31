@@ -10,7 +10,7 @@ export const ANN_ICONS = ['megaphone', 'modshield', 'trophy', 'gift', 'wrench', 
 export const ANN_ROUTES: Record<string, string> = {
   home: 'Ana Sayfa', communityVote: 'Topluluk Oylaması', notifications: 'Bildirimler', modApply: 'Moderatör Başvurusu', feedback: 'Hata ve Öneri', team: 'Takımım', tactics: 'Taktik', league: 'Lig', matches: 'Maçlar', transfer: 'Transfer', training: 'Antrenman',
   market: 'Pazar', gmarket: 'Global Pazar', packs: 'Paketler', store: 'Mağaza', shop: 'Mağaza (altın)', starter: 'Günlük Hediyeler', giftCode: 'Hediye Kodu', seasonPass: 'Sezon Kartı', calendar: 'Takvim', cups: 'Kupalar',
-  prizes: 'Ödüller', achievements: 'Başarımlar', goals: 'Hedefler', ranking: 'Sıralamalar', clanDiscover: 'Klan Keşfet', friends: 'Arkadaşlarım', community: 'Topluluk', news: 'Haberler', stadium: 'Stadyum', finance: 'Finans', more: 'Daha Fazla', guide: 'Rehber', settings: 'Ayarlar',
+  prizes: 'Ödüller', achievements: 'Başarımlar', goals: 'Hedefler', ranking: 'Sıralamalar', clanDiscover: 'Klan Keşfet', friends: 'Arkadaşlarım', community: 'Topluluk', news: 'Haberler', stadium: 'Stadyum', finance: 'Finans', more: 'Daha Fazla', arena: 'Online Arena', guide: 'Rehber', settings: 'Ayarlar',
 };
 export interface Ann {
   id: string; kind: AnnKind; title: string; short: string; detail: string; icon: string; image: string; label: string; labelNotif: string; route: string;

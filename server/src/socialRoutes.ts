@@ -41,7 +41,7 @@ export function registerSocial(app: express.Express, svc: SocialService, auth: e
   R.get('/social/reports/mine', auth, lim, async (q, r) => r.json({ reports: await svc.myReports(uid(q)) }));
   R.post('/social/rival', auth, lim, async (q, r) => { const b = P(z.object({ userId: z.number().int(), on: z.boolean() }), q, r); if (b) out(r, await svc.setRival(uid(q), b.userId, b.on)); });
   R.get('/social/h2h/:id', auth, lim, async (q, r) => r.json({ h2h: await svc.h2h(uid(q), Number(q.params.id)), open: await svc.challengeOf(uid(q), Number(q.params.id)) }));
-  R.post('/social/challenge', auth, lim, async (q, r) => { const b = P(z.object({ userId: z.number().int(), kind: z.enum(['friendly', 'rematch']) }), q, r); if (b) out(r, await svc.challenge(uid(q), b.userId, b.kind)); });
+  R.post('/social/challenge', auth, lim, async (q, r) => { const b = P(z.object({ userId: z.number().int(), kind: z.enum(['friendly', 'rematch']), live: z.boolean().optional() }), q, r); if (b) out(r, await svc.challenge(uid(q), b.userId, b.kind, !!b.live)); });
   R.post('/social/challenge/accept', auth, lim, async (q, r) => { const b = P(id, q, r); if (b) out(r, await svc.accept(uid(q), b.userId)); });
   R.post('/social/challenge/cancel', auth, lim, async (q, r) => { const b = P(id, q, r); if (b) out(r, await svc.cancelChallenge(uid(q), b.userId)); });
   R.post('/social/challenge/decline', auth, lim, async (q, r) => { const b = P(id, q, r); if (b) out(r, await svc.decline(uid(q), b.userId)); });

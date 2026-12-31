@@ -1,3 +1,4 @@
+import { useArena, isNew, LOGO as ARENA_LOGO } from '../game/arena';
 import { isOff, useGatesTick } from '../game/screenGate';
 import { nextUserMatch } from '../game/fixtureHub';
 import { ROUTE_MAP } from '../game/routeMap';
@@ -186,15 +187,15 @@ export const TABS: [string, string, string][] = [['home', 'home', 'nav.home'], [
 /** V4.0.6: Arkadaşlarım menü öğesi (Klan ile Transfer arasında). */
 const FRIENDS_ITEM: [string, string, string] = ['friends', 'friends', 'nav.friends'];
 /** Sol menü sırası: Ana Sayfa, Takımım, Maçlar, Sıralamalar, Klan, Arkadaşlarım, Transfer Pazarı, Kulüp Merkezi; Ayarlar ayrı, en altta. */
-export const NAV_ITEMS: [string, string, string][] = [...TABS, FRIENDS_ITEM, ['transfer', 'swap', 'nav.market'], ['center', 'grid', 'nav.center']];
+export const NAV_ITEMS: [string, string, string][] = [...TABS, FRIENDS_ITEM, ['arena', 'arena', 'nav.arena'], ['transfer', 'swap', 'nav.market'], ['center', 'grid', 'nav.center']];
 /** Transfer Pazarı rozeti: kayıttaki bekleyen (işlem bekleyen) transfer bildirimleri. */
 export const transferBadge = (s: any): number => (s ? NL.pending(s).filter((x) => x.cat === 'transfer').length : 0);
 export function Nav() {
   useGatesTick();
   const sc = useStore((s) => s.screen), root = useStore((s) => s.root), go = useStore((s) => s.go), save = useStore((s) => s.save);
-  const nb = transferBadge(save); const fb = useFriendsBadge((x) => x.n);
+  const nb = transferBadge(save); const arTags = useArena((x) => x.tags), arInv = useArena((x) => (x.st?.invites || 0) as number); const fb = useFriendsBadge((x) => x.n);
   return (
-    <nav className="nav" aria-label="main"><div className="nav-main">{NAV_ITEMS.filter(([id]) => !isOff(id === 'transfer' ? 'gmarket' : id)).map(([id, ic, k]) => <button key={id} className={sc === id || (id === 'center' && sc === 'more') || ROUTE_MAP[sc]?.main === id ? 'on' : ''} onClick={() => (id === 'transfer' ? root('gmarket') : root(id))} aria-label={t(k)}><span className="ni"><Icon name={ic} size={22} />{id === 'transfer' && nb > 0 && <i className="nbadge">{nb > 99 ? '99+' : nb}</i>}{id === 'friends' && fb > 0 && <i className="nbadge">{badgeText(fb)}</i>}</span><span className="nl">{id === 'transfer' ? t('nav.marketShort') : t(k)}</span></button>)}</div>
+    <nav className="nav" aria-label="main"><div className="nav-main">{NAV_ITEMS.filter(([id]) => !isOff(id === 'transfer' ? 'gmarket' : id)).map(([id, ic, k]) => <button key={id} className={sc === id || (id === 'center' && sc === 'more') || ROUTE_MAP[sc]?.main === id ? 'on' : ''} onClick={() => (id === 'transfer' ? root('gmarket') : root(id))} aria-label={t(k)}><span className="ni">{id === 'arena' ? <img className="nav-arena" src={ARENA_LOGO.arena} alt="" data-logo="arena" /> : <Icon name={ic} size={22} />}{id === 'arena' && (arInv > 0 ? <i className="nbadge">{arInv}</i> : isNew(arTags) ? <em className="aro-new nav">{t('arena.new')}</em> : null)}{id === 'transfer' && nb > 0 && <i className="nbadge">{nb > 99 ? '99+' : nb}</i>}{id === 'friends' && fb > 0 && <i className="nbadge">{badgeText(fb)}</i>}</span><span className="nl">{id === 'transfer' ? t('nav.marketShort') : t(k)}</span></button>)}</div>
       <i className="nav-sep" aria-hidden /><button className={`nav-set${sc === 'settings' || ROUTE_MAP[sc]?.main === 'settings' ? ' on' : ''}`} onClick={() => go('settings')} aria-label={t('nav.settings')}><span className="ni"><Icon name="gear" size={20} /></span><span className="nl">{t('nav.settings')}</span></button>
     </nav>
   );
