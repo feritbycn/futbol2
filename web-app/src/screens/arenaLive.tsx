@@ -1,12 +1,15 @@
 // V4.3.262 — Online Arena canlı maç parçaları: rakip bulundu (hazırlık), taktik molası, iki takım karşılaştırması, karşı plan, maç sonu ve maç detayları.
 // Tüm değerler sunucudan gelir; burada yalnız gösterilir ve istek gönderilir. Yeni metinler dil dosyalarındadır (arena.m.*).
-import { Flag } from '../ui/Flag';
+import { isCountry } from '@fi/shared';
+import { Flag, FlagImg } from '../ui/Flag';
+import { countryName, useCountry, wantFlag } from '../game/country';
+import { useNames } from '../ui/CountryPicker';
+import { TAC_ROWS, tacVal } from '../game/arenaPlan';
 import React from 'react';
 import * as S from '@fi/shared';
 import type { MatchEvent } from '@fi/match-engine';
 import * as AR from '../game/arena';
 import { Modal } from '../ui/common';
-import { FormationMini } from '../ui/FormationMini';
 import { t, getLang } from '../i18n';
 import { TeamLogo } from './arenaUi';
 
@@ -28,12 +31,37 @@ export function PrepScreen({ ar, me, opp, my, sec, busy, onReady, onEdit }: { ar
 export function BreakCard({ ar, sec, busy, onReady, onTac, onSub }: { ar: AR.ArenaInfo; sec: number; busy: boolean; onReady: () => void; onTac: () => void; onSub: () => void }) { const b = ar.brk!; return <div className="arl-tmo" role="status" data-testid="arena-timeout"><div><b>{m_('tmo')}</b><small>{b.mine ? m_('tmoMine') : m_('tmoOpp')}</small></div><strong>{sec}</strong><p>{m_('tmoHint')}</p><div className="arl-tb"><button className="btn sm sec" onClick={onTac}>{t('tactic.title')}</button><button className="btn sm sec" onClick={onSub}>{AR.L('Oyuncu Değiştir', 'Subs')}</button><button className="btn sm" disabled={busy || b.me} onClick={onReady}>{b.me ? `✓ ${m_('isReady')}` : m_('ready')}</button></div><small>{m_('opp')}: {b.opp ? m_('isReady') : m_('waiting')}</small></div>; }
 /** Pencereler açıkken de görünen geri sayım. */
 export const BreakPill = ({ kind, sec }: { kind: 'prep' | 'tmo'; sec: number }) => <div className="arl-pill" role="timer">{kind === 'prep' ? m_('starts') : m_('tmo')} <b>{sec}</b></div>;
-export function PlanCard({ p, busy, onApply }: { p: S.CounterPlan; busy: boolean; onApply: () => void }) {
-  return <div className="arl-plan" data-testid="arena-plan"><div className="arl-ph"><FormationMini id={p.formationId} w={40} active /><div><b>{m_('sug')}</b><small>{m_('form')}: <em>{p.formationId}</em></small></div></div>
-    <dl><dt>{m_('style')}</dt><dd>{t(`mentality.${p.tac.mentality}`)} · {t(`tempo.${p.tac.tempo}`)}</dd><dt>{t('tactic.press')}</dt><dd>{t(`press.${p.tac.press}`)}</dd><dt>{m_('defWay')}</dt><dd>{t('tactic.line')}: {t(`line.${p.tac.defLine}`)}</dd><dt>{m_('attWay')}</dt><dd>{t(`passing.${p.tac.passing}`)} · {t(`side.${p.tac.attackSide}`)}{p.tac.counter ? ` · ${t('tactic.counter')}` : ''}</dd></dl><p>{p.why.map((w) => m_(`w.${w}`)).join(' ')}</p><button className="btn sm full" disabled={busy} onClick={onApply}>{m_('apply')}</button><small className="mut">{m_('noWin')}</small></div>;
+const KEY4: (keyof S.Tactics)[] = ['mentality', 'press'];
+export interface Sug { plan: S.CounterPlan | null; lines: string[]; ok: boolean }
+/** Taktik sekmesi: rakip bildirimi, kısa karşılaştırma ve HER ZAMAN görünen öneri + düğmeler (altta sabit). */
+export function TacPanel({ ar, my, alert, sug, busy, live, onApply, onAll, onInfo }: { ar: AR.ArenaInfo; my?: any; alert: string[] | null; sug: Sug; busy: boolean; live: boolean; onApply: () => void; onAll: () => void; onInfo: () => void }) {
+  const more = sug.lines.length - 2; const o: any = ar.oppTac;
+  return <div className="arx" data-testid="arena-tac">
+    <div className="arx-s">{alert && <div className="arx-al" role="alert"><b>{m_('changed')}</b>{alert.map((x) => <span key={x}>{x}</span>)}</div>}
+      <table className="arl-tc arx-t"><thead><tr><th>{m_('me')}</th><th aria-hidden /><th>{m_('opp')}</th></tr></thead><tbody><tr><td><b>{ar.myForm}</b></td><th scope="row">{m_('form')}</th><td><b>{ar.oppForm}</b></td></tr>{my && o && TAC_ROWS.filter((r) => KEY4.includes(r[0])).map(([k, l]) => <tr key={k}><td>{tacVal(t, k, my[k])}</td><th scope="row">{t(l)}</th><td>{tacVal(t, k, o[k])}</td></tr>)}</tbody></table>
+      <button className="arx-all" onClick={onAll}>{m_('all')}</button></div>
+    {live && <div className={`arx-c${sug.ok ? ' ok' : ''}`} data-testid="arena-plan"><b>{m_('sug')}{more > 0 && <button className="arx-m" onClick={onAll}>{t('arena.m.more', { n: more })}</button>}</b>{sug.plan ? sug.lines.slice(0, 2).map((x) => <p key={x}>{x}</p>) : <p className="mut">{m_('fitNow')}</p>}</div>}
+    <div className="arx-b">{live && <button className={`btn sm arx-ap${sug.ok ? ' ok' : ''}`} disabled={!sug.ok && (busy || !sug.plan)} onClick={() => { if (!sug.ok) onApply(); }} aria-live="polite">{sug.ok ? `✓ ${m_('applied')}` : m_('apply')}</button>}<button className="btn sm sec" onClick={onInfo}>{m_('info')}</button></div></div>;
 }
-/** Rakip ayrıntısı: yapay zekâ bilgisi oyuncuya yalnız burada (ve hazırlık ekranında) yazılır. */
-export const OppInfo = ({ x, pw, form, onClose }: { x: any; pw?: S.Lines; form: string; onClose: () => void }) => <Modal onClose={onClose}><div className="arl-inf"><TeamLogo x={x} size={56} /><h3>{x.name} <Flag uid={x.uid} w={20} /></h3><dl><dt>{m_('type')}</dt><dd>{x.ai ? m_('ai') : m_('real')}</dd>{x.mgr && <><dt>{m_('manager')}</dt><dd>{x.mgr}</dd></>}<dt>{m_('league')}</dt><dd>{lgn(x)}</dd><dt>{m_('power')}</dt><dd>{x.power}</dd>{pw && PW.map(([k, l]) => <React.Fragment key={k}><dt>{m_(l)}</dt><dd>{pw[k]}</dd></React.Fragment>)}<dt>{m_('form')}</dt><dd>{form}</dd></dl><button className="btn full" onClick={onClose}>{t('common.close')}</button></div></Modal>;
+/** Ekrana sığan pencere: başlık ve Kapat sabit, yalnız içerik kayar. Maçı DURDURMAZ. */
+const Win = ({ title, id, onClose, children }: { title: string; id: string; onClose: () => void; children: React.ReactNode }) => <Modal onClose={onClose}><div className="arw" data-testid={id}><div className="arw-h"><h3>{title}</h3><button className="arw-x" aria-label={t('common.close')} onClick={onClose}>×</button></div><div className="arw-b">{children}</div><button className="btn full" onClick={onClose}>{t('common.close')}</button></div></Modal>;
+type Row = [string, React.ReactNode, React.ReactNode, boolean?];
+const Tbl = ({ rows, me, opp }: { rows: Row[]; me: string; opp: string }) => <table className="arl-tc arw-t"><thead><tr><th>{me}</th><th aria-hidden /><th>{opp}</th></tr></thead><tbody>{rows.map(([l, a, b, d]) => <tr key={l} className={d ? 'df' : ''}><td>{a}</td><th scope="row">{l}</th><td>{b}</td></tr>)}</tbody></table>;
+export interface Alt { id: string; name: string; risk: string; patch: Partial<S.Tactics> }
+/** İki takımın bütün taktik ayarları yan yana; farklı değerler vurgulanır. Altında önerinin tam içeriği ve diğer seçenekler. */
+export function TacWindow({ ar, my, sug, alts, busy, live, onAlt, onClose }: { ar: AR.ArenaInfo; my?: any; sug: Sug; alts: Alt[]; busy: boolean; live: boolean; onAlt: (a: Alt) => void; onClose: () => void }) {
+  const o: any = ar.oppTac || {}; const rows: Row[] = [[m_('form'), ar.myForm, ar.oppForm, ar.myForm !== ar.oppForm], ...(my ? TAC_ROWS.map(([k, l]): Row => [t(l), tacVal(t, k, my[k]), tacVal(t, k, o[k]), o[k] !== undefined && my[k] !== o[k]]) : [])]; const h = Math.ceil(rows.length / 2);
+  return <Win title={m_('tacCmp')} id="arena-tacwin" onClose={onClose}><div className="arw-2"><Tbl rows={rows.slice(0, h)} me={m_('me')} opp={m_('opp')} /><Tbl rows={rows.slice(h)} me={m_('me')} opp={m_('opp')} /></div>
+    {live && sug.plan && !sug.ok && <div className="arx-c"><b>{m_('willDo')}</b><p>{sug.lines.join(' ')}</p><p className="mut">{sug.plan.why.map((w) => m_(`w.${w}`)).join(' ')}</p></div>}
+    {live && !!alts.length && <div className="arw-o"><b>{m_('others')}</b>{alts.map((a) => <div className="arm-o" key={a.id}><div><b>{a.name}</b><small>{a.risk}</small></div><button className="btn sm" disabled={busy} onClick={() => onAlt(a)}>{m_('apply')}</button></div>)}</div>}{live && <small className="mut arw-n">{m_('noWin')}</small>}</Win>;
+}
+const Team = ({ x, pw, me }: { x: any; pw?: number; me?: boolean }) => { const nm = useNames(); const c = useCountry((s) => (x.uid ? s.f[x.uid] : undefined)); React.useEffect(() => { if (x.uid) wantFlag(x.uid); }, [x.uid]); return <div className={`arw-tm${me ? ' me' : ''}`}><TeamLogo x={x} size={46} /><b>{x.name}</b>{x.mgr && <small>{m_('manager')}: <em>{x.mgr}</em></small>}{isCountry(c) && <small className="arw-fl"><FlagImg c={c} w={18} /> {nm ? countryName(c) : c}</small>}{lgn(x) && <small>{m_('league')}: <em>{lgn(x)}</em></small>}{x.rating > 0 && <small>{m_('rating')}: <em>{x.rating}</em></small>}{!me && <small>{m_('type')}: <em>{x.ai ? m_('ai') : m_('real')}</em></small>}{!!pw && <strong>{pw}</strong>}</div>; };
+/** Takım karşılaştırması: yalnız maçın o anki verisi. Bilinmeyen değer uydurulmaz, satırı yazılmaz. */
+export function TeamWindow({ ar, my, me, opp, onClose }: { ar: AR.ArenaInfo; my?: any; me: any; opp: any; onClose: () => void }) {
+  const ga = Math.round(ar.gen?.me || me.power || 0), gb = Math.round(ar.gen?.opp || opp.power || 0); const o: any = ar.oppTac; const n = (a: number, b: number): [React.ReactNode, React.ReactNode] => [<b className={a >= b ? 'up' : ''}>{a}</b>, <b className={b >= a ? 'up' : ''}>{b}</b>];
+  const rows: Row[] = [...(ga && gb ? [[m_('power'), ...n(ga, gb)] as Row] : []), ...(ar.pw ? PW.map(([k, l]): Row => [m_(l), ...n(ar.pw!.me[k], ar.pw!.opp[k])]) : []), [m_('form'), ar.myForm, ar.oppForm], ...(my && o ? TAC_ROWS.filter((r) => KEY4.includes(r[0])).map(([k, l]): Row => [t(l), tacVal(t, k, my[k]), tacVal(t, k, o[k])]) : [])];
+  return <Win title={m_('teamCmp')} id="arena-teamwin" onClose={onClose}><div className="arw-g"><Team x={me} pw={ga} me /><div className="arw-c">{ga > 0 && gb > 0 && <div className="arw-pw" role="img" aria-label={`${m_('power')} ${ga} - ${gb}`}><i style={{ width: `${(ga / (ga + gb)) * 100}%` }} /><i /></div>}<Tbl rows={rows} me={m_('me')} opp={m_('opp')} /></div><Team x={opp} pw={gb} /></div></Win>;
+}
 
 export interface StatRow { label: string; h: any; a: any; u: string }
 /** Sunucudaki arena maçının sonucu: takımlar, skor, puan, sıra, lig, özet istatistik ve üç düğme. */
