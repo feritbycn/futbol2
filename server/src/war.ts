@@ -632,6 +632,8 @@ export class WarService {
     });
   }
   /** Yönetim: aktif ve tamamlanan savaşlar (yalnız okuma). */
+  /** V4.3.262 canlı takip: şu an sunucuda oynanan klan maçlarındaki gerçek oyuncular, süren savaşlar ve rakip arayan klan sayısı. */
+  async liveNow() { const l = (await this.log.active()).filter((w) => w.status !== 'done'); const pl = new Set<number>(); const cl = new Set<number>(); let n = 0; for (const w of l) for (const v of w.lives || []) { if (w.matches.some((m) => m.idx === v.idx)) continue; n++; if (w.a > 0) cl.add(w.a); if (w.b > 0) cl.add(w.b); for (const u of w.pairs?.[v.idx] || []) if (u > 0) pl.add(u); } let s = 0; for (const x of await this.store.kvList('warclan:')) if (Number(String(x.key).split(':')[1]) > 0 && this.qs(x.value as WarClan).length) s++; return { players: [...pl], matches: n, wars: l.length, clans: cl.size, searching: s }; }
   async adminList(status: 'active' | 'done', autoOnly: boolean, n = 60) {
     const l = (status === 'active' ? (await this.log.active()).filter((w) => w.status !== 'done') : await this.log.recent(RECENT_ADMIN)).filter((w) => !autoOnly || w.auto || w.a < 0 || w.b < 0).reverse().slice(0, n); const cache: ClanCache = new Map(); const out: any[] = [];
     for (const w of l) { const e = await this.enrich(w, undefined, cache, false); out.push({ id: w.id, size: w.size, status: w.status, auto: !!w.auto, A: e.A, B: e.B, strengthA: w.strengthA, strengthB: w.strengthB, startAt: w.startAt, endAt: w.doneAt ?? w.endAt, played: w.matches.length, total: w.pairs?.length ?? w.size, real: [...w.rosterA, ...w.rosterB].filter((u) => u > 0).length, result: w.result || null, paid: w.paid || null, names: e.names, matches: e.matches }); } return out;

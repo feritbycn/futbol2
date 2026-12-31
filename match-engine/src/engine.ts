@@ -713,6 +713,10 @@ export class MatchEngine {
         this.applyFormation(s, f.slots); s.formationId = cmd.id; s.lastTacticTick = this.tick; s.disruption += 2; s.changes++; s.lastManual = this.tick; log();
         this.emit('tactic', side, { data: { kind: 'formation', id: cmd.id } }); return { ok: true };
       }
+      case 'plan': { /* V4.3.262 (yalnız arena sunucusu üretir): diziliş + taktik tek komut. free: maç saati dururken (hazırlık / taktik molası) bekleme süresi yok; bozulma bedeli aynı anda bir kez yazılır */
+        const same = s.lastTacticTick === this.tick; if (!cmd.free && !stable()) return { ok: false, error: 'cooldown' }; if (cmd.id) { const f = getFormation(cmd.id); if (f.id !== cmd.id) return { ok: false, error: 'unknown' }; if (s.formationId !== cmd.id) { this.applyFormation(s, f.slots); s.formationId = cmd.id; if (this.tick > 0) s.disruption += same ? 1.2 : 2; } }
+        if (cmd.patch && Object.keys(cmd.patch).length) { s.tactics = { ...s.tactics, ...cmd.patch }; if (this.tick > 0 && !same) s.disruption += 0.8; } s.lastTacticTick = this.tick; s.changes++; s.lastManual = this.tick; log(); this.emit('tactic', side, { data: { kind: cmd.id ? 'formation' : 'tactics', ...(cmd.id ? { id: cmd.id } : {}) } }); return { ok: true };
+      }
       case 'sub': {
         const out = this.find(s, cmd.outId), inn = this.find(s, cmd.inId);
         if (!out || !inn) return { ok: false, error: 'unknown' };

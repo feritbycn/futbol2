@@ -11,7 +11,7 @@ export const LIVE_TPS = 3, AUTO_TPS = 7.5;
 export const HOLD_MS: Record<string, number> = { halftime: 15_000, goal: 2_000, penaltyScored: 2_000, varReview: 2_500 };
 export const PAUSE_MAX_MS = 120_000; const RING = 700, MAX_CMDS = 80;
 export interface LiveRef { idx: number; at: number; auto: boolean; by?: number }
-export interface LiveDoc { v: 1; war: string; idx: number; ua: number; ub: number; na: string; nb: string; auto: boolean; at: number; tps: number; sp: 1 | 2 | 4; clk: { at: number; n: number }; hold?: 'half' | 'pause' | 'fx'; paused?: boolean; pausedMs: number; cmds: StepCmd[]; ended?: boolean; /** V4.3.260 (arena): devre arası bekleme süresi */ halfMs?: number }
+export interface LiveDoc { v: 1; war: string; idx: number; ua: number; ub: number; na: string; nb: string; auto: boolean; at: number; tps: number; sp: 1 | 2 | 4; clk: { at: number; n: number }; hold?: 'half' | 'pause' | 'fx' | 'prep' | 'tmo'; paused?: boolean; pausedMs: number; cmds: StepCmd[]; ended?: boolean; /** V4.3.260 (arena): devre arası bekleme süresi */ halfMs?: number }
 export interface Rt { doc: LiveDoc; cfg: MatchConfig; run: StepRunner; frames: number[][]; evs: (MatchEvent & { n: number })[]; /** V4.3.260: bu adıma kadar kararlar komut kaydından gelir */ from?: number; dirty?: boolean }
 export type LiveAct = { act: 'cmd'; cmd: Command } | { act: 'speed'; sp: 1 | 2 | 4 } | { act: 'pause'; on: boolean } | { act: 'continue' } | { act: 'skip' };
 
@@ -33,8 +33,8 @@ export class WarLives {
   brain?: (r: Rt) => void;
   constructor(private store: Store, private now: () => number, private pre = 'warlm') {}
   private k(war: string, idx: number) { return `${this.pre}:${war}:${idx}`; }
-  async start(d: Omit<LiveDoc, 'v' | 'clk' | 'sp' | 'pausedMs' | 'cmds' | 'tps' | 'at'> & { tps?: number }, cfg: MatchConfig): Promise<LiveDoc> {
-    const at = this.now(); const doc: LiveDoc = { v: 1, ...d, at, tps: d.tps ?? (d.auto ? AUTO_TPS : LIVE_TPS), sp: 1, clk: { at, n: 0 }, pausedMs: 0, cmds: [] };
+  async start(d0: Omit<LiveDoc, 'v' | 'clk' | 'sp' | 'pausedMs' | 'cmds' | 'tps' | 'at'> & { tps?: number; /** V4.3.262 (arena): başlamadan önce hazırlık süresi */ prepMs?: number }, cfg: MatchConfig): Promise<LiveDoc> {
+    const at = this.now(); const { prepMs, ...d } = d0; const doc: LiveDoc = { v: 1, ...d, at, tps: d.tps ?? (d.auto ? AUTO_TPS : LIVE_TPS), sp: 1, clk: { at: at + (prepMs || 0), n: 0 }, pausedMs: 0, cmds: [], ...(prepMs ? { hold: 'prep' as const } : {}) };
     await this.store.kvPut(`${this.k(d.war, d.idx)}:cfg`, cfg); await this.store.kvPut(this.k(d.war, d.idx), doc); this.rt.delete(this.k(d.war, d.idx)); return doc;
   }
   /** Bellekte yoksa kayıttan kurar: komut kaydıyla saatin bulunduğu adıma kadar birebir yeniden oynatır. */
@@ -77,6 +77,12 @@ export class WarLives {
     else if (a.act === 'skip') { while (!r.run.done) this.one(r); d.ended = true; }
     await this.save(r); return { ok: true };
   }
+  /** V4.3.262 (arena): sunucu saatli duruş. Saat kayıtlıdır: süre dolunca, sunucu yeniden başlasa veya bağlantı kopsa bile maç kendiliğinden sürer. */
+  held(r: Rt): 'half' | 'pause' | 'fx' | 'prep' | 'tmo' | null { return r.doc.hold && this.now() < r.doc.clk.at ? r.doc.hold : null; }
+  async stop(r: Rt, kind: 'tmo', ms: number) { r.doc.clk = { at: this.now() + ms, n: r.run.n }; r.doc.hold = kind; await this.save(r); }
+  async go(r: Rt) { const h = this.held(r); if (h !== 'prep' && h !== 'tmo') return; r.doc.clk = { at: this.now(), n: r.run.n }; r.doc.hold = undefined; await this.save(r); }
+  /** Diziliş + taktik tek komut; `free` yalnız maç saati dururken sunucu tarafından verilir. */
+  async plan(r: Rt, side: Side, c: Extract<Command, { type: 'plan' }>): Promise<{ ok: true } | { error: string }> { if (r.doc.cmds.filter((x) => x.side === side).length >= MAX_CMDS) return { error: 'too_many' }; const x = r.run.command(side, c); if (!x.ok) return { error: x.error || 'invalid' }; await this.save(r); return { ok: true }; }
   /** V4.3.260: karar vericinin verdiği komutlar kalıcı kayda yazılır. */
   async flush(r: Rt) { if (r.dirty) { r.dirty = false; await this.save(r); } }
   async brief(war: string, idx: number) { const r = await this.get(war, idx); if (!r) return null; this.adv(r); return { min: r.run.e.displayMinute, sc: r.run.e.score, done: r.run.done }; }

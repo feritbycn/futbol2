@@ -6,13 +6,13 @@ export interface SplashClan { rank: number; id: number; name: string; tag: strin
 export interface SplashUser { clanId?: number; rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export interface SplashMe { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null; score?: number } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null; score?: number } }
 /** V4.3.261: Online Arena haftalık ilk 3 (bireysel ve klan sıralamasından ayrı). */
-export interface SplashArenaRow { rank: number; uid: number; name: string; cr: any; pts: number; league: string; lgTr: string; lgEn: string; champ: boolean }
+export interface SplashArenaRow { rank: number; uid: number; name: string; cr: any; logo?: string; pts: number; league: string; lgTr: string; lgEn: string; champ: boolean }
 export interface SplashArena { endAt: number; rows: SplashArenaRow[]; me: { rank: number | null; pts: number; league: string; lgTr: string; lgEn: string } | null }
 const LG = new Set(['bronze', 'silver', 'gold', 'diamond', 'elite', 'empire']);
 const crOf = (c: any) => (c && typeof c === 'object' && Array.isArray(c.colors) && c.colors.length === 2 && c.colors.every((x: any) => /^#[0-9a-fA-F]{3,8}$/.test(String(x))) ? { colors: [c.colors[0], c.colors[1]], emblem: { shape: num(c.emblem?.shape), icon: num(c.emblem?.icon), pattern: num(c.emblem?.pattern) }, ...(typeof c.logo === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(c.logo) ? { logo: c.logo } : {}) } : null);
 export function normArena(a: any): SplashArena | null {
   if (!a || typeof a !== 'object' || !Array.isArray(a.rows)) return null; const lg = (x: any) => ({ league: LG.has(x.league) ? x.league : 'bronze', lgTr: str(x.lgTr, 24), lgEn: str(x.lgEn, 24) });
-  return { endAt: num(a.endAt), rows: a.rows.slice(0, 3).filter((r: any) => r && typeof r.name === 'string').map((r: any, i: number) => ({ rank: num(r.rank) || i + 1, uid: num(r.uid), name: str(r.name, 40), cr: crOf(r.cr), pts: num(r.pts), champ: r.champ === true, ...lg(r) })), me: a.me && typeof a.me === 'object' ? { rank: a.me.rank == null ? null : num(a.me.rank), pts: num(a.me.pts), ...lg(a.me) } : null };
+  return { endAt: num(a.endAt), rows: a.rows.slice(0, 3).filter((r: any) => r && typeof r.name === 'string').map((r: any, i: number) => ({ rank: num(r.rank) || i + 1, uid: num(r.uid), name: str(r.name, 40), cr: crOf(r.cr), ...(/^arma_\d{2,3}$/.test(String(r.logo || '')) ? { logo: String(r.logo) } : {}), pts: num(r.pts), champ: r.champ === true, ...lg(r) })), me: a.me && typeof a.me === 'object' ? { rank: a.me.rank == null ? null : num(a.me.rank), pts: num(a.me.pts), ...lg(a.me) } : null };
 }
 export interface SplashData { arena?: SplashArena | null; at: number; weekEndsAt?: number; calc?: boolean; aiLabels?: boolean; serverAt?: number; clans: SplashClan[]; users: SplashUser[]; me: SplashMe | null }
 

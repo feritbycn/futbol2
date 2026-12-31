@@ -8,7 +8,7 @@ export function registerSocial(app: express.Express, svc: SocialService, auth: e
   const out = (res: express.Response, r: any) => ('error' in r ? res.status(code(r.error)).json(r) : res.json(r)); const P = (s: z.ZodTypeAny, q: express.Request, res: express.Response) => { const p = s.safeParse(q.body ?? {}); if (!p.success) { res.status(400).json({ error: 'invalid' }); return null; } return p.data; };
   const id = z.object({ userId: z.number().int().positive() });
   // V4.0.6: çevrimiçi durumu yalnız ön plandaki açık sinyalle (ping) güncellenir; arka plan yoklamaları kullanıcıyı çevrimiçi göstermez.
-  R.post('/social/ping', auth, lim, async (q, r) => { await svc.touch(uid(q)).catch(() => undefined); r.json({ ok: true, ttl: 120 }); });
+  R.post('/social/ping', auth, lim, async (q, r) => { await svc.touch(uid(q)).catch(() => undefined); svc.onPing?.(uid(q), q.body); r.json({ ok: true, ttl: 120 }); });
   R.get('/social/find', auth, lim, async (q, r) => { const x = await svc.find(uid(q), String(q.query.q || ''), Number(q.query.page) || 0); 'error' in x ? r.status(400).json(x) : r.json(x); });
   R.get('/social/friends', auth, lim, async (q, r) => r.json(await svc.list(uid(q))));
   R.post('/social/request', auth, lim, async (q, r) => { const b = P(z.object({ name: z.string().max(40).default(''), id: z.number().int().positive().optional() }).refine((x) => x.name.length > 0 || !!x.id), q, r); if (b) out(r, await svc.request(uid(q), b.name, b.id)); });

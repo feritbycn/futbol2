@@ -4,6 +4,7 @@ import { createRng, hashString } from './rng';
 import { generatePlayer } from './generator';
 import { getFormation } from './formations';
 import { ovrAt } from './ratings';
+import { teamStrength } from './team';
 import { PACKS, PACK_TYPES, type PackType } from './packs';
 import { TZ_OFFSET_MS, weekKey } from './v2/clanRules';
 import { DEFAULT_TACTICS, type Player, type Position, type Tactics } from './types';
@@ -23,18 +24,18 @@ export interface ArenaCfg {
   /** Son 10 dereceli aramada en çok bu oranda yapay zekâ rakibi; aşılırsa gerçek rakip araması uzar (en çok 3 kat). */ aiPct: number;
   leagues: ArenaLeague[]; pts: { win: number; draw: number; loss: number }; /** Yapay zekâ maçlarından haftada en çok bu kadar sıralama puanı (0 = hiç) */ aiWeekPts: number; k: number;
   paidPerDay: number; gold: { win: number; draw: number; loss: number }; scnPaidPerDay: number; scnGold: Record<Diff, number>; week: ArenaPrize[]; /** Haftalık ödül için en az geçerli (gerçek rakipli, dereceli) maç */ weekMin: number; /** haftalık ödül dağıtımı açık mı */ rewardOn: boolean; /** haftalık sıfırlama: gün (1 = pazartesi … 7 = pazar) ve saat, Türkiye saati */ resetDow: number; resetHour: number; /** ödül ayarı sürümü */ rv?: number;
-  leaveMax: number; leaveCoolMin: number; /** Bağlantı koptuktan sonra asistanın devraldığı süre (sn) */ graceSec: number; /** Aynı iki oyuncu arasında günde en çok dereceli maç */ pairDay: number;
+  leaveMax: number; leaveCoolMin: number; /** Bağlantı koptuktan sonra asistanın devraldığı süre (sn) */ graceSec: number; /** Aynı iki oyuncu arasında günde en çok dereceli maç */ pairDay: number; /** Sıralamada gösterilen yapay zekâ takımı sayısı (0 = kapalı; ödül almazlar) */ rankBots: number;
 }
 export const ARENA_DEFAULTS: ArenaCfg = {
   version: 1, enabled: true, matchSec: 150, searchSec: 20, startDiff: 3, maxDiff: 10, aiPct: 100,
   leagues: [{ id: 'bronze', tr: 'Bronz', en: 'Bronze', min: 0 }, { id: 'silver', tr: 'Gümüş', en: 'Silver', min: 1080 }, { id: 'gold', tr: 'Altın', en: 'Gold', min: 1180 }, { id: 'diamond', tr: 'Elmas', en: 'Diamond', min: 1300 }, { id: 'elite', tr: 'Elit', en: 'Elite', min: 1450 }, { id: 'empire', tr: 'İmparatorluk', en: 'Empire', min: 1620 }],
   pts: { win: 3, draw: 1, loss: 0 }, aiWeekPts: 0, k: 28, paidPerDay: 5, gold: { win: 150, draw: 75, loss: 40 }, scnPaidPerDay: 3, scnGold: { easy: 60, medium: 120, hard: 200 },
-  week: [{ gold: 5000, diamonds: 0, packs: [{ type: TOP1, n: 2 }, { type: TOP2, n: 1 }, { type: TOP3, n: 1 }] }, { gold: 3000, diamonds: 0, packs: [{ type: TOP1, n: 1 }, { type: TOP2, n: 1 }, { type: TOP3, n: 1 }] }, { gold: 1500, diamonds: 0, packs: [{ type: TOP2, n: 1 }, { type: TOP3, n: 1 }] }], weekMin: 10, rewardOn: true, resetDow: 1, resetHour: 0, leaveMax: 3, leaveCoolMin: 15, graceSec: 10, pairDay: 3,
+  week: [{ gold: 5000, diamonds: 0, packs: [{ type: TOP1, n: 2 }, { type: TOP2, n: 1 }, { type: TOP3, n: 1 }] }, { gold: 3000, diamonds: 0, packs: [{ type: TOP1, n: 1 }, { type: TOP2, n: 1 }, { type: TOP3, n: 1 }] }, { gold: 1500, diamonds: 0, packs: [{ type: TOP2, n: 1 }, { type: TOP3, n: 1 }] }], weekMin: 10, rewardOn: true, resetDow: 1, resetHour: 0, leaveMax: 3, leaveCoolMin: 15, graceSec: 10, pairDay: 3, rankBots: 130,
 };
 const I = (v: any, lo: number, hi: number) => Number.isInteger(v) && v >= lo && v <= hi;
 export function validateArena(c: ArenaCfg): string[] {
   const e: string[] = []; const ck = (k: keyof ArenaCfg, lo: number, hi: number) => { if (!I(c[k], lo, hi)) e.push(k); };
-  if (typeof c.enabled !== 'boolean') e.push('enabled'); ck('matchSec', 120, 240); ck('searchSec', 5, 120); ck('startDiff', 1, 20); ck('maxDiff', 1, 30); if (c.maxDiff < c.startDiff) e.push('maxDiff'); ck('aiPct', 0, 100); ck('aiWeekPts', 0, 100); ck('k', 4, 80); ck('paidPerDay', 0, 50); ck('scnPaidPerDay', 0, 20); ck('weekMin', 1, 200); ck('resetDow', 1, 7); ck('resetHour', 0, 23); if (typeof c.rewardOn !== 'boolean') e.push('rewardOn'); ck('leaveMax', 1, 20); ck('leaveCoolMin', 0, 1440); ck('graceSec', 5, 60); ck('pairDay', 1, 20);
+  if (typeof c.enabled !== 'boolean') e.push('enabled'); ck('matchSec', 120, 240); ck('searchSec', 5, 120); ck('startDiff', 1, 20); ck('maxDiff', 1, 30); if (c.maxDiff < c.startDiff) e.push('maxDiff'); ck('aiPct', 0, 100); ck('aiWeekPts', 0, 100); ck('k', 4, 80); ck('paidPerDay', 0, 50); ck('scnPaidPerDay', 0, 20); ck('weekMin', 1, 200); ck('resetDow', 1, 7); ck('resetHour', 0, 23); if (typeof c.rewardOn !== 'boolean') e.push('rewardOn'); ck('leaveMax', 1, 20); ck('leaveCoolMin', 0, 1440); ck('graceSec', 5, 60); ck('pairDay', 1, 20); ck('rankBots', 0, 200);
   const g3 = (o: any, ks: string[], hi: number) => !!o && ks.every((k) => I(o[k], 0, hi)); if (!g3(c.pts, ['win', 'draw', 'loss'], 20)) e.push('pts'); if (!g3(c.gold, ['win', 'draw', 'loss'], 20_000)) e.push('gold'); if (!g3(c.scnGold, DIFFS, 20_000)) e.push('scnGold');
   if (!Array.isArray(c.week) || c.week.length !== 3 || c.week.some((x) => !g3(x, ['gold'], 1_000_000) || !g3(x, ['diamonds'], 5000) || !Array.isArray(x.packs) || x.packs.length > 6 || x.packs.some((p) => !PACK_TYPES.includes(p?.type) || !I(p?.n, 1, 10)) || new Set(x.packs.map((p) => p.type)).size !== x.packs.length)) e.push('week');
   if (!Array.isArray(c.leagues) || c.leagues.length !== 6 || c.leagues.some((l, i) => l.id !== ARENA_DEFAULTS.leagues[i].id || !I(l.min, 0, 5000) || (i === 0 ? l.min !== 0 : l.min <= c.leagues[i - 1].min) || !String(l.tr || '').trim() || !String(l.en || '').trim())) e.push('leagues');
@@ -168,3 +169,55 @@ export function dailyScenarios(all: Scenario[], day: number, n = 3): Scenario[] 
 /** Öğretici → kolay → orta → zor: yapılan başarılı senaryolara göre öneri (kullanıcı yine istediğini seçer). */
 export const suggestDiff = (won: Partial<Record<Diff, number>>): Diff => ((won.medium || 0) >= 3 ? 'hard' : (won.easy || 0) >= 2 ? 'medium' : 'easy');
 export const T0: Tactics = { ...DEFAULT_TACTICS };
+
+// ---------- V4.3.262: hazırlık, taktik molası, güç karşılaştırması, dinamik karşı plan ----------
+export const PREP_MS = 15_000, TMO_MS = 30_000, TMO_MAX = 2;
+export interface Lines { attack: number; midfield: number; defense: number; keeper: number }
+/** Mevcut takım gücü hesabının (teamStrength) hat değerleri; yeni bir güç formülü yoktur. */
+export const linesOf = (xi: { player: Player; pos: Position }[]): Lines => { const t = teamStrength(xi.map((a, i) => ({ player: a.player, slot: { pos: a.pos, x: 0, y: 0 }, slotIndex: i })) as any, []); return { attack: Math.round(t.attack), midfield: Math.round(t.midfield), defense: Math.round(t.defense), keeper: Math.round(t.keeper) }; };
+/** Karşılaştırmada iki tarafa da gösterilen ayarlar. */
+export const SHOW_TAC = ['mentality', 'passing', 'press', 'defLine', 'tempo', 'attackSide'] as const;
+export type ShowTac = Pick<Tactics, (typeof SHOW_TAC)[number]> & { possession: Tactics['possession']; counter: boolean };
+export const showTac = (t: Tactics): ShowTac => ({ mentality: t.mentality, passing: t.passing, press: t.press, defLine: t.defLine, tempo: t.tempo, attackSide: t.attackSide, possession: t.possession, counter: !!t.counter });
+export type WhyId = 'press' | 'deep' | 'attack' | 'counter' | 'poss' | 'wings' | 'trail' | 'lead' | 'stronger' | 'weaker' | 'mid' | 'strikers' | 'even';
+export interface PlanCtx { me: Tactics; opp: Partial<Tactics>; oppForm: string; myForm: string; /** gol farkı (ben − rakip) */ diff: number; minute: number; my?: Lines; op?: Lines; /** açık dizilişler */ forms: string[]; /** sahadaki 11'in bu dizilişteki ortalama gücü */ fit: (id: string) => number; last?: string[] }
+export interface CounterPlan { id: string; formationId: string; patch: Partial<Tactics>; tac: ShowTac; why: WhyId[] }
+const cnt = (f: string, ps: Position[]) => getFormation(f).slots.filter((s) => ps.includes(s.pos)).length;
+const shape = (f: string) => ({ def: cnt(f, ['CB', 'LB', 'RB', 'LWB', 'RWB']), cb: cnt(f, ['CB']), mid: cnt(f, ['CM', 'CDM', 'CAM', 'LM', 'RM']), st: cnt(f, ['ST', 'CF']), wide: cnt(f, ['LW', 'RW', 'LM', 'RM', 'LWB', 'RWB']), att: cnt(f, ['ST', 'CF', 'LW', 'RW', 'CAM']) });
+/** Rakibin yeni düzenine karşı tek bir plan: skor, dakika, hat güçleri ve iki diziliş birlikte değerlendirilir. Yalnız öneridir; kendiliğinden uygulanmaz ve sonucu garanti etmez. */
+export function counterPlan(x: PlanCtx): CounterPlan {
+  const o = x.opp; const late = x.minute >= 70, end = x.minute >= 80; const why: WhyId[] = []; const add = (w: WhyId) => { if (!why.includes(w)) why.push(w); };
+  const oAtt = o.mentality === 'attacking' || o.mentality === 'veryAttacking', oDeep = o.defLine === 'deep' || o.mentality === 'defensive' || o.mentality === 'veryDefensive', oPress = o.press === 'high' || o.press === 'full', oPoss = o.possession === 'high' || o.passing === 'short', oWing = o.attackSide === 'both' || o.attackSide === 'left' || o.attackSide === 'right' || !!o.wingBacksForward;
+  const gap = x.my && x.op ? (x.my.attack + x.my.midfield + x.my.defense - x.op.attack - x.op.midfield - x.op.defense) / 3 : 0; const midGap = x.my && x.op ? x.my.midfield - x.op.midfield : 0;
+  const p: Partial<Tactics> = { counter: false, timeWasting: false, possession: 'normal', tempo: 'normal', passing: 'mixed', press: 'normal', defLine: 'balanced', attackSide: 'free', mentality: 'balanced' };
+  if (oPress) { add('press'); p.passing = midGap >= 3 ? 'short' : 'long'; p.tempo = midGap >= 3 ? 'slow' : 'fast'; }
+  if (oAtt) { add('attack'); p.counter = true; if (x.diff >= 0) p.defLine = gap < -3 ? 'deep' : 'balanced'; p.tempo = 'fast'; if (!oPress) p.passing = 'direct'; }
+  if (oDeep) { add('deep'); p.attackSide = 'both'; p.press = x.minute < 75 ? 'high' : 'normal'; p.defLine = o.counter ? 'balanced' : 'high'; if (!oPress) p.passing = 'short'; p.counter = false; }
+  if (o.counter && !oDeep) { add('counter'); p.defLine = 'balanced'; p.passing = 'short'; p.counter = false; }
+  if (oPoss && !oPress && !oDeep) { add('poss'); p.press = x.minute < 75 && gap > -6 ? 'high' : 'normal'; }
+  if (oWing && !oDeep) { add('wings'); p.attackSide = 'center'; }
+  if (gap <= -4 && x.diff >= 0) { add('weaker'); p.mentality = 'defensive'; p.counter = true; } else if (gap >= 4 && x.diff <= 0) { add('stronger'); p.mentality = 'attacking'; }
+  if (x.diff < 0) { add('trail'); p.mentality = end || x.diff <= -2 ? 'veryAttacking' : 'attacking'; if (late) { p.tempo = 'fast'; p.press = 'high'; } }
+  else if (x.diff > 0 && late) { add('lead'); p.mentality = 'defensive'; p.tempo = 'slow'; p.press = 'normal'; p.defLine = 'deep'; p.counter = true; if (end) p.timeWasting = true; }
+  else if (x.diff === 0 && end && gap > -4) p.mentality = 'attacking';
+  const os = shape(x.oppForm), base = x.fit(x.myForm); let best = x.myForm, bs = -1e9; const last = x.last || [];
+  for (const f of x.forms.length ? x.forms : [x.myForm]) { const s = shape(f); const fit = x.fit(f); if (f !== x.myForm && fit < base - 2.5) continue; let v = (fit - base) * 0.9 + (f === x.myForm ? 0.35 : 0); v += Math.max(-1, Math.min(2, s.mid - os.mid)) * (midGap < 0 ? 0.55 : 0.35); if (os.st >= 2) v += s.cb >= 3 ? 0.7 : 0; if (os.def <= 3) v += s.wide >= 2 ? 0.5 : 0; if (oDeep) v += Math.min(4, s.wide) * 0.2 + s.st * 0.25; if (x.diff < 0) v += s.att * (late ? 0.55 : 0.3); if (x.diff > 0 && late) v += s.def * 0.5; if (gap <= -4 && x.diff >= 0) v += s.def * 0.25; const li = last.indexOf(f); if (li >= 0 && f !== x.myForm) v -= 0.9 - li * 0.2; if (v > bs + 1e-9) { bs = v; best = f; } }
+  if (best !== x.myForm) { if (os.st >= 2 && shape(best).cb >= 3) add('strikers'); else if (shape(best).mid > os.mid) add('mid'); } if (!why.length) add('even');
+  const patch = patchDiff(x.me, p); return { id: `${best}|${Object.entries(patch).map(([k, v]) => `${k}:${v}`).join(',')}`, formationId: best, patch, tac: showTac({ ...x.me, ...p }), why: why.slice(-2) };
+}
+
+// ---------- V4.3.262: sıralamadaki yapay zekâ takımları ----------
+/** Sıralama satırı. Kimliği eksi sayıdır; ödül, rozet, kupa ve ödül sırası hesabına GİRMEZ (sunucu ödülü yalnız gerçek oyunculardan hesaplar). */
+export interface RankBot { uid: number; name: string; logo: string; pts: number; m: number; w: number; d: number; l: number; gd: number; at: number; rating: number }
+/** Haftanın maçları tohumdan gelir ve oynanma saatleri geldikçe görünür: puanlar hafta boyunca maç maç ilerler, geçen hafta tamamlanmış görünür. */
+export function rankBots(o: { wk: number; startAt: number; endAt: number; now: number; n: number; pre: string[]; suf: string[]; logos: string[] }): RankBot[] {
+  const out: RankBot[] = []; const used = new Set<string>(); const span = Math.max(1, o.endAt - o.startAt); if (!o.pre.length || !o.suf.length || !o.logos.length) return out;
+  for (let i = 1; i <= o.n; i++) {
+    let name = ''; for (let k = 0; k < 40; k++) { const h = hashString(`arbn:${i}:${k}`); name = `${o.pre[(h >>> 3) % o.pre.length]} ${o.suf[(h >>> 11) % o.suf.length]}`; if (!used.has(name)) break; } if (used.has(name)) continue; used.add(name);
+    const id = createRng(`arb:${i}`); const sk = Math.pow(id.next(), 1.3); const r = createRng(`arbw:${o.wk}:${i}`); const total = 3 + Math.round(sk * 13) + r.int(0, 6); const b: RankBot = { uid: -i, name, logo: o.logos[hashString(`arbl:${i}`) % o.logos.length], pts: 0, m: 0, w: 0, d: 0, l: 0, gd: 0, at: 0, rating: Math.round(930 + sk * 620 + r.int(-40, 40)) };
+    const ts: number[] = []; for (let k = 0; k < total; k++) { let t = 0; for (let q = 0; q < 6; q++) { t = o.startAt + Math.floor(r.next() * span); const hr = Math.floor(((t + TZ_OFFSET_MS) % 86_400_000) / 3_600_000); if (hr >= 9 || hr < 1) break; } ts.push(t); } ts.sort((a, c) => a - c);
+    for (const t of ts) { const v = r.next(), g = r.int(1, 3); if (t > o.now) continue; const win = 0.3 + sk * 0.25; b.m++; b.at = t; if (v < win) { b.w++; b.pts += 3; b.gd += g; b.rating += 9; } else if (v < win + 0.22) { b.d++; b.pts += 1; } else { b.l++; b.gd -= Math.max(1, g - 1); b.rating -= 9; } }
+    if (b.m) out.push(b);
+  }
+  return out;
+}

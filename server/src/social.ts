@@ -49,6 +49,7 @@ export class SocialService {
   private bump = async (uid: number, k: string, n = 1) => { const key = `soc:wk:${uid}:${wkKey(this.now())}`; await this.store.kvUpdate(key, (c: any) => { const o = c || {}; o[k] = (o[k] || 0) + n; return o; }); };
 
   /** Gerçek oturum etkinliği: auth ara katmanı çağırır (dakikada en fazla bir yazım). */
+  /** V4.3.262: ön plandaki ekran bilgisi (yönetim canlı takibi) */ onPing?: (uid: number, body: any) => void;
   async touch(uid: number) { const t = this.now(); if (t - (this.touched.get(uid) || 0) < TOUCH_MS) return; this.touched.set(uid, t); const u = await this.soc(uid); u.seen = t; await this.put(uid, u); }
   async setPrivacy(uid: number, p: Partial<Privacy>) { return this.lock(async () => { const u = await this.soc(uid); if (p.lastSeen && ['all', 'friends', 'nobody'].includes(p.lastSeen)) u.privacy.lastSeen = p.lastSeen; if (typeof p.showOnline === 'boolean') u.privacy.showOnline = p.showOnline; if (p.dm && ['friends', 'nobody'].includes(p.dm)) u.privacy.dm = p.dm; await this.put(uid, u); return { ok: true as const, privacy: u.privacy }; }); }
   /** Görüntüleyenin göreceği durum: online | {minutes} | hidden. Gizlilik ve arkadaşlığa göre. */

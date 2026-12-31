@@ -5,7 +5,7 @@ import * as S from '@fi/shared';
 import { MatchEngine, buildSetup, simulateMatch, type Frame, type MatchConfig, type MatchEvent, type MatchResult, type Side, type TeamSetup } from '@fi/match-engine';
 import { api, getSess } from './online';
 import { useStore } from './store';
-import { getLang } from '../i18n';
+import { getLang, t as tx } from '../i18n';
 import { RemoteMatch } from './warNet';
 import { syncWarSquad } from './warSquad';
 import * as G from './state';
@@ -27,7 +27,7 @@ const ERR: Record<string, [string, string]> = {
   busy: ['Zaten devam eden bir maçın var.', 'You already have a match in progress.'], opp_busy: ['Rakibin şu an başka maçta.', 'Your opponent is in another match.'], opp_no_squad: ['Rakibinin kadrosu henüz hazır değil.', "Your opponent's squad is not ready."], chal_daily: ['Bugünkü davet sınırına ulaştın.', 'Daily invite limit reached.'], chal_peer: ['Bu kişiye bugün çok davet gönderdin.', 'Too many invites to this player today.'], chal_expired: ['Davetin süresi doldu.', 'Invite expired.'], pending: ['Bu kişiyle bekleyen bir davet var.', 'An invite is already pending.'], no_previous_match: ['Rövanş için önce bir maç oynanmalı.', 'Play a match first for a rematch.'], not_friends: ['Yalnız arkadaşlarına ve klan üyelerine davet gönderebilirsin.', 'You can invite only friends and clanmates.'], blocked: ['Engel nedeniyle yapılamaz.', 'Blocked.'],
   ended: ['Maç bitti.', 'The match is over.'], noUses: ['Bu maçta kullanım hakkın kalmadı.', 'No uses left.'], stale: ['Komut sırası eskidi; tekrar dene.', 'Command out of order; try again.'], bad_time: ['Bağlantı gecikti; tekrar dene.', 'Connection lag; try again.'], rate_limited: ['Çok hızlı; tekrar dene.', 'Too fast; try again.'], not_found: ['Maç artık aktif değil.', 'The match is no longer active.'], not_allowed: ['Bu işlem arenada kullanılamaz.', 'Not available in the arena.'], network: ['Sunucuya ulaşılamadı, tekrar dene.', 'Server unreachable, try again.'], few_youth: ['En az 7 genç futbolcu gerekli.', 'At least 7 youths are required.'],
 };
-export const errText = (e?: string) => { const x = ERR[e || '']; return x ? L(x[0], x[1]) : L('İşlem yapılamadı, tekrar dene.', 'Could not complete, try again.'); };
+export const errText = (e?: string) => { if (e && /^tmo_(active|none|half)$/.test(e)) return tx(`arena.m.e.${e}`); const x = ERR[e || '']; return x ? L(x[0], x[1]) : L('İşlem yapılamadı, tekrar dene.', 'Could not complete, try again.'); };
 
 // ---------- durum ----------
 export interface ArenaSt { st: any | null; tags: string[]; intro: any | null; err: string }
@@ -47,12 +47,12 @@ export async function claim(id: string): Promise<number> {
 export async function ready(): Promise<boolean> { if (!getSess()) return false; await syncWarSquad(true).catch(() => null); return true; }
 
 // ---------- sunucu maçı ----------
-export interface ArenaInfo { id: string; mode: string; phase: S.Phase; sig: S.SignalId[]; oppForm: string; myForm: string; chg: number; oppAi: boolean; oppAway: boolean; back: boolean; seq: number; a?: any; b?: any; scn?: string; diff?: S.Diff; goal?: S.ScnGoal; startScore?: [number, number] }
+export interface ArenaInfo { id: string; mode: string; phase: S.Phase; sig: S.SignalId[]; oppForm: string; myForm: string; chg: number; oppAi: boolean; oppAway: boolean; back: boolean; seq: number; a?: any; b?: any; oppTac?: S.ShowTac; pw?: { me: S.Lines; opp: S.Lines }; /** yalnız yönetici hesabına gelir */ yz?: boolean; tmo?: { me: number; opp: number | null; max: number }; brk?: { kind: 'prep' | 'tmo'; until: number; mine: boolean; me: boolean; opp: boolean } | null; scn?: string; diff?: S.Diff; goal?: S.ScnGoal; startScore?: [number, number] }
 export class ArenaMatch extends RemoteMatch {
-  kind = 'net' as const; ar: ArenaInfo | null = null; end: any = null; private sq = 0;
+  kind = 'net' as const; ar: ArenaInfo | null = null; end: any = null; /** maç sonu sıra ve lig */ rk: any = null; sides: any = null; private sq = 0;
   constructor(public id: string, onEv: (e: MatchEvent[]) => void, bump: () => void) { super({ warId: id, idx: 0 }, onEv, bump); }
   override get url() { return `/api/arena/m/${encodeURIComponent(this.id)}`; }
-  override take(d: any) { if (d.arena) { this.ar = { ...(this.ar || {}), ...d.arena }; this.sq = Math.max(this.sq, d.arena.seq || 0); } if (d.end) this.end = d.end; super.take(d); this.side = d.side ?? this.side; if (d.live === false) { this.ready = true; if (d.end?.score) this.score = d.end.score; this.done = true; } }
+  override take(d: any) { if (d.arena) { this.ar = { ...(this.ar || {}), ...d.arena }; this.sq = Math.max(this.sq, d.arena.seq || 0); } if (d.end) this.end = d.end; if (d.rk) this.rk = d.rk; if (d.sides) this.sides = d.sides; super.take(d); this.side = d.side ?? this.side; if (d.live === false) { this.ready = true; if (d.end?.score) this.score = d.end.score; this.done = true; } }
   override async act(a: any) { this.sq++; return super.act({ ...a, seq: this.sq, n: this.n }); }
   get tactic(): S.Tactics | undefined { return this.side ? this.tactics[this.side] : undefined; }
 }

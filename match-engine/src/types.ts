@@ -55,6 +55,7 @@ export interface Frame { ball: { x: number; y: number }; players: FramePlayer[];
 export type Command =
   | { type: 'tactics'; patch: Partial<Tactics> }
   | { type: 'formation'; id: string }
+  | { type: 'plan'; id?: string; patch?: Partial<Tactics>; free?: boolean }
   | { type: 'sub'; outId: string; inId: string; reason?: string }
   | { type: 'swap'; aId: string; bId: string }
   | { type: 'role'; playerId: string; role: RoleId }
