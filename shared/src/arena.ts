@@ -4,6 +4,8 @@ import { createRng, hashString } from './rng';
 import { generatePlayer } from './generator';
 import { getFormation } from './formations';
 import { ovrAt } from './ratings';
+import { PACKS, PACK_TYPES, type PackType } from './packs';
+import { TZ_OFFSET_MS, weekKey } from './v2/clanRules';
 import { DEFAULT_TACTICS, type Player, type Position, type Tactics } from './types';
 
 // ---------- ayarlar ----------
@@ -11,31 +13,39 @@ export type ArenaLeagueId = 'bronze' | 'silver' | 'gold' | 'diamond' | 'elite' |
 export interface ArenaLeague { id: ArenaLeagueId; tr: string; en: string; min: number }
 export type Diff = 'easy' | 'medium' | 'hard';
 export const DIFFS: Diff[] = ['easy', 'medium', 'hard'];
-export interface ArenaPrize { gold: number; diamonds: number }
+export interface ArenaPack { type: PackType; n: number }
+export interface ArenaPrize { gold: number; diamonds: number; packs: ArenaPack[] }
+/** Oyundaki GERÇEK paketler, değere göre (fiyat, sonra en yüksek GEN) büyükten küçüğe. Yeni paket tanımlanmaz. */
+export const packTiers = (): PackType[] => [...PACK_TYPES].sort((a, b) => PACKS[b].cost - PACKS[a].cost || PACKS[b].ovr[1] - PACKS[a].ovr[1]);
+const [TOP1, TOP2, TOP3] = packTiers();
 export interface ArenaCfg {
   version: number; enabled: boolean; /** gerçek maç süresi (sn) */ matchSec: number; /** gerçek rakip arama süresi (sn) */ searchSec: number; startDiff: number; maxDiff: number;
   /** Son 10 dereceli aramada en çok bu oranda yapay zekâ rakibi; aşılırsa gerçek rakip araması uzar (en çok 3 kat). */ aiPct: number;
   leagues: ArenaLeague[]; pts: { win: number; draw: number; loss: number }; /** Yapay zekâ maçlarından haftada en çok bu kadar sıralama puanı (0 = hiç) */ aiWeekPts: number; k: number;
-  paidPerDay: number; gold: { win: number; draw: number; loss: number }; scnPaidPerDay: number; scnGold: Record<Diff, number>; week: ArenaPrize[]; /** Haftalık sıralamaya girmek için en az gerçek rakipli maç */ weekMin: number;
+  paidPerDay: number; gold: { win: number; draw: number; loss: number }; scnPaidPerDay: number; scnGold: Record<Diff, number>; week: ArenaPrize[]; /** Haftalık ödül için en az geçerli (gerçek rakipli, dereceli) maç */ weekMin: number; /** haftalık ödül dağıtımı açık mı */ rewardOn: boolean; /** haftalık sıfırlama: gün (1 = pazartesi … 7 = pazar) ve saat, Türkiye saati */ resetDow: number; resetHour: number; /** ödül ayarı sürümü */ rv?: number;
   leaveMax: number; leaveCoolMin: number; /** Bağlantı koptuktan sonra asistanın devraldığı süre (sn) */ graceSec: number; /** Aynı iki oyuncu arasında günde en çok dereceli maç */ pairDay: number;
 }
 export const ARENA_DEFAULTS: ArenaCfg = {
   version: 1, enabled: true, matchSec: 150, searchSec: 20, startDiff: 3, maxDiff: 10, aiPct: 100,
   leagues: [{ id: 'bronze', tr: 'Bronz', en: 'Bronze', min: 0 }, { id: 'silver', tr: 'Gümüş', en: 'Silver', min: 1080 }, { id: 'gold', tr: 'Altın', en: 'Gold', min: 1180 }, { id: 'diamond', tr: 'Elmas', en: 'Diamond', min: 1300 }, { id: 'elite', tr: 'Elit', en: 'Elite', min: 1450 }, { id: 'empire', tr: 'İmparatorluk', en: 'Empire', min: 1620 }],
   pts: { win: 3, draw: 1, loss: 0 }, aiWeekPts: 0, k: 28, paidPerDay: 5, gold: { win: 150, draw: 75, loss: 40 }, scnPaidPerDay: 3, scnGold: { easy: 60, medium: 120, hard: 200 },
-  week: [{ gold: 5000, diamonds: 15 }, { gold: 3000, diamonds: 10 }, { gold: 1500, diamonds: 5 }], weekMin: 3, leaveMax: 3, leaveCoolMin: 15, graceSec: 10, pairDay: 3,
+  week: [{ gold: 5000, diamonds: 0, packs: [{ type: TOP1, n: 2 }, { type: TOP2, n: 1 }, { type: TOP3, n: 1 }] }, { gold: 3000, diamonds: 0, packs: [{ type: TOP1, n: 1 }, { type: TOP2, n: 1 }, { type: TOP3, n: 1 }] }, { gold: 1500, diamonds: 0, packs: [{ type: TOP2, n: 1 }, { type: TOP3, n: 1 }] }], weekMin: 10, rewardOn: true, resetDow: 1, resetHour: 0, leaveMax: 3, leaveCoolMin: 15, graceSec: 10, pairDay: 3,
 };
 const I = (v: any, lo: number, hi: number) => Number.isInteger(v) && v >= lo && v <= hi;
 export function validateArena(c: ArenaCfg): string[] {
   const e: string[] = []; const ck = (k: keyof ArenaCfg, lo: number, hi: number) => { if (!I(c[k], lo, hi)) e.push(k); };
-  if (typeof c.enabled !== 'boolean') e.push('enabled'); ck('matchSec', 120, 240); ck('searchSec', 5, 120); ck('startDiff', 1, 20); ck('maxDiff', 1, 30); if (c.maxDiff < c.startDiff) e.push('maxDiff'); ck('aiPct', 0, 100); ck('aiWeekPts', 0, 100); ck('k', 4, 80); ck('paidPerDay', 0, 50); ck('scnPaidPerDay', 0, 20); ck('weekMin', 1, 50); ck('leaveMax', 1, 20); ck('leaveCoolMin', 0, 1440); ck('graceSec', 5, 60); ck('pairDay', 1, 20);
+  if (typeof c.enabled !== 'boolean') e.push('enabled'); ck('matchSec', 120, 240); ck('searchSec', 5, 120); ck('startDiff', 1, 20); ck('maxDiff', 1, 30); if (c.maxDiff < c.startDiff) e.push('maxDiff'); ck('aiPct', 0, 100); ck('aiWeekPts', 0, 100); ck('k', 4, 80); ck('paidPerDay', 0, 50); ck('scnPaidPerDay', 0, 20); ck('weekMin', 1, 200); ck('resetDow', 1, 7); ck('resetHour', 0, 23); if (typeof c.rewardOn !== 'boolean') e.push('rewardOn'); ck('leaveMax', 1, 20); ck('leaveCoolMin', 0, 1440); ck('graceSec', 5, 60); ck('pairDay', 1, 20);
   const g3 = (o: any, ks: string[], hi: number) => !!o && ks.every((k) => I(o[k], 0, hi)); if (!g3(c.pts, ['win', 'draw', 'loss'], 20)) e.push('pts'); if (!g3(c.gold, ['win', 'draw', 'loss'], 20_000)) e.push('gold'); if (!g3(c.scnGold, DIFFS, 20_000)) e.push('scnGold');
-  if (!Array.isArray(c.week) || c.week.length !== 3 || c.week.some((x) => !g3(x, ['gold'], 1_000_000) || !g3(x, ['diamonds'], 5000))) e.push('week');
+  if (!Array.isArray(c.week) || c.week.length !== 3 || c.week.some((x) => !g3(x, ['gold'], 1_000_000) || !g3(x, ['diamonds'], 5000) || !Array.isArray(x.packs) || x.packs.length > 6 || x.packs.some((p) => !PACK_TYPES.includes(p?.type) || !I(p?.n, 1, 10)) || new Set(x.packs.map((p) => p.type)).size !== x.packs.length)) e.push('week');
   if (!Array.isArray(c.leagues) || c.leagues.length !== 6 || c.leagues.some((l, i) => l.id !== ARENA_DEFAULTS.leagues[i].id || !I(l.min, 0, 5000) || (i === 0 ? l.min !== 0 : l.min <= c.leagues[i - 1].min) || !String(l.tr || '').trim() || !String(l.en || '').trim())) e.push('leagues');
   return [...new Set(e)];
 }
 export const START_RATING = 1000;
 export const leagueFor = (rating: number, l: ArenaLeague[] = ARENA_DEFAULTS.leagues): ArenaLeague => { let r = l[0]; for (const x of l) if (rating >= x.min) r = x; return r; };
+/** Haftalık sıfırlama: tam BİR lig aşağı (ligin içindeki yeri korunur); en alt lig değişmez. */
+export function demote(rating: number, l: ArenaLeague[]): number { const i = l.findIndex((x) => x.id === leagueFor(rating, l).id); if (i <= 0) return rating; return l[i - 1].min + Math.min(rating - l[i].min, l[i].min - l[i - 1].min - 1); }
+/** Verilen andan sonraki ilk sıfırlama anı (Türkiye saati). */
+export function nextReset(t: number, dow: number, hour: number): number { const c = (weekKey(t) * 7 - 3) * 86_400_000 - TZ_OFFSET_MS + ((dow - 1) * 24 + hour) * 3_600_000; return c > t ? c : c + 7 * 86_400_000; }
 /** Beceri derecesi değişimi: rakibin derecesi + takım gücü farkı beklentiyi belirler (Elo). */
 export function ratingDelta(k: number, me: { rating: number; power: number }, opp: { rating: number; power: number }, res: 1 | 0.5 | 0): number {
   const d = opp.rating - me.rating + (opp.power - me.power) * 12; const exp = 1 / (1 + Math.pow(10, d / 400)); const x = Math.round(k * (res - exp)); return res === 1 ? Math.max(1, x) : res === 0 ? Math.min(-1, x) : x;

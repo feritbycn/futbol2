@@ -5,7 +5,16 @@ import { api, getSess } from './online';
 export interface SplashClan { rank: number; id: number; name: string; tag: string; crest: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export interface SplashUser { clanId?: number; rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export interface SplashMe { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null; score?: number } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null; score?: number } }
-export interface SplashData { at: number; weekEndsAt?: number; calc?: boolean; aiLabels?: boolean; serverAt?: number; clans: SplashClan[]; users: SplashUser[]; me: SplashMe | null }
+/** V4.3.261: Online Arena haftalık ilk 3 (bireysel ve klan sıralamasından ayrı). */
+export interface SplashArenaRow { rank: number; uid: number; name: string; cr: any; pts: number; league: string; lgTr: string; lgEn: string; champ: boolean }
+export interface SplashArena { endAt: number; rows: SplashArenaRow[]; me: { rank: number | null; pts: number; league: string; lgTr: string; lgEn: string } | null }
+const LG = new Set(['bronze', 'silver', 'gold', 'diamond', 'elite', 'empire']);
+const crOf = (c: any) => (c && typeof c === 'object' && Array.isArray(c.colors) && c.colors.length === 2 && c.colors.every((x: any) => /^#[0-9a-fA-F]{3,8}$/.test(String(x))) ? { colors: [c.colors[0], c.colors[1]], emblem: { shape: num(c.emblem?.shape), icon: num(c.emblem?.icon), pattern: num(c.emblem?.pattern) }, ...(typeof c.logo === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(c.logo) ? { logo: c.logo } : {}) } : null);
+export function normArena(a: any): SplashArena | null {
+  if (!a || typeof a !== 'object' || !Array.isArray(a.rows)) return null; const lg = (x: any) => ({ league: LG.has(x.league) ? x.league : 'bronze', lgTr: str(x.lgTr, 24), lgEn: str(x.lgEn, 24) });
+  return { endAt: num(a.endAt), rows: a.rows.slice(0, 3).filter((r: any) => r && typeof r.name === 'string').map((r: any, i: number) => ({ rank: num(r.rank) || i + 1, uid: num(r.uid), name: str(r.name, 40), cr: crOf(r.cr), pts: num(r.pts), champ: r.champ === true, ...lg(r) })), me: a.me && typeof a.me === 'object' ? { rank: a.me.rank == null ? null : num(a.me.rank), pts: num(a.me.pts), ...lg(a.me) } : null };
+}
+export interface SplashData { arena?: SplashArena | null; at: number; weekEndsAt?: number; calc?: boolean; aiLabels?: boolean; serverAt?: number; clans: SplashClan[]; users: SplashUser[]; me: SplashMe | null }
 
 export const CACHE_KEY = 'fi.splashrank.v1';
 const CACHE_MAX_AGE = 30 * 24 * 3600_000; // bir aydan eski kayıt gösterilmez
@@ -22,18 +31,18 @@ export function normalize(raw: any): SplashData | null {
   const users: SplashUser[] = raw.users.slice(0, 10).filter((r: any) => r && typeof r.name === 'string').map((r: any, i: number) => ({ rank: num(r.rank) || i + 1, id: num(r.id), name: str(r.name, 40), tag: str(r.tag, 5), avatar: str(r.avatar, 4), score: num(r.score), delta: dlt(r.delta), ...simOf(r) }));
   let me: SplashMe | null = null;
   if (raw.me && typeof raw.me === 'object') { const c = raw.me.clan, u = raw.me.user || {}; me = { clan: c && typeof c.name === 'string' ? { id: num(c.id), name: str(c.name, 40), tag: str(c.tag, 5), crest: str(c.crest, 8), rank: c.rank == null ? null : num(c.rank), delta: dlt(c.delta), ...(c.score != null ? { score: num(c.score) } : {}) } : null, user: { rank: u.rank == null ? null : num(u.rank), name: str(u.name, 40), avatar: str(u.avatar, 4), delta: dlt(u.delta), ...(u.score != null ? { score: num(u.score) } : {}) } }; }
-  const calc = raw.calculating === true; return { at: num(raw.at) || Date.now(), calc: calc || undefined, weekEndsAt: calc ? undefined : (num(raw.weekEndsAt) || undefined), aiLabels: raw.aiLabels === true, clans, users, me };
+  const calc = raw.calculating === true; return { at: num(raw.at) || Date.now(), calc: calc || undefined, weekEndsAt: calc ? undefined : (num(raw.weekEndsAt) || undefined), aiLabels: raw.aiLabels === true, clans, users, me, arena: normArena(raw.arena) };
 }
 
 const ME_KEY = 'fi.splashrank.me.v1';
 /** Önbellek: genel sıralama kullanıcıdan bağımsız; "kendi sıram" ayrı anahtarda ve YALNIZ aynı kullanıcı kimliğiyle okunur (başka hesabın verisi sızmaz). */
 export function readCache(now = Date.now(), uid: number | null = getSess()?.id ?? null): SplashData | null {
-  try { const d = normalize(JSON.parse(localStorage.getItem(CACHE_KEY) || 'null')); if (!d || now - d.at > CACHE_MAX_AGE) return null; d.me = null;
+  try { const d = normalize(JSON.parse(localStorage.getItem(CACHE_KEY) || 'null')); if (!d || now - d.at > CACHE_MAX_AGE) return null; d.me = null; if (d.arena) { d.arena.me = null; if (d.arena.endAt && now >= d.arena.endAt) d.arena = null; /* biten haftanın eski listesi yeni haftaymış gibi gösterilmez */ }
     if (uid != null) { const m = JSON.parse(localStorage.getItem(ME_KEY) || 'null'); if (m && m.uid === uid) d.me = normalize({ clans: [], users: [], me: m.me })?.me ?? null; }
     return d; } catch { return null; }
 }
 export function writeCache(d: SplashData, uid: number | null = getSess()?.id ?? null) {
-  try { if (d.calc) { localStorage.removeItem(CACHE_KEY); return; } localStorage.setItem(CACHE_KEY, JSON.stringify({ ...d, me: null })); if (d.me && uid != null) localStorage.setItem(ME_KEY, JSON.stringify({ uid, me: d.me })); } catch { /* depolama kapalı */ }
+  try { if (d.calc) { localStorage.removeItem(CACHE_KEY); return; } localStorage.setItem(CACHE_KEY, JSON.stringify({ ...d, me: null, arena: d.arena ? { ...d.arena, me: null } : null })); if (d.me && uid != null) localStorage.setItem(ME_KEY, JSON.stringify({ uid, me: d.me })); } catch { /* depolama kapalı */ }
 }
 
 export type SplashState = { data: SplashData | null; stale: boolean; staleAt: number | null };

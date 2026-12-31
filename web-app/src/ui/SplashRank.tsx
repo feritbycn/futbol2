@@ -63,6 +63,15 @@ function WeekLeft({ endsAt, at }: { endsAt?: number; at: number }) {
   return <div className="sp3-wk" aria-live="off">{L('Haftalık sıralama yenilenmesine', 'Weekly ranking resets in')}: <b>{c.d} {L('gün', 'd')} {c.h} {L('saat', 'h')} {c.m} {L('dk', 'm')}</b></div>;
 }
 
+/** V4.3.261: Online Arena bölümü — ilk 3, takım logosu, puan, lig, kendi sıram ve sıfırlamaya kalan süre. */
+function ArenaPanel({ a, at }: { a: R.SplashArena; at: number }) {
+  const [now, setNow] = useState(() => Date.now()); const off = useRef(Date.now() - at); useEffect(() => { const i = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(i); }, []); const c = R.countdown(a.endAt, now - (Math.abs(off.current) < 3600_000 ? 0 : off.current)); const lg = (x: { lgTr: string; lgEn: string }) => L(x.lgTr, x.lgEn);
+  return <section className="sp3-panel a" aria-label={L('ONLINE ARENA SIRALAMASI', 'ONLINE ARENA RANKING')}><div className="sp3-fr"><div className="sp3-head"><img className="sp3-hicon" src="./assets/arena/01_online_arena.png" alt="" /><h2>{L('ONLINE ARENA SIRALAMASI', 'ONLINE ARENA RANKING')}</h2></div>
+    <ol className="sp3-list">{a.rows.length ? a.rows.map((r) => <li key={r.uid || r.rank} className={`sp3-row ${R.tierOf(r.rank)}`} data-rank={r.rank}><span className="sp3-ring" aria-hidden /><span className="sp3-in"><span className="sp3-aura" aria-hidden /><span className="sp3-shine" aria-hidden /><span className="sp3-rk"><Laurel /><b>{r.rank}</b></span><span className="sp3-aem">{r.cr ? <Emblem club={r.cr} size={24} /> : <span className="sp3-ini" aria-hidden>{(r.name || '?').trim().charAt(0).toUpperCase()}</span>}</span><span className="sp3-tx"><span className="sp3-nm"><span className="sp3-nmt">{r.name}</span></span><span className="sp3-sc"><b>{R.fmtScore(r.pts)}</b> {L('puan', 'pts')}<em className={`sp3-alg l-${r.league}`}>{lg(r)}</em></span></span></span></li>) : <li className="sp3-empty">{L('Bu hafta ilk dereceli maçı sen oyna!', 'Play the first ranked match of the week!')}</li>}</ol>
+    <div className="sp3-ame">{a.me ? <><span>{L('Senin Sıran', 'Your Rank')}: <b>{a.me.rank ? `#${a.me.rank} · ${R.fmtScore(a.me.pts)} ${L('puan', 'pts')}` : L('henüz yok', 'none yet')}</b></span><em className={`sp3-alg l-${a.me.league}`}>{lg(a.me)}</em></> : <span>{L('Arenaya girmek için oturum aç', 'Sign in to enter the arena')}</span>}</div>{c && <div className="sp3-awk">{L('Sıfırlanmaya', 'Resets in')}: <b>{c.d} {L('gün', 'd')} {c.h} {L('saat', 'h')} {c.m} {L('dk', 'm')}</b></div>}
+  </div></section>;
+}
+
 export function SplashRank() {
   const [st, setSt] = useState<R.SplashState>(() => R.initialState()); const [tried, setTried] = useState(false); const [alt, setAlt] = useState(0);
   const [lay, setLay] = useState(() => R.layoutFor(innerWidth, innerHeight)); const root = useRef<HTMLDivElement>(null);
@@ -79,7 +88,7 @@ export function SplashRank() {
   useEffect(() => { // arka plana geçince animasyonları durdur; dönünce sürdür
     const f = () => root.current?.classList.toggle('paused', document.hidden); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
   }, []);
-  useEffect(() => { if (lay !== 'alt') return; const t = setInterval(() => setAlt((x) => 1 - x), 4500); return () => clearInterval(t); }, [lay]);
+  useEffect(() => { if (lay !== 'alt') return; const t = setInterval(() => setAlt((x) => 1 - x), 1800); return () => clearInterval(t); }, [lay]);
 
   const d = st.data; const sess = getSess(); const me = d?.me;
   const staleTxt = st.stale ? R.staleLabel(st.staleAt, getLang()) : '';
@@ -89,13 +98,14 @@ export function SplashRank() {
   const userFoot = me ? <div className="sp3-me u">{save?.club ? <span className="sp3-ownem"><Emblem club={save.club} size={26} /></span> : <Logo kind="user" id={avatarId(me.user.avatar)} name={me.user.name || '?'} />}<span className="sp3-met"><span>{L('Senin Sıralaman', 'Your Rank')}: <b>{save?.club?.name || me.user.name || ''}</b></span><span className="sp3-mer">{me.user.rank ? <><b>#{me.user.rank}</b>{me.user.score != null && <> · {me.user.score} {L('puan', 'pts')}</>}<Delta d={me.user.delta} /></> : d?.calc ? L('Puanlar hesaplanıyor', 'Calculating points') : L('Sıralamada henüz yoksun', 'Not ranked yet')}</span></span></div>
     : <div className="sp3-me u plain"><span className="sp3-met"><span>{sess ? L('Sıralama bilgin alınamadı', 'Your rank is unavailable') : L('Sıralamaya girmek için çevrimiçi giriş yap', 'Sign in online to enter the rankings')}</span></span></div>;
   const emptyMsg = <li className="sp3-empty">{tried && !d ? L('Sıralama verisi alınamadı. İnternet bağlantısı gelince burada görünecek.', 'Rankings could not be loaded. They will appear once you are online.') : L('Henüz sıralama kaydı yok.', 'No ranking records yet.')}</li>;
-  return <div ref={root} className={`sp3-rank fx-${fx} lay-${lay} alt-${alt}`} data-lay={lay} data-fx={fx}>
+  return <div ref={root} className={`sp3-rank fx-${fx} lay-${lay} alt-${alt}${d?.arena ? ' duo' : ''}`} data-lay={lay} data-fx={fx}>
     <Panel side="l" head={L('KLAN SIRALAMASI', 'CLAN RANKING')} sub={L('HAFTALIK EN GÜÇLÜ KLANLAR', 'WEEKLY STRONGEST CLANS')} icon={<HeadClan />} foot={<>{staleTxt && <div className="sp3-stale">{staleTxt}</div>}{!d?.calc && d?.weekEndsAt && <WeekLeft endsAt={d.weekEndsAt} at={d.at} />}{clanFoot}</>}>
       {d?.calc ? <li className="sp3-calc"><CalcPanel scope="clan" /></li> : d && d.clans.length > 0 ? d.clans.map((c) => <Row ct={c.rank <= 3 ? c.rank : undefined} labels={!!d?.aiLabels} key={c.id || c.rank} tier={R.tierOf(c.rank)} rank={c.rank} kind="clan" logo={crestId(c.crest)} tag={c.tag} name={c.name} score={c.score} delta={c.delta} sim={c.sim ? (c.logo || '') : null} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
     </Panel>
     <Panel side="r" head={L('BİREYSEL SIRALAMA', 'INDIVIDUAL RANKING')} sub={L('HAFTANIN EN İYİ MENAJERLERİ', "THIS WEEK'S BEST MANAGERS")} icon={<HeadCup />} foot={<>{staleTxt && <div className="sp3-stale">{staleTxt}</div>}{userFoot}</>}>
-      {d?.calc ? <li className="sp3-calc"><CalcPanel scope="user" /></li> : d && d.users.length > 0 ? d.users.map((u) => <Row ct={u.clanId ? d.clans.find((c) => c.id === u.clanId && c.rank <= 3)?.rank : undefined} labels={!!d?.aiLabels} key={u.id || u.rank} tier={R.tierOf(u.rank)} rank={u.rank} kind="user" logo={avatarId(u.avatar)} tag={u.tag} name={u.name} score={u.score} delta={u.delta} sim={u.sim ? (u.logo || '') : null} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
+      {d?.calc ? <li className="sp3-calc"><CalcPanel scope="user" /></li> : d && d.users.length > 0 ? (d.arena ? d.users.slice(0, 5) : d.users).map((u) => <Row ct={u.clanId ? d.clans.find((c) => c.id === u.clanId && c.rank <= 3)?.rank : undefined} labels={!!d?.aiLabels} key={u.id || u.rank} tier={R.tierOf(u.rank)} rank={u.rank} kind="user" logo={avatarId(u.avatar)} tag={u.tag} name={u.name} score={u.score} delta={u.delta} sim={u.sim ? (u.logo || '') : null} />) : empty || tried ? emptyMsg : <li className="sp3-empty sp3-skel">{L('Sıralama yükleniyor…', 'Loading rankings…')}</li>}
     </Panel>
+    {d?.arena && <ArenaPanel a={d.arena} at={d.at} />}
   </div>;
 }
 

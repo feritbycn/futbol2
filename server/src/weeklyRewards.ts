@@ -7,7 +7,7 @@ import type { ClanService } from './clan';
 
 export interface WrCfg { version: number; enabled: boolean; user: { gold: number; diamonds: number; pack: 'premium' | 'gold' | 'silver' }[]; clan: { treasury: number; diamondsPerMember: number }[]; /** Klan üye ödülü şartları: hafta bitiminde en az bu kadar gündür üye olmak ve o hafta en az bu kadar klan savaşına katılmak. simEligible: yapay zekâ klanları ödül sırasına girer. */ minDays: number; minWars: number; simEligible: boolean; /** V4.3.237: klan kasa altını yeni dengeyle kaydedildi; işaret yoksa eski kayıttaki kasa tutarı yeni değerlerle okunur. */ clanGoldV?: 2 }
 export const WR_DEFAULTS: WrCfg = { version: 1, enabled: true, minDays: 3, minWars: 1, simEligible: true, user: [{ gold: 250_000, diamonds: 100, pack: 'premium' }, { gold: 150_000, diamonds: 60, pack: 'gold' }, { gold: 75_000, diamonds: 30, pack: 'silver' }], clan: [{ treasury: S.WEEKLY_CLAN_GOLD[0], diamondsPerMember: 30 }, { treasury: S.WEEKLY_CLAN_GOLD[1], diamondsPerMember: 20 }, { treasury: S.WEEKLY_CLAN_GOLD[2], diamondsPerMember: 10 }] };
-export interface WrItem { id: string; wk: number; scope: 'user' | 'clan'; rank: number; gold: number; diamonds: number; pack?: string; clan?: string; tag?: string; crest?: string; state: 'granted' | 'claimed'; at: number; claimedAt?: number; /** V4.3.21: moderatör haftalık performans ödülü (aynı alma sistemi). */ kind?: 'mod' | 'arena'; score?: number }
+export interface WrItem { id: string; wk: number; scope: 'user' | 'clan'; rank: number; gold: number; diamonds: number; pack?: string; clan?: string; tag?: string; crest?: string; state: 'granted' | 'claimed'; at: number; claimedAt?: number; /** V4.3.21: moderatör haftalık performans ödülü (aynı alma sistemi). */ kind?: 'mod'; score?: number }
 const num = (v: any, hi = 1e9) => Number.isInteger(v) && v >= 0 && v <= hi;
 
 export class WeeklyRewards {
@@ -50,8 +50,6 @@ export class WeeklyRewards {
   }
   /** Moderatör haftalık ödülü: hafta başına tek kayıt (id sabit); ödül yatırılmaz, oyuncu 'Ödülü Al' ile alır. */
   async grantMod(uid: number, wk: number, gold: number, score: number): Promise<boolean> { return this.grant(uid, { id: `modw:${wk}`, wk, scope: 'user', rank: 0, gold, diamonds: 0, state: 'granted', at: this.now(), kind: 'mod', score }); }
-  /** V4.3.260: Arena haftalık ilk üç ödülü — aynı kayıt ve aynı 'Ödülü Al' akışı; genel haftalık sıralama hesabına dokunmaz. */
-  async grantArena(uid: number, wk: number, rank: number, gold: number, diamonds: number): Promise<boolean> { if (gold <= 0 && diamonds <= 0) return false; return this.grant(uid, { id: `arw:${wk}`, wk, scope: 'user', rank, gold, diamonds, state: 'granted', at: this.now(), kind: 'arena' }); }
   async list(uid: number): Promise<WrItem[]> { return ((await this.store.kvGet(`wkrew:u:${uid}`)) as WrItem[] | undefined) || []; }
   /** Atomik: yalnız 'granted' → 'claimed'; ikinci istek ödülü tekrar vermez. İstemci bakiyeyi yalnız başarılı yanıtta bir kez uygular. */
   async claim(uid: number, id: string): Promise<{ ok: true; item: WrItem } | { error: string }> {

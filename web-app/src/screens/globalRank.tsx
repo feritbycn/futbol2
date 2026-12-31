@@ -3,8 +3,10 @@ import { ClanSearchBar } from './clanCenter';
 import { RoleTag } from '../ui/RoleTag';
 import { CalcPanel } from '../ui/CalcArt';
 import React, { useCallback, useEffect, useState } from 'react';
-import { getLang } from '../i18n';
-import { api } from '../game/online';
+import { getLang, t } from '../i18n';
+import { Rank as ArenaRank } from './arena';
+import { NeedNet } from './arenaUi';
+import { api, getSess } from '../game/online';
 import { Page } from './main';
 import { useStore } from '../game/store';
 import { SponsorStrip } from '../ui/SponsorStrip';
@@ -46,7 +48,7 @@ function LastWeekClans({ lw, scope = 'clan' }: { lw: any; scope?: 'clan' | 'user
     <p className="sm mut">{L('Bu sonuçlar sunucuda arşivlenmiştir; yeni haftanın puanlarından etkilenmez.', 'These results are archived server-side and unaffected by the new week.')}</p></>;
 }
 export function GlobalRankScreen() {
-  const q = ''; const pr: any = useStore((x) => x.params); const [scope, setScope] = useState<'clan' | 'user'>(pr?.scope === 'clan' ? 'clan' : 'user'); const [page, setPage] = useState(1); const [d, setD] = useState<any>(null); const [err, setErr] = useState(''); const [wk, setWk] = useState<{ endsAt: number; serverNow: number; at: number } | null>(null); const [tick, setTick] = useState(0); const [sub, setSub] = useState<'cur' | 'last'>('cur'); const [lw, setLw] = useState<any>(null);
+  const q = ''; const pr: any = useStore((x) => x.params); const [scope, setScope] = useState<'clan' | 'user'>(pr?.scope === 'clan' ? 'clan' : 'user'); const [ar, setAr] = useState(pr?.scope === 'arena'); const [page, setPage] = useState(1); const [d, setD] = useState<any>(null); const [err, setErr] = useState(''); const [wk, setWk] = useState<{ endsAt: number; serverNow: number; at: number } | null>(null); const [tick, setTick] = useState(0); const [sub, setSub] = useState<'cur' | 'last'>('cur'); const [lw, setLw] = useState<any>(null);
   useEffect(() => { api('GET', '/api/rank/week').then((r) => { if (r.ok) setWk({ endsAt: (r.data as any).endsAt, serverNow: (r.data as any).serverNow, at: Date.now() }); }); }, []);
   useEffect(() => { const i = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(i); }, []);
   const seq = React.useRef(0);
@@ -57,9 +59,10 @@ export function GlobalRankScreen() {
   useEffect(() => { let off = false; void api('GET', `/api/rank/lastweek?scope=${scope}`).then((r: any) => { if (!off && r.ok) setLw(r.data); }); return () => { off = true; }; }, [scope, calcOn]);
   /* hesaplama sürerken dakikada bir yoklanır; bitince iki sekme de kendiliğinden yenilenir */ useEffect(() => { if (!calcOn) return; const i = setInterval(() => void load(), 60_000); return () => clearInterval(i); }, [calcOn, load]);
   const remain = wk ? wk.endsAt - (wk.serverNow + (Date.now() - wk.at)) : null; // sunucu saatine bağlı kalan süre
-  const subTabs = <div className="seg grk-sub" role="tablist" aria-label={L('Sıralama dönemi', 'Ranking period')}>{([['cur', L('Bu Hafta', 'This week')], ['last', L('Geçen Hafta', 'Last week')]] as const).map(([k, lb]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{lb}</button>)}</div>;
+  const subTabs = ar ? undefined : <div className="seg grk-sub" role="tablist" aria-label={L('Sıralama dönemi', 'Ranking period')}>{([['cur', L('Bu Hafta', 'This week')], ['last', L('Geçen Hafta', 'Last week')]] as const).map(([k, lb]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{lb}</button>)}</div>;
   return <Page title={L('Haftalık Sıralama', 'Weekly Ranking')} back right={subTabs}>
-    <div className="seg" style={{ marginBottom: 5 }} role="tablist">{(['user', 'clan'] as const).map((s) => <button key={s} role="tab" aria-selected={scope === s} className={scope === s ? 'on' : ''} style={{ minHeight: 34, fontSize: 13 }} onClick={() => { if (s === scope) return; setScope(s); setPage(1); setD(null); }}>{s === 'clan' ? L('Klanlar', 'Clans') : L('Bireysel', 'Individual')}</button>)}</div>
+    <div className="seg" style={{ marginBottom: 5 }} role="tablist">{(['user', 'clan'] as const).map((s) => <button key={s} role="tab" aria-selected={!ar && scope === s} className={!ar && scope === s ? 'on' : ''} style={{ minHeight: 34, fontSize: 13 }} onClick={() => { setAr(false); if (s === scope) return; setScope(s); setPage(1); setD(null); }}>{s === 'clan' ? L('Klanlar', 'Clans') : L('Bireysel', 'Individual')}</button>)}<button role="tab" aria-selected={ar} className={ar ? 'on' : ''} style={{ minHeight: 34, fontSize: 13 }} onClick={() => setAr(true)}>{t('arena.title')}</button></div>
+    {ar ? <div className="aro span2" data-testid="rank-arena">{getSess() ? <ArenaRank /> : <NeedNet />}</div> : <>
     {scope === 'clan' && <ClanSearchBar />}
     <div className="grk-all">{sub === 'last' ? <LastWeekClans lw={lw} scope={scope} /> : <>
     <SponsorStrip slot={scope === 'clan' ? 'weeklyRankClan' : 'weeklyRankUser'} compact />
@@ -75,6 +78,6 @@ export function GlobalRankScreen() {
       {d.rows.length === 0 && <div className="card sm mut">{L('Bu hafta henüz puan yok.', 'No points yet this week.')}</div>}
       <div className="card row2" style={{ justifyContent: 'center', gap: 12 }}><button className="btn sm sec" style={{ minHeight: 44 }} disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button><span className="sm">{page}/{Math.max(1, Math.ceil(d.total / d.size))}</span><button className="btn sm sec" style={{ minHeight: 44 }} disabled={page * d.size >= d.total} onClick={() => setPage(page + 1)}>›</button></div>
       <p className="sm mut">{L('Haftalık puan yalnız sunucuda doğrulanan maç/görev/turnuva olaylarından gelir. Satın alma, yönetici bakiye değişimi ve test ilerlemesi puan vermez. Eşitlikte galibiyet, sonra kayıt sırası.', 'Weekly points come only from server-verified match/task/tournament events. Purchases, admin balance changes and test progress give no points. Ties: wins, then id.')}</p></>}
-    </>}</div>
+    </>}</div></>}
   </Page>;
 }

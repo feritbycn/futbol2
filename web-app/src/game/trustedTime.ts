@@ -16,6 +16,7 @@ export function trustedNow(): number {
   let t: number;
   if (anchor) t = anchor.srv + (perf() - anchor.perf);
   else { const sv = saved(); t = sv && Number.isFinite(sv.srv) ? sv.srv + Math.max(0, RD.now() - sv.wall) : RD.now(); }
+  t = Math.floor(t); /* V4.3.261: gerçek Date.now gibi tam sayı; kesirli ms işlem kimliklerine nokta karıştırıp istekleri geçersiz kılıyordu */
   if (t < lastOut) t = lastOut; lastOut = t; return t;
 }
 /** Telefon saati − güvenilir saat (ms). Pozitif = telefon ileri. Hiç eşitleme yoksa 0. */

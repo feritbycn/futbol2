@@ -21,7 +21,7 @@ export const PAGE_MAX = 50;
 export interface SplashClan { rank: number; id: number; name: string; tag: string; crest: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export interface SplashUser { clanId?: number; rank: number; id: number; name: string; tag: string; avatar: string; score: number; delta: number | null; sim?: boolean; logo?: string }
 export const CALC_MS = 180 * 60_000; // hafta dönümü sonrası 3 saatlik "puanlar hesaplanıyor" penceresi (sunucu saatine bağlı; sunucu yeniden başlasa da hafta sınırından türetilir)
-export interface SplashData { at: number; weekEndsAt?: number; calculating?: boolean; showSim?: boolean; aiLabels?: boolean; clans: SplashClan[]; users: SplashUser[]; me: { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null; score?: number } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null; score?: number } } | null }
+export interface SplashData { arena?: any | null; at: number; weekEndsAt?: number; calculating?: boolean; showSim?: boolean; aiLabels?: boolean; clans: SplashClan[]; users: SplashUser[]; me: { clan: { id: number; name: string; tag: string; crest: string; rank: number | null; delta: number | null; score?: number } | null; user: { rank: number | null; name: string; avatar: string; delta: number | null; score?: number } } | null }
 type Raw = { sim?: boolean; logo?: string; simId?: string; clubName?: string; id: number; name: string; score: number; sub: number; tag?: string; crest?: string; lvl?: number; members?: number; clan?: RowClan; club?: Row['club'] };
 export interface Sources { stadium?: (clanId: number) => Promise<{ level: number; capacity: number; value: number } | null>; power?: (uid: number) => Promise<number>; seats?: (clanId: number) => Promise<number>; simMembers?: (sid: string) => Promise<number> }
 
@@ -134,6 +134,7 @@ export class GlobalRank {
   /** GEÇİCİ ÖNİZLEME: açılış panelinde sıralaması boş kalan (puanı olmayan) mevcut klan/menajerleri 0 puanla listeye ekler; tasarımı görmek içindir.
    *  Kapatmak için sunucu ortamında SPLASH_PREVIEW=0. Banlı hesap listelenmez; sıralama puanı/ödülü etkilemez, kaydedilmez. */
   previewFill = process.env.SPLASH_PREVIEW !== '0';
+  /** V4.3.261: Online Arena haftalık ilk 3 (ayrı sıralama; bu servisin puanlarına karışmaz). */ arena?: (uid: number | null) => Promise<any | null>;
   async splash(uid: number | null): Promise<SplashData> {
     const t = this.now(); const SNAP = 24 * 3600_000; const acfg = this.ai ? await this.ai.cfg().catch(() => null) : null;
     const showSim = !!(this.ai && acfg && acfg.aiActive !== false && acfg.showOnSplash !== false); const N = Math.max(1, Math.min(10, Number(acfg?.splashCount) || 10));
@@ -157,7 +158,7 @@ export class GlobalRank {
       const mine = async (scope: Scope) => { try { const m: any = await this.board(uid, { scope, cat: 'sport', period: 'wk', size: 5, ai: showSim }); const me = m?.me; if (!me || calcOn || !(me.score > 0)) return { rank: null as number | null, score: 0 }; const rk = showSim ? (me.generalRank ?? me.rank) : me.rank; return { rank: typeof rk === 'number' && rk > 0 ? rk : null, score: me.score as number }; } catch { return { rank: null as number | null, score: 0 }; } };
       const mc = cl && !cr ? await mine('clan') : null; const mu = !ur ? await mine('user') : null;
       me = { clan: cl ? { id: cl.id, name: cl.name, tag: cl.tag, crest: cl.crest || '', rank: cr ? cr.rank : mc?.rank ?? null, delta: cr ? delta('clan', cl.id, cr.rank) : null, ...(cr ? { score: cr.score } : mc && mc.rank ? { score: mc.score } : {}) } : null, user: { rank: ur ? ur.rank : mu?.rank ?? null, name: await shown(uid, u?.username || ''), avatar: ((await this.store.kvGet(`avatar:${uid}`)) as string | undefined) || '', delta: ur ? delta('user', uid, ur.rank) : null, ...(ur ? { score: ur.score } : mu && mu.rank ? { score: mu.score } : {}) } }; }
-    return { at: t, ...(calcOn ? { calculating: true } : { weekEndsAt: this.weekInfo().endsAt }), showSim, aiLabels: !!acfg?.aiLabels, clans, users, me };
+    return { at: t, ...(calcOn ? { calculating: true } : { weekEndsAt: this.weekInfo().endsAt }), showSim, aiLabels: !!acfg?.aiLabels, clans, users, me, arena: this.arena ? await this.arena(uid).catch(() => null) : null };
   }
   // ───────── V4.0.7 Aşama 8: sade haftalık sıralama (yalnız doğrulanmış sunucu olaylarından gelen haftalık sportif puan) ─────────
   /** Haftanın sınırı: Europe/Istanbul pazartesi 00:00 (depolama UTC ms). Sınır S.weekKey ile aynı kaynaktan bulunur; ayrı saat kuralı yoktur. */
