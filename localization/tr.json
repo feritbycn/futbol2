@@ -2403,5 +2403,7 @@
   "arena.m.d.attackSide.both": "İki kanadı da kullan.",
   "arena.m.d.attackSide.center": "Ortadan hücum et.",
   "arena.m.d.counter.on": "Kontra atağı kolla.",
-  "arena.m.d.timeWasting.on": "Skoru korumak için zamanı kullan."
+  "arena.m.d.timeWasting.on": "Skoru korumak için zamanı kullan.",
+  "arena.m.mixed": "Sıralamada gerçek oyuncuların yanında yapay zekâ takımları da yer alır. Haftalık ödül, kupa ve unvan yalnız gerçek oyunculara, kendi aralarındaki sıraya göre verilir.",
+  "arena.m.realRank": "Ödül sıran (gerçek oyuncular arasında)"
 }

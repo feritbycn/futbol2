@@ -1,12 +1,12 @@
 import { Emblem } from './common';
 import { teamLogoPath } from '@fi/shared';
-// V3.11 premium açılış: sol = global klan sıralaması, sağ (V4.3.266) = Online Arena haftalık ilk 10 gerçek oyuncu. Panel içeriği DİNAMİKTİR (sunucu verisi/önbellek); isim/puan/sıra arka plan görseline gömülü değildir.
+// V3.11 premium açılış: sol = global klan sıralaması, sağ (V4.3.266) = Online Arena haftalık ilk 10 (oyun içi listeyle aynı). Panel içeriği DİNAMİKTİR (sunucu verisi/önbellek); isim/puan/sıra arka plan görseline gömülü değildir.
 import { CalcPanel } from './CalcArt';
 import React, { useEffect, useRef, useState } from 'react';
 import { getLang } from '../i18n';
 import { asset } from './card';
 import { FlagImg } from './Flag';
-import { CLAN_CRESTS } from './common';
+import { CLAN_CRESTS, Crest } from './common';
 import { getSess, api } from '../game/online';
 import { useStore } from '../game/store';
 import * as R from '../game/splashRank';
@@ -66,7 +66,7 @@ function WeekLeft({ endsAt, at, label }: { endsAt?: number; at: number; label?: 
 function ArenaRow({ r }: { r: R.SplashArenaRow }) {
   const tier = R.tierOf(r.rank); const top = tier !== 'plain';
   return <li className={`sp3-row ${tier}`} data-rank={r.rank} data-tier={tier}>{top && <span className="sp3-ring" aria-hidden />}<span className="sp3-in">{top && <span className="sp3-aura" aria-hidden />}{top && <span className="sp3-shine" aria-hidden />}<Sparks tier={tier} /><span className="sp3-rk">{top && <Laurel />}<b>{r.rank}</b></span>
-    <span className="sp3-lg sp3-aem">{r.cr ? <Emblem club={r.cr} size={64} /> : <span className="sp3-ini" aria-hidden>{(r.name || '?').trim().charAt(0).toUpperCase()}</span>}</span>
+    <span className="sp3-lg sp3-aem">{r.logo ? <Crest id={`ai:${r.logo}`} size={64} /> : r.cr ? <Emblem club={r.cr} size={64} /> : <span className="sp3-ini" aria-hidden>{(r.name || '?').trim().charAt(0).toUpperCase()}</span>}</span>
     <span className="sp3-tx one"><span className="sp3-nm">{r.cty && <span className="sp3-fl"><FlagImg c={r.cty} w={20} /></span>}<span className="sp3-nmt">{r.name}</span></span><span className="sp3-sc"><b>{R.fmtScore(r.pts)}</b> {L('puan', 'pts')}</span></span></span></li>;
 }
 
@@ -93,7 +93,7 @@ export function SplashRank() {
   const empty = (tried || !!d) && (!d || d.clans.length === 0);
   const clanFoot = me?.clan ? <div className="sp3-me"><Logo kind="clan" id={crestId(me.clan.crest)} name={me.clan.name} /><span className="sp3-met"><span>{L('Senin Klanın', 'Your Clan')}: <b>{R.tagText(me.clan.tag)} {me.clan.name}</b></span><span className="sp3-mer">{me.clan.rank ? <><b>#{me.clan.rank}</b>{me.clan.score != null && <> · {me.clan.score} {L('puan', 'pts')}</>}</> : d?.calc ? L('Puanlar hesaplanıyor', 'Calculating points') : L('Sıralamada henüz yok', 'Not ranked yet')}<Delta d={me.clan.delta} /></span></span></div>
     : <div className="sp3-me plain"><span className="sp3-met"><span>{L('Henüz bir klana katılmadın', "You haven't joined a clan yet")}</span></span></div>;
-  const ar = d?.arena, am = ar?.me; const arenaFoot = am ? <div className="sp3-me arn">{save?.club && <span className="sp3-ownem"><Emblem club={save.club} size={26} /></span>}<span className="sp3-met"><span>{L('Senin Sıralaman', 'Your Rank')}: <b>{save?.club?.name || me?.user.name || ''}</b></span><span className="sp3-mer">{am.rank ? <><b>#{am.rank}</b> · {R.fmtScore(am.pts)} {L('puan', 'pts')}</> : <small>{L('Bu hafta henüz maçın yok', 'No matches this week')}</small>}</span></span><em className={`sp3-alg l-${am.league}`}>{L(am.lgTr, am.lgEn)}</em></div>
+  const ar = d?.arena, am = ar?.me; const arenaFoot = am ? <div className="sp3-me arn">{save?.club && <span className="sp3-ownem"><Emblem club={save.club} size={26} /></span>}<span className="sp3-met"><span>{L('Senin Sıralaman', 'Your Rank')}: <b>{save?.club?.name || me?.user.name || ''}</b></span><span className="sp3-mer">{am.rank && <><b>#{am.rank}</b> · {R.fmtScore(am.pts)} {L('puan', 'pts')}</>} <em className={`sp3-alg l-${am.league}`}>{L(am.lgTr, am.lgEn)}</em></span></span></div>
     : <div className="sp3-me arn plain"><span className="sp3-met"><span>{!sess ? L('Arenaya girmek için oturum aç', 'Sign in to enter the arena') : tried ? L('Sıralama bilgin alınamadı', 'Your rank is unavailable') : L('Sıralaman yükleniyor…', 'Loading your rank…')}</span></span></div>;
   const emptyMsg = <li className="sp3-empty">{tried && !d ? L('Sıralama verisi alınamadı. İnternet bağlantısı gelince burada görünecek.', 'Rankings could not be loaded. They will appear once you are online.') : L('Henüz sıralama kaydı yok.', 'No ranking records yet.')}</li>;
   return <div ref={root} className={`sp3-rank fx-${fx} lay-${lay} alt-${alt}`} data-lay={lay} data-fx={fx}>

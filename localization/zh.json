@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "利用两翼。",
   "arena.m.d.attackSide.center": "从中路进攻。",
   "arena.m.d.counter.on": "伺机反击。",
-  "arena.m.d.timeWasting.on": "消耗时间。"
+  "arena.m.d.timeWasting.on": "消耗时间。",
+  "arena.m.mixed": "排名中包含AI球队。每周奖励、奖杯和称号仅按真实玩家之间的名次发放给真实玩家。",
+  "arena.m.realRank": "奖励名次（真实玩家中）"
 }

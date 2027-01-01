@@ -2403,5 +2403,7 @@
   "arena.m.d.attackSide.both": "Use both wings.",
   "arena.m.d.attackSide.center": "Attack centrally.",
   "arena.m.d.counter.on": "Look to counter.",
-  "arena.m.d.timeWasting.on": "Run down the clock."
+  "arena.m.d.timeWasting.on": "Run down the clock.",
+  "arena.m.mixed": "The ranking includes AI teams alongside real players. Weekly rewards, trophies and titles go only to real players, by their order among themselves.",
+  "arena.m.realRank": "Your reward rank (among real players)"
 }

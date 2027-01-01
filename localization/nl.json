@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "Gebruik beide flanken.",
   "arena.m.d.attackSide.center": "Val door het midden aan.",
   "arena.m.d.counter.on": "Loer op de counter.",
-  "arena.m.d.timeWasting.on": "Speel de tijd uit."
+  "arena.m.d.timeWasting.on": "Speel de tijd uit.",
+  "arena.m.mixed": "De ranglijst bevat ook AI-teams. Prijzen, bekers en titels gaan alleen naar echte spelers, op hun onderlinge volgorde.",
+  "arena.m.realRank": "Je prijsrang (echte spelers)"
 }

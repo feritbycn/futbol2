@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "Usa entrambe le fasce.",
   "arena.m.d.attackSide.center": "Attacca al centro.",
   "arena.m.d.counter.on": "Cerca il contropiede.",
-  "arena.m.d.timeWasting.on": "Gestisci il tempo."
+  "arena.m.d.timeWasting.on": "Gestisci il tempo.",
+  "arena.m.mixed": "La classifica include squadre IA. Premi, trofei e titoli vanno solo ai giocatori reali, secondo l’ordine tra loro.",
+  "arena.m.realRank": "Posizione premi (giocatori reali)"
 }

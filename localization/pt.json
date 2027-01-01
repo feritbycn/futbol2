@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "Use os dois lados.",
   "arena.m.d.attackSide.center": "Ataque pelo meio.",
   "arena.m.d.counter.on": "Aposte no contra-ataque.",
-  "arena.m.d.timeWasting.on": "Administre o tempo."
+  "arena.m.d.timeWasting.on": "Administre o tempo.",
+  "arena.m.mixed": "O ranking inclui equipes de IA. Prêmios, troféus e títulos vão só para jogadores reais, pela ordem entre eles.",
+  "arena.m.realRank": "Sua posição para prêmios (jogadores reais)"
 }

@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "Atakuj oboma skrzydłami.",
   "arena.m.d.attackSide.center": "Atakuj środkiem.",
   "arena.m.d.counter.on": "Szukaj kontry.",
-  "arena.m.d.timeWasting.on": "Graj na czas."
+  "arena.m.d.timeWasting.on": "Graj na czas.",
+  "arena.m.mixed": "Ranking zawiera też drużyny AI. Nagrody, puchary i tytuły otrzymują tylko prawdziwi gracze według kolejności między nimi.",
+  "arena.m.realRank": "Miejsce do nagród (prawdziwi gracze)"
 }

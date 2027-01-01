@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "Pakai kedua sayap.",
   "arena.m.d.attackSide.center": "Serang dari tengah.",
   "arena.m.d.counter.on": "Incar serangan balik.",
-  "arena.m.d.timeWasting.on": "Ulur waktu."
+  "arena.m.d.timeWasting.on": "Ulur waktu.",
+  "arena.m.mixed": "Peringkat juga memuat tim AI. Hadiah, trofi, dan gelar hanya untuk pemain asli menurut urutan di antara mereka.",
+  "arena.m.realRank": "Peringkat hadiah (pemain asli)"
 }

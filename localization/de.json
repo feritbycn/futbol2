@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "Beide Flügel nutzen.",
   "arena.m.d.attackSide.center": "Durch die Mitte.",
   "arena.m.d.counter.on": "Auf Konter lauern.",
-  "arena.m.d.timeWasting.on": "Zeit von der Uhr nehmen."
+  "arena.m.d.timeWasting.on": "Zeit von der Uhr nehmen.",
+  "arena.m.mixed": "Die Rangliste enthält neben echten Spielern auch KI-Teams. Wochenpreise, Pokale und Titel erhalten nur echte Spieler nach ihrer Reihenfolge untereinander.",
+  "arena.m.realRank": "Dein Preisrang (unter echten Spielern)"
 }

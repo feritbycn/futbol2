@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "استخدم الجناحين.",
   "arena.m.d.attackSide.center": "هاجم من الوسط.",
   "arena.m.d.counter.on": "ترقّب المرتدة.",
-  "arena.m.d.timeWasting.on": "استهلك الوقت."
+  "arena.m.d.timeWasting.on": "استهلك الوقت.",
+  "arena.m.mixed": "يتضمن الترتيب فرق ذكاء اصطناعي. الجوائز والكؤوس والألقاب للاعبين الحقيقيين فقط وفق ترتيبهم فيما بينهم.",
+  "arena.m.realRank": "ترتيبك للجوائز (اللاعبون الحقيقيون)"
 }

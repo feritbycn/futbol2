@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "Usa ambas bandas.",
   "arena.m.d.attackSide.center": "Ataca por el centro.",
   "arena.m.d.counter.on": "Busca el contraataque.",
-  "arena.m.d.timeWasting.on": "Gestiona el reloj."
+  "arena.m.d.timeWasting.on": "Gestiona el reloj.",
+  "arena.m.mixed": "La clasificación incluye equipos de IA. Premios, trofeos y títulos son solo para jugadores reales, según su orden entre ellos.",
+  "arena.m.realRank": "Tu puesto para premios (jugadores reales)"
 }

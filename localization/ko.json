@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "양쪽 측면 활용.",
   "arena.m.d.attackSide.center": "중앙으로 공격.",
   "arena.m.d.counter.on": "역습을 노려.",
-  "arena.m.d.timeWasting.on": "시간을 관리."
+  "arena.m.d.timeWasting.on": "시간을 관리.",
+  "arena.m.mixed": "순위에는 AI 팀도 포함됩니다. 보상, 트로피, 칭호는 실제 플레이어끼리의 순위에 따라 실제 플레이어에게만 주어집니다.",
+  "arena.m.realRank": "보상 순위(실제 플레이어 중)"
 }

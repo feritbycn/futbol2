@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "両サイドを使う。",
   "arena.m.d.attackSide.center": "中央から攻める。",
   "arena.m.d.counter.on": "カウンターを狙う。",
-  "arena.m.d.timeWasting.on": "時間を使う。"
+  "arena.m.d.timeWasting.on": "時間を使う。",
+  "arena.m.mixed": "ランキングにはAIチームも含まれます。報酬・トロフィー・称号は実プレイヤー同士の順位で実プレイヤーのみに与えられます。",
+  "arena.m.realRank": "報酬順位（実プレイヤー内）"
 }

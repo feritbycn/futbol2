@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "Используй оба фланга.",
   "arena.m.d.attackSide.center": "Атакуй через центр.",
   "arena.m.d.counter.on": "Лови на контратаках.",
-  "arena.m.d.timeWasting.on": "Тяни время."
+  "arena.m.d.timeWasting.on": "Тяни время.",
+  "arena.m.mixed": "В рейтинге есть и команды ИИ. Награды, кубки и титулы получают только реальные игроки по их порядку между собой.",
+  "arena.m.realRank": "Место для наград (реальные игроки)"
 }

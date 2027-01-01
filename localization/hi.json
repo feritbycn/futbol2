@@ -226,5 +226,7 @@
   "arena.m.d.attackSide.both": "दोनों विंग इस्तेमाल करो।",
   "arena.m.d.attackSide.center": "बीच से हमला करो।",
   "arena.m.d.counter.on": "जवाबी हमले की ताक में रहो।",
-  "arena.m.d.timeWasting.on": "समय बिताओ।"
+  "arena.m.d.timeWasting.on": "समय बिताओ।",
+  "arena.m.mixed": "रैंकिंग में AI टीमें भी हैं। इनाम, ट्रॉफ़ी और खिताब केवल असली खिलाड़ियों को उनके आपसी क्रम से मिलते हैं।",
+  "arena.m.realRank": "इनाम स्थान (असली खिलाड़ी)"
 }
