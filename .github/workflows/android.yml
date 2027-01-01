@@ -65,10 +65,21 @@ jobs:
           printf "mode: %s\nversionCode: %s\nversionName: %s\ncommit: %s\nrun: %s/%s/actions/runs/%s\n" "$MODE" "$NEW_CODE" "$VNAME" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > out/build-info.txt
           $ANDROID_HOME/build-tools/*/aapt2 dump badging out/futbol-imparatorlugu$SUF.apk 2>/dev/null | grep -E "versionCode|versionName" | head -1 || true
           cat out/build-info.txt out/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      # Actions sayfasında iki ayrı indirme: AAB (Play Console) ve APK (telefona kurulum)
+      - name: AAB indirmesi
+        uses: actions/upload-artifact@v4
         with:
-          name: android-${{ env.MODE }}-${{ github.sha }}
-          path: out/*
+          name: FutbolImparatorlugu-aab
+          path: out/*.aab
+          if-no-files-found: error
+          compression-level: 0
+      - name: APK indirmesi
+        uses: actions/upload-artifact@v4
+        with:
+          name: FutbolImparatorlugu-apk
+          path: out/*.apk
+          if-no-files-found: error
+          compression-level: 0
       - name: Eski latest-android dosyalarini temizle (eski commit'e ait APK kalmasin)
         if: env.MODE == 'test'
         env:
