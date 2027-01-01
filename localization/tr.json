@@ -2348,8 +2348,6 @@
   "arena.m.back": "ARENA'YA DÖN",
   "arena.m.details": "MAÇ DETAYLARI",
   "arena.m.rank": "Arena sıran",
-  "arena.m.mixed": "Sıralamada gerçek oyuncuların yanında yapay zekâ takımları da yer alır. Haftalık ödül, kupa ve unvan yalnız gerçek oyunculara, kendi aralarındaki sıraya göre verilir.",
-  "arena.m.realRank": "Ödül sıran (gerçek oyuncular arasında)",
   "arena.m.week": "Haftalık puan",
   "arena.m.weekTotal": "Haftalık toplam",
   "arena.m.ratingS": "Derece",

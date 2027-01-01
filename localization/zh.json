@@ -171,8 +171,6 @@
   "arena.m.back": "返回竞技场",
   "arena.m.details": "比赛详情",
   "arena.m.rank": "你的竞技场排名",
-  "arena.m.mixed": "排名中包含AI球队。每周奖励、奖杯和称号仅按真实玩家之间的名次发放给真实玩家。",
-  "arena.m.realRank": "奖励名次（真实玩家中）",
   "arena.m.week": "每周积分",
   "arena.m.weekTotal": "本周总分",
   "arena.m.ratingS": "评分",

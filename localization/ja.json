@@ -171,8 +171,6 @@
   "arena.m.back": "アリーナへ戻る",
   "arena.m.details": "試合の詳細",
   "arena.m.rank": "アリーナ順位",
-  "arena.m.mixed": "ランキングにはAIチームも含まれます。報酬・トロフィー・称号は実プレイヤー同士の順位で実プレイヤーのみに与えられます。",
-  "arena.m.realRank": "報酬順位（実プレイヤー内）",
   "arena.m.week": "週間ポイント",
   "arena.m.weekTotal": "週間合計",
   "arena.m.ratingS": "レート",

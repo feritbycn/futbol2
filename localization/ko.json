@@ -171,8 +171,6 @@
   "arena.m.back": "아레나로 돌아가기",
   "arena.m.details": "경기 상세",
   "arena.m.rank": "내 아레나 순위",
-  "arena.m.mixed": "순위에는 AI 팀도 포함됩니다. 보상, 트로피, 칭호는 실제 플레이어끼리의 순위에 따라 실제 플레이어에게만 주어집니다.",
-  "arena.m.realRank": "보상 순위(실제 플레이어 중)",
   "arena.m.week": "주간 점수",
   "arena.m.weekTotal": "주간 합계",
   "arena.m.ratingS": "레이팅",

@@ -134,7 +134,7 @@ export class GlobalRank {
   /** GEÇİCİ ÖNİZLEME: açılış panelinde sıralaması boş kalan (puanı olmayan) mevcut klan/menajerleri 0 puanla listeye ekler; tasarımı görmek içindir.
    *  Kapatmak için sunucu ortamında SPLASH_PREVIEW=0. Banlı hesap listelenmez; sıralama puanı/ödülü etkilemez, kaydedilmez. */
   previewFill = process.env.SPLASH_PREVIEW !== '0';
-  /** V4.3.261: Online Arena haftalık ilk 3 (ayrı sıralama; bu servisin puanlarına karışmaz). */ arena?: (uid: number | null) => Promise<any | null>;
+  /** V4.3.261: Online Arena haftalık sıralaması (arena servisinin tek listesi; bu servisin puanlarına karışmaz). */ arena?: (uid: number | null) => Promise<any | null>;
   async splash(uid: number | null): Promise<SplashData> {
     const t = this.now(); const SNAP = 24 * 3600_000; const acfg = this.ai ? await this.ai.cfg().catch(() => null) : null;
     const showSim = !!(this.ai && acfg && acfg.aiActive !== false && acfg.showOnSplash !== false); const N = Math.max(1, Math.min(10, Number(acfg?.splashCount) || 10));
